@@ -9,3 +9,5 @@ runs/
 *.gguf
 *.pt
 *.safetensors
+
+*.revert.npz
