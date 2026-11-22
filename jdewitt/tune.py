@@ -1402,10 +1402,10 @@ def tune_command(args):
                   f"{row['merge_s']} s + ppl + revert {row['revert_s']} s "
                   f"({row['merge_revert_s']} s merge+revert, merged delta_br "
                   f"{row['merged_delta_br']})", file=sys.stderr, flush=True)
-            first_cost = first_cost or (time.monotonic() - ladder_t0)
+            first_cost = (time.monotonic() - ladder_t0) if first_cost is None else first_cost
             if index == 0:
                 agreement = merged_agreement(row)
-                gap = (round(candidates[1]['delta_br'] - candidates[0]['delta_br'], 4)
+                gap = (round(abs(candidates[0]['delta_br'] - candidates[1]['delta_br']), 4)
                        if len(candidates) > 1 and candidates[1].get('delta_br') is not None
                        else None)
                 rule.update({'agreement_on_winner': agreement, 'adapter_top2_gap': gap})
@@ -1795,7 +1795,6 @@ def tune_command(args):
         atomic_json(out_dir / 'tune.json', report)
         return report
     report['merged_verification'] = merged_verification
-    report['notes'].extend(merged_notes)
     held = None
     # --merged-screen is unchanged in kind: an opt-in DECODE screen on the merged
     # bytes that spends generated tokens and is the only screen whose verdict
@@ -1860,6 +1859,8 @@ def tune_command(args):
         report['next'] = ([f'# nothing ships: {no_ship_reason}. Widen the ladder or the '
                            f'drift budget; the adapter rows above are a screen, not a verdict']
                           if winner is None else [merge_command(winner)])
+    report['tokens']['screen'] = spent
+    report['tokens']['budget_left'] = max(budget_left, 0)
     report['cert_token_estimate'] = {
         'rows': 200, 'per_row': SCREEN_TOKENS_PER_ROW,
         'total': 200 * SCREEN_TOKENS_PER_ROW,
