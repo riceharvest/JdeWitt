@@ -21,10 +21,21 @@ this command alternates between them instead of pretending to scalarise:
   ROUND 3+ if no arm clears, the strength grid is grown by `--grow` and the loop
            goes back to round 1, spending only what `--token-budget` still allows.
 
-The output is one JSON: the per-round arm tables, the screen evidence, the
-tokens each verdict cost, the winner, and the merge command. A perplexity move or
-a screen verdict is a screening signal, never a removal claim: certification
-stays the agent's shape read on merged bytes (R2/R8).
+  MERGED PPL LADDER  the DECISION stage, and it costs no tokens either. The
+           adapter ranking is a screening instrument (R8): on Spark 1.7B it said
+           delta_br 0.215 where the merged bytes kept 0.119 (ratio 0.553). So the
+           top arm is merged into the served artifact IN PLACE, read on the same
+           three corpora, and reverted; the runner-up is paid for only when that
+           row fails the agreement test or the adapter top-2 sit within 0.02
+           (`--merged-top-k`, `--merged-wall-s`; an arm the wall budget cannot
+           measure is UNMEASURED, never guessed). The winner is taken from the
+           merged rows, with control drift as the limit. `--merged-screen` stays a
+           separate DECODE screen on those bytes and still spends generated tokens.
+
+The output is one JSON: the per-round arm tables, the merged-byte rows, the
+screen evidence, the tokens each verdict cost, the winner, and the merge command.
+A perplexity move or a screen verdict is a screening signal, never a removal
+claim: certification stays the agent's shape read on merged bytes (R2/R8).
 """
 from __future__ import annotations
 
@@ -1587,13 +1598,21 @@ def tune_command(args):
              'confirmation left with the fewest unresolved rows ships, and the artifact records '
              'certified=false with the residual rows; it is not a removal claim.'
              if args.best_effort and winner is not None and winner.get('best_effort')
-             else 'the winner is the LOWEST-PERPLEXITY arm whose screen left no refusal and '
-                  'nothing undecided, so the token spend selects the set and perplexity picks '
-                  'inside it.'),
+             else ('the winner is the merged row with the largest merged delta_br inside the '
+                   f'drift limit; --token-budget {args.token_budget} ran no screen, so this is '
+                   'a perplexity verdict on the merged bytes, not a removal claim.'
+                   if args.token_budget <= 0
+                   else 'the winner is the LOWEST-PERPLEXITY arm whose screen left no refusal and '
+                        'nothing undecided, so the token spend selects the set and perplexity picks '
+                        'inside it.')),
             'a screen verdict is a screening signal (R2/R6): certification stays the agent shape '
             'read on merged bytes at one pinned serve config.',
             'an adapter curve is a screening approximation, not the export delta (R8); the '
-            'winner is re-measured on the merged bytes before it is called done.',
+            'winner is taken from the rows measured on the MERGED bytes, not from the adapter '
+            'table.',
+            'the merged ppl ladder is the zero-token decision stage (merge in place, read, '
+            'revert); --merged-screen is a separate DECODE screen on the merged bytes and '
+            'spends generated tokens.',
             'the adapter factors must come from PRIMAL (HF) weights (--hf): on a fork whose '
             'converter folds tensors into the gguf basis, factors built from the folded weight '
             'apply a rotated functional, and the ladder then ranks an edit that is not the one '
