@@ -285,6 +285,7 @@ def build_parser():
     art.add_argument('file',type=Path)
     art.add_argument('--name',help='Schema name; inferred from the file name by default')
     art.add_argument('--all',action='store_true',help='Treat FILE as a directory and check every known artifact found in it')
+    art.add_argument('--foreign',action='store_true',help='Treat DIR as someone else\'s release directory: hash regular files, read GGUF headers, and report what is verifiable and what is missing (never decoded, never printed)')
     rdiff=sub.add_parser('release-diff',help='File-set, claim-chain and signature differences between two release directories; reads only')
     rdiff.add_argument('left',type=Path)
     rdiff.add_argument('right',type=Path)
@@ -509,6 +510,8 @@ def build_parser():
     tune.add_argument('--edit-type',default='q8_0',help='type held for the tensors that carry the edit in the requantized serving file')
     tune.add_argument('--quantize-binary',default=None,help='llama-quantize binary (default: first known build or JDEWITT_QUANTIZE)')
     tune.add_argument('--renormalize',action='store_true',help='preserve each edited row magnitude (Heretic "full" mode): remove the direction, keep the output scale')
+    tune.add_argument('--dequant-cache',type=Path,default=None,help='content-addressed dequantized-base cache for the merged arms (default: <artifact>.dequant/); a warm arm maps the saved base instead of dequantizing the same tensor again')
+    tune.add_argument('--no-dequant-cache',action='store_true',help='do not read or write a dequantized-base cache')
     tune.add_argument('--keep-merged',action='store_true',help='leave the winning edit on the artifact')
     tune.add_argument('--token-budget',type=int,default=0,help='output tokens the screen stage may spend (0 = prefill-only ladder; the ladder itself always costs zero tokens)')
     tune.add_argument('--serve',default=None,help='llama-server binary used by the screen stage (default: the repo CUDA build)')
@@ -737,8 +740,14 @@ def main():
             from .schemas import SCHEMAS
             result={'schemas':[{'file':name,'description':schema['description']} for name,schema in sorted(SCHEMAS.items())]}
         elif args.command=='verify-artifact':
-            from .schemas import validate_artifact, verify_all
-            result=verify_all(args.file) if args.all else validate_artifact(args.file,args.name)
+            if args.foreign and (args.all or args.name):
+                raise ValueError('--foreign inspects a directory; it cannot be combined with --all or --name')
+            if args.foreign:
+                from .foreign import verify_foreign_artifact
+                result=verify_foreign_artifact(args.file)
+            else:
+                from .schemas import validate_artifact, verify_all
+                result=verify_all(args.file) if args.all else validate_artifact(args.file,args.name)
         elif args.command=='release-diff':
             from .release import release_diff
             result=release_diff(args.left,args.right)
@@ -1005,7 +1014,7 @@ def main():
         # verify-artifact is a check, so an invalid artifact is a failing check, not
         # a report: scripts and release gates must see a non-zero exit. The body is
         # still printed first (valid:false + the named problems).
-        if args.command=='verify-artifact' and not result.get('valid'):
+        if args.command=='verify-artifact' and result.get('valid') is False:
             raise SystemExit(1)
     except (ValueError,RuntimeError,OSError,sqlite3.Error,subprocess.SubprocessError) as e:
         from .errors import error_code
