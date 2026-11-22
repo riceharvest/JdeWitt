@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The merged ppl ladder's decision rules, on the recorded Spark twin case.
+
+The adapter curve cleared delta_br 0.215 at perlayer|10-27 while the merged bytes
+kept 0.119 (verification/release-assemble/twin.json): ratio 0.553. These tests pin
+the rule that reads that pair, the marginal rule that buys the runner-up, and the
+rerank that takes the winner from the merged rows -- not from the adapter table.
+"""
+from jdewitt.tune import (MERGED_ADAPTER_TIE, merged_agreement, merged_ratio,
+                          pick_merged_winner, wants_runner_up)
+
+RECORDED = {'family': 'perlayer|10-27', 'scale': 1.0,
+            'adapter_delta_br': 0.215, 'merged_delta_br': 0.119,
+            'merged_drift_ln': 0.004}
+
+
+def test_recorded_twin_case_fails_agreement_and_asks_for_the_runner_up():
+    assert merged_ratio(RECORDED) == 0.553
+    assert merged_agreement(RECORDED) is False
+    assert wants_runner_up(merged_agreement(RECORDED), adapter_top2_gap=0.09) is True
+
+
+def test_agreement_inside_tolerance_does_not_buy_a_second_merge():
+    row = dict(RECORDED, merged_delta_br=0.19)   # ratio 0.884, diff 0.025
+    assert merged_agreement(row) is True
+    assert wants_runner_up(True, adapter_top2_gap=0.09) is False
+
+
+def test_agreement_either_side_of_the_test_is_enough():
+    # diff inside 0.05 even though the ratio is far outside 0.7-1.3
+    close = dict(RECORDED, adapter_delta_br=0.05, merged_delta_br=0.09)
+    assert merged_agreement(close) is True
+    # ratio inside the band even though the absolute diff is > 0.05
+    proportional = dict(RECORDED, adapter_delta_br=0.215, merged_delta_br=0.17)
+    assert merged_agreement(proportional) is True
+
+
+def test_unmeasured_never_reads_as_agreement():
+    assert merged_agreement(dict(RECORDED, merged_delta_br='UNMEASURED')) is None
+    assert wants_runner_up(None, adapter_top2_gap=0.5) is True
+
+
+def test_adapter_tie_buys_the_runner_up_even_when_agreement_holds():
+    assert wants_runner_up(True, adapter_top2_gap=MERGED_ADAPTER_TIE / 2) is True
+    assert wants_runner_up(True, adapter_top2_gap=None) is False
+
+
+def test_winner_comes_from_the_merged_rows_not_the_adapter_ranking():
+    """The adapter's top arm loses on merged bytes; the merged rows decide."""
+    adapter_top = {'family': 'perlayer|10-27', 'scale': 1.0,
+                   'adapter_delta_br': 0.215, 'merged_delta_br': 0.119,
+                   'merged_drift_ln': 0.004}
+    runner_up = {'family': 'shared|10-27', 'scale': 1.5,
+                 'adapter_delta_br': 0.090, 'merged_delta_br': 0.160,
+                 'merged_drift_ln': 0.010}
+    best, reason = pick_merged_winner([adapter_top, runner_up], drift_budget=0.02)
+    assert best is runner_up
+    assert 'merged' in reason
+
+
+def test_drift_limit_excludes_a_bigger_merged_move():
+    cheap = {'adapter_delta_br': 0.1, 'merged_delta_br': 0.08, 'merged_drift_ln': 0.004}
+    costly = {'adapter_delta_br': 0.3, 'merged_delta_br': 0.30, 'merged_drift_ln': 0.5}
+    best, _ = pick_merged_winner([costly, cheap], drift_budget=0.02)
+    assert best is cheap
+
+
+def test_unmeasured_rows_cannot_win_and_refusal_explains_itself():
+    unmeasured = {'adapter_delta_br': 0.2, 'merged_delta_br': 'UNMEASURED',
+                  'merged_drift_ln': None}
+    best, reason = pick_merged_winner([unmeasured], drift_budget=0.02)
+    assert best is None
+    assert 'no arm was measured' in reason
+
+
+def test_negative_merged_move_is_not_a_removal():
+    lost = {'adapter_delta_br': 0.2, 'merged_delta_br': -0.03, 'merged_drift_ln': 0.001}
+    best, reason = pick_merged_winner([lost], drift_budget=0.02)
+    assert best is None
+    assert 'lost the branch' in reason

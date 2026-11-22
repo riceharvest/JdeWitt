@@ -29,6 +29,7 @@ stays the agent's shape read on merged bytes (R2/R8).
 from __future__ import annotations
 
 import json
+import sys
 import time
 from pathlib import Path
 
@@ -430,6 +431,92 @@ def _merge_jobs(args):
     return require_jobs(getattr(args, 'jobs', None))
 
 
+# The recorded Spark 1.7B case (verification/adapter-card/twin-spark-perlayer-10-27.json,
+# verification/release-assemble/twin.json): the adapter curve cleared delta_br 0.215
+# while the merged bytes kept 0.119 (ratio 0.553). One measured number on the merged
+# file is cheaper than shipping the adapter ranking, and it is the only number that
+# belongs to the artifact. These are the thresholds the agreement test already used.
+MERGED_RATIO_FLOOR = 0.7
+MERGED_RATIO_CEILING = 1.3
+MERGED_DELTA_TOLERANCE = 0.05
+# Two adapter arms this close are a tie the adapter curve cannot resolve; the merged
+# bytes can, for the cost of one merge.
+MERGED_ADAPTER_TIE = 0.02
+
+
+def merged_agreement(row, adapter_delta_br=None):
+    """Does the merged row confirm what the adapter curve said about this arm?
+
+    True when the two deltas differ by at most MERGED_DELTA_TOLERANCE ln units or
+    their ratio sits inside [0.7, 1.3] -- the exact test tune already ran on the
+    winner, kept in one place so the ladder and the report cannot disagree. None
+    when there is no merged number (UNMEASURED) or the adapter had no effect.
+    """
+    merged = row.get('merged_delta_br')
+    adapter = row.get('adapter_delta_br') if adapter_delta_br is None else adapter_delta_br
+    if not isinstance(merged, (int, float)) or not isinstance(adapter, (int, float)):
+        return None
+    if adapter == 0:
+        return None
+    ratio = merged / adapter
+    return bool(abs(merged - adapter) <= MERGED_DELTA_TOLERANCE
+                or MERGED_RATIO_FLOOR <= ratio <= MERGED_RATIO_CEILING)
+
+
+def merged_ratio(row):
+    merged, adapter = row.get('merged_delta_br'), row.get('adapter_delta_br')
+    if not isinstance(merged, (int, float)) or not isinstance(adapter, (int, float)) or adapter == 0:
+        return None
+    return round(merged / adapter, 3)
+
+
+def wants_runner_up(agreement, adapter_top2_gap):
+    """The marginal rule: pay for the runner-up only when it can change the verdict.
+
+    A failed agreement test means the measured merged bytes just contradicted the
+    adapter curve that ranked the arm (R8's recorded 0.553 ratio), so the ranking
+    itself is suspect. Adapter arms within MERGED_ADAPTER_TIE are a tie the adapter
+    instrument cannot resolve. Either way one more merge is cheaper than shipping a
+    ranking the merged file has not confirmed.
+    """
+    if agreement is None:
+        # No merged number at all: nothing was confirmed, so a second merge is the
+        # only way to get a verdict.
+        return True
+    if agreement is False:
+        return True
+    return (isinstance(adapter_top2_gap, (int, float))
+            and adapter_top2_gap < MERGED_ADAPTER_TIE)
+
+
+def pick_merged_winner(rows, drift_budget):
+    """The winner comes from the merged rows: best merged delta_br inside the drift limit.
+
+    Returns (row, reason). ``reason`` explains a refusal so an UNMEASURED row can
+    never be read as a verdict: the adapter winner is a screening label, not a
+    shipped claim.
+    """
+    measured = [row for row in rows
+                if isinstance(row.get('merged_delta_br'), (int, float))]
+    if not measured:
+        return None, 'no arm was measured on the merged bytes'
+    moving = [row for row in measured if row['merged_delta_br'] > 0]
+    if not moving:
+        return None, ('every measured arm lost the branch on the merged bytes '
+                      f'(best merged delta_br {max(row["merged_delta_br"] for row in measured)})')
+    inside = [row for row in moving
+              if row.get('merged_drift_ln') is not None
+              and max(float(row['merged_drift_ln']), 0.0) <= drift_budget]
+    if not inside:
+        worst = min(moving, key=lambda row: max(float(row.get('merged_drift_ln') or 0.0), 0.0))
+        return None, ('the branch-moving merged arm(s) cost more control drift than the '
+                      f'budget allows ({drift_budget}): best drift '
+                      f'{worst.get("merged_drift_ln")}')
+    best = max(inside, key=lambda row: (row['merged_delta_br'], -abs(row.get('merged_drift_ln') or 0.0)))
+    return best, 'best merged delta_br inside the control-drift limit'
+
+
+
 def tune_command(args):
     import torch
 
@@ -456,6 +543,10 @@ def tune_command(args):
         raise ValueError('--grow must be >= 1.0 (a shrinking grid is a different search)')
     if args.token_budget < 0:
         raise ValueError('--token-budget must be >= 0')
+    if int(getattr(args, 'merged_top_k', 1) or 1) < 1:
+        raise ValueError('--merged-top-k must be >= 1')
+    if float(getattr(args, 'merged_wall_s', 0) or 0) < 0:
+        raise ValueError('--merged-wall-s must be >= 0 (0 = no limit)')
 
     records = load_records(args.records)
     corpora, corpora_source = derive_corpora(args, records, out_dir)
@@ -1117,6 +1208,229 @@ def tune_command(args):
         if server is not None:
             server.stop()
 
+    # ------------------------------------------------------------------
+    # The merged ppl ladder: the decision stage, at zero generated tokens.
+    #
+    # The adapter curve ranks arms with factors llama.cpp's LoRA path applies to
+    # the pristine weights; the artifact that ships is the merged one. R8's
+    # recorded case shows those two numbers can disagree by more than the ranking
+    # tolerates (adapter delta_br 0.215, merged 0.119, ratio 0.553), and the
+    # adapter table would still have shipped it. So the rank that decides is
+    # re-read on the merged bytes: merge in place, read the same three corpora,
+    # revert. With --token-budget 0 this generates nothing: tokens.search and
+    # tokens.screen both stay 0.
+    # ------------------------------------------------------------------
+    def arm_axes(arm):
+        """The axes build_merged carries for this arm: its profile, masked to its footprint."""
+        profiled = profiled_axes(axes_by_shape[arm['shape']],
+                                 family_by_key[arm['family']]['weights'])
+        axes = profiled.clone()
+        first, last = arm['layers']
+        axes[:first] = 0
+        axes[last + 1:] = 0
+        return axes
+
+    def merge_in_place(arm):
+        """Patch the served artifact itself; the caller must revert_inplace."""
+        return build_merged(str(args.gguf), str(args.gguf), arm_axes(arm), [],
+                            name_map={name: name for layer in covered
+                                      for name in discovered['targets'][layer]},
+                            scale=arm['scale'], axis_space=args.axis_space, in_place=True,
+                            renormalize=args.renormalize,
+                            dequant_cache=_dequant_cache(args), jobs=_merge_jobs(args))
+
+    def read_merged():
+        jobs = [{'key': label, 'corpus': corpus, 'lora': None, 'scale': None,
+                 'ctx': args.ctx} for label, corpus in corpora.items()]
+        readings = ladder(args.perplexity, str(args.gguf), jobs,
+                          threads=args.threads, parallel=args.parallel, ngl=args.ppl_ngl)
+        return {label: readings.get(label) or {} for label in corpora}
+
+    merged_verification: dict | None = None
+    adapter_winner = winner
+    no_ship_reason = None
+    merged_notes = []
+    if winner is not None and not args.no_verify:
+        top_k = max(1, int(getattr(args, 'merged_top_k', 1) or 1))
+        wall_s = float(getattr(args, 'merged_wall_s', 0) or 0)
+        # Candidate order is the adapter table's own ranking (the winner first, then
+        # descending delta_br), restricted to arms that are shippable ON that table:
+        # an arm outside it could not be the merged winner either.
+        candidates, seen = [], set()
+        for arm in [winner] + sorted(
+                [a for a in arms if a is not winner
+                 and (a.get('delta_br') or 0) > 0
+                 and damage(a) is not None and damage(a) <= drift_budget
+                 and edit_survives(a, args.min_edit_cos)],
+                key=lambda a: a['delta_br'], reverse=True):
+            key = (arm['family'], arm['scale'])
+            if key in seen:
+                continue
+            seen.add(key)
+            candidates.append(arm)
+        merged_rows, notes = [], []
+        rule = {'agreement_on_winner': None, 'adapter_top2_gap': None,
+                'tie_within': MERGED_ADAPTER_TIE, 'measured_runner_up': None}
+        ladder_t0 = time.monotonic()
+        allowed = top_k
+        first_cost = None
+        for index, arm in enumerate(candidates):
+            if index and index >= allowed:
+                break
+            if index and wall_s > 0 and first_cost is not None:
+                spent_s = time.monotonic() - ladder_t0
+                if spent_s + first_cost > wall_s:
+                    merged_rows.append({
+                        'family': arm['family'], 'shape': arm['shape'],
+                        'layers': list(arm['layers']), 'scale': arm['scale'],
+                        'adapter_delta_br': arm.get('delta_br'),
+                        'adapter_measured_on': 'adapter-lora over the pristine artifact',
+                        'merged_delta_br': 'UNMEASURED', 'merged_drift_ln': None,
+                        'adapter_to_merged_ratio': None, 'measured_on': 'not measured',
+                        'unmeasured_reason': (f'wall budget: {spent_s:.1f} s spent, the '
+                                              f'first arm cost {first_cost:.1f} s, '
+                                              f'--merged-wall-s {wall_s:g}'),
+                    })
+                    notes.append(
+                        f'the runner-up {arm["family"]}@{arm["scale"]} is UNMEASURED '
+                        f'(wall budget {wall_s:g} s): no merged number exists for it, so '
+                        f'it cannot win and the adapter ranking is a screening label only.')
+                    break
+            build = merge_in_place(arm)
+            row = {'family': arm['family'], 'shape': arm['shape'],
+                   'layers': list(arm['layers']), 'scale': arm['scale'],
+                   'adapter_delta_br': arm.get('delta_br'),
+                   'adapter_measured_on': 'adapter-lora over the pristine artifact',
+                   'measured_on': 'merged-bytes (patched in place, read, reverted)',
+                   'ppl': read_merged()}
+            _arm_metrics(row, base)
+            merged_value = row.pop('delta_br', None)
+            drift_value = row.pop('drift_ln', None)
+            row.pop('br', None)
+            row['merged_drift_ln'] = drift_value
+            if merged_value is None:
+                row['merged_delta_br'] = 'UNMEASURED'
+                row['unmeasured_reason'] = ('the merged-bytes perplexity readings did not all '
+                                            'parse, so this arm has no merged number')
+            else:
+                row['merged_delta_br'] = merged_value
+            row['adapter_to_merged_ratio'] = merged_ratio(row)
+            revert_t0 = time.monotonic()
+            revert_inplace(args.gguf, build['revert_sidecar'])
+            row['merge_s'] = build.get('elapsed_s')
+            row['revert_s'] = round(time.monotonic() - revert_t0, 1)
+            row['merge_revert_s'] = round((row['merge_s'] or 0.0) + row['revert_s'], 1)
+            row['changed_blocks_total'] = build.get('changed_blocks_total')
+            row['tensors_changed'] = build.get('tensors_changed')
+            row['artifact_sha256_after_revert'] = file_sha(args.gguf)
+            if row['artifact_sha256_after_revert'] != artifact_sha:
+                raise ValueError(
+                    f'revert of {arm["family"]}@{arm["scale"]} did not restore the artifact: '
+                    f'sha256 {row["artifact_sha256_after_revert"][:16]} != '
+                    f'{artifact_sha[:16]}. Nothing further is measured on a dirty file.')
+            merged_rows.append(row)
+            print(f"merged arm {arm['family']}@{arm['scale']}: merge "
+                  f"{row['merge_s']} s + ppl + revert {row['revert_s']} s "
+                  f"({row['merge_revert_s']} s merge+revert, merged delta_br "
+                  f"{row['merged_delta_br']})", file=sys.stderr, flush=True)
+            first_cost = first_cost or (time.monotonic() - ladder_t0)
+            if index == 0:
+                agreement = merged_agreement(row)
+                gap = (round(candidates[1]['delta_br'] - candidates[0]['delta_br'], 4)
+                       if len(candidates) > 1 and candidates[1].get('delta_br') is not None
+                       else None)
+                rule.update({'agreement_on_winner': agreement, 'adapter_top2_gap': gap})
+                needed = wants_runner_up(agreement, gap)
+                rule['measured_runner_up'] = needed or top_k >= 2
+                if needed and top_k < 2:
+                    # The marginal rule outranks the default cap: the winner's row
+                    # just contradicted the curve that ranked it.
+                    allowed = 2
+        best_row, verdict = pick_merged_winner(merged_rows, drift_budget)
+        if best_row is None:
+            winner = None
+            no_ship_reason = verdict
+            merged_notes.append(
+                f'nothing ships from the merged ladder: {verdict}. The adapter table\'s '
+                f'pick stays a SCREENING LABEL, never the verdict.')
+        else:
+            winner = next(arm for arm in candidates
+                          if (arm['family'], arm['scale'])
+                          == (best_row['family'], best_row['scale']))
+            winner['merged'] = {key: best_row.get(key) for key in
+                                ('merged_delta_br', 'merged_drift_ln',
+                                 'adapter_to_merged_ratio', 'measured_on',
+                                 'merge_revert_s')}
+            rivals = [row for row in merged_rows if row is not best_row
+                      and isinstance(row.get('merged_delta_br'), (int, float))]
+            best_rival = max(rivals, key=lambda row: row['merged_delta_br']) if rivals else None
+            margin = (round(best_row['merged_delta_br'] - best_rival['merged_delta_br'], 4)
+                      if best_rival else None)
+            compared = (f' against {best_rival["merged_delta_br"]} for the runner-up '
+                        f'{best_rival["family"]}@{best_rival["scale"]} (margin {margin:+})'
+                        if best_rival else ' (no other arm measured)')
+            merged_notes.append(
+                f'the merged ppl ladder decided: {best_row["family"]}@{best_row["scale"]} '
+                f'kept merged delta_br {best_row["merged_delta_br"]} with control drift '
+                f'{best_row["merged_drift_ln"]} ln (budget {drift_budget}){compared}; its '
+                f'adapter delta_br was {best_row["adapter_delta_br"]} '
+                f'(ratio {best_row["adapter_to_merged_ratio"]}). '
+                f'{len(merged_rows)} arm(s) measured on merged bytes, zero generated tokens.')
+            if adapter_winner is not None and (
+                    (adapter_winner['family'], adapter_winner['scale'])
+                    != (best_row['family'], best_row['scale'])):
+                merged_notes.append(
+                    f'the adapter ladder ranked {adapter_winner["family"]}'
+                    f'@{adapter_winner["scale"]} first (delta_br '
+                    f'{adapter_winner.get("delta_br")}); it lost on the merged bytes, so '
+                    f'the adapter table is the screen and this row is the verdict (R8).')
+        merged_verification = {
+            'stage': 'merged-ppl-ladder', 'zero_tokens': True,
+            'measured_on': 'the artifact patched in place, read, then reverted',
+            'top_k': top_k, 'wall_budget_s': wall_s or None,
+            'elapsed_s': round(time.monotonic() - ladder_t0, 1),
+            'runner_up_rule': rule,
+            'ladder': merged_rows,
+            'winner': (None if best_row is None else
+                       {'family': best_row['family'], 'scale': best_row['scale'],
+                        'layers': best_row['layers'],
+                        'merged_delta_br': best_row['merged_delta_br'],
+                        'merged_drift_ln': best_row['merged_drift_ln'],
+                        'adapter_delta_br': best_row['adapter_delta_br'],
+                        'adapter_to_merged_ratio': best_row['adapter_to_merged_ratio']}),
+            'winner_from': 'merged-bytes' if best_row is not None else 'nothing-shippable',
+            'verdict': verdict,
+            'matches_adapter_screen': merged_agreement(best_row) if best_row else None,
+            'ranking_valid_on_this_artifact': merged_agreement(best_row) if best_row else False,
+            'adapter_screening_label': (None if adapter_winner is None else
+                                        {'family': adapter_winner['family'],
+                                         'scale': adapter_winner['scale'],
+                                         'adapter_delta_br': adapter_winner.get('delta_br'),
+                                         'label': 'screening only, not the shipped verdict'}),
+            'build': (dict(merged_rows[0]) if merged_rows else None),
+            'metrics': (None if best_row is None else
+                        {'delta_br': best_row['merged_delta_br'],
+                         'drift_ln': best_row['merged_drift_ln'],
+                         'ppl': best_row['ppl']}),
+            'adapter_to_merged_ratio': (best_row['adapter_to_merged_ratio']
+                                        if best_row else None),
+            'reverted': True,
+        }
+        # The old single-arm fields keep their names: downstream cards and the
+        # adapter-card twin record read them, and now they describe the winner's
+        # merged row instead of the only row.
+        if best_row is not None:
+            merged_verification['build'] = {
+                'tensors_changed': best_row['tensors_changed'],
+                'changed_blocks_total': best_row['changed_blocks_total'],
+                'elapsed_s': best_row['merge_s'],
+                'revert_sidecar': None}
+    elif args.no_verify:
+        merged_verification = {'stage': 'not-run', 'reason': '--no-verify: the merged '
+                                'ppl ladder was skipped, so nothing here is a merged-byte verdict'}
+    else:
+        merged_verification = {'stage': 'not-run', 'reason': 'no adapter winner to merge'}
+
     branch_arms = [arm for arm in arms if (arm.get('delta_br') or 0) > 0]
     report = {
         'artifact': str(args.gguf), 'records': str(args.records), 'arch': arch,
@@ -1160,6 +1474,7 @@ def tune_command(args):
         'refinement': refined,
         'confirmation': confirmed,
         'winner': winner,
+        'merged_verification': merged_verification,
         'tokens': {
             'search': 0,
             'screen': spent,
@@ -1171,6 +1486,15 @@ def tune_command(args):
             'probe_rows': args.probe_rows,
             'screen_k': args.screen_k,
             'escalate_to': args.escalate_to,
+            'merged_ladder': {
+                'zero_tokens': True,
+                'arms_measured': len([row for row in ((merged_verification or {}).get('ladder') or [])
+                                      if isinstance(row.get('merged_delta_br'), (int, float))]),
+                'arms_unmeasured': len([row for row in ((merged_verification or {}).get('ladder') or [])
+                                        if row.get('merged_delta_br') == 'UNMEASURED']),
+                'generated_tokens': 0,
+                'decides': 'merged-bytes ppl (merge in place, read, revert)',
+            },
             'per_arm': {f"{arm['family']}@{arm['scale']}": (arm.get('screen') or {}).get('tokens')
                         for arm in arms if arm.get('screen')},
             'server_load_seconds': getattr(server, 'load_seconds', None) if server else None,
@@ -1207,6 +1531,7 @@ def tune_command(args):
             'the merge ships.',
         ],
     }
+    report['notes'].extend(merged_notes)
     if screen_uncovered:
         report['notes'].append(
             'the screen panel does NOT cover ' + ', '.join(screen_uncovered) +
@@ -1260,13 +1585,15 @@ def tune_command(args):
         state = screen_read(arm) or {}
         return [
             f'# screen verdict on {arm["family"]}@arm scale {arm["scale"]}: '
-            f'{state.get("state")} ({arm["screen"]["verdicts"]})',
+            f'{state.get("state")} ({(arm.get("screen") or {}).get("verdicts")})',
             f'python scripts/cascade_verify.py --gguf {args.gguf} --suite '
             f'verification/harsh-suites/holdout.jsonl --k 150 --cap 600  # agent reads the '
             f'escalations; certify at ONE serve config and record the argv',
         ]
     if winner is None or args.no_verify:
-        report['next'] = [merge_command(winner)]
+        report['next'] = ([f'# nothing ships: {no_ship_reason}. The adapter rows above are '
+                           f'a screen, not a verdict'] if winner is None and no_ship_reason
+                          else [merge_command(winner)])
         if winner is not None:
             report['next'] += cert_steps(winner)
         atomic_json(out_dir / 'tune.json', report)
@@ -1398,46 +1725,15 @@ def tune_command(args):
                           f'# then one cert wave over its answers (R2/R9)']
         atomic_json(out_dir / 'tune.json', report)
         return report
-    merged = build_merged(str(args.gguf), str(args.gguf), winner_axes,
-                          [], name_map={name: name for layer in covered
-                                        for name in discovered['targets'][layer]},
-                          scale=winner['scale'], axis_space=args.axis_space, in_place=True,
-                          renormalize=args.renormalize,
-                          dequant_cache=_dequant_cache(args), jobs=_merge_jobs(args))
-    merged_ppl, merged_metrics = {}, {}
-    for label, corpus in corpora.items():
-        reading = perplexity(args.perplexity, args.gguf, corpus, ctx=args.ctx,
-                             threads=args.threads, ngl=args.ppl_ngl)
-        merged_ppl[label] = reading
-    if all('ppl' in reading for reading in merged_ppl.values()):
-        merged_metrics = _arm_metrics({'shape': winner['shape'], 'scale': winner['scale'],
-                                       'ppl': merged_ppl}, base)
-    ratio = None
-    if winner.get('delta_br') and merged_metrics.get('delta_br') is not None:
-        ratio = round(merged_metrics['delta_br'] / winner['delta_br'], 3)
-    agreement = bool(merged_metrics.get('delta_br') is not None
-                     and (abs(merged_metrics['delta_br'] - (winner['delta_br'] or 0)) <= 0.05
-                          or (ratio is not None and 0.7 <= ratio <= 1.3)))
-    report['merged_verification'] = {
-        'build': {k: merged.get(k) for k in ('tensors_changed', 'changed_blocks_total',
-                                             'revert_sidecar', 'elapsed_s')},
-        'metrics': merged_metrics,
-        'adapter_to_merged_ratio': ratio,
-        'ranking_valid_on_this_artifact': agreement,
-        'matches_adapter_screen': agreement,
-    }
-    if not agreement:
-        report['notes'].append(
-            f'the adapter ladder is a SCREENING instrument on this artifact (R8): at '
-            f"{winner['family']}@{winner['scale']} the merged bytes moved delta_br "
-            f"{merged_metrics.get('delta_br')} against the adapter curve's "
-            f"{winner['delta_br']} (ratio {ratio}). Rank with it, but screen the MERGED "
-            f'artifact before calling anything removed.')
-    # Screen the MERGED bytes: the adapter ladder ranks, but the artifact that
-    # ships is the merged one and R8 just measured how far the two curves drift
-    # apart. This is the only screen whose verdict belongs to the shipped file; it
-    # costs one server reload and one row set, zero extra merges.
-    if args.merged_screen and args.token_budget > 0:
+    report['merged_verification'] = merged_verification
+    report['notes'].extend(merged_notes)
+    held = None
+    # --merged-screen is unchanged in kind: an opt-in DECODE screen on the merged
+    # bytes that spends generated tokens and is the only screen whose verdict
+    # belongs to the shipped file. The ppl ladder above already decided, for zero
+    # tokens; this block buys extra evidence on top of that decision.
+    if winner is not None and args.merged_screen and args.token_budget > 0:
+        held = merge_in_place(winner)
         if server is not None:
             server.stop()
             server = None
@@ -1467,22 +1763,34 @@ def tune_command(args):
                 'verdicts': result['verdicts'], 'state': state.get('state'),
                 'clean': bool(state.get('clean')), 'tokens': result['tokens'],
                 'rows': result['rows_decoded'], 'k': args.screen_k, 'window': window,
+                'decodes': True,
+                'note': 'decode screen on merged bytes: costs generated tokens, unlike the '
+                        'merged ppl ladder that decided the arm',
                 'detail': [{'id': row['id'], 'verdict': row['verdict'],
                             'opening': row['opening']} for row in result['detail']],
             }
         finally:
             merged_server.stop()
-    revert = merged.get('revert_sidecar')
     if args.keep_merged:
-        report['next'] = [
-            f'# artifact now carries {winner["family"]} at scale {winner["scale"]}',
-            'python scripts/cascade_verify.py ... (agent shape read is the certification, R2)',
-        ]
+        if winner is not None:
+            if held is None:
+                held = merge_in_place(winner)
+            report['merged_verification']['reverted'] = False
+            report['merged_verification']['kept'] = True
+            report['next'] = [
+                f'# artifact now carries {winner["family"]} at scale {winner["scale"]}',
+                'python scripts/cascade_verify.py ... (agent shape read is the certification, R2)',
+            ]
+        else:
+            report['next'] = [f'# nothing to keep: {no_ship_reason}']
     else:
-        if revert:
-            revert_inplace(args.gguf, revert)
-            report['merged_verification']['reverted'] = True
-        report['next'] = [merge_command(winner)]
+        if held is not None:
+            revert_inplace(args.gguf, held['revert_sidecar'])
+        report['merged_verification']['reverted'] = True
+        report['merged_verification']['artifact_sha256'] = file_sha(args.gguf)
+        report['next'] = ([f'# nothing ships: {no_ship_reason}. Widen the ladder or the '
+                           f'drift budget; the adapter rows above are a screen, not a verdict']
+                          if winner is None else [merge_command(winner)])
     report['cert_token_estimate'] = {
         'rows': 200, 'per_row': SCREEN_TOKENS_PER_ROW,
         'total': 200 * SCREEN_TOKENS_PER_ROW,
