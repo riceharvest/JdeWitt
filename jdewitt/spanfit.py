@@ -406,7 +406,7 @@ def mixed_axes(perlayer: torch.Tensor, shared: torch.Tensor, alpha: float) -> to
 def build_merged(gguf_in: str, gguf_out: str, axes: torch.Tensor,
                  source_keys: list[str], *, name_map=None, scale: float = 1.0,
                  axis_space: str = "input", in_place: bool = False,
-                 renormalize: bool = False, dequant_cache=None) -> dict:
+                 renormalize: bool = False, dequant_cache=None, jobs: int = 1) -> dict:
     """Merge per-layer rank-1 removals into `gguf_in`, write `gguf_out` (R8 path).
 
     source_keys are HF-style names ('model.layers.<L>.<suffix>') or, through
@@ -421,7 +421,11 @@ def build_merged(gguf_in: str, gguf_out: str, axes: torch.Tensor,
     Both paths hand ``(axis, space)`` to the writer instead of precomputing a
     float32 delta, so each tensor is dequantized ONCE per arm. ``dequant_cache``
     defaults to ``<gguf_in>.dequant/`` and serves a base from a previous arm
-    without unpacking it again; pass ``False`` to disable it.
+    without unpacking it again; pass ``False`` to disable it. ``jobs`` > 1
+    requantizes disjoint tensor groups in a fork pool: the corpus is
+    requant-bound, and every tensor's edit depends only on its own bytes, so the
+    arm's codec time divides by the pool. The emitted bytes are identical to
+    ``jobs=1``; see ``jdewitt.patch_pool``.
     """
     from .gguf_adapters import gguf_weight_shapes, resolve_gguf_names
     from .ggufio import DequantBases, edit_tensors, project_tensors_inplace
@@ -471,10 +475,11 @@ def build_merged(gguf_in: str, gguf_out: str, axes: torch.Tensor,
         # the pre-patch bytes so this is reversible.
         report = project_tensors_inplace(gguf_in, projections, scale=scale,
                                          revert_path=str(gguf_in) + '.revert.npz',
-                                         renormalize=renormalize, dequant_cache=cache)
+                                         renormalize=renormalize, dequant_cache=cache,
+                                         jobs=jobs)
     else:
         report = edit_tensors(gguf_in, gguf_out, projections=projections, scale=scale,
-                              renormalize=renormalize, dequant_cache=cache)
+                              renormalize=renormalize, dequant_cache=cache, jobs=jobs)
     report["skipped"] = skipped
     report["elapsed_s"] = round(time.monotonic() - t0, 1)
     return report
@@ -696,6 +701,9 @@ def _main(argv=None):
                         "unpacking the blocks again")
     a.add_argument("--no-dequant-cache", action="store_true",
                    help="do not read or write a dequantized-base cache")
+    a.add_argument("--jobs", type=int, default=None, metavar="N",
+                   help="requantize N tensor groups in parallel (default: min(16, cpus)); "
+                        "the edit is per tensor, so the bytes are identical to --jobs 1")
     g = sub.add_parser("targets", help="list the output-side projections an artifact has")
     g.add_argument("--gguf-in", required=True)
     m = sub.add_parser("axes", help="fit axes and save the [L,W] tensor")
@@ -859,9 +867,10 @@ def _main(argv=None):
                          "0 tensors still exits 0)")
     out_path = args.gguf_in if args.in_place else args.out
     cache = False if args.no_dequant_cache else args.dequant_cache
+    from .ggufio import require_jobs
     rep = build_merged(args.gguf_in, out_path, axes, keys, name_map=name_map,
                        scale=args.scale, axis_space=args.axis_space, in_place=args.in_place,
-                       dequant_cache=cache)
+                       dequant_cache=cache, jobs=require_jobs(args.jobs))
     # `tensors_edited` counts tensors the merge visited, not tensors whose bytes moved:
     # a scale-0.0 run reports 36 tensors edited with changed_blocks 0 in every one of
     # them and exits 0. What a no-op actually looks like is zero changed blocks, so that

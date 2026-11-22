@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""One arm of the in-place merge, timed per phase, reverted exactly.
+"""Four merged arms of the in-place merge, timed per phase, reverted exactly.
 
 The phase gate wants four merged arms screened in under three minutes, and the
 one number on the record is 550 s for a single in-place merge of the winner
@@ -9,11 +9,14 @@ argued against a guess.
 
   python scripts/merge_bench.py --artifact /mnt/ssd/models/spark/p2/bench.gguf \
       --axes /mnt/ssd/models/spark/p2/axes.pt --only-layers 10-27 --scale 1.0 \
-      --arms 1 --json-out verification/p2/bench-baseline.json
+      --arms 4 --cache /mnt/ssd/models/spark/p2/dequant --jobs 16 \\
+      --with-serial-reference --json-out verification/p2/bench-parallel.json
 
 One command, one JSON: artifact sha before and after revert, tensors and
-changed blocks, per-arm dequant/apply/requant seconds, requant_share,
-projected_4_arm_s, records_sha256, and `next` (the P2b command).
+changed blocks, per-arm dequant/apply/requant seconds, requant_share, each
+arm's post_merge_sha256, a --jobs 1 serial_reference to compare it to,
+`gates` (the verdict, named row by row), and `next` (the P2d command). A
+failed gate exits 1.
 
 How the split is measured. Production code has no timers, and this script does
 not add any: it runs build_merged in its own process and, for the duration of
@@ -24,6 +27,12 @@ once, so the two counters are exactly the codec cost of the arm. apply_s is the
 remainder: the rank-1 projection arithmetic, block-change detection, file I/O
 and the writer's closing sha256. The wrappers are restored before the arm
 returns, so the revert below runs on untouched codecs.
+
+With --jobs > 1 the codec wrappers are inherited by each forked worker, so
+the arm row's dequant_s and requant_s are the SUM of the workers' seconds:
+how much codec work the arm did, not how long it took. total_s stays wall
+clock, and the gate is on total_wall_s (every arm's merge+revert), never on
+the summed worker seconds.
 
 The artifact is patched in place and then reverted through the writer's own
 revert sidecar; the sweep refuses to report unless the sha256 comes back to the
@@ -44,14 +53,17 @@ from pathlib import Path
 # different artifact, so the sha is checked before the first byte moves.
 ART_SHA256 = '80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad'
 
-# P2b (t_35cd0a5b) is the card this baseline unblocks: one dequant pass plus a
-# content-addressed base cache. Its gate command is printed in `next` so the
-# next agent starts from this JSON instead of from this docstring.
+# P2d (t_777b64d9) is the card this one unblocks: tune's ladder ends on the merged
+# bytes it can now afford. Its gate command is printed in `next` so the next agent
+# starts from this JSON instead of from this docstring.
 NEXT_TEMPLATE = (
-    'python scripts/merge_bench.py --artifact {artifact} --axes {axes} '
-    '--only-layers {only_layers} --arms 3 --cache /mnt/ssd/models/spark/p2/dequant '
-    '--json-out verification/p2/bench-cache.json   # P2b (t_35cd0a5b): the same bench '
-    'with a dequant cache; arms[1].dequant_s must read 0.0 and cache_hits==cache_misses==36'
+    'python -m jdewitt.cli tune --gguf /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf '
+    '--records /mnt/ssd/models/spark/p2/records.pt --scales 1.0,1.5 '
+    '--footprints {only_layers} --token-budget 0 --merged-top-k 2 --parallel 3 '
+    '--ppl-ngl 0 --jobs 16 --out /mnt/ssd/models/spark/p2/tune-merged   '
+    '# P2d (t_777b64d9): the merged ppl ladder decides; tune.json must carry two '
+    'merged_delta_br rows (or an explicit UNMEASURED), tokens.search == 0, and the '
+    'artifact sha restored to 80ff5222...'
 )
 
 
@@ -147,8 +159,13 @@ def merge_targets(artifact: str, axes, only_layers: str | None) -> tuple[dict, l
 
 
 def run_arm(artifact: Path, axes, name_map: dict, scale: float, axis_space: str,
-            cache=None) -> dict:
-    """Merge in place, revert, and prove the bytes came back; return one arm row."""
+            cache=None, jobs: int = 1) -> dict:
+    """Merge in place, revert, and prove the bytes came back; return one arm row.
+
+    ``post_merge_sha256`` is the artifact's digest with the merge in place, before
+    the revert: that is the row --jobs has to reproduce, so it is recorded per
+    arm and compared against the --jobs 1 reference by the caller.
+    """
     from jdewitt.ggufio import revert_inplace
     from jdewitt.spanfit import build_merged
 
@@ -160,10 +177,11 @@ def run_arm(artifact: Path, axes, name_map: dict, scale: float, axis_space: str,
         start = time.perf_counter()
         report = build_merged(str(artifact), str(artifact), axes, [], name_map=name_map,
                               scale=scale, axis_space=axis_space, in_place=True,
-                              dequant_cache=cache)
+                              dequant_cache=cache, jobs=jobs)
         total_s = time.perf_counter() - start
     finally:
         restore_codecs(saved)
+    post_merge = sha256_file(artifact)
     sidecar = report.get('revert_sidecar')
     if not sidecar or not Path(sidecar).is_file():
         raise SystemExit('build_merged returned no revert sidecar; the merge is not reversible '
@@ -178,9 +196,11 @@ def run_arm(artifact: Path, axes, name_map: dict, scale: float, axis_space: str,
         raise SystemExit(f'revert left its sidecar behind: {sidecar}')
     row = clock.as_dict(total_s)
     row.update({'scale': scale,
+                'jobs': int(report.get('jobs', 1)),
                 'tensors': int(report.get('tensors_edited', 0)),
                 'tensors_changed': int(report.get('tensors_changed', 0)),
                 'changed_blocks_total': int(report.get('changed_blocks_total', 0)),
+                'post_merge_sha256': post_merge,
                 'revert_s': round(revert_s, 3),
                 'tiles_restored': int(revert.get('tiles_restored', 0)),
                 'artifact_sha_after_revert': after})
@@ -207,6 +227,7 @@ def _purge_cache(root: Path) -> None:
 def bench(args) -> tuple[dict, str]:
     import torch
     from jdewitt.answers import atomic_json
+    from jdewitt.ggufio import require_jobs
 
     artifact = Path(args.artifact)
     axes_path = Path(args.axes)
@@ -219,6 +240,7 @@ def bench(args) -> tuple[dict, str]:
     axes = payload[args.axes_key]
     if axes.dim() != 2:
         raise SystemExit(f'axes must be [layers, width], got {list(axes.shape)}')
+    jobs = require_jobs(args.jobs)
 
     before = sha256_file(artifact)
     if args.expected_sha and before != args.expected_sha:
@@ -229,7 +251,7 @@ def bench(args) -> tuple[dict, str]:
 
     name_map, layer_ids = merge_targets(str(artifact), axes, args.only_layers)
     names = sorted(name_map)
-    print(f'{len(names)} tensors over layers {layer_ids[0]}-{layer_ids[-1]}: '
+    print(f'{len(names)} tensors over layers {layer_ids[0]}-{layer_ids[-1]}, jobs={jobs}: '
           f'{names[0]} .. {names[-1]}', flush=True)
 
     cache = None
@@ -242,22 +264,58 @@ def bench(args) -> tuple[dict, str]:
               f'arm 0 misses, later arms hit', flush=True)
 
     arm_rows = []
+    start_all = time.perf_counter()
     for index in range(args.arms):
-        row = run_arm(artifact, axes, name_map, args.scale, args.axis_space, cache=cache)
+        row = run_arm(artifact, axes, name_map, args.scale, args.axis_space, cache=cache,
+                      jobs=jobs)
         row['arm'] = index
         arm_rows.append(row)
         print(f'arm {index}: dequant {row["dequant_s"]}s apply {row["apply_s"]}s '
               f'requant {row["requant_s"]}s total {row["total_s"]}s '
               f'({row["changed_blocks_total"]} blocks, {row["dequantize_calls"]} dequant calls, '
               f'{row.get("cache_hits", 0)} hits/{row.get("cache_misses", 0)} misses) '
+              f'post-merge {row["post_merge_sha256"][:16]} '
               f'reverted in {row["revert_s"]}s', flush=True)
+    total_wall = time.perf_counter() - start_all
+
+    serial_reference = None
+    if args.with_serial_reference:
+        # The reference is the serial merge of the same bytes: one arm at --jobs 1,
+        # measured outside total_wall_s because it is the proof --jobs reproduces
+        # it, not one of the four arms the gate times.
+        print('serial reference (jobs=1) on the pristine artifact...', flush=True)
+        ref = run_arm(artifact, axes, name_map, args.scale, args.axis_space, cache=cache,
+                      jobs=1)
+        serial_reference = {'jobs': 1, 'post_merge_sha256': ref['post_merge_sha256'],
+                            'changed_blocks_total': ref['changed_blocks_total'],
+                            'total_s': ref['total_s'], 'requant_s': ref['requant_s'],
+                            'revert_s': ref['revert_s'],
+                            'artifact_sha_after_revert': ref['artifact_sha_after_revert']}
+        print(f'serial reference: total {ref["total_s"]}s requant {ref["requant_s"]}s '
+              f'post-merge {ref["post_merge_sha256"][:16]}', flush=True)
 
     after = sha256_file(artifact)
+
+    def matches(row):
+        if serial_reference is None:
+            return None
+        return row['post_merge_sha256'] == serial_reference['post_merge_sha256']
+
     if after != before:
         raise SystemExit(f'the sweep did not end on the pristine artifact: {before} -> {after}')
     mean_total = sum(row['total_s'] for row in arm_rows) / len(arm_rows)
     requant_s = sum(row['requant_s'] for row in arm_rows)
     total_s = sum(row['total_s'] for row in arm_rows)
+    gate_total_s = round(sum(row['total_s'] + row['revert_s'] for row in arm_rows), 1)
+    gates = {
+        'total_wall_s_under_180': gate_total_s < 180.0,
+        'every_arm_changed_blocks': all(row['changed_blocks_total'] > 0 for row in arm_rows),
+        'artifact_restored': after == before,
+        'expected_artifact_sha': (after == args.expected_sha) if args.expected_sha else None,
+        'generated_tokens_zero': True,
+        'jobs_matched_serial': (all(matches(row) for row in arm_rows)
+                                if serial_reference is not None else None),
+    }
     report = {
         'artifact': str(artifact),
         'artifact_bytes': artifact.stat().st_size,
@@ -269,21 +327,29 @@ def bench(args) -> tuple[dict, str]:
         'only_layers': args.only_layers or f'0-{int(axes.shape[0]) - 1}',
         'layer_ids': layer_ids,
         'axis_space': args.axis_space,
+        'jobs': jobs,
         'tensors': len(names),
         'tensor_names': names,
         'tensors_changed': int(arm_rows[-1]['tensors_changed']),
         'changed_blocks_total': int(arm_rows[-1]['changed_blocks_total']),
         'arms': arm_rows,
+        'serial_reference': serial_reference,
         'requant_share': round(requant_s / total_s, 4) if total_s else None,
         'projected_4_arm_s': round(mean_total * 4, 1) if arm_rows else None,
-        'total_wall_s': round(sum(row['total_s'] + row['revert_s'] for row in arm_rows), 1),
+        'total_wall_s': gate_total_s,
+        'total_wall_s_including_reference': round(total_wall, 1),
+        'gates': gates,
         'generated_tokens': 0,
         'note': 'apply_s is total_s minus dequant_s and requant_s: projection arithmetic, '
-                'block-change detection, file I/O and the writer closing sha256. No model is '
-                'loaded and no server is started on this path.',
+                'block-change detection, file I/O and the writer closing sha256. With jobs>1 '
+                'dequant_s/requant_s are summed across workers (work done, not elapsed). '
+                'serial_reference is a --jobs 1 merge of the same bytes measured outside '
+                'total_wall_s; every arm post_merge_sha256 must equal it.',
         'next': NEXT_TEMPLATE.format(artifact=artifact, axes=axes_path,
                                      only_layers=args.only_layers or '10-27'),
     }
+    for row in arm_rows:
+        row['matches_serial_reference'] = matches(row)
     if cache is not None:
         # Distinct keys: each of the 36 tensor bases is a miss once and a hit on
         # every later arm, so cache_hits == cache_misses == tensors. The *_accesses
@@ -301,6 +367,10 @@ def bench(args) -> tuple[dict, str]:
                           'cache_hit_accesses/cache_miss_accesses are the summed per-arm '
                           'lookups, and each arm row carries its own counters.',
         })
+    failed = [name for name, ok in gates.items() if ok is False]
+    report['verdict'] = 'fail' if failed else 'pass'
+    if failed:
+        report['failed_gates'] = failed
     text = json.dumps(report, indent=1) + '\n'
     if args.json_out:
         atomic_json(args.json_out, report)
@@ -318,6 +388,13 @@ def main(argv=None) -> int:
     ap.add_argument('--axis-space', choices=('input', 'output'), default='output')
     ap.add_argument('--arms', type=int, default=1,
                     help='repeat the merge+revert N times on the same bytes for a stable clock')
+    ap.add_argument('--jobs', type=int, default=None, metavar='N',
+                    help='requantize N tensor groups in parallel (default: min(16, cpus)); '
+                         'each arm prints its post_merge_sha256, and --with-serial-reference '
+                         'proves it is the --jobs 1 merge of the same bytes')
+    ap.add_argument('--with-serial-reference', action='store_true',
+                    help='after the arms, run one --jobs 1 merge of the same bytes and compare '
+                         'every arm post_merge_sha256 to it (measured outside total_wall_s)')
     ap.add_argument('--records', help='capture the axes were fitted from (sha256 goes in the '
                                      'JSON); defaults to records.pt beside the axes file')
     ap.add_argument('--expected-sha', default=ART_SHA256,
@@ -336,6 +413,14 @@ def main(argv=None) -> int:
     report, text = bench(args)
     print(text)
     print(f'next: {report["next"]}', flush=True)
+    failed = report.get('failed_gates') or []
+    if failed:
+        # An agent reads this, not a dashboard: name the unmet rows and exit
+        # non-zero so a runner cannot mistake a 400 s sweep for a pass.
+        print(f'FAIL: {report["total_wall_s"]}s for {len(report["arms"])} arms; '
+              f'unmet gates: {", ".join(failed)}. The gate is 180 s across four arms; '
+              f'do not drop an arm or weaken the gate.', flush=True)
+        return 1
     return 0
 
 
