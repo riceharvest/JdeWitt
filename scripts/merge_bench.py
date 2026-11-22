@@ -195,6 +195,19 @@ def run_arm(artifact: Path, axes, name_map: dict, scale: float, axis_space: str,
     if Path(sidecar).exists():
         raise SystemExit(f'revert left its sidecar behind: {sidecar}')
     row = clock.as_dict(total_s)
+    timings = report.get('codec_timings')
+    if timings:
+        # The pool's workers timed their own codec calls (the parent's clock sees
+        # none of them). dequant_s/requant_s are sums across workers: work done,
+        # not elapsed. apply_s becomes the parent's own remainder — validation,
+        # sidecar, the writes and the closing sha256 — against the pool phase.
+        row.update({'dequant_s': round(timings['dequant_s'], 3),
+                    'requant_s': round(timings['requant_s'], 3),
+                    'dequantize_calls': int(timings['dequantize_calls']),
+                    'quantize_calls': int(timings['quantize_calls']),
+                    'apply_s': round(max(0.0, total_s - timings['parallel_s']), 3),
+                    'parallel_s': round(timings['parallel_s'], 3),
+                    'codec_seconds_are_worker_sums': True})
     row.update({'scale': scale,
                 'jobs': int(report.get('jobs', 1)),
                 'tensors': int(report.get('tensors_edited', 0)),

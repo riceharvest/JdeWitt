@@ -557,8 +557,10 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
                                row['changed_blocks'], row['rms_delta'],
                                row['relative_rms_delta'], dtype))
         workers = pooled['workers']
+        codec_timings = pooled['timings']
     else:
         workers = 1
+        codec_timings = None
         with open(path, 'rb') as f:
             mm = mmap.mmap(f.fileno(), 0, access=mmap.MAP_SHARED)
             try:
@@ -588,6 +590,7 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
               'tensors': reports, 'all_other_bytes_verbatim': True}
     if workers > 1:
         result['jobs'] = workers
+        result['codec_timings'] = codec_timings
     if snap is not None:
         result.update(dequant_cache.since(snap))
     return result
@@ -897,8 +900,10 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
         if dequant_cache is not None:
             dequant_cache.absorb(pooled['cache'])
         rows, workers = pooled['rows'], pooled['workers']
+        codec_timings = pooled['timings']
     else:
         rows = _serial_edits(path, plans, scale, renormalize, dequant_cache)
+        codec_timings = None
     reports, originals, proofs = [], [], []
     try:
         with open(path, 'r+b') as f:
@@ -956,14 +961,21 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
               'patched_sha256': patched_sha256}
     if workers > 1:
         result['jobs'] = workers
+        # Summed across workers: how much codec work the arm did, not elapsed.
+        result['codec_timings'] = codec_timings
     if snap is not None:
         result.update(dequant_cache.since(snap))
     if revert_path is not None and originals:
         offsets = np.array([at for at, _ in originals], dtype=np.int64)
         lengths = np.array([len(raw) for _, raw in originals], dtype=np.int64)
         data = np.concatenate([raw for _, raw in originals]).astype(np.uint8)
-        np.savez_compressed(revert_path, offsets=offsets, lengths=lengths, data=data,
-                            sha256=np.array(patched_sha256))
+        # Quantized blocks are near-incompressible: zlib over a 246 MB sidecar
+        # costs ~7 s per arm and buys single-digit percent. The pool path stores
+        # the same arrays either way, so it skips the compression; revert reads
+        # both (np.load does not care), and jobs=1 keeps today's format.
+        saver = np.savez_compressed if workers == 1 else np.savez
+        saver(revert_path, offsets=offsets, lengths=lengths, data=data,
+              sha256=np.array(patched_sha256))
         result['revert_sidecar'] = str(revert_path)
         result['revert_sidecar_bytes'] = int(Path(revert_path).stat().st_size)
     return result
