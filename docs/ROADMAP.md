@@ -113,10 +113,22 @@ then measure nothing about.
    global scale across every target, and it classifies targets by kind without
    ever searching a separate strength per kind. Heretic co-optimises per
    component; that is where its retention advantage is plausibly earned.
-3. Ranking happens on adapter curves. Measured on Spark 1.7B: identical
+3. Ranking used to happen on adapter curves, and the merged artifact could
+   contradict the ranking it was shipped on. Measured on Spark 1.7B: identical
    coverage, delta_br 0.215 on the adapter against 0.119 on merged bytes
    (ratio 0.553), and an arm the adapter screen cleared refused on the merged
-   artifact's first row. The merged screen exists but costs ~9 min per arm.
+   artifact's first row. `tune` now re-ranks the top arms ON the merged bytes
+   before it names a winner: each arm is merged in place, read on the same
+   three corpora and reverted (`--merged-top-k`, zero generated tokens, P2b
+   dequant cache + P2c `--jobs`). The runner-up is paid for only when the
+   winner's merged row fails the agreement test (ratio outside 0.7-1.3 or
+   |delta_br difference| > 0.05) or the adapter top-2 sit within 0.02, and an
+   arm the wall budget cannot measure is recorded UNMEASURED instead of
+   guessed. On the same artifact the ladder flipped the pick: the adapter's
+   top arm shared|10-27@1.5 (0.5802) kept 0.2557 merged, perlayer|10-27@1.5
+   (0.5675) kept 0.4007 and won on merged bytes. The decode screen
+   (`--merged-screen`) is still opt-in and still spends generated tokens
+   (~9 min per arm); the merged ppl ladder is the zero-token decision stage.
 4. Sizeable method gaps: RDO, SAE feature ablation and router/pre-bias
    interventions are researched-not-implemented; bias-term projection is absent
    entirely. Layer selection is a searched bell or a measured profile, never a

@@ -129,3 +129,18 @@ def test_missing_suite_says_how_to_supply_control(tmp_path):
     with pytest.raises(ValueError, match='Pass --control'):
         derive_corpora(_args(tmp_path, 'records.pt'), _answer_records(tmp_path, None),
                        tmp_path, capture=capture)
+
+
+def test_tune_exposes_the_merged_ladder_flags():
+    """The gate command's flags exist and default to today's behaviour."""
+    from jdewitt.cli import build_parser
+
+    parser = build_parser()
+    args = parser.parse_args(['tune', '--gguf', 'x.gguf', '--records', 'r.pt'])
+    assert args.merged_top_k == 1
+    assert args.merged_wall_s == 600.0
+    assert args.merged_screen is False
+    explicit = parser.parse_args(['tune', '--gguf', 'x.gguf', '--records', 'r.pt',
+                                  '--merged-top-k', '2', '--merged-wall-s', '0'])
+    assert explicit.merged_top_k == 2
+    assert explicit.merged_wall_s == 0.0
