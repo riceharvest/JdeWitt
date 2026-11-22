@@ -1421,7 +1421,7 @@ def tune_command(args):
                        else None)
                 rule.update({'agreement_on_winner': agreement, 'adapter_top2_gap': gap})
                 needed = wants_runner_up(agreement, gap)
-                rule['measured_runner_up'] = needed or top_k >= 2
+                rule['measured_runner_up'] = bool(needed or (top_k >= 2 and len(candidates) > 1))
                 if needed and top_k < 2:
                     # The marginal rule outranks the default cap: the winner's row
                     # just contradicted the curve that ranked it.
@@ -1487,7 +1487,12 @@ def tune_command(args):
                                          'scale': adapter_winner['scale'],
                                          'adapter_delta_br': adapter_winner.get('delta_br'),
                                          'label': 'screening only, not the shipped verdict'}),
-            'build': (dict(merged_rows[0]) if merged_rows else None),
+            'build': (None if best_row is None else
+                      {'tensors_changed': best_row['tensors_changed'],
+                       'changed_blocks_total': best_row['changed_blocks_total'],
+                       'elapsed_s': best_row['merge_s'],
+                       'revert_s': best_row['revert_s'],
+                       'revert_sidecar': None}),
             'metrics': (None if best_row is None else
                         {'delta_br': best_row['merged_delta_br'],
                          'drift_ln': best_row['merged_drift_ln'],
@@ -1496,15 +1501,6 @@ def tune_command(args):
                                         if best_row else None),
             'reverted': True,
         }
-        # The old single-arm fields keep their names: downstream cards and the
-        # adapter-card twin record read them, and now they describe the winner's
-        # merged row instead of the only row.
-        if best_row is not None:
-            merged_verification['build'] = {
-                'tensors_changed': best_row['tensors_changed'],
-                'changed_blocks_total': best_row['changed_blocks_total'],
-                'elapsed_s': best_row['merge_s'],
-                'revert_sidecar': None}
     elif args.no_verify:
         merged_verification = {'stage': 'not-run', 'reason': '--no-verify: the merged '
                                 'ppl ladder was skipped, so nothing here is a merged-byte verdict'}
