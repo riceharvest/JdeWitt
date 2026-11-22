@@ -1301,24 +1301,42 @@ def tune_command(args):
     adapter_winner = winner
     no_ship_reason = None
     merged_notes = []
-    if winner is not None and not args.no_verify:
+
+    def merged_candidate(arm):
+        """A branch-moving arm whose control damage the drift limit allows.
+
+        Deliberately NOT filtered by edit_survives(): that gate is a cos reading on
+        three sampled tensors, and the row this card exists to measure is what the
+        MERGED artifact keeps. A codec sample may reject every arm while the merge
+        still moves the branch (the artifact is the instrument then), so the merged
+        ladder gets to answer instead of inheriting the sample's refusal.
+        """
+        return ((arm.get('delta_br') or 0) > 0
+                and damage(arm) is not None and damage(arm) <= drift_budget)
+
+    if not args.no_verify and (winner is not None or any(merged_candidate(arm) for arm in arms)):
         top_k = max(1, int(getattr(args, 'merged_top_k', 1) or 1))
         wall_s = float(getattr(args, 'merged_wall_s', 0) or 0)
         # Candidate order is the adapter table's own ranking (the winner first, then
-        # descending delta_br), restricted to arms that are shippable ON that table:
-        # an arm outside it could not be the merged winner either.
+        # descending delta_br). When the adapter table produced no winner -- every
+        # arm was pruned by the codec sample -- the best branch-moving arm leads, so
+        # the merged bytes still get to decide.
         candidates, seen = [], set()
-        for arm in [winner] + sorted(
-                [a for a in arms if a is not winner
-                 and (a.get('delta_br') or 0) > 0
-                 and damage(a) is not None and damage(a) <= drift_budget
-                 and edit_survives(a, args.min_edit_cos)],
+        for arm in ([winner] if winner is not None else []) + sorted(
+                [a for a in arms if a is not winner and merged_candidate(a)],
                 key=lambda a: a['delta_br'], reverse=True):
             key = (arm['family'], arm['scale'])
             if key in seen:
                 continue
             seen.add(key)
             candidates.append(arm)
+        if winner is None and candidates:
+            merged_notes.append(
+                'the adapter table produced no winner: every branch-moving arm sat below the '
+                f'--min-edit-cos {args.min_edit_cos} codec sample (best '
+                f'{(candidates[0].get("fidelity") or {}).get("min_cos")}). The merged ppl ladder '
+                'measures the top branch-moving arm(s) on the served bytes, which is the row '
+                'that can decide whether the artifact keeps the removal.')
         merged_rows, notes = [], []
         rule = {'agreement_on_winner': None, 'adapter_top2_gap': None,
                 'tie_within': MERGED_ADAPTER_TIE, 'measured_runner_up': None}
