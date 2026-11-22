@@ -1061,6 +1061,62 @@ arms `measured_on: "merged"` with merged delta_br 0.4007 / 0.2557, and reverts t
 artifact to 80ff5222…. Evidence: `verification/p2/tune-ranking-noverify.json` and
 `verification/p2/tune-ranking-merged.json`.
 
+### P2 done gate: four merged arms in 135 s, zero tokens, one overturn (2026-11-22)
+
+The phase gate is one run, not the sum of P2b-P2e. `scripts/merge_bench.py` now
+takes its arms from a banked tune record (`--tune-run`), merges each in place,
+reads that record's own three corpora on the MERGED bytes (`--with-ppl`, prefill
+only), reverts, and prints both orders plus the first pair that flips. One
+command, one JSON, and the JSON prints the command that reproduces it:
+
+```
+python scripts/merge_bench.py --artifact /mnt/ssd/models/spark/p2/bench.gguf \
+    --axes /mnt/ssd/models/spark/p2/axes.pt --arms 4 \
+    --tune-run /mnt/ssd/models/spark/p2/tune-merged/tune.json --with-ppl \
+    --cache /mnt/ssd/models/spark/p2/dequant --jobs 16 \
+    --with-serial-reference --json-out verification/p2/gate.json
+```
+
+Measured on Spark 1.7B Q4_K_M (sha 80ff5222…, byte copy of the served file),
+footprint 10-27, `--arms 4` = the record's four adapter rows:
+
+| arm                   | adapter delta_br | merged delta_br | ratio | control drift |
+|-----------------------|------------------|-----------------|-------|---------------|
+| shared\|10-27@1.5     | 0.5802           | 0.2557          | 0.441 | 0.0844        |
+| perlayer\|10-27@1.5   | 0.5675           | 0.4007          | 0.706 | 0.0936        |
+| perlayer\|10-27@1.0   | 0.4184           | 0.1991          | 0.476 | 0.0341        |
+| shared\|10-27@1.0     | 0.3224           | 0.0399          | 0.124 | 0.0375        |
+
+- **One overturn.** The adapter order is shared@1.5 first; the merged order is
+  perlayer@1.5 first. First pair that flips: shared@1.5 (adapter 0.5802, merged
+  0.2557) against perlayer@1.5 (adapter 0.5675, merged 0.4007) — adapter margin
+  +0.0127, merged margin +0.145. The adapter table would have shipped shared@1.5.
+- **Wall clock.** 135.3 s for the four arms including the 12 prefill readings and
+  every sha256 pass (126.7 s is the per-arm breakdown, 8.6 s the between-arm sha
+  and I/O). Under the 180 s gate with margin; the same four arms cost 550 s/arm
+  when the merge was serial (R8), so P2c's pool is what pays for the readings.
+- **Zero tokens.** `tokens.generated == 0`, `prefill_readings == 12`,
+  `generated_tokens == 0`; nothing is decoded.
+- **Exact revert.** Every arm reverted to 80ff5222…; the artifact started and
+  ended on the pristine sha, and the `--jobs 1` serial reference of the first arm
+  reproduced its post-merge sha (c98af8d4…), so the parallel writer is the same
+  edit. Cache: 36 cold misses on arm 0, then 36 hits per later arm.
+- **Why this record.** `tune-spark.json` (also banked under
+  `/mnt/ssd/models/spark/p2/`) ranks 0-27 arms measured on the ppl-probe corpora:
+  its control corpus is 18.8 KB, i.e. 24 s per reading, so four arms x 3 readings
+  cannot fit the gate, and its base ppl (1.3438) belongs to different text — an
+  adapter delta_br from it is not comparable to a merged reading on the derived
+  corpora. The P2d record carries exactly four arms at footprint 10-27 and the
+  corpora/base its adapter rows were measured against, so both delta_br columns
+  subtract the same reference. `adapter_source` in the JSON names the file and
+  its sha256.
+- **A null overturn is not a pass.** If no pair flips, the JSON writes
+  `ranking_overturn: null` with R8's measured overstatement (adapter 0.215,
+  merged 0.119, ratio 0.553) and `ranking_overturn_recorded: false`, and the run
+  exits 1. The gate is a measured flip, never a citation dressed as one.
+
+Evidence: `verification/p2/gate.json`; tests `tests/test_merge_bench_ranking.py`.
+
 ### The codec floor: why the merge disagreed with the adapter (2026-11-22)
 
 `ggufio.preview_edit` runs the REAL quantizer on sampled blocks and answers "what

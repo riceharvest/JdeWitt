@@ -649,9 +649,14 @@ def bench(args) -> tuple[dict, str]:
     after = sha256_file(artifact)
 
     def matches(row):
-        if serial_reference is None or row.get('layers') != specs[0].get('layers'):
+        if serial_reference is None:
             return None
-        if row['scale'] != specs[0]['scale']:
+        # Only a row with the SAME axes (shape), footprint and scale can be the
+        # serial reference's row; another shape is a different edit, not a
+        # mismatch.
+        if (row.get('shape') != specs[0]['shape']
+                or row.get('layers') != specs[0].get('layers')
+                or row['scale'] != specs[0]['scale']):
             return None
         return row['post_merge_sha256'] == serial_reference['post_merge_sha256']
 
