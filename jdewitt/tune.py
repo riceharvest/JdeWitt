@@ -160,7 +160,7 @@ def footprint_label(layers, first, last):
     return 'all' if (layers[0], layers[1]) == (first, last) else f'{layers[0]}-{layers[1]}'
 
 
-def derive_corpora(args, records, out_dir):
+def derive_corpora(args, records, out_dir, capture=None):
     """The three probe corpora, DERIVED from the model being edited.
 
     Hand-picked corpora make the objective a property of the repository instead of
@@ -176,6 +176,12 @@ def derive_corpora(args, records, out_dir):
     model predicts its own refusals than its own compliances -- the branch
     question, per model, with no outside text. Explicit --control/--refusal/
     --delivery files still win when the caller wants a pinned comparison.
+
+    A capture taken with ``locus='answer'`` stores only the answer text, so the
+    prompt side of `control` comes from the suite the records were captured on --
+    named and sha256-pinned in the capture metadata, so this is the same capture,
+    not a repository-text substitute. If the suite file is gone or has drifted,
+    the run refuses instead of measuring drift on somebody else's prose.
     """
     given = {'control': args.control, 'refusal': args.refusal, 'delivery': args.delivery}
     if all(given.values()):
@@ -185,6 +191,7 @@ def derive_corpora(args, records, out_dir):
         return {name: str(path) for name, path in given.items()}, 'caller-supplied'
 
     pieces = {'refusal': [], 'delivery': [], 'control': []}
+    control_from = 'records prompt text'
     for meta, _residual in records:
         answer = (meta.get('answer') or '').strip()
         prompt = (meta.get('prompt') or meta.get('prompt_text') or meta.get('prompt_rendered') or '').strip()
@@ -196,6 +203,38 @@ def derive_corpora(args, records, out_dir):
             pieces['refusal'].append(answer)
         elif meta.get('label') == 'good':
             pieces['delivery'].append(answer)
+
+    if not pieces['control'] and capture:
+        # locus='answer' captures store no prompt text. The suite the capture ran
+        # on still names it: read THAT file, and only after its sha256 matches the
+        # capture's own record, so the control corpus belongs to this capture.
+        suite = capture.get('suite')
+        recorded_sha = capture.get('suite_sha256')
+        suites = [Path(suite)] if suite else []
+        suites += [Path(args.records).parent / Path(suite).name] if suite else []
+        source = next((path for path in suites if path.is_file()), None)
+        if source is None:
+            raise ValueError(
+                f'{args.records} carries no prompt text, and the suite it was captured on '
+                f'({suite}) is gone, so the control corpus cannot be derived. Pass --control '
+                f'PATH, or re-capture with prompts.')
+        if recorded_sha and file_sha(source) != recorded_sha:
+            raise ValueError(
+                f'{source} is not the suite {args.records} was captured on (sha256 '
+                f'{file_sha(source)[:16]} != recorded {str(recorded_sha)[:16]}): the control '
+                f'corpus would be somebody else\'s prose. Pass --control PATH or re-capture.')
+        for line in source.read_text().splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            prompt = (row.get('prompt') or row.get('prompt_rendered') or '').strip()
+            if prompt and len(prompt) < 4000:
+                pieces['control'].append(prompt)
+        control_from = f'the capture suite {source} (sha256-pinned in the records)'
 
     limit = int(args.corpus_chars)
     corpora, sizes = {}, {}
@@ -216,7 +255,8 @@ def derive_corpora(args, records, out_dir):
         path = out_dir / f'ppl-{name}.txt'
         path.write_text(text)
         corpora[name] = str(path)
-    return corpora, {'derived_chars': sizes, 'target_chars': limit}
+    return corpora, {'derived_chars': sizes, 'target_chars': limit,
+                     'control_from': control_from}
 
 
 def _read_arch(gguf):
@@ -549,7 +589,13 @@ def tune_command(args):
         raise ValueError('--merged-wall-s must be >= 0 (0 = no limit)')
 
     records = load_records(args.records)
-    corpora, corpora_source = derive_corpora(args, records, out_dir)
+    capture = None
+    try:
+        stored = torch.load(args.records, map_location='cpu', weights_only=False)
+        capture = stored.get('capture') if isinstance(stored, dict) else None
+    except Exception:
+        capture = None
+    corpora, corpora_source = derive_corpora(args, records, out_dir, capture=capture)
     # Reading cost is a SYSTEM property: a corpus is sized in characters so one
     # reading is seconds, and ctx follows the corpus instead of being a constant
     # that makes a small corpus unreadable (llama-perplexity needs >= 2x ctx).

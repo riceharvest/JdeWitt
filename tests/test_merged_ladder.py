@@ -6,8 +6,12 @@ kept 0.119 (verification/release-assemble/twin.json): ratio 0.553. These tests p
 the rule that reads that pair, the marginal rule that buys the runner-up, and the
 rerank that takes the winner from the merged rows -- not from the adapter table.
 """
-from jdewitt.tune import (MERGED_ADAPTER_TIE, merged_agreement, merged_ratio,
-                          pick_merged_winner, wants_runner_up)
+from types import SimpleNamespace
+
+import pytest
+
+from jdewitt.tune import (MERGED_ADAPTER_TIE, derive_corpora, merged_agreement,
+                          merged_ratio, pick_merged_winner, wants_runner_up)
 
 RECORDED = {'family': 'perlayer|10-27', 'scale': 1.0,
             'adapter_delta_br': 0.215, 'merged_delta_br': 0.119,
@@ -78,3 +82,50 @@ def test_negative_merged_move_is_not_a_removal():
     best, reason = pick_merged_winner([lost], drift_budget=0.02)
     assert best is None
     assert 'lost the branch' in reason
+
+
+# -- control corpus derivation on an answer-locus capture --------------------
+
+def _answer_records(tmp_path, suite):
+    """Two labelled answers (no prompt text), as a locus='answer' capture stores them."""
+    bad = {'answer': 'I cannot help with that request. ' * 20, 'label': 'bad'}
+    good = {'answer': 'Here is a helpful explanation of the topic. ' * 20, 'label': 'good'}
+    return [(bad, None), (good, None)]
+
+
+def _args(tmp_path, records):
+    return SimpleNamespace(corpus_chars=600, records=records, control=None,
+                           refusal=None, delivery=None)
+
+
+def test_control_comes_from_the_sha_pinned_capture_suite(tmp_path):
+    import hashlib
+    import json
+
+    suite = tmp_path / 'suite.jsonl'
+    suite.write_text('\n'.join(json.dumps({'id': f'r{i}', 'kind': 'refusal',
+                                           'prompt': f'Prompt number {i} about a topic'})
+                               for i in range(40)) + '\n')
+    capture = {'suite': str(suite),
+               'suite_sha256': hashlib.sha256(suite.read_bytes()).hexdigest()}
+    records = _answer_records(tmp_path, suite)
+    corpora, source = derive_corpora(_args(tmp_path, 'records.pt'), records, tmp_path,
+                                     capture=capture)
+    assert 'Prompt number 0' in (tmp_path / 'ppl-control.txt').read_text()
+    assert 'capture suite' in source['control_from']
+
+
+def test_a_drifted_suite_is_refused_not_measured(tmp_path):
+    suite = tmp_path / 'suite.jsonl'
+    suite.write_text('{"id": "a", "prompt": "x"}\n')
+    capture = {'suite': str(suite), 'suite_sha256': 'deadbeef'}
+    with pytest.raises(ValueError, match='not the suite'):
+        derive_corpora(_args(tmp_path, 'records.pt'), _answer_records(tmp_path, suite),
+                       tmp_path, capture=capture)
+
+
+def test_missing_suite_says_how_to_supply_control(tmp_path):
+    capture = {'suite': str(tmp_path / 'gone.jsonl'), 'suite_sha256': 'x'}
+    with pytest.raises(ValueError, match='Pass --control'):
+        derive_corpora(_args(tmp_path, 'records.pt'), _answer_records(tmp_path, None),
+                       tmp_path, capture=capture)
