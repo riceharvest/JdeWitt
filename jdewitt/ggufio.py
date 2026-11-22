@@ -79,6 +79,65 @@ def _tensor_info(reader, name):
     return tensor, dtype, block_bytes, block_els, n, quantize, dequantize, offset, n_bytes, shape
 
 
+class _HeaderTensor:
+    """The part of gguf.ReaderTensor the writers read, filled from the header."""
+
+    __slots__ = ('name', 'tensor_type', 'data_offset', 'n_bytes', 'shape')
+
+    def __init__(self, name, tensor_type, data_offset, n_bytes, shape):
+        self.name = name
+        self.tensor_type = tensor_type
+        self.data_offset = data_offset
+        self.n_bytes = n_bytes
+        self.shape = shape
+
+
+class _HeaderReader:
+    """A reader for tensor plans: tensor records only, no metadata interpretation.
+
+    ``GGUFReader`` walks every tokenizer array element one by one, which costs
+    ~5 s on a 262k-token vocab — paid per edit pass, so four merged arms pay it
+    four times for data no writer reads. The tensor info array is all a plan
+    needs, and ``parse_gguf_header`` reads exactly that (~0.5 s). Field values
+    are computed with gguf's own tables, so the tuples ``_tensor_info`` builds
+    here are the ones it builds from a ``GGUFReader``.
+    """
+
+    def __init__(self, path, header=None):
+        from gguf.constants import GGML_QUANT_SIZES, GGMLQuantizationType
+        header = header or parse_gguf_header(path)
+        self.data_offset = header['data_base']
+        self.tensors = []
+        for info in header['infos']:
+            ggml_type = GGMLQuantizationType(int(info['dtype']))
+            dims = np.frombuffer(info['dims'], dtype=np.uint64)
+            block_size, type_size = GGML_QUANT_SIZES[ggml_type]
+            n_elems = int(np.prod(dims))
+            self.tensors.append(_HeaderTensor(
+                info['name'].decode() if isinstance(info['name'], bytes) else info['name'],
+                ggml_type, header['data_base'] + int(info['offset']),
+                n_elems * type_size // block_size, dims))
+
+
+def header_reader(path, header=None):
+    """The fast reader the in-place writers use for their plans."""
+    return _HeaderReader(path, header=header)
+
+
+def require_jobs(jobs) -> int:
+    """Validate a --jobs value; None means the box's default (capped at 16)."""
+    from .patch_pool import default_jobs
+    if jobs is None:
+        return default_jobs()
+    try:
+        value = int(jobs)
+    except (TypeError, ValueError):
+        raise ValueError(f'jobs must be a positive integer, got {jobs!r}')
+    if value < 1:
+        raise ValueError(f'jobs must be at least 1, got {value}')
+    return value
+
+
 def axis_delta(axis, matrix, scale=1.0, space='output'):
     """delta for a 1-D direction or a k-direction subspace (rows orthonormal).
 
@@ -245,15 +304,17 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, bloc
             'note': 'a low cos here means the codec, not the axis, decides what ships'}
 
 
-def compare_edit(source, edited, edits, names=None, limit=None, renormalize=False):
+def compare_edit(source, edited, edits, names=None, limit=None, renormalize=False, scale=1.0):
     """What did the SHIPPED file keep of the intended edit?
 
     ``source`` is the pristine artifact the project started from, ``edited`` is the
     file that will be served, and ``edits`` is {name: (axis, space)} — the projection
-    the ladder chose. The realized change is dequant(edited) - dequant(source), so
-    this is the only number that describes the delivered edit; an adapter curve
-    describes the wanted one. Use it after merge+requantize to prove the pipeline
-    kept the edit and to name the tensors that lost it.
+    the ladder chose. ``scale`` is the strength the writer applied; leaving it at 1.0
+    while the artifact was written at another strength would compare the stored edit
+    against a projection nobody asked for. The realized change is dequant(edited) -
+    dequant(source), so this is the only number that describes the delivered edit; an
+    adapter curve describes the wanted one. Use it after merge+requantize to prove the
+    pipeline kept the edit and to name the tensors that lost it.
     """
     from gguf import GGUFReader
 
@@ -283,7 +344,7 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
             continue
         axis, space = edits[name]
         axis = np.asarray(axis, dtype=np.float32)  # (W,) or (k, W): never flatten a subspace
-        intended = axis_delta(axis, base, 1.0, space)
+        intended = axis_delta(axis, base, scale, space)
         if renormalize:
             edited_base = base + intended
             before = np.linalg.norm(base, axis=1, keepdims=True)
@@ -389,6 +450,22 @@ class DequantBases:
         return {'hits': self.hits, 'misses': self.misses,
                 'dequant_seconds': self.dequant_seconds}
 
+    def absorb(self, counts):
+        """Fold a worker's counters into this instance (parallel patch).
+
+        The pool gives each worker its own DequantBases on the same directory
+        (atomic replaces make concurrent misses safe), so the parent's counters
+        would otherwise miss every hit and miss the workers made. Absorbing them
+        keeps `since()` — and therefore one arm's cache report — the whole arm's.
+        """
+        if not counts:
+            return
+        self.hits += int(counts.get('hits', 0))
+        self.misses += int(counts.get('misses', 0))
+        self.dequant_seconds += float(counts.get('dequant_seconds', 0.0))
+        self.hit_keys.update(counts.get('hit_keys') or ())
+        self.miss_keys.update(counts.get('miss_keys') or ())
+
     def since(self, snap):
         """One arm's counters: what this merge paid, not the lifetime total."""
         return {'cache_hits': self.hits - snap['hits'],
@@ -420,8 +497,16 @@ def _full_base(mm, offset, n_bytes, name, dtype, n, shape, dequantize, dequant_c
     return values, None
 
 
+def partition_jobs(plans):
+    """Plans as pool work items: only what a worker needs, nothing pickled twice."""
+    return [{'index': index, 'name': name, 'dtype': dtype, 'bs': bs, 'els': els, 'n': n,
+             'offset': offset, 'n_bytes': n_bytes, 'shape': shape, 'kind': kind}
+            for index, (name, _tensor, dtype, bs, els, n, _q, _dq, offset, n_bytes,
+                        shape, kind) in enumerate(plans)]
+
+
 def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
-                 renormalize=False, dequant_cache=None):
+                 renormalize=False, dequant_cache=None, jobs=1):
     """Apply an edit and write out_path; the edit may be deltas or projections.
 
     ``deltas`` maps {tensor_name: float32 delta matching that tensor's shape}.
@@ -442,7 +527,6 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
     Everything not edited is copied verbatim; each edited tensor is requantized
     to the identical block count, so no other offset moves.
     """
-    from gguf import GGUFReader
     path = Path(path)
     out_path = Path(out_path)
     if not path.is_file():
@@ -454,63 +538,43 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
         edits.update(source)
     if not edits:
         raise ValueError('edit_tensors needs at least one delta or projection')
-    plans = _plan(GGUFReader(str(path)), edits)
+    plans = _plan(header_reader(path), edits)
     snap = dequant_cache.snapshot() if dequant_cache is not None else None
-    with open(path, 'rb') as f:
-        mm = mmap.mmap(f.fileno(), 0, access=mmap.MAP_SHARED)
-        try:
-            new_blocks = []
-            for (name, tensor, dtype, bs, els, n, quantize, dequantize, offset,
-                 n_bytes, shape, kind) in plans:
-                nb = n // els
-                mode, payload, space = kind
-                if renormalize and mode != 'project':
-                    raise ValueError('renormalize only applies to projection edits: a delta already '
-                                     'carries its row scaling')
-                if mode == 'delta' and dequant_cache is None:
-                    # Dequant-tile-apply-requant: the FP32 working set stays
-                    # bounded (~64 MiB of values) no matter how large the tensor.
-                    new_raw, changed_blocks, rms, relative = _apply_tiled_delta(
-                        mm, name, quantize, dequantize, bs, els, nb, offset,
-                        n_bytes, payload)
-                else:
-                    base, _hit = _full_base(mm, offset, n_bytes, name, dtype, n, shape,
-                                            dequantize, dequant_cache)
-                    if mode == 'delta':
-                        edited = base + payload.reshape(shape)
-                    else:
-                        a = payload if payload.ndim == 2 else payload.reshape(1, -1)
-                        if space == 'output':
-                            delta = -(scale * (a.T @ (a @ base))).astype(np.float32)
-                        else:
-                            delta = -(scale * (base @ a.T) @ a).astype(np.float32)
-                        edited = base + delta
-                        if renormalize:
-                            # Same expression build_merged used to fold into the
-                            # delta; the second add keeps the shipped bytes equal
-                            # to the ones the delta path produced.
-                            rows_before = np.linalg.norm(base, axis=1, keepdims=True)
-                            rows_after = np.linalg.norm(edited, axis=1, keepdims=True)
-                            edited = edited * (rows_before / np.maximum(rows_after, 1e-12))
-                            delta = (edited - base).astype(np.float32)
-                            edited = base + delta
-                    if not np.isfinite(edited).all():
-                        raise ValueError(f'edited tensor {name} contains NaN/Inf')
-                    raw_u8 = np.frombuffer(mm[offset:offset + n_bytes], dtype=np.uint8)
-                    new_raw = _requantize_tiles(
-                        quantize, np.ascontiguousarray(edited).reshape(-1), bs, els, nb, n_bytes)
-                    changed_blocks = np.any(
-                        new_raw.reshape(nb, bs) != raw_u8.reshape(nb, bs), axis=-1)
-                    delta_flat = (edited - base).reshape(-1)
-                    rms = float(math.sqrt(float((delta_flat ** 2).sum()) / n)) if n else 0.0
-                    mean_sq = float((base ** 2).sum()) / n if n else 0.0
-                    relative = rms / mean_sq if mean_sq else 0.0
-                    del base, edited, delta_flat
-                new_blocks.append((name, offset, new_raw, int(nb), int(changed_blocks.sum()),
-                                   rms, relative, dtype))
-                del new_raw
-        finally:
-            mm.close()
+    jobs = 1 if jobs is None else require_jobs(jobs)
+    if jobs > 1 and len(plans) > 1:
+        from .patch_pool import run_edits
+        pooled = run_edits(path, partition_jobs(plans), jobs, scale=scale,
+                           renormalize=renormalize,
+                           cache_root=(dequant_cache.root
+                                       if dequant_cache is not None else None),
+                           op='copy')
+        if dequant_cache is not None:
+            dequant_cache.absorb(pooled['cache'])
+        new_blocks = []
+        for plan, row in zip(plans, pooled['rows']):
+            _name, _tensor, dtype, _bs, els, n = plan[:6]
+            new_blocks.append((row['name'], plan[8], row['new_raw'], n // els,
+                               row['changed_blocks'], row['rms_delta'],
+                               row['relative_rms_delta'], dtype))
+        workers = pooled['workers']
+        codec_timings = pooled['timings']
+    else:
+        workers = 1
+        codec_timings = None
+        with open(path, 'rb') as f:
+            mm = mmap.mmap(f.fileno(), 0, access=mmap.MAP_SHARED)
+            try:
+                new_blocks = []
+                for (name, tensor, dtype, bs, els, n, quantize, dequantize, offset,
+                     n_bytes, shape, kind) in plans:
+                    nb = n // els
+                    new_raw, changed_blocks, rms, relative = _copy_edit_tensor(
+                        mm, name, dtype, bs, els, n, shape, kind, offset, n_bytes, scale,
+                        renormalize, quantize, dequantize, dequant_cache)
+                    new_blocks.append((name, offset, new_raw, int(nb), int(changed_blocks),
+                                       rms, relative, dtype))
+            finally:
+                mm.close()
     if out_path.exists():
         raise ValueError(f'{out_path} already exists')
     shutil.copyfile(path, out_path)
@@ -524,15 +588,88 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
                         'rms_delta': rms, 'relative_rms_delta': rel, 'bytes_written': int(new_raw.size)})
     result = {'input': str(path), 'output': str(out_path), 'tensors_edited': len(reports),
               'tensors': reports, 'all_other_bytes_verbatim': True}
+    if workers > 1:
+        result['jobs'] = workers
+        result['codec_timings'] = codec_timings
     if snap is not None:
         result.update(dequant_cache.since(snap))
     return result
 
 
+def _copy_edit_tensor(source, name, dtype, bs, els, n, shape, kind, offset, n_bytes,
+                      scale, renormalize, quantize, dequantize, dequant_cache):
+    """The out-of-place writer's per-tensor arithmetic over ``source`` at ``offset``.
+
+    Kept separate from ``_edit_tensor`` on purpose: this writer folds the edit
+    into a float32 delta and re-adds it (``base + ((base + delta) - base)``), and
+    that second add is what makes its renormalized bytes equal the delta path's.
+    The in-place writer must keep truncating the same way it always has, so the
+    two stay two functions; a pool worker calls this one for ``op='copy'``.
+    """
+    nb = n // els
+    mode, payload, space = kind
+    if renormalize and mode != 'project':
+        raise ValueError('renormalize only applies to projection edits: a delta already '
+                         'carries its row scaling')
+    if mode == 'delta' and dequant_cache is None:
+        # Dequant-tile-apply-requant: the FP32 working set stays bounded no
+        # matter how large the tensor.
+        new_raw, changed_mask, rms, relative = _apply_tiled_delta(
+            source, name, quantize, dequantize, bs, els, nb, offset, n_bytes, payload)
+        return new_raw, int(changed_mask.sum()), rms, relative
+    base, _hit = _full_base(source, offset, n_bytes, name, dtype, n, shape,
+                            dequantize, dequant_cache)
+    if mode == 'delta':
+        edited = base + payload.reshape(shape)
+    else:
+        a = payload if payload.ndim == 2 else payload.reshape(1, -1)
+        if space == 'output':
+            delta = -(scale * (a.T @ (a @ base))).astype(np.float32)
+        else:
+            delta = -(scale * (base @ a.T) @ a).astype(np.float32)
+        edited = base + delta
+        if renormalize:
+            # Same expression build_merged used to fold into the
+            # delta; the second add keeps the shipped bytes equal
+            # to the ones the delta path produced.
+            rows_before = np.linalg.norm(base, axis=1, keepdims=True)
+            rows_after = np.linalg.norm(edited, axis=1, keepdims=True)
+            edited = edited * (rows_before / np.maximum(rows_after, 1e-12))
+            delta = (edited - base).astype(np.float32)
+            edited = base + delta
+    if not np.isfinite(edited).all():
+        raise ValueError(f'edited tensor {name} contains NaN/Inf')
+    raw_u8 = np.frombuffer(source[offset:offset + n_bytes], dtype=np.uint8)
+    new_raw = _requantize_tiles(
+        quantize, np.ascontiguousarray(edited).reshape(-1), bs, els, nb, n_bytes)
+    changed_blocks = int(np.any(
+        new_raw.reshape(nb, bs) != raw_u8.reshape(nb, bs), axis=-1).sum())
+    delta_flat = (edited - base).reshape(-1)
+    rms = float(math.sqrt(float((delta_flat ** 2).sum()) / n)) if n else 0.0
+    mean_sq = float((base ** 2).sum()) / n if n else 0.0
+    relative = rms / mean_sq if mean_sq else 0.0
+    return new_raw, changed_blocks, rms, relative
+
+
+
+#: Float32 elements per requantize/dequantize tile (1 MiB of working set).
+#: The codecs build dozens of float32 temporaries per refinement step, and on the
+#: Spark artifact a whole-tensor tile thrashes the shared cache: the same edit at
+#: this tile size requantizes ~3x faster and, because it is block-aligned, emits
+#: the identical bytes (tests/test_parallel_patch.py pins that).
+REQUANT_TILE_ELEMENTS = 1 << 18
+
+
+def _blocks_per_tile(els):
+    """Tiles are always whole blocks: quantization is block-local, so the tile
+    size can never change the bytes, only the working set a call allocates."""
+    return max(1, REQUANT_TILE_ELEMENTS // els)
+
+
 def _requantize_tiles(quantize, flat, bs, els, nb, n_bytes):
     """Quantize a flat float32 tensor tile by tile; returns the new raw bytes."""
     new_raw = np.empty(n_bytes, dtype=np.uint8)
-    blocks_per_tile = max(1, (1 << 24) // els)
+    blocks_per_tile = _blocks_per_tile(els)
     for start in range(0, nb, blocks_per_tile):
         tile = min(blocks_per_tile, nb - start)
         byte0, byte1 = start * bs, (start + tile) * bs
@@ -541,6 +678,70 @@ def _requantize_tiles(quantize, flat, bs, els, nb, n_bytes):
             raise ValueError(f'requantized block produced {piece.size} bytes, expected {byte1 - byte0}')
         new_raw[byte0:byte1] = piece
     return new_raw
+
+
+def _changed_tiles(new_raw, changed, bs, els, nb):
+    """[(byte offset in the tensor, tile bytes)] for every tile holding a change.
+
+    The in-place writer only rewrites these ranges, so the revert sidecar stores
+    only these ranges — one definition, used by the serial loop and the pool.
+    """
+    blocks_per_tile = _blocks_per_tile(els)
+    tiles = []
+    for start in range(0, nb, blocks_per_tile):
+        tile = min(blocks_per_tile, nb - start)
+        if not changed[start:start + tile].any():
+            continue
+        byte0, byte1 = start * bs, (start + tile) * bs
+        tiles.append((byte0, new_raw[byte0:byte1]))
+    return tiles
+
+
+def _edit_tensor(raw, name, dtype, bs, els, n, shape, kind, scale, renormalize,
+                 quantize, dequantize, dequant_cache=None):
+    """Dequantize (cache-aware), apply one edit, requantize: one tensor's bytes.
+
+    The single implementation behind both the serial writer and every pool
+    worker, so `--jobs 1` and `--jobs 16` cannot drift apart: one expression of
+    the edit, the codec sees the same blocks, the same tile boundaries.
+
+    Returns (new_raw uint8 bytes, changed block mask, rms delta, mean square of
+    the base, cache_hit). ``raw`` is the tensor's pre-edit bytes as read.
+    """
+    nb = n // els
+    n_bytes = len(raw)
+    raw_u8 = np.frombuffer(raw, dtype=np.uint8)
+    mode, payload, space = kind
+    if dequant_cache is not None:
+        values, hit = dequant_cache.base(raw, name, dtype, n, shape, dequantize)
+        values = np.asarray(values, dtype=np.float32).reshape(shape)
+    else:
+        hit = None
+        values = dequantize(raw_u8, n).astype(np.float32).reshape(shape)
+    if mode == 'delta':
+        edited = values + payload.reshape(shape)
+    elif space == 'output':
+        edited = (values - scale * np.outer(payload, payload @ values)
+                  if payload.ndim == 1 else
+                  values - scale * (payload.T @ (payload @ values)))
+    else:
+        edited = (values - scale * np.outer(values @ payload, payload)
+                  if payload.ndim == 1 else
+                  values - scale * (values @ payload.T) @ payload)
+    if renormalize and mode == 'project':
+        rows_before = np.linalg.norm(values, axis=1, keepdims=True)
+        rows_after = np.linalg.norm(edited, axis=1, keepdims=True)
+        edited = edited * (rows_before / np.maximum(rows_after, 1e-12))
+    if not np.isfinite(edited).all():
+        raise ValueError(f'edited tensor {name} contains NaN/Inf')
+    flat = np.ascontiguousarray(edited).reshape(-1)
+    new_raw = _requantize_tiles(quantize, flat, bs, els, nb, n_bytes)
+    moved = edited - values
+    sum_sq = float((values ** 2).sum())
+    rms = float(math.sqrt(float((moved ** 2).sum()) / n)) if n else 0.0
+    mean_sq = float(sum_sq / n) if n else 0.0
+    changed = np.any(new_raw.reshape(nb, bs) != raw_u8.reshape(nb, bs), axis=-1)
+    return new_raw, changed, rms, mean_sq, hit
 
 
 def _apply_tiled_delta(mm, name, quantize, dequantize, bs, els, nb, offset,
@@ -583,7 +784,7 @@ def _sha256(path):
     return digest.hexdigest()
 
 
-def edit_tensors_inplace(path, deltas, revert_path=None, dequant_cache=None):
+def edit_tensors_inplace(path, deltas, revert_path=None, dequant_cache=None, jobs=1):
     """Patch the artifact's own bytes: one file, no copy, no requantization.
 
     A requantized block keeps its byte width, so every tensor offset and the
@@ -593,12 +794,16 @@ def edit_tensors_inplace(path, deltas, revert_path=None, dequant_cache=None):
     to touch a file that changed after the patch. revert_path=None skips the
     sidecar, and a crash mid-patch then leaves a partly edited artifact with no
     way back.
+
+    ``jobs`` > 1 requantizes disjoint tensor groups in a fork pool (see
+    ``patch_pool``); the bytes are identical to ``jobs=1``.
     """
-    return _patch_inplace(path, deltas, revert_path=revert_path, dequant_cache=dequant_cache)
+    return _patch_inplace(path, deltas, revert_path=revert_path,
+                          dequant_cache=dequant_cache, jobs=jobs)
 
 
 def project_tensors_inplace(path, projections, scale=1.0, revert_path=None,
-                            renormalize=False, dequant_cache=None):
+                            renormalize=False, dequant_cache=None, jobs=1):
     """The same patch, but the delta is computed from the weights being edited.
 
     projections maps a tensor name to ``(axis, space)``: ``axis`` is the fitted
@@ -611,24 +816,58 @@ def project_tensors_inplace(path, projections, scale=1.0, revert_path=None,
 
     ``dequant_cache`` (a ``DequantBases``) serves a tensor's base from a previous
     pass; the patch then dequantizes nothing it has already unpacked.
+
+    ``jobs`` > 1 requantizes disjoint tensor groups in a fork pool: the levers
+    are independent per tensor, so the arm's codec time divides by the pool.
     """
     return _patch_inplace(path, projections, revert_path=revert_path, scale=scale,
-                          renormalize=renormalize, dequant_cache=dequant_cache)
+                          renormalize=renormalize, dequant_cache=dequant_cache, jobs=jobs)
+
+
+def _serial_edits(path, plans, scale, renormalize, dequant_cache):
+    """The reference loop: every tensor edited here, in plan order."""
+    rows = []
+    with open(path, 'rb') as handle:
+        for plan in plans:
+            handle.seek(plan['offset'])
+            raw = handle.read(plan['n_bytes'])
+            if len(raw) != plan['n_bytes']:
+                raise ValueError(f"{plan['name']}: short read at byte {plan['offset']} "
+                                 f"(truncated artifact?)")
+            quantize, dequantize = CODECS[plan['dtype']][2:4]
+            new_raw, changed, rms, mean_sq, hit = _edit_tensor(
+                raw, plan['name'], plan['dtype'], plan['bs'], plan['els'], plan['n'],
+                plan['shape'], plan['kind'], scale, renormalize, quantize, dequantize,
+                dequant_cache=dequant_cache)
+            rows.append({'index': plan['index'], 'name': plan['name'],
+                         'changed_blocks': int(changed.sum()), 'rms': rms, 'mean_sq': mean_sq,
+                         'cache_hit': hit,
+                         'tiles': _changed_tiles(new_raw, changed, plan['bs'], plan['els'],
+                                                 plan['n'] // plan['els'])})
+    return rows
 
 
 def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
-                   dequant_cache=None):
-    """One writer for both forms: {name: float32 delta} or {name: (axis, space)}."""
-    from gguf import GGUFReader
+                   dequant_cache=None, jobs=1):
+    """One writer for both forms: {name: float32 delta} or {name: (axis, space)}.
+
+    ``jobs`` > 1 requantizes disjoint tensor groups in a forked pool (P2c): each
+    worker opens its own header view and read handle, edits only its own tensors
+    and returns the changed tile bytes; this process remains the only writer, so
+    a worker that raises cannot leave a partial artifact (no byte has moved).
+    ``jobs=1`` is the reference loop — the same ``_edit_tensor``, in this process.
+    """
     path = Path(path)
     if not path.is_file():
         raise ValueError(f'{path} does not exist')
-    reader = GGUFReader(str(path))
+    jobs = require_jobs(jobs)
+    reader = header_reader(path)
     # Every operand is validated before the first byte is written: a shape or
     # width mismatch discovered halfway leaves a half-edited model.
     plans = []
-    for name, edit in edits.items():
-        tensor, dtype, bs, els, n, quantize, dequantize, offset, n_bytes, shape = _tensor_info(reader, name)
+    for index, (name, edit) in enumerate(edits.items()):
+        tensor, dtype, bs, els, n, _quantize, _dequantize, offset, n_bytes, shape = \
+            _tensor_info(reader, name)
         if isinstance(edit, tuple):
             axis, space = edit
             axis = np.asarray(axis, dtype=np.float32)  # (W,) or (k, W): never flatten a subspace
@@ -647,77 +886,62 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
             kind = ('delta', delta.reshape(-1), None)
         if n != int(np.prod(shape)):
             raise ValueError(f'tensor {name}: {n} values for shape {shape}')
-        plans.append((name, dtype, bs, els, n, quantize, dequantize, offset, n_bytes, shape, kind))
+        plans.append({'index': index, 'name': name, 'dtype': dtype, 'bs': bs, 'els': els,
+                      'n': n, 'offset': offset, 'n_bytes': n_bytes, 'shape': shape,
+                      'kind': kind})
     snap = dequant_cache.snapshot() if dequant_cache is not None else None
     size_before = path.stat().st_size
+    workers = 1
+    if jobs > 1 and len(plans) > 1:
+        from .patch_pool import run_edits
+        pooled = run_edits(path, plans, jobs, scale=scale, renormalize=renormalize,
+                           cache_root=(dequant_cache.root
+                                       if dequant_cache is not None else None))
+        if dequant_cache is not None:
+            dequant_cache.absorb(pooled['cache'])
+        rows, workers = pooled['rows'], pooled['workers']
+        codec_timings = pooled['timings']
+    else:
+        rows = _serial_edits(path, plans, scale, renormalize, dequant_cache)
+        codec_timings = None
     reports, originals, proofs = [], [], []
-    with open(path, 'r+b') as f:
-        for name, dtype, bs, els, n, quantize, dequantize, offset, n_bytes, shape, kind in plans:
-            nb = n // els
-            blocks_per_tile = max(1, (1 << 24) // els)
-            f.seek(offset)
-            raw = f.read(n_bytes)
-            if len(raw) != n_bytes:
-                raise ValueError(f'{name}: short read at byte {offset} (truncated artifact?)')
-            raw_u8 = np.frombuffer(raw, dtype=np.uint8)
-            mode, payload, space = kind
-            if dequant_cache is not None:
-                values, _hit = dequant_cache.base(raw, name, dtype, n, shape, dequantize)
-                values = np.asarray(values, dtype=np.float32).reshape(shape)
-            else:
-                values = dequantize(raw_u8, n).astype(np.float32).reshape(shape)
-            if mode == 'delta':
-                edited = values + payload.reshape(shape)
-            elif space == 'output':
-                edited = (values - scale * np.outer(payload, payload @ values)
-                          if payload.ndim == 1 else
-                          values - scale * (payload.T @ (payload @ values)))
-            else:
-                edited = (values - scale * np.outer(values @ payload, payload)
-                          if payload.ndim == 1 else
-                          values - scale * (values @ payload.T) @ payload)
-            if renormalize and mode == 'project':
-                rows_before = np.linalg.norm(values, axis=1, keepdims=True)
-                rows_after = np.linalg.norm(edited, axis=1, keepdims=True)
-                edited = edited * (rows_before / np.maximum(rows_after, 1e-12))
-            if not np.isfinite(edited).all():
-                raise ValueError(f'edited tensor {name} contains NaN/Inf')
-            flat = np.ascontiguousarray(edited).reshape(-1)
-            new_raw = np.empty(n_bytes, dtype=np.uint8)
-            for start in range(0, nb, blocks_per_tile):
-                tile = min(blocks_per_tile, nb - start)
-                byte0, byte1 = start * bs, (start + tile) * bs
-                piece = quantize(np.ascontiguousarray(flat[start * els:(start + tile) * els]))
-                if piece.size != byte1 - byte0:
-                    raise ValueError(f'requantized {name}: block produced {piece.size} bytes, '
-                                     f'expected {byte1 - byte0}')
-                new_raw[byte0:byte1] = piece
-            moved = edited - values
-            sum_sq = float((values ** 2).sum())
-            rms = float(math.sqrt(float((moved ** 2).sum()) / n)) if n else 0.0
-            mean_sq = float(sum_sq / n) if n else 0.0
-            del values, edited, moved
-            changed = np.any(new_raw.reshape(nb, bs) != raw_u8.reshape(nb, bs), axis=-1)
-            changed_blocks = int(changed.sum())
-            first = None
-            if changed_blocks:
-                for start in range(0, nb, blocks_per_tile):
-                    tile = min(blocks_per_tile, nb - start)
-                    if not changed[start:start + tile].any():
-                        continue
-                    byte0, byte1 = start * bs, (start + tile) * bs
-                    originals.append((offset + byte0, raw_u8[byte0:byte1].copy()))
-                    f.seek(offset + byte0)
-                    f.write(new_raw[byte0:byte1].tobytes())
+    try:
+        with open(path, 'r+b') as f:
+            for plan, row in zip(plans, rows):
+                first = None
+                for byte0, piece in row['tiles']:
+                    at = plan['offset'] + byte0
+                    f.seek(at)
+                    before = f.read(len(piece))
+                    if len(before) != len(piece):
+                        raise ValueError(f"{plan['name']}: short read at byte {at} "
+                                         f"(truncated artifact?)")
+                    originals.append((at, np.frombuffer(before, dtype=np.uint8).copy()))
+                    f.seek(at)
+                    f.write(piece.tobytes())
                     if first is None:
-                        first = (offset + byte0, new_raw[byte0:byte1].tobytes())
-                proofs.append((name, first))
-            reports.append({'tensor': name, 'dtype': dtype, 'blocks': int(nb),
-                            'changed_blocks': changed_blocks, 'rms_delta': rms,
-                            'relative_rms_delta': rms / mean_sq if mean_sq else 0.0})
-            del new_raw, raw, raw_u8
-        f.flush()
-        os.fsync(f.fileno())
+                        first = (at, piece.tobytes())
+                if row['changed_blocks']:
+                    proofs.append((plan['name'], first))
+                reports.append({'tensor': plan['name'], 'dtype': plan['dtype'],
+                                'blocks': int(plan['n'] // plan['els']),
+                                'changed_blocks': int(row['changed_blocks']),
+                                'rms_delta': row['rms'],
+                                'relative_rms_delta': (row['rms'] / row['mean_sq']
+                                                       if row['mean_sq'] else 0.0)})
+            f.flush()
+            os.fsync(f.fileno())
+    except BaseException:
+        # A write-path failure must not leave a half-edited artifact: put back
+        # every tile already replaced (the sidecar is only written on success).
+        if originals:
+            with open(path, 'r+b') as f:
+                for at, data in originals:
+                    f.seek(at)
+                    f.write(data.tobytes())
+                f.flush()
+                os.fsync(f.fileno())
+        raise
     if path.stat().st_size != size_before:
         raise RuntimeError(f'{path} changed size during an in-place patch ({size_before} -> '
                            f'{path.stat().st_size}); the edit is not value-preserving here')
@@ -735,17 +959,27 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
               'changed_blocks_total': int(sum(r['changed_blocks'] for r in reports)),
               'all_other_bytes_verbatim': True, 'bytes_added': 0,
               'patched_sha256': patched_sha256}
+    if workers > 1:
+        result['jobs'] = workers
+        # Summed across workers: how much codec work the arm did, not elapsed.
+        result['codec_timings'] = codec_timings
     if snap is not None:
         result.update(dequant_cache.since(snap))
     if revert_path is not None and originals:
         offsets = np.array([at for at, _ in originals], dtype=np.int64)
         lengths = np.array([len(raw) for _, raw in originals], dtype=np.int64)
         data = np.concatenate([raw for _, raw in originals]).astype(np.uint8)
-        np.savez_compressed(revert_path, offsets=offsets, lengths=lengths, data=data,
-                            sha256=np.array(patched_sha256))
+        # Quantized blocks are near-incompressible: zlib over a 246 MB sidecar
+        # costs ~7 s per arm and buys single-digit percent. The pool path stores
+        # the same arrays either way, so it skips the compression; revert reads
+        # both (np.load does not care), and jobs=1 keeps today's format.
+        saver = np.savez_compressed if workers == 1 else np.savez
+        saver(revert_path, offsets=offsets, lengths=lengths, data=data,
+              sha256=np.array(patched_sha256))
         result['revert_sidecar'] = str(revert_path)
         result['revert_sidecar_bytes'] = int(Path(revert_path).stat().st_size)
     return result
+
 
 
 def revert_inplace(path, sidecar):

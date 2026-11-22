@@ -32,7 +32,7 @@ full-precision originals.
 import re
 import torch
 from pathlib import Path
-from gguf import GGUFReader, GGUFWriter
+from gguf import GGUFReader, GGUFWriter  # GGUFReader: served_deltas' own reader
 
 from .errors import NoVerifiedAdapter
 
@@ -88,11 +88,15 @@ def gguf_weight_shapes(artifact):
     torch layout is the reversed pair, which is what ggufio.dequantize_tensor
     hands back.
     """
-    reader = GGUFReader(str(artifact))
+    # Tensor records only: GGUFReader walks every tokenizer array element, which
+    # costs ~5 s on a 262k-token vocab, and the merge path asks for shapes once
+    # per arm. header_reader reads the same records in ~0.5 s.
+    from .ggufio import header_reader
+    reader = header_reader(artifact)
     shapes = {}
     for t in reader.tensors:
         if len(t.shape) == 2:
-            shapes[t.name] = tuple(t.shape)  # (out, in)
+            shapes[t.name] = tuple(int(x) for x in t.shape)  # (out, in)
     return shapes
 
 def inferred_hidden_width(shapes):
@@ -279,7 +283,6 @@ def served_deltas(path, directions, tensor_names, strength=1.0, *,
     from .ggufio import dequantize_tensor, projection_delta
     d = directions.detach().float().cpu().numpy() if hasattr(directions, 'detach') else np.asarray(directions, dtype=np.float32)
     d = np.atleast_2d(d).astype(np.float32)
-    from gguf import GGUFReader
     reader = GGUFReader(str(path))
     if as_projections:
         # Shape only: no weight is dequantized here. dequantize_tensor returns

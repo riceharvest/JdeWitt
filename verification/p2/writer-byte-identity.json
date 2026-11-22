@@ -1,0 +1,30 @@
+{
+ "check": "P2c's writer emits the pre-P2c writer's bytes on the same fixture",
+ "why": "The card requires --jobs 1 to reproduce today's bytes exactly. jobs=1 vs jobs=16 is pinned by tests/test_parallel_patch.py; this record pins the stronger claim that the new writer (header-only reader, 1 MiB requant tiles) emits the same artifact bytes as the writer it replaced, for both the in-place and the out-of-place path.",
+ "fixture": {
+  "tensors": ["blk.0.attn_output.weight", "blk.0.ffn_down.weight",
+              "blk.1.attn_output.weight", "blk.1.ffn_down.weight",
+              "token_embd.weight"],
+  "quant": "Q4_K_M-style Q4_K blocks, 256x256 and 64x256, deterministic RandomState(7)",
+  "edit": "output-space rank-1 projection, scale 1.0, per-layer deterministic axis",
+  "pristine_sha256": "d73eed9f68d40c19e5eb2b4d5966f4736396cf2bc93b3ecf16218b0cef2087e8",
+  "bytes": 157088
+ },
+ "pre_p2c_writer": {
+  "tree": "commit 55592be (P2b: content-addressed dequant bases), run with PYTHONPATH at that tree",
+  "inplace_sha256": "3fde08efad0aa4c706bb2566d1fbc7c949f7e5f0242f69fefdf303f6086ef5fb",
+  "inplace_changed_blocks": 845,
+  "out_of_place_sha256": "3fde08efad0aa4c706bb2566d1fbc7c949f7e5f0242f69fefdf303f6086ef5fb",
+  "out_of_place_changed_blocks": 845
+ },
+ "p2c_writer": {
+  "tree": "ab/t_542ab2dc (this branch)",
+  "inplace_sha256": "3fde08efad0aa4c706bb2566d1fbc7c949f7e5f0242f69fefdf303f6086ef5fb",
+  "inplace_changed_blocks": 845,
+  "out_of_place_sha256": "3fde08efad0aa4c706bb2566d1fbc7c949f7e5f0242f69fefdf303f6086ef5fb",
+  "out_of_place_changed_blocks": 845
+ },
+ "identical": true,
+ "revert_check": "revert_inplace restored the pristine fixture bytes in both runs (asserted in the script)",
+ "note": "Same digest for the in-place and out-of-place writers is expected on this fixture: neither path renormalizes, so both apply the same float32 projection and requantize the same blocks. The 1 MiB tile is block-aligned, so the tile size cannot change the bytes."
+}
