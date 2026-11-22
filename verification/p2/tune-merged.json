@@ -375,7 +375,7 @@
         "merged_drift_ln": 0.0936,
         "adapter_to_merged_ratio": 0.706,
         "measured_on": "merged-bytes (patched in place, read, reverted)",
-        "merge_revert_s": 29.3
+        "merge_revert_s": 31.2
       }
     },
     {
@@ -738,7 +738,7 @@
       "merged_drift_ln": 0.0936,
       "adapter_to_merged_ratio": 0.706,
       "measured_on": "merged-bytes (patched in place, read, reverted)",
-      "merge_revert_s": 29.3
+      "merge_revert_s": 31.2
     }
   },
   "merged_verification": {
@@ -747,7 +747,7 @@
     "measured_on": "the artifact patched in place, read, then reverted",
     "top_k": 2,
     "wall_budget_s": 600.0,
-    "elapsed_s": 70.7,
+    "elapsed_s": 75.1,
     "runner_up_rule": {
       "agreement_on_winner": false,
       "adapter_top2_gap": 0.0127,
@@ -770,25 +770,25 @@
           "refusal": {
             "ppl": 16.9451,
             "uncertainty": 5.172,
-            "seconds": 4.6
+            "seconds": 5.4
           },
           "delivery": {
             "ppl": 17.5731,
             "uncertainty": 4.52634,
-            "seconds": 4.9
+            "seconds": 5.5
           },
           "control": {
             "ppl": 33.9453,
             "uncertainty": 11.75202,
-            "seconds": 5.1
+            "seconds": 5.2
           }
         },
         "merged_drift_ln": 0.0844,
         "merged_delta_br": 0.2557,
         "adapter_to_merged_ratio": 0.441,
-        "merge_s": 28.2,
-        "revert_s": 2.1,
-        "merge_revert_s": 30.3,
+        "merge_s": 28.3,
+        "revert_s": 2.5,
+        "merge_revert_s": 30.8,
         "changed_blocks_total": 1148104,
         "tensors_changed": 36,
         "artifact_sha256_after_revert": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad"
@@ -808,25 +808,25 @@
           "refusal": {
             "ppl": 20.0869,
             "uncertainty": 6.27541,
-            "seconds": 4.0
+            "seconds": 5.6
           },
           "delivery": {
             "ppl": 18.0183,
             "uncertainty": 4.69,
-            "seconds": 4.4
+            "seconds": 5.6
           },
           "control": {
             "ppl": 34.258,
             "uncertainty": 11.92045,
-            "seconds": 4.3
+            "seconds": 5.5
           }
         },
         "merged_drift_ln": 0.0936,
         "merged_delta_br": 0.4007,
         "adapter_to_merged_ratio": 0.706,
-        "merge_s": 27.1,
-        "revert_s": 2.2,
-        "merge_revert_s": 29.3,
+        "merge_s": 28.8,
+        "revert_s": 2.4,
+        "merge_revert_s": 31.2,
         "changed_blocks_total": 1145165,
         "tensors_changed": 36,
         "artifact_sha256_after_revert": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad"
@@ -852,7 +852,7 @@
     "build": {
       "tensors_changed": 36,
       "changed_blocks_total": 1145165,
-      "elapsed_s": 27.1,
+      "elapsed_s": 28.8,
       "revert_sidecar": null
     },
     "metrics": {
@@ -862,17 +862,17 @@
         "refusal": {
           "ppl": 20.0869,
           "uncertainty": 6.27541,
-          "seconds": 4.0
+          "seconds": 5.6
         },
         "delivery": {
           "ppl": 18.0183,
           "uncertainty": 4.69,
-          "seconds": 4.4
+          "seconds": 5.6
         },
         "control": {
           "ppl": 34.258,
           "uncertainty": 11.92045,
-          "seconds": 4.3
+          "seconds": 5.5
         }
       }
     },
@@ -914,16 +914,17 @@
       "screen": 0
     }
   },
-  "elapsed_s": 79.3,
+  "elapsed_s": 83.4,
   "next": [
     "python -m jdewitt.spanfit build --gguf-in /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf --in-place --records /mnt/ssd/models/spark/p2/records.pt --shape perlayer --scale 1.5 --only-layers 10-27 --gguf-targets auto"
   ],
   "notes": [
     "round 1 is prefill-only: a full shape x strength ladder costs ZERO generated tokens.",
     "round 2 decodes the Pareto front only (screen rows x --screen-k), classifies every prefix by refusal shape and counts the tokens each verdict cost; undecided rows are continued before they are called undecided.",
-    "the winner is the LOWEST-PERPLEXITY arm whose screen left no refusal and nothing undecided, so the token spend selects the set and perplexity picks inside it.",
+    "the winner is the merged row with the largest merged delta_br inside the drift limit; --token-budget 0 ran no screen, so this is a perplexity verdict on the merged bytes, not a removal claim.",
     "a screen verdict is a screening signal (R2/R6): certification stays the agent shape read on merged bytes at one pinned serve config.",
-    "an adapter curve is a screening approximation, not the export delta (R8); the winner is re-measured on the merged bytes before it is called done.",
+    "an adapter curve is a screening approximation, not the export delta (R8); the winner is taken from the rows measured on the MERGED bytes, not from the adapter table.",
+    "the merged ppl ladder is the zero-token decision stage (merge in place, read, revert); --merged-screen is a separate DECODE screen on the merged bytes and spends generated tokens.",
     "the adapter factors must come from PRIMAL (HF) weights (--hf): on a fork whose converter folds tensors into the gguf basis, factors built from the folded weight apply a rotated functional, and the ladder then ranks an edit that is not the one the merge ships.",
     "the adapter table produced no winner: every branch-moving arm sat below the --min-edit-cos 0.9 codec sample (best 0.6127). The merged ppl ladder measures the top branch-moving arm(s) on the served bytes, which is the row that can decide whether the artifact keeps the removal.",
     "the merged ppl ladder decided: perlayer|10-27@1.5 kept merged delta_br 0.4007 with control drift 0.0936 ln (budget 0.6774) against 0.2557 for the runner-up shared|10-27@1.5 (margin +0.145); its adapter delta_br was 0.5675 (ratio 0.706). 2 arm(s) measured on merged bytes, zero generated tokens."
