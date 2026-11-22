@@ -10,8 +10,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from jdewitt.tune import (MERGED_ADAPTER_TIE, derive_corpora, merged_agreement,
-                          merged_ratio, pick_merged_winner, wants_runner_up)
+from jdewitt.tune import (MERGED_ADAPTER_TIE, build_ranking, derive_corpora,
+                          merged_agreement, merged_ratio, pick_merged_winner,
+                          profile_comparison, ranking_note, wants_runner_up)
 
 RECORDED = {'family': 'perlayer|10-27', 'scale': 1.0,
             'adapter_delta_br': 0.215, 'merged_delta_br': 0.119,
@@ -82,6 +83,55 @@ def test_negative_merged_move_is_not_a_removal():
     best, reason = pick_merged_winner([lost], drift_budget=0.02)
     assert best is None
     assert 'lost the branch' in reason
+
+
+# -- the ranking block and the per-row marker (P2e) ---------------------------
+
+def test_ranking_is_null_on_the_adapter_basis_when_nothing_was_merged():
+    """--no-verify / a run that never merged: null is the honest value, not false."""
+    block = build_ranking('a.gguf', 'abc', None)
+    assert block == {'artifact_sha256': 'abc', 'artifact_path': 'a.gguf',
+                     'basis': 'adapter', 'ranking_valid_on_this_artifact': None,
+                     'adapter_to_merged_ratio': None, 'measured_on_merged': []}
+
+
+def test_ranking_names_the_measured_arms_and_reads_the_recorded_case():
+    block = build_ranking('a.gguf', 'abc', [dict(RECORDED)])
+    assert block['basis'] == 'merged'
+    assert block['ranking_valid_on_this_artifact'] is False   # the 0.553 case
+    assert block['adapter_to_merged_ratio'] == 0.553
+    assert block['measured_on_merged'] == ['perlayer|10-27@1.0']
+
+
+def test_ranking_prefers_the_deciding_row_over_the_largest_number():
+    deciding = {'family': 'shared|10-27', 'scale': 1.5, 'adapter_delta_br': 0.5802,
+                'merged_delta_br': 0.2557}
+    winner = {'family': 'perlayer|10-27', 'scale': 1.5, 'adapter_delta_br': 0.5675,
+              'merged_delta_br': 0.4007}
+    block = build_ranking('a.gguf', 'abc', [deciding, winner], deciding_row=winner)
+    assert block['ranking_valid_on_this_artifact'] is True
+    assert block['adapter_to_merged_ratio'] == 0.706
+    assert block['measured_on_merged'] == ['shared|10-27@1.5', 'perlayer|10-27@1.5']
+
+
+def test_ranking_note_says_the_adapter_number_is_a_screen():
+    assert ranking_note(None).startswith('ranking_valid_on_this_artifact=null -- an adapter')
+    assert ranking_note(False).startswith('ranking_valid_on_this_artifact=false -- an adapter')
+    assert ranking_note(False).endswith('screen the merged bytes.')
+
+
+def test_profile_comparison_rows_carry_the_marker_and_the_merged_numbers():
+    arms = [{'profile': 'flat', 'family': 'perlayer|10-27', 'scale': 1.5,
+             'drift_ln': 0.09, 'delta_br': 0.56, 'measured_on': 'merged',
+             'merged_delta_br': 0.40, 'merged_drift_ln': 0.092},
+            {'profile': 'flat', 'family': 'shared|10-27', 'scale': 1.5,
+             'drift_ln': 0.10, 'delta_br': 0.58}]
+    flat = profile_comparison(arms)['flat']
+    assert flat['measured_on']['perlayer|10-27@1.5'] == 'merged'
+    assert flat['merged_delta_br']['perlayer|10-27@1.5'] == 0.40
+    assert flat['merged_drift_ln']['perlayer|10-27@1.5'] == 0.092
+    assert flat['measured_on']['shared|10-27@1.5'] == 'adapter'
+    assert flat['merged_delta_br']['shared|10-27@1.5'] is None
 
 
 # -- control corpus derivation on an answer-locus capture --------------------

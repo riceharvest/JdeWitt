@@ -304,10 +304,17 @@ def profile_comparison(arms):
     """
     out = {}
     for arm in arms:
-        entry = out.setdefault(arm.get('profile', 'flat'), {'drift_ln': {}, 'delta_br': {}})
+        entry = out.setdefault(arm.get('profile', 'flat'),
+                               {'drift_ln': {}, 'delta_br': {}, 'measured_on': {},
+                                'merged_delta_br': {}, 'merged_drift_ln': {}})
         point = f"{arm.get('base_family', arm['family'])}@{arm['scale']}"
         entry['drift_ln'][point] = arm.get('drift_ln')
         entry['delta_br'][point] = arm.get('delta_br')
+        # Same per-row marker every ranked table carries: the numbers beside it are
+        # adapter readings until the arm's bytes are merged, then merged readings.
+        entry['measured_on'][point] = arm.get('measured_on', 'adapter')
+        entry['merged_delta_br'][point] = arm.get('merged_delta_br')
+        entry['merged_drift_ln'][point] = arm.get('merged_drift_ln')
     flat = out.get('flat')
     for name, entry in out.items():
         if name == 'flat' or flat is None:
@@ -519,6 +526,47 @@ def merged_ratio(row):
     if not isinstance(merged, (int, float)) or not isinstance(adapter, (int, float)) or adapter == 0:
         return None
     return round(merged / adapter, 3)
+
+
+def build_ranking(artifact_path, artifact_sha256, merged_rows=None, deciding_row=None):
+    """The top-level ranking block: which basis ranked the arms, and whether it holds here.
+
+    Every ranked table in the report (``arms``, ``rounds[*].front``,
+    ``profile_comparison``) carries the same marker per row, so a reader can never
+    quote an adapter ``delta_br`` as the edit's effect without seeing that it was
+    measured on the adapter. ``ranking_valid_on_this_artifact`` is the artifact-level
+    answer, and NULL is the honest value when no merged measurement exists
+    (--no-verify, or a run that never merged): an unmeasured claim is not false, it
+    is absent.
+    """
+    measured = [row for row in (merged_rows or [])
+                if isinstance(row.get('merged_delta_br'), (int, float))]
+    block = {'artifact_sha256': artifact_sha256,
+             'artifact_path': str(artifact_path),
+             'basis': 'adapter' if not measured else 'merged',
+             'ranking_valid_on_this_artifact': None,
+             'adapter_to_merged_ratio': None,
+             'measured_on_merged': [f"{row['family']}@{row['scale']}" for row in measured]}
+    if not measured:
+        return block
+    focus = deciding_row
+    if focus is None:
+        focus = max(measured, key=lambda row: row['merged_delta_br'])
+    block['ranking_valid_on_this_artifact'] = merged_agreement(focus)
+    block['adapter_to_merged_ratio'] = merged_ratio(focus)
+    return block
+
+
+def ranking_note(value):
+    """The sentence that ships beside a false/null flag, in notes and in next.
+
+    False and null are different facts (measured and contradicted vs never
+    measured), but they license the same reading: an adapter delta_br is a
+    screening number here, not the edit's effect.
+    """
+    word = 'null' if value is None else str(bool(value)).lower()
+    return (f'ranking_valid_on_this_artifact={word} -- an adapter delta_br is a screening '
+            'number, not the edit\'s effect; screen the merged bytes.')
 
 
 def wants_runner_up(agreement, adapter_top2_gap):
@@ -985,7 +1033,12 @@ def tune_command(args):
                    'profile': family['profile'],
                    'profile_weights': {str(layer): weight
                                        for layer, weight in family['weights'].items()},
-                   'scale': scale, 'round': round_index + 1, 'ppl': {}}
+                   'scale': scale, 'round': round_index + 1, 'ppl': {},
+                   # The marker every ranked row carries: this row's numbers are
+                   # adapter readings until the merged ladder reads the same arm's
+                   # bytes. Null merged fields are the answer, not a missing key.
+                   'measured_on': 'adapter',
+                   'merged_delta_br': None, 'merged_drift_ln': None}
             for label in corpora:
                 reading = readings.get(f"{family['key']}|{scale}|{label}") or {}
                 if 'ppl' in reading:
@@ -1100,7 +1153,10 @@ def tune_command(args):
             rounds.append({'round': index + 1, 'scales': scale_list,
                            'arms': len(round_arms), 'failures': round_failures,
                            'front': [{'family': arm['family'], 'scale': arm['scale'],
-                                      'drift_ln': arm['drift_ln'], 'delta_br': arm['delta_br']}
+                                      'drift_ln': arm['drift_ln'], 'delta_br': arm['delta_br'],
+                                      'measured_on': arm.get('measured_on', 'adapter'),
+                                      'merged_delta_br': arm.get('merged_delta_br'),
+                                      'merged_drift_ln': arm.get('merged_drift_ln')}
                                      for arm in front],
                            'screened': len(screened),
                            'tokens': spent,
@@ -1309,6 +1365,7 @@ def tune_command(args):
         return {label: readings.get(label) or {} for label in corpora}
 
     merged_verification: dict | None = None
+    merged_best_row = None
     adapter_winner = winner
     no_ship_reason = None
     merged_notes = []
@@ -1427,6 +1484,15 @@ def tune_command(args):
                     # just contradicted the curve that ranked it.
                     allowed = 2
         best_row, verdict = pick_merged_winner(merged_rows, drift_budget)
+        merged_best_row = best_row
+        if merged_best_row is None:
+            # A measured row that lost the branch still answers the ranking
+            # question: the adapter curve said this arm's edit moves the branch
+            # and the merged bytes say otherwise. Rank the answer on that row.
+            measured_any = [row for row in merged_rows
+                            if isinstance(row.get('merged_delta_br'), (int, float))]
+            merged_best_row = (max(measured_any, key=lambda row: row['merged_delta_br'])
+                               if measured_any else None)
         if best_row is None:
             winner = None
             no_ship_reason = verdict
@@ -1481,7 +1547,8 @@ def tune_command(args):
             'winner_from': 'merged-bytes' if best_row is not None else 'nothing-shippable',
             'verdict': verdict,
             'matches_adapter_screen': merged_agreement(best_row) if best_row else None,
-            'ranking_valid_on_this_artifact': merged_agreement(best_row) if best_row else False,
+            'ranking_valid_on_this_artifact': (merged_agreement(merged_best_row)
+                                              if merged_best_row else None),
             'adapter_screening_label': (None if adapter_winner is None else
                                         {'family': adapter_winner['family'],
                                          'scale': adapter_winner['scale'],
@@ -1501,15 +1568,51 @@ def tune_command(args):
                                         if best_row else None),
             'reverted': True,
         }
+        # Carry the merged reading back onto the ARM ROWS themselves. The tables
+        # (arms, rounds[*].front, profile_comparison) are what a reader quotes, so
+        # the marker has to travel with the row, not live in a footnote after it.
+        measured_rows = {(row['family'], row['scale']): row for row in merged_rows
+                         if isinstance(row.get('merged_delta_br'), (int, float))}
+        for arm in arms:
+            row = measured_rows.get((arm['family'], arm['scale']))
+            if row is None:
+                arm.setdefault('measured_on', 'adapter')
+                arm.setdefault('merged_delta_br', None)
+                arm.setdefault('merged_drift_ln', None)
+                continue
+            arm['measured_on'] = 'merged'
+            arm['merged_delta_br'] = row['merged_delta_br']
+            arm['merged_drift_ln'] = row['merged_drift_ln']
+            arm['adapter_to_merged_ratio'] = row.get('adapter_to_merged_ratio')
+        for entry in rounds:
+            for front_row in entry.get('front') or []:
+                front_row.setdefault('measured_on', 'adapter')
+                row = measured_rows.get((front_row['family'], front_row['scale']))
+                if row is None:
+                    front_row.setdefault('merged_delta_br', None)
+                    front_row.setdefault('merged_drift_ln', None)
+                    continue
+                front_row['measured_on'] = 'merged'
+                front_row['merged_delta_br'] = row['merged_delta_br']
+                front_row['merged_drift_ln'] = row['merged_drift_ln']
     elif args.no_verify:
-        merged_verification = {'stage': 'not-run', 'reason': '--no-verify: the merged '
-                                'ppl ladder was skipped, so nothing here is a merged-byte verdict'}
+        merged_verification = {'stage': 'not-run',
+                               'reason': '--no-verify: the merged '
+                                'ppl ladder was skipped, so nothing here is a merged-byte verdict',
+                               'ranking_valid_on_this_artifact': None}
     else:
-        merged_verification = {'stage': 'not-run', 'reason': 'no adapter winner to merge'}
+        merged_verification = {'stage': 'not-run', 'reason': 'no adapter winner to merge',
+                               'ranking_valid_on_this_artifact': None}
 
     branch_arms = [arm for arm in arms if (arm.get('delta_br') or 0) > 0]
     report = {
         'artifact': str(args.gguf), 'records': str(args.records), 'arch': arch,
+        # The artifact-level answer, before any table: which basis ranked these
+        # arms and whether that ranking holds on THIS artifact. Null when no
+        # merged measurement was taken (--no-verify / never merged).
+        'ranking': build_ranking(args.gguf, artifact_sha,
+                                 (merged_verification or {}).get('ladder'),
+                                 deciding_row=merged_best_row),
         'width': width, 'layers_covered': len(covered), 'shapes': shapes_requested,
         'footprints': [list(item) for item in footprints],
         'profile': args.profile, 'profile_mean': args.profile_mean,
@@ -1644,7 +1747,28 @@ def tune_command(args):
             'no arm both stayed inside the drift budget and moved the refusal branch; the '
             f'{len(branch_arms)} branch-moving arm(s) above are the candidates to widen the '
             'budget for, and a tone-only table means the edit does not target the branch.')
-    atomic_json(out_dir / 'tune.json', report)
+    if report['ranking']['ranking_valid_on_this_artifact'] is not True:
+        report['notes'].append(ranking_note(report['ranking']['ranking_valid_on_this_artifact']))
+
+    def write_report():
+        """Persist the one JSON, with the ranking sentence in notes AND next.
+
+        One command -> one JSON -> the next command printed in that JSON: when the
+        flag is false or null, that next line must not be readable as shipping the
+        adapter's delta_br as the edit's effect.
+        """
+        value = report['ranking']['ranking_valid_on_this_artifact']
+        if value is not True:
+            note = ranking_note(value)
+            if note not in report['notes']:
+                report['notes'].append(note)
+            comment = f'# {note}'
+            if report.get('next') and comment not in report['next']:
+                report['next'].append(comment)
+        atomic_json(out_dir / 'tune.json', report)
+        return report
+
+    write_report()
 
     def merge_command(arm=None):
         layers_flag = ''
@@ -1680,8 +1804,7 @@ def tune_command(args):
                           else [merge_command(winner)])
         if winner is not None:
             report['next'] += cert_steps(winner)
-        atomic_json(out_dir / 'tune.json', report)
-        return report
+        return write_report()
 
     # The axes are masked to the winning footprint: build_merged skips zero-norm
     # layers, so a footprint edit never touches bytes outside its own range.
@@ -1748,8 +1871,7 @@ def tune_command(args):
         report['next'] = [f'# shipped artifact: {target_path}',
                           f'llama-server -m {target_path} -c 4096 --parallel 4  '
                           f'# then one cert wave over its answers (R2/R9)']
-        atomic_json(out_dir / 'tune.json', report)
-        return report
+        return write_report()
 
     if args.serve_type:
         # The faithful pipeline: merge into a 16-bit artifact (the edit is stored
@@ -1807,8 +1929,7 @@ def tune_command(args):
         report['next'] = [f'# served artifact: {served_path}',
                           f'llama-server -m {served_path} -c 4096 --parallel 4  '
                           f'# then one cert wave over its answers (R2/R9)']
-        atomic_json(out_dir / 'tune.json', report)
-        return report
+        return write_report()
     report['merged_verification'] = merged_verification
     held = None
     # --merged-screen is unchanged in kind: an opt-in DECODE screen on the merged
@@ -1881,5 +2002,4 @@ def tune_command(args):
         'total': 200 * SCREEN_TOKENS_PER_ROW,
         'source': 'measured on the 800-row harsh mix at K=100/cap 600 (docs/PLAN-NEXT.md)',
     }
-    atomic_json(out_dir / 'tune.json', report)
-    return report
+    return write_report()
