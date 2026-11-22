@@ -598,9 +598,14 @@ def tune_command(args):
     corpora, corpora_source = derive_corpora(args, records, out_dir, capture=capture)
     # Reading cost is a SYSTEM property: a corpus is sized in characters so one
     # reading is seconds, and ctx follows the corpus instead of being a constant
-    # that makes a small corpus unreadable (llama-perplexity needs >= 2x ctx).
+    # that makes a small corpus unreadable (llama-perplexity needs >= 2x ctx
+    # tokens). The assumed chars/token matters: English on these tokenizers
+    # measures ~5 chars/token (Spark 1.7B: 1504 chars -> 299 tokens), so
+    # chars//10 is ~2 tokens per ctx unit and lands exactly ON the refusal
+    # boundary -- a 1500-char corpus then cannot be read at all. chars//20 is
+    # 2x inside the 5 chars/token case and still safe at 10.
     shortest = min(len(Path(path).read_text()) for path in corpora.values())
-    args.ctx = min(int(args.ctx), max(64, shortest // 10))
+    args.ctx = min(int(args.ctx), max(64, shortest // 20))
     axes_by_shape = {}
     for shape in shapes_requested:
         try:
