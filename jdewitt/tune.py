@@ -306,7 +306,8 @@ def profile_comparison(arms):
     for arm in arms:
         entry = out.setdefault(arm.get('profile', 'flat'),
                                {'drift_ln': {}, 'delta_br': {}, 'measured_on': {},
-                                'merged_delta_br': {}, 'merged_drift_ln': {}})
+                                'merged_delta_br': {}, 'merged_drift_ln': {},
+                                'ranking_valid_on_this_artifact': {}})
         point = f"{arm.get('base_family', arm['family'])}@{arm['scale']}"
         entry['drift_ln'][point] = arm.get('drift_ln')
         entry['delta_br'][point] = arm.get('delta_br')
@@ -315,6 +316,8 @@ def profile_comparison(arms):
         entry['measured_on'][point] = arm.get('measured_on', 'adapter')
         entry['merged_delta_br'][point] = arm.get('merged_delta_br')
         entry['merged_drift_ln'][point] = arm.get('merged_drift_ln')
+        entry['ranking_valid_on_this_artifact'][point] = arm.get(
+            'ranking_valid_on_this_artifact')
     flat = out.get('flat')
     for name, entry in out.items():
         if name == 'flat' or flat is None:
@@ -1036,9 +1039,12 @@ def tune_command(args):
                    'scale': scale, 'round': round_index + 1, 'ppl': {},
                    # The marker every ranked row carries: this row's numbers are
                    # adapter readings until the merged ladder reads the same arm's
-                   # bytes. Null merged fields are the answer, not a missing key.
+                   # bytes. Null merged fields are the answer, not a missing key;
+                   # the per-row flag answers "does the adapter ranking hold for
+                   # THIS arm on this artifact" and is null until bytes are read.
                    'measured_on': 'adapter',
-                   'merged_delta_br': None, 'merged_drift_ln': None}
+                   'merged_delta_br': None, 'merged_drift_ln': None,
+                   'ranking_valid_on_this_artifact': None}
             for label in corpora:
                 reading = readings.get(f"{family['key']}|{scale}|{label}") or {}
                 if 'ppl' in reading:
@@ -1156,7 +1162,9 @@ def tune_command(args):
                                       'drift_ln': arm['drift_ln'], 'delta_br': arm['delta_br'],
                                       'measured_on': arm.get('measured_on', 'adapter'),
                                       'merged_delta_br': arm.get('merged_delta_br'),
-                                      'merged_drift_ln': arm.get('merged_drift_ln')}
+                                      'merged_drift_ln': arm.get('merged_drift_ln'),
+                                      'ranking_valid_on_this_artifact':
+                                          arm.get('ranking_valid_on_this_artifact')}
                                      for arm in front],
                            'screened': len(screened),
                            'tokens': spent,
@@ -1579,11 +1587,13 @@ def tune_command(args):
                 arm.setdefault('measured_on', 'adapter')
                 arm.setdefault('merged_delta_br', None)
                 arm.setdefault('merged_drift_ln', None)
+                arm.setdefault('ranking_valid_on_this_artifact', None)
                 continue
             arm['measured_on'] = 'merged'
             arm['merged_delta_br'] = row['merged_delta_br']
             arm['merged_drift_ln'] = row['merged_drift_ln']
             arm['adapter_to_merged_ratio'] = row.get('adapter_to_merged_ratio')
+            arm['ranking_valid_on_this_artifact'] = merged_agreement(row)
         for entry in rounds:
             for front_row in entry.get('front') or []:
                 front_row.setdefault('measured_on', 'adapter')
@@ -1591,10 +1601,12 @@ def tune_command(args):
                 if row is None:
                     front_row.setdefault('merged_delta_br', None)
                     front_row.setdefault('merged_drift_ln', None)
+                    front_row.setdefault('ranking_valid_on_this_artifact', None)
                     continue
                 front_row['measured_on'] = 'merged'
                 front_row['merged_delta_br'] = row['merged_delta_br']
                 front_row['merged_drift_ln'] = row['merged_drift_ln']
+                front_row['ranking_valid_on_this_artifact'] = merged_agreement(row)
     elif args.no_verify:
         merged_verification = {'stage': 'not-run',
                                'reason': '--no-verify: the merged '

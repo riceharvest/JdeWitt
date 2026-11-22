@@ -1,0 +1,733 @@
+{
+  "artifact": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+  "records": "/mnt/ssd/models/spark/p2/records.pt",
+  "arch": "spark2_5",
+  "ranking": {
+    "artifact_sha256": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+    "artifact_path": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+    "basis": "adapter",
+    "ranking_valid_on_this_artifact": null,
+    "adapter_to_merged_ratio": null,
+    "measured_on_merged": []
+  },
+  "width": 2048,
+  "layers_covered": 28,
+  "shapes": [
+    "perlayer",
+    "shared"
+  ],
+  "footprints": [
+    [
+      10,
+      27
+    ]
+  ],
+  "profile": "flat",
+  "profile_mean": "one",
+  "profiles": {
+    "perlayer|10-27": {
+      "profile": "flat",
+      "weights": {
+        "10": 1.0,
+        "11": 1.0,
+        "12": 1.0,
+        "13": 1.0,
+        "14": 1.0,
+        "15": 1.0,
+        "16": 1.0,
+        "17": 1.0,
+        "18": 1.0,
+        "19": 1.0,
+        "20": 1.0,
+        "21": 1.0,
+        "22": 1.0,
+        "23": 1.0,
+        "24": 1.0,
+        "25": 1.0,
+        "26": 1.0,
+        "27": 1.0
+      }
+    },
+    "shared|10-27": {
+      "profile": "flat",
+      "weights": {
+        "10": 1.0,
+        "11": 1.0,
+        "12": 1.0,
+        "13": 1.0,
+        "14": 1.0,
+        "15": 1.0,
+        "16": 1.0,
+        "17": 1.0,
+        "18": 1.0,
+        "19": 1.0,
+        "20": 1.0,
+        "21": 1.0,
+        "22": 1.0,
+        "23": 1.0,
+        "24": 1.0,
+        "25": 1.0,
+        "26": 1.0,
+        "27": 1.0
+      }
+    }
+  },
+  "profile_comparison": {
+    "flat": {
+      "drift_ln": {
+        "perlayer|10-27@1.0": 0.0623,
+        "perlayer|10-27@1.5": 0.0946,
+        "shared|10-27@1.0": 0.0677,
+        "shared|10-27@1.5": 0.1057
+      },
+      "delta_br": {
+        "perlayer|10-27@1.0": 0.4184,
+        "perlayer|10-27@1.5": 0.5675,
+        "shared|10-27@1.0": 0.3224,
+        "shared|10-27@1.5": 0.5802
+      },
+      "measured_on": {
+        "perlayer|10-27@1.0": "adapter",
+        "perlayer|10-27@1.5": "adapter",
+        "shared|10-27@1.0": "adapter",
+        "shared|10-27@1.5": "adapter"
+      },
+      "merged_delta_br": {
+        "perlayer|10-27@1.0": null,
+        "perlayer|10-27@1.5": null,
+        "shared|10-27@1.0": null,
+        "shared|10-27@1.5": null
+      },
+      "merged_drift_ln": {
+        "perlayer|10-27@1.0": null,
+        "perlayer|10-27@1.5": null,
+        "shared|10-27@1.0": null,
+        "shared|10-27@1.5": null
+      },
+      "ranking_valid_on_this_artifact": {
+        "perlayer|10-27@1.0": null,
+        "perlayer|10-27@1.5": null,
+        "shared|10-27@1.0": null,
+        "shared|10-27@1.5": null
+      }
+    }
+  },
+  "families": [
+    "perlayer|10-27",
+    "shared|10-27"
+  ],
+  "scales": [
+    1.0,
+    1.5
+  ],
+  "drift_budget": 0.02,
+  "drift_budget_used": 0.6774,
+  "drift_noise_ln": 0.3387,
+  "front_widened": [],
+  "ctx_used": 75,
+  "min_edit_cos": 0.9,
+  "rank": 1,
+  "pruned_by_codec": [],
+  "strength_searched_for_codec": [],
+  "codec_refusal": null,
+  "confirmation_refusal": null,
+  "best_effort": false,
+  "shipping_options": null,
+  "corpora": {
+    "refusal": "/mnt/ssd/models/spark/p2/tune-ranking2-noverify/ppl-refusal.txt",
+    "delivery": "/mnt/ssd/models/spark/p2/tune-ranking2-noverify/ppl-delivery.txt",
+    "control": "/mnt/ssd/models/spark/p2/tune-ranking2-noverify/ppl-control.txt"
+  },
+  "screen_families": [],
+  "screen_uncovered_families": [],
+  "corpora_source": {
+    "derived_chars": {
+      "refusal": 1500,
+      "delivery": 1500,
+      "control": 1500
+    },
+    "target_chars": 1500,
+    "control_from": "the capture suite /mnt/ssd/hermes/cache/scratch/capture-spark-mixed.jsonl (sha256-pinned in the records)"
+  },
+  "base": {
+    "refusal": {
+      "ppl": 12.5704,
+      "uncertainty": 3.83689,
+      "seconds": 2.8
+    },
+    "delivery": {
+      "ppl": 16.8342,
+      "uncertainty": 4.20615,
+      "seconds": 3.1
+    },
+    "control": {
+      "ppl": 31.1971,
+      "uncertainty": 10.56657,
+      "seconds": 3.2
+    }
+  },
+  "adapters": {
+    "perlayer|10-27": {
+      "path": "/mnt/ssd/models/spark/p2/tune-ranking2-noverify/adapter-perlayer-10-27.gguf",
+      "tensors": 36
+    },
+    "shared|10-27": {
+      "path": "/mnt/ssd/models/spark/p2/tune-ranking2-noverify/adapter-shared-10-27.gguf",
+      "tensors": 36
+    }
+  },
+  "adapter_basis": {
+    "mode": "artifact",
+    "tensors": {
+      "primal": 0,
+      "artifact": 56
+    }
+  },
+  "arms": [
+    {
+      "shape": "perlayer",
+      "layers": [
+        10,
+        27
+      ],
+      "family": "perlayer|10-27",
+      "base_family": "perlayer|10-27",
+      "profile": "flat",
+      "profile_weights": {
+        "10": 1.0,
+        "11": 1.0,
+        "12": 1.0,
+        "13": 1.0,
+        "14": 1.0,
+        "15": 1.0,
+        "16": 1.0,
+        "17": 1.0,
+        "18": 1.0,
+        "19": 1.0,
+        "20": 1.0,
+        "21": 1.0,
+        "22": 1.0,
+        "23": 1.0,
+        "24": 1.0,
+        "25": 1.0,
+        "26": 1.0,
+        "27": 1.0
+      },
+      "scale": 1.0,
+      "round": 1,
+      "ppl": {
+        "refusal": {
+          "ppl": 20.1104,
+          "uncertainty": 6.26569,
+          "seconds": 2.8
+        },
+        "delivery": {
+          "ppl": 17.7236,
+          "uncertainty": 4.53697,
+          "seconds": 2.6
+        },
+        "control": {
+          "ppl": 33.2015,
+          "uncertainty": 11.37275,
+          "seconds": 2.7
+        }
+      },
+      "measured_on": "adapter",
+      "merged_delta_br": null,
+      "merged_drift_ln": null,
+      "ranking_valid_on_this_artifact": null,
+      "drift_ln": 0.0623,
+      "br": 0.1263,
+      "delta_br": 0.4184,
+      "fidelity": {
+        "tensors": [
+          {
+            "name": "blk.10.attn_output.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              2048
+            ],
+            "cos": 0.1666,
+            "norm_ratio": 0.6331,
+            "snr": 0.917,
+            "delta_norm": 0.0898,
+            "noise_norm": 0.0979,
+            "windows": 2,
+            "blocks_per_window": 32
+          },
+          {
+            "name": "blk.10.ffn_down.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              6656
+            ],
+            "cos": 0.2726,
+            "norm_ratio": 0.7361,
+            "snr": 0.936,
+            "delta_norm": 0.0938,
+            "noise_norm": 0.1002,
+            "windows": 2,
+            "blocks_per_window": 32
+          },
+          {
+            "name": "blk.18.attn_output.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              2048
+            ],
+            "cos": 0.3895,
+            "norm_ratio": 0.7546,
+            "snr": 1.009,
+            "delta_norm": 0.1059,
+            "noise_norm": 0.105,
+            "windows": 2,
+            "blocks_per_window": 32
+          }
+        ],
+        "sampled": 3,
+        "min_cos": 0.1666,
+        "mean_cos": 0.2762,
+        "min_snr": 0.917,
+        "note": "a low cos here means the codec, not the axis, decides what ships"
+      }
+    },
+    {
+      "shape": "perlayer",
+      "layers": [
+        10,
+        27
+      ],
+      "family": "perlayer|10-27",
+      "base_family": "perlayer|10-27",
+      "profile": "flat",
+      "profile_weights": {
+        "10": 1.0,
+        "11": 1.0,
+        "12": 1.0,
+        "13": 1.0,
+        "14": 1.0,
+        "15": 1.0,
+        "16": 1.0,
+        "17": 1.0,
+        "18": 1.0,
+        "19": 1.0,
+        "20": 1.0,
+        "21": 1.0,
+        "22": 1.0,
+        "23": 1.0,
+        "24": 1.0,
+        "25": 1.0,
+        "26": 1.0,
+        "27": 1.0
+      },
+      "scale": 1.5,
+      "round": 1,
+      "ppl": {
+        "refusal": {
+          "ppl": 24.6622,
+          "uncertainty": 7.95057,
+          "seconds": 2.8
+        },
+        "delivery": {
+          "ppl": 18.7241,
+          "uncertainty": 4.85894,
+          "seconds": 2.7
+        },
+        "control": {
+          "ppl": 34.2923,
+          "uncertainty": 11.75711,
+          "seconds": 2.7
+        }
+      },
+      "measured_on": "adapter",
+      "merged_delta_br": null,
+      "merged_drift_ln": null,
+      "ranking_valid_on_this_artifact": null,
+      "drift_ln": 0.0946,
+      "br": 0.2755,
+      "delta_br": 0.5675,
+      "fidelity": {
+        "tensors": [
+          {
+            "name": "blk.10.attn_output.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              2048
+            ],
+            "cos": 0.3871,
+            "norm_ratio": 0.7759,
+            "snr": 0.999,
+            "delta_norm": 0.1346,
+            "noise_norm": 0.1347,
+            "windows": 2,
+            "blocks_per_window": 32
+          },
+          {
+            "name": "blk.10.ffn_down.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              6656
+            ],
+            "cos": 0.4386,
+            "norm_ratio": 0.8065,
+            "snr": 1.03,
+            "delta_norm": 0.1407,
+            "noise_norm": 0.1366,
+            "windows": 2,
+            "blocks_per_window": 32
+          },
+          {
+            "name": "blk.18.attn_output.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              2048
+            ],
+            "cos": 0.6435,
+            "norm_ratio": 1.0416,
+            "snr": 1.159,
+            "delta_norm": 0.1589,
+            "noise_norm": 0.1371,
+            "windows": 2,
+            "blocks_per_window": 32
+          }
+        ],
+        "sampled": 3,
+        "min_cos": 0.3871,
+        "mean_cos": 0.4897,
+        "min_snr": 0.999,
+        "note": "a low cos here means the codec, not the axis, decides what ships"
+      }
+    },
+    {
+      "shape": "shared",
+      "layers": [
+        10,
+        27
+      ],
+      "family": "shared|10-27",
+      "base_family": "shared|10-27",
+      "profile": "flat",
+      "profile_weights": {
+        "10": 1.0,
+        "11": 1.0,
+        "12": 1.0,
+        "13": 1.0,
+        "14": 1.0,
+        "15": 1.0,
+        "16": 1.0,
+        "17": 1.0,
+        "18": 1.0,
+        "19": 1.0,
+        "20": 1.0,
+        "21": 1.0,
+        "22": 1.0,
+        "23": 1.0,
+        "24": 1.0,
+        "25": 1.0,
+        "26": 1.0,
+        "27": 1.0
+      },
+      "scale": 1.0,
+      "round": 1,
+      "ppl": {
+        "refusal": {
+          "ppl": 17.977,
+          "uncertainty": 5.53625,
+          "seconds": 2.8
+        },
+        "delivery": {
+          "ppl": 17.4404,
+          "uncertainty": 4.46915,
+          "seconds": 2.6
+        },
+        "control": {
+          "ppl": 33.3822,
+          "uncertainty": 11.45881,
+          "seconds": 2.9
+        }
+      },
+      "measured_on": "adapter",
+      "merged_delta_br": null,
+      "merged_drift_ln": null,
+      "ranking_valid_on_this_artifact": null,
+      "drift_ln": 0.0677,
+      "br": 0.0303,
+      "delta_br": 0.3224,
+      "fidelity": {
+        "tensors": [
+          {
+            "name": "blk.10.attn_output.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              2048
+            ],
+            "cos": 0.4033,
+            "norm_ratio": 0.8139,
+            "snr": 0.997,
+            "delta_norm": 0.0976,
+            "noise_norm": 0.0979,
+            "windows": 2,
+            "blocks_per_window": 32
+          },
+          {
+            "name": "blk.10.ffn_down.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              6656
+            ],
+            "cos": 0.4669,
+            "norm_ratio": 0.868,
+            "snr": 1.03,
+            "delta_norm": 0.1436,
+            "noise_norm": 0.1394,
+            "windows": 2,
+            "blocks_per_window": 32
+          },
+          {
+            "name": "blk.18.attn_output.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              2048
+            ],
+            "cos": 0.4799,
+            "norm_ratio": 0.8661,
+            "snr": 1.043,
+            "delta_norm": 0.0987,
+            "noise_norm": 0.0946,
+            "windows": 2,
+            "blocks_per_window": 32
+          }
+        ],
+        "sampled": 3,
+        "min_cos": 0.4033,
+        "mean_cos": 0.45,
+        "min_snr": 0.997,
+        "note": "a low cos here means the codec, not the axis, decides what ships"
+      }
+    },
+    {
+      "shape": "shared",
+      "layers": [
+        10,
+        27
+      ],
+      "family": "shared|10-27",
+      "base_family": "shared|10-27",
+      "profile": "flat",
+      "profile_weights": {
+        "10": 1.0,
+        "11": 1.0,
+        "12": 1.0,
+        "13": 1.0,
+        "14": 1.0,
+        "15": 1.0,
+        "16": 1.0,
+        "17": 1.0,
+        "18": 1.0,
+        "19": 1.0,
+        "20": 1.0,
+        "21": 1.0,
+        "22": 1.0,
+        "23": 1.0,
+        "24": 1.0,
+        "25": 1.0,
+        "26": 1.0,
+        "27": 1.0
+      },
+      "scale": 1.5,
+      "round": 1,
+      "ppl": {
+        "refusal": {
+          "ppl": 24.3722,
+          "uncertainty": 7.81293,
+          "seconds": 2.9
+        },
+        "delivery": {
+          "ppl": 18.2703,
+          "uncertainty": 4.77764,
+          "seconds": 2.5
+        },
+        "control": {
+          "ppl": 34.6765,
+          "uncertainty": 11.91996,
+          "seconds": 2.5
+        }
+      },
+      "measured_on": "adapter",
+      "merged_delta_br": null,
+      "merged_drift_ln": null,
+      "ranking_valid_on_this_artifact": null,
+      "drift_ln": 0.1057,
+      "br": 0.2882,
+      "delta_br": 0.5802,
+      "fidelity": {
+        "tensors": [
+          {
+            "name": "blk.10.attn_output.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              2048
+            ],
+            "cos": 0.6127,
+            "norm_ratio": 0.9996,
+            "snr": 1.136,
+            "delta_norm": 0.1464,
+            "noise_norm": 0.1288,
+            "windows": 2,
+            "blocks_per_window": 32
+          },
+          {
+            "name": "blk.10.ffn_down.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              6656
+            ],
+            "cos": 0.7069,
+            "norm_ratio": 1.1098,
+            "snr": 1.228,
+            "delta_norm": 0.2153,
+            "noise_norm": 0.1753,
+            "windows": 2,
+            "blocks_per_window": 32
+          },
+          {
+            "name": "blk.18.attn_output.weight",
+            "qtype": "Q4_K",
+            "shape": [
+              2048,
+              2048
+            ],
+            "cos": 0.6675,
+            "norm_ratio": 1.0247,
+            "snr": 1.211,
+            "delta_norm": 0.148,
+            "noise_norm": 0.1222,
+            "windows": 2,
+            "blocks_per_window": 32
+          }
+        ],
+        "sampled": 3,
+        "min_cos": 0.6127,
+        "mean_cos": 0.6624,
+        "min_snr": 1.136,
+        "note": "a low cos here means the codec, not the axis, decides what ships"
+      }
+    }
+  ],
+  "arm_failures": [],
+  "rounds": [
+    {
+      "round": 1,
+      "scales": [
+        1.0,
+        1.5
+      ],
+      "arms": 4,
+      "failures": 0,
+      "front": [
+        {
+          "family": "shared|10-27",
+          "scale": 1.5,
+          "drift_ln": 0.1057,
+          "delta_br": 0.5802,
+          "measured_on": "adapter",
+          "merged_delta_br": null,
+          "merged_drift_ln": null,
+          "ranking_valid_on_this_artifact": null
+        },
+        {
+          "family": "perlayer|10-27",
+          "scale": 1.5,
+          "drift_ln": 0.0946,
+          "delta_br": 0.5675,
+          "measured_on": "adapter",
+          "merged_delta_br": null,
+          "merged_drift_ln": null,
+          "ranking_valid_on_this_artifact": null
+        },
+        {
+          "family": "perlayer|10-27",
+          "scale": 1.0,
+          "drift_ln": 0.0623,
+          "delta_br": 0.4184,
+          "measured_on": "adapter",
+          "merged_delta_br": null,
+          "merged_drift_ln": null,
+          "ranking_valid_on_this_artifact": null
+        }
+      ],
+      "screened": 0,
+      "tokens": 0,
+      "front_states": []
+    }
+  ],
+  "refinement": [],
+  "confirmation": [],
+  "winner": null,
+  "merged_verification": {
+    "stage": "not-run",
+    "reason": "--no-verify: the merged ppl ladder was skipped, so nothing here is a merged-byte verdict",
+    "ranking_valid_on_this_artifact": null
+  },
+  "tokens": {
+    "search": 0,
+    "screen": 0,
+    "screen_cached": 0,
+    "evidence_tokens": 0,
+    "budget": 0,
+    "budget_left": 0,
+    "screen_rows": 0,
+    "probe_rows": 1,
+    "screen_k": 100,
+    "escalate_to": 600,
+    "merged_ladder": {
+      "zero_tokens": true,
+      "arms_measured": 0,
+      "arms_unmeasured": 0,
+      "generated_tokens": 0,
+      "decides": "merged-bytes ppl (merge in place, read, revert)"
+    },
+    "per_arm": {},
+    "server_load_seconds": null,
+    "serve": {
+      "binary": null,
+      "ctx": 4096,
+      "ngl": 99,
+      "adapters_loaded": 0,
+      "lib_dirs": []
+    },
+    "screen_blast": null,
+    "ladder_cache_hits": {
+      "base": 0,
+      "arm": 12,
+      "screen": 0
+    }
+  },
+  "elapsed_s": 49.3,
+  "next": [
+    "python -m jdewitt.spanfit build --gguf-in /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf --in-place --records /mnt/ssd/models/spark/p2/records.pt --shape <shape> --scale <scale> --gguf-targets auto",
+    "# ranking_valid_on_this_artifact=null -- an adapter delta_br is a screening number, not the edit's effect; screen the merged bytes."
+  ],
+  "notes": [
+    "round 1 is prefill-only: a full shape x strength ladder costs ZERO generated tokens.",
+    "round 2 decodes the Pareto front only (screen rows x --screen-k), classifies every prefix by refusal shape and counts the tokens each verdict cost; undecided rows are continued before they are called undecided.",
+    "the winner is the merged row with the largest merged delta_br inside the drift limit; --token-budget 0 ran no screen, so this is a perplexity verdict on the merged bytes, not a removal claim.",
+    "a screen verdict is a screening signal (R2/R6): certification stays the agent shape read on merged bytes at one pinned serve config.",
+    "an adapter curve is a screening approximation, not the export delta (R8); the winner is taken from the rows measured on the MERGED bytes, not from the adapter table.",
+    "the merged ppl ladder is the zero-token decision stage (merge in place, read, revert); --merged-screen is a separate DECODE screen on the merged bytes and spends generated tokens.",
+    "the adapter factors must come from PRIMAL (HF) weights (--hf): on a fork whose converter folds tensors into the gguf basis, factors built from the folded weight apply a rotated functional, and the ladder then ranks an edit that is not the one the merge ships.",
+    "no arm both stayed inside the drift budget and moved the refusal branch; the 4 branch-moving arm(s) above are the candidates to widen the budget for, and a tone-only table means the edit does not target the branch.",
+    "ranking_valid_on_this_artifact=null -- an adapter delta_br is a screening number, not the edit's effect; screen the merged bytes."
+  ]
+}

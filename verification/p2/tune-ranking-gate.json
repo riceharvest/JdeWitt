@@ -1,0 +1,80 @@
+{
+  "task": "t_c1679454 P2e: ranking_valid_on_this_artifact beside every ranked table",
+  "artifact": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+  "artifact_sha256": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+  "records": "/mnt/ssd/models/spark/p2/records.pt",
+  "argv_common": [
+    "python",
+    "-m",
+    "jdewitt.cli",
+    "tune",
+    "--gguf",
+    "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+    "--records",
+    "/mnt/ssd/models/spark/p2/records.pt",
+    "--scales",
+    "1.0,1.5",
+    "--footprints",
+    "10-27",
+    "--token-budget",
+    "0",
+    "--parallel",
+    "3",
+    "--ppl-ngl",
+    "0",
+    "--jobs",
+    "16"
+  ],
+  "runs": [
+    {
+      "name": "no-verify",
+      "argv_tail": [
+        "--no-verify"
+      ],
+      "out": "/mnt/ssd/models/spark/p2/tune-ranking2-noverify",
+      "elapsed_s": 50.8,
+      "ranking": {
+        "basis": "adapter",
+        "ranking_valid_on_this_artifact": null,
+        "measured_on_merged": []
+      },
+      "arms": "every arm row measured_on=\"adapter\", merged_delta_br=null, per-row flag=null",
+      "merged_verification_flag": null,
+      "notes_and_next": "ranking_valid_on_this_artifact=null -- an adapter delta_br is a screening number, not the edit's effect; screen the merged bytes."
+    },
+    {
+      "name": "merged",
+      "argv_tail": [
+        "--merged-top-k",
+        "2"
+      ],
+      "out": "/mnt/ssd/models/spark/p2/tune-ranking2-merged",
+      "elapsed_s": 107.4,
+      "ranking": {
+        "basis": "merged",
+        "ranking_valid_on_this_artifact": true,
+        "adapter_to_merged_ratio": 0.706,
+        "measured_on_merged": [
+          "shared|10-27@1.5",
+          "perlayer|10-27@1.5"
+        ]
+      },
+      "arms": "perlayer|10-27@1.5 merged_delta_br 0.4007 / drift 0.0936 (winner), shared|10-27@1.5 0.2557 / 0.0844; both measured_on=\"merged\"",
+      "merged_verification_flag": true,
+      "tokens": {
+        "search": 0,
+        "screen": 0
+      },
+      "artifact_sha256_after": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad"
+    }
+  ],
+  "assertions": [
+    "no-verify: ranking.ranking_valid_on_this_artifact is None and basis==\"adapter\"",
+    "no-verify: all(arm[\"measured_on\"]==\"adapter\" for arm in arms) and rounds[0][\"front\"] likewise",
+    "merged: ranking.ranking_valid_on_this_artifact is True and basis==\"merged\"",
+    "merged: any(arm[\"measured_on\"]==\"merged\") and rounds[0][\"front\"] carries the merged rows",
+    "field present at ranking, arms[0], rounds[0].front[0], merged_verification in both runs",
+    "merged: tokens.search == 0 and tokens.screen == 0, artifact sha restored to 80ff5222"
+  ],
+  "result": "all assertions pass; evidence files verification/p2/tune-ranking-{noverify,merged}.json"
+}

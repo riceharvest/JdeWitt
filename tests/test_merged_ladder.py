@@ -123,7 +123,8 @@ def test_ranking_note_says_the_adapter_number_is_a_screen():
 def test_profile_comparison_rows_carry_the_marker_and_the_merged_numbers():
     arms = [{'profile': 'flat', 'family': 'perlayer|10-27', 'scale': 1.5,
              'drift_ln': 0.09, 'delta_br': 0.56, 'measured_on': 'merged',
-             'merged_delta_br': 0.40, 'merged_drift_ln': 0.092},
+             'merged_delta_br': 0.40, 'merged_drift_ln': 0.092,
+             'ranking_valid_on_this_artifact': True},
             {'profile': 'flat', 'family': 'shared|10-27', 'scale': 1.5,
              'drift_ln': 0.10, 'delta_br': 0.58}]
     flat = profile_comparison(arms)['flat']
@@ -132,6 +133,8 @@ def test_profile_comparison_rows_carry_the_marker_and_the_merged_numbers():
     assert flat['merged_drift_ln']['perlayer|10-27@1.5'] == 0.092
     assert flat['measured_on']['shared|10-27@1.5'] == 'adapter'
     assert flat['merged_delta_br']['shared|10-27@1.5'] is None
+    assert flat['ranking_valid_on_this_artifact']['perlayer|10-27@1.5'] is True
+    assert flat['ranking_valid_on_this_artifact']['shared|10-27@1.5'] is None
 
 
 # -- control corpus derivation on an answer-locus capture --------------------

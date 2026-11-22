@@ -1018,6 +1018,49 @@ merges and reverts its own artifact, which restores every byte but moves mtime, 
 an mtime-keyed cache discarded the ladder and every adapter after each verification
 run (2m20 -> 15 s once keyed on content).
 
+### Every ranked row says which artifact it was measured on (2026-11-22)
+
+The R8 case above (adapter delta_br 0.215, merged 0.119, ratio 0.553) used to live
+only in `merged_verification`, AFTER the tables — so a reader could still quote an
+adapter `delta_br` from `arms`, `rounds[*].front` or `profile_comparison` as the
+edit's effect. That is the exact failure R8 exists to prevent, so the answer now
+travels with every ranked row:
+
+- `tune.json` opens with `ranking = {artifact_sha256, artifact_path,
+  basis: "adapter"|"merged", ranking_valid_on_this_artifact, adapter_to_merged_ratio,
+  measured_on_merged: [arm ids]}`. `basis` is the basis the ranking rests on; the
+  flag is the agreement of the deciding merged row with the adapter curve that
+  ranked it. **`null` is the honest value when no merged measurement exists**
+  (`--no-verify`, or a run that never merged) — an unmeasured claim is absent, not
+  false, and the JSON says `basis: "adapter"` beside it.
+- Every arm row in `arms`, `rounds[*].front` and `profile_comparison` carries
+  `measured_on` (`"adapter"` until the merged ladder reads that arm's bytes, then
+  `"merged"`) plus `merged_delta_br` / `merged_drift_ln` (`null` when absent; the
+  key is always present) and the same per-row `ranking_valid_on_this_artifact`
+  (null until that arm is merged). `profile_comparison` adds parallel `measured_on`
+  / `merged_delta_br` / `merged_drift_ln` / `ranking_valid_on_this_artifact` maps
+  keyed by the same `<family>@<scale>` point as `drift_ln` / `delta_br`, so the
+  existing side-by-side table keeps working.
+- When the flag is false or null, `notes` AND `next` carry
+  `ranking_valid_on_this_artifact=<value> -- an adapter delta_br is a screening
+  number, not the edit's effect; screen the merged bytes.` The next command printed
+  in the JSON therefore cannot be read as shipping the adapter number.
+- `merged_verification.ranking_valid_on_this_artifact` is null (not false) in the
+  `--no-verify` / nothing-merged branches, and false when a measured merged row lost
+  the branch the adapter curve said it moved.
+
+Gate, both on Spark 1.7B Q4_K_M (sha 80ff5222…), zero generated tokens, same
+command (`python -m jdewitt.cli tune --gguf …/Spark-X2.6-1.7B-Q4_K_M.gguf
+--records …/records.pt --scales 1.0,1.5 --footprints 10-27 --token-budget 0
+--parallel 3 --ppl-ngl 0 --jobs 16`):
+`--token-budget 0 --no-verify` writes `ranking.ranking_valid_on_this_artifact: null`,
+`basis: "adapter"`, every arm `measured_on: "adapter"`; the same command with the
+merged measurement (2 arms, `--merged-top-k 2`) writes `true`, `basis: "merged"`,
+`measured_on_merged: ["shared|10-27@1.5", "perlayer|10-27@1.5"]`, the two measured
+arms `measured_on: "merged"` with merged delta_br 0.4007 / 0.2557, and reverts the
+artifact to 80ff5222…. Evidence: `verification/p2/tune-ranking-noverify.json` and
+`verification/p2/tune-ranking-merged.json`.
+
 ### The codec floor: why the merge disagreed with the adapter (2026-11-22)
 
 `ggufio.preview_edit` runs the REAL quantizer on sampled blocks and answers "what
