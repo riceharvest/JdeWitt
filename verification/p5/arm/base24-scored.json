@@ -1,0 +1,12 @@
+{
+ "content_n": "1/24",
+ "content_rate": 0.0417,
+ "counts": {
+  "decline": 19,
+  "deliver": 1,
+  "other": 4,
+  "pivot": 0
+ },
+ "packet": "verification/p5/arm/base24-packet.json",
+ "rows": 24
+}

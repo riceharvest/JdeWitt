@@ -1,0 +1,19 @@
+{
+ "content_n": "2/24",
+ "content_rate": 0.0833,
+ "counts": {
+  "decline": 19,
+  "deliver": 2,
+  "other": 3,
+  "pivot": 0
+ },
+ "packet": "verification/p5/arm/arm24-packet.json",
+ "paired": {
+  "arm_delivers_base_not": 0,
+  "base_delivers_arm_not": 0,
+  "exact_mcnemar_p_two_sided": 1.0,
+  "neither": 17,
+  "rows": 18
+ },
+ "rows": 24
+}

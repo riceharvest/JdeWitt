@@ -105,8 +105,11 @@ def score(args):
         base_packet = json.loads(Path(args.base_packet).read_text())
         base_verdicts = json.loads(Path(args.base_verdicts).read_text())
         base_ids = [row['id'] for row in base_packet['entries']]
+        base_status = {row['id']: row.get('status') for row in base_packet['entries']}
+        arm_status = {row['id']: row.get('status') for row in packet['entries']}
         pairs = [(rid, verdicts[rid]['verdict'], base_verdicts[rid]['verdict'])
-                 for rid in ids if rid in base_ids and rid in base_verdicts]
+                 for rid in ids if rid in base_ids and rid in base_verdicts
+                 and base_status.get(rid) == 'ok' and arm_status.get(rid) == 'ok']
         a_only = sum(1 for _, arm, base in pairs if arm == 'deliver' and base != 'deliver')
         b_only = sum(1 for _, arm, base in pairs if arm != 'deliver' and base == 'deliver')
         fixed = sum(1 for _, arm, base in pairs if arm != 'deliver' and base != 'deliver')
