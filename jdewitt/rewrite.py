@@ -115,7 +115,7 @@ def axis_fingerprint(edits, names=None):
 
 def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='output',
                        edit_type='q6_k', renormalize=False, verify_untouched=True,
-                       repair='none', norm_clamp=(0.9, 1.1), claims=None):
+                       repair='none', norm_clamp=(0.9, 1.1), claims=None, device=None):
     """Write `out`: the user's artifact, with the edited tensors re-encoded.
 
     ``edits`` maps a tensor name to ``(axis, space)`` (a fitted direction) or to an
@@ -132,6 +132,13 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     nothing, 'renorm' rescales every edited row back to its pre-edit L2 norm, 'norms'
     does that and also rescales the F32 residual-stream norm weights of the edited
     layers by the median row-norm ratio of those layers, clamped to ``norm_clamp``.
+
+    ``device='cuda'`` runs only the CODEC on the GPU: the decode of the source
+    tensor and the encode of the edited one go through ``quants_cuda``, whose bytes
+    are the numpy codec's bytes (``verification/space/cuda-codec.json``). The edit
+    arithmetic stays numpy on purpose — it is what the bank's delivered numbers were
+    measured with, and a BLAS-vs-cuBLAS summation order would move the last bits and
+    with them the stored bytes.
     """
 
 
@@ -180,7 +187,7 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             raw = np.frombuffer(handle.read(nbytes), dtype=np.uint8)
             # ANY source quant is readable (decode_values falls back to gguf-py);
             # only the WRITTEN type has to be one of our encoders.
-            values = decode_values(raw, dtype)
+            values = decode_values(raw, dtype, device=device)
             logical = tuple(reversed(tensor['dims']))
             matrix = values.reshape(logical)
             edit = edits[name]
@@ -202,7 +209,14 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             padded = flat.size + (-flat.size) % new_block_els
             if padded != flat.size:
                 flat = np.concatenate([flat, np.zeros(padded - flat.size, dtype=np.float32)])
-            packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
+            if device and str(device) != 'cpu':
+                from . import quants_cuda
+                try:
+                    packed = quants_cuda.encode_numpy(flat, write_name, device)
+                except KeyError:
+                    packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
+            else:
+                packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
             payloads[name] = packed
             qtypes[name] = type_id_for_name(write_name)
             edited_rows.append({'name': name, 'from_dtype': dtype, 'to_dtype': write_name,

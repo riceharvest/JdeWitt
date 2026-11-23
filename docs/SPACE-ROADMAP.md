@@ -123,6 +123,23 @@ carrying the §5.1 geometry (36 layers, hidden 2560, `blk.15-35`, 42 tensors, st
 
 These are CPU proxy seconds from this clone; no Space run has produced a runtime yet (Phase 3).
 
+**Card 12 correction (2026-11-23, same host, measured — `verification/space/cuda-codec-timing.json`).**
+The 496 s above was not codec time. `ggufio.compare_edit` built one `GGUFReader` per tensor
+per file — 42 tensors × 2 files = 84 parses of the 2.5 GB artifact at ~4.5 s each ≈ **380 s**
+— while the codec ran in seconds. With one cached reader per file (`ggufio._reader`), the same
+command on the same two pinned cores is **63.9 s** at the F16 storage the ladder chose, and
+**297.4 s** when it is told to store Q6_K. The CUDA codec (`jdewitt/quants_cuda.py`, proven
+bit-identical to the numpy codecs on real blocks: `verification/space/cuda-codec.json`) runs the
+full bank-apply in **48.8 s** (F16) and **57.1 s** (Q6_K), the delivered bytes identical to the
+2-vCPU run in both cases — inside one `@spaces.GPU(duration=120)` call on this host's RTX 3060.
+
+So `cuda_codec_required` still holds, but for a narrower reason than the original number
+suggested: the rule binds on the **storage type** (a K-quant write is 297 s on 2 vCPU), not on
+every write — an F16 write is already inside 120 s once the parser bug is fixed. The 496 s must
+not be quoted as a codec cost, and 48.8/57.1 s are a local GPU, `is_a_space_run: false`, not a
+ZeroGPU runtime. The port's win is the **encoder** (5.6-8× on Q4_K/Q5_K/Q6_K); its dequantizer
+is ~10× slower than numpy at these block counts, and that is recorded rather than hidden.
+
 Memory: a 4B Q4_K_M is ≈ 2.5 GB on disk; dequantizing the 42 edited tensors in float32 is
 ≈ 743 M params (measured from the tensor table: 21 layers × (10,485,760 + 24,903,680)) × 4 B
 ≈ 3.0 GB, and the measured run peaked at 4.3 GB RSS. That fits 16 GB. A 7B Q4_K_M (≈ 4.5 GB)

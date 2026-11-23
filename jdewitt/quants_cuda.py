@@ -552,3 +552,50 @@ def device_for(prefer='cuda'):
             return torch.device('cuda')
         raise RuntimeError('cuda requested but this torch build has no CUDA device')
     return torch.device(prefer)
+
+
+# ------------------------------------------------------- numpy-facing adapters
+#
+# The writer and the read-back measurement are numpy code; only the codec moves to
+# the GPU. These adapters take and return numpy arrays so a caller switches codecs
+# by naming a device, not by rewriting its own loops, and so the bytes it gets back
+# are the bytes `quants.py` would have produced (proven by identity.py).
+
+def _type_key(type_name):
+    key = str(type_name).upper()
+    if key not in CODECS:
+        raise KeyError(f'{type_name!r} has no CUDA codec; the numpy path is the fallback')
+    return key
+
+
+def _uint8_tensor(raw, device):
+    import numpy as np
+    data = np.asarray(raw, dtype=np.uint8).reshape(-1)
+    if not data.flags.c_contiguous or not data.flags.writeable:
+        data = np.ascontiguousarray(data).copy()
+    return torch.from_numpy(data).to(device)
+
+
+def decode_numpy(raw, type_name, n, device='cuda'):
+    """numpy uint8 blocks -> numpy float32 values, through the torch dequantizer."""
+    key = _type_key(type_name)
+    return CODECS[key][3](_uint8_tensor(raw, device), int(n)).float().cpu().numpy()
+
+
+def encode_numpy(values, type_name, device='cuda'):
+    """numpy float32 values -> numpy uint8 blocks, through the torch quantizer."""
+    import numpy as np
+    key = _type_key(type_name)
+    data = np.ascontiguousarray(np.asarray(values, dtype=np.float32).reshape(-1))
+    out = CODECS[key][2](torch.from_numpy(data).to(device))
+    return out.cpu().numpy()
+
+
+def reencode_numpy(values, type_name, n, device='cuda'):
+    """Encode then decode the same window: what ``preview_edit`` measures."""
+    return decode_numpy(encode_numpy(values, type_name, device), type_name, n, device)
+
+
+def available():
+    return bool(torch.cuda.is_available())
+

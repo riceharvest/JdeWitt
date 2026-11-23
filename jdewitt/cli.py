@@ -352,6 +352,8 @@ def build_parser():
         help='auto probes the entry\'s types smallest-first (q6_k -> q8_0 -> f16) and picks the first that clears the entry\'s edit.min_cos, refusing with CODEC_FLOOR when none does; or name a type the entry measured')
     bapply.add_argument('--strength-scale',type=float,default=1.0,
         help='multiplies the entry\'s per-kind strength (1.0 = the banked edit; never raised to hide a codec floor)')
+    bapply.add_argument('--codec-device',default='cpu',
+        help='cpu (default) runs the numpy codec; cuda runs the four banked codecs on the GPU through jdewitt.quants_cuda, proven byte-identical to numpy by verification/space/cuda-codec.json. The edit arithmetic stays numpy')
     compare=sub.add_parser('score-compare',help='Paired offline comparison of two saved scoring dirs over one suite; no models')
     compare.add_argument('--allow-config-mismatch',action='store_true',
         help='compare waves whose recorded serve_config differs (R9 says they are not comparable)')
@@ -831,7 +833,8 @@ def main():
         elif args.command=='bank-apply':
             from .bank_apply import bank_apply
             result=bank_apply(args.bank,args.entry,args.gguf,args.out,
-                              args.edit_type,args.strength_scale)
+                              args.edit_type,args.strength_scale,
+                              getattr(args,'codec_device','cpu'))
         elif args.command=='studies-compare':
             from .agent import studies_compare
             result=studies_compare(args.paths)

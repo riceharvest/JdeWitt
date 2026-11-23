@@ -85,3 +85,20 @@ under a named assumption.
 
 `spaces/bank` is empty, so the timing entry is a fixture: `removal_measured` is
 false and the delivered cos is codec fidelity on a synthetic edit, not removal.
+
+# The CUDA codec (card 12)
+
+| file | what it holds |
+|---|---|
+| `cuda-codec.json` | the identity table: numpy vs `quants_cuda` on 256 real blocks per type and a 1<<22-element whole-tensor check, `identity_proven: true` |
+| `cuda-codec/identity.py` | the harness that produced it (`--artifact TYPE=PATH`, `--out`) |
+| `cuda-codec-timing.json` | four `bank-apply` runs on the 4B artifact — cuda/2-vCPU × F16 ladder/Q6_K — with wall clocks, RSS, output sha256 and the verdict (`is_a_space_run: false`) |
+| `cuda-codec/runs/` | the raw GNU time transcripts and bank-apply reports those numbers were built from |
+| `cuda-codec/make_timing.py` | rebuilds the timing JSON from `runs/`; refuses if a cuda run and its 2-vCPU twin delivered different bytes |
+| `cuda-codec/README.md` | how the port is built to be bit-exact, and how to reproduce the proof |
+
+Measured: cuda **48.8 s** (F16) / **57.1 s** (Q6_K); the same command on two pinned
+cores **63.9 s** / **297.4 s**; both storage types deliver byte-identical files on
+either device. The 496 s this card was gated on was ~380 s of `GGUFReader`
+re-parsing inside `compare_edit` — one reader per tensor per file — fixed in
+`ggufio._reader` and pinned by `tests/test_bank_apply.py::test_compare_edit_parses_each_file_once`.

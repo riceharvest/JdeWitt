@@ -93,13 +93,46 @@ def axis_delta(axis, matrix, scale=1.0, space='output'):
     return -scale * ((a.T @ (a @ matrix.T)).T)
 
 
-def decode_values(raw, qtype_name, n_values=None):
+_READER_CACHE = {}
+
+
+def _reader(path):
+    """A GGUFReader for ``path``, reused across calls while the file is unchanged.
+
+    GGUFReader parses the metadata and every tensor-info record: ~4.5 s on a 2.5 GB
+    4B artifact, and it is read-only after construction. ``bank-apply`` reads the same
+    two files from the ladder probe, the writer and the read-back, so building a new
+    reader per call is pure repetition — measured at ~380 s of a 496 s 2-vCPU run.
+    Keyed on (path, mtime_ns, size) so an edited file always gets a fresh parse. The
+    cache is small and bounded (a handful of entries, oldest evicted): ``bank-apply``
+    alternates between the source and its output, and an earlier clear-on-miss version
+    thrashed between them and re-parsed on every other call.
+    """
+    from gguf import GGUFReader
+
+    stat = os.stat(path)
+    key = (str(path), stat.st_mtime_ns, stat.st_size)
+    reader = _READER_CACHE.get(key)
+    if reader is None:
+        if len(_READER_CACHE) >= 4:
+            _READER_CACHE.pop(next(iter(_READER_CACHE)))
+        reader = _READER_CACHE[key] = GGUFReader(str(path))
+    return reader
+
+
+def decode_values(raw, qtype_name, n_values=None, device=None):
     """Dequantize one tensor from ANY gguf quant type this build can read.
 
     Our own codecs are used when they exist (byte-exact, proven against the compiled
     C); anything else — IQ1/IQ2/IQ3/IQ4, TQ1/TQ2 and friends — falls back to
     gguf-py's reference dequantizer. Reading the user's artifact must never depend on
     which quant they chose; only the type we WRITE has to be one we can encode.
+
+    ``device='cuda'`` runs the four banked types through ``quants_cuda`` instead of
+    numpy. The identity proof (``verification/space/cuda-codec.json``) says the
+    values are the same bit for bit, so everything downstream — the edit, the cos —
+    is the number the numpy path would have produced. Types with no CUDA port keep
+    the numpy path silently, which is why this is a device, not a validator.
     """
     raw = np.asarray(raw, dtype=np.uint8).reshape(-1)
     from .raw_dtypes import RAW_CODECS
@@ -115,6 +148,10 @@ def decode_values(raw, qtype_name, n_values=None):
         block_bytes, block_els, _quantize, dequantize = codec
         count = (n_values if n_values is not None
                  else raw.size // block_bytes * block_els)
+        if device and str(device) != 'cpu':
+            from . import quants_cuda
+            return quants_cuda.decode_numpy(raw, str(qtype_name), count,
+                                            device).reshape(-1)
         return np.asarray(dequantize(raw, count), dtype=np.float32).reshape(-1)
     from gguf import GGML_QUANT_SIZES, GGMLQuantizationType, dequantize
 
@@ -181,7 +218,7 @@ def _slice_pieces(pieces, start, end):
 
 
 def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, blocks=32,
-                 renormalize=False, target_type=None, rows=None):
+                 renormalize=False, target_type=None, rows=None, device=None):
     """Simulate an in-place edit on sampled tensors: does it survive the codec?
 
     ``edits`` maps a tensor name to a float32 delta of that tensor's logical shape
@@ -218,9 +255,7 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, bloc
     separately. The row detail carries ``retained_scale`` — the edited row's norm
     over the base row's — which is the realized form of a per-row down-weight.
     """
-    from gguf import GGUFReader
-
-    reader = GGUFReader(str(path))
+    reader = _reader(path)
     chosen = [name for name in (names or edits) if name in edits]
     if limit:
         chosen = chosen[:limit]
@@ -238,7 +273,7 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, bloc
             raw = np.frombuffer(handle.read(n_bytes), dtype=np.uint8)
         # ANY source quant decodes (decode_values falls back to gguf-py for IQ/TQ);
         # only the type we WRITE has to be one of our encoders.
-        base = decode_values(raw, dtype)
+        base = decode_values(raw, dtype, device=device)
         edit = edits[name]
         if isinstance(edit, tuple):
             axis, space = edit
@@ -259,13 +294,23 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, bloc
             from .quantize import canonical_type
             from .quants import CODECS as QUANT_CODECS
 
-            _tb, window_els, encode, decode = QUANT_CODECS[canonical_type(target_type)]
+            codec_name = canonical_type(target_type)
+            _tb, window_els, encode, decode = QUANT_CODECS[codec_name]
         else:
             codec = CODECS.get(dtype)
             if codec is None:
                 raise ValueError(f'{name} is {dtype}, which this build has no ENCODER for; '
                                  f'pass target_type to preview the re-encode that would ship')
+            codec_name = dtype
             _bb, window_els, encode, decode = codec
+        if device and str(device) != 'cpu':
+            from . import quants_cuda
+            try:
+                quants_cuda._type_key(codec_name)
+            except KeyError:
+                pass  # the numpy codec is the fallback, not an error
+            else:
+                encode = decode = None  # one round trip on the GPU below
         n = base.size
         row_ids = None if rows is None else rows.get(name)
         if row_ids is None:
@@ -287,7 +332,12 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, bloc
             chunk = (end - start) // window_els * window_els
             if chunk <= 0:
                 continue
-            reencoded = decode(encode(wanted[start:start + chunk].copy()), chunk)
+            window = wanted[start:start + chunk].copy()
+            if encode is None:
+                from . import quants_cuda
+                reencoded = quants_cuda.reencode_numpy(window, codec_name, chunk, device)
+            else:
+                reencoded = decode(encode(window), chunk)
             realised_parts.append(reencoded.astype(np.float32) - flat_base[start:start + chunk])
             delta_parts.append(flat_delta[start:start + chunk])
             starts.append(start)
@@ -338,7 +388,7 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, bloc
 
 
 def compare_edit(source, edited, edits, names=None, limit=None, renormalize=False, scale=1.0,
-                 rows=None):
+                 rows=None, device=None):
     """What did the SHIPPED file keep of the intended edit?
 
     ``source`` is the pristine artifact the project started from, ``edited`` is the
@@ -357,12 +407,17 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
     whole matrix adds codec drift on untouched rows, and that drift is part of
     what ships; the row aggregate isolates the edit itself.
     """
-    from gguf import GGUFReader
-
     def load(path, name):
         # Any quant type decodes: the source may be IQ/TQ/whatever the user runs,
         # and the edited side may hold the re-encoded type.
-        reader = GGUFReader(str(path))
+        #
+        # ONE reader per file, not one per tensor: GGUFReader parses the metadata
+        # and every tensor-info record, ~4.5 s on a 2.5 GB 4B artifact. Building it
+        # inside this loop made the read-back quadratic in the edited-tensor count
+        # (84 parses, ~400 s of a 462 s bank-apply, measured) while the codec ran in
+        # seconds. Cached here so the delivered number measures the codec, not the
+        # parser.
+        reader = _reader(path)
         tensor = next((item for item in reader.tensors if item.name == name), None)
         if tensor is None:
             raise ValueError(f'no tensor {name!r} in {path}')
@@ -370,7 +425,7 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
                         shape=(int(tensor.n_bytes),))
         dtype = tensor.tensor_type.name
         shape = tuple(int(x) for x in np.asarray(tensor.shape).ravel())[::-1]
-        values = decode_values(np.array(raw), dtype)
+        values = decode_values(np.array(raw), dtype, device=device)
         return values.astype(np.float32).reshape(shape), dtype
 
     chosen = [name for name in (names or edits) if name in edits]

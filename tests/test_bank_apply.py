@@ -232,3 +232,36 @@ def test_applying_the_entry_imports_no_tokenizer_or_transformers(tmp_path):
     result = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True,
                             cwd=ROOT)
     assert result.returncode == 0, result.stderr
+
+
+def test_compare_edit_parses_each_file_once(tmp_path, monkeypatch):
+    """The read-back must parse each artifact once, not once per tensor.
+
+    GGUFReader walks the metadata and every tensor-info record (~4.5 s on a 2.5 GB
+    4B artifact). Building it inside ``compare_edit``'s per-tensor loop made the 4B
+    read-back quadratic: 84 parses, ~400 s of a 462 s bank-apply while the codec
+    ran in seconds. One reader per file is the contract this pins.
+    """
+    import gguf
+    import numpy as np
+
+    from jdewitt import ggufio
+
+    out = tmp_path / 'edited.gguf'
+    bank_apply(BANK, ENTRY, GGUF, out)
+    real = gguf.GGUFReader
+    shapes = {tensor.name: tuple(int(x) for x in np.asarray(tensor.shape).ravel())[::-1]
+              for tensor in real(str(GGUF)).tensors}
+    builds = []
+
+    def counting(path):
+        builds.append(str(path))
+        return real(str(path))
+
+    monkeypatch.setattr(gguf, 'GGUFReader', counting)
+    ggufio._READER_CACHE.clear()
+    edits = {name: np.zeros(shapes[name], dtype=np.float32) for name in TARGETS}
+    report = ggufio.compare_edit(str(GGUF), str(out), edits, names=TARGETS)
+    assert len(report['tensors']) == len(TARGETS)
+    assert len(builds) == 2, builds          # the source and the edited file, once each
+    assert len(set(builds)) == 2

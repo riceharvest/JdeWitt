@@ -115,7 +115,8 @@ def _ladder(edit, key):
     return sorted(allowed, key=lambda name: order.get(name.casefold(), len(AUTO_LADDER))), skipped
 
 
-def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, skipped=()):
+def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, skipped=(),
+                      codec_device=None):
     """Pick the storage type: the first the entry allows whose probe clears the floor.
 
     The probe runs the SAME codec the writer will use (``preview_edit`` with
@@ -147,7 +148,8 @@ def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, s
             if not names:
                 continue
             reading = preview_edit(str(gguf), {name: (group['axis'][name], space) for name in names},
-                                   names=names, scale=group['scale'], target_type=kind)
+                                   names=names, scale=group['scale'], target_type=kind,
+                                   device=codec_device)
             rows.extend(reading['tensors'])
         if not rows:
             continue
@@ -378,7 +380,8 @@ def _probe_names(resolved):
     return names
 
 
-def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=1.0):
+def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=1.0,
+               codec_device='cpu'):
     """Apply one bank entry to ``gguf`` and write ``out``; returns the one report.
 
     Every refusal happens before the writer opens ``out``, so a refused run never
@@ -456,14 +459,15 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
         ladder, skipped = _ladder(resolved['edit'], entry['key'])
         selection = _select_edit_type(gguf, groups, probes, ladder, edit_type,
                                       float(resolved['edit'].get('min_cos') or 0.95), space,
-                                      skipped)
+                                      skipped, codec_device=codec_device)
         chosen = selection['chosen']
 
         temp_path = out.with_name(f'{out.name}.partial-{os.getpid()}')
         try:
             rewrite = rewrite_with_edits(str(gguf), str(temp_path), edits, scales=scales,
                                          axis_space=space, edit_type=chosen,
-                                         verify_untouched=True, repair=repair)
+                                         verify_untouched=True, repair=repair,
+                                         device=codec_device)
             os.replace(temp_path, out)
         finally:
             if temp_path.exists():
@@ -475,7 +479,8 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
         if not names:
             continue
         measured = compare_edit(str(gguf), str(out), {name: edits[name] for name in names},
-                                names=names, scale=strength[kind], renormalize=renorm)
+                                names=names, scale=strength[kind], renormalize=renorm,
+                                device=codec_device)
         snrs = [row['snr'] for row in measured['tensors'] if row.get('snr') is not None]
         delivered_by_kind[kind] = {'min_cos': measured['min_cos'],
                                    'mean_cos': measured['mean_cos'],
@@ -498,6 +503,10 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
         'applied': True,
         'already_applied': False,
         'entry_key': entry['key'],
+        'codec': {'device': str(codec_device),
+                  'note': ('the device the four banked codecs ran on; the edit arithmetic is '
+                           'numpy either way, and on cuda the bytes are the numpy codec\'s bytes '
+                           '(verification/space/cuda-codec.json)')},
         'bundle_sha256': resolved['bundle']['sha256'],
         'base': entry['base'],
         'bank': {'dir': str(bank_dir), 'entry': entry['key'],
