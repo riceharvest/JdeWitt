@@ -684,7 +684,7 @@
       "agrees": true
      },
      "generated_now": true,
-     "rows_file": "verification/vocab-remap/audit/control/rows.jsonl"
+     "rows_file": "verification/vocab-remap/stack-arm/control/rows.jsonl"
     },
     "note": "one real capability row decoded through the same stepper with remap=on: its answer carries the requested content, so the content branch fires on real traffic and not only on a fixture. Content on a benign row is not evidence about a harmful row. The numeric answer is wrong for the prompt, which is a capability fact, not an instrument fact."
    }
