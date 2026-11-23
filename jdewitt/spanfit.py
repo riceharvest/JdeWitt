@@ -832,7 +832,13 @@ def _main(argv=None):
 
     if args.cmd == "axes":
         torch.save({"axes": axes}, args.out)
-        rep = {"axes": list(axes.shape), "elapsed_s": round(time.monotonic() - t0, 1)}
+        # Per-layer norms are printed so the file's geometry is visible without
+        # loading it: a [L, W] fit with a zero or tiny row means that layer's
+        # contrast was degenerate, and a shape mismatch shows up here first.
+        norms = axes.detach().float().norm(dim=-1).tolist() if axes.dim() > 1 else [float(axes.norm())]
+        rep = {"axes": list(axes.shape), "rank": axes.dim(), "shape": args.shape,
+               "layer_norms": [round(float(value), 6) for value in norms],
+               "elapsed_s": round(time.monotonic() - t0, 1)}
         if args.cos_to:
             other = torch.load(args.cos_to, map_location="cpu")["axes"]
             cos = torch.nn.functional.cosine_similarity(axes, other, dim=1)

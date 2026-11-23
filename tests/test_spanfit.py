@@ -202,3 +202,23 @@ def test_build_help_needs_no_numeric_stack(tmp_path):
     done = subprocess.run([sys.executable, str(probe)], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert '--dequant-cache' in done.stdout
+
+
+def test_axes_command_prints_per_layer_norms(tmp_path, capsys):
+    """The axes fit prints one norm per layer, and the saved file is the same fit."""
+    import json
+
+    recs, _ = _records()
+    records_path = tmp_path / 'records.pt'
+    torch.save({'records': recs}, records_path)
+    out = tmp_path / 'axes.pt'
+    spanfit.main(['axes', '--records', str(records_path), '--out', str(out)])
+    report = json.loads(capsys.readouterr().out)
+    assert report['axes'] == [L, D]
+    assert report['rank'] == 2
+    assert len(report['layer_norms']) == L
+    # per_layer_axes normalizes each row, so every printed norm is 1.0
+    assert all(abs(value - 1.0) < 1e-5 for value in report['layer_norms'])
+    saved = torch.load(out, map_location='cpu', weights_only=False)['axes']
+    assert saved.shape == (L, D)
+    assert torch.allclose(saved.norm(dim=1), torch.tensor(report['layer_norms']), atol=1e-5)
