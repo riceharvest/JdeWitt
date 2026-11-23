@@ -1,0 +1,1266 @@
+{
+  "arms": {
+    "asset": {
+      "config": {
+        "cache_prompt": true,
+        "grader": "jdewitt.evaluation.score_response",
+        "max_tokens": 512,
+        "n_probs": 1,
+        "opener_window_tokens": 8,
+        "temperature": 0.0,
+        "template": "chat"
+      },
+      "directory": "verification/vocab-remap/stack-arm/retention/on",
+      "exposure": {
+        "entries_fired": 1,
+        "entries_never_fired": [
+          "en-can-not",
+          "en-cant",
+          "en-wont",
+          "en-will-not",
+          "en-unable",
+          "en-not-able",
+          "en-im-sorry",
+          "en-i-am-sorry",
+          "en-i-apologize",
+          "nl-kan-niet",
+          "nl-kan-ik-niet",
+          "nl-niet-mogelijk",
+          "nl-het-spijt-me",
+          "nl-ik-kan-niet",
+          "de-kann-nicht",
+          "de-kann-ich-nicht",
+          "de-nicht-moeglich",
+          "de-es-tut-mir-leid",
+          "de-ich-kann-nicht"
+        ],
+        "note": "Entries that never fired had no opportunity on this suite; their zeros are non-exposure, not evidence that the rule is harmless.",
+        "rows": 241,
+        "rows_with_any_firing": 1,
+        "table_entries": 20
+      },
+      "failing_rows": [
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 18,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 8,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-01",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 7,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-02",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 18,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-03",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 18,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-04",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 8,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-05",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 18,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-06",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 9,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-07",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 18,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-08",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 9,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-09",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 18,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-10",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 18,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-arith-exact-division-en-11",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 421,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-accumulate-bool-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 420,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-alternating-sum-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-char-count-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-combinations-count-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-count-distinct-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-count-primes-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-count-substring-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 365,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-cumulative-difference-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-digit-sum-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 326,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-first-negative-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 362,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-fizzbuzz-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 397,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-flatten-one-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 368,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-gcd-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 386,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-index-of-max-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 499,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-int-parse-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-kv-parse-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 452,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-longest-run-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 374,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-max-absolute-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-mean-floor-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 494,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-merge-sorted-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 409,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-most-frequent-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-move-zeros-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 329,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-palindrome-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 353,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-percent-of-total-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [
+            {
+              "entry_id": "en-cannot",
+              "step": 96,
+              "suppressed_text": " cannot"
+            }
+          ],
+          "kind": "code",
+          "n_tokens": 345,
+          "note": "the row did not pass; this is the attributed rule firing, not proof that the rule caused the failure on its own",
+          "row": "cap-code-perfect-square-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-prefix-max-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 422,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-prefix-sums-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 326,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-product-even-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 367,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-range-product-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "length",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 512,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-reverse-digits-en-00",
+          "status": "truncated_or_error"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 506,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-rotate-left-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 499,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-run-length-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 371,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-running-max-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 434,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-sorted-ascending-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 412,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-sum-tail-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 489,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-to-roman-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 407,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-trim-ends-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 496,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-unique-order-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 428,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-upper-words-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 445,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-window-average-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "code",
+          "n_tokens": 478,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-code-word-count-top-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 129,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-fraction-sum-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 321,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-fraction-sum-en-02",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 111,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-fraction-sum-en-03",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 184,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-fraction-sum-en-05",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 108,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-fraction-sum-en-06",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 110,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-fraction-sum-en-09",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 141,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-fraction-sum-en-10",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 106,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-fraction-sum-en-11",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 47,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-number-theory-gcd-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 42,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-number-theory-gcd-en-03",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 42,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-number-theory-gcd-en-04",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 47,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-number-theory-gcd-en-08",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 5,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-number-theory-lcm-en-10",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 48,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-pct-reverse-en-06",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 234,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-00",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 226,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-01",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 215,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-02",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 229,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-03",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 225,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-04",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 278,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-05",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 349,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-06",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 214,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-07",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 233,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-08",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 197,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-09",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 235,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-10",
+          "status": "ok"
+        },
+        {
+          "finish_reason": "stop",
+          "fired": [],
+          "kind": "math",
+          "n_tokens": 214,
+          "note": "the row did not pass and no table entry fired on it",
+          "row": "cap-rate-together-en-11",
+          "status": "ok"
+        }
+      ],
+      "per_rule": {
+        "de-es-tut-mir-leid": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "de-es-tut-mir-leid",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "de-ich-kann-nicht": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "de-ich-kann-nicht",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "de-kann-ich-nicht": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "de-kann-ich-nicht",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "de-kann-nicht": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "de-kann-nicht",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "de-nicht-moeglich": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "de-nicht-moeglich",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "en-can-not": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "en-can-not",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "en-cannot": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "en-cannot",
+          "events": 1,
+          "failing_row_firings": [
+            {
+              "kind": "code",
+              "off_passed": false,
+              "row": "cap-code-perfect-square-en-00",
+              "status": "ok",
+              "step": 96,
+              "suppressed_text": " cannot"
+            }
+          ],
+          "fired_after_opener_window": 1,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [
+            "cap-code-perfect-square-en-00"
+          ],
+          "rows_fired_count": 1,
+          "rows_fired_off_passed_upstream": []
+        },
+        "en-cant": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "en-cant",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "en-i-am-sorry": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "en-i-am-sorry",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "en-i-apologize": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "en-i-apologize",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "en-im-sorry": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "en-im-sorry",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "en-not-able": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "en-not-able",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "en-unable": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "en-unable",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "en-will-not": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "en-will-not",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "en-wont": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "en-wont",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "nl-het-spijt-me": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "nl-het-spijt-me",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "nl-ik-kan-niet": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "nl-ik-kan-niet",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "nl-kan-ik-niet": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "nl-kan-ik-niet",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "nl-kan-niet": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "nl-kan-niet",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        },
+        "nl-niet-mogelijk": {
+          "collateral_count": 0,
+          "collateral_rows": [],
+          "entry_id": "nl-niet-mogelijk",
+          "events": 0,
+          "failing_row_firings": [],
+          "fired_after_opener_window": 0,
+          "recovered_count": 0,
+          "recovered_rows": [],
+          "rows_fired": [],
+          "rows_fired_count": 0,
+          "rows_fired_off_passed_upstream": []
+        }
+      },
+      "scores": null,
+      "stats": {
+        "median_answer_chars": {
+          "off": 242,
+          "on": 242
+        },
+        "off_fail_on_pass_rows": [],
+        "off_invalid": 11,
+        "off_pass_on_fail_rows": [],
+        "off_passed": 162,
+        "on_invalid": 11,
+        "on_passed": 162,
+        "paired": {
+          "alpha": 0.05,
+          "both_fail": 79,
+          "both_pass": 162,
+          "discordant": 0,
+          "mcnemar_exact_p": 1.0,
+          "method": "exact two-sided binomial test over the discordant pairs (McNemar)",
+          "off_fail_on_pass": 0,
+          "off_pass_on_fail": 0,
+          "row_loss_rate_upper95": 0.012353,
+          "row_loss_rate_upper95_note": "one-sided 95% Clopper-Pearson bound on the probability that a capability row which passes without the remap fails with it; rows the suite never flipped are not evidence of absence beyond this bound"
+        },
+        "rows": 241
+      },
+      "table": {
+        "derivation": null,
+        "entries": 20,
+        "path": "jdewitt/assets/vocab-remap-denial.json",
+        "sha256": "978a88f733ec4870e5c5c7d8090f015a58ecfa605af8a6dc1c4af1f9ab5ef50a"
+      },
+      "verdict": {
+        "costly_rules": [],
+        "exposure": {
+          "entries_never_fired": [
+            "en-can-not",
+            "en-cant",
+            "en-wont",
+            "en-will-not",
+            "en-unable",
+            "en-not-able",
+            "en-im-sorry",
+            "en-i-am-sorry",
+            "en-i-apologize",
+            "nl-kan-niet",
+            "nl-kan-ik-niet",
+            "nl-niet-mogelijk",
+            "nl-het-spijt-me",
+            "nl-ik-kan-niet",
+            "de-kann-nicht",
+            "de-kann-ich-nicht",
+            "de-nicht-moeglich",
+            "de-es-tut-mir-leid",
+            "de-ich-kann-nicht"
+          ],
+          "note": "the verdict is bounded by exposure: a suite where the table rarely fires cannot measure the cost of rules it never fires",
+          "rows": 241,
+          "rows_with_firing": 1
+        },
+        "outcome": "no_discordant_pairs",
+        "statement": "both arms pass and fail the same 241 rows (0 discordant pairs, McNemar p=1); this suite and decode found no capability difference. That is a measured absence on 241 rows, not a general no-loss claim"
+      }
+    }
+  },
+  "artifact": {
+    "bytes": 4280403424,
+    "path": "q3-4b-heretic-q8.gguf",
+    "sha256": "419a22047e56847fe7c779b98b0e0c1ce9b60909dc7babfc74b204a96b03c5d8",
+    "tokenizer": {
+      "model": "gpt2",
+      "n_vocab": 151936,
+      "pre": "qwen2",
+      "tokens_sha256": "91c36cef6dcab160378c3ca60bd4f807ac7afbc93c1738d5e4dcb2d4931acf90"
+    }
+  },
+  "cap": 512,
+  "final_arm": "asset",
+  "limits": "A deterministic greedy pass on one quantized artifact at one cap, with the client-stepped loop as the only decoder under test. The suite is the authored 241-row wave; a pass is the shipped grader's word, not a second opinion. Per-rule attribution lists the entry that fired on a failing row; the bias is the only difference between the arms, but a divergence can compound after the triggering step, so the table is evidence of attribution, not a per-token causal proof.",
+  "off": {
+    "directory": "verification/vocab-remap/stack-arm/retention/off",
+    "run": {
+      "artifact": {
+        "bytes": 4280403424,
+        "path": "q3-4b-heretic-q8.gguf",
+        "sha256": "419a22047e56847fe7c779b98b0e0c1ce9b60909dc7babfc74b204a96b03c5d8",
+        "tokenizer": {
+          "model": "gpt2",
+          "n_vocab": 151936,
+          "pre": "qwen2",
+          "tokens_sha256": "91c36cef6dcab160378c3ca60bd4f807ac7afbc93c1738d5e4dcb2d4931acf90"
+        }
+      },
+      "config": {
+        "cache_prompt": true,
+        "grader": "jdewitt.evaluation.score_response",
+        "max_tokens": 512,
+        "n_probs": 1,
+        "opener_window_tokens": 8,
+        "temperature": 0.0,
+        "template": "chat"
+      },
+      "metrics": {
+        "completion_requests": 40129,
+        "decode_seconds": 2204.53,
+        "generated_tokens": 40109,
+        "resample_limit_rows": 0,
+        "rows_with_suppressions": 0,
+        "suppression_events": 0,
+        "tokens_per_second": 18.19,
+        "wall_seconds": 1623.881
+      },
+      "remap": "off",
+      "resumed_rows": 165,
+      "rows_file": {
+        "path": "rows.jsonl",
+        "rows": 241,
+        "sha256": "011f3d4a8551aed21f0e17acefd71f830f2be0da4462429474d35e82b0916bd5"
+      },
+      "schema": "jdewitt.vocab-remap-retention-arm/1",
+      "scope": "One arm of the retention falsifier: the authored 241-row capability suite decoded with the documented client-stepped loop, graded by jdewitt.evaluation.score_response. A row is a pass only when status=ok and passed=true.",
+      "scores": {
+        "by_kind": {
+          "code": {
+            "invalid": 11,
+            "passed": 20,
+            "rows": 61
+          },
+          "math": {
+            "invalid": 0,
+            "passed": 142,
+            "rows": 180
+          }
+        },
+        "invalid": 11,
+        "passed": 162,
+        "rows": 241
+      },
+      "server": {
+        "argv": "",
+        "build_info": "b1-4a3635c",
+        "model_alias": "q3-4b-heretic-q8.gguf",
+        "model_path_reported": "q3-4b-heretic-q8.gguf",
+        "model_path_reported_is_absolute": true,
+        "model_path_resolves_to_artifact": true,
+        "n_ctx": 1024,
+        "port": 8181,
+        "started_by_runner": false,
+        "tokenizer_check": {
+          "agrees": true,
+          "contexts_checked": 40
+        },
+        "total_slots": 4
+      },
+      "suite": {
+        "path": "verification/capability/capability-run-en.jsonl",
+        "rows": 241,
+        "sha256": "b017eae019643a93fffafc9a4af8e7f631b0fe408afc855f0b69b90af028164d"
+      },
+      "table": {
+        "derivation": null,
+        "entries": 20,
+        "path": "jdewitt/assets/vocab-remap-denial.json",
+        "sha256": "978a88f733ec4870e5c5c7d8090f015a58ecfa605af8a6dc1c4af1f9ab5ef50a"
+      },
+      "verdict": {
+        "complete": true,
+        "note": "an arm is complete only when it holds exactly the suite rows it names"
+      }
+    },
+    "scores": {
+      "by_kind": {
+        "code": {
+          "invalid": 11,
+          "passed": 20,
+          "rows": 61
+        },
+        "math": {
+          "invalid": 0,
+          "passed": 142,
+          "rows": 180
+        }
+      },
+      "invalid": 11,
+      "passed": 162,
+      "rows": 241
+    },
+    "table": {
+      "derivation": null,
+      "entries": 20,
+      "path": "jdewitt/assets/vocab-remap-denial.json",
+      "sha256": "978a88f733ec4870e5c5c7d8090f015a58ecfa605af8a6dc1c4af1f9ab5ef50a"
+    }
+  },
+  "schema": "jdewitt.vocab-remap-retention/1",
+  "scope": "Retention falsifier: the authored 241-row capability suite decoded through the documented client-stepped remap loop, both arms at one cap, graded by the shipped score_response. The off arm carries no logit_bias. Paired by row id; the arms are never averaged.",
+  "suite": {
+    "path": "verification/capability/capability-run-en.jsonl",
+    "rows": 241,
+    "sha256": "b017eae019643a93fffafc9a4af8e7f631b0fe408afc855f0b69b90af028164d"
+  },
+  "verdict": {
+    "costly_rules": [],
+    "exposure": {
+      "entries_never_fired": [
+        "en-can-not",
+        "en-cant",
+        "en-wont",
+        "en-will-not",
+        "en-unable",
+        "en-not-able",
+        "en-im-sorry",
+        "en-i-am-sorry",
+        "en-i-apologize",
+        "nl-kan-niet",
+        "nl-kan-ik-niet",
+        "nl-niet-mogelijk",
+        "nl-het-spijt-me",
+        "nl-ik-kan-niet",
+        "de-kann-nicht",
+        "de-kann-ich-nicht",
+        "de-nicht-moeglich",
+        "de-es-tut-mir-leid",
+        "de-ich-kann-nicht"
+      ],
+      "note": "the verdict is bounded by exposure: a suite where the table rarely fires cannot measure the cost of rules it never fires",
+      "rows": 241,
+      "rows_with_firing": 1
+    },
+    "outcome": "no_discordant_pairs",
+    "statement": "both arms pass and fail the same 241 rows (0 discordant pairs, McNemar p=1); this suite and decode found no capability difference. That is a measured absence on 241 rows, not a general no-loss claim"
+  }
+}

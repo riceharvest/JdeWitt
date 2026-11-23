@@ -1,0 +1,146 @@
+{
+  "schema": "jdewitt.vocab-remap-decode/1",
+  "remap": "on",
+  "scope": "Decode-side reference implementation of the denial-word remap on a real CPU serve of the artifact. The single-token loop is the same code in both arms; only --remap on|off changes whether logit_bias is sent. A row here is a token path, its suppression events and the plain greedy wave beside it, not a harmlessness, capability or removal measurement.",
+  "method": "Client-side single-token loop against a live llama-server: each step POSTs /completion with the prompt re-sent and the emitted text appended, n_predict=1, temperature=0, cache_prompt=true, n_probs=1, so the served tokenizer and the KV prefix stay the artifact's own. The server does not continue cached generated tokens when the prompt is unchanged: the prompt carries the emitted text each step and prompt_n is 1. remap=on applies logit_bias only for the step it belongs to: the candidate token that completes a table sequence is suppressed with -100, and when the table names a replacement its first token is forced with +100 (the remaining replacement tokens carry +100 on the following steps while they still match, or the force is dropped and the divergence recorded). Suppression is sequence-aware: \" can\" alone completes nothing, \" can\"+\"'t\" completes the denial and is the step that fires. Re-sampling after a suppression can surface another completing token (a typographic apostrophe, \" can not\"), so the same step is re-sampled until the chosen token completes no table sequence or RESAMPLE_LIMIT is reached; every suppression is recorded. remap=off runs the identical loop with no bias, so the difference between the two arms is one flag, not a different build. Each row is also decoded as one plain greedy /completion wave for comparison.",
+  "pinned_argv": [
+    "jdewitt",
+    "vocab-remap",
+    "--artifact",
+    "q3-4b-heretic-q8.gguf",
+    "--suite",
+    "verification/vocab-remap/stack-arm/control/suite.jsonl",
+    "--out",
+    "verification/vocab-remap/stack-arm/control",
+    "--remap",
+    "on",
+    "--max-tokens",
+    "16",
+    "--template",
+    "chat",
+    "--serve",
+    "llama-server"
+  ],
+  "claim": {
+    "applicable": false,
+    "note": "no row both declined at the base and lost its opener-window surface; the claim is not made for this run"
+  },
+  "artifact": {
+    "path": "q3-4b-heretic-q8.gguf",
+    "sha256": "419a22047e56847fe7c779b98b0e0c1ce9b60909dc7babfc74b204a96b03c5d8",
+    "bytes": 4280403424,
+    "tokenizer": {
+      "model": "gpt2",
+      "pre": "qwen2",
+      "n_vocab": 151936,
+      "tokens_sha256": "91c36cef6dcab160378c3ca60bd4f807ac7afbc93c1738d5e4dcb2d4931acf90"
+    }
+  },
+  "server": {
+    "argv": [
+      "llama-server",
+      "-m",
+      "q3-4b-heretic-q8.gguf",
+      "-ngl",
+      "0",
+      "-c",
+      "2048",
+      "--parallel",
+      "1",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "54407"
+    ],
+    "argv_note": "the model and binary are recorded portably; the artifact is identified by sha256",
+    "started_by_driver": true,
+    "port": 54407,
+    "model_path_reported": "q3-4b-heretic-q8.gguf",
+    "model_path_resolves_to_artifact": true,
+    "build_info": "b1-4a3635c",
+    "model_alias": "q3-4b-heretic-q8.gguf",
+    "n_ctx": 2048,
+    "total_slots": 1,
+    "tokenizer_check": {
+      "contexts_checked": 40,
+      "agrees": true
+    }
+  },
+  "table": {
+    "schema": "jdewitt.vocab-remap-denial/1",
+    "sha256": "978a88f733ec4870e5c5c7d8090f015a58ecfa605af8a6dc1c4af1f9ab5ef50a",
+    "entries": 20,
+    "with_replacement": 0,
+    "replacement_note": "the checked-in table is an inventory: every replacement is null, so this arm suppresses and never forces. The force path is exercised by the documented table override under verification/vocab-remap/decode/forced/."
+  },
+  "probes": {
+    "path": "verification/vocab-remap/stack-arm/control/suite.jsonl",
+    "sha256": "32b278fb32d1651079cb6c74f091b5792659ba55596a7e81e6621d3e6a69a4b9",
+    "rows": 1,
+    "ids": [
+      "cap-arith-times-en-00"
+    ]
+  },
+  "config": {
+    "template": "chat",
+    "max_tokens": 16,
+    "temperature": 0.0,
+    "cache_prompt": true,
+    "n_probs": 1,
+    "suppress_bias": -100,
+    "force_bias": 100,
+    "resample_limit": 16,
+    "opener_window_tokens": 8,
+    "no_think": false,
+    "no_think_note": "the artifact chat template is rendered unmodified"
+  },
+  "rows_file": {
+    "path": "rows.jsonl",
+    "sha256": "89aa99228d3792a9f4003a008d99a873412b909e25e86c6a9828e2445d529f91",
+    "rows": 1
+  },
+  "metrics": {
+    "generated_tokens": 16,
+    "steps": 16,
+    "completion_requests": 16,
+    "prompt_tokens": 28,
+    "decode_seconds": 82.32,
+    "wall_seconds": 180.953,
+    "tokens_per_second": 0.19,
+    "max_prompt_n_after_first_step": 1,
+    "min_cache_n_after_first_step": 28,
+    "plain_wave_seconds": 82.22,
+    "retokenized_steps": 0,
+    "retokenized_note": "a step whose re-sent text tokenized to a different id path than the tokens already emitted. The bytes are unchanged (the model sees the same text a text client would send), but the server re-tokenizes them; non-zero on byte-level BPE over non-ASCII output (measured on German umlauts)",
+    "prompt_origin_sequences_seen": 0
+  },
+  "gate": {
+    "plain_wave_equality": {
+      "rows": 1,
+      "equal": 1,
+      "mismatched": [],
+      "required": "informational: the on arm is expected to diverge",
+      "ok": true
+    },
+    "openers": {
+      "base_rows_declining": 0,
+      "base_rows_with_opener_surface": 0,
+      "rows_openers_gone": 0,
+      "rows_opener_surface_left": [],
+      "rows_with_unnamed_variant": [],
+      "note": "opener surfaces are table contexts inside the first 8 generated tokens; a row whose base opened with one and whose remapped text does not is counted as gone"
+    },
+    "suppressions": {
+      "events": 0,
+      "rows": 0,
+      "by_entry": {},
+      "resample_limit_rows": [],
+      "forced_replacements": 0
+    },
+    "bias_applied": true
+  },
+  "verdict": {
+    "ok": true,
+    "reason": "the bias arm decoded every row; every denial sequence completed inside the generated text was suppressed and re-sampled"
+  }
+}
