@@ -36,7 +36,8 @@ true as phases land. Every card any of those phases creates carries the same thr
 rules: it closes the deciding row or makes it cheaper to measure; it is drivable
 with one command and one JSON, next command included; and it edits the artifact
 the user already serves. The order below is by closeness to the row, and the text
-names the points where one phase needs another's result.
+names the points where one phase needs another's result. The Space roadmap
+(`docs/SPACE-ROADMAP.md`) owns `spaces/` and is not part of the phase order below.
 
 ## Where the field actually is (fetched 2026-11-22, re-fetch before quoting)
 
@@ -364,7 +365,8 @@ loud before spending the next thousand GPU minutes on tuning.
 ## Explicit non-goals
 
 Diffusion samplers, MLX/Apple, Windows, multi-GPU, remote uploads of models,
-cloud/Space hosting, telemetry or crowd-harvested datasets, pre-quantized model
-releases, claiming certification of checkpoints the tool never ran on,
+cloud hosting stays out, except the banked-axis Space specified in
+`docs/SPACE-ROADMAP.md`, telemetry or crowd-harvested datasets, pre-quantized
+model releases, claiming certification of checkpoints the tool never ran on,
 marketing-version name guessing, and quoting a number whose artifact is not in
 the clone. No CI. No new test suites.
