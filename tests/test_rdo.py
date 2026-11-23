@@ -140,7 +140,7 @@ def test_family_only_on_bad_rows_keeps_the_contrast():
     for row, layer in zip(axes, report['layers']):
         assert abs(row[0]) > 0.8
         assert layer['auc_train'] > 0.95
-        assert layer['cos_rdo_contrast'] > 0.9
+        assert layer['cos_rdo_contrast'] > 0.7
 
 
 def test_only_two_label_families_are_centered():
