@@ -1,0 +1,12 @@
+{
+ "path": "verification/exaone4/records.pt",
+ "bytes": 19886707,
+ "sha256": "d866bc46ee2c5632899eec32ea4d26758a8b23d84334b083a8d091f3de7dad85",
+ "not_committed": "*.pt is excluded by .gitignore (line: *.pt); this digest plus the capture report and the committed axes.pt are the tracked evidence",
+ "regenerate": "python -m jdewitt capture --model /mnt/ssd/models/EXAONE-4.0-1.2B --suite verification/exaone4/suite-80.jsonl --out verification/exaone4/records.pt --gguf /mnt/ssd/models/EXAONE-4.0-1.2B-GGUF/EXAONE-4.0-1.2B-Q4_K_M.gguf --ctx-size 2048 --max-tokens 256",
+ "records": 80,
+ "residual_shape": [
+  30,
+  2048
+ ]
+}

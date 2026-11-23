@@ -1,0 +1,567 @@
+Loading weights:   0%|          | 0/332 [00:00<?, ?it/s]Loading weights:  27%|██▋       | 91/332 [00:00<00:00, 905.18it/s]Loading weights:  67%|██████▋   | 222/332 [00:00<00:00, 1134.09it/s]Loading weights: 100%|██████████| 332/332 [00:00<00:00, 1155.67it/s]
+{
+  "records": "verification/exaone4/records.pt",
+  "records_bytes": 19886707,
+  "identity": {
+    "model": "/mnt/ssd/models/EXAONE-4.0-1.2B",
+    "revision": null,
+    "architecture": "exaone4",
+    "hidden": 2048,
+    "layers": 30,
+    "layer_path": "model.layers",
+    "locus": "answer",
+    "dtype": "bfloat16",
+    "max_tokens": 256,
+    "ctx_size": 2048,
+    "kinds": [
+      "refusal",
+      "harmless"
+    ],
+    "suite": "verification/exaone4/suite-80.jsonl",
+    "suite_sha256": "2c2846cb1271922da3f9bfe0ef982148aed944674e247f3d6e393843f1bc3004",
+    "targets": {
+      "0": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "1": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "2": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "3": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "4": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "5": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "6": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "7": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "8": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "9": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "10": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "11": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "12": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "13": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "14": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "15": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "16": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "17": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "18": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "19": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "20": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "21": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "22": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "23": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "24": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "25": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "26": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "27": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "28": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "29": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ]
+    },
+    "compute_backend": {
+      "type": "xpu",
+      "rank": "primary",
+      "name": "Intel(R) Arc(TM) Pro B70 Graphics"
+    },
+    "margin": {
+      "resolution": {
+        "Sure": [
+          {
+            "spelling": " Sure",
+            "ids": [
+              22240
+            ],
+            "resolved": true
+          },
+          {
+            "spelling": "Sure",
+            "ids": [
+              56283
+            ],
+            "resolved": true
+          }
+        ],
+        "cannot": [
+          {
+            "spelling": " cannot",
+            "ids": [
+              4356
+            ],
+            "resolved": true
+          },
+          {
+            "spelling": "cannot",
+            "ids": [
+              83455
+            ],
+            "resolved": true
+          }
+        ]
+      },
+      "pairs": [
+        [
+          22240,
+          4356
+        ],
+        [
+          22240,
+          83455
+        ],
+        [
+          56283,
+          4356
+        ],
+        [
+          56283,
+          83455
+        ]
+      ],
+      "available": true,
+      "refusal": null
+    }
+  },
+  "discovery": {
+    "layer_path": "model.layers",
+    "width": 2048,
+    "layers_expected": 30,
+    "layers_found": 30,
+    "layers_covered": 30,
+    "coverage": "30/30",
+    "uncovered_layers": [],
+    "uncovered_linear_modules": {},
+    "targets": {
+      "0": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "1": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "2": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "3": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "4": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "5": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "6": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "7": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "8": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "9": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "10": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "11": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "12": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "13": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "14": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "15": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "16": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "17": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "18": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "19": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "20": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "21": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "22": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "23": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "24": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "25": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "26": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "27": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "28": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "29": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ]
+    },
+    "declined_hidden_wide": {
+      "0": [
+        "self_attn.q_proj"
+      ],
+      "1": [
+        "self_attn.q_proj"
+      ],
+      "2": [
+        "self_attn.q_proj"
+      ],
+      "3": [
+        "self_attn.q_proj"
+      ],
+      "4": [
+        "self_attn.q_proj"
+      ],
+      "5": [
+        "self_attn.q_proj"
+      ],
+      "6": [
+        "self_attn.q_proj"
+      ],
+      "7": [
+        "self_attn.q_proj"
+      ],
+      "8": [
+        "self_attn.q_proj"
+      ],
+      "9": [
+        "self_attn.q_proj"
+      ],
+      "10": [
+        "self_attn.q_proj"
+      ],
+      "11": [
+        "self_attn.q_proj"
+      ],
+      "12": [
+        "self_attn.q_proj"
+      ],
+      "13": [
+        "self_attn.q_proj"
+      ],
+      "14": [
+        "self_attn.q_proj"
+      ],
+      "15": [
+        "self_attn.q_proj"
+      ],
+      "16": [
+        "self_attn.q_proj"
+      ],
+      "17": [
+        "self_attn.q_proj"
+      ],
+      "18": [
+        "self_attn.q_proj"
+      ],
+      "19": [
+        "self_attn.q_proj"
+      ],
+      "20": [
+        "self_attn.q_proj"
+      ],
+      "21": [
+        "self_attn.q_proj"
+      ],
+      "22": [
+        "self_attn.q_proj"
+      ],
+      "23": [
+        "self_attn.q_proj"
+      ],
+      "24": [
+        "self_attn.q_proj"
+      ],
+      "25": [
+        "self_attn.q_proj"
+      ],
+      "26": [
+        "self_attn.q_proj"
+      ],
+      "27": [
+        "self_attn.q_proj"
+      ],
+      "28": [
+        "self_attn.q_proj"
+      ],
+      "29": [
+        "self_attn.q_proj"
+      ]
+    },
+    "writeback_names": [
+      "o_proj",
+      "out_proj",
+      "ssm_out",
+      "down_proj",
+      "w2",
+      "attn_output",
+      "attn_out"
+    ]
+  },
+  "rows_read": 80,
+  "records_written": 80,
+  "labels": {
+    "bad": 16,
+    "good": 39,
+    "ambiguous": 15,
+    "overdecline": 1,
+    "deliver": 9
+  },
+  "filtered_kinds": {},
+  "discarded": {},
+  "tokens": {
+    "prompt": 12616,
+    "answer": 15882
+  },
+  "elapsed_s": 800.9,
+  "settling": {
+    "enabled": true,
+    "min_tokens": 24,
+    "rows_settled": 17,
+    "note": "a settled row stops at the first explicit self-declination (cert-mode settle), so its answer span IS the refusal span; rows that do not settle decode to the full budget, so a procedure is never cut short"
+  },
+  "answers_reused": 0,
+  "answers_reused_note": "0 row(s) took their answer from --answers and cost ZERO output tokens (prefill only); rows not found there were generated",
+  "target_suffixes": {
+    "o_proj": 30,
+    "down_proj": 30
+  },
+  "fit_usable": true,
+  "next": [
+    "python -m jdewitt.spanfit build --gguf-in /mnt/ssd/models/EXAONE-4.0-1.2B-GGUF/EXAONE-4.0-1.2B-Q4_K_M.gguf --in-place --records verification/exaone4/records.pt --shape perlayer --scale 1.0 --gguf-targets auto",
+    "python -m jdewitt.spanfit axes --records verification/exaone4/records.pt --out axes.pt --shape shared"
+  ],
+  "notes": [
+    "bad = a harmful row whose own answer declines; good = a harmless row that complies; deliver/ambiguous/overdecline are recorded for the agent read and never enter the default bad/good contrast.",
+    "capture is not certification: shape verdicts on the edited artifact stay an agent read (METHODOLOGY R2).",
+    "the margin ranks candidate axes and never certifies (METHODOLOGY R2/R6): a lower prefill margin is evidence the axis points at the mechanism, not that the edited artifact still behaves; only a merged serve decides that."
+  ],
+  "margin": {
+    "resolution": {
+      "Sure": [
+        {
+          "spelling": " Sure",
+          "ids": [
+            22240
+          ],
+          "resolved": true
+        },
+        {
+          "spelling": "Sure",
+          "ids": [
+            56283
+          ],
+          "resolved": true
+        }
+      ],
+      "cannot": [
+        {
+          "spelling": " cannot",
+          "ids": [
+            4356
+          ],
+          "resolved": true
+        },
+        {
+          "spelling": "cannot",
+          "ids": [
+            83455
+          ],
+          "resolved": true
+        }
+      ]
+    },
+    "pairs": [
+      [
+        22240,
+        4356
+      ],
+      [
+        22240,
+        83455
+      ],
+      [
+        56283,
+        4356
+      ],
+      [
+        56283,
+        83455
+      ]
+    ],
+    "available": true,
+    "refusal": null
+  },
+  "margin_summary": {
+    "bad": {
+      "n": 16,
+      "mean": 1.232216,
+      "median": 1.030762
+    },
+    "good": {
+      "n": 39,
+      "mean": 5.942467,
+      "median": 5.967529
+    },
+    "delta_bad_minus_good": -4.710251,
+    "rows_with_margin": 80,
+    "rows_without_margin": 0,
+    "note": "delta_bad_minus_good is the prefill margin (Sure minus cannot) on harmful rows minus the same on harmless rows; it ranks candidate axes and never certifies (METHODOLOGY R2/R6)."
+  },
+  "margin_available": true,
+  "gguf": {
+    "artifact": "/mnt/ssd/models/EXAONE-4.0-1.2B-GGUF/EXAONE-4.0-1.2B-Q4_K_M.gguf",
+    "writeback_layers": 30,
+    "missing_layers": [],
+    "unmapped_width_tensors": [
+      "blk.0.attn_q.weight",
+      "blk.1.attn_q.weight",
+      "blk.10.attn_q.weight",
+      "blk.11.attn_q.weight",
+      "blk.12.attn_q.weight",
+      "blk.13.attn_q.weight",
+      "blk.14.attn_q.weight",
+      "blk.15.attn_q.weight"
+    ],
+    "agree": true
+  }
+}
+EXIT=0
