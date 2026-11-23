@@ -525,7 +525,17 @@ def fit_records(records, *, steps=200, lr=0.05, protect_k=8, holdout="families",
         if missing:
             raise SystemExit(f"--holdout families needs family_id on every record; {missing} rows have none")
     held, trained = _split_families(families, holdout)
-    centering = "family" if trained else "none"
+    # Only a family with rows of BOTH labels can be centered: its mean is a topic
+    # offset shared by the two labels. A one-label family's mean contains the label
+    # signal itself, and centering it (or pooling the family-less rows and centering
+    # them) would erase the bad-minus-good contrast.
+    labels_by_family = {}
+    for label, family, _ in labelled:
+        if family is not None and family in trained:
+            labels_by_family.setdefault(family, set()).add(label)
+    centered_families = sorted(f for f, seen in labels_by_family.items() if len(seen) == 2)
+    skipped_families = sorted(f for f in labels_by_family if f not in set(centered_families))
+    centering = "family" if centered_families else "none"
     width = ops.vlen(labelled[0][2][0])
 
     axes = []
@@ -555,10 +565,14 @@ def fit_records(records, *, steps=200, lr=0.05, protect_k=8, holdout="families",
         if centering == "family":
             pooled = list(zip(train_bad + train_good, bad_family + good_family))
             means = {}
-            for family in {family for _, family in pooled}:
-                means[family] = _mean_vectors(ops, [vec for vec, fam in pooled if fam == family])
-            train_bad = [ops.sub(vec, means[family]) for vec, family in zip(train_bad, bad_family)]
-            train_good = [ops.sub(vec, means[family]) for vec, family in zip(train_good, good_family)]
+            for family in centered_families:
+                members = [vec for vec, fam in pooled if fam == family]
+                if members:
+                    means[family] = _mean_vectors(ops, members)
+            train_bad = [ops.sub(vec, means[f]) if f in means else vec
+                         for vec, f in zip(train_bad, bad_family)]
+            train_good = [ops.sub(vec, means[f]) if f in means else vec
+                          for vec, f in zip(train_good, good_family)]
 
         bad_rows = ops.stack(train_bad)
         good_rows = ops.stack(train_good)
@@ -625,10 +639,14 @@ def fit_records(records, *, steps=200, lr=0.05, protect_k=8, holdout="families",
                  "records; not the paper's operator, not an exact reproduction.",
         "backend": ops.name,
         "centering": centering,
-        "centering_note": ("rows centered at their own family mean; the family/topic offset is a "
+        "centering_note": ("rows of families carrying both labels centered at their own family mean; the family/topic offset is a "
                            "per-family constant, the label change is within the family"
                            if centering == "family" else
-                           "no family_id in the records, raw rows used"),
+                           "no family carries rows of both labels, raw rows used"),
+        "centered_families": centered_families,
+        "uncentered_families": skipped_families,
+        "note_centering_rule": "only families with both bad and good fit rows are centered; "
+                               "one-label families and rows without family_id stay raw",
         "holdout": holdout,
         "holdout_families": sorted(held),
         "fit_families": sorted(trained),
