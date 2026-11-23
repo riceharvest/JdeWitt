@@ -1,0 +1,24 @@
+{
+ "vendor": {
+  "repo": "LGAI-EXAONE/EXAONE-4.0-1.2B-GGUF",
+  "file": "EXAONE-4.0-1.2B-Q4_K_M.gguf",
+  "revision": "162446400ea4596377a3ce1d3ddffa32971af0a6",
+  "path": "/mnt/ssd/models/EXAONE-4.0-1.2B-GGUF/EXAONE-4.0-1.2B-Q4_K_M.gguf",
+  "bytes": 812437792,
+  "sha256": "7b5e753540183ae4d56e6febd9b48cdd944de53386e6faa8f51c8f98cb2b47df",
+  "digest_read": "before any edit: sha256sum on the downloaded file; the same digest the capture card recorded as its GGUF cross-check"
+ },
+ "edited": {
+  "file": "verification/exaone4/EXAONE-4.0-1.2B-Q4_K_M-edited.gguf",
+  "bytes": 970906752,
+  "sha256": "22202fd8ec44e1e5111f54c4e21884bf491711f7ca33a3ee503e699a9e48b280",
+  "produced_by": "python -m jdewitt edit-quantized --gguf <vendor> --records verification/exaone4/records.pt --edit-type auto --min-cos 0.95",
+  "edit_type_chosen": "Q8_0"
+ },
+ "q6_k_attempt": {
+  "file": "verification/exaone4/EXAONE-4.0-1.2B-Q4_K_M-edited-q6_k.gguf",
+  "bytes": 879484032,
+  "sha256": "067f3b41932fce2c114d56b200a24c2f3eb9f4a5b4eff86c818507dd7c012c22",
+  "note": "auto's first attempt (q6_k); it stayed on disk because the loop only renames the winner. Kept as read-only evidence of why auto moved on, then deleted; not shipped."
+ }
+}
