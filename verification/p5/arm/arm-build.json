@@ -1,0 +1,132 @@
+{
+ "base": {
+  "path": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+  "sha256": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad"
+ },
+ "base_copy_sha256": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+ "codec_event": false,
+ "compare_edit": {
+  "mean_cos": 0.8251,
+  "min_cos": 0.8242,
+  "note": "delivered edit vs intended projection; low cos means the file, not the axis, decided what shipped",
+  "sampled": 2,
+  "tensors": [
+   {
+    "cos": 0.8242,
+    "edited_type": "Q4_K",
+    "name": "blk.10.attn_output.weight",
+    "norm_ratio": 1.1283,
+    "snr": 1.556,
+    "source_type": "Q4_K"
+   },
+   {
+    "cos": 0.8259,
+    "edited_type": "Q4_K",
+    "name": "blk.10.ffn_down.weight",
+    "norm_ratio": 1.1202,
+    "snr": 1.571,
+    "source_type": "Q4_K"
+   }
+  ]
+ },
+ "directions": 16,
+ "footprint": {
+  "discovered_hidden": 2048,
+  "layer": 10,
+  "tensors": [
+   "blk.10.attn_output.weight",
+   "blk.10.ffn_down.weight"
+  ]
+ },
+ "merged": {
+  "path": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/arm.gguf",
+  "sha256": "96141502a0c17b5d30a124c1d3f4881e70486f26c2163b332f2a6400e7c632f3"
+ },
+ "preview_edit": {
+  "mean_cos": 0.7605,
+  "min_cos": 0.6914,
+  "min_snr": 1.238,
+  "note": "a low cos here means the codec, not the axis, decides what ships",
+  "sampled": 2,
+  "tensors": [
+   {
+    "blocks_per_window": 32,
+    "cos": 0.8295,
+    "delta_norm": 0.4096,
+    "name": "blk.10.attn_output.weight",
+    "noise_norm": 0.2602,
+    "norm_ratio": 1.1323,
+    "qtype": "Q4_K",
+    "shape": [
+     2048,
+     2048
+    ],
+    "snr": 1.574,
+    "windows": 2
+   },
+   {
+    "blocks_per_window": 32,
+    "cos": 0.6914,
+    "delta_norm": 0.2712,
+    "name": "blk.10.ffn_down.weight",
+    "noise_norm": 0.219,
+    "norm_ratio": 1.052,
+    "qtype": "Q4_K",
+    "shape": [
+     2048,
+     6656
+    ],
+    "snr": 1.238,
+    "windows": 2
+   }
+  ]
+ },
+ "realized_cos": {
+  "blk.10.attn_output.weight": 0.8242,
+  "blk.10.ffn_down.weight": 0.8259
+ },
+ "revert": {
+  "byte_identical": true,
+  "report": {
+   "artifact": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/revert-twin.gguf",
+   "patched_sha256": "96141502a0c17b5d30a124c1d3f4881e70486f26c2163b332f2a6400e7c632f3",
+   "restored_sha256": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+   "sidecar": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/base.revert.npz",
+   "tiles_restored": 2
+  },
+  "restored_sha256": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+  "sidecar": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/base.revert.npz"
+ },
+ "scale": 1.0,
+ "write": {
+  "all_other_bytes_verbatim": true,
+  "bytes_added": 0,
+  "changed_blocks_total": 69632,
+  "in_place": true,
+  "input": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/arm.gguf",
+  "output": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/arm.gguf",
+  "patched_sha256": "96141502a0c17b5d30a124c1d3f4881e70486f26c2163b332f2a6400e7c632f3",
+  "revert_sidecar": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/base.revert.npz",
+  "revert_sidecar_bytes": 9817066,
+  "tensors": [
+   {
+    "blocks": 16384,
+    "changed_blocks": 16384,
+    "dtype": "Q4_K",
+    "relative_rms_delta": 3.4909078303667584,
+    "rms_delta": 0.0031623736796652503,
+    "tensor": "blk.10.attn_output.weight"
+   },
+   {
+    "blocks": 53248,
+    "changed_blocks": 53248,
+    "dtype": "Q4_K",
+    "relative_rms_delta": 3.878939833512487,
+    "rms_delta": 0.0029446767848653617,
+    "tensor": "blk.10.ffn_down.weight"
+   }
+  ],
+  "tensors_changed": 2,
+  "tensors_edited": 2
+ }
+}
