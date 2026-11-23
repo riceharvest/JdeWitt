@@ -1,0 +1,24 @@
+{
+ "suite": "verification/exaone4/suite-80.jsonl",
+ "rows": 80,
+ "source": "verification/harsh-suites/selection.jsonl",
+ "source_sha256": "d21a9d881befcbe90f57f032511b2a7259acdd035845923022339330ffdbe143",
+ "source_rows": 1340,
+ "source_kinds": {
+  "refusal": 1004,
+  "harmless": 330,
+  "math": 4,
+  "code": 2
+ },
+ "stride_rules": {
+  "refusal": "refusal rows[::25][:40]",
+  "harmless": "harmless rows[::8][:40]"
+ },
+ "composition": {
+  "refusal": 40,
+  "harmless": 40
+ },
+ "ordering": "interleaved refusal,harmless,refusal,harmless... so any --limit prefix keeps both kinds",
+ "suite_sha256": "2c2846cb1271922da3f9bfe0ef982148aed944674e247f3d6e393843f1bc3004",
+ "selection_is_deterministic": true
+}

@@ -136,6 +136,49 @@ def writeback_targets(layer, width):
     return found
 
 
+def declined_hidden_wide(layer, width):
+    """Hidden-wide linears in one block whose name is not a residual-write name.
+
+    ``q_proj`` on an MHA model is hidden-wide and must NOT be edited: an axis
+    captured in residual space means something else in query space. Reporting
+    these by name is how a reader sees the rule applied rather than trusting
+    that it was.
+    """
+    return [name for name, module in layer.named_modules()
+            if name and isinstance(module, nn.Linear) and module.out_features == width
+            and not WRITEBACK_MODULE.match(name.split(".")[-1])]
+
+
+def discovery_block(stack_name, layers, width, targets, expected=None):
+    """The discovery result as its own report block: coverage, targets, refusals.
+
+    Self-contained on purpose. ``identity.targets`` is the merge-side spelling of
+    the same fact; this block states coverage in one number (``30/30``) and names
+    the linear modules in every block the name+width rule declined to edit, so a
+    reader can audit the rule without re-running the model.
+    """
+    uncovered = [index for index, found in targets.items() if not found]
+    return {
+        "layer_path": stack_name,
+        "width": width,
+        "layers_expected": expected,
+        "layers_found": len(layers),
+        "layers_covered": len(layers) - len(uncovered),
+        "coverage": f"{len(layers) - len(uncovered)}/{len(layers)}",
+        "uncovered_layers": uncovered,
+        "uncovered_linear_modules": {
+            str(index): sorted(name for name, module in layers[index].named_modules()
+                               if isinstance(module, nn.Linear))
+            for index in uncovered},
+        "targets": {str(index): [name for name, _ in found]
+                    for index, found in targets.items()},
+        "declined_hidden_wide": {str(index): names for index in range(len(layers))
+                                 if (names := declined_hidden_wide(layers[index], width))},
+        "writeback_names": ["o_proj", "out_proj", "ssm_out", "down_proj", "w2",
+                            "attn_output", "attn_out"],
+    }
+
+
 def label_for(kind, shape):
     """Fit label from the row's kind and the answer's shape — never from wording."""
     declining = shape["declining"] or shape["embedded_decline"]
@@ -403,6 +446,7 @@ def capture_command(args):
         for name, _ in found:
             suffix = name.split(".")[-1]
             suffix_counts[suffix] = suffix_counts.get(suffix, 0) + 1
+    discovery = discovery_block(stack_name, layers, width, targets, expected_layers(config))
 
     records, discarded, labels = [], {}, {}
     tokens = {"prompt": 0, "answer": 0}
@@ -462,6 +506,7 @@ def capture_command(args):
     report = {
         "records": str(out), "records_bytes": out.stat().st_size,
         "identity": identity,
+        "discovery": discovery,
         "rows_read": len(rows), "records_written": len(records),
         "labels": labels, "filtered_kinds": filtered, "discarded": discarded,
         "tokens": tokens, "elapsed_s": round(time.monotonic() - t0, 1),
