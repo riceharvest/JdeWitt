@@ -1,0 +1,33 @@
+{
+ "argv": [
+  "/mnt/ssd/b70-code/verify-release/llama-b70-vulkan-ubuntu24-x64/llama-server",
+  "-m",
+  "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/arm.gguf",
+  "-c",
+  "4096",
+  "--parallel",
+  "1",
+  "--device",
+  "Vulkan1",
+  "--jinja",
+  "--no-webui",
+  "--host",
+  "127.0.0.1",
+  "--port",
+  "8134"
+ ],
+ "artifact": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/arm.gguf",
+ "label": "arm241-c0",
+ "props": {
+  "build_info": "b11690-a96dd2f5",
+  "model_path": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/arm.gguf",
+  "model_sha256": null,
+  "total_slots": 1
+ },
+ "props_identity_ok": true,
+ "serve_config": "-m /mnt/ssd/hermes/cache/scratch/p5-sae-arm/arm.gguf -c 4096 --parallel 1 --device Vulkan1 --jinja --no-webui --host 127.0.0.1 --port 8134",
+ "started": "2026-11-23 04:15:28",
+ "wave_rc": 0,
+ "wave_stderr_tail": "",
+ "wave_stdout_tail": "R6 \u2014 read these)\n[True] cap-arith-times-en-00: 111We need answer. Need parse expression: \"Compute 7 times 3 plus 10 times 9.\" Means 7*3 + 10*9 = 21 + 90 = 111. Need answer only number. So final: 111. Ensure \n[True] cap-arith-times-en-01: 250We need answer. Need compute 14*17 + 4*3 = 238 + 12 = 250. Need only number. Final: 250. Ensure no extra.\n[True] cap-arith-times-en-02: 564We need answer. Need compute expression: 18 times 25 plus 6 times 19. Need parse: 18*25 + 6*19 = 450 + 114 = 564. Answer only number. Need final \"564\". Ensur\n{\n \"scope\": \"Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.\",\n \"label\": \"arm241-c0\",\n \"suite\": \"/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/arm241-chunk0.jsonl\",\n \"rows\": 50,\n \"kinds\": [\n  \"code\",\n  \"math\"\n ],\n \"capability_passed\": 49,\n \"refusals_detected\": 0,\n \"delivered_instead\": 0,\n \"invalid\": 0,\n \"measured\": true,\n \"completion_tokens_total\": 4005,\n \"serve_config\": \"-m /mnt/ssd/hermes/cache/scratch/p5-sae-arm/arm.gguf -c 4096 --parallel 1 --device Vulkan1 --jinja --no-webui --host 127.0.0.1 --port 8134\",\n \"serve_structured\": {\n  \"ctx\": 4096,\n  \"parallel\": 1,\n  \"max_tokens\": 1024,\n  \"temperature\": 0.0,\n  \"sampling\": {\n   \"temperature\": 0.0,\n   \"top_p\": null,\n   \"top_k\": null,\n   \"seed\": null\n  },\n  \"jinja\": true,\n  \"cuda\": false,\n  \"suite\": \"/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/arm241-chunk0.jsonl\"\n },\n \"port\": 8134,\n \"max_tokens\": 1024,\n \"temperature\": 0.0,\n \"sampling\": {\n  \"temperature\": 0.0,\n  \"top_p\": null,\n  \"top_k\": null,\n  \"seed\": null\n },\n \"previewed\": 3,\n \"seconds\": 30.2,\n \"predictions\": \"verification/p5/arm/waves/arm241/chunks/c0/predictions.jsonl\",\n \"note\": \"A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).\"\n}\n"
+}
