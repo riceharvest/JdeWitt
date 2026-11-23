@@ -28,6 +28,8 @@ def test_header_half_is_measured_but_never_servable(tmp_path):
     assert result['artifact']['sha256'] and result['artifact']['bytes'] == artifact.stat().st_size
     assert result['argv'] == [] and result['props_identity'] == {} and result['completion'] == {}
     assert result['verdict']['servable'] == 'unmeasured'
+    # A header-only run says which serve it still needs; it never claims one.
+    assert len(result['next']) == 1 and '--server <llama-server>' in result['next'][0]
     assert json.loads(out.read_text()) == result
 
 
