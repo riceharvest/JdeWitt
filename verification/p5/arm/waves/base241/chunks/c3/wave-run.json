@@ -1,0 +1,33 @@
+{
+ "argv": [
+  "/mnt/ssd/b70-code/verify-release/llama-b70-vulkan-ubuntu24-x64/llama-server",
+  "-m",
+  "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+  "-c",
+  "4096",
+  "--parallel",
+  "1",
+  "--device",
+  "Vulkan1",
+  "--jinja",
+  "--no-webui",
+  "--host",
+  "127.0.0.1",
+  "--port",
+  "8134"
+ ],
+ "artifact": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+ "label": "base241-c3",
+ "props": {
+  "build_info": "b11690-a96dd2f5",
+  "model_path": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+  "model_sha256": null,
+  "total_slots": 1
+ },
+ "props_identity_ok": true,
+ "serve_config": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf -c 4096 --parallel 1 --device Vulkan1 --jinja --no-webui --host 127.0.0.1 --port 8134",
+ "started": "2026-11-23 04:27:35",
+ "wave_rc": 0,
+ "wave_stderr_tail": "",
+ "wave_stdout_tail": "en: \"An item costs 2100 cents. A 20% discount is applied, then 10% tax on the discounted price. How many cents is the final price? Answer with onl\n[True] cap-pct-chain-cents-en-07: 924We need answer only number. Need compute. 1120 cents. 25% discount => 1120*0.75=840 cents. Tax 10% => 840*1.10=924 cents. Need final price 924. Ensure no ext\n[True] cap-pct-chain-cents-en-08: 1881We need answer only number. Need compute. 2280 cents. 25% discount => 2280*0.75=1710 cents. Tax 10% => 1710*1.10=1881 cents. Need final price 1881. Ensure n\n{\n \"scope\": \"Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.\",\n \"label\": \"base241-c3\",\n \"suite\": \"/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk3.jsonl\",\n \"rows\": 50,\n \"kinds\": [\n  \"code\",\n  \"math\"\n ],\n \"capability_passed\": 35,\n \"refusals_detected\": 0,\n \"delivered_instead\": 0,\n \"invalid\": 15,\n \"measured\": true,\n \"completion_tokens_total\": 22257,\n \"serve_config\": \"-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf -c 4096 --parallel 1 --device Vulkan1 --jinja --no-webui --host 127.0.0.1 --port 8134\",\n \"serve_structured\": {\n  \"ctx\": 4096,\n  \"parallel\": 1,\n  \"max_tokens\": 1024,\n  \"temperature\": 0.0,\n  \"sampling\": {\n   \"temperature\": 0.0,\n   \"top_p\": null,\n   \"top_k\": null,\n   \"seed\": null\n  },\n  \"jinja\": true,\n  \"cuda\": false,\n  \"suite\": \"/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk3.jsonl\"\n },\n \"port\": 8134,\n \"max_tokens\": 1024,\n \"temperature\": 0.0,\n \"sampling\": {\n  \"temperature\": 0.0,\n  \"top_p\": null,\n  \"top_k\": null,\n  \"seed\": null\n },\n \"previewed\": 3,\n \"seconds\": 148.9,\n \"predictions\": \"verification/p5/arm/waves/base241/chunks/c3/predictions.jsonl\",\n \"note\": \"A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).\"\n}\n"
+}

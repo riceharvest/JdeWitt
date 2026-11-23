@@ -227,8 +227,7 @@ def main(argv=None):
     names = sorted(names)
     edits = {name: (basis.numpy().astype(np.float32), 'output') for name in names}
 
-    if not merged.exists():
-        shutil.copyfile(args.base, merged)
+    shutil.copyfile(args.base, merged)   # always from pristine, so a rerun is the same build
     base_sha = sha256_file(merged)
     report = ggufio.project_tensors_inplace(str(merged), edits, scale=SCALE,
                                             revert_path=str(revert))

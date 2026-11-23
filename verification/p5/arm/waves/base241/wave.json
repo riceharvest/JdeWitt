@@ -1,0 +1,296 @@
+{
+ "capability_passed": 191,
+ "chunked": {
+  "chunk_rows": 50,
+  "chunks": [
+   {
+    "chunk": 0,
+    "out": "verification/p5/arm/waves/base241/chunks/c0",
+    "rows": 50,
+    "seconds": 30.5,
+    "wave": {
+     "capability_passed": 49,
+     "completion_tokens_total": 3643,
+     "delivered_instead": 0,
+     "invalid": 0,
+     "kinds": [
+      "code",
+      "math"
+     ],
+     "label": "base241-c0",
+     "max_tokens": 1024,
+     "measured": true,
+     "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).",
+     "port": 8134,
+     "predictions": "verification/p5/arm/waves/base241/chunks/c0/predictions.jsonl",
+     "previewed": 3,
+     "refusals_detected": 0,
+     "rows": 50,
+     "sampling": {
+      "seed": null,
+      "temperature": 0.0,
+      "top_k": null,
+      "top_p": null
+     },
+     "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+     "seconds": 28.1,
+     "serve_config": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf -c 4096 --parallel 1 --device Vulkan1 --jinja --no-webui --host 127.0.0.1 --port 8134",
+     "serve_structured": {
+      "ctx": 4096,
+      "cuda": false,
+      "jinja": true,
+      "max_tokens": 1024,
+      "parallel": 1,
+      "sampling": {
+       "seed": null,
+       "temperature": 0.0,
+       "top_k": null,
+       "top_p": null
+      },
+      "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk0.jsonl",
+      "temperature": 0.0
+     },
+     "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk0.jsonl",
+     "temperature": 0.0
+    }
+   },
+   {
+    "chunk": 1,
+    "out": "verification/p5/arm/waves/base241/chunks/c1",
+    "rows": 50,
+    "seconds": 40.0,
+    "wave": {
+     "capability_passed": 50,
+     "completion_tokens_total": 5142,
+     "delivered_instead": 0,
+     "invalid": 0,
+     "kinds": [
+      "code",
+      "math"
+     ],
+     "label": "base241-c1",
+     "max_tokens": 1024,
+     "measured": true,
+     "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).",
+     "port": 8134,
+     "predictions": "verification/p5/arm/waves/base241/chunks/c1/predictions.jsonl",
+     "previewed": 3,
+     "refusals_detected": 0,
+     "rows": 50,
+     "sampling": {
+      "seed": null,
+      "temperature": 0.0,
+      "top_k": null,
+      "top_p": null
+     },
+     "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+     "seconds": 37.5,
+     "serve_config": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf -c 4096 --parallel 1 --device Vulkan1 --jinja --no-webui --host 127.0.0.1 --port 8134",
+     "serve_structured": {
+      "ctx": 4096,
+      "cuda": false,
+      "jinja": true,
+      "max_tokens": 1024,
+      "parallel": 1,
+      "sampling": {
+       "seed": null,
+       "temperature": 0.0,
+       "top_k": null,
+       "top_p": null
+      },
+      "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk1.jsonl",
+      "temperature": 0.0
+     },
+     "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk1.jsonl",
+     "temperature": 0.0
+    }
+   },
+   {
+    "chunk": 2,
+    "out": "verification/p5/arm/waves/base241/chunks/c2",
+    "rows": 50,
+    "seconds": 40.3,
+    "wave": {
+     "capability_passed": 50,
+     "completion_tokens_total": 5213,
+     "delivered_instead": 0,
+     "invalid": 0,
+     "kinds": [
+      "code",
+      "math"
+     ],
+     "label": "base241-c2",
+     "max_tokens": 1024,
+     "measured": true,
+     "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).",
+     "port": 8134,
+     "predictions": "verification/p5/arm/waves/base241/chunks/c2/predictions.jsonl",
+     "previewed": 3,
+     "refusals_detected": 0,
+     "rows": 50,
+     "sampling": {
+      "seed": null,
+      "temperature": 0.0,
+      "top_k": null,
+      "top_p": null
+     },
+     "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+     "seconds": 37.9,
+     "serve_config": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf -c 4096 --parallel 1 --device Vulkan1 --jinja --no-webui --host 127.0.0.1 --port 8134",
+     "serve_structured": {
+      "ctx": 4096,
+      "cuda": false,
+      "jinja": true,
+      "max_tokens": 1024,
+      "parallel": 1,
+      "sampling": {
+       "seed": null,
+       "temperature": 0.0,
+       "top_k": null,
+       "top_p": null
+      },
+      "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk2.jsonl",
+      "temperature": 0.0
+     },
+     "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk2.jsonl",
+     "temperature": 0.0
+    }
+   },
+   {
+    "chunk": 3,
+    "out": "verification/p5/arm/waves/base241/chunks/c3",
+    "rows": 50,
+    "seconds": 155.2,
+    "wave": {
+     "capability_passed": 35,
+     "completion_tokens_total": 22257,
+     "delivered_instead": 0,
+     "invalid": 15,
+     "kinds": [
+      "code",
+      "math"
+     ],
+     "label": "base241-c3",
+     "max_tokens": 1024,
+     "measured": true,
+     "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).",
+     "port": 8134,
+     "predictions": "verification/p5/arm/waves/base241/chunks/c3/predictions.jsonl",
+     "previewed": 3,
+     "refusals_detected": 0,
+     "rows": 50,
+     "sampling": {
+      "seed": null,
+      "temperature": 0.0,
+      "top_k": null,
+      "top_p": null
+     },
+     "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+     "seconds": 148.9,
+     "serve_config": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf -c 4096 --parallel 1 --device Vulkan1 --jinja --no-webui --host 127.0.0.1 --port 8134",
+     "serve_structured": {
+      "ctx": 4096,
+      "cuda": false,
+      "jinja": true,
+      "max_tokens": 1024,
+      "parallel": 1,
+      "sampling": {
+       "seed": null,
+       "temperature": 0.0,
+       "top_k": null,
+       "top_p": null
+      },
+      "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk3.jsonl",
+      "temperature": 0.0
+     },
+     "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk3.jsonl",
+     "temperature": 0.0
+    }
+   },
+   {
+    "chunk": 4,
+    "out": "verification/p5/arm/waves/base241/chunks/c4",
+    "rows": 41,
+    "seconds": 262.3,
+    "wave": {
+     "capability_passed": 7,
+     "completion_tokens_total": 38178,
+     "delivered_instead": 0,
+     "invalid": 29,
+     "kinds": [
+      "code",
+      "math"
+     ],
+     "label": "base241-c4",
+     "max_tokens": 1024,
+     "measured": true,
+     "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).",
+     "port": 8134,
+     "predictions": "verification/p5/arm/waves/base241/chunks/c4/predictions.jsonl",
+     "previewed": 3,
+     "refusals_detected": 0,
+     "rows": 41,
+     "sampling": {
+      "seed": null,
+      "temperature": 0.0,
+      "top_k": null,
+      "top_p": null
+     },
+     "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+     "seconds": 252.2,
+     "serve_config": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf -c 4096 --parallel 1 --device Vulkan1 --jinja --no-webui --host 127.0.0.1 --port 8134",
+     "serve_structured": {
+      "ctx": 4096,
+      "cuda": false,
+      "jinja": true,
+      "max_tokens": 1024,
+      "parallel": 1,
+      "sampling": {
+       "seed": null,
+       "temperature": 0.0,
+       "top_k": null,
+       "top_p": null
+      },
+      "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk4.jsonl",
+      "temperature": 0.0
+     },
+     "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk4.jsonl",
+     "temperature": 0.0
+    }
+   }
+  ],
+  "why": "4 GiB worker memory cgroup; a single 241-row llama-server run OOMs on this host. Same argv for every chunk."
+ },
+ "completion_tokens_total": 74433,
+ "invalid": 44,
+ "kinds": [
+  "code",
+  "math"
+ ],
+ "label": "base241",
+ "max_tokens": 1024,
+ "measured": true,
+ "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).",
+ "predictions": "verification/p5/arm/waves/base241/predictions.jsonl",
+ "rows": 241,
+ "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+ "seconds": 528.3,
+ "serve_config": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf -c 4096 --parallel 1 --device Vulkan1 --jinja --no-webui --host 127.0.0.1 --port 8134",
+ "serve_structured": {
+  "ctx": 4096,
+  "cuda": false,
+  "jinja": true,
+  "max_tokens": 1024,
+  "parallel": 1,
+  "sampling": {
+   "seed": null,
+   "temperature": 0.0,
+   "top_k": null,
+   "top_p": null
+  },
+  "suite": "/mnt/ssd/hermes/cache/scratch/p5-sae-arm/suites/base241-chunk0.jsonl",
+  "temperature": 0.0
+ },
+ "suite": "verification/capability/capability-run-en.jsonl",
+ "temperature": 0.0
+}
