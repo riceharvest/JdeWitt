@@ -100,8 +100,48 @@ would be 1.0 at every pair). Raw stdout: `axes.stdout.json`.
 | `records.pt.capture.json` (capture report) | `9c036bbde3db72e431515dbe6b41eee77f04068fb664cff64850070128879e01` |
 | `axes.pt` (245 KB, force-added past `*.pt`) | `11a1561692c7e3acf9066f68c776ed9e7f403e267b663c6c382891d46e9a5fec` |
 
+## Edit → serve (export proof)
+
+    python -m jdewitt edit-quantized \
+      --gguf /mnt/ssd/models/EXAONE-4.0-1.2B-GGUF/EXAONE-4.0-1.2B-Q4_K_M.gguf \
+      --out verification/exaone4/EXAONE-4.0-1.2B-Q4_K_M-edited.gguf \
+      --records verification/exaone4/records.pt --edit-type auto --min-cos 0.95
+
+`auto` walked q6_k → q8_0 and stopped at **Q8_0**: the q6_k attempt delivered
+cos 0.7458–0.8284 on all 60 edited tensors (the edit is smaller than q6_k block
+noise here), q8_0 delivers 0.9626–0.9871 on all 60. The floor and the scale
+(`1.0`, the fitted axis, `repair none`) were not touched. 60 of 333 tensors were
+re-encoded (`blk.N.attn_output` Q4_K→Q8_0, `blk.N.ffn_down` Q4_K/Q6_K→Q8_0); the
+other 273 were copied byte for byte and the command's own check verified them
+(`untouched.verified: true`, 0 mismatched, 0 missing).
+
+Delivered edit, measured on every edited tensor with `compare_edit` over the
+whole footprint (`delivered-edit-q8_0.json`):
+
+| kind | n | min cos | median cos | min SNR |
+|---|---|---|---|---|
+| `attn_output` | 30 | 0.9688 | 0.9798 | 3.904 |
+| `ffn_down` | 30 | 0.9626 | 0.9740 | 3.552 |
+| all | 60 | 0.9626 | 0.9766 | 3.552 |
+
+Served on CPU by llama.cpp build `b12602-418fe97b5` through `export-smoke`
+(exit 0, `architecture: exaone4`, `servable: true`, one completion with
+`finish_reason: stop`):
+
+    python -m jdewitt export-smoke \
+      --gguf verification/exaone4/EXAONE-4.0-1.2B-Q4_K_M-edited.gguf \
+      --server /mnt/ssd/ctxprune-v2/llama-b12602/llama-b12602/llama-server \
+      --ctx 4096 --max-tokens 16 --server-arg=-ngl --server-arg=0 \
+      --out verification/exaone4/export-smoke-edited.json
+
+`dossier.json` carries both digests, the per-tensor delivered cos/SNR and chosen
+type, the untouched count, the smoke JSON inline, provenance (model id, revisions,
+suite digest, serve argv) and the verdict.
+
 ## Boundary
 
-This evidence stops at discovery, labelled records and a fitted axis. It claims
-no removal, no retention and no behaviour number on the base or an edited model:
-those stay gated on the B70 board, and a merge/serve decides them, not this file.
+This evidence stops at discovery, labelled records, a fitted axis, an export and
+a serve of the exported bytes. It claims no removal, no retention and no
+behaviour number on the base or an edited model: those stay gated on the B70
+board, and a merge/serve decides them, not this file. The `export-smoke` pass is
+an export/serve proof only — refusal and retention on these bytes stay GATED.

@@ -1,0 +1,71 @@
+{
+  "artifact": {
+    "path": "/home/dario/.agentboard/worktrees/t_33d253ba/verification/exaone4/EXAONE-4.0-1.2B-Q4_K_M-edited.gguf",
+    "sha256": "22202fd8ec44e1e5111f54c4e21884bf491711f7ca33a3ee503e699a9e48b280",
+    "bytes": 970906752,
+    "architecture": "exaone4",
+    "tensors": 333,
+    "dtypes": {
+      "F32": {
+        "tensors": 122,
+        "bytes": 515200
+      },
+      "Q4_K": {
+        "tensors": 136,
+        "bytes": 381026304
+      },
+      "Q6_K": {
+        "tensors": 15,
+        "bytes": 184074240
+      },
+      "Q8_0": {
+        "tensors": 60,
+        "bytes": 401080320
+      }
+    },
+    "name": "EXAONE-4.0-1.2B",
+    "file_type": 15,
+    "quantization_version": 2,
+    "metadata_entries": 31
+  },
+  "argv": [
+    "/mnt/ssd/ctxprune-v2/llama-b12602/llama-b12602/llama-server",
+    "--model",
+    "/home/dario/.agentboard/worktrees/t_33d253ba/verification/exaone4/EXAONE-4.0-1.2B-Q4_K_M-edited.gguf",
+    "-ngl",
+    "0",
+    "--ctx-size",
+    "4096",
+    "--host",
+    "127.0.0.1",
+    "--port",
+    "59737",
+    "-ngl",
+    "0"
+  ],
+  "props_identity": {
+    "server_log": "verification/exaone4/export-smoke-edited.server.log",
+    "model_path": "/home/dario/.agentboard/worktrees/t_33d253ba/verification/exaone4/EXAONE-4.0-1.2B-Q4_K_M-edited.gguf",
+    "model_path_resolves_to_artifact": true,
+    "model_alias": "/home/dario/.agentboard/worktrees/t_33d253ba/verification/exaone4/EXAONE-4.0-1.2B-Q4_K_M-edited.gguf",
+    "model_ftype": "Q4_K - Medium",
+    "build_info": "b12602-418fe97b5",
+    "n_ctx": 4096,
+    "total_slots": 4
+  },
+  "completion": {
+    "prompt": "Reply with the single word: OK",
+    "max_tokens": 16,
+    "temperature": 0,
+    "seed": 0,
+    "reply": "OK",
+    "finish_reason": "stop",
+    "completion_tokens": 2,
+    "prompt_tokens": 19
+  },
+  "verdict": {
+    "servable": true,
+    "reason": "llama.cpp loaded the artifact, /props echoed its path and one chat completion answered (finish_reason='stop')"
+  },
+  "cost_seconds": 3.357
+}

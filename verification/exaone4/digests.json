@@ -19,6 +19,6 @@
   "file": "verification/exaone4/EXAONE-4.0-1.2B-Q4_K_M-edited-q6_k.gguf",
   "bytes": 879484032,
   "sha256": "067f3b41932fce2c114d56b200a24c2f3eb9f4a5b4eff86c818507dd7c012c22",
-  "note": "auto's first attempt (q6_k); it stayed on disk because the loop only renames the winner. Kept as read-only evidence of why auto moved on, then deleted; not shipped."
+  "note": "auto's first attempt; measured over all 60 edited tensors (delivered-edit-q6_k-attempt.json), then deleted to save space. Regenerate with the same command plus --edit-type q6_k."
  }
 }

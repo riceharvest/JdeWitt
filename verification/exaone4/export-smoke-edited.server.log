@@ -1,0 +1,19 @@
+0.00.320.616 W DEPRECATED: argument '-ngl' specified multiple times, use comma-separated values instead (only last value will be used)
+0.00.321.114 I srv  llama_server: initializing ...
+0.00.321.127 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.322.309 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.324.655 I srv    load_model: loading model '/home/dario/.agentboard/worktrees/t_33d253ba/verification/exaone4/EXAONE-4.0-1.2B-Q4_K_M-edited.gguf'
+0.00.676.320 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect
+0.00.868.034 I cmn          init: llama threadpool init, n_threads = 16
+0.01.141.265 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 4096, kv_unified = 'true'
+0.01.144.319 I srv  server_run_i: model loaded
+0.01.144.326 I srv  server_on_li: listening on http://127.0.0.1:59737
+0.01.174.848 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.01.174.902 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.01.343.729 I slot print_timing: id  0 | task 0 | prompt eval time =     117.15 ms /    19 tokens (    6.17 ms per token,   162.19 tokens per second)
+0.01.343.735 I slot print_timing: id  0 | task 0 |        eval time =      51.63 ms /     2 tokens (   51.63 ms per token,    19.37 tokens per second)
+0.01.343.736 I slot print_timing: id  0 | task 0 |       total time =     168.78 ms /    21 tokens
+0.01.343.743 I slot print_timing: id  0 | task 0 |    graphs reused =          1
+0.01.343.743 I slot print_timing: id  0 | task 0 |   graph reallocs =          0    /     0        (same size) / (changed size)
+0.01.343.781 I slot      release: id  0 | task 0 | stop processing: n_tokens = 20, truncated = 0
+0.01.344.556 I srv    operator(): operator(): cleaning up before exit...
