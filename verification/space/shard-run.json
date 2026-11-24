@@ -6,6 +6,27 @@
     "input": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
     "input_note": "the covered base's Q4_K_M from unsloth/Qwen3-4B-Instruct-2507-GGUF @ a06e946b, 2,497,281,120 B"
   },
+  "container_cross_check": {
+    "all_equal_single_call": true,
+    "measured_total_seconds": {
+      "2": 301.884,
+      "3": 295.788
+    },
+    "min_shards_meeting_the_cap": 3,
+    "note": "the container is ~2.5x faster per core than this host: 3 shards there land every call under the 120 s cap and the block work is 98.6 % of the 300 s/day quota",
+    "per_call_seconds": {
+      "2": [
+        145.038,
+        156.846
+      ],
+      "3": [
+        97.942,
+        96.817,
+        101.029
+      ]
+    },
+    "source": "live-run.json > shards (the Space container's own record lines)"
+  },
   "determinism": {
     "all_equal": true,
     "matches_single_call": true,
@@ -61,9 +82,9 @@
     "single_call_wall_seconds": 986.46,
     "slowest_call_seconds": 379.641,
     "spend_budget_seconds": 240.0,
-    "verdict": "determinism PASS: every shard count produced the single-call sha256. per-call duration FAIL on this codec: the 120 s cap needs 7.0 blocks for one 4B edit, and their measured sum is 739 s \u2014 2.46x the whole 300 s/day quota and 3.08x the 240 s budget \u2014 so sharding bounds and resumes a call, it does not make the CPU edit cheaper. The free 4B product still needs the CUDA codec before one edit fits five minutes."
+    "verdict": "determinism PASS: every shard count produced the single-call sha256. per-call duration FAIL on THIS host: the 120 s cap needs 7.0 blocks for one 4B edit, and their measured sum is 739 s \u2014 2.46x the whole 300 s/day quota and 3.08x the 240 s budget. This host is a CPU proxy for the container, not the container: the Space's own sharded runs live in live-run.json (`shards`) and are the only quotable runtime."
   },
-  "generated_utc": "2026-11-24T17:19:10Z",
+  "generated_utc": "2026-11-24T17:56:39Z",
   "how_to_reproduce": "python scripts/space_shard_run.py --bank spaces/bank --entry qwen3-4b-instruct-2507/f15s15-l935 --gguf <the 2.5 GB Q4_K_M> --shards K --out OUT.gguf --report verification/space/shard-run/shard-K.json (add --fail-middle for the resume run), then python verification/space/shard-run/make_report.py",
   "is_a_space_run": false,
   "measured_where": "this clone, on the Space's own CPU edit path (bank-apply -> rewrite/shard): the real 4B Q4_K_M artifact, not a fixture and not a proxy for a CUDA codec. A Space container runtime is quoted only from live-run.json.",

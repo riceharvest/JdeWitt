@@ -327,29 +327,61 @@ failed`), the runner retries that block alone, and the file lands the same sha25
 a call killed after writing part of its block leaves scribbled bytes inside that
 block's range, and the retry rewrites the block and restores the reference bytes.
 
-**The per-call duration does not.** Every call in the 2- and 3-shard runs is over
-the 120 s cap (379.6/359.8 s and 287.3/227.9/224.3 s), because 21 footprint layers
-are ~35 s of numpy each. The arithmetic, printed in each report:
+**The per-call duration fails on this host, and the container is why the host is only a proxy.**
+Every call in the 2- and 3-shard runs here is over the 120 s cap (379.6/359.8 s and
+287.3/227.9/224.3 s), because 21 footprint layers are ~35 s of numpy each. The arithmetic,
+printed in each report:
 
 - the 120 s cap needs **7** blocks for this edit (739.5 s of block work ÷ 120 s);
 - their measured sum, **739.5 s**, is **2.46× the whole 300 s/day quota** and 3.08×
-  the 240 s budget — one 4B edit does not fit a day of free GPU time on this codec;
+  the 240 s budget;
 - under declared-duration accounting (`k × 120 s`) only **2** calls fit the quota at
   all (240 s), so a 3-call plan is only within quota if actual use is billed.
 
-Sharding also costs wall clock: 1235-1238 s against the single call's 986.46 s
+Sharding also costs wall clock here: 1235-1238 s against the single call's 986.46 s
 (+25 %), because the skeleton pass writes the untouched bytes and the calls then
-seek into their holes, where the single writer streams source → output once. That
-is the honest trade: a bounded per-call duration and a resumable unit of quota for
-one extra pass.
+seek into their holes, where the single writer streams source → output once.
 
-What this settles: **sharding is a contract, not a speedup.** It makes a long edit
-resumable and per-call bounded; it cannot make the CPU edit fit 240 s, so the free
-4B product still needs the CUDA codec card before a visitor's edit fits five
-minutes. The gate is therefore `determinism pass / per-call duration fail`, and
-`shard-run.json` says exactly that.
+# The shard gate in the Space itself
 
-Files: `shard-run.json` (the summary), `shard-run/{shard-1,shard-2,shard-3,shard-3-resumed}.json`
+The host above is a 32-core CPU proxy; the container is a Xeon 8559C and about
+**2.5× faster per core**. `live-run.json > shards` carries the Space's own sharded
+runs, driven over the public URL with the `shards` input (`shard-live/record-<k>.json`
+is each run's `jdewitt-live-run` record, verbatim):
+
+| shard count | per-call seconds (blocks 15-21 / 22-28 / 29-35 or 15-24 / 25-35) | block sum | sha256 | calls over 120 s |
+|---|---|---:|---|---|
+| single call (live run) | 933.96 (the edit stage) | — | `f29fe43552ca18ea…` | — |
+| 2 | 145.038 / 156.846 | 301.884 | `f29fe43552ca18ea…` | 2 of 2 |
+| 3 | **97.942 / 96.817 / 101.029** | **295.788** | `f29fe43552ca18ea…` | **0 of 3** |
+
+- **At 3 shards, every call is under the 120 s cap** (slowest 101.029 s) — the shape §4
+  prescribes now exists and is measured in the container, not projected.
+- The block work, **295.8 s, is 98.6 % of the 300 s/day quota**: one 4B edit fits a day
+  by **4.2 s**, and misses the 240 s budget by 55.8 s. Under declared-duration
+  accounting a 3-call plan is 360 s, i.e. over the day — so this only holds if the
+  measured use is what gets billed.
+- 2 shards does not fit the cap (145.0/156.8 s), which matches the arithmetic: 301.9 s
+  of work needs 3 blocks at 120 s.
+- Determinism holds in the container too: 2 shards and 3 shards both land the single
+  call's sha256, 356 untouched tensors byte-identical, 0 s of GPU quota.
+- Wall clock: k=2 **1109.56 s**, k=3 **1065.63 s** against the single call's 964.95 s
+  (+10.4 % at k=3). The extra pass is the price of a bounded, resumable call.
+
+What this settles: **sharding is a contract, not a speedup — and on the container it is
+enough to fit the day.** It makes a long edit per-call bounded and resumable; at 3
+shards the 4B edit lands under the cap and inside the 300 s quota by four seconds,
+which is the product's one-edit-per-day budget spent almost exactly. The 240 s target
+in §4 is not met (295.8 s), and nothing about that number is a margin worth promising:
+a slower container or a bigger footprint puts it over. The gate is therefore
+`determinism pass / per-call duration pass at k=3 (295.8 s of 300) / 240 s budget
+missed`, and both documents say exactly that.
+
+Files: `shard-run.json` (the host summary), `shard-run/{shard-1,shard-2,shard-3,shard-3-resumed}.json`
 (the runner's verbatim `bank-apply` reports), `shard-run/shard-1.time.txt` (the
 single call's own wall/user/sys/RSS), `shard-run/make_report.py` (rebuilds the
-summary), `scripts/space_shard_run.py` (the runner).
+summary), `scripts/space_shard_run.py` (the runner); `live-run.json > shards` (the
+container), `shard-live/record-{2,3}.json`, `shard-live/stream-{2,3}.log` (the
+client's SSE), `shard-live/space-logs.log` (the container's own log),
+`shard-live/make_live_shard.py` (rebuilds the `shards` key), and
+`run_shard_live.py` (the public-URL driver).

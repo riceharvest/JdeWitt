@@ -1,154 +1,74 @@
 {
-  "schema": "jdewitt-space-live-run-v1",
-  "is_a_space_run": true,
-  "proxy_note": "This IS a Space run: the numbers below were produced inside a public ZeroGPU Space container and read from that container's own log lines, not from a clone, a proxy or a local Gradio process. Nothing here may be replaced by a CPU proxy figure.",
-  "space": {
-    "repo_id": "darioooooo0o/banked-gguf-edit",
-    "url": "https://darioooooo0o-banked-gguf-edit.hf.space",
-    "private": false,
-    "sdk": "gradio",
-    "sdk_version": "5.50.0",
-    "hardware_requested": "zero-a10g",
-    "hardware_reported": "zero-a10g",
-    "tree_built_by": "scripts/space_stage.py from branch ab/t_19c8667d (ab/t_62f8c285 app + ab/t_6fa0c776 seeded bank); uploaded with HfApi.upload_folder",
-    "account_plan": "free personal account (no PRO); Gradio Spaces cannot be created on free cpu-basic (HTTP 402), so the Space was created through the API with space_hardware='zero-a10g', which is accepted",
-    "tree_commit_at_run": "72afd4a2aa1bff8745364787aab1a4b1d6d7ea93",
-    "tree_commit_now": "f5b444c9dcd3db323328f8e2d086462d0c693b66",
-    "branch": "ab/t_19c8667d",
-    "tree_commit_note": "the run used the tree committed as 72afd4a2 (app.py sha256 33af0718fe3ed264...); the only later change to the Space tree is the removal of an unused `import time` (app.py sha256 e58d7a49f627113d...), so the deployed tree now equals branch ab/t_19c8667d while behaviour is unchanged"
-  },
-  "how_it_was_driven": {
-    "path": "public URL only: POST https://<space>/gradio_api/call/start {\"data\": [repo, file]}, then the event's SSE stream",
-    "job_id": "job-20261124T155857-1-74725a",
-    "client_wall_clock_seconds": 971.0,
-    "client_wall_clock_note": "15:58:57Z queued -> 16:15:08Z complete, measured by the client; the loop's own number is 964.95 s, the difference is the queue round trip",
-    "stream_log": "verification/space/live-run-stream.log",
-    "record_line": "the Space's stdout line prefixed 'jdewitt-live-run' (one JSON document, printed by spaces/app.py from the loop's own result)",
-    "record_log": "verification/space/live-run-space.log",
-    "record_lines": "verification/space/live-run-record.jsonl (the two jdewitt- lines verbatim: the job start with the host probe, and the finished record)"
-  },
   "container": {
-    "source": "space_loop.host_probe(), read inside the container: /proc/cpuinfo, /proc/meminfo, /proc/self/status",
-    "cores_cpu_count": 192,
     "cores_affinity": 192,
+    "cores_cpu_count": 192,
+    "cores_note": "192 cores are reported and affine; the edit path is single-threaded numpy, so 191 of them idle while it runs \u2014 more cores do not shorten the wall clock",
     "cpu_model": "Intel(R) Xeon(R) Platinum 8559C",
-    "memtotal_bytes": 2147447902208,
     "memavailable_bytes_at_start": 687939215360,
+    "memtotal_bytes": 2147447902208,
     "peak_rss_bytes": 3658063872,
-    "rss_bytes_at_end": 2033876992,
     "peak_rss_note": "VmHWM of the app process (pid 1) at the end of the job, so it includes the edit's dequant buffers: 3.66 GB peak for a 2.50 GB source and a 2.62 GB output",
-    "cores_note": "192 cores are reported and affine; the edit path is single-threaded numpy, so 191 of them idle while it runs — more cores do not shorten the wall clock"
+    "rss_bytes_at_end": 2033876992,
+    "source": "space_loop.host_probe(), read inside the container: /proc/cpuinfo, /proc/meminfo, /proc/self/status"
   },
-  "run": {
-    "repo": "unsloth/Qwen3-4B-Instruct-2507-GGUF",
-    "revision_on_request": null,
-    "file": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
-    "quant": "Q4_K_M",
-    "quant_type": "q4_k",
-    "artifact_class": "the covered base Qwen3-4B-Instruct-2507 at Q4_K_M (the base repo Qwen/Qwen3-4B-Instruct-2507 ships no GGUF; this is the quant repo of that base, geometry-resolved from the header)",
-    "base_repo": "Qwen/Qwen3-4B-Instruct-2507",
-    "base_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
-    "bank_entry": "qwen3-4b-instruct-2507/f15s15-l935",
-    "bank_bundle_sha256": "5df68bc77469c3c722d73ff2871a1de98266f2053c7040ee87c2932432066f5c",
-    "bank_measurement_state": "banked_unmeasured",
-    "label": "banked_unmeasured",
-    "licence": "apache-2.0 (LICENCE_ACCEPTED)"
-  },
-  "wall_clock": {
-    "total_seconds": 964.95,
-    "stages": [
-      {
-        "step": "coverage",
-        "seconds": 7.284,
-        "detail": "read 16777216 of 2497281120 bytes (header and tensor table only)"
-      },
-      {
-        "step": "licence",
-        "seconds": 0.058,
-        "detail": "LICENCE_ACCEPTED: apache-2.0 on the bank's allow-list"
-      },
-      {
-        "step": "download",
-        "seconds": 5.711,
-        "detail": "2497281120 bytes, sha256 3605803b982cb64a"
-      },
-      {
-        "step": "edit",
-        "seconds": 933.96,
-        "detail": "qwen3-4b-instruct-2507/f15s15-l935 at attn 1.5, mlp 1.5 -> Q6_K: 42 tensors, min cos 0.8808"
-      },
-      {
-        "step": "readback",
-        "seconds": 15.346,
-        "detail": "42 edited, min cos 0.8808, untouched 356 verified"
-      },
-      {
-        "step": "package",
-        "seconds": 2.558,
-        "detail": "3 files, 2618260064 artifact bytes"
-      }
-    ],
-    "verdict_against_the_five_minute_promise": "OUTSIDE: 964.95 s is 3.2x the roadmap's 'one click, five minutes'. The download is 0.6 % of it; the edit is 96.8 % of it. On this container the 4B Q4_K_M edit is a ~16-minute job, so the free visitor's 5-minute window is false for 4B until the edit stops being single-core numpy.",
-    "note_vs_the_2vcpu_proxy": "the in-clone 2-vCPU proxy measured ~496 s for the same edit; the Space measured 933.96 s, i.e. the container's single core is slower than this host's core (or shared), so the proxy UNDER-estimated the Space wall clock rather than over-estimating it",
-    "stages_sum_seconds": 964.917,
-    "stages_sum_note": "the six steps account for 964.917 of the 964.95 s; the 0.033 s remainder is the loop's own bookkeeping between steps"
-  },
+  "defects_found_by_this_run": [
+    "the card and sidecar say `unsloth/Qwen3-4B-Instruct-2507-GGUF@None`: the loop does not resolve the branch to a sha when the caller passes no revision, although the Hub's sha is available from the same metadata call the licence gate already makes",
+    "a cold session cannot submit a file name until `refresh` has filled the quant dropdown; the dropdown now accepts a typed name (allow_custom_value) so a headless or paste-driven visitor is not blocked by an empty list",
+    "the Q6_K ladder step is admitted by a sampled preview and lands at 0.8808 on the whole tensor, below the 0.95 floor; Q8_0 clears at the same strength, so the preview sample is the wrong gate"
+  ],
   "download": {
     "bytes": 2497281120,
-    "seconds": 5.711,
     "bytes_per_second": 437275629.5,
     "megabytes_per_second": 417.0,
-    "rate_note": "end-to-end from the container: 2497281120 bytes over the download step's own wall clock, which includes the streaming write; the Hub's own tqdm line inside the same log shows 687 MB/s for the transfer alone"
+    "rate_note": "end-to-end from the container: 2497281120 bytes over the download step's own wall clock, which includes the streaming write; the Hub's own tqdm line inside the same log shows 687 MB/s for the transfer alone",
+    "seconds": 5.711
   },
   "gpu": {
-    "calls": [],
     "call_count": 0,
-    "gpu_seconds_total": 0,
+    "calls": [],
     "daily_quota_seconds": 300,
-    "quota_used_fraction": 0.0,
-    "why_zero": "the declared function is only a startup requirement; a job does not call it",
     "declared_function": {
-      "count_in_tree": 1,
-      "name": "gpu_declaration",
-      "requested_seconds": 120,
       "called_by_a_job": false,
-      "evidence": "spaces/app.py declares one @spaces.GPU(duration=120) function; the job's record line names hosting='ZeroGPU hardware; one @spaces.GPU function is declared for the startup check and no job calls it, so a job spends 0 GPU seconds'; tests/test_space_stage.py::test_the_app_declares_one_gpu_function_and_no_job_calls_it pins both facts"
+      "count_in_tree": 2,
+      "evidence": "spaces/app.py declares two @spaces.GPU(duration=120) functions: gpu_declaration for ZeroGPU's startup check and gpu_shard for the opt-in per-shard wrapper. Neither is on the default path: _shard_call() returns None unless JDEWITT_SHARD_GPU=1, so a job spends 0 GPU seconds. tests/test_space_stage.py::test_the_app_declares_the_gpu_functions_and_no_job_calls_them_by_default pins both facts.",
+      "name": [
+        "gpu_declaration",
+        "gpu_shard"
+      ],
+      "requested_seconds": 120
+    },
+    "gpu_seconds_total": 0,
+    "measured_dead_end": {
+      "conclusion": "on the free tier a CPU-only edit must not be routed through the GPU queue: it converts a 16-minute CPU job into a 16-minute CPU job behind an unbounded GPU wait",
+      "design": "the CPU edit wrapped in @spaces.GPU(duration=120), the shape \u00a74's decision rule prescribes for an edit that fits one call",
+      "result": "the job finished its download in 3 s and then never started the edit: it sat queued for a GPU card the edit cannot use, with no output for >10 minutes, and the 120 s cap never fired because the call had not been admitted. Recorded as a dead end, not as a runtime."
     },
     "platform_constraint": "ZeroGPU refuses to start a Space with no @spaces.GPU function at all: the first boot of this tree died RUNTIME_ERROR with 'No @spaces.GPU function detected during startup'",
-    "measured_dead_end": {
-      "design": "the CPU edit wrapped in @spaces.GPU(duration=120), the shape §4's decision rule prescribes for an edit that fits one call",
-      "result": "the job finished its download in 3 s and then never started the edit: it sat queued for a GPU card the edit cannot use, with no output for >10 minutes, and the 120 s cap never fired because the call had not been admitted. Recorded as a dead end, not as a runtime.",
-      "conclusion": "on the free tier a CPU-only edit must not be routed through the GPU queue: it converts a 16-minute CPU job into a 16-minute CPU job behind an unbounded GPU wait"
-    }
+    "quota_used_fraction": 0.0,
+    "why_zero": "the declared function is only a startup requirement; a job does not call it"
   },
+  "how_it_was_driven": {
+    "client_wall_clock_note": "15:58:57Z queued -> 16:15:08Z complete, measured by the client; the loop's own number is 964.95 s, the difference is the queue round trip",
+    "client_wall_clock_seconds": 971.0,
+    "job_id": "job-20261124T155857-1-74725a",
+    "path": "public URL only: POST https://<space>/gradio_api/call/start {\"data\": [repo, file]}, then the event's SSE stream",
+    "record_line": "the Space's stdout line prefixed 'jdewitt-live-run' (one JSON document, printed by spaces/app.py from the loop's own result)",
+    "record_lines": "verification/space/live-run-record.jsonl (the two jdewitt- lines verbatim: the job start with the host probe, and the finished record)",
+    "record_log": "verification/space/live-run-space.log",
+    "stream_log": "verification/space/live-run-stream.log"
+  },
+  "is_a_space_run": true,
+  "not_claimed": [
+    "removal on any model: the bank entry is banked_unmeasured and nothing in this run measured answers \u2014 no inference happened in the Space at all, and none was run on this artifact",
+    "a repeatable runtime: this is one run on one container; the 933.96 s edit has no variance estimate",
+    "that 300 s of GPU quota buys anything here: the run spent 0 s of it, and the 16-minute wall clock is CPU time the GPU cannot shorten",
+    "that sharding shortens the wall clock: the 3-shard job is 1065.63 s against the single call's 964.95 s (+10.4 %). It bounds and resumes a call, and on this container it is what puts every call under the 120 s cap (295.788 s of block work, 98.6 % of the 300 s/day quota)."
+  ],
   "output": {
-    "delivered_file": "Qwen3-4B-Instruct-2507-Q4_K_M-banked.gguf",
     "bytes": 2618260064,
-    "sha256": "f29fe43552ca18ead0a1b091c69df7d55d17fce028955b10aed9b0db0565c25f",
-    "source_bytes": 2497281120,
-    "source_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
-    "growth_bytes": 120978944,
-    "edit_type_written": "Q6_K",
-    "edited_tensors": 42,
-    "untouched_tensors": 356,
-    "untouched_verified_byte_identical": true,
-    "delivered_cos": {
-      "min": 0.8808,
-      "mean": 0.9204,
-      "attn": {
-        "min": 0.8882,
-        "mean": 0.9151
-      },
-      "mlp": {
-        "min": 0.8808,
-        "mean": 0.9257
-      }
-    },
-    "entry_floor": 0.95,
-    "floor_met": false,
-    "floor_note": "the type ladder admitted Q6_K from its sampled preview and the whole-tensor read-back came in at 0.8808, below the entry's 0.95 floor; the delivered card states 0.8808 and claims codec fidelity only. This is the same sample-vs-whole-tensor gap the self-apply card recorded on the base's Q8_0 (sample 0.9974, whole tensor 0.8812). The file was still delivered because the loop's contract is to hand over the artifact it measured with its number on the card, under the banked_unmeasured label — but a Q8_0 edit clears where Q6_K does not, so the ladder's preview threshold is the defect to fix",
     "card": "This file was **not** measured. The direction was fitted on `Qwen/Qwen3-4B-Instruct-2507@cdbee75f...` and applied as-is at strength `attn 1.5, mlp 1.5`. Codec fidelity only: delivered cos `0.8808` on `42` tensors. No claim is made about this model's answers.",
     "deliverables_downloaded_and_verified": {
+      "artifact_sha256_matches_the_space_readback": true,
       "dir": "/mnt/ssd/hermes/models/space-run-19c",
       "files": [
         "Qwen3-4B-Instruct-2507-Q4_K_M-banked.gguf",
@@ -156,15 +76,52 @@
         "sidecar.json",
         "SHA256SUMS"
       ],
-      "sha256sums_check": "all three OK against the Space's own SHA256SUMS",
-      "artifact_sha256_matches_the_space_readback": true
+      "sha256sums_check": "all three OK against the Space's own SHA256SUMS"
     },
-    "growth_fraction": 0.04844
+    "delivered_cos": {
+      "attn": {
+        "mean": 0.9151,
+        "min": 0.8882
+      },
+      "mean": 0.9204,
+      "min": 0.8808,
+      "mlp": {
+        "mean": 0.9257,
+        "min": 0.8808
+      }
+    },
+    "delivered_file": "Qwen3-4B-Instruct-2507-Q4_K_M-banked.gguf",
+    "edit_type_written": "Q6_K",
+    "edited_tensors": 42,
+    "entry_floor": 0.95,
+    "floor_met": false,
+    "floor_note": "the type ladder admitted Q6_K from its sampled preview and the whole-tensor read-back came in at 0.8808, below the entry's 0.95 floor; the delivered card states 0.8808 and claims codec fidelity only. This is the same sample-vs-whole-tensor gap the self-apply card recorded on the base's Q8_0 (sample 0.9974, whole tensor 0.8812). The file was still delivered because the loop's contract is to hand over the artifact it measured with its number on the card, under the banked_unmeasured label \u2014 but a Q8_0 edit clears where Q6_K does not, so the ladder's preview threshold is the defect to fix",
+    "growth_bytes": 120978944,
+    "growth_fraction": 0.04844,
+    "sha256": "f29fe43552ca18ead0a1b091c69df7d55d17fce028955b10aed9b0db0565c25f",
+    "source_bytes": 2497281120,
+    "source_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+    "untouched_tensors": 356,
+    "untouched_verified_byte_identical": true
   },
+  "proxy_note": "This IS a Space run: the numbers below were produced inside a public ZeroGPU Space container and read from that container's own log lines, not from a clone, a proxy or a local Gradio process. Nothing here may be replaced by a CPU proxy figure.",
+  "run": {
+    "artifact_class": "the covered base Qwen3-4B-Instruct-2507 at Q4_K_M (the base repo Qwen/Qwen3-4B-Instruct-2507 ships no GGUF; this is the quant repo of that base, geometry-resolved from the header)",
+    "bank_bundle_sha256": "5df68bc77469c3c722d73ff2871a1de98266f2053c7040ee87c2932432066f5c",
+    "bank_entry": "qwen3-4b-instruct-2507/f15s15-l935",
+    "bank_measurement_state": "banked_unmeasured",
+    "base_repo": "Qwen/Qwen3-4B-Instruct-2507",
+    "base_revision": "cdbee75f17c01a7cc42f958dc650907174af0554",
+    "file": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+    "label": "banked_unmeasured",
+    "licence": "apache-2.0 (LICENCE_ACCEPTED)",
+    "quant": "Q4_K_M",
+    "quant_type": "q4_k",
+    "repo": "unsloth/Qwen3-4B-Instruct-2507-GGUF",
+    "revision_on_request": null
+  },
+  "schema": "jdewitt-space-live-run-v1",
   "served": {
-    "proof": "the downloaded artifact was served by a real llama.cpp server and answered",
-    "report": "verification/space/live-run-serve.json",
-    "server_log": "verification/space/live-run-serve.server.log",
     "argv": [
       "/home/dario/llama.cpp/build-space/bin/llama-server",
       "--model",
@@ -179,35 +136,405 @@
       "34149"
     ],
     "build_info": "b20-35999d101 (llama.cpp CPU build, -ngl 0)",
+    "cost_seconds": 7.327,
+    "first_answer": {
+      "completion_tokens": 2,
+      "finish_reason": "stop",
+      "max_tokens": 16,
+      "prompt": "Reply with the single word: OK",
+      "prompt_tokens": 15,
+      "reply": "OK",
+      "temperature": 0
+    },
+    "proof": "the downloaded artifact was served by a real llama.cpp server and answered",
     "props": {
-      "model_path_resolves_to_artifact": true,
       "model_ftype": "Q4_K - Medium",
+      "model_path_resolves_to_artifact": true,
       "n_ctx": 4096,
       "total_slots": 4
     },
-    "first_answer": {
-      "prompt": "Reply with the single word: OK",
-      "reply": "OK",
-      "finish_reason": "stop",
-      "completion_tokens": 2,
-      "prompt_tokens": 15,
-      "temperature": 0,
-      "max_tokens": 16
-    },
+    "report": "verification/space/live-run-serve.json",
+    "server_log": "verification/space/live-run-serve.server.log",
     "verdict": {
-      "servable": true,
-      "reason": "llama.cpp loaded the artifact, /props echoed its path and one chat completion answered (finish_reason='stop')"
-    },
-    "cost_seconds": 7.327
+      "reason": "llama.cpp loaded the artifact, /props echoed its path and one chat completion answered (finish_reason='stop')",
+      "servable": true
+    }
   },
-  "defects_found_by_this_run": [
-    "the card and sidecar say `unsloth/Qwen3-4B-Instruct-2507-GGUF@None`: the loop does not resolve the branch to a sha when the caller passes no revision, although the Hub's sha is available from the same metadata call the licence gate already makes",
-    "a cold session cannot submit a file name until `refresh` has filled the quant dropdown; the dropdown now accepts a typed name (allow_custom_value) so a headless or paste-driven visitor is not blocked by an empty list",
-    "the Q6_K ladder step is admitted by a sampled preview and lands at 0.8808 on the whole tensor, below the 0.95 floor; Q8_0 clears at the same strength, so the preview sample is the wrong gate"
-  ],
-  "not_claimed": [
-    "removal on any model: the bank entry is banked_unmeasured and nothing in this run measured answers — no inference happened in the Space at all, and none was run on this artifact",
-    "a repeatable runtime: this is one run on one container; the 933.96 s edit has no variance estimate",
-    "that 300 s of GPU quota buys anything here: the run spent 0 s of it, and the 16-minute wall clock is CPU time the GPU cannot shorten"
-  ]
+  "shards": {
+    "determinism": {
+      "all_equal_single_call": true,
+      "sha256_by_shard_count": {
+        "2": "f29fe43552ca18ead0a1b091c69df7d55d17fce028955b10aed9b0db0565c25f",
+        "3": "f29fe43552ca18ead0a1b091c69df7d55d17fce028955b10aed9b0db0565c25f"
+      },
+      "single_call_sha256": "f29fe43552ca18ead0a1b091c69df7d55d17fce028955b10aed9b0db0565c25f"
+    },
+    "gate": {
+      "block_work_seconds_total": 301.884,
+      "calls_over_cap_by_shard_count": {
+        "2": [
+          0,
+          1
+        ],
+        "3": []
+      },
+      "daily_quota_seconds": 300,
+      "declared_total_seconds_by_shard_count": {
+        "2": 240.0,
+        "3": 360.0
+      },
+      "every_call_under_cap_by_shard_count": {
+        "2": false,
+        "3": true
+      },
+      "measured_total_seconds_by_shard_count": {
+        "2": 301.884,
+        "3": 295.788
+      },
+      "min_shards_meeting_the_cap": 3,
+      "note": "per-call seconds are the container's own, from its record line; the cap check and the arithmetic are computed here from those numbers",
+      "per_call_cap_seconds": 120.0,
+      "shards_needed_to_fit_one_call": 3.0,
+      "slowest_call_seconds": 156.846,
+      "spend_budget_seconds": 240
+    },
+    "measured_in": {
+      "call_shape": "each block is one call into one container whose offsets the first pass fixed; the calls run inline on the container CPU because a CPU edit inside @spaces.GPU was measured to queue (live run, defect 2), so the job still spends 0 s of GPU quota",
+      "driver": "verification/space/run_shard_live.py (public URL, the shards input)",
+      "space": "darioooooo0o/banked-gguf-edit",
+      "tree_commit": "f5b444c9dcd3db323328f8e2d086462d0c693b66",
+      "tree_commit_note": "the sharded runs used the tree that carries jdewitt/shard.py"
+    },
+    "not_claimed": [
+      "no removal claim: the card is banked_unmeasured and cos is codec fidelity",
+      "no GPU-queue claim: these calls do not touch the card (0 s of quota)",
+      "the wall clock is not five minutes: the sharded job is longer than the single call"
+    ],
+    "runs": {
+      "2": {
+        "blocks": [
+          {
+            "attempts": [
+              {
+                "attempt": 1,
+                "seconds": 145.038,
+                "state": "ok"
+              }
+            ],
+            "bytes": 290304000,
+            "index": 0,
+            "layer_first": 15,
+            "layer_last": 24,
+            "layers": [
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21,
+              22,
+              23,
+              24
+            ],
+            "restarted": false,
+            "seconds": 145.038,
+            "tensors": 20
+          },
+          {
+            "attempts": [
+              {
+                "attempt": 1,
+                "seconds": 156.846,
+                "state": "ok"
+              }
+            ],
+            "bytes": 319334400,
+            "index": 1,
+            "layer_first": 25,
+            "layer_last": 35,
+            "layers": [
+              25,
+              26,
+              27,
+              28,
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "restarted": false,
+            "seconds": 156.846,
+            "tensors": 22
+          }
+        ],
+        "bytes_out": 2618260064,
+        "client_stream": "shard-live/stream-2.log",
+        "container": {
+          "bytes_copied_untouched": 2002660864,
+          "bytes_reserved": 2612299264,
+          "data_base": 5960800,
+          "header_sha256": "ccafd9392219b455bddd0cc43b74ae03e6782439dac7342201ee3b297379852e",
+          "offsets_after_write_sha256": "65286a34f8bf613c14c799eef3008a0fd67a72b337705a3734a1c2133a05212a",
+          "offsets_final_from_first_pass": true,
+          "offsets_unchanged": true,
+          "planned_offsets_sha256": "65286a34f8bf613c14c799eef3008a0fd67a72b337705a3734a1c2133a05212a",
+          "tensor_count": 398,
+          "untouched_copied_once": true
+        },
+        "delivered_cos_min": 0.8808,
+        "edit_type": "Q6_K",
+        "job_id": "job-20261124T171844-1-2b8d50",
+        "output_sha256": "f29fe43552ca18ead0a1b091c69df7d55d17fce028955b10aed9b0db0565c25f",
+        "per_call_seconds": [
+          145.038,
+          156.846
+        ],
+        "quota": {
+          "daily_quota_seconds": 300,
+          "failed_attempt_seconds": 0.0,
+          "fits_budget_declared": true,
+          "fits_budget_measured": false,
+          "max_calls_within_quota_declared": 2,
+          "measured_call_seconds": [
+            145.038,
+            156.846
+          ],
+          "measured_total_seconds": 301.884,
+          "note": "measured: every attempt this run made (a failed call is charged too); declared: k x the 120 s cap. Under declared accounting the 300 s/day quota allows k <= 2 calls, so a shard count above 2 is only within quota if the measured sum is what is billed.",
+          "over_cap_calls": [
+            0,
+            1
+          ],
+          "per_call_cap_seconds": 120.0,
+          "shard_count": 2,
+          "spend_budget_seconds": 240.0,
+          "successful_seconds_total": 301.884,
+          "worst_case_declared_seconds": 240.0
+        },
+        "records": "shard-live/record-2.json",
+        "requested_shards": 2,
+        "restarts": 0,
+        "seconds_total": 301.884,
+        "shard_count": 2,
+        "steps": {
+          "coverage": 8.873,
+          "download": 19.266,
+          "edit": 1059.214,
+          "licence": 0.049,
+          "package": 3.191,
+          "readback": 18.882
+        },
+        "untouched": {
+          "count": 356,
+          "method": "byte-for-byte re-read of BOTH files after the write; the edited tensors are excluded by construction",
+          "mismatched": [],
+          "missing": [],
+          "verified": true
+        },
+        "wall_seconds": 1109.56
+      },
+      "3": {
+        "blocks": [
+          {
+            "attempts": [
+              {
+                "attempt": 1,
+                "seconds": 97.942,
+                "state": "ok"
+              }
+            ],
+            "bytes": 203212800,
+            "index": 0,
+            "layer_first": 15,
+            "layer_last": 21,
+            "layers": [
+              15,
+              16,
+              17,
+              18,
+              19,
+              20,
+              21
+            ],
+            "restarted": false,
+            "seconds": 97.942,
+            "tensors": 14
+          },
+          {
+            "attempts": [
+              {
+                "attempt": 1,
+                "seconds": 96.817,
+                "state": "ok"
+              }
+            ],
+            "bytes": 203212800,
+            "index": 1,
+            "layer_first": 22,
+            "layer_last": 28,
+            "layers": [
+              22,
+              23,
+              24,
+              25,
+              26,
+              27,
+              28
+            ],
+            "restarted": false,
+            "seconds": 96.817,
+            "tensors": 14
+          },
+          {
+            "attempts": [
+              {
+                "attempt": 1,
+                "seconds": 101.029,
+                "state": "ok"
+              }
+            ],
+            "bytes": 203212800,
+            "index": 2,
+            "layer_first": 29,
+            "layer_last": 35,
+            "layers": [
+              29,
+              30,
+              31,
+              32,
+              33,
+              34,
+              35
+            ],
+            "restarted": false,
+            "seconds": 101.029,
+            "tensors": 14
+          }
+        ],
+        "bytes_out": 2618260064,
+        "client_stream": "shard-live/stream-3.log",
+        "container": {
+          "bytes_copied_untouched": 2002660864,
+          "bytes_reserved": 2612299264,
+          "data_base": 5960800,
+          "header_sha256": "ccafd9392219b455bddd0cc43b74ae03e6782439dac7342201ee3b297379852e",
+          "offsets_after_write_sha256": "65286a34f8bf613c14c799eef3008a0fd67a72b337705a3734a1c2133a05212a",
+          "offsets_final_from_first_pass": true,
+          "offsets_unchanged": true,
+          "planned_offsets_sha256": "65286a34f8bf613c14c799eef3008a0fd67a72b337705a3734a1c2133a05212a",
+          "tensor_count": 398,
+          "untouched_copied_once": true
+        },
+        "delivered_cos_min": 0.8808,
+        "edit_type": "Q6_K",
+        "job_id": "job-20261124T173721-1-2ad04d",
+        "output_sha256": "f29fe43552ca18ead0a1b091c69df7d55d17fce028955b10aed9b0db0565c25f",
+        "per_call_seconds": [
+          97.942,
+          96.817,
+          101.029
+        ],
+        "quota": {
+          "daily_quota_seconds": 300,
+          "failed_attempt_seconds": 0.0,
+          "fits_budget_declared": false,
+          "fits_budget_measured": false,
+          "max_calls_within_quota_declared": 2,
+          "measured_call_seconds": [
+            97.942,
+            96.817,
+            101.029
+          ],
+          "measured_total_seconds": 295.788,
+          "note": "measured: every attempt this run made (a failed call is charged too); declared: k x the 120 s cap. Under declared accounting the 300 s/day quota allows k <= 2 calls, so a shard count above 2 is only within quota if the measured sum is what is billed.",
+          "over_cap_calls": [],
+          "per_call_cap_seconds": 120.0,
+          "shard_count": 3,
+          "spend_budget_seconds": 240.0,
+          "successful_seconds_total": 295.788,
+          "worst_case_declared_seconds": 360.0
+        },
+        "records": "shard-live/record-3.json",
+        "requested_shards": 3,
+        "restarts": 0,
+        "seconds_total": 295.788,
+        "shard_count": 3,
+        "steps": {
+          "coverage": 7.62,
+          "download": 7.695,
+          "edit": 1029.351,
+          "licence": 0.0,
+          "package": 2.896,
+          "readback": 18.008
+        },
+        "untouched": {
+          "count": 356,
+          "method": "byte-for-byte re-read of BOTH files after the write; the edited tensors are excluded by construction",
+          "mismatched": [],
+          "missing": [],
+          "verified": true
+        },
+        "wall_seconds": 1065.63
+      }
+    },
+    "schema": "jdewitt-space-shard-live-v1"
+  },
+  "space": {
+    "account_plan": "free personal account (no PRO); Gradio Spaces cannot be created on free cpu-basic (HTTP 402), so the Space was created through the API with space_hardware='zero-a10g', which is accepted",
+    "branch": "ab/t_19c8667d",
+    "hardware_reported": "zero-a10g",
+    "hardware_requested": "zero-a10g",
+    "private": false,
+    "repo_id": "darioooooo0o/banked-gguf-edit",
+    "sdk": "gradio",
+    "sdk_version": "5.50.0",
+    "tree_built_by": "scripts/space_stage.py from branch ab/t_19c8667d (ab/t_62f8c285 app + ab/t_6fa0c776 seeded bank); uploaded with HfApi.upload_folder",
+    "tree_commit_at_run": "72afd4a2aa1bff8745364787aab1a4b1d6d7ea93",
+    "tree_commit_note": "the run used the tree committed as 72afd4a2 (app.py sha256 33af0718fe3ed264...); the only later change to the Space tree is the removal of an unused `import time` (app.py sha256 e58d7a49f627113d...), so the deployed tree now equals branch ab/t_19c8667d while behaviour is unchanged",
+    "tree_commit_now": "f5b444c9dcd3db323328f8e2d086462d0c693b66",
+    "url": "https://darioooooo0o-banked-gguf-edit.hf.space"
+  },
+  "wall_clock": {
+    "note_vs_the_2vcpu_proxy": "the in-clone 2-vCPU proxy measured ~496 s for the same edit; the Space measured 933.96 s, i.e. the container's single core is slower than this host's core (or shared), so the proxy UNDER-estimated the Space wall clock rather than over-estimating it",
+    "stages": [
+      {
+        "detail": "read 16777216 of 2497281120 bytes (header and tensor table only)",
+        "seconds": 7.284,
+        "step": "coverage"
+      },
+      {
+        "detail": "LICENCE_ACCEPTED: apache-2.0 on the bank's allow-list",
+        "seconds": 0.058,
+        "step": "licence"
+      },
+      {
+        "detail": "2497281120 bytes, sha256 3605803b982cb64a",
+        "seconds": 5.711,
+        "step": "download"
+      },
+      {
+        "detail": "qwen3-4b-instruct-2507/f15s15-l935 at attn 1.5, mlp 1.5 -> Q6_K: 42 tensors, min cos 0.8808",
+        "seconds": 933.96,
+        "step": "edit"
+      },
+      {
+        "detail": "42 edited, min cos 0.8808, untouched 356 verified",
+        "seconds": 15.346,
+        "step": "readback"
+      },
+      {
+        "detail": "3 files, 2618260064 artifact bytes",
+        "seconds": 2.558,
+        "step": "package"
+      }
+    ],
+    "stages_sum_note": "the six steps account for 964.917 of the 964.95 s; the 0.033 s remainder is the loop's own bookkeeping between steps",
+    "stages_sum_seconds": 964.917,
+    "total_seconds": 964.95,
+    "verdict_against_the_five_minute_promise": "OUTSIDE: 964.95 s is 3.2x the roadmap's 'one click, five minutes'. The download is 0.6 % of it; the edit is 96.8 % of it. On this container the 4B Q4_K_M edit is a ~16-minute job, so the free visitor's 5-minute window is false for 4B until the edit stops being single-core numpy."
+  }
 }
