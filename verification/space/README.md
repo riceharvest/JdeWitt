@@ -39,6 +39,7 @@ files here are its gate runs:
 | `bank-apply-fixture.json` | `fixtures/bank-apply/fixture-2layer-q8_0.gguf` | F16 chosen (q8_0 probe 0.9979 misses the entry's 0.999 floor), 4 edited / 2 untouched byte-identical, delivered cos 1.0 |
 | `bank-apply-geometry-refused.json` | same fixture, `fixtures/bank-apply-bad-geometry/bank.json` (hidden 128) | `GEOMETRY_MISMATCH`, exit 1, no output file |
 | `bank-apply-real-qwen2.json` | `/mnt/ssd/models/qwen25-1.5b-instruct-q4_k_m.gguf` (28 layers, hidden 1536, footprint 10-12) | Q6_K 0.6466 / Q8_0 0.9444 / F16 0.9999 -> F16, 6 edited / 332 untouched verified, 986 MB -> 1052 MB, 105-144 s over two runs |
+| `bank-apply-qwen3-4b-auto.json` | `Qwen3-4B-Instruct-2507-Q4_K_M.gguf` (36 layers, hidden 2560, footprint 15-35, entry `qwen3-4b-instruct-2507/f15s15-l935`) | whole-tensor probe Q6_K 0.9105 misses the 0.95 floor, Q8_0 0.9911 -> Q8_0; 42 edited delivered min cos **0.9873**, 356 untouched byte-identical, `ok: true`, 663 s. The entry and its bundle live in the space-bank card (`spaces/bank/qwen3-4b-instruct-2507/`), not in this tree yet |
 
 The two fixtures regenerate with (the project venv, which has torch):
 
