@@ -82,10 +82,39 @@ def _post_json(url, payload):
         return json.loads(response.read().decode())
 
 
+def start_inputs(base, repo, filename, shards):
+    """The `start` payload, built from the endpoint's OWN parameter list.
+
+    The tree grew a `publish` checkbox before the shard control, and a client that
+    hard-codes the older arity is refused by Gradio ("didn't receive enough input
+    values"). Reading /gradio_api/info makes the driver work on either tree and keeps
+    the shard count attached to the control that actually carries it.
+    """
+    with urllib.request.urlopen(f'{base}/gradio_api/info', timeout=60) as response:
+        info = json.loads(response.read().decode())
+    parameters = (info.get('named_endpoints') or {}).get('/start', {}).get('parameters') or []
+    values = []
+    for parameter in parameters:
+        component = str(parameter.get('component', '')).casefold()
+        label = str(parameter.get('label', '')).casefold()
+        if component == 'textbox':
+            values.append(repo)
+        elif component == 'dropdown':
+            values.append(filename)
+        elif component == 'checkbox':
+            values.append(False)
+        elif component == 'number' and 'shard' in label:
+            values.append(int(shards))
+        else:
+            raise SystemExit(f'unknown start parameter {parameter.get("label")!r} '
+                             f'({component}); refusing to guess a payload')
+    return values
+
+
 def drive_job(base, repo, filename, shards, sink):
     """One visitor-shaped job; returns (event_id, outputs or None)."""
     event = _post_json(f'{base}/gradio_api/call/start',
-                       {'data': [repo, filename, int(shards)]})
+                       {'data': start_inputs(base, repo, filename, shards)})
     event_id = event['event_id']
     url = f'{base}/gradio_api/call/start/{event_id}'
     with urllib.request.urlopen(url, timeout=3600) as response, open(sink, 'w') as out:
