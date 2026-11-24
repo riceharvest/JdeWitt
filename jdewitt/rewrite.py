@@ -113,6 +113,68 @@ def axis_fingerprint(edits, names=None):
             'layers': sorted(layer_norms), 'axis_norm_by_layer': layer_norms}
 
 
+def encode_edited_tensor(handle, header, tensor, edit, *, scale, write_name, renormalize):
+    """Decode one edited tensor, apply its delta, re-encode it at ``write_name``.
+
+    ONE implementation for the single-call writer and the sharded writer
+    (:mod:`jdewitt.shard`): a shard boundary must not be able to change a byte, so
+    both paths call this function rather than each carrying their own
+    decode/project/quantize. Returns ``(packed, source_dtype, row_scale)``.
+    """
+    from .ggufio import axis_delta, decode_values
+    from .ggufwrite import tensor_nbytes
+    from .quants import CODECS as QUANT_CODECS, type_name_for_id
+
+    dtype = type_name_for_id(tensor['qtype'])
+    nbytes = tensor_nbytes(tensor['dims'], tensor['qtype'])
+    handle.seek(header['data_base'] + tensor['offset'])
+    raw = np.frombuffer(handle.read(nbytes), dtype=np.uint8)
+    # ANY source quant is readable (decode_values falls back to gguf-py); only the
+    # WRITTEN type has to be one of our encoders.
+    values = decode_values(raw, dtype)
+    logical = tuple(reversed(tensor['dims']))
+    matrix = values.reshape(logical)
+    if isinstance(edit, tuple):
+        axis, space = edit
+        delta = axis_delta(axis, matrix, scale, space)
+    else:
+        delta = np.asarray(edit, dtype=np.float32).reshape(logical)
+    edited = matrix + delta
+    row_scale = None
+    if renormalize:
+        before = np.linalg.norm(matrix, axis=1, keepdims=True)
+        after = np.linalg.norm(edited, axis=1, keepdims=True)
+        row_scale = before / np.maximum(after, 1e-12)
+        edited = edited * row_scale
+    _tb, new_block_els, quantize_fn, _dq = QUANT_CODECS[write_name]
+    flat = np.ascontiguousarray(edited.reshape(-1), dtype=np.float32)
+    padded = flat.size + (-flat.size) % new_block_els
+    if padded != flat.size:
+        flat = np.concatenate([flat, np.zeros(padded - flat.size, dtype=np.float32)])
+    packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
+    return packed, dtype, row_scale, int(nbytes)
+
+
+def fingerprint_block(edits, matrices, *, untouched, scale, scales, axis_space,
+                      edit_type, per_tensor_types, repair_block):
+    """The ``jdewitt.fingerprint`` document both writers carry.
+
+    The single-call and the sharded writer must emit the SAME kv bytes or their
+    outputs cannot be byte-identical, so the block is built here, once.
+    """
+    fingerprint = {**axis_fingerprint(edits, matrices),
+                   'edited': len(matrices),
+                   'untouched': int(untouched),
+                   'scale': scale, 'axis_space': axis_space,
+                   'edit_type': edit_type,
+                   'edit_type_per_tensor': per_tensor_types,
+                   'repair': repair_block}
+    if scales:
+        fingerprint['scale_per_tensor'] = {name: scales.get(name, scale)
+                                           for name in sorted(matrices)}
+    return fingerprint
+
+
 def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='output',
                        edit_type='q6_k', renormalize=False, verify_untouched=True,
                        repair='none', norm_clamp=(0.9, 1.1), claims=None):
@@ -137,8 +199,7 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
 
     from .ggufwrite import parse_container, tensor_nbytes, write_container
     from .gguf_types import canonical_type
-    from .ggufio import axis_delta, decode_values
-    from .quants import CODECS as QUANT_CODECS
+    from .quants import CODECS as _WRITABLE
 
     src, out = Path(src), Path(out)
     per_tensor_scale = {} if scales is None else {str(k): float(v) for k, v in scales.items()}
@@ -151,7 +212,6 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     renormalize = renormalize or repair != 'none'
     preserve = str(edit_type).strip().lower() == 'preserve'
     target_name = None if preserve else canonical_type(edit_type)
-    from .quants import CODECS as _WRITABLE
 
     if not preserve and target_name not in _WRITABLE:
         raise ValueError(f'cannot WRITE {target_name}: this build encodes {", ".join(sorted(_WRITABLE))}. '
@@ -175,34 +235,12 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
                                  f'encoder in this build (encodes {", ".join(sorted(_WRITABLE))}); '
                                  f'pass an explicit --edit-type instead of shipping a type nobody '
                                  f'measured')
-            nbytes = tensor_nbytes(tensor['dims'], tensor['qtype'])
-            handle.seek(header['data_base'] + tensor['offset'])
-            raw = np.frombuffer(handle.read(nbytes), dtype=np.uint8)
-            # ANY source quant is readable (decode_values falls back to gguf-py);
-            # only the WRITTEN type has to be one of our encoders.
-            values = decode_values(raw, dtype)
-            logical = tuple(reversed(tensor['dims']))
-            matrix = values.reshape(logical)
-            edit = edits[name]
-            if isinstance(edit, tuple):
-                axis, space = edit
-                delta = axis_delta(axis, matrix, per_tensor_scale.get(name, scale), space)
-            else:
-                delta = np.asarray(edit, dtype=np.float32).reshape(logical)
-            edited = matrix + delta
-            row_scale = None
+            packed, dtype, row_scale, nbytes = encode_edited_tensor(
+                handle, header, tensor, edits[name],
+                scale=per_tensor_scale.get(name, scale), write_name=write_name,
+                renormalize=renormalize)
             if renormalize:
-                before = np.linalg.norm(matrix, axis=1, keepdims=True)
-                after = np.linalg.norm(edited, axis=1, keepdims=True)
-                row_scale = before / np.maximum(after, 1e-12)
-                edited = edited * row_scale
                 ratios_by_layer.setdefault(int(name.split('.')[1]), []).append(row_scale.reshape(-1))
-            _tb, new_block_els, quantize_fn, _dq = QUANT_CODECS[write_name]
-            flat = np.ascontiguousarray(edited.reshape(-1), dtype=np.float32)
-            padded = flat.size + (-flat.size) % new_block_els
-            if padded != flat.size:
-                flat = np.concatenate([flat, np.zeros(padded - flat.size, dtype=np.float32)])
-            packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
             payloads[name] = packed
             qtypes[name] = type_id_for_name(write_name)
             edited_rows.append({'name': name, 'from_dtype': dtype, 'to_dtype': write_name,
@@ -247,15 +285,12 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     # untouched count, the axis digest and its per-layer norm). Anyone can recompute
     # it from the two files, so "this is a fresh edit" stops being a matter of trust —
     # the same idea as publishing "81 matrices changed, 1,111 tensors untouched".
-    fingerprint = {**axis_fingerprint(edits, matrices),
-                   'edited': len(matrices), 'untouched': len(header['tensors']) - len(payloads),
-                   'scale': scale, 'axis_space': axis_space,
-                   'edit_type': 'preserve' if preserve else target_name,
-                   'edit_type_per_tensor': {row['name']: row['to_dtype'] for row in edited_rows},
-                   'repair': repair_block}
-    if per_tensor_scale:
-        fingerprint['scale_per_tensor'] = {name: per_tensor_scale.get(name, scale)
-                                           for name in sorted(matrices)}
+    fingerprint = fingerprint_block(
+        edits, matrices, untouched=len(header['tensors']) - len(payloads),
+        scale=scale, scales=per_tensor_scale, axis_space=axis_space,
+        edit_type='preserve' if preserve else target_name,
+        per_tensor_types={row['name']: row['to_dtype'] for row in edited_rows},
+        repair_block=repair_block)
     # The fingerprint travels WITH the artifact: a claim nobody can check is marketing,
     # and `verify --claim` can only compare fields it can find in the file.
     import json as _json

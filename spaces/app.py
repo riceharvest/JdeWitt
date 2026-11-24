@@ -16,6 +16,7 @@ The caveat comes from the measurement state, not from this file, and it is rende
 above the download control: `PANEL_ORDER` in `space_loop` is the order used below.
 """
 import json
+import os
 
 import gradio as gr
 
@@ -71,11 +72,19 @@ def pick_base(base):
 
 # ZeroGPU boots a Space only when one `@spaces.GPU` function is declared, and the
 # free tier's cap is 120 s per call. The loop is CPU numpy end to end: it decodes,
-# projects and re-encodes 42 tensors in `bank_apply` and never touches the GPU, so a
-# job does not call the decorated function at all. That is the honest shape — the
-# alternative, wrapping the CPU edit in a GPU call because the edit "needs" a GPU,
-# queues the visitor behind a card the edit cannot use and charges the quota for
-# waiting (§4). The run record states how many GPU calls there were: none.
+# projects and re-encodes the footprint's tensors in `bank_apply` and never touches
+# the GPU, so a job does not have to call the decorated function at all. That is the
+# honest shape — the alternative, wrapping the CPU edit in a GPU call because the
+# edit "needs" a GPU, queues the visitor behind a card the edit cannot use and
+# charges the quota for waiting (§4, measured on the first live boot).
+#
+# A footprint longer than one call is SHARDED (`jdewitt.shard`): k contiguous layer
+# blocks written into one container whose offsets the first pass fixed, so a failed
+# or queued-out call restarts only its block. Each block is one `call`, and by default
+# that call is inline — the same CPU code, cut at call boundaries, with the per-call
+# seconds recorded. `JDEWITT_SHARD_GPU=1` routes each block through the decorated
+# function instead; it is there for the day a GPU codec makes the block's work
+# actually run on the card, and the live record says which mode ran.
 GPU_CALL_SECONDS = 120
 
 try:  # the ZeroGPU image carries `spaces`; a CPU run does not
@@ -83,14 +92,30 @@ try:  # the ZeroGPU image carries `spaces`; a CPU run does not
 
     @spaces.GPU(duration=GPU_CALL_SECONDS)
     def gpu_declaration():
-        """Satisfies ZeroGPU's startup check; no job calls this function."""
+        """Satisfies ZeroGPU's startup check; a CPU job does not call it."""
         return {'declared': True, 'requested_seconds': GPU_CALL_SECONDS}
 
+    @spaces.GPU(duration=GPU_CALL_SECONDS)
+    def gpu_shard(fn):
+        """One shard, inside one GPU call (opt-in: JDEWITT_SHARD_GPU=1)."""
+        return fn()
+
     HOSTING = ('ZeroGPU hardware; one @spaces.GPU function is declared for the '
-               'startup check and no job calls it, so a job spends 0 GPU seconds')
+               'startup check and the edit runs on the container CPU, so a job spends '
+               'GPU seconds only if JDEWITT_SHARD_GPU=1 routes each shard through one')
 except ImportError:  # local or CPU run
     gpu_declaration = None
+    gpu_shard = None
     HOSTING = 'no `spaces` package: CPU-only process, a job spends 0 GPU seconds'
+
+
+def _shard_call():
+    """The wrapper each shard runs inside: the GPU call when asked for, else inline."""
+    if gpu_shard is not None and os.environ.get('JDEWITT_SHARD_GPU') == '1':
+        def call(block, fn):
+            return gpu_shard(fn)
+        return call
+    return None
 
 
 def _record(result):
@@ -99,21 +124,28 @@ def _record(result):
     The card quotes a Space runtime only from the Space's log, so the loop's own
     result — per-stage seconds, the download rate, the container's cores and RSS
     high-water mark, the delivered bytes and sha256 — is printed here, not
-    reconstructed from the page. One line, one prefix, the whole document.
+    reconstructed from the page. A sharded job's per-block seconds are inside
+    `apply.shards` and are never summarised into one number here.
     """
     print('jdewitt-live-run ' + json.dumps(result, sort_keys=True, default=str),
           flush=True)
 
 
-def start(repo, filename):
+def start(repo, filename, shards=1):
     """One job: the loop runs, the caveat and the delivered files come back."""
     if not (filename or '').strip():
         return ('Choose a .gguf file from the list first.', None, None, 'Nothing ran.')
+    shard_count = max(1, int(shards or 1))
+    call = _shard_call()
     print('jdewitt-live-run-start ' + json.dumps(
         {'repo': (repo or '').strip(), 'file': filename.strip(), 'hosting': HOSTING,
+         'shards': shard_count,
+         'shard_call': ('@spaces.GPU' if call is not None else 'inline'),
          'host': space_loop.host_probe()}, sort_keys=True, default=str), flush=True)
     result = space_loop.start_job((repo or '').strip(), None, filename.strip(),
-                                  space_loop.quant_tag(filename), bank_dir=BANK)
+                                  space_loop.quant_tag(filename), bank_dir=BANK,
+                                  shards=shard_count, call=call,
+                                  shard_seconds_cap=GPU_CALL_SECONDS)
     _record(result)
     sections = {section['id']: section for section in space_loop.panel_sections(result)}
     caveat = sections['caveat'].get('body') or ''
@@ -141,6 +173,11 @@ with gr.Blocks(title=TITLE) as demo:
     licence = gr.Markdown('Licence: not read yet.')
     coverage = gr.Markdown('Coverage: not checked yet.')
     caveat = gr.Markdown(NO_CAVEAT_YET)
+    # Not a visitor control: the shard count is a verification knob (the shard gate
+    # drives 1, 2 and 3 through the same public endpoint). A visitor leaves it at 1.
+    with gr.Accordion('Verification controls (not part of the visitor flow)', open=False):
+        shards = gr.Number(label='Shard count sent to the edit (1 = one call)',
+                           value=1, precision=0, minimum=1)
     run = gr.Button('Start', variant='primary')
     artifact = gr.File(label='Download the edited GGUF', interactive=False)
     extras = gr.File(label='Card, sidecar and SHA256SUMS', file_count='multiple',
@@ -150,7 +187,8 @@ with gr.Blocks(title=TITLE) as demo:
     bases.change(pick_base, inputs=[bases], outputs=[repo, quant, coverage, licence])
     repo.submit(refresh, inputs=[repo], outputs=[quant, coverage, licence])
     demo.load(refresh, inputs=[repo], outputs=[quant, coverage, licence])
-    run.click(start, inputs=[repo, quant], outputs=[caveat, artifact, extras, status])
+    run.click(start, inputs=[repo, quant, shards],
+              outputs=[caveat, artifact, extras, status])
 
 # One job at a time. The queue is the first lock; `space_loop._job_lock` is the
 # second, so two worker processes cannot both hold a 50 GB workspace.

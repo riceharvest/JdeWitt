@@ -378,11 +378,18 @@ def _probe_names(resolved):
     return names
 
 
-def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=1.0):
+def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=1.0,
+               shards=1, call=None, shard_seconds_cap=120, spend_budget=240):
     """Apply one bank entry to ``gguf`` and write ``out``; returns the one report.
 
     Every refusal happens before the writer opens ``out``, so a refused run never
     leaves a partly-edited artifact under the requested name.
+
+    ``shards`` > 1 splits the footprint into contiguous layer blocks written into ONE
+    container whose offsets the first pass fixed (:mod:`jdewitt.shard`): each block is
+    one call (``call(block, fn)`` — the Space's ``@spaces.GPU`` wrapper, or inline),
+    a failed block restarts alone, and the untouched copy happens once. The bytes are
+    identical to the single-call write, which is what the shard gate measures.
     """
     from .ggufio import compare_edit
     from .rewrite import rewrite_with_edits
@@ -461,9 +468,19 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
 
         temp_path = out.with_name(f'{out.name}.partial-{os.getpid()}')
         try:
-            rewrite = rewrite_with_edits(str(gguf), str(temp_path), edits, scales=scales,
-                                         axis_space=space, edit_type=chosen,
-                                         verify_untouched=True, repair=repair)
+            if int(shards or 1) > 1:
+                from .shard import ShardRefused, shard_rewrite
+                try:
+                    rewrite = shard_rewrite(
+                        str(gguf), str(temp_path), edits, scales=scales, axis_space=space,
+                        edit_type=chosen, blocks=int(shards), call=call, repair=repair,
+                        call_seconds_cap=shard_seconds_cap, spend_budget=spend_budget)
+                except ShardRefused as error:
+                    raise BankApplyRefused(error.code, error.message) from error
+            else:
+                rewrite = rewrite_with_edits(str(gguf), str(temp_path), edits, scales=scales,
+                                             axis_space=space, edit_type=chosen,
+                                             verify_untouched=True, repair=repair)
             os.replace(temp_path, out)
         finally:
             if temp_path.exists():
@@ -570,4 +587,13 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
                  '# certify removal on the EDITED artifact with a real serve config; '
                  'this run measured codec fidelity only'],
     }
+    if int(shards or 1) > 1:
+        # The shard contract's own numbers: per-call seconds, the offsets the first
+        # pass fixed, and the §4 arithmetic computed from THESE seconds.
+        report['shards'] = dict(rewrite.get('shards') or {}, requested=int(shards))
+        report['container'] = rewrite.get('container')
+        report['quota'] = rewrite.get('quota')
+        report['claims']['shards'] = (
+            'blocks write disjoint, already-fixed ranges of one container; the untouched '
+            'copy runs once outside the calls; a failed block restarts alone')
     return report

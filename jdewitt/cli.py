@@ -361,6 +361,12 @@ def build_parser():
         help='auto probes the entry\'s types smallest-first (q6_k -> q8_0 -> f16) and picks the first that clears the entry\'s edit.min_cos, refusing with CODEC_FLOOR when none does; or name a type the entry measured')
     bapply.add_argument('--strength-scale',type=float,default=1.0,
         help='multiplies the entry\'s per-kind strength (1.0 = the banked edit; never raised to hide a codec floor)')
+    bapply.add_argument('--shards',type=int,default=1,
+        help='split the edited footprint into this many contiguous layer blocks, each one call into ONE container whose offsets the first pass fixes; the output bytes are identical to --shards 1 (the shard gate measures that). 1 = single call')
+    bapply.add_argument('--shard-seconds-cap',type=float,default=120.0,
+        help='the per-call duration the shard plan is accounted against (ZeroGPU\'s 120 s cap); reported with the measured seconds, never assumed')
+    bapply.add_argument('--shard-spend-budget',type=float,default=240.0,
+        help='the seconds of the 300 s/day quota a sharded edit may spend; the arithmetic is printed in the report whichever way it lands')
     sdry=sub.add_parser('space-dry-run',help='Run the Space loop on a fixture hub (header-only coverage -> licence -> download -> bank-apply -> read-back -> card, sidecar, SHA256SUMS) and print the three honesty labels plus one refusal; no GPU, no network, no Hub download')
     sdry.add_argument('--bank',type=Path,default=Path('spaces/bank'),
         help='the bank the Space ships; its licences.json is the allow-list, and it is the entries bank when the fixture carries none')
@@ -851,7 +857,10 @@ def main():
         elif args.command=='bank-apply':
             from .bank_apply import bank_apply
             result=bank_apply(args.bank,args.entry,args.gguf,args.out,
-                              args.edit_type,args.strength_scale)
+                              args.edit_type,args.strength_scale,
+                              shards=args.shards,
+                              shard_seconds_cap=args.shard_seconds_cap,
+                              spend_budget=args.shard_spend_budget)
         elif args.command=='space-dry-run':
             from .space_loop import dry_run,render_dry_run
             report=dry_run(args.bank,args.model,args.quant,args.fixture)

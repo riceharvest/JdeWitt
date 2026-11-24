@@ -88,17 +88,27 @@ def test_readme_frontmatter_names_the_sdk_and_the_app(tmp_path):
                                       for entry in document['entries']})
 
 
-def test_the_app_declares_one_gpu_function_and_no_job_calls_it():
-    """ZeroGPU needs one @spaces.GPU function; the loop is CPU and must not call it."""
+def test_the_app_declares_the_gpu_functions_and_no_job_calls_them_by_default():
+    """ZeroGPU needs one @spaces.GPU function; the CPU edit must not queue on it.
+
+    Two are declared — the startup-check function and the opt-in per-shard wrapper —
+    and neither is on the default path: `_shard_call()` returns None unless
+    JDEWITT_SHARD_GPU=1, so a visitor's job spends no GPU seconds (§4).
+    """
     text = (REPO / 'spaces' / 'app.py').read_text()
     decorators = [line for line in text.splitlines()
                   if line.strip().startswith('@spaces.GPU(')]
-    assert len(decorators) == 1
+    assert len(decorators) == 2
+    assert decorators[0].strip() == decorators[1].strip()
     assert 'apply=EDIT' not in text          # no job path is routed through the GPU
-    # the declared function is never invoked: it appears only as its def and a fallback
+    # the startup-check function is never invoked: only its def and the fallback
     others = [line.strip() for line in text.splitlines()
               if 'gpu_declaration' in line and not line.strip().startswith('def ')]
     assert others == ['gpu_declaration = None']
+    # the shard wrapper is reachable only behind the opt-in switch
+    assert "os.environ.get('JDEWITT_SHARD_GPU') == '1'" in text
+    assert 'return gpu_shard(fn)' in text
+    assert text.index("os.environ.get('JDEWITT_SHARD_GPU')") < text.index('return gpu_shard(fn)')
 
 
 def test_readme_models_lists_only_the_bank_bases(tmp_path, monkeypatch):
