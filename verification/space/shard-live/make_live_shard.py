@@ -120,7 +120,7 @@ def build(live_path=LIVE):
             'the wall clock is not five minutes: the sharded job is longer than the single call',
         ],
     }
-    live_path.write_text(json.dumps(live, indent=2, sort_keys=True) + '\n')
+    live_path.write_text(json.dumps(live, indent=2) + '\n')
     print(f'live-run.json shards: {sorted(runs)} '
           f'slowest={slowest:.3f}s all_equal={live["shards"]["determinism"]["all_equal_single_call"]}')
     return live
