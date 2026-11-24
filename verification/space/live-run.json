@@ -494,8 +494,8 @@
     "sdk_version": "5.50.0",
     "tree_built_by": "scripts/space_stage.py from branch ab/t_19c8667d (ab/t_62f8c285 app + ab/t_6fa0c776 seeded bank); uploaded with HfApi.upload_folder",
     "tree_commit_at_run": "72afd4a2aa1bff8745364787aab1a4b1d6d7ea93",
-    "tree_commit_note": "the run used the tree committed as 72afd4a2 (app.py sha256 33af0718fe3ed264...); the only later change to the Space tree is the removal of an unused `import time` (app.py sha256 e58d7a49f627113d...), so the deployed tree now equals branch ab/t_19c8667d while behaviour is unchanged",
-    "tree_commit_now": "f5b444c9dcd3db323328f8e2d086462d0c693b66",
+    "tree_commit_note": "the single-call run used the tree committed as 72afd4a2; the sharded runs used bd3868da, which adds jdewitt/shard.py, the shards input and the opt-in @spaces.GPU shard wrapper. The tree is staged from branch ab/t_77978112 and is what the Space serves now.",
+    "tree_commit_now": "bd3868da20aa7396535f3ced3ce340dcfbbeea23",
     "url": "https://darioooooo0o-banked-gguf-edit.hf.space"
   },
   "wall_clock": {
