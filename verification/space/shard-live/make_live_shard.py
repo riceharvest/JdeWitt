@@ -55,6 +55,38 @@ def _run(path):
     }
 
 
+
+def _merged_tree_check():
+    """The k=3 job on the MERGED tree (shards + master's flag-off OAuth delivery)."""
+    path = HERE / 'merged-tree-record-3.json'
+    if not path.is_file():
+        return None
+    record = json.loads(path.read_text())
+    apply_block = record.get('apply') or {}
+    shards = apply_block.get('shards') or {}
+    blocks = shards.get('blocks') or []
+    return {
+        'tree_commit': '0811785b1f8fbef417c033bfcf01f61cbb69e798',
+        'why': ('the deployed tree is the merge of this branch with master (OAuth delivery, '
+                'flag off by default); this job proves the merged tree still runs a sharded '
+                'edit and still lands the single-call bytes'),
+        'job_id': (record.get('job') or {}).get('id'),
+        'shard_count': shards.get('count'),
+        'per_call_seconds': [block['seconds'] for block in blocks],
+        'seconds_total': shards.get('seconds_total'),
+        'every_call_under_cap': all(block['seconds'] <= 120 for block in blocks),
+        'output_sha256': apply_block.get('output_sha256'),
+        'same_as_single_call': (apply_block.get('output_sha256')
+                                == ((json.loads(LIVE.read_text()).get('output') or {}).get('sha256'))
+                                if LIVE.is_file() else None),
+        'untouched': (apply_block.get('untouched') or {}).get('count'),
+        'untouched_verified': (apply_block.get('untouched') or {}).get('verified'),
+        'wall_seconds': record.get('wall_seconds'),
+        'record': 'shard-live/merged-tree-record-3.json',
+        'client_stream': 'shard-live/merged-tree-stream-3.log',
+    }
+
+
 def build(live_path=LIVE):
     records = sorted(HERE.glob('record-*.json'))
     runs = {}
@@ -118,6 +150,7 @@ def build(live_path=LIVE):
             'note': ('per-call seconds are the container\'s own, from its record line; the '
                      'cap check and the arithmetic are computed here from those numbers'),
         },
+        'merged_tree_check': _merged_tree_check(),
         'not_claimed': [
             'no removal claim: the card is banked_unmeasured and cos is codec fidelity',
             'no GPU-queue claim: these calls do not touch the card (0 s of quota)',

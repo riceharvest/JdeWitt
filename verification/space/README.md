@@ -460,6 +460,12 @@ is each run's `jdewitt-live-run` record, verbatim):
   the number the 300 s/day budget is about, and the shape `JDEWITT_SHARD_GPU=1` runs.
 - Wall clock: k=2 **1109.56 s**, k=3 **1065.63 s** against the single call's 964.95 s
   (+10.4 % at k=3). The extra pass is the price of a bounded, resumable call.
+- The deployed **merged tree** (0811785b: this branch plus master's flag-off OAuth
+  delivery) re-ran k=3 and landed the same sha256 at **102.441 / 96.897 / 93.567 s**
+  (292.905 s, every call under the cap, 356 untouched verified, wall 1005.44 s): the
+  merge does not move the edit. That run also caught a client bug — the older
+  `[repo, file, k]` payload is refused once a `publish` checkbox sits before the shard
+  control, so `run_shard_live.py` now builds the payload from `/gradio_api/info`.
 
 What this settles: **sharding is a contract, not a speedup — and on the container it is
 enough to fit the day.** It makes a long edit per-call bounded and resumable; at 3

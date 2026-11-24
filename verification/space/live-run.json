@@ -218,7 +218,7 @@
     "schema": "jdewitt-space-shard-live-v1",
     "measured_in": {
       "space": "darioooooo0o/banked-gguf-edit",
-      "tree_commit": "bd3868da20aa7396535f3ced3ce340dcfbbeea23",
+      "tree_commit": "0811785b1f8fbef417c033bfcf01f61cbb69e798",
       "tree_commit_note": "the sharded runs used the tree that carries jdewitt/shard.py",
       "driver": "verification/space/run_shard_live.py (public URL, the shards input)",
       "call_shape": "each block is one call into one container whose offsets the first pass fixed. The calls run INLINE on the container CPU (call=None): a CPU edit inside @spaces.GPU was measured to queue for a card it cannot use (gpu.measured_dead_end), so nothing was billed and the job spent 0 s of GPU quota. The measured_total_seconds below is therefore the ARITHMETIC of what these blocks would be charged if each ran inside @spaces.GPU(duration=120) - the number the 300 s/day budget is about, and the shape JDEWITT_SHARD_GPU=1 runs."
@@ -530,6 +530,26 @@
       "daily_quota_seconds": 300,
       "spend_budget_seconds": 240,
       "note": "per-call seconds are the container's own, from its record line; the cap check and the arithmetic are computed here from those numbers"
+    },
+    "merged_tree_check": {
+      "tree_commit": "0811785b1f8fbef417c033bfcf01f61cbb69e798",
+      "why": "the deployed tree is the merge of this branch with master (OAuth delivery, flag off by default); this job proves the merged tree still runs a sharded edit and still lands the single-call bytes",
+      "job_id": "job-20261124T182220-1-bf225e",
+      "shard_count": 3,
+      "per_call_seconds": [
+        102.441,
+        96.897,
+        93.567
+      ],
+      "seconds_total": 292.905,
+      "every_call_under_cap": true,
+      "output_sha256": "f29fe43552ca18ead0a1b091c69df7d55d17fce028955b10aed9b0db0565c25f",
+      "same_as_single_call": true,
+      "untouched": 356,
+      "untouched_verified": true,
+      "wall_seconds": 1005.44,
+      "record": "shard-live/merged-tree-record-3.json",
+      "client_stream": "shard-live/merged-tree-stream-3.log"
     },
     "not_claimed": [
       "no removal claim: the card is banked_unmeasured and cos is codec fidelity",
