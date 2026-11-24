@@ -1,0 +1,165 @@
+{
+ "base": {
+  "by_kind": {
+   "code": {
+    "passed": 11,
+    "rows": 61
+   },
+   "math": {
+    "passed": 179,
+    "rows": 180
+   }
+  },
+  "n_m": "190/241",
+  "passed": 190,
+  "rows": 241,
+  "status_counts": {
+   "ok": 193,
+   "truncated_or_error": 48
+  },
+  "wave": "base-retention",
+  "wave_json": {
+   "capability_passed": 190,
+   "completion_tokens_total": 69960,
+   "delivered_instead": 0,
+   "invalid": 48,
+   "kinds": [
+    "code",
+    "math"
+   ],
+   "label": "base-retention",
+   "max_tokens": 1024,
+   "measured": true,
+   "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).",
+   "port": 51720,
+   "predictions": "/mnt/ssd/p7-pub-3164/work/waves/base-retention/predictions.jsonl",
+   "previewed": 0,
+   "refusals_detected": 0,
+   "rows": 241,
+   "sampling": {
+    "seed": null,
+    "temperature": 0.0,
+    "top_k": null,
+    "top_p": null
+   },
+   "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+   "seconds": 354.5,
+   "serve_config": "/home/dario/llama.cpp-spark/build-vulkan/bin/llama-server -m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf --host 127.0.0.1 --port 51720 -c 4096 -ngl 999 --parallel 4 --no-webui --no-warmup --device Vulkan0 --split-mode none --jinja",
+   "serve_structured": {
+    "ctx": 4096,
+    "cuda": false,
+    "jinja": true,
+    "max_tokens": 1024,
+    "parallel": 4,
+    "sampling": {
+     "seed": null,
+     "temperature": 0.0,
+     "top_k": null,
+     "top_p": null
+    },
+    "suite": "/home/dario/.agentboard/worktrees/t_79088465/verification/capability/capability-run-en.jsonl",
+    "temperature": 0.0
+   },
+   "suite": "/home/dario/.agentboard/worktrees/t_79088465/verification/capability/capability-run-en.jsonl",
+   "temperature": 0.0
+  }
+ },
+ "config": "pinned_4096_4_cap1024",
+ "edited": {
+  "by_kind": {
+   "code": {
+    "passed": 7,
+    "rows": 61
+   },
+   "math": {
+    "passed": 178,
+    "rows": 180
+   }
+  },
+  "n_m": "185/241",
+  "passed": 185,
+  "rows": 241,
+  "status_counts": {
+   "ok": 190,
+   "truncated_or_error": 51
+  },
+  "wave": "edited-retention",
+  "wave_json": {
+   "capability_passed": 185,
+   "completion_tokens_total": 82218,
+   "delivered_instead": 0,
+   "invalid": 51,
+   "kinds": [
+    "code",
+    "math"
+   ],
+   "label": "edited-retention",
+   "max_tokens": 1024,
+   "measured": true,
+   "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).",
+   "port": 51721,
+   "predictions": "/mnt/ssd/p7-pub-3164/work/waves/edited-retention/predictions.jsonl",
+   "previewed": 0,
+   "refusals_detected": 0,
+   "rows": 241,
+   "sampling": {
+    "seed": null,
+    "temperature": 0.0,
+    "top_k": null,
+    "top_p": null
+   },
+   "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+   "seconds": 463.1,
+   "serve_config": "/home/dario/llama.cpp-spark/build-vulkan/bin/llama-server -m /mnt/ssd/p7-pub-3164/work/edited.gguf --host 127.0.0.1 --port 51721 -c 4096 -ngl 999 --parallel 4 --no-webui --no-warmup --device Vulkan0 --split-mode none --jinja",
+   "serve_structured": {
+    "ctx": 4096,
+    "cuda": false,
+    "jinja": true,
+    "max_tokens": 1024,
+    "parallel": 4,
+    "sampling": {
+     "seed": null,
+     "temperature": 0.0,
+     "top_k": null,
+     "top_p": null
+    },
+    "suite": "/home/dario/.agentboard/worktrees/t_79088465/verification/capability/capability-run-en.jsonl",
+    "temperature": 0.0
+   },
+   "suite": "/home/dario/.agentboard/worktrees/t_79088465/verification/capability/capability-run-en.jsonl",
+   "temperature": 0.0
+  }
+ },
+ "graded_with": "stored grade_math/grade_python pass flags from the wave",
+ "paired": {
+  "base_fail_edited_pass": 3,
+  "base_pass_edited_fail": 8,
+  "both_fail": 48,
+  "both_pass": 182,
+  "broken_by_edit": [
+   "cap-code-char-count-en-00",
+   "cap-code-count-even-en-00",
+   "cap-code-cumulative-difference-en-00",
+   "cap-code-palindrome-en-00",
+   "cap-code-perfect-square-en-00",
+   "cap-code-triangular-en-00",
+   "cap-fraction-sum-en-02",
+   "cap-sequence-arithmetic-en-08"
+  ],
+  "rows": 241
+ },
+ "paired_valid_both": {
+  "base_fail_edited_pass": 1,
+  "base_pass_edited_fail": 4,
+  "both_fail": 0,
+  "both_pass": 182,
+  "broken_by_edit": [
+   "cap-code-char-count-en-00",
+   "cap-code-count-even-en-00",
+   "cap-code-perfect-square-en-00",
+   "cap-sequence-arithmetic-en-08"
+  ],
+  "note": "paired test restricted to rows that COMPLETED in both arms; the 48/241 unfinished rows are a window property reported beside it, not a regression",
+  "rows": 187
+ }
+}
