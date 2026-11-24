@@ -387,7 +387,7 @@ byte-for-byte the v1 tree and a test pins that.
 # The shard gate: k blocks, one container, the same bytes
 
 Card 11, §4/§10 Phase 3. The live run above spends 933.96 s in one edit, so the
-120 s per-call cap cannot hold it in one `@spaces.GPU` call. `jdewitt shard` cuts
+120 s per-call cap cannot hold it in one `@spaces.GPU` call. `bank-apply --shards k` cuts
 the footprint into contiguous layer blocks written into ONE container whose offsets
 the first pass fixed; the untouched tensors are copied once, outside every call.
 
