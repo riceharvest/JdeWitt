@@ -121,7 +121,17 @@ carrying the §5.1 geometry (36 layers, hidden 2560, `blk.15-35`, 42 tensors, st
   be **≈ 1510 s** at the same per-parameter cost — a number under that named assumption, not a
   measured 7B run.
 
-These are CPU proxy seconds from this clone; no Space run has produced a runtime yet (Phase 3).
+These are CPU proxy seconds from this clone; the Space's own runtime is in §10 Phase 3.
+
+**Applied by the shard card (2026-11-24) — real artifact, this clone, both shard counts:**
+`verification/space/shard-run.json`. The footprint is cut into contiguous layer blocks written
+into one container with final offsets (card 11). 2 shards: **379.6 + 359.8 s**; 3 shards:
+**287.3 + 227.9 + 224.3 s**. Every call is over the 120 s cap, and the block work totals
+**739.5 s** — the cap therefore needs **7** blocks, and their sum is **2.46× the entire
+300 s/day quota** (3.08× the 240 s budget). Under declared-duration accounting, `k x 120 s`
+allows **2** calls and nothing more. The outputs of 1, 2, 3 shards and a 3-shard run with a killed
+middle call are the same sha256 as the live run's artifact, so the shard contract works; the
+duration rule is the part that cannot pass on this codec.
 
 Memory: a 4B Q4_K_M is ≈ 2.5 GB on disk; dequantizing the 42 edited tensors in float32 is
 ≈ 743 M params (measured from the tensor table: 21 layers × (10,485,760 + 24,903,680)) × 4 B
@@ -443,7 +453,19 @@ GPU queue: the first attempt wrapped it in `@spaces.GPU(duration=120)` and the j
 after its 3 s download for over ten minutes. (3) The type ladder still stops at `Q6_K` and
 lands at cos 0.8808, below the entry's 0.95 floor, while `Q8_0` clears. If the edit
 exceeds 120 s, shard it by layer block across calls (≤ 240 s total) and prove the sharded output
-is byte-identical to the single-call output. If the proxy verdict was `cuda_codec_required`, the
+is byte-identical to the single-call output.
+
+**The shard clause is measured, and it splits in two (card 11, `verification/space/shard-run.json`).**
+`bank-apply --shards k` writes ONE container whose offsets the first pass fixed, copies the
+untouched tensors once outside every call, and gives each call a contiguous layer block that a
+retry can rewrite alone. On the covered base's Q4_K_M, 1 shard, 2 shards, 3 shards and a 3-shard
+run whose middle call is killed once all land the **same sha256** (`f29fe435…`), which is also the
+live run's output, with 356 untouched tensors byte-identical: **determinism passes**. The per-call
+duration **fails** on this codec: 21 footprint layers are ~35 s of numpy each, so 2 shards are
+379.6/359.8 s and 3 shards 287.3/227.9/224.3 s per call — the 120 s cap needs **7** blocks, and
+their measured sum, **739.5 s**, is **2.46× the whole 300 s/day quota**. Sharding bounds and
+resumes a call; it cannot make the CPU edit cheap enough, so a free 4B edit stays impossible
+until the CUDA codec lands. If the proxy verdict was `cuda_codec_required`, the
 CUDA codec card runs first and must prove block-for-block identity against the numpy codec before
 it may write a file.
 

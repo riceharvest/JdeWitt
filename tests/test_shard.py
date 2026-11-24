@@ -167,6 +167,38 @@ def test_bank_apply_refuses_a_shard_plan_it_cannot_partition(tmp_path):
     assert error.value.code == 'SHARD_UNSUPPORTED'
 
 
+def test_a_mid_block_failure_is_repaired_by_the_retry(tmp_path):
+    """A killed call that left half a block on disk must land the same bytes on retry."""
+    import numpy as np
+    from gguf import GGUFReader
+
+    out = tmp_path / 'partial.gguf'
+    reference = tmp_path / 'reference.gguf'
+    shard_rewrite(str(GGUF), str(reference), _edits(EDITED), edit_type='f16', blocks=2)
+    seen = {}
+
+    def half_killed(block, fn):
+        seen[block['index']] = seen.get(block['index'], 0) + 1
+        fn()
+        if block['index'] == 1 and seen[block['index']] == 1:
+            # Simulate a call killed after writing part of its block: scribble over
+            # the first tensor's stored bytes inside the block's own range.
+            reader = GGUFReader(str(out))
+            tensor = next(item for item in reader.tensors if item.name == block['tensors'][0])
+            with open(out, 'r+b') as handle:
+                handle.seek(int(tensor.data_offset) + 64)
+                handle.write(np.full(96, 0xAB, dtype=np.uint8).tobytes())
+            raise RuntimeError('simulated kill mid-block')
+        return None
+
+    report = shard_rewrite(str(GGUF), str(out), _edits(EDITED), edit_type='f16',
+                           blocks=2, call=half_killed)
+    assert report['shards']['blocks'][1]['attempts'][0]['state'] == 'failed'
+    assert report['shards']['blocks'][1]['attempts'][1]['state'] == 'ok'
+    assert hashlib.sha256(Path(out).read_bytes()).hexdigest() == _sha(reference)
+    assert report['untouched']['verified'] is True
+
+
 def test_quota_arithmetic_prints_both_accountings():
     blocks = [{'seconds': 40.0, 'attempts': [{'seconds': 40.0}]},
               {'seconds': 30.0, 'attempts': [{'seconds': 20.0}, {'seconds': 30.0}]},

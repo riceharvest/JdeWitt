@@ -294,3 +294,62 @@ Three things this run settles, all of them uncomfortable:
 The artifact was downloaded from the Space's own file URL to
 `/mnt/ssd/hermes/models/space-run-19c`, checked against the Space's `SHA256SUMS`
 (all three OK), and only then served.
+
+# The shard gate: k blocks, one container, the same bytes
+
+Card 11, §4/§10 Phase 3. The live run above spends 933.96 s in one edit, so the
+120 s per-call cap cannot hold it in one `@spaces.GPU` call. `jdewitt shard` cuts
+the footprint into contiguous layer blocks written into ONE container whose offsets
+the first pass fixed; the untouched tensors are copied once, outside every call.
+
+`shard-run.json` is the local real-artifact measurement (the Space's own CPU edit
+path, the covered base's Q4_K_M, sha256 `3605803b…`, 2,497,281,120 B, `blk.15-35`,
+42 tensors, `--edit-type auto` → `Q6_K`). Four runs, same input, same flags; only
+the shard count differs:
+
+| run | blocks (layers) | per-call seconds | block sum | output sha256 |
+|---|---|---|---:|---|
+| single call | 15-35 | 986.46 wall (one call) | — | `f29fe43552ca18ea…` |
+| 2 shards | 15-24 / 25-35 | 379.641 / 359.848 | 739.489 | `f29fe43552ca18ea…` |
+| 3 shards | 15-21 / 22-28 / 29-35 | 287.326 / 227.855 / 224.315 | 739.496 | `f29fe43552ca18ea…` |
+| 3 shards, middle call killed once | same | 286.711 / 229.053 (retry) / 223.309 | 739.073 | `f29fe43552ca18ea…` |
+
+**Determinism passes on the real artifact.** Every shard count produced exactly the
+sha256 the Space's own live run delivered (`f29fe43552ca18ea…`) — the sharded file
+IS the single-call file, not a claim about it. 42 edited, 356 untouched tensors
+byte-identical in every run, and the tensor-info offsets the file carries are the
+ones the first pass fixed (`container.offsets_unchanged: true` in each report).
+
+**The resume passes.** In the third run the middle call is killed on its first
+attempt (the runner raises before the block writes: `attempts[1].state ==
+failed`), the runner retries that block alone, and the file lands the same sha256.
+`tests/test_shard.py` covers the harder case the artifact run cannot stage cheaply:
+a call killed after writing part of its block leaves scribbled bytes inside that
+block's range, and the retry rewrites the block and restores the reference bytes.
+
+**The per-call duration does not.** Every call in the 2- and 3-shard runs is over
+the 120 s cap (379.6/359.8 s and 287.3/227.9/224.3 s), because 21 footprint layers
+are ~35 s of numpy each. The arithmetic, printed in each report:
+
+- the 120 s cap needs **7** blocks for this edit (739.5 s of block work ÷ 120 s);
+- their measured sum, **739.5 s**, is **2.46× the whole 300 s/day quota** and 3.08×
+  the 240 s budget — one 4B edit does not fit a day of free GPU time on this codec;
+- under declared-duration accounting (`k × 120 s`) only **2** calls fit the quota at
+  all (240 s), so a 3-call plan is only within quota if actual use is billed.
+
+Sharding also costs wall clock: 1235-1238 s against the single call's 986.46 s
+(+25 %), because the skeleton pass writes the untouched bytes and the calls then
+seek into their holes, where the single writer streams source → output once. That
+is the honest trade: a bounded per-call duration and a resumable unit of quota for
+one extra pass.
+
+What this settles: **sharding is a contract, not a speedup.** It makes a long edit
+resumable and per-call bounded; it cannot make the CPU edit fit 240 s, so the free
+4B product still needs the CUDA codec card before a visitor's edit fits five
+minutes. The gate is therefore `determinism pass / per-call duration fail`, and
+`shard-run.json` says exactly that.
+
+Files: `shard-run.json` (the summary), `shard-run/{shard-1,shard-2,shard-3,shard-3-resumed}.json`
+(the runner's verbatim `bank-apply` reports), `shard-run/shard-1.time.txt` (the
+single call's own wall/user/sys/RSS), `shard-run/make_report.py` (rebuilds the
+summary), `scripts/space_shard_run.py` (the runner).
