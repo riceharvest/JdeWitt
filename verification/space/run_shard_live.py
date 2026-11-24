@@ -134,7 +134,7 @@ def main(argv=None):
                                       args.out / f'stream-{shards}.log')
         # The record line is printed by the app in the same request; drain until it
         # arrives for THIS shard count, or the wait runs out.
-        record, deadline = None, time.monotonic() + 600
+        record, raw, deadline = None, None, time.monotonic() + 600
         while time.monotonic() < deadline and record is None:
             try:
                 line = lines.get(timeout=5)
@@ -144,7 +144,10 @@ def main(argv=None):
                 document = json.loads(line[len(PREFIX_RECORD):])
                 if (document.get('job') or {}).get('shards') == int(shards) \
                         and document.get('wall_seconds') is not None:
-                    record = document
+                    record, raw = document, line
+        if raw is not None:
+            with open(records_path, 'a') as handle:
+                handle.write(raw + '\n')
         entry = {'shards': int(shards), 'started_utc': started, 'event_id': event_id,
                  'client_outputs': outputs, 'record': record}
         (args.out / f'record-{shards}.json').write_text(
