@@ -58,6 +58,25 @@ artifact's own geometry, because the clone carries no fitted axis. That run prov
 the write path, the ladder, the per-tensor measurement and the untouched bytes; it
 proves nothing about removal, and the report says `"removal_measured": false`.
 
+## the ladder's floor is read on the whole tensor
+
+AUTO no longer picks its type from `preview_edit`'s block-window sample. That sample
+is two 32-block windows per tensor, and on a rank-1 projection it lands on the first
+and last rows while the rows it never sees carry no delta but do carry codec error —
+so it reads optimistically. On the shipped Qwen3-4B entry `blk.29.ffn_down` read
+0.9974 sampled and 0.8815 over the whole tensor, and AUTO shipped Q6_K for an edit the
+entry's 0.95 floor rejects (Q8_0 delivers 0.9873). The ladder now probes
+`preview_edit(..., full=True)` over the probe tensors, then measures the WRITTEN file
+over every edited tensor and walks to the next entry type when that misses; a floor no
+entry type delivers is a `CODEC_FLOOR` refusal with nothing left on disk, never a
+below-floor file reported ok.
+
+The rows above are unchanged by that: the fixture's tensors are smaller than one
+window, so its sample WAS the whole tensor (`bank-apply-fixture.json` still reads q8_0
+0.9979 -> F16), and the qwen2 row's outcome (F16) does not move. Its `Q6_K 0.6466 /
+Q8_0 0.9444` figures were recorded with the old sample and are optimistic; re-run
+`make_real_apply_bank.py` to restate them.
+
 The output artifacts are not committed (`*.gguf` is ignored); each run rewrites
 them, and the reports record the paths used at the time.
 

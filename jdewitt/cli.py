@@ -358,7 +358,7 @@ def build_parser():
     bapply.add_argument('--gguf',type=Path,required=True,help='the artifact to edit; it is only ever read')
     bapply.add_argument('--out',type=Path,required=True,help='the edited artifact to write')
     bapply.add_argument('--edit-type',default='auto',
-        help='auto probes the entry\'s types smallest-first (q6_k -> q8_0 -> f16) and picks the first that clears the entry\'s edit.min_cos, refusing with CODEC_FLOOR when none does; or name a type the entry measured')
+        help='auto probes the entry\'s types smallest-first (q6_k -> q8_0 -> f16) over WHOLE probe tensors and picks the first that clears the entry\'s edit.min_cos, then measures the written file and steps to the next type if that misses; refuses with CODEC_FLOOR when no entry type delivers. Or name a type the entry measured')
     bapply.add_argument('--strength-scale',type=float,default=1.0,
         help='multiplies the entry\'s per-kind strength (1.0 = the banked edit; never raised to hide a codec floor)')
     compare=sub.add_parser('score-compare',help='Paired offline comparison of two saved scoring dirs over one suite; no models')
