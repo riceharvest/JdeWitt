@@ -181,7 +181,7 @@ def _slice_pieces(pieces, start, end):
 
 
 def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, blocks=32,
-                 renormalize=False, target_type=None, rows=None):
+                 renormalize=False, target_type=None, rows=None, full=False):
     """Simulate an in-place edit on sampled tensors: does it survive the codec?
 
     ``edits`` maps a tensor name to a float32 delta of that tensor's logical shape
@@ -204,9 +204,21 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, bloc
     class of strengths that a per-tensor re-encode stores perfectly.
 
     Only ``windows`` x ``blocks`` whole blocks of each tensor are re-encoded: the
-    codec quantizes every block independently, so a spread of blocks is a faithful
-    sample of its behaviour, while re-encoding 18M elements of an ffn_down tile per
-    arm costs a minute of numpy per arm.
+    codec quantizes every block independently, so a spread of blocks is a sample of
+    its behaviour, while re-encoding 18M elements of an ffn_down tile per arm costs a
+    minute of numpy per arm.
+
+    THAT SAMPLE IS OPTIMISTIC, and ``full=True`` is the honest reading. A block is
+    quantized independently, but the DELTA is not spread evenly over the tensor: a
+    rank-1 projection's row r is scaled by |a . row_r|, so rows nearly orthogonal to
+    the axis carry almost no delta and their re-encode is pure codec noise. The two
+    windows above land on the first and last rows, which on a fitted axis are the
+    ones with the LARGEST projection — measured on a 4B Q4_K_M at f15s15-l935,
+    blk.29.ffn_down read 0.9974 sampled and 0.8812 over the whole tensor, and a
+    ladder that trusted the sample shipped Q6_K for an edit that misses the entry's
+    0.95 floor. ``full=True`` re-encodes every block of the tensor: pass it whenever
+    the reading decides what to ship (bank-apply's type ladder), keep the default
+    where the reading only sizes a cost.
 
     ``rows`` names logical row indices per tensor (``{name: [i, ...]}``) for an
     edit that lives in a few rows of a big matrix: an unembedding row edit touches
@@ -268,7 +280,14 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, bloc
             _bb, window_els, encode, decode = codec
         n = base.size
         row_ids = None if rows is None else rows.get(name)
-        if row_ids is None:
+        if full:
+            if row_ids is not None:
+                raise ValueError(f'{name}: full=True measures the whole tensor; rows= '
+                                 f'scopes the measurement to named rows, pick one')
+            spans = [(0, n - n % window_els)]
+            if spans[0][1] <= 0:
+                continue
+        elif row_ids is None:
             window_len = int(blocks) * window_els
             span = max(0, n - window_len)
             offsets = sorted({min(int(round(span * step / max(1, windows - 1))) // window_els * window_els,
@@ -306,6 +325,9 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=2, bloc
                   'snr': round(delta_norm / (noise_norm + 1e-12), 3),
                   'delta_norm': round(delta_norm, 4),
                   'noise_norm': round(noise_norm, 4),
+                  'coverage': ('full' if full else
+                               ('rows' if row_ids is not None else 'sampled')),
+                  'elements_measured': int(realized.size),
                   'windows': len(starts), 'blocks_per_window': int(blocks)}
         if row_ids is not None:
             pieces = list(zip(starts, realised_parts, delta_parts))

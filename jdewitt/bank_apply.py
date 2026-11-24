@@ -24,12 +24,17 @@ The steps, in order, all before the writer opens ``out``:
   * the footprint is placed on the basis rows (a projected footprint spans the
     entry's own footprint, endpoints preserved), and every artifact layer the bank
     resolved must have a basis row;
-  * ``ggufio.preview_edit`` probes the worst edited tensor per candidate type, in the
-    entry's own type order, and the first type that clears ``entry.edit.min_cos`` is
-    the one written;
+  * ``ggufio.preview_edit`` probes the worst edited tensor per candidate type over
+    the WHOLE tensor (not its block-window sample, which is optimistic for a rank-1
+    delta), in the entry's own type order, and the first type that clears
+    ``entry.edit.min_cos`` is the one written;
   * ``rewrite.rewrite_with_edits`` re-encodes ONLY those tensors, with per-kind
     strength, copying every other tensor byte for byte;
-  * ``ggufio.compare_edit`` measures what shipped, per tensor.
+  * ``ggufio.compare_edit`` measures what shipped, per tensor — over EVERY edited
+    tensor, not the probe subset. If that reading misses the entry's floor, ``auto``
+    writes the next type up the entry's ladder and measures again; when none of the
+    entry's types delivers the floor the run refuses (CODEC_FLOOR) and removes the
+    file, so ``ok`` is true only when the bytes on disk hold the edit.
 
 Why not call ``planapply.plan_apply``: it takes ONE strength for every tensor and
 one caller-supplied ``--min-cos``, and it falls back to f16 when its ladder misses.
@@ -120,8 +125,14 @@ def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, s
 
     The probe runs the SAME codec the writer will use (``preview_edit`` with
     ``target_type``) over the worst edited tensors of each kind, at that kind's own
-    strength. The floor only picks the type; the numbers in the report are measured
-    afterwards on the written file, per tensor.
+    strength, and it is a WHOLE-TENSOR reading (``full=True``). The block-window
+    sample preview_edit defaults to lands on the first and last rows of each matrix,
+    which for a fitted axis are the rows with the largest projection: measured on
+    this entry's own base it read 0.9974 on blk.29.ffn_down where the whole tensor
+    reads 0.8812, and that optimism is exactly one ladder step. The floor only picks
+    the type; the numbers in the report are measured afterwards on the written file
+    for every edited tensor, and a type that misses there is escalated before the
+    run is called ok.
     """
     from .ggufio import preview_edit
 
@@ -147,7 +158,8 @@ def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, s
             if not names:
                 continue
             reading = preview_edit(str(gguf), {name: (group['axis'][name], space) for name in names},
-                                   names=names, scale=group['scale'], target_type=kind)
+                                   names=names, scale=group['scale'], target_type=kind,
+                                   full=True)
             rows.extend(reading['tensors'])
         if not rows:
             continue
@@ -155,13 +167,18 @@ def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, s
         readings.append({'edit_type': kind, 'min_cos': worst['cos'],
                          'worst_tensor': worst['name'], 'min_snr': worst['snr'],
                          'mean_cos': round(sum(row['cos'] for row in rows) / len(rows), 4),
-                         'probed': len(rows)})
+                         'probed': len(rows), 'coverage': 'full',
+                         'elements_measured': sum(row.get('elements_measured') or 0
+                                                  for row in rows)})
         if worst['cos'] >= min_cos:
             return {'mode': 'auto', 'floor': min_cos, 'chosen': kind, 'candidates': ladder,
                     'not_candidates': list(skipped), 'readings': readings, 'floor_cleared': True,
-                    'note': 'candidates are probed smallest-first and probing stops at the '
-                            'first clear; the delivered numbers below are measured on the '
-                            'written file'}
+                    'probe_coverage': 'full',
+                    'note': 'candidates are probed smallest-first, each over WHOLE probe tensors '
+                            '(the block-window sample is optimistic for a rank-1 delta), and '
+                            'probing stops at the first clear; the delivered numbers below are '
+                            'measured on the written file for every edited tensor, and a miss '
+                            'there escalates to the next type before anything is called ok'}
     best = max(readings, key=lambda row: row['min_cos']) if readings else None
     if best is None:
         raise BankApplyRefused(
@@ -378,13 +395,43 @@ def _probe_names(resolved):
     return names
 
 
+def _measure_delivered(gguf, out, resolved, edits, strength, repair):
+    """What the WRITTEN file kept, per edited tensor: the only number that ships.
+
+    ``compare_edit`` decodes both files, so this is one full pass over the edited
+    footprint per candidate type; the ladder calls it once per type it writes, and
+    the rows it returns are the ones the report prints (no second measurement).
+    """
+    from .ggufio import compare_edit
+
+    renorm = repair != 'none'
+    rows, delivered_by_kind = [], {}
+    for kind, names in resolved['targets'].items():
+        if not names:
+            continue
+        measured = compare_edit(str(gguf), str(out), {name: edits[name] for name in names},
+                                names=names, scale=strength[kind], renormalize=renorm)
+        snrs = [row['snr'] for row in measured['tensors'] if row.get('snr') is not None]
+        delivered_by_kind[kind] = {'min_cos': measured['min_cos'],
+                                   'mean_cos': measured['mean_cos'],
+                                   'min_snr': min(snrs) if snrs else None}
+        for row in measured['tensors']:
+            layer = int(row['name'].split('.')[1])
+            rows.append({'name': row['name'], 'layer': layer, 'kind': kind,
+                         'source_type': row.get('source_type'),
+                         'edited_type': row.get('edited_type'),
+                         'intended_strength': strength[kind],
+                         'cos': row.get('cos'), 'snr': row.get('snr'),
+                         'norm_ratio': row.get('norm_ratio')})
+    return rows, delivered_by_kind
+
+
 def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=1.0):
     """Apply one bank entry to ``gguf`` and write ``out``; returns the one report.
 
     Every refusal happens before the writer opens ``out``, so a refused run never
     leaves a partly-edited artifact under the requested name.
     """
-    from .ggufio import compare_edit
     from .rewrite import rewrite_with_edits
 
     started = time.monotonic()
@@ -458,38 +505,53 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
                                       float(resolved['edit'].get('min_cos') or 0.95), space,
                                       skipped)
         chosen = selection['chosen']
+        floor = float(resolved['edit'].get('min_cos') or 0.95)
+        # The probe picks the type; the WRITTEN FILE decides whether ok is true. One
+        # whole-tensor probe can still miss a tensor it did not look at, so auto walks
+        # the rest of the entry's ladder from the probed type up and keeps the first
+        # type whose DELIVERED min cos clears the floor. The last candidate is never
+        # accepted below the floor: a file that does not hold the edit is a refusal,
+        # not a report.
+        attempts = []
+        candidates = ([chosen] if edit_type != 'auto' else ladder[ladder.index(chosen):])
+        rows, delivered_by_kind, rewrite = [], {}, {}
+        for kind in candidates:
+            temp_path = out.with_name(f'{out.name}.partial-{os.getpid()}')
+            try:
+                rewrite = rewrite_with_edits(str(gguf), str(temp_path), edits, scales=scales,
+                                             axis_space=space, edit_type=kind,
+                                             verify_untouched=True, repair=repair)
+                os.replace(temp_path, out)
+            finally:
+                if temp_path.exists():
+                    temp_path.unlink()
+            rows, delivered_by_kind = _measure_delivered(gguf, out, resolved, edits, strength,
+                                                         repair)
+            delivered = [row['cos'] for row in rows if row.get('cos') is not None]
+            worst = min(delivered) if delivered else 0.0
+            attempts.append({'edit_type': kind, 'delivered_min_cos': round(worst, 4),
+                             'delivered_tensors': len(rows), 'floor': floor,
+                             'floor_met': worst >= floor})
+            if worst >= floor:
+                break
+        selection['delivered_attempts'] = attempts
+        selection['confirmed_by_delivered'] = bool(attempts and attempts[-1]['floor_met'])
+        # 'chosen' is the type the FILE carries: the probe only nominates it.
+        selection['probed'] = chosen
+        if attempts and attempts[-1]['floor_met']:
+            selection['chosen'] = attempts[-1]['edit_type']
+        if edit_type == 'auto' and not selection['confirmed_by_delivered']:
+            out.unlink(missing_ok=True)
+            measured = ', '.join(f'{row["edit_type"]} {row["delivered_min_cos"]}'
+                                 for row in attempts)
+            raise BankApplyRefused(
+                'CODEC_FLOOR',
+                f'entry allows {", ".join(ladder)}, and the WRITTEN file was measured for '
+                f'every edited tensor: {measured} against the entry floor {floor} '
+                f'({len(rows)} tensors). Nothing left on disk. A cheaper type is not '
+                f'shipped below the floor, and the strength is not raised to hide it')
 
-        temp_path = out.with_name(f'{out.name}.partial-{os.getpid()}')
-        try:
-            rewrite = rewrite_with_edits(str(gguf), str(temp_path), edits, scales=scales,
-                                         axis_space=space, edit_type=chosen,
-                                         verify_untouched=True, repair=repair)
-            os.replace(temp_path, out)
-        finally:
-            if temp_path.exists():
-                temp_path.unlink()
-
-    renorm = repair != 'none'
-    rows, delivered_by_kind = [], {}
-    for kind, names in resolved['targets'].items():
-        if not names:
-            continue
-        measured = compare_edit(str(gguf), str(out), {name: edits[name] for name in names},
-                                names=names, scale=strength[kind], renormalize=renorm)
-        snrs = [row['snr'] for row in measured['tensors'] if row.get('snr') is not None]
-        delivered_by_kind[kind] = {'min_cos': measured['min_cos'],
-                                   'mean_cos': measured['mean_cos'],
-                                   'min_snr': min(snrs) if snrs else None}
-        for row in measured['tensors']:
-            layer = int(row['name'].split('.')[1])
-            rows.append({'name': row['name'], 'layer': layer, 'kind': kind,
-                         'source_type': row.get('source_type'),
-                         'edited_type': row.get('edited_type'),
-                         'intended_strength': strength[kind],
-                         'cos': row.get('cos'), 'snr': row.get('snr'),
-                         'norm_ratio': row.get('norm_ratio')})
     cosines = [row['cos'] for row in rows if row.get('cos') is not None]
-    floor = float(resolved['edit'].get('min_cos') or 0.95)
     untouched = rewrite.get('untouched') or {}
     fingerprint = rewrite.get('fingerprint') or {}
     report = {
