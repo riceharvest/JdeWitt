@@ -13,9 +13,9 @@
     "tree_built_by": "scripts/space_stage.py from branch ab/t_19c8667d (ab/t_62f8c285 app + ab/t_6fa0c776 seeded bank); uploaded with HfApi.upload_folder",
     "account_plan": "free personal account (no PRO); Gradio Spaces cannot be created on free cpu-basic (HTTP 402), so the Space was created through the API with space_hardware='zero-a10g', which is accepted",
     "tree_commit_at_run": "72afd4a2aa1bff8745364787aab1a4b1d6d7ea93",
-    "tree_commit_now": "bd3868da20aa7396535f3ced3ce340dcfbbeea23",
+    "tree_commit_now": "0811785b1f8fbef417c033bfcf01f61cbb69e798",
     "branch": "ab/t_19c8667d",
-    "tree_commit_note": "the single-call run used the tree committed as 72afd4a2; the sharded runs used bd3868da, which adds jdewitt/shard.py, the shards input and the opt-in @spaces.GPU shard wrapper. The tree is staged from branch ab/t_77978112 and is what the Space serves now."
+    "tree_commit_note": "the single-call run used the tree committed as 72afd4a2; the sharded runs used bd3868da, which adds jdewitt/shard.py, the shards input and the opt-in @spaces.GPU shard wrapper. The Space now serves 0811785b, the merged tree of branch ab/t_77978112: bd3868da plus master's v1.1 OAuth delivery, flag-off by default, so the visitor path is unchanged. The shards evidence below was produced on bd3868da and is not re-labelled by the merge."
   },
   "how_it_was_driven": {
     "path": "public URL only: POST https://<space>/gradio_api/call/start {\"data\": [repo, file]}, then the event's SSE stream",
