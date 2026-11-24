@@ -44,6 +44,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MAP = ROOT / 'verification/evidence-map.json'
 README = ROOT / 'README.md'
+DOC = ROOT / 'docs/EVIDENCE-MAP.md'
+# Everything from this heading down is hand-written prose about the audit itself;
+# the table above it is rendered from verification/evidence-map.json and --check
+# refuses a doc whose table has drifted from that render.
+DOC_TAIL = '## Standing README sync'
 SUITE = ROOT / 'verification/capability/capability-run-en.jsonl'
 
 sys.path.insert(0, str(ROOT))
@@ -280,11 +285,51 @@ def artifact_display(token: dict, artifact: str) -> str:
     return artifact
 
 
+def render_map(doc: dict, tokens: list, entries: list, checked: int) -> str:
+    """The map body that docs/EVIDENCE-MAP.md must carry, above the standing-sync tail."""
+    claims = doc['claims']
+    lines = ['# Evidence map', '', doc['purpose'], '',
+             '| status | claim | artifacts named | command |',
+             '|' + '-' * 104 + '|']
+    for claim in claims:
+        arts = ', '.join(f'`{a}`' for a in claim['artifacts']) or '*(none)*'
+        cmd = claim.get('commands', [''])[0]
+        cmd = f'`{cmd}`' if cmd else ''
+        lines.append(f"| {claim['status']} | {claim['claim']} | {arts} | {cmd} |")
+        if claim.get('notes'):
+            lines.append(f"| | ↳ {claim['notes']} | | |")
+    lines.append('')
+    lines.append(f"{len(claims)} claims: "
+                 f"{sum(1 for c in claims if c['status'] == 'in-clone')} in-clone, "
+                 f"{sum(1 for c in claims if c['status'] == 'pre-2026-11-17-scoring-fix')} pre-fix, "
+                 f"{sum(1 for c in claims if c['status'] == 'no-artifact-in-clone')} with no artifact.")
+    lines.append(f"{len(tokens)} numbers in README section IV, {len(entries)} in the map, {checked} checked.")
+    return '\n'.join(lines) + '\n'
+
+
+def doc_body(text: str) -> str:
+    """The rendered part of a committed map doc, without the hand-written tail."""
+    head = text.split(DOC_TAIL, 1)[0]
+    return head.rstrip('\n')
+
+
+def write_doc(rendered: str) -> None:
+    """Rewrite the doc's table, keeping the hand-written standing-sync tail."""
+    tail = ''
+    if DOC.is_file():
+        current = DOC.read_text(encoding='utf-8')
+        if DOC_TAIL in current:
+            tail = '\n\n' + DOC_TAIL + current.split(DOC_TAIL, 1)[1]
+    DOC.write_text(rendered.rstrip('\n') + '\n' + tail, encoding='utf-8')
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--check', action='store_true',
                     help='fail if an artifact is missing, a README number is unbound, or a value differs')
     ap.add_argument('--json', action='store_true', help='print the verdict as JSON')
+    ap.add_argument('--write', action='store_true',
+                    help=f'rewrite the table in {DOC.relative_to(ROOT)} from the map, keeping its tail')
     args = ap.parse_args(argv)
 
     if not MAP.is_file():
@@ -396,6 +441,22 @@ def main(argv=None) -> int:
                        'command': ''}
                       for claim, status in broken_status)
 
+    rendered = render_map(doc, tokens, entries, checked)
+    if args.write:
+        write_doc(rendered)
+        print(f'wrote {DOC.relative_to(ROOT)} table from the map ({len(entries)} numbers).')
+    if not DOC.is_file():
+        doc_drift = f'{DOC.relative_to(ROOT)} is absent'
+    else:
+        committed = doc_body(DOC.read_text(encoding='utf-8'))
+        doc_drift = (None if committed == rendered.rstrip('\n')
+                     else f'{DOC.relative_to(ROOT)} table differs from the map render')
+    if doc_drift:
+        mismatches.append({'kind': 'doc-stale', 'line': '-', 'text': 'docs/EVIDENCE-MAP.md',
+                           'prose_value': 'stale', 'artifact_value': 'differs',
+                           'source': 'docs/EVIDENCE-MAP.md',
+                           'command': 'python scripts/evidence_map.py --write'})
+
     ok = not mismatches
     command = 'python scripts/evidence_map.py --json'
     if not ok:
@@ -407,22 +468,7 @@ def main(argv=None) -> int:
                           'mismatches': mismatches, 'next_command': command}, indent=2))
         return 0 if ok else 1
 
-    print('# Evidence map\n')
-    print(doc['purpose'] + '\n')
-    print('| status | claim | artifacts named | command |')
-    print('|' + '-' * 104 + '|')
-    for claim in claims:
-        arts = ', '.join(f'`{a}`' for a in claim['artifacts']) or '*(none)*'
-        cmd = claim.get('commands', [''])[0]
-        cmd = f'`{cmd}`' if cmd else ''
-        print(f"| {claim['status']} | {claim['claim']} | {arts} | {cmd} |")
-        if claim.get('notes'):
-            print(f"| | ↳ {claim['notes']} | | |")
-    print(f"\n{len(claims)} claims: "
-          f"{sum(1 for c in claims if c['status'] == 'in-clone')} in-clone, "
-          f"{sum(1 for c in claims if c['status'] == 'pre-2026-11-17-scoring-fix')} pre-fix, "
-          f"{sum(1 for c in claims if c['status'] == 'no-artifact-in-clone')} with no artifact.")
-    print(f"{len(tokens)} numbers in README section IV, {len(entries)} in the map, {checked} checked.")
+    print(rendered, end='')
 
     if args.check:
         if broken_status:
