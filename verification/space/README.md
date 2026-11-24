@@ -365,6 +365,10 @@ is each run's `jdewitt-live-run` record, verbatim):
   of work needs 3 blocks at 120 s.
 - Determinism holds in the container too: 2 shards and 3 shards both land the single
   call's sha256, 356 untouched tensors byte-identical, 0 s of GPU quota.
+- These calls run **inline** on the container CPU (a CPU edit inside `@spaces.GPU` was
+  measured to queue, above), so **0 s was actually billed**. The 295.8 s is the arithmetic
+  of what the same blocks would be charged if each ran inside `@spaces.GPU(duration=120)` —
+  the number the 300 s/day budget is about, and the shape `JDEWITT_SHARD_GPU=1` runs.
 - Wall clock: k=2 **1109.56 s**, k=3 **1065.63 s** against the single call's 964.95 s
   (+10.4 % at k=3). The extra pass is the price of a bounded, resumable call.
 

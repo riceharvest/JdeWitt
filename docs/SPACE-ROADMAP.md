@@ -137,8 +137,9 @@ cap); 3 shards are **97.942 + 96.817 + 101.029 s — every call under the 120 s 
 **295.788 s = 98.6 % of the 300 s/day quota** (4.2 s of headroom), 55.8 s over the 240 s budget.
 The container is ~2.5× faster per core than this host, and that difference is the whole verdict:
 the sharded 4B edit *does* fit one free day at k=3, at 0 s of GPU quota and +10.4 % wall clock
-(1065.63 s against 964.95 s). Under declared-duration accounting the 3-call plan is 360 s, so it
-holds only if measured use is billed.
+(1065.63 s against 964.95 s). The calls run inline today, so nothing was billed: 295.8 s is
+what the blocks would cost inside `@spaces.GPU` — the budget's arithmetic, not a charge. Under
+declared-duration accounting the 3-call plan is 360 s, so it holds only if measured use is billed.
 
 Memory: a 4B Q4_K_M is ≈ 2.5 GB on disk; dequantizing the 42 edited tensors in float32 is
 ≈ 743 M params (measured from the tensor table: 21 layers × (10,485,760 + 24,903,680)) × 4 B

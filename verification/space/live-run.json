@@ -221,7 +221,7 @@
       "tree_commit": "bd3868da20aa7396535f3ced3ce340dcfbbeea23",
       "tree_commit_note": "the sharded runs used the tree that carries jdewitt/shard.py",
       "driver": "verification/space/run_shard_live.py (public URL, the shards input)",
-      "call_shape": "each block is one call into one container whose offsets the first pass fixed; the calls run inline on the container CPU because a CPU edit inside @spaces.GPU was measured to queue (live run, defect 2), so the job still spends 0 s of GPU quota"
+      "call_shape": "each block is one call into one container whose offsets the first pass fixed. The calls run INLINE on the container CPU (call=None): a CPU edit inside @spaces.GPU was measured to queue for a card it cannot use (gpu.measured_dead_end), so nothing was billed and the job spent 0 s of GPU quota. The measured_total_seconds below is therefore the ARITHMETIC of what these blocks would be charged if each ran inside @spaces.GPU(duration=120) - the number the 300 s/day budget is about, and the shape JDEWITT_SHARD_GPU=1 runs."
     },
     "runs": {
       "2": {
