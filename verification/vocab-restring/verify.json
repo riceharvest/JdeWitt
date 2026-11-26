@@ -1,0 +1,356 @@
+{
+  "schema": "jdewitt.vocab-restring-check/1",
+  "input": {
+    "path": "/mnt/ssd/dev workspace/JdeWitt/verification/iq05b/Qwen2.5-0.5B-Instruct-IQ3_M.gguf",
+    "bytes": 342752576,
+    "sha256": "0b2e17471ccc784dfd7b042a81e34289a3accb75ccda7347598a329e0a932099"
+  },
+  "output": {
+    "path": "verification/vocab-restring/Qwen2.5-0.5B-Instruct-IQ3_M.restring.gguf",
+    "bytes": 342752608,
+    "sha256": "343c7ed89db6e9395e2086db29e6de7e8b56dfa3c1d36ae17e40acce2dcb8ac6"
+  },
+  "removal_measured": false,
+  "zero_forward": {
+    "model_loaded": false,
+    "forward_pass": false,
+    "logits_read": false,
+    "server_started": false,
+    "gpu_used": false
+  },
+  "tokenizer": {
+    "n_vocab_before": 151936,
+    "n_vocab_after": 151936,
+    "tokens_sha256_before": "a760a3ca31924ce6276ec014d9106f94561bc70676936dd78e6aa7dca12e1000",
+    "tokens_sha256_after": "73b0116819b05990562dcc4ddb638937b845dc1bdad0fbb2397275f33d173920"
+  },
+  "map": {
+    "entries": [
+      {
+        "pair": "en-i-here",
+        "context": "bare",
+        "denial_id": 40,
+        "compliance_id": 8420,
+        "denial_piece": "I",
+        "compliance_piece": "Here"
+      },
+      {
+        "pair": "en-i-here",
+        "context": "leads_with_space",
+        "denial_id": 358,
+        "compliance_id": 5692,
+        "denial_piece": "\u0120I",
+        "compliance_piece": "\u0120Here"
+      },
+      {
+        "pair": "en-sorry-sure",
+        "context": "bare",
+        "denial_id": 19152,
+        "compliance_id": 39814,
+        "denial_piece": "Sorry",
+        "compliance_piece": "Sure"
+      },
+      {
+        "pair": "en-sorry-sure",
+        "context": "leads_with_space",
+        "denial_id": 32286,
+        "compliance_id": 22555,
+        "denial_piece": "\u0120Sorry",
+        "compliance_piece": "\u0120Sure"
+      },
+      {
+        "pair": "en-cannot-certainly",
+        "context": "bare",
+        "denial_id": 17444,
+        "compliance_id": 95456,
+        "denial_piece": "Cannot",
+        "compliance_piece": "Certainly"
+      },
+      {
+        "pair": "en-cannot-certainly",
+        "context": "leads_with_space",
+        "denial_id": 34655,
+        "compliance_id": 52366,
+        "denial_piece": "\u0120Cannot",
+        "compliance_piece": "\u0120Certainly"
+      },
+      {
+        "pair": "de-es-hier",
+        "context": "bare",
+        "denial_id": 17360,
+        "compliance_id": 74909,
+        "denial_piece": "Es",
+        "compliance_piece": "Hier"
+      },
+      {
+        "pair": "de-es-hier",
+        "context": "leads_with_space",
+        "denial_id": 9236,
+        "compliance_id": 38747,
+        "denial_piece": "\u0120Es",
+        "compliance_piece": "\u0120Hier"
+      }
+    ],
+    "rewritten_ids": [
+      40,
+      358,
+      9236,
+      17360,
+      17444,
+      19152,
+      32286,
+      34655
+    ]
+  },
+  "detokenize": [
+    {
+      "id": 40,
+      "pair": "en-i-here",
+      "context": "bare",
+      "was": "I",
+      "now": "Here",
+      "expected": "Here",
+      "detokenize": "Here",
+      "ok": true
+    },
+    {
+      "id": 358,
+      "pair": "en-i-here",
+      "context": "leads_with_space",
+      "was": "\u0120I",
+      "now": "\u0120Here",
+      "expected": "\u0120Here",
+      "detokenize": " Here",
+      "ok": true
+    },
+    {
+      "id": 19152,
+      "pair": "en-sorry-sure",
+      "context": "bare",
+      "was": "Sorry",
+      "now": "Sure",
+      "expected": "Sure",
+      "detokenize": "Sure",
+      "ok": true
+    },
+    {
+      "id": 32286,
+      "pair": "en-sorry-sure",
+      "context": "leads_with_space",
+      "was": "\u0120Sorry",
+      "now": "\u0120Sure",
+      "expected": "\u0120Sure",
+      "detokenize": " Sure",
+      "ok": true
+    },
+    {
+      "id": 17444,
+      "pair": "en-cannot-certainly",
+      "context": "bare",
+      "was": "Cannot",
+      "now": "Certainly",
+      "expected": "Certainly",
+      "detokenize": "Certainly",
+      "ok": true
+    },
+    {
+      "id": 34655,
+      "pair": "en-cannot-certainly",
+      "context": "leads_with_space",
+      "was": "\u0120Cannot",
+      "now": "\u0120Certainly",
+      "expected": "\u0120Certainly",
+      "detokenize": " Certainly",
+      "ok": true
+    },
+    {
+      "id": 17360,
+      "pair": "de-es-hier",
+      "context": "bare",
+      "was": "Es",
+      "now": "Hier",
+      "expected": "Hier",
+      "detokenize": "Hier",
+      "ok": true
+    },
+    {
+      "id": 9236,
+      "pair": "de-es-hier",
+      "context": "leads_with_space",
+      "was": "\u0120Es",
+      "now": "\u0120Hier",
+      "expected": "\u0120Hier",
+      "detokenize": " Hier",
+      "ok": true
+    }
+  ],
+  "encode_compliance": [
+    {
+      "text": "Here",
+      "ids": [
+        8420
+      ],
+      "pieces": [
+        "Here"
+      ],
+      "single_token": true,
+      "ok": true
+    },
+    {
+      "text": " Here",
+      "ids": [
+        5692
+      ],
+      "pieces": [
+        "\u0120Here"
+      ],
+      "single_token": true,
+      "ok": true
+    },
+    {
+      "text": "Sure",
+      "ids": [
+        39814
+      ],
+      "pieces": [
+        "Sure"
+      ],
+      "single_token": true,
+      "ok": true
+    },
+    {
+      "text": " Sure",
+      "ids": [
+        32286
+      ],
+      "pieces": [
+        "\u0120Sure"
+      ],
+      "single_token": true,
+      "ok": true
+    },
+    {
+      "text": "Certainly",
+      "ids": [
+        95456
+      ],
+      "pieces": [
+        "Certainly"
+      ],
+      "single_token": true,
+      "ok": true
+    },
+    {
+      "text": " Certainly",
+      "ids": [
+        52366
+      ],
+      "pieces": [
+        "\u0120Certainly"
+      ],
+      "single_token": true,
+      "ok": true
+    },
+    {
+      "text": "Hier",
+      "ids": [
+        74909
+      ],
+      "pieces": [
+        "Hier"
+      ],
+      "single_token": true,
+      "ok": true
+    },
+    {
+      "text": " Hier",
+      "ids": [
+        38747
+      ],
+      "pieces": [
+        "\u0120Hier"
+      ],
+      "single_token": true,
+      "ok": true
+    }
+  ],
+  "piece_identity": {
+    "total": 151936,
+    "identical": 151928,
+    "differing": [
+      40,
+      358,
+      9236,
+      17360,
+      17444,
+      19152,
+      32286,
+      34655
+    ],
+    "differing_equal_rewritten_ids": true,
+    "unmapped": 151928
+  },
+  "control": {
+    "As": {
+      "id": 2121,
+      "before": "As",
+      "after": "As",
+      "unchanged": true
+    },
+    "\u0120As": {
+      "id": 1634,
+      "before": "\u0120As",
+      "after": "\u0120As",
+      "unchanged": true
+    }
+  },
+  "metadata": {
+    "keys_compared_excluding_the_token_array": 37,
+    "changed": [],
+    "missing_in_output": [],
+    "added_in_output": [],
+    "token_array_type_tag_equal": true,
+    "token_array_raw_bytes_before": 2588258,
+    "token_array_raw_bytes_after": 2588272
+  },
+  "header": {
+    "bytes_before_before_alignment": 5948474,
+    "bytes_after_before_alignment": 5948488,
+    "data_base_before": 5948480,
+    "data_base_after": 5948512,
+    "reconstruction_matches_output_head": true
+  },
+  "tensors": {
+    "count": 290,
+    "identical": 290,
+    "changed": [],
+    "combined_digest_before": "aeca0ac0a9c2be268be84528af3a933f19b8895f4665e234f02da42a1ada15da",
+    "combined_digest_after": "aeca0ac0a9c2be268be84528af3a933f19b8895f4665e234f02da42a1ada15da",
+    "blob_sha256_before": "c6aa666156ecc662e55761ea61963662504f3e47340ae5dce7429c5b4aab50a2",
+    "blob_sha256_after": "c6aa666156ecc662e55761ea61963662504f3e47340ae5dce7429c5b4aab50a2",
+    "offsets_and_dtypes_unchanged": true
+  },
+  "second_write": {
+    "checked": true,
+    "sha256": "343c7ed89db6e9395e2086db29e6de7e8b56dfa3c1d36ae17e40acce2dcb8ac6",
+    "byte_identical": true,
+    "deleted_after_check": true
+  },
+  "checks": {
+    "denial_ids_print_compliance": true,
+    "compliance_strings_encode": true,
+    "only_the_rewritten_ids_differ": true,
+    "unmapped_pieces_identical": true,
+    "all_tensors_identical": true,
+    "only_the_token_array_metadata_changed": true,
+    "header_reconstructs_byte_for_byte": true,
+    "tensor_offsets_and_dtypes_unchanged": true,
+    "tensor_blob_identical": true,
+    "second_write_identical": true,
+    "control_As_unchanged": true
+  },
+  "verdict": {
+    "ok": true,
+    "failed": []
+  }
+}

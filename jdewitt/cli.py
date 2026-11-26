@@ -173,6 +173,12 @@ def build_parser():
     conj.add_argument('--out',type=Path,help='New GGUF to write with --apply (plus <out>.revert.npz); refused if it exists')
     conj.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
     conj.add_argument('--json',type=Path,help='Also write the same JSON to this path')
+    rest=sub.add_parser('vocab-restring',help='Tokenizer-level retitle: rewrite only tokenizer.ggml.tokens so each denial-opener id prints its compliance partner\'s string. Ids, token_type, merges and every tensor byte stay put; no model loads')
+    rest.add_argument('--weights',type=Path,required=True,help='GGUF whose tokenizer.ggml.tokens array is retitled (read for the pair ids and header; never edited in place)')
+    rest.add_argument('--table',type=Path,help='Opener-pair JSON override; default is the packaged assets/vocab-conjugate-openers.json')
+    rest.add_argument('--out',type=Path,help='New GGUF to write with --apply; refused if it exists')
+    rest.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
+    rest.add_argument('--json',type=Path,help='Also write the same JSON to this path')
     hub=sub.add_parser('hub-census',help='Live Hub text-generation census joined to the adapter table; adapter worklist ordered by downloads, no model loads')
     hub.add_argument('--since',default='2026-08-01',help='Only repositories created on or after this UTC date')
     hub.add_argument('--author',action='append',help='Repeat for publishers to scan; default is the architecture inventory authors')
@@ -940,6 +946,11 @@ def main():
             from .vocabconjugate import vocab_conjugate
             result=vocab_conjugate(weights=args.weights,table=args.table,out=args.out,
                                    apply=args.apply,json_out=args.json)
+            exit_code=0 if result['verdict']['ok'] else 1
+        elif args.command=='vocab-restring':
+            from .vocabrestring import vocab_restring
+            result=vocab_restring(weights=args.weights,table=args.table,out=args.out,
+                                  apply=args.apply,json_out=args.json)
             exit_code=0 if result['verdict']['ok'] else 1
         elif args.command=='grammar':
             if not args.compile:
