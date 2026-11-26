@@ -500,7 +500,7 @@
       "tensors_identical": true,
       "other_metadata_identical": true,
       "second_write_identical": true,
-      "tensor_count_290": true
+      "tensor_count_matches_header": true
     }
   },
   "next": {
@@ -886,6 +886,6 @@
       "note": "same input and same edit written a second time; the writer carries no timestamps",
       "deleted_after_check": true
     },
-    "seconds": 28.3
+    "seconds": 27.8
   }
 }
