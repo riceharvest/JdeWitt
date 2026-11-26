@@ -208,7 +208,7 @@ def analyse(args):
         null_entry = {'layer': layer, 'draws': []}
         for null in nulls:
             null_neurons = kn.score_neurons(down, null['basis'])
-            null_heads = kn.score_heads(attn, geometry, null_neurons)
+            null_heads = kn.score_heads(attn, geometry, kn.score_neurons(attn, null['basis']))
             null_entry['draws'].append({
                 'subspace_cos': summarise(null_neurons['subspace_cos']),
                 'top32_mean': float(np.sort(null_neurons['subspace_cos'])[-32:].mean()),
@@ -218,7 +218,7 @@ def analyse(args):
                         kn.top_k(null_neurons['subspace_cos'], k)].sum() /
                         null_neurons['total_energy'].sum()),
                     'attn_output': float(sum(
-                        head['energy_removed'] for head in
+                        head['energy_total'] for head in
                         sorted(null_heads, key=lambda head: -head['block_cos'])[:k]) /
                         kn.project_energy(attn, null['basis'])[1].sum()),
                 } for k in args.ks},
@@ -320,7 +320,10 @@ def k_sensitivity(ks, meta, layers, energies, null_layers):
                 'attn_output_fraction': head_energy / energies[index]['attn_output_total'],
                 'ffn_down_fraction': neuron_energy / energies[index]['ffn_down_total'],
                 'head_block_cos_zeroed': [float(layer['heads'][h]['block_cos']) for h in head_order],
-                'neuron_cos_zeroed': [float(layer['neurons']['subspace_cos'][j]) for j in neuron_order],
+                # the stored cos list is ranked, so the ranks 0..k-1 carry the selected
+                # scores; indexing it by a neuron id would report another neuron's score
+                'neuron_cos_zeroed': [float(layer['neurons']['subspace_cos'][rank])
+                                      for rank in range(neuron_order.size)],
             })
         observed = {'attn_output': removed_heads / heads_denominator,
                     'ffn_down': removed_neurons / neurons_denominator}
@@ -654,6 +657,9 @@ def applied_summary(verification):
             'artifact_sha256': entry['artifact_sha256'],
             'untouched_tensors_byte_identical': entry['untouched_tensors_byte_identical'],
             'untouched_tensors': entry['untouched_tensors'],
+            'changed_blocks_total': entry['writer']['changed_blocks_total'],
+            'size_bytes': entry['size_bytes'],
+            'patched_sha256': entry['patched_work_sha256'],
             'max_zero_depth_relative_to_tensor_rms': max(
                 item['zero_depth_relative_to_rms'] for item in achieved),
             'max_zeroed_energy_remaining_fraction': max(
@@ -837,7 +843,6 @@ def interpretation(analysis):
     spreads = [max(head['block_cos'] for head in layer['heads']) -
                min(head['block_cos'] for head in layer['heads']) for layer in analysis['layers']]
     neuron_means = [float(np.mean(layer['neurons']['subspace_cos'])) for layer in analysis['layers']]
-    excess_top32 = [layer['cos_vs_null']['excess_top32'] for layer in analysis['layers']]
     above_null = [layer['cos_vs_null']['neurons_above_null_max'] for layer in analysis['layers']]
     percentiles = {str(row['k']): [layer['energy_rank_of_selected'][str(row['k'])]
                                    ['median_energy_percentile']

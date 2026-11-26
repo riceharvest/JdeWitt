@@ -33,7 +33,7 @@
   },
   "totals": {
     "parameters_zeroed_all_layers": 1397760,
-    "attn_output_fraction": 0.07526938592471819,
+    "attn_output_fraction": 0.07044830970186935,
     "ffn_down_fraction": 0.00018480860272024013
   },
   "rounding": {
@@ -50,20 +50,20 @@
           896
         ],
         "zeroed_heads": [
-          9
+          1
         ],
         "head_columns": [
           [
-            576,
-            640
+            64,
+            128
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.147201096806942,
+        "energy_removed": 16.339947411201592,
         "energy_total": 138.21346965282999,
-        "fraction": 0.13853353906027852,
+        "fraction": 0.11822253975856993,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -97,9 +97,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53570,
+          "support_elements": 53816,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3774,
+          "already_zero_weight_elements": 3528,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -136,20 +136,20 @@
           896
         ],
         "zeroed_heads": [
-          0
+          6
         ],
         "head_columns": [
           [
-            0,
-            64
+            384,
+            448
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 16.52364609264294,
+        "energy_removed": 13.029173121089798,
         "energy_total": 176.61691374181203,
-        "fraction": 0.0935564196122127,
+        "fraction": 0.07377081189481396,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -183,9 +183,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 54015,
+          "support_elements": 54006,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3329,
+          "already_zero_weight_elements": 3338,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -222,20 +222,20 @@
           896
         ],
         "zeroed_heads": [
-          3
+          9
         ],
         "head_columns": [
           [
-            192,
-            256
+            576,
+            640
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 17.255940773930377,
+        "energy_removed": 12.643592136960024,
         "energy_total": 183.3334570860402,
-        "fraction": 0.0941232497777642,
+        "fraction": 0.06896500146738771,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -269,9 +269,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53903,
+          "support_elements": 53975,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3441,
+          "already_zero_weight_elements": 3369,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -308,20 +308,20 @@
           896
         ],
         "zeroed_heads": [
-          8
+          7
         ],
         "head_columns": [
           [
-            512,
-            576
+            448,
+            512
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 18.960108137661507,
+        "energy_removed": 9.101886741600254,
         "energy_total": 210.30694902528484,
-        "fraction": 0.09015445388531582,
+        "fraction": 0.04327905846090682,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -355,9 +355,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53627,
+          "support_elements": 53692,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3717,
+          "already_zero_weight_elements": 3652,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -394,20 +394,20 @@
           896
         ],
         "zeroed_heads": [
-          4
+          6
         ],
         "head_columns": [
           [
-            256,
-            320
+            384,
+            448
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.184744257926752,
+        "energy_removed": 19.492356051563775,
         "energy_total": 252.79434516313103,
-        "fraction": 0.07589071759317488,
+        "fraction": 0.07710756361652449,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -441,9 +441,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53968,
+          "support_elements": 53894,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3376,
+          "already_zero_weight_elements": 3450,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -491,9 +491,9 @@
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 17.065366324699227,
+        "energy_removed": 16.641877297019164,
         "energy_total": 259.2227356034462,
-        "fraction": 0.06583283015269727,
+        "fraction": 0.06419914232553112,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -566,20 +566,20 @@
           896
         ],
         "zeroed_heads": [
-          12
+          10
         ],
         "head_columns": [
           [
-            768,
-            832
+            640,
+            704
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.82046395082719,
+        "energy_removed": 14.799119873303425,
         "energy_total": 244.88476214140536,
-        "fraction": 0.08093792270905828,
+        "fraction": 0.06043299609127119,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -613,9 +613,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53709,
+          "support_elements": 53795,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3635,
+          "already_zero_weight_elements": 3549,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -652,20 +652,20 @@
           896
         ],
         "zeroed_heads": [
-          6
+          3
         ],
         "head_columns": [
           [
-            384,
-            448
+            192,
+            256
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.684522065117847,
+        "energy_removed": 16.94888901437463,
         "energy_total": 255.75244166034008,
-        "fraction": 0.07696709340222246,
+        "fraction": 0.06627068310410941,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -699,9 +699,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53874,
+          "support_elements": 53961,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3470,
+          "already_zero_weight_elements": 3383,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -738,20 +738,20 @@
           896
         ],
         "zeroed_heads": [
-          7
+          11
         ],
         "head_columns": [
           [
-            448,
-            512
+            704,
+            768
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 20.26523047443746,
+        "energy_removed": 13.716082884519892,
         "energy_total": 237.4390561643266,
-        "fraction": 0.08534918728961051,
+        "fraction": 0.05776675120805433,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -785,9 +785,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53743,
+          "support_elements": 53923,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3601,
+          "already_zero_weight_elements": 3421,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -824,20 +824,20 @@
           896
         ],
         "zeroed_heads": [
-          5
+          1
         ],
         "head_columns": [
           [
-            320,
-            384
+            64,
+            128
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.616066236868505,
+        "energy_removed": 15.3585048527234,
         "energy_total": 226.25306822554688,
-        "fraction": 0.08669966949271894,
+        "fraction": 0.06788197381444053,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -871,9 +871,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53987,
+          "support_elements": 53810,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3357,
+          "already_zero_weight_elements": 3534,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -910,20 +910,20 @@
           896
         ],
         "zeroed_heads": [
-          2
+          11
         ],
         "head_columns": [
           [
-            128,
-            192
+            704,
+            768
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 18.19196702849517,
+        "energy_removed": 13.178177029391634,
         "energy_total": 265.2719558964415,
-        "fraction": 0.06857855353393279,
+        "fraction": 0.049677987953374955,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -957,9 +957,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53977,
+          "support_elements": 53869,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3367,
+          "already_zero_weight_elements": 3475,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -996,20 +996,20 @@
           896
         ],
         "zeroed_heads": [
-          12
+          10
         ],
         "head_columns": [
           [
-            768,
-            832
+            640,
+            704
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.757531793983276,
+        "energy_removed": 11.851163099703228,
         "energy_total": 243.50206663639102,
-        "fraction": 0.08113907231631907,
+        "fraction": 0.04866966126164323,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1043,9 +1043,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53850,
+          "support_elements": 53926,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3494,
+          "already_zero_weight_elements": 3418,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1082,20 +1082,20 @@
           896
         ],
         "zeroed_heads": [
-          2
+          8
         ],
         "head_columns": [
           [
-            128,
-            192
+            512,
+            576
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.63185771942659,
+        "energy_removed": 12.865087571130289,
         "energy_total": 256.30088773866544,
-        "fraction": 0.07659691658752275,
+        "fraction": 0.05019525170060294,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1129,9 +1129,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53924,
+          "support_elements": 53964,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3420,
+          "already_zero_weight_elements": 3380,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1168,20 +1168,20 @@
           896
         ],
         "zeroed_heads": [
-          6
+          3
         ],
         "head_columns": [
           [
-            384,
-            448
+            192,
+            256
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.239707605845553,
+        "energy_removed": 18.70775680273863,
         "energy_total": 243.05047223543755,
-        "fraction": 0.07915930970588067,
+        "fraction": 0.0769706663421614,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1215,9 +1215,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53742,
+          "support_elements": 53896,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3602,
+          "already_zero_weight_elements": 3448,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1254,20 +1254,20 @@
           896
         ],
         "zeroed_heads": [
-          0
+          6
         ],
         "head_columns": [
           [
-            0,
-            64
+            384,
+            448
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 20.16291164505091,
+        "energy_removed": 18.190417013890112,
         "energy_total": 269.5616708349231,
-        "fraction": 0.07479888213557809,
+        "fraction": 0.06748146707040462,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1301,9 +1301,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53889,
+          "support_elements": 53903,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3455,
+          "already_zero_weight_elements": 3441,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1340,20 +1340,20 @@
           896
         ],
         "zeroed_heads": [
-          1
+          2
         ],
         "head_columns": [
           [
-            64,
-            128
+            128,
+            192
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 20.34204672055941,
+        "energy_removed": 13.959152538614376,
         "energy_total": 260.8212887142606,
-        "fraction": 0.0779922790077342,
+        "fraction": 0.05351998913672704,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1387,9 +1387,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53931,
+          "support_elements": 53804,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3413,
+          "already_zero_weight_elements": 3540,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1426,20 +1426,20 @@
           896
         ],
         "zeroed_heads": [
-          7
+          1
         ],
         "head_columns": [
           [
-            448,
-            512
+            64,
+            128
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.896573871348323,
+        "energy_removed": 32.10100276217577,
         "energy_total": 302.49168959985167,
-        "fraction": 0.06577560493535647,
+        "fraction": 0.10612193281951078,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1473,9 +1473,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53950,
+          "support_elements": 53910,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3394,
+          "already_zero_weight_elements": 3434,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1512,20 +1512,20 @@
           896
         ],
         "zeroed_heads": [
-          10
+          7
         ],
         "head_columns": [
           [
-            640,
-            704
+            448,
+            512
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.89569209735356,
+        "energy_removed": 21.7213213149862,
         "energy_total": 288.6452923442066,
-        "fraction": 0.06892782465209288,
+        "fraction": 0.07525264361174386,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1559,9 +1559,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53841,
+          "support_elements": 53815,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3503,
+          "already_zero_weight_elements": 3529,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1598,20 +1598,20 @@
           896
         ],
         "zeroed_heads": [
-          4
+          7
         ],
         "head_columns": [
           [
-            256,
-            320
+            448,
+            512
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 21.367134454588637,
+        "energy_removed": 17.89489738141083,
         "energy_total": 306.134635828972,
-        "fraction": 0.06979652725909066,
+        "fraction": 0.05845433769019248,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1645,9 +1645,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53388,
+          "support_elements": 53910,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3956,
+          "already_zero_weight_elements": 3434,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1684,20 +1684,20 @@
           896
         ],
         "zeroed_heads": [
-          2
+          9
         ],
         "head_columns": [
           [
-            128,
-            192
+            576,
+            640
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 21.271552519703903,
+        "energy_removed": 21.31632264873906,
         "energy_total": 263.58656191949285,
-        "fraction": 0.08070044377376441,
+        "fraction": 0.08087029358973807,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1731,9 +1731,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53468,
+          "support_elements": 53715,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3876,
+          "already_zero_weight_elements": 3629,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1770,20 +1770,20 @@
           896
         ],
         "zeroed_heads": [
-          6
+          10
         ],
         "head_columns": [
           [
-            384,
-            448
+            640,
+            704
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 22.94325419427105,
+        "energy_removed": 27.650955608293543,
         "energy_total": 356.06361210927435,
-        "fraction": 0.06443582948102505,
+        "fraction": 0.07765734736131247,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1817,9 +1817,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 54071,
+          "support_elements": 53595,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3273,
+          "already_zero_weight_elements": 3749,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1856,20 +1856,20 @@
           896
         ],
         "zeroed_heads": [
-          0
+          9
         ],
         "head_columns": [
           [
-            0,
-            64
+            576,
+            640
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 23.260890744843238,
+        "energy_removed": 22.200687739174555,
         "energy_total": 384.7086343317044,
-        "fraction": 0.060463656567653686,
+        "fraction": 0.0577077969090567,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1903,9 +1903,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53702,
+          "support_elements": 54046,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3642,
+          "already_zero_weight_elements": 3298,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -1942,20 +1942,20 @@
           896
         ],
         "zeroed_heads": [
-          0
+          10
         ],
         "head_columns": [
           [
-            0,
-            64
+            640,
+            704
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 24.13139735212073,
+        "energy_removed": 33.60910628632428,
         "energy_total": 373.96835810736707,
-        "fraction": 0.06452791213205411,
+        "fraction": 0.08987152404128008,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -1989,9 +1989,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 54011,
+          "support_elements": 53908,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 3333,
+          "already_zero_weight_elements": 3436,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,
@@ -2028,20 +2028,20 @@
           896
         ],
         "zeroed_heads": [
-          3
+          1
         ],
         "head_columns": [
           [
-            192,
-            256
+            64,
+            128
           ]
         ],
         "column_stride": 1,
         "columns_zeroed": 64,
         "all_heads_zeroed": false,
-        "energy_removed": 19.039374995715292,
+        "energy_removed": 32.807484260724095,
         "energy_total": 333.7323894966012,
-        "fraction": 0.05704982673223329,
+        "fraction": 0.09830476541462038,
         "quant_blocks_per_row_covered": 2,
         "quant_terms": {
           "block_els": 32,
@@ -2075,9 +2075,9 @@
       },
       "delta_checks": {
         "attn_output": {
-          "support_elements": 53195,
+          "support_elements": 53487,
           "expected_elements": 57344,
-          "already_zero_weight_elements": 4149,
+          "already_zero_weight_elements": 3857,
           "support_pattern_matches": true,
           "support_inside_expected": true,
           "columns_touched": 64,

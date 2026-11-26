@@ -370,6 +370,9 @@ def test_k_sensitivity_zeroes_the_ranked_neuron_ids_not_their_rank_positions():
     assert first['ffn_down_fraction'] == pytest.approx(0.06 / 0.21)
     second = rows[1]['per_layer'][0]
     assert second['zeroed_neurons'] == [5, 2]
+    # the reported scores are the selected neurons' own scores, not the scores stored
+    # at those ids
+    assert second['neuron_cos_zeroed'] == [0.9, 0.8]
     assert second['ffn_down_fraction'] == pytest.approx((0.06 + 0.03) / 0.21)
     assert second['zeroed_heads'] == [3, 2]
     # the removed energy is the block's own squared norm (4+3), not its projected share
