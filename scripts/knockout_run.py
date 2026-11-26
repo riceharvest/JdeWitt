@@ -168,9 +168,13 @@ def analyse(args):
                                expect_shape=(meta['hidden'], meta['n_heads'] * meta['head_dim']))
         geometry = kn.head_geometry(attn.shape, meta['n_heads'], meta['head_dim'], meta['hidden'])
         neurons = kn.score_neurons(down, basis, rows=embeddings['rows'])
-        heads = kn.score_heads(attn, geometry, neurons)
+        # Each projection is scored against its OWN columns: o_proj blocks are
+        # attention-output coordinates, ffn_down columns are neurons, and the two
+        # widths differ, so the scores cannot be shared.
+        attn_neurons = kn.score_neurons(attn, basis, rows=embeddings['rows'])
+        heads = kn.score_heads(attn, geometry, attn_neurons)
         first_neurons = kn.score_neurons(down, first_basis)
-        first_heads = kn.score_heads(attn, geometry, first_neurons)
+        first_heads = kn.score_heads(attn, geometry, kn.score_neurons(attn, first_basis))
         attn_energy = kn.project_energy(attn, basis)[1].sum()
         order = kn.top_k(neurons['subspace_cos'], down.shape[1])
         layers.append({
@@ -194,7 +198,11 @@ def analyse(args):
                 'head_block_cos': [float(head['block_cos']) for head in first_heads],
             },
         })
-        energies[layer] = {'ffn_down_squared': neurons['squared_energy'],
+        # 'squared_energy' from score_neurons is the PROJECTED energy (||P_U w||^2),
+        # which says how aligned a column is, not how much energy zeroing it removes.
+        # What a knockout removes is the column's own squared norm, so that is what
+        # the k table and the mask documents divide by the tensor total.
+        energies[layer] = {'ffn_down_column_energy': neurons['total_energy'],
                            'ffn_down_total': float(neurons['total_energy'].sum()),
                            'attn_output_total': float(attn_energy)}
         null_entry = {'layer': layer, 'draws': []}
@@ -206,7 +214,7 @@ def analyse(args):
                 'top32_mean': float(np.sort(null_neurons['subspace_cos'])[-32:].mean()),
                 'head_block_cos': summarise([head['block_cos'] for head in null_heads]),
                 'removed': {str(k): {
-                    'ffn_down': float(null_neurons['squared_energy'][
+                    'ffn_down': float(null_neurons['total_energy'][
                         kn.top_k(null_neurons['subspace_cos'], k)].sum() /
                         null_neurons['total_energy'].sum()),
                     'attn_output': float(sum(
@@ -224,7 +232,7 @@ def analyse(args):
         null_top32 = np.array([draw['top32_mean'] for draw in null_entry['draws']])
         null_max = np.array([draw['subspace_cos']['max'] for draw in null_entry['draws']])
         null_mean = np.array([draw['subspace_cos']['mean'] for draw in null_entry['draws']])
-        squared = energies[layer]['ffn_down_squared']
+        squared = energies[layer]['ffn_down_column_energy']
         percentiles = np.empty(squared.size, dtype=np.float64)
         percentiles[np.argsort(squared, kind='stable')] = np.arange(squared.size) / max(
             1, squared.size - 1)
@@ -301,8 +309,8 @@ def k_sensitivity(ks, meta, layers, energies, null_layers):
                 raise RuntimeError(f'layer {index}: selected neurons are not the top-k by score')
             if len(set(neuron_order.tolist())) != neuron_order.size:
                 raise RuntimeError(f'layer {index}: duplicate neuron ids in the mask')
-            head_energy = sum(layer['heads'][h]['energy_removed'] for h in head_order)
-            neuron_energy = float(energies[index]['ffn_down_squared'][neuron_order].sum())
+            head_energy = sum(layer['heads'][h]['energy_total'] for h in head_order)
+            neuron_energy = float(energies[index]['ffn_down_column_energy'][neuron_order].sum())
             removed_heads += head_energy
             removed_neurons += neuron_energy
             per_layer.append({
@@ -722,7 +730,7 @@ def masks_document(analysis, k, entry):
                 'column_stride': 1,
                 'columns_zeroed': int(sum(stop - start for start, stop in head_columns)),
                 'all_heads_zeroed': bool(len(layer_row['zeroed_heads']) == meta['n_heads']),
-                'energy_removed': float(sum(layer['heads'][h]['energy_removed']
+                'energy_removed': float(sum(layer['heads'][h]['energy_total']
                                             for h in layer_row['zeroed_heads'])),
                 'energy_total': analysis['energies'][layer_row['layer']]['attn_output_total'],
                 'fraction': layer_row['attn_output_fraction'],
@@ -742,7 +750,7 @@ def masks_document(analysis, k, entry):
                 'neighbour_columns_inside_a_touched_block': int(
                     len(blocks_touched) * block_els - len(layer_row['zeroed_neurons'])),
                 'energy_removed': float(sum(analysis['energies'][layer_row['layer']]
-                                            ['ffn_down_squared'][j]
+                                            ['ffn_down_column_energy'][j]
                                             for j in layer_row['zeroed_neurons'])),
                 'energy_total': analysis['energies'][layer_row['layer']]['ffn_down_total'],
                 'fraction': layer_row['ffn_down_fraction'],

@@ -353,13 +353,13 @@ def test_k_sensitivity_zeroes_the_ranked_neuron_ids_not_their_rank_positions():
     driver = _driver()
     layers = [{
         'layer': 0,
-        'heads': [{'head': head, 'block_cos': 0.27 + 0.001 * head, 'energy_removed': 1.0 + head}
+        'heads': [{'head': head, 'block_cos': 0.27 + 0.001 * head, 'energy_total': 1.0 + head}
                   for head in range(4)],
         'neurons': {'ids': [5, 2, 3, 0, 1, 4],
                     'subspace_cos': [0.9, 0.8, 0.7, 0.6, 0.5, 0.4]},
     }]
     squared = np.array([0.01, 0.02, 0.03, 0.04, 0.05, 0.06])
-    energies = {0: {'ffn_down_squared': squared, 'ffn_down_total': float(squared.sum()),
+    energies = {0: {'ffn_down_column_energy': squared, 'ffn_down_total': float(squared.sum()),
                     'attn_output_total': 100.0}}
     null_layers = [{'layer': 0, 'draws': [
         {'removed': {'1': {'attn_output': 0.01, 'ffn_down': 0.2},
@@ -372,6 +372,19 @@ def test_k_sensitivity_zeroes_the_ranked_neuron_ids_not_their_rank_positions():
     assert second['zeroed_neurons'] == [5, 2]
     assert second['ffn_down_fraction'] == pytest.approx((0.06 + 0.03) / 0.21)
     assert second['zeroed_heads'] == [3, 2]
+    # the removed energy is the block's own squared norm (4+3), not its projected share
+    assert second['attn_output_fraction'] == pytest.approx((4.0 + 3.0) / 100.0)
     # observed 0.06/0.21 = 0.286 beats every 0.2 null draw, so p = 1/(1+3)
     assert rows[0]['ffn_down']['null_median'] == pytest.approx(0.2)
     assert rows[0]['ffn_down']['empirical_p'] == pytest.approx(0.25)
+
+
+def test_score_heads_refuses_scores_from_another_tensor():
+    rng = np.random.default_rng(11)
+    weight = rng.standard_normal((HIDDEN, N_HEADS * HEAD_DIM)).astype(np.float32)
+    geometry = kn.head_geometry(weight.shape, N_HEADS, HEAD_DIM, HIDDEN)
+    wider = rng.standard_normal((HIDDEN, FFN)).astype(np.float32)
+    basis, _spectrum, _rank = kn.orthonormal_basis(wider[:, :1].T)
+    scores = kn.score_neurons(wider, basis)
+    with pytest.raises(ValueError, match='columns'):
+        kn.score_heads(weight, geometry, scores)

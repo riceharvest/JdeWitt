@@ -326,9 +326,13 @@ def score_heads(weight, geometry, neurons):
     exactly that number; the per-column mean and max are reported so a reader can
     see whether a high block score is one hot column or a diffuse shift.
     """
-    energy = neurons['squared_energy']
-    total = neurons['total_energy']
-    cos = neurons['subspace_cos']
+    energy = np.asarray(neurons['squared_energy'], dtype=np.float64)
+    total = np.asarray(neurons['total_energy'], dtype=np.float64)
+    cos = np.asarray(neurons['subspace_cos'], dtype=np.float64)
+    if not (energy.size == total.size == cos.size == weight.shape[1]):
+        # A head block is a column slice of THIS weight; scores for another tensor's
+        # columns would index a different matrix and still look plausible.
+        raise ValueError(f'scores are {energy.size}-wide, weight has {weight.shape[1]} columns')
     axis = geometry['head_axis']
     if axis != 1:
         raise ValueError('score_heads expects the head axis to be the last (input) axis')
