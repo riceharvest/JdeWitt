@@ -92,3 +92,14 @@ def test_a_failing_author_is_an_error_row_not_a_lost_census(monkeypatch):
     payload = hub_census(authors=['ghost'], since='2026-08-01')
     assert payload['author_errors'] == [{'author': 'ghost', 'error': 'hub said no'}]
     assert payload['adapter_worklist'] == [] and payload['untyped_repositories'] == []
+    assert payload['next'] == []
+
+
+def test_next_is_a_capture_tune_worklist_for_the_unsupported_rows(hub):
+    payload = hub_census(authors=list(hub), since='2026-08-01', per_author=10)
+    assert len(payload['next']) == 2 * len(payload['adapter_worklist'])
+    assert payload['next'][0].startswith('uv run jdewitt capture --model LiquidAI/LFM3-1.7B')
+    assert 'records-lfm3.pt' in payload['next'][0]
+    assert payload['next'][1].startswith('uv run jdewitt tune')
+    # The untyped repository is not an architecture, so it earns no adapter work.
+    assert not any('no-model-type' in step for step in payload['next'])
