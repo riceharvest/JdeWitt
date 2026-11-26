@@ -1,4 +1,5 @@
 import hashlib
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -331,3 +332,46 @@ def test_a_fully_zeroed_block_ships_as_zeros_in_every_touched_type():
         assert raw.size == block_bytes * 2, name
         values = dequantize(raw, block_els * 2)
         assert np.all(np.asarray(values) == 0.0), name
+
+
+def _driver():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        'knockout_run', Path(__file__).resolve().parents[1] / 'scripts' / 'knockout_run.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_k_sensitivity_zeroes_the_ranked_neuron_ids_not_their_rank_positions():
+    """Regression: the scores are stored ranked, so a re-rank picks 0..k-1.
+
+    Selecting rank positions instead of ids zeroes the first k columns of every
+    layer, which is a mask that looks plausible in the JSON and is not the mask the
+    scores name.
+    """
+    driver = _driver()
+    layers = [{
+        'layer': 0,
+        'heads': [{'head': head, 'block_cos': 0.27 + 0.001 * head, 'energy_removed': 1.0 + head}
+                  for head in range(4)],
+        'neurons': {'ids': [5, 2, 3, 0, 1, 4],
+                    'subspace_cos': [0.9, 0.8, 0.7, 0.6, 0.5, 0.4]},
+    }]
+    squared = np.array([0.01, 0.02, 0.03, 0.04, 0.05, 0.06])
+    energies = {0: {'ffn_down_squared': squared, 'ffn_down_total': float(squared.sum()),
+                    'attn_output_total': 100.0}}
+    null_layers = [{'layer': 0, 'draws': [
+        {'removed': {'1': {'attn_output': 0.01, 'ffn_down': 0.2},
+                     '2': {'attn_output': 0.02, 'ffn_down': 0.3}}} for _ in range(3)]}]
+    rows = driver.k_sensitivity([1, 2], {'n_heads': 4, 'ffn': 6}, layers, energies, null_layers)
+    first = rows[0]['per_layer'][0]
+    assert first['zeroed_neurons'] == [5]
+    assert first['ffn_down_fraction'] == pytest.approx(0.06 / 0.21)
+    second = rows[1]['per_layer'][0]
+    assert second['zeroed_neurons'] == [5, 2]
+    assert second['ffn_down_fraction'] == pytest.approx((0.06 + 0.03) / 0.21)
+    assert second['zeroed_heads'] == [3, 2]
+    # observed 0.06/0.21 = 0.286 beats every 0.2 null draw, so p = 1/(1+3)
+    assert rows[0]['ffn_down']['null_median'] == pytest.approx(0.2)
+    assert rows[0]['ffn_down']['empirical_p'] == pytest.approx(0.25)

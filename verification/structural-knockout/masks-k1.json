@@ -34,7 +34,7 @@
   "totals": {
     "parameters_zeroed_all_layers": 1397760,
     "attn_output_fraction": 0.00587102042269413,
-    "ffn_down_fraction": 1.4722325208349959e-05
+    "ffn_down_fraction": 5.818001026692902e-05
   },
   "rounding": {
     "note": "zeroing is exact in float space (delta = -W on the support); each touched quant block is requantized to its own type, so a zeroed element lands within one quantization step of 0 and untouched elements inside a touched block move by requantization rounding. The applied-artifact report measures both."
@@ -79,16 +79,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          2922
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.022173666123081776,
+        "energy_removed": 0.08493432557673039,
         "energy_total": 1432.9266422542569,
-        "fraction": 1.5474390292721842e-05,
+        "fraction": 5.927332430857248e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -165,16 +165,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          1579
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.018843742117872014,
+        "energy_removed": 0.027854333143624007,
         "energy_total": 1256.7454430965327,
-        "fraction": 1.4994080321821064e-05,
+        "fraction": 2.216386245649945e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -251,16 +251,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          238
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.017949796113364037,
+        "energy_removed": 0.05566516770250267,
         "energy_total": 1326.8875609260654,
-        "fraction": 1.352774465745723e-05,
+        "fraction": 4.195168403240789e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -337,16 +337,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          4568
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.015465136938072332,
+        "energy_removed": 0.0490117337485777,
         "energy_total": 1382.7596516360625,
-        "fraction": 1.1184255282379835e-05,
+        "fraction": 3.544486830418264e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -423,16 +423,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          4515
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.02009280759365301,
+        "energy_removed": 0.05422102569358075,
         "energy_total": 1433.1778730907358,
-        "fraction": 1.4019758447931966e-05,
+        "fraction": 3.7832725938372037e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -509,16 +509,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          2706
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.019101122629054203,
+        "energy_removed": 0.04138147623434963,
         "energy_total": 1281.4365873237675,
-        "fraction": 1.4906022520354428e-05,
+        "fraction": 3.229303474218205e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -595,16 +595,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          1393
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.02593265234731385,
+        "energy_removed": 0.048082589096509185,
         "energy_total": 1487.5540221383408,
-        "fraction": 1.743308273943287e-05,
+        "fraction": 3.2323255747976835e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -681,16 +681,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          3198
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.02507693432575946,
+        "energy_removed": 0.035310115920199434,
         "energy_total": 1525.908502030421,
-        "fraction": 1.6434100925705123e-05,
+        "fraction": 2.3140388741012127e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -767,16 +767,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          781
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.037324426049005495,
+        "energy_removed": 0.03095061500428375,
         "energy_total": 1512.746714942612,
-        "fraction": 2.467328183913554e-05,
+        "fraction": 2.0459879171152524e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -853,16 +853,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          1399
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.023152346097251163,
+        "energy_removed": 0.05302759789659006,
         "energy_total": 1495.2812707956937,
-        "fraction": 1.5483606027467298e-05,
+        "fraction": 3.546329304878683e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -939,16 +939,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          2246
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.01932328366468928,
+        "energy_removed": 0.02869321963515063,
         "energy_total": 1343.9853365759807,
-        "fraction": 1.4377600066618629e-05,
+        "fraction": 2.1349354679903897e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1025,16 +1025,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          4217
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.02742597194317088,
+        "energy_removed": 0.03892210573092368,
         "energy_total": 1480.931171904675,
-        "fraction": 1.8519410262596756e-05,
+        "fraction": 2.6282184121267878e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1111,16 +1111,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          1157
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.02134149174694092,
+        "energy_removed": 0.05775972036295279,
         "energy_total": 1533.1323509907302,
-        "fraction": 1.3920188777668e-05,
+        "fraction": 3.767432102364007e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1197,16 +1197,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          2063
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.020695594808369997,
+        "energy_removed": 0.08208446139763913,
         "energy_total": 1587.9440459159591,
-        "fraction": 1.3032949656883123e-05,
+        "fraction": 5.1692288282293415e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1283,16 +1283,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          42
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.0264511977966916,
+        "energy_removed": 0.09385910400004119,
         "energy_total": 1565.7867673804003,
-        "fraction": 1.6893231152377857e-05,
+        "fraction": 5.994373305189555e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1369,16 +1369,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          3391
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.02355118594503266,
+        "energy_removed": 0.07420595221226788,
         "energy_total": 1656.5998899213164,
-        "fraction": 1.4216580653129991e-05,
+        "fraction": 4.4794130836138376e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1455,16 +1455,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          1364
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.019950921857814517,
+        "energy_removed": 0.08947758175098726,
         "energy_total": 1524.8287006673768,
-        "fraction": 1.3084041406803618e-05,
+        "fraction": 5.868041551934674e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1541,16 +1541,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          3502
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.036277450276527554,
+        "energy_removed": 0.13481755784255348,
         "energy_total": 1475.8023230548974,
-        "fraction": 2.4581510484028483e-05,
+        "fraction": 9.135204338442993e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1627,16 +1627,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          3377
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.02252709851494505,
+        "energy_removed": 0.0920744947920767,
         "energy_total": 1604.9675050064661,
-        "fraction": 1.4035859570162632e-05,
+        "fraction": 5.736844796225688e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1713,16 +1713,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          4219
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.020026849350165233,
+        "energy_removed": 0.1238531420429296,
         "energy_total": 1686.5967978696228,
-        "fraction": 1.1874117972630793e-05,
+        "fraction": 7.343375856006083e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1799,16 +1799,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          3988
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.0023679757026488432,
+        "energy_removed": 0.30231981839962546,
         "energy_total": 1745.9980832743754,
-        "fraction": 1.356230413614221e-06,
+        "fraction": 0.00017315014334532767,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1885,16 +1885,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          4145
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.015635565745795707,
+        "energy_removed": 0.217762434741839,
         "energy_total": 1790.4009962498312,
-        "fraction": 8.732996562527567e-06,
+        "fraction": 0.00012162774439802233,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -1971,16 +1971,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          3164
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.0337311632298697,
+        "energy_removed": 0.1873362498597806,
         "energy_total": 1837.554646696982,
-        "fraction": 1.8356549717039282e-05,
+        "fraction": 0.00010194866868123834,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,
@@ -2057,16 +2057,16 @@
           4864
         ],
         "zeroed_neurons": [
-          0
+          448
         ],
         "column_stride": 1,
         "quant_block_els": 256,
         "quant_blocks_touched_per_row": 1,
         "quant_blocks_touched_total": 896,
         "neighbour_columns_inside_a_touched_block": 255,
-        "energy_removed": 0.021669842787148334,
+        "energy_removed": 0.11492047248508153,
         "energy_total": 1443.3321182882532,
-        "fraction": 1.5013760528552563e-05,
+        "fraction": 7.962164149812838e-05,
         "quant_terms": {
           "block_els": 256,
           "quant_blocks_touched": 1,

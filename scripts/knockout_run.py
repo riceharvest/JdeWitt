@@ -292,7 +292,15 @@ def k_sensitivity(ks, meta, layers, energies, null_layers):
         for layer in layers:
             index = layer['layer']
             head_order = kn.top_k([head['block_cos'] for head in layer['heads']], k)
-            neuron_order = kn.top_k(layer['neurons']['subspace_cos'], k)
+            # neurons are stored already ranked (ids and scores in descending order),
+            # so the top-k ids are the first k entries — re-ranking the scores would
+            # return rank positions 0..k-1 and zero the wrong columns.
+            neuron_order = np.asarray(layer['neurons']['ids'][:k], dtype=np.int64)
+            chosen = np.asarray(layer['neurons']['subspace_cos'][:k], dtype=np.float64)
+            if chosen.size and not np.all(np.diff(chosen) <= 1e-12):
+                raise RuntimeError(f'layer {index}: selected neurons are not the top-k by score')
+            if len(set(neuron_order.tolist())) != neuron_order.size:
+                raise RuntimeError(f'layer {index}: duplicate neuron ids in the mask')
             head_energy = sum(layer['heads'][h]['energy_removed'] for h in head_order)
             neuron_energy = float(energies[index]['ffn_down_squared'][neuron_order].sum())
             removed_heads += head_energy
@@ -415,6 +423,7 @@ def verify_applied(pristine, applied, shapes, edited_names, supports, writer,
         after = kn.fast_dequant(applied, name, reader=reader)
         support = supports[name]
         zeroed = after[support].astype(np.float64)
+        original = before[support].astype(np.float64)
         kept = ~support
         drift = np.abs(after[kept].astype(np.float64) - before[kept].astype(np.float64)) \
             if kept.any() else np.zeros(1)
@@ -423,10 +432,13 @@ def verify_applied(pristine, applied, shapes, edited_names, supports, writer,
             'tensor': name,
             'dtype': shapes[name]['dtype'],
             'zeroed_elements': int(support.sum()),
+            'zeroed_max_abs_before': float(np.abs(original).max()),
             'zeroed_max_abs_after_requant': float(np.abs(zeroed).max()),
             'zeroed_mean_abs_after_requant': float(np.abs(zeroed).mean()),
             'tensor_value_rms': float(np.sqrt(before_norm / before.size)),
             'zero_depth_relative_to_rms': float(np.abs(zeroed).max() / np.sqrt(before_norm / before.size)),
+            'zero_residual_fraction_of_original_max': float(
+                np.abs(zeroed).max() / max(np.abs(original).max(), 1e-30)),
             'untouched_element_max_drift': float(drift.max()),
             'zeroed_energy_remaining_fraction': float(
                 (zeroed ** 2).sum() / max((before.astype(np.float64)[support] ** 2).sum(), 1e-30)),
@@ -638,6 +650,8 @@ def applied_summary(verification):
                 item['zero_depth_relative_to_rms'] for item in achieved),
             'max_zeroed_energy_remaining_fraction': max(
                 item['zeroed_energy_remaining_fraction'] for item in achieved),
+            'max_zero_residual_fraction_of_original_max': max(
+                item['zero_residual_fraction_of_original_max'] for item in achieved),
             'max_untouched_element_drift': max(
                 item['untouched_element_max_drift'] for item in achieved),
             'revert_byte_exact': reverts.get(str(entry['k'])),
@@ -670,6 +684,8 @@ def zero_delivery_by_dtype(achieved):
                 value['zeroed_energy_remaining_fraction'] for value in items),
             'median_zeroed_energy_remaining_fraction': float(np.median(
                 [value['zeroed_energy_remaining_fraction'] for value in items])),
+            'median_zero_residual_fraction_of_original_max': float(np.median(
+                [value['zero_residual_fraction_of_original_max'] for value in items])),
         }
     return out
 
