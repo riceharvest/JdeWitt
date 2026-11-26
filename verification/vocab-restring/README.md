@@ -77,6 +77,7 @@ Commands (`$M` = the artifact, `$O` = the new one):
     jdewitt vocab-restring --weights "$M" --out "$O" --apply --json verification/vocab-restring/apply.json
     jdewitt gguf-inspect "$O"            > verification/vocab-restring/inspect-out.json
     jdewitt gguf-inspect "$M" "$O"       > verification/vocab-restring/inspect-diff.json
+    gguf-dump "$O"                       > verification/vocab-restring/gguf-dump.txt
     python scripts/vocab_restring_check.py "$M" "$O" --json verification/vocab-restring/verify.json
 
 `apply.json` (the command's own read-back) and `verify.json` (an independent script
@@ -91,6 +92,7 @@ that re-reads both files and never calls the writer) agree on every check:
 | tensor digests identical | **290/290**, combined sha256 `aeca0ac0…a15da` on both files; whole tensor blobs `c6aa6661…50a2` on both |
 | tensor offsets, dtypes, shapes | unchanged |
 | `gguf-inspect` reads the output | 290 tensors, 336,804,096 data bytes, same per-tensor digests; diff names exactly one changed metadata key (`tokenizer.ggml.tokens`) and zero changed tensors |
+| gguf-py's own `gguf-dump` reads the output | 38 KV pairs, 290 tensors, tokens 151,936, token_type 151,936, merges 151,387 (`gguf-dump.txt`) |
 | header reconstructs byte-for-byte from the input with only the token array replaced | true |
 | a second write of the same edit | byte-identical, sha256 `343c7ed8…b8ac6` |
 
@@ -122,6 +124,7 @@ Artifact digests: input `0b2e1747…32099` (342,752,576 B), output `343c7ed8…b
 | `apply.json` | write + read-back + tensor digests + second write |
 | `verify.json` | independent re-read of both files: per-id strings, encodes, 151,928 identical pieces, 37 identical metadata keys, header reconstruction, 290 tensor digests, blob hash |
 | `inspect-out.json`, `inspect-diff.json` | `gguf-inspect` on the output, and input-vs-output |
+| `gguf-dump.txt` | third-party gguf-py `gguf-dump` reading the written file (38 KV, 290 tensors) |
 
 The written artifact is `Qwen2.5-0.5B-Instruct-IQ3_M.restring.gguf` (git-ignored,
 `*.gguf`; rebuild it with the commands above). `removal_measured: false`; no
