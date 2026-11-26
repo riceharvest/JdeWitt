@@ -9,10 +9,10 @@
 What runs: the artifact's own tokenizer resolves the denial/compliance surfaces
 to ids (string + BPE merges, no torch), the tied head is dequantized once, and
 one float64 writeback read per tensor produces every energy number. Then, unless
-``--skip-apply``, a copy of the artifact is patched in place with the rank-k
-projector (same block count, same offsets), the untouched tensors are compared
-byte for byte against the pristine file, the delivered edit is scored, and the
-copy is reverted byte-exactly and deleted.
+``--skip-apply``, a copy is written with the 48 writebacks re-encoded at Q8_0
+carrying the rank-k projection, every untouched tensor is compared byte for byte
+against the pristine file, the delivered edit is scored, and the copy is reverted
+byte-exactly and deleted.
 
 No model object, no forward pass, no logits, no capture, no benchmark, no GPU,
 and no donor checkpoint: the head, the tokenizer, the writebacks and the
@@ -25,7 +25,6 @@ import argparse
 import hashlib
 import json
 import os
-import shutil
 import sys
 import time
 from collections import Counter
@@ -43,7 +42,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from jdewitt.ggufgeom import discover_writeback_targets, gguf_weight_shapes, inferred_hidden_width  # noqa: E402
-from jdewitt.ggufio import compare_edit, dequantize_tensor, project_tensors_inplace, revert_inplace  # noqa: E402
+from jdewitt.ggufio import compare_edit, dequantize_tensor, revert_inplace  # noqa: E402
 from jdewitt.ggufwrite import parse_container  # noqa: E402
 from jdewitt.per_token_pullback import (cosine_matrix, cosine_summary, project_span, projector,  # noqa: E402
                                         projector_checks, random_subspace_scale, span_basis,
@@ -396,60 +395,69 @@ def analyse(args, resolver, inventory, head, targets, shapes):
 
 
 def apply_to_artifact(args, Q, targets):
-    """Patch a copy in place, prove the untouched bytes, revert byte-exactly."""
+    """Ship the span into a copy at Q8_0, prove the untouched bytes, revert exactly.
+
+    The edited tensors are re-encoded at Q8_0 because that is the cheapest type
+    that can STORE the projection: keeping IQ3_S would requantize a 15-19% edit
+    into three bits and the delivered cosine would describe the codec, not the
+    method. Every other tensor is copied verbatim, so the untouched-byte check is
+    still a byte-for-byte claim; the re-encode grows the file, so the revert
+    sidecar is the whole pristine file (``save_whole_file_revert``) and the
+    restored digest is compared against the artifact's own sha256.
+    """
     from gguf import GGUFReader
+    from jdewitt.ggufio import save_whole_file_revert
+    from jdewitt.rewrite import rewrite_with_edits
     Q = np.asarray(Q, dtype=np.float32)
     names = [name for names_ in targets.values() for name in names_]
     edits = {name: (Q, 'output') for name in names}
 
     args.work.mkdir(parents=True, exist_ok=True)
-    copy = args.work / 'edited.gguf'
-    sidecar = args.work / 'edited.gguf.revert.npz'
-    for stale in (copy, sidecar):
+    edited = args.work / 'edited.gguf'
+    sidecar = args.work / 'pristine.revert.npz'
+    for stale in (edited, sidecar):
         if stale.exists():
             stale.unlink()
     pristine_sha = sha256_file(args.artifact)
-    shutil.copyfile(args.artifact, copy)
-    if sha256_file(copy) != pristine_sha:
-        raise SystemExit(f'the working copy {copy} is not the artifact (sha256 mismatch)')
-
     before_header = parse_container(args.artifact)
     before_size = args.artifact.stat().st_size
 
     started = time.perf_counter()
-    patched = project_tensors_inplace(copy, edits, scale=1.0, revert_path=sidecar)
-    patch_seconds = time.perf_counter() - started
+    written = rewrite_with_edits(args.artifact, edited, edits, edit_type='q8_0')
+    write_seconds = time.perf_counter() - started
 
-    after_header = parse_container(copy)
-    after_size = copy.stat().st_size
+    after_header = parse_container(edited)
     pristine_reader = GGUFReader(str(args.artifact))
-    edited_reader = GGUFReader(str(copy))
-    if len(edited_reader.tensors) != len(pristine_reader.tensors):
-        raise SystemExit('the edited copy does not parse to the same tensor count')
+    edited_reader = GGUFReader(str(edited))
     edited_names = set(names)
+    by_name = {tensor.name: tensor for tensor in edited_reader.tensors}
     untouched_checked = 0
     mismatched, missing = [], []
     edited_seen = []
-    with open(args.artifact, 'rb') as pristine_file, open(copy, 'rb') as edited_file:
+    with open(args.artifact, 'rb') as pristine_file, open(edited, 'rb') as edited_file:
         for tensor in pristine_reader.tensors:
-            offset, nbytes = int(tensor.data_offset), int(tensor.n_bytes)
-            pristine_file.seek(offset)
+            nbytes = int(tensor.n_bytes)
+            pristine_file.seek(int(tensor.data_offset))
             pristine_bytes = pristine_file.read(nbytes)
-            edited_file.seek(offset)
-            edited_bytes = edited_file.read(nbytes)
+            other = by_name.get(tensor.name)
+            if other is None:
+                missing.append({'tensor': tensor.name, 'why': 'absent from the edited file'})
+                continue
+            edited_file.seek(int(other.data_offset))
+            edited_bytes = edited_file.read(int(other.n_bytes))
             if tensor.name in edited_names:
-                edited_seen.append({'tensor': tensor.name, 'dtype': tensor.tensor_type.name,
-                                    'n_bytes': nbytes,
+                edited_seen.append({'tensor': tensor.name,
+                                    'from_dtype': tensor.tensor_type.name,
+                                    'to_dtype': other.tensor_type.name,
+                                    'bytes_before': nbytes, 'bytes_after': int(other.n_bytes),
                                     'changed': pristine_bytes != edited_bytes})
                 continue
-            if len(pristine_bytes) != nbytes:
-                missing.append({'tensor': tensor.name, 'why': 'short read on the pristine side'})
-                continue
             untouched_checked += 1
-            if pristine_bytes != edited_bytes:
+            if (pristine_bytes != edited_bytes or other.tensor_type.name != tensor.tensor_type.name
+                    or int(other.n_bytes) != nbytes):
                 mismatched.append({'tensor': tensor.name, 'n_bytes': nbytes})
 
-    delivered = compare_edit(args.artifact, copy, edits, names=names)
+    delivered = compare_edit(args.artifact, edited, edits, names=names)
     delivered_rows = [{k: row[k] for k in ('name', 'cos', 'source_type', 'edited_type',
                                            'norm_ratio', 'snr') if k in row}
                       for row in delivered['tensors']]
@@ -459,30 +467,42 @@ def apply_to_artifact(args, Q, targets):
         kind = 'attn' if '.attn_output.' in row['name'] else 'ffn'
         by_kind.setdefault(kind, []).append(row['cos'])
 
-    edited_sha = sha256_file(copy)
-    revert = revert_inplace(copy, sidecar)
+    edited_sha = sha256_file(edited)
+    save_whole_file_revert(args.artifact, edited, sidecar)
+    sidecar_bytes = int(sidecar.stat().st_size)
+    revert = revert_inplace(edited, sidecar)
     restored_sha = revert['restored_sha256']
-    restore_bytes = copy.stat().st_size
+    restore_bytes = edited.stat().st_size
     byte_exact = bool(restored_sha == pristine_sha and restore_bytes == before_size)
-    copy.unlink()
+    edited.unlink()
 
     return {
         'artifact': str(args.artifact), 'artifact_bytes': int(before_size),
         'artifact_sha256': pristine_sha,
-        'application': 'project_tensors_inplace on a byte-identical copy; the writer dequantizes each named tensor, removes the span, and requantizes to the SAME block count, so no offset moves',
-        'edited_bytes': int(after_size), 'size_unchanged': bool(after_size == before_size),
+        'application': 'rewrite_with_edits: decode each named tensor, W\' = W(I - P), re-encode that '
+                       'tensor at Q8_0; all other tensors copied byte for byte',
+        'edited_bytes': int(written['bytes_out']),
+        'size_unchanged': False,
+        'bytes_added': int(written['bytes_out']) - int(before_size),
         'edited_sha256': edited_sha,
-        'metadata_kv_bytes_identical': bool(before_header['kv_bytes'] == after_header['kv_bytes']),
+        'metadata_preserved': bool(after_header['kv_bytes'].startswith(before_header['kv_bytes'])
+                                   and after_header['kv_count'] == before_header['kv_count'] + 1),
+        'metadata_note': 'the writer appends one string key (jdewitt.fingerprint); every pre-existing KV byte is copied verbatim',
+        'metadata_kv_prefix_identical': bool(after_header['kv_bytes'].startswith(before_header['kv_bytes'])),
         'tensor_count_before_after': [int(before_header['tensor_count']), int(after_header['tensor_count'])],
-        'edited_tensors': len(edited_seen),
+        'tensors_edited': len(edited_seen),
         'edited_tensors_all_changed': all(row['changed'] for row in edited_seen),
-        'edited_tensor_types': {row['dtype']: sum(1 for other in edited_seen if other['dtype'] == row['dtype'])
-                                for row in edited_seen},
+        'edited_types': {f"{row['from_dtype']}->{row['to_dtype']}": sum(
+            1 for other in edited_seen
+            if other['from_dtype'] == row['from_dtype'] and other['to_dtype'] == row['to_dtype'])
+            for row in edited_seen},
+        'edited_bytes_before': int(sum(row['bytes_before'] for row in edited_seen)),
+        'edited_bytes_after': int(sum(row['bytes_after'] for row in edited_seen)),
         'untouched_tensors_checked': int(untouched_checked),
         'untouched_tensors_byte_identical': bool(not mismatched and not missing),
         'untouched_mismatched': mismatched, 'untouched_missing': missing,
-        'changed_blocks_total': int(patched.get('changed_blocks_total', 0)),
-        'patch_seconds': r(patch_seconds, 5),
+        'writer_own_untouched_check': written.get('untouched'),
+        'write_seconds': r(write_seconds, 5),
         'delivered': {
             'min_cos': r(min(cosines), 5), 'mean_cos': r(float(np.mean(cosines)), 5),
             'max_cos': r(max(cosines), 5),
@@ -493,7 +513,7 @@ def apply_to_artifact(args, Q, targets):
         'revert': {
             'restored_sha256': restored_sha, 'restored_bytes': int(restore_bytes),
             'byte_exact': byte_exact, 'sidecar_removed': bool(not sidecar.exists()),
-            'tiles_restored': int(revert.get('tiles_restored', 0)),
+            'sidecar_bytes': sidecar_bytes,
         },
     }
 
@@ -623,10 +643,12 @@ def main(argv=None):
         report['checks'].update({
             'untouched_tensors_byte_identical': apply_block['untouched_tensors_byte_identical'],
             'untouched_tensors_checked': apply_block['untouched_tensors_checked'],
-            'metadata_kv_bytes_identical': apply_block['metadata_kv_bytes_identical'],
-            'size_unchanged': apply_block['size_unchanged'],
+            'metadata_preserved': apply_block['metadata_preserved'],
+            'metadata_kv_prefix_identical': apply_block['metadata_kv_prefix_identical'],
             'revert_byte_exact': apply_block['revert']['byte_exact'],
             'edited_tensors_all_changed': apply_block['edited_tensors_all_changed'],
+            'edited_tensors': apply_block['tensors_edited'],
+            'bytes_added_by_the_reencode': apply_block['bytes_added'],
         })
     report['wall_seconds']['total'] = r(time.perf_counter() - started, 5)
 
