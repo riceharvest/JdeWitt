@@ -1,7 +1,7 @@
 {
   "schema": "jdewitt-head-projection/1",
   "phase": "axis",
-  "generated_at": "2026-11-26T18:59:37+00:00",
+  "generated_at": "2026-11-26T19:12:34+00:00",
   "axis": {
     "name": "twin-diff shared left singular vector (x-1)",
     "file": "axis.npy",
@@ -29,6 +29,9 @@
     "tie_word_embeddings": true,
     "embed_vs_base_embed_cos": 0.9994519638972879,
     "embed_vs_base_embed_bitwise": false,
+    "embed_vs_base_embed_relative_rms": 0.033102445165291164,
+    "embed_rows_changed": 151833,
+    "embed_rows": 151936,
     "lm_head_vs_base_embed_cos": 0.9999999999999999,
     "lm_head_vs_base_embed_bitwise": true,
     "lm_head_vs_twin_embed_cos": 0.9994519638972879
@@ -50,6 +53,11 @@
       "mean": 0.9999903577842651,
       "max": 0.9999942210055082
     },
+    "implied_strength": {
+      "min": 1.0015633694550576,
+      "mean": 1.0018101692475538,
+      "max": 1.0021141721142381
+    },
     "stacked_top_singular_share": 0.9999975660884193,
     "stacked_singular_values_5": [
       6.928194797062113,
@@ -67,7 +75,8 @@
         "sigma0": 0.4237839877605438,
         "delta_fro": 0.4241824848021668,
         "right_cos": 0.9999920387450388,
-        "cos_left_to_shared": 0.9999958356864589
+        "cos_left_to_shared": 0.9999958356864589,
+        "implied_strength": 1.001843406256872
       },
       {
         "layer": 0,
@@ -77,7 +86,8 @@
         "sigma0": 1.2954634428024292,
         "delta_fro": 1.2968641150982276,
         "right_cos": 0.9999898262750644,
-        "cos_left_to_shared": 0.99999894235197
+        "cos_left_to_shared": 0.99999894235197,
+        "implied_strength": 1.0017883705724875
       },
       {
         "layer": 1,
@@ -87,7 +97,8 @@
         "sigma0": 0.47950315475463867,
         "delta_fro": 0.47998014709538234,
         "right_cos": 0.9999897970888997,
-        "cos_left_to_shared": 0.9999986459776449
+        "cos_left_to_shared": 0.9999986459776449,
+        "implied_strength": 1.0020184126057499
       },
       {
         "layer": 1,
@@ -97,7 +108,8 @@
         "sigma0": 1.2760452032089233,
         "delta_fro": 1.2773122215293495,
         "right_cos": 0.9999903777566834,
-        "cos_left_to_shared": 0.9999996683699421
+        "cos_left_to_shared": 0.9999996683699421,
+        "implied_strength": 1.0017097965851718
       },
       {
         "layer": 2,
@@ -107,7 +119,8 @@
         "sigma0": 0.5631499886512756,
         "delta_fro": 0.5635624647444776,
         "right_cos": 0.9999923487133066,
-        "cos_left_to_shared": 0.9999984828598378
+        "cos_left_to_shared": 0.9999984828598378,
+        "implied_strength": 1.0018669063593884
       },
       {
         "layer": 2,
@@ -117,7 +130,8 @@
         "sigma0": 1.1976699829101562,
         "delta_fro": 1.1990161557917767,
         "right_cos": 0.999989284437422,
-        "cos_left_to_shared": 0.9999996076818767
+        "cos_left_to_shared": 0.9999996076818767,
+        "implied_strength": 1.0018464636524533
       },
       {
         "layer": 3,
@@ -127,7 +141,8 @@
         "sigma0": 0.5907996892929077,
         "delta_fro": 0.59126244380751,
         "right_cos": 0.9999919618172292,
-        "cos_left_to_shared": 0.999998545973296
+        "cos_left_to_shared": 0.999998545973296,
+        "implied_strength": 1.0018898016049542
       },
       {
         "layer": 3,
@@ -137,7 +152,8 @@
         "sigma0": 1.2856934070587158,
         "delta_fro": 1.2870117173164857,
         "right_cos": 0.9999902139110819,
-        "cos_left_to_shared": 0.9999996969200668
+        "cos_left_to_shared": 0.9999996969200668,
+        "implied_strength": 1.0019462866705298
       },
       {
         "layer": 4,
@@ -147,7 +163,8 @@
         "sigma0": 0.6027584075927734,
         "delta_fro": 0.6032934705537404,
         "right_cos": 0.9999914188227547,
-        "cos_left_to_shared": 0.9999983621469899
+        "cos_left_to_shared": 0.9999983621469899,
+        "implied_strength": 1.0016752609284523
       },
       {
         "layer": 4,
@@ -157,7 +174,8 @@
         "sigma0": 1.3014085292816162,
         "delta_fro": 1.3027475337110894,
         "right_cos": 0.9999904061515256,
-        "cos_left_to_shared": 0.999999728085519
+        "cos_left_to_shared": 0.999999728085519,
+        "implied_strength": 1.0017687020742163
       },
       {
         "layer": 5,
@@ -167,7 +185,8 @@
         "sigma0": 0.5880078077316284,
         "delta_fro": 0.5885750513694682,
         "right_cos": 0.9999912700220067,
-        "cos_left_to_shared": 0.9999986179265605
+        "cos_left_to_shared": 0.9999986179265605,
+        "implied_strength": 1.0020818253012111
       },
       {
         "layer": 5,
@@ -177,7 +196,8 @@
         "sigma0": 1.2343214750289917,
         "delta_fro": 1.235595062873982,
         "right_cos": 0.9999901913208458,
-        "cos_left_to_shared": 0.9999996895138179
+        "cos_left_to_shared": 0.9999996895138179,
+        "implied_strength": 1.0018867935485503
       },
       {
         "layer": 6,
@@ -187,7 +207,8 @@
         "sigma0": 0.6282625198364258,
         "delta_fro": 0.6287734985813072,
         "right_cos": 0.9999922413348056,
-        "cos_left_to_shared": 0.9999984965384281
+        "cos_left_to_shared": 0.9999984965384281,
+        "implied_strength": 1.002060802814988
       },
       {
         "layer": 6,
@@ -197,7 +218,8 @@
         "sigma0": 1.275551676750183,
         "delta_fro": 1.2769656981200495,
         "right_cos": 0.9999892301823581,
-        "cos_left_to_shared": 0.9999996380279556
+        "cos_left_to_shared": 0.9999996380279556,
+        "implied_strength": 1.0018051946646762
       },
       {
         "layer": 7,
@@ -207,7 +229,8 @@
         "sigma0": 0.5723437666893005,
         "delta_fro": 0.5729250201545619,
         "right_cos": 0.9999915572281199,
-        "cos_left_to_shared": 0.9999984622047604
+        "cos_left_to_shared": 0.9999984622047604,
+        "implied_strength": 1.0019279326370554
       },
       {
         "layer": 7,
@@ -217,7 +240,8 @@
         "sigma0": 1.3254115581512451,
         "delta_fro": 1.3268074116948494,
         "right_cos": 0.9999903548436215,
-        "cos_left_to_shared": 0.9999996717549635
+        "cos_left_to_shared": 0.9999996717549635,
+        "implied_strength": 1.0018208605650158
       },
       {
         "layer": 8,
@@ -227,7 +251,8 @@
         "sigma0": 0.5410563349723816,
         "delta_fro": 0.5416111028847299,
         "right_cos": 0.9999904286636577,
-        "cos_left_to_shared": 0.9999983403596563
+        "cos_left_to_shared": 0.9999983403596563,
+        "implied_strength": 1.00165105944388
       },
       {
         "layer": 8,
@@ -237,7 +262,8 @@
         "sigma0": 1.3187531232833862,
         "delta_fro": 1.3201456260790068,
         "right_cos": 0.9999899653689889,
-        "cos_left_to_shared": 0.9999995452336936
+        "cos_left_to_shared": 0.9999995452336936,
+        "implied_strength": 1.001907031249241
       },
       {
         "layer": 9,
@@ -247,7 +273,8 @@
         "sigma0": 0.5335131883621216,
         "delta_fro": 0.5340571084286697,
         "right_cos": 0.9999897467452398,
-        "cos_left_to_shared": 0.9999981821275036
+        "cos_left_to_shared": 0.9999981821275036,
+        "implied_strength": 1.0015633694550576
       },
       {
         "layer": 9,
@@ -257,7 +284,8 @@
         "sigma0": 1.3857020139694214,
         "delta_fro": 1.3870171602433403,
         "right_cos": 0.9999911926614825,
-        "cos_left_to_shared": 0.9999996468319572
+        "cos_left_to_shared": 0.9999996468319572,
+        "implied_strength": 1.001786916235265
       },
       {
         "layer": 10,
@@ -267,7 +295,8 @@
         "sigma0": 0.6597098708152771,
         "delta_fro": 0.6602371274397096,
         "right_cos": 0.9999927826913204,
-        "cos_left_to_shared": 0.9999985568645087
+        "cos_left_to_shared": 0.9999985568645087,
+        "implied_strength": 1.0016933142129656
       },
       {
         "layer": 10,
@@ -277,7 +306,8 @@
         "sigma0": 1.3976081609725952,
         "delta_fro": 1.3988528522488881,
         "right_cos": 0.9999916206176772,
-        "cos_left_to_shared": 0.9999995388979923
+        "cos_left_to_shared": 0.9999995388979923,
+        "implied_strength": 1.0019323047457576
       },
       {
         "layer": 11,
@@ -287,7 +317,8 @@
         "sigma0": 0.5201966166496277,
         "delta_fro": 0.5207848610720671,
         "right_cos": 0.9999895355625448,
-        "cos_left_to_shared": 0.9999977707556483
+        "cos_left_to_shared": 0.9999977707556483,
+        "implied_strength": 1.0021141721142381
       },
       {
         "layer": 11,
@@ -297,7 +328,8 @@
         "sigma0": 1.4124656915664673,
         "delta_fro": 1.4137487894283263,
         "right_cos": 0.9999917601494028,
-        "cos_left_to_shared": 0.9999996871880124
+        "cos_left_to_shared": 0.9999996871880124,
+        "implied_strength": 1.001792650978317
       },
       {
         "layer": 12,
@@ -307,7 +339,8 @@
         "sigma0": 0.6113895773887634,
         "delta_fro": 0.6119229929510847,
         "right_cos": 0.999991636448185,
-        "cos_left_to_shared": 0.9999984964234174
+        "cos_left_to_shared": 0.9999984964234174,
+        "implied_strength": 1.0017781665397705
       },
       {
         "layer": 12,
@@ -317,7 +350,8 @@
         "sigma0": 1.4357179403305054,
         "delta_fro": 1.4370222987685444,
         "right_cos": 0.9999911392045343,
-        "cos_left_to_shared": 0.9999996558225178
+        "cos_left_to_shared": 0.9999996558225178,
+        "implied_strength": 1.0018937701979422
       },
       {
         "layer": 13,
@@ -327,7 +361,8 @@
         "sigma0": 0.585171103477478,
         "delta_fro": 0.5857068218572717,
         "right_cos": 0.9999915725980048,
-        "cos_left_to_shared": 0.9999984809879905
+        "cos_left_to_shared": 0.9999984809879905,
+        "implied_strength": 1.0018120712735143
       },
       {
         "layer": 13,
@@ -337,7 +372,8 @@
         "sigma0": 1.5146445035934448,
         "delta_fro": 1.5159223405799775,
         "right_cos": 0.9999916563136856,
-        "cos_left_to_shared": 0.9999996354529156
+        "cos_left_to_shared": 0.9999996354529156,
+        "implied_strength": 1.0017511411210436
       },
       {
         "layer": 14,
@@ -347,7 +383,8 @@
         "sigma0": 0.6648345589637756,
         "delta_fro": 0.6653609978915072,
         "right_cos": 0.9999924262241665,
-        "cos_left_to_shared": 0.9999986122649414
+        "cos_left_to_shared": 0.9999986122649414,
+        "implied_strength": 1.0018297933037363
       },
       {
         "layer": 14,
@@ -357,7 +394,8 @@
         "sigma0": 1.4776095151901245,
         "delta_fro": 1.4788962889933774,
         "right_cos": 0.9999916756592635,
-        "cos_left_to_shared": 0.9999995641625703
+        "cos_left_to_shared": 0.9999995641625703,
+        "implied_strength": 1.0017266734477255
       },
       {
         "layer": 15,
@@ -367,7 +405,8 @@
         "sigma0": 0.7086230516433716,
         "delta_fro": 0.7090901706144637,
         "right_cos": 0.9999932344282603,
-        "cos_left_to_shared": 0.9999980270965754
+        "cos_left_to_shared": 0.9999980270965754,
+        "implied_strength": 1.0019533304088128
       },
       {
         "layer": 15,
@@ -377,7 +416,8 @@
         "sigma0": 1.5100202560424805,
         "delta_fro": 1.5113548294436772,
         "right_cos": 0.9999913591936779,
-        "cos_left_to_shared": 0.9999993900275141
+        "cos_left_to_shared": 0.9999993900275141,
+        "implied_strength": 1.0017302769844978
       },
       {
         "layer": 16,
@@ -387,7 +427,8 @@
         "sigma0": 0.5006766319274902,
         "delta_fro": 0.5014227981053402,
         "right_cos": 0.9999846572082599,
-        "cos_left_to_shared": 0.999995592396896
+        "cos_left_to_shared": 0.999995592396896,
+        "implied_strength": 1.0016367724129476
       },
       {
         "layer": 16,
@@ -397,7 +438,8 @@
         "sigma0": 1.3021987676620483,
         "delta_fro": 1.3035998409741767,
         "right_cos": 0.9999902441130647,
-        "cos_left_to_shared": 0.9999996572011928
+        "cos_left_to_shared": 0.9999996572011928,
+        "implied_strength": 1.0016980379859866
       },
       {
         "layer": 17,
@@ -407,7 +449,8 @@
         "sigma0": 0.5646913051605225,
         "delta_fro": 0.5653487710334751,
         "right_cos": 0.9999888446267248,
-        "cos_left_to_shared": 0.9999982570004908
+        "cos_left_to_shared": 0.9999982570004908,
+        "implied_strength": 1.002073813994762
       },
       {
         "layer": 17,
@@ -417,7 +460,8 @@
         "sigma0": 1.176596999168396,
         "delta_fro": 1.178112410094055,
         "right_cos": 0.9999877955773049,
-        "cos_left_to_shared": 0.9999992150417869
+        "cos_left_to_shared": 0.9999992150417869,
+        "implied_strength": 1.0019043489595114
       },
       {
         "layer": 18,
@@ -427,7 +471,8 @@
         "sigma0": 0.5866576433181763,
         "delta_fro": 0.5873323184443046,
         "right_cos": 0.999989369662819,
-        "cos_left_to_shared": 0.9999982006535016
+        "cos_left_to_shared": 0.9999982006535016,
+        "implied_strength": 1.001665380576998
       },
       {
         "layer": 18,
@@ -437,7 +482,8 @@
         "sigma0": 1.2586086988449097,
         "delta_fro": 1.2601443525061067,
         "right_cos": 0.9999880145635887,
-        "cos_left_to_shared": 0.99999941306678
+        "cos_left_to_shared": 0.99999941306678,
+        "implied_strength": 1.0015734871238176
       },
       {
         "layer": 19,
@@ -447,7 +493,8 @@
         "sigma0": 0.7121509909629822,
         "delta_fro": 0.7126316347624243,
         "right_cos": 0.9999935693565064,
-        "cos_left_to_shared": 0.9999984187492186
+        "cos_left_to_shared": 0.9999984187492186,
+        "implied_strength": 1.0016061191670433
       },
       {
         "layer": 19,
@@ -457,7 +504,8 @@
         "sigma0": 1.2752766609191895,
         "delta_fro": 1.2768650508747907,
         "right_cos": 0.9999877188211244,
-        "cos_left_to_shared": 0.9999994032988391
+        "cos_left_to_shared": 0.9999994032988391,
+        "implied_strength": 1.0016953794393173
       },
       {
         "layer": 20,
@@ -467,7 +515,8 @@
         "sigma0": 0.5858004093170166,
         "delta_fro": 0.586571215586078,
         "right_cos": 0.9999870875935104,
-        "cos_left_to_shared": 0.9999979039902972
+        "cos_left_to_shared": 0.9999979039902972,
+        "implied_strength": 1.0015819295115893
       },
       {
         "layer": 20,
@@ -477,7 +526,8 @@
         "sigma0": 1.2996459007263184,
         "delta_fro": 1.3012668658757012,
         "right_cos": 0.9999875870775428,
-        "cos_left_to_shared": 0.9999992674327401
+        "cos_left_to_shared": 0.9999992674327401,
+        "implied_strength": 1.00178548708603
       },
       {
         "layer": 21,
@@ -487,7 +537,8 @@
         "sigma0": 0.6813686490058899,
         "delta_fro": 0.6820979399993379,
         "right_cos": 0.9999894606040121,
-        "cos_left_to_shared": 0.9999984491671778
+        "cos_left_to_shared": 0.9999984491671778,
+        "implied_strength": 1.00160888232865
       },
       {
         "layer": 21,
@@ -497,7 +548,8 @@
         "sigma0": 1.2922000885009766,
         "delta_fro": 1.2938819471925158,
         "right_cos": 0.999987833638705,
-        "cos_left_to_shared": 0.9999989381526183
+        "cos_left_to_shared": 0.9999989381526183,
+        "implied_strength": 1.0018061932775968
       },
       {
         "layer": 22,
@@ -507,7 +559,8 @@
         "sigma0": 0.6160293221473694,
         "delta_fro": 0.6168027839300145,
         "right_cos": 0.9999878861023367,
-        "cos_left_to_shared": 0.999997924846687
+        "cos_left_to_shared": 0.999997924846687,
+        "implied_strength": 1.0019616682872725
       },
       {
         "layer": 22,
@@ -517,7 +570,8 @@
         "sigma0": 1.3156405687332153,
         "delta_fro": 1.3173287381681165,
         "right_cos": 0.9999883562134586,
-        "cos_left_to_shared": 0.9999989373683223
+        "cos_left_to_shared": 0.9999989373683223,
+        "implied_strength": 1.0016443758977813
       },
       {
         "layer": 23,
@@ -527,7 +581,8 @@
         "sigma0": 0.8280007839202881,
         "delta_fro": 0.8285025487202425,
         "right_cos": 0.9999942210055082,
-        "cos_left_to_shared": 0.9999976892436397
+        "cos_left_to_shared": 0.9999976892436397,
+        "implied_strength": 1.0019926351072959
       },
       {
         "layer": 23,
@@ -537,7 +592,8 @@
         "sigma0": 1.2988228797912598,
         "delta_fro": 1.300196247976814,
         "right_cos": 0.9999902762993993,
-        "cos_left_to_shared": 0.9999990828369176
+        "cos_left_to_shared": 0.9999990828369176,
+        "implied_strength": 1.0018007541724532
       }
     ]
   },

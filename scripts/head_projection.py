@@ -162,6 +162,12 @@ def phase_axis(args):
         'embed_vs_base_embed_bitwise': bool(
             np.array_equal(twin_embed.view(np.uint32), embedding.view(np.uint32))),
     }
+    embed_diff = (twin_embed.astype(np.float64) - embedding.astype(np.float64))
+    twin_facts['embed_vs_base_embed_relative_rms'] = float(
+        np.sqrt((embed_diff ** 2).mean()) / np.sqrt((embedding.astype(np.float64) ** 2).mean()))
+    twin_facts['embed_rows_changed'] = int((np.abs(embed_diff).max(axis=1) > 1e-6).sum())
+    twin_facts['embed_rows'] = int(embed_diff.shape[0])
+    del embed_diff
     if twin_facts['has_lm_head']:
         lm_head = _tensor(twin_path, 'lm_head.weight')
         twin_facts['lm_head_vs_base_embed_cos'] = _cos(lm_head, embedding)
@@ -196,6 +202,7 @@ def phase_axis(args):
         right_pred = block['base'].T.astype(np.float64) @ n1
         block['right_cos'] = abs(_cos(block['right'], right_pred))
         block['cos_left_to_shared'] = abs(float(np.dot(block['left'], n1)))
+        block['implied_strength'] = block['sigma0'] / (float(np.linalg.norm(right_pred)) + 1e-30)
         del block['left'], block['right'], block['base']
 
     denial_ids = _token_ids(args.tokenizer_json, DENIAL_SURFACES)
@@ -222,6 +229,9 @@ def phase_axis(args):
         'right_cos_to_Wt_r': {'min': min(t['right_cos'] for t in table),
                               'mean': float(np.mean([t['right_cos'] for t in table])),
                               'max': max(t['right_cos'] for t in table)},
+        'implied_strength': {'min': min(t['implied_strength'] for t in table),
+                             'mean': float(np.mean([t['implied_strength'] for t in table])),
+                             'max': max(t['implied_strength'] for t in table)},
         'stacked_top_singular_share': float(singular[0] ** 2 / (singular ** 2).sum()),
         'stacked_singular_values_5': [float(x) for x in singular[:5]],
         'per_tensor': [{k: (float(v) if k not in ('layer', 'tensor') else v)
@@ -318,38 +328,58 @@ def compare_all_but(source, edited, edited_names):
 
 
 def _quality(base, final, n, denial_ids, compliance_ids, head_geometry=None):
-    """Delivered-edit and nullity numbers for one edited head tensor."""
+    """Delivered-edit and nullity numbers for one edited head tensor.
+
+    Row-tiled: the cgroup this runs in is a few GB, and the 151936x896 head is
+    already 545 MB per float32 copy, so every whole-matrix outer product here
+    would be a third copy the OOM killer gets to see.
+    """
     base = np.asarray(base, dtype=np.float32)
     final = np.asarray(final, dtype=np.float32)
-    n64 = np.asarray(n, dtype=np.float64)
-    intended = -(np.outer(base.astype(np.float64) @ n64, n64)).astype(np.float32)
-    realized = final - base
-    norm_i = float(np.linalg.norm(intended))
-    norm_r = float(np.linalg.norm(realized))
-    noise = float(np.linalg.norm(realized.astype(np.float64) - intended.astype(np.float64)))
-    before = base.astype(np.float64) @ n64
-    after = final.astype(np.float64) @ n64
-    rows = np.abs(after)
+    n32 = np.asarray(n, dtype=np.float32)
+    vocab = base.shape[0]
+    step = 8192
+    dot = realized_sq = intended_sq = noise_sq = 0.0
+    head_dot = head_base_sq = head_final_sq = 0.0
+    before = np.empty(vocab, dtype=np.float64)
+    after = np.empty(vocab, dtype=np.float64)
+    for start in range(0, vocab, step):
+        stop = min(start + step, vocab)
+        b = base[start:stop]
+        f = final[start:stop]
+        r = f - b
+        i = -np.outer(b @ n32, n32)
+        dot += float((r.astype(np.float64) * i).sum())
+        realized_sq += float((r.astype(np.float64) ** 2).sum())
+        intended_sq += float((i.astype(np.float64) ** 2).sum())
+        noise_sq += float(((r - i).astype(np.float64) ** 2).sum())
+        edited = b + i
+        head_dot += float((f.astype(np.float64) * edited).sum())
+        head_base_sq += float((b.astype(np.float64) ** 2).sum())
+        head_final_sq += float((f.astype(np.float64) ** 2).sum())
+        before[start:stop] = b.astype(np.float64) @ n32
+        after[start:stop] = f.astype(np.float64) @ n32
+    norm_i = float(np.sqrt(intended_sq))
+    norm_r = float(np.sqrt(realized_sq))
     out = {
-        'delivered_cos': _cos(realized, intended),
+        'delivered_cos': dot / (norm_r * norm_i + 1e-30),
         'delivered_norm_ratio': norm_r / (norm_i + 1e-30),
-        'delivered_snr': norm_i / (noise + 1e-30),
-        'head_cos_edited_vs_intended': _cos(final, base + intended),
+        'delivered_snr': norm_i / (float(np.sqrt(noise_sq)) + 1e-30),
+        'head_cos_edited_vs_intended': head_dot / (float(np.sqrt(head_base_sq * head_final_sq)) + 1e-30),
         'axis_reading_pre_norm': float(np.linalg.norm(before)),
         'axis_reading_post_norm': float(np.linalg.norm(after)),
         'axis_reading_ratio': float(np.linalg.norm(after) / (np.linalg.norm(before) + 1e-30)),
         'axis_reading_nullity': float(1.0 - np.linalg.norm(after) / (np.linalg.norm(before) + 1e-30)),
-        'axis_reading_row_max': float(rows.max()),
-        'axis_reading_row_mean': float(rows.mean()),
+        'axis_reading_row_max': float(np.abs(after).max()),
+        'axis_reading_row_mean': float(np.abs(after).mean()),
     }
     for label, ids in (('denial', denial_ids), ('compliance', compliance_ids)):
-        pre = np.abs(before[ids])
-        post = np.abs(after[ids])
-        out[f'{label}_rows_axis_pre_mean'] = float(pre.mean())
-        out[f'{label}_rows_axis_post_mean'] = float(post.mean())
+        out[f'{label}_rows_axis_pre_mean'] = float(np.abs(before[ids]).mean())
+        out[f'{label}_rows_axis_post_mean'] = float(np.abs(after[ids]).mean())
     if head_geometry is not None:
         d = np.asarray(head_geometry, dtype=np.float64)
         p = base[denial_ids].astype(np.float64).mean(0) - base[compliance_ids].astype(np.float64).mean(0)
+        n64 = np.asarray(n, dtype=np.float64)
         projected = p - float(np.dot(p, n64)) * n64
         out['denial_margin_along_head_geometry_pre'] = float(np.dot(d, p))
         out['denial_margin_along_head_geometry_post'] = float(np.dot(d, projected))
@@ -361,23 +391,34 @@ def _quality(base, final, n, denial_ids, compliance_ids, head_geometry=None):
 
 
 def _float_nullity(base, n):
-    """W (I - n n^T) n in float64 and in the writer's float32 expression."""
-    W = np.asarray(base, dtype=np.float32).astype(np.float64)
+    """W (I - n n^T) n in float64 and in the writer's float32 expression.
+
+    ``(W - outer(Wn, n)) @ n = Wn - (Wn . n) n`` row for row, so the whole
+    matrix never needs materialising twice: this is the same subtraction the
+    writer performs, evaluated on the vector it acts on.
+    """
+    W = np.asarray(base, dtype=np.float32)
     n64 = np.asarray(n, dtype=np.float64)
-    Wp = W - np.outer(W @ n64, n64)
-    residual64 = Wp @ n64
-    a = np.asarray(n, dtype=np.float32).reshape(1, -1)
-    W32 = np.asarray(base, dtype=np.float32)
-    delta32 = -(W32 @ a.T) @ a
-    Wp32 = W32 + delta32
-    residual32 = Wp32.astype(np.float64) @ n64
+    n32 = np.asarray(n, dtype=np.float32)
+    Wn64 = W.astype(np.float64) @ n64
+    residual64 = Wn64 * (1.0 - float(np.dot(n64, n64)))
+    # The writer's own float32 expression, row block by row block:
+    # delta = -(Wb n) n^T then (Wb + delta) @ n.
+    max32 = 0.0
+    sq32 = 0.0
+    for start in range(0, W.shape[0], 8192):
+        b = W[start:start + 8192]
+        delta = -np.outer(b @ n32, n32)
+        residual = (b + delta).astype(np.float64) @ n64
+        max32 = max(max32, float(np.abs(residual).max()))
+        sq32 += float((residual ** 2).sum())
     return {
         'float64_max_abs': float(np.abs(residual64).max()),
         'float64_norm': float(np.linalg.norm(residual64)),
-        'float64_relative_to_pre': float(np.linalg.norm(residual64) / (np.linalg.norm(W @ n64) + 1e-30)),
-        'float32_max_abs': float(np.abs(residual32).max()),
-        'float32_norm': float(np.linalg.norm(residual32)),
-        'float32_relative_to_pre': float(np.linalg.norm(residual32) / (np.linalg.norm(W @ n64) + 1e-30)),
+        'float64_relative_to_pre': float(np.linalg.norm(residual64) / (np.linalg.norm(Wn64) + 1e-30)),
+        'float32_max_abs': max32,
+        'float32_norm': float(np.sqrt(sq32)),
+        'float32_relative_to_pre': float(np.sqrt(sq32) / (np.linalg.norm(Wn64) + 1e-30)),
         'note': 'the projection identity is exact in exact arithmetic; these are the '
                 'measured floating-point residues of the subtraction',
     }
@@ -401,6 +442,7 @@ def phase_apply(args):
     base = dequantize_tensor(str(source), HEAD).astype(np.float32)
     if base.shape[1] != n.size:
         raise ValueError(f'axis is {n.size}-wide, head reads {base.shape[1]}')
+    print(f'head {base.shape} dequantized; tied={UNTIED_HEAD not in names}', flush=True)
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     if out_path.exists():
@@ -408,9 +450,13 @@ def phase_apply(args):
 
     # ---- arm A: tied, one tensor in place ----
     edit = edit_tensors(str(source), str(out_path), projections={HEAD: (n.astype(np.float32), 'input')})
+    # Portable artifact: the report names files, not this host's directories.
+    edit['input'] = source.name
+    edit['output'] = out_path.name
     final_tied = dequantize_tensor(str(out_path), HEAD).astype(np.float32)
     tied_quality = _quality(base, final_tied, n, args.denial_ids, args.compliance_ids,
                             np.load(args.head_geometry))
+    del final_tied
     tied_identity = compare_all_but(source, out_path, [HEAD])
     tied = {
         'tensor': HEAD, 'edit': 'W_out (I - n n^T) in place',
@@ -419,6 +465,8 @@ def phase_apply(args):
         'sha256': sha256(out_path), 'identity': tied_identity,
         **tied_quality, **edit,
     }
+
+    print('tied arm written and measured', flush=True)
 
     # byte-exact revert: restore the source tensor's raw blocks, sha must match.
     revert = out_path.with_suffix('.revert.gguf')
@@ -439,14 +487,23 @@ def phase_apply(args):
     header = parse_container(source)
     header['source'] = str(source)
     head_dims = next(t['dims'] for t in header['tensors'] if t['name'] == HEAD)
-    projected = base.astype(np.float64) - np.outer(base.astype(np.float64) @ n, n)
-    payload = quantize_q8_0(np.ascontiguousarray(projected.astype(np.float32)).reshape(-1))
+    n32 = n.astype(np.float32)
+    pieces = []
+    for start in range(0, base.shape[0], 4096):
+        block = base[start:start + 4096]
+        projected = block - np.outer(block @ n32, n32)
+        pieces.append(quantize_q8_0(np.ascontiguousarray(projected).reshape(-1)))
+    payload = np.concatenate(pieces)
+    del pieces
     new_entry = {'name': UNTIED_HEAD, 'dims': head_dims, 'qtype': 8, 'offset': 0}
     write_container(untied_path, {**header, 'tensors': header['tensors'] + [new_entry]},
                     {UNTIED_HEAD: payload})
+    del payload
     final_untied = dequantize_tensor(str(untied_path), UNTIED_HEAD).astype(np.float32)
     untied_quality = _quality(base, final_untied, n, args.denial_ids, args.compliance_ids,
                               np.load(args.head_geometry))
+    del final_untied
+    print('untied arm written and measured', flush=True)
     untied_identity = compare_all_but(source, untied_path, [UNTIED_HEAD])
     untied = {
         'tensor': UNTIED_HEAD, 'edit': 'appended projected head at q8_0; source tensors copied verbatim',
@@ -479,7 +536,6 @@ def phase_apply(args):
         'removal_measured': False,
         'gated': GATED,
     }
-    del ties
     path = Path(args.report)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2) + '\n')
