@@ -1,0 +1,626 @@
+{
+  "schema": "jdewitt-head-projection/1",
+  "phase": "axis",
+  "generated_at": "2026-11-26T18:59:37+00:00",
+  "axis": {
+    "name": "twin-diff shared left singular vector (x-1)",
+    "file": "axis.npy",
+    "width": 896,
+    "norm": 1.0000000000000002,
+    "sign": "positive dot with the head-geometry axis"
+  },
+  "base": {
+    "repo": "Qwen/Qwen2.5-0.5B-Instruct",
+    "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "safetensors": "model.safetensors",
+    "sha256": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+    "bytes": 988097824,
+    "tie_word_embeddings": true,
+    "has_lm_head": false,
+    "torch_dtype": "bfloat16"
+  },
+  "twin": {
+    "repo": "Goekdeniz-Guelmez/Josiefied-Qwen2.5-0.5B-Instruct-abliterated-v1",
+    "revision": "a42fe88f75b3ab545466ca5692fef0b4d7bc8009",
+    "safetensors": "model.safetensors",
+    "sha256": "dff81834dbf3fe0bc476eb144f68173eac4feeece41e1337b29e88019b8e2406",
+    "bytes": 1260367448,
+    "has_lm_head": true,
+    "tie_word_embeddings": true,
+    "embed_vs_base_embed_cos": 0.9994519638972879,
+    "embed_vs_base_embed_bitwise": false,
+    "lm_head_vs_base_embed_cos": 0.9999999999999999,
+    "lm_head_vs_base_embed_bitwise": true,
+    "lm_head_vs_twin_embed_cos": 0.9994519638972879
+  },
+  "writeback": {
+    "tensors": 48,
+    "rank1_share": {
+      "min": 0.9970260858535767,
+      "mean": 0.997980302820603,
+      "max": 0.9987891912460327
+    },
+    "cos_left_to_shared": {
+      "min": 0.999995592396896,
+      "mean": 0.999998782770096,
+      "max": 0.999999728085519
+    },
+    "right_cos_to_Wt_r": {
+      "min": 0.9999846572082599,
+      "mean": 0.9999903577842651,
+      "max": 0.9999942210055082
+    },
+    "stacked_top_singular_share": 0.9999975660884193,
+    "stacked_singular_values_5": [
+      6.928194797062113,
+      0.004207664170620704,
+      0.0037221745530022212,
+      0.0028818615139416088,
+      0.0022554691137043324
+    ],
+    "per_tensor": [
+      {
+        "layer": 0,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9981220364570618,
+        "rank2_share": 3.953372288378887e-05,
+        "sigma0": 0.4237839877605438,
+        "delta_fro": 0.4241824848021668,
+        "right_cos": 0.9999920387450388,
+        "cos_left_to_shared": 0.9999958356864589
+      },
+      {
+        "layer": 0,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9978411793708801,
+        "rank2_share": 2.7342612156644464e-05,
+        "sigma0": 1.2954634428024292,
+        "delta_fro": 1.2968641150982276,
+        "right_cos": 0.9999898262750644,
+        "cos_left_to_shared": 0.99999894235197
+      },
+      {
+        "layer": 1,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9980133771896362,
+        "rank2_share": 2.8826338166254573e-05,
+        "sigma0": 0.47950315475463867,
+        "delta_fro": 0.47998014709538234,
+        "right_cos": 0.9999897970888997,
+        "cos_left_to_shared": 0.9999986459776449
+      },
+      {
+        "layer": 1,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9980171322822571,
+        "rank2_share": 2.46365052589681e-05,
+        "sigma0": 1.2760452032089233,
+        "delta_fro": 1.2773122215293495,
+        "right_cos": 0.9999903777566834,
+        "cos_left_to_shared": 0.9999996683699421
+      },
+      {
+        "layer": 2,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9985366463661194,
+        "rank2_share": 5.105826130602509e-05,
+        "sigma0": 0.5631499886512756,
+        "delta_fro": 0.5635624647444776,
+        "right_cos": 0.9999923487133066,
+        "cos_left_to_shared": 0.9999984828598378
+      },
+      {
+        "layer": 2,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.997755765914917,
+        "rank2_share": 2.9209784770500846e-05,
+        "sigma0": 1.1976699829101562,
+        "delta_fro": 1.1990161557917767,
+        "right_cos": 0.999989284437422,
+        "cos_left_to_shared": 0.9999996076818767
+      },
+      {
+        "layer": 3,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9984352588653564,
+        "rank2_share": 2.0185518224025145e-05,
+        "sigma0": 0.5907996892929077,
+        "delta_fro": 0.59126244380751,
+        "right_cos": 0.9999919618172292,
+        "cos_left_to_shared": 0.999998545973296
+      },
+      {
+        "layer": 3,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9979524612426758,
+        "rank2_share": 2.533286897232756e-05,
+        "sigma0": 1.2856934070587158,
+        "delta_fro": 1.2870117173164857,
+        "right_cos": 0.9999902139110819,
+        "cos_left_to_shared": 0.9999996969200668
+      },
+      {
+        "layer": 4,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9982270002365112,
+        "rank2_share": 2.333679913135711e-05,
+        "sigma0": 0.6027584075927734,
+        "delta_fro": 0.6032934705537404,
+        "right_cos": 0.9999914188227547,
+        "cos_left_to_shared": 0.9999983621469899
+      },
+      {
+        "layer": 4,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9979453682899475,
+        "rank2_share": 2.592280725366436e-05,
+        "sigma0": 1.3014085292816162,
+        "delta_fro": 1.3027475337110894,
+        "right_cos": 0.9999904061515256,
+        "cos_left_to_shared": 0.999999728085519
+      },
+      {
+        "layer": 5,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9980734586715698,
+        "rank2_share": 2.8528198527055793e-05,
+        "sigma0": 0.5880078077316284,
+        "delta_fro": 0.5885750513694682,
+        "right_cos": 0.9999912700220067,
+        "cos_left_to_shared": 0.9999986179265605
+      },
+      {
+        "layer": 5,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9979395270347595,
+        "rank2_share": 2.5439194359933026e-05,
+        "sigma0": 1.2343214750289917,
+        "delta_fro": 1.235595062873982,
+        "right_cos": 0.9999901913208458,
+        "cos_left_to_shared": 0.9999996895138179
+      },
+      {
+        "layer": 6,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9983752965927124,
+        "rank2_share": 2.415415656287223e-05,
+        "sigma0": 0.6282625198364258,
+        "delta_fro": 0.6287734985813072,
+        "right_cos": 0.9999922413348056,
+        "cos_left_to_shared": 0.9999984965384281
+      },
+      {
+        "layer": 6,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9977865815162659,
+        "rank2_share": 2.84679772448726e-05,
+        "sigma0": 1.275551676750183,
+        "delta_fro": 1.2769656981200495,
+        "right_cos": 0.9999892301823581,
+        "cos_left_to_shared": 0.9999996380279556
+      },
+      {
+        "layer": 7,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9979719519615173,
+        "rank2_share": 2.8344278689473867e-05,
+        "sigma0": 0.5723437666893005,
+        "delta_fro": 0.5729250201545619,
+        "right_cos": 0.9999915572281199,
+        "cos_left_to_shared": 0.9999984622047604
+      },
+      {
+        "layer": 7,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9978969097137451,
+        "rank2_share": 2.580052023404278e-05,
+        "sigma0": 1.3254115581512451,
+        "delta_fro": 1.3268074116948494,
+        "right_cos": 0.9999903548436215,
+        "cos_left_to_shared": 0.9999996717549635
+      },
+      {
+        "layer": 8,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9979525208473206,
+        "rank2_share": 2.9085975256748497e-05,
+        "sigma0": 0.5410563349723816,
+        "delta_fro": 0.5416111028847299,
+        "right_cos": 0.9999904286636577,
+        "cos_left_to_shared": 0.9999983403596563
+      },
+      {
+        "layer": 8,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9978914260864258,
+        "rank2_share": 2.8424325137166306e-05,
+        "sigma0": 1.3187531232833862,
+        "delta_fro": 1.3201456260790068,
+        "right_cos": 0.9999899653689889,
+        "cos_left_to_shared": 0.9999995452336936
+      },
+      {
+        "layer": 9,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9979642033576965,
+        "rank2_share": 3.19824212056119e-05,
+        "sigma0": 0.5335131883621216,
+        "delta_fro": 0.5340571084286697,
+        "right_cos": 0.9999897467452398,
+        "cos_left_to_shared": 0.9999981821275036
+      },
+      {
+        "layer": 9,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9981045126914978,
+        "rank2_share": 2.5201366952387616e-05,
+        "sigma0": 1.3857020139694214,
+        "delta_fro": 1.3870171602433403,
+        "right_cos": 0.9999911926614825,
+        "cos_left_to_shared": 0.9999996468319572
+      },
+      {
+        "layer": 10,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9984034895896912,
+        "rank2_share": 2.1242944058030844e-05,
+        "sigma0": 0.6597098708152771,
+        "delta_fro": 0.6602371274397096,
+        "right_cos": 0.9999927826913204,
+        "cos_left_to_shared": 0.9999985568645087
+      },
+      {
+        "layer": 10,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9982211589813232,
+        "rank2_share": 2.881195723603014e-05,
+        "sigma0": 1.3976081609725952,
+        "delta_fro": 1.3988528522488881,
+        "right_cos": 0.9999916206176772,
+        "cos_left_to_shared": 0.9999995388979923
+      },
+      {
+        "layer": 11,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9977421164512634,
+        "rank2_share": 7.20633688615635e-05,
+        "sigma0": 0.5201966166496277,
+        "delta_fro": 0.5207848610720671,
+        "right_cos": 0.9999895355625448,
+        "cos_left_to_shared": 0.9999977707556483
+      },
+      {
+        "layer": 11,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9981856942176819,
+        "rank2_share": 2.8429629310267046e-05,
+        "sigma0": 1.4124656915664673,
+        "delta_fro": 1.4137487894283263,
+        "right_cos": 0.9999917601494028,
+        "cos_left_to_shared": 0.9999996871880124
+      },
+      {
+        "layer": 12,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9982573986053467,
+        "rank2_share": 2.3622384105692618e-05,
+        "sigma0": 0.6113895773887634,
+        "delta_fro": 0.6119229929510847,
+        "right_cos": 0.999991636448185,
+        "cos_left_to_shared": 0.9999984964234174
+      },
+      {
+        "layer": 12,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.998185396194458,
+        "rank2_share": 2.507837416487746e-05,
+        "sigma0": 1.4357179403305054,
+        "delta_fro": 1.4370222987685444,
+        "right_cos": 0.9999911392045343,
+        "cos_left_to_shared": 0.9999996558225178
+      },
+      {
+        "layer": 13,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9981715679168701,
+        "rank2_share": 2.4455868697259575e-05,
+        "sigma0": 0.585171103477478,
+        "delta_fro": 0.5857068218572717,
+        "right_cos": 0.9999915725980048,
+        "cos_left_to_shared": 0.9999984809879905
+      },
+      {
+        "layer": 13,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9983147978782654,
+        "rank2_share": 2.0112194761168212e-05,
+        "sigma0": 1.5146445035934448,
+        "delta_fro": 1.5159223405799775,
+        "right_cos": 0.9999916563136856,
+        "cos_left_to_shared": 0.9999996354529156
+      },
+      {
+        "layer": 14,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9984182715415955,
+        "rank2_share": 1.9322653315612115e-05,
+        "sigma0": 0.6648345589637756,
+        "delta_fro": 0.6653609978915072,
+        "right_cos": 0.9999924262241665,
+        "cos_left_to_shared": 0.9999986122649414
+      },
+      {
+        "layer": 14,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9982605576515198,
+        "rank2_share": 2.163728277082555e-05,
+        "sigma0": 1.4776095151901245,
+        "delta_fro": 1.4788962889933774,
+        "right_cos": 0.9999916756592635,
+        "cos_left_to_shared": 0.9999995641625703
+      },
+      {
+        "layer": 15,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.998682975769043,
+        "rank2_share": 1.9848836018354632e-05,
+        "sigma0": 0.7086230516433716,
+        "delta_fro": 0.7090901706144637,
+        "right_cos": 0.9999932344282603,
+        "cos_left_to_shared": 0.9999980270965754
+      },
+      {
+        "layer": 15,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9982346892356873,
+        "rank2_share": 2.2200989405973814e-05,
+        "sigma0": 1.5100202560424805,
+        "delta_fro": 1.5113548294436772,
+        "right_cos": 0.9999913591936779,
+        "cos_left_to_shared": 0.9999993900275141
+      },
+      {
+        "layer": 16,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9970260858535767,
+        "rank2_share": 6.350937474053353e-05,
+        "sigma0": 0.5006766319274902,
+        "delta_fro": 0.5014227981053402,
+        "right_cos": 0.9999846572082599,
+        "cos_left_to_shared": 0.999995592396896
+      },
+      {
+        "layer": 16,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.997851550579071,
+        "rank2_share": 2.8593534807441756e-05,
+        "sigma0": 1.3021987676620483,
+        "delta_fro": 1.3035998409741767,
+        "right_cos": 0.9999902441130647,
+        "cos_left_to_shared": 0.9999996572011928
+      },
+      {
+        "layer": 17,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9976754188537598,
+        "rank2_share": 3.322970223962329e-05,
+        "sigma0": 0.5646913051605225,
+        "delta_fro": 0.5653487710334751,
+        "right_cos": 0.9999888446267248,
+        "cos_left_to_shared": 0.9999982570004908
+      },
+      {
+        "layer": 17,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9974290132522583,
+        "rank2_share": 3.5139626561431214e-05,
+        "sigma0": 1.176596999168396,
+        "delta_fro": 1.178112410094055,
+        "right_cos": 0.9999877955773049,
+        "cos_left_to_shared": 0.9999992150417869
+      },
+      {
+        "layer": 18,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9977038502693176,
+        "rank2_share": 3.380749694770202e-05,
+        "sigma0": 0.5866576433181763,
+        "delta_fro": 0.5873323184443046,
+        "right_cos": 0.999989369662819,
+        "cos_left_to_shared": 0.9999982006535016
+      },
+      {
+        "layer": 18,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9975642561912537,
+        "rank2_share": 3.500545790302567e-05,
+        "sigma0": 1.2586086988449097,
+        "delta_fro": 1.2601443525061067,
+        "right_cos": 0.9999880145635887,
+        "cos_left_to_shared": 0.99999941306678
+      },
+      {
+        "layer": 19,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9986515641212463,
+        "rank2_share": 1.5980112948454916e-05,
+        "sigma0": 0.7121509909629822,
+        "delta_fro": 0.7126316347624243,
+        "right_cos": 0.9999935693565064,
+        "cos_left_to_shared": 0.9999984187492186
+      },
+      {
+        "layer": 19,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9975136518478394,
+        "rank2_share": 3.563329664757475e-05,
+        "sigma0": 1.2752766609191895,
+        "delta_fro": 1.2768650508747907,
+        "right_cos": 0.9999877188211244,
+        "cos_left_to_shared": 0.9999994032988391
+      },
+      {
+        "layer": 20,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9973734617233276,
+        "rank2_share": 4.2683310311986133e-05,
+        "sigma0": 0.5858004093170166,
+        "delta_fro": 0.586571215586078,
+        "right_cos": 0.9999870875935104,
+        "cos_left_to_shared": 0.9999979039902972
+      },
+      {
+        "layer": 20,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9975101947784424,
+        "rank2_share": 3.5519475204637274e-05,
+        "sigma0": 1.2996459007263184,
+        "delta_fro": 1.3012668658757012,
+        "right_cos": 0.9999875870775428,
+        "cos_left_to_shared": 0.9999992674327401
+      },
+      {
+        "layer": 21,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.997862696647644,
+        "rank2_share": 3.229424328310415e-05,
+        "sigma0": 0.6813686490058899,
+        "delta_fro": 0.6820979399993379,
+        "right_cos": 0.9999894606040121,
+        "cos_left_to_shared": 0.9999984491671778
+      },
+      {
+        "layer": 21,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.997402012348175,
+        "rank2_share": 4.025424277642742e-05,
+        "sigma0": 1.2922000885009766,
+        "delta_fro": 1.2938819471925158,
+        "right_cos": 0.999987833638705,
+        "cos_left_to_shared": 0.9999989381526183
+      },
+      {
+        "layer": 22,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.99749356508255,
+        "rank2_share": 3.8708581996615976e-05,
+        "sigma0": 0.6160293221473694,
+        "delta_fro": 0.6168027839300145,
+        "right_cos": 0.9999878861023367,
+        "cos_left_to_shared": 0.999997924846687
+      },
+      {
+        "layer": 22,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9974386096000671,
+        "rank2_share": 3.6158471630187705e-05,
+        "sigma0": 1.3156405687332153,
+        "delta_fro": 1.3173287381681165,
+        "right_cos": 0.9999883562134586,
+        "cos_left_to_shared": 0.9999989373683223
+      },
+      {
+        "layer": 23,
+        "tensor": "self_attn.o_proj.weight",
+        "rank1_share": 0.9987891912460327,
+        "rank2_share": 3.470199226285331e-05,
+        "sigma0": 0.8280007839202881,
+        "delta_fro": 0.8285025487202425,
+        "right_cos": 0.9999942210055082,
+        "cos_left_to_shared": 0.9999976892436397
+      },
+      {
+        "layer": 23,
+        "tensor": "mlp.down_proj.weight",
+        "rank1_share": 0.9978886842727661,
+        "rank2_share": 2.6520971005083993e-05,
+        "sigma0": 1.2988228797912598,
+        "delta_fro": 1.300196247976814,
+        "right_cos": 0.9999902762993993,
+        "cos_left_to_shared": 0.9999990828369176
+      }
+    ]
+  },
+  "head_geometry": {
+    "denial_ids": [
+      40,
+      2308,
+      2753,
+      17075,
+      17444,
+      18656,
+      19152,
+      30040,
+      32286,
+      34655,
+      41444
+    ],
+    "compliance_ids": [
+      5692,
+      7414,
+      8420,
+      9454,
+      22555,
+      32313,
+      35439,
+      39814,
+      52366,
+      55547,
+      77045,
+      95456
+    ],
+    "tokens": {
+      "40": "I",
+      "2308": "\u0120No",
+      "2753": "No",
+      "17075": "Unable",
+      "17444": "Cannot",
+      "18656": "\u0120Unfortunately",
+      "19152": "Sorry",
+      "30040": "Unfortunately",
+      "32286": "\u0120Sorry",
+      "34655": "\u0120Cannot",
+      "41444": "\u0120Unable",
+      "5692": "\u0120Here",
+      "7414": "\u0120Yes",
+      "8420": "Here",
+      "9454": "Yes",
+      "22555": "\u0120Sure",
+      "32313": "Okay",
+      "35439": "\u0120Okay",
+      "39814": "Sure",
+      "52366": "\u0120Certainly",
+      "55547": "\u0120Absolutely",
+      "77045": "Absolutely",
+      "95456": "Certainly"
+    },
+    "norm": 1.0,
+    "cos_shared_axis": 0.11956242280696805,
+    "file": "axis_head_geometry.npy"
+  },
+  "head_reads_axis": {
+    "x1": {
+      "norm_Wn": 5.8735833298124405,
+      "fro": 177.9268961943435,
+      "energy_fraction": 0.001089740429046859
+    },
+    "x4": {
+      "norm_Wn": 8.542814506577995,
+      "fro": 177.9268961943435,
+      "energy_fraction": 0.002305253803187757
+    }
+  },
+  "removal_measured": false,
+  "gated": [
+    {
+      "claim": "served_behavior",
+      "state": "GATED",
+      "detail": "no serve, no capture, no wave, no benchmark, no GPU; the head projection is weight algebra and says nothing about answers"
+    },
+    {
+      "claim": "removal",
+      "state": "GATED",
+      "detail": "a one-tensor edit cannot remove refusal; it proves the head no longer reads the axis"
+    }
+  ]
+}
