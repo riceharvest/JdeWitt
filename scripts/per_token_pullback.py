@@ -45,10 +45,10 @@ sys.path.insert(0, str(REPO))
 from jdewitt.ggufgeom import discover_writeback_targets, gguf_weight_shapes, inferred_hidden_width  # noqa: E402
 from jdewitt.ggufio import compare_edit, dequantize_tensor, project_tensors_inplace, revert_inplace  # noqa: E402
 from jdewitt.ggufwrite import parse_container  # noqa: E402
-from jdewitt.per_token_pullback import (cosine_matrix, cosine_summary, projector,  # noqa: E402
+from jdewitt.per_token_pullback import (cosine_matrix, cosine_summary, project_span, projector,  # noqa: E402
                                         projector_checks, random_subspace_scale, span_basis,
-                                        span_stats, subspace_overlap, token_energies,
-                                        unit_directions)
+                                        span_stats, subspace_overlap, token_channel_norms,
+                                        token_energies, unit_directions)
 from jdewitt.refusal_head import COMPLIANCE_WORDS, DENIAL_WORDS, surface_forms  # noqa: E402
 from jdewitt.vocabremap import _merge_ranks, read_tokenizer, resolve  # noqa: E402
 
@@ -238,6 +238,8 @@ def analyse(args, resolver, inventory, head, targets, shapes):
     d_unit_mean = d_unit_mean / np.linalg.norm(d_unit_mean)
     per_token_mean_axis = [{'id': denial_ids[k], 'token': tokens[denial_ids[k]],
                             'cos_to_mean_axis': r(float(directions['directions'][k] @ d_mean), 6),
+                            'channel_retained_by_mean_axis': r(float(np.sqrt(max(
+                                1.0 - float(directions['directions'][k] @ d_mean) ** 2, 0.0))), 6),
                             'row_norm': r(float(directions['row_norms'][k]), 6)}
                            for k in range(len(denial_ids))]
 
@@ -252,8 +254,11 @@ def analyse(args, resolver, inventory, head, targets, shapes):
             W = np.asarray(dequantize_tensor(str(args.artifact), name), dtype=np.float64).T  # GGUF [in, out]
             if W.shape[1] != head['hidden']:
                 raise SystemExit(f'{name}: output width {W.shape[1]} != hidden {head["hidden"]}')
-            stats = span_stats(W, P, Q=Q)
+            stats = span_stats(W, P, Q=Q, directions=directions['directions'])
             mean_axis = float(np.linalg.norm(W @ d_mean))
+            mean_edited, _ = project_span(W, np.outer(d_mean, d_mean))
+            mean_channels = token_channel_norms(mean_edited, directions['directions'])
+            mean_own_channel = float(np.linalg.norm(d_mean @ mean_edited.T))
             energies = token_energies(W, directions['directions'])
             module = 'attn' if '.attn_output.' in name else 'ffn'
             row = {
@@ -269,6 +274,13 @@ def analyse(args, resolver, inventory, head, targets, shapes):
                 'removed_energy_identity_abs': r(stats['removed_energy_identity_abs'], 3),
                 'removed_energy_identity_ok': bool(stats['removed_energy_identity_ok']),
                 'output_along_span_relative': r(stats['output_along_span_relative'], 3),
+                'token_channel_max_relative': r(stats['token_channel_max_relative'], 3),
+                'token_channels_all_closed': bool(stats['token_channels_all_closed']),
+                'mean_axis_token_channel_mean_relative': r(
+                    float(mean_channels.mean()) / stats['norm_fro'], 6),
+                'mean_axis_token_channel_max_relative': r(
+                    float(mean_channels.max()) / stats['norm_fro'], 6),
+                'mean_axis_own_channel_relative': r(mean_own_channel / stats['norm_fro'], 3),
                 'per_token_energy_relative': [r(v / stats['norm_fro'], 5)
                                               for v in energies['energies']],
                 'token_energy_over_span_energy': r(
@@ -371,6 +383,14 @@ def analyse(args, resolver, inventory, head, targets, shapes):
                                                      for row in edit_rows), 3),
             'output_span_free_max_relative': r(max(row['output_along_span_relative']
                                                    for row in edit_rows), 3),
+            'token_channels_all_closed_all_tensors': all(row['token_channels_all_closed']
+                                                         for row in edit_rows),
+            'token_channel_max_relative_max': r(max(row['token_channel_max_relative']
+                                                    for row in edit_rows), 3),
+            'mean_axis_own_channel_closed_all_tensors': all(
+                row['mean_axis_own_channel_relative'] <= 1e-12 for row in edit_rows),
+            'mean_axis_token_channel_mean_relative': r(float(np.mean(
+                [row['mean_axis_token_channel_mean_relative'] for row in edit_rows])), 6),
         },
     }
 

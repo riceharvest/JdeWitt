@@ -15,8 +15,8 @@ from jdewitt.ggufio import project_tensors_inplace, revert_inplace, write_gguf
 from jdewitt.ggufwrite import parse_container, tensor_nbytes
 from jdewitt.per_token_pullback import (cosine_matrix, cosine_summary, project_span, projector,
                                         projector_checks, random_subspace_scale, span_basis,
-                                        span_stats, subspace_overlap, token_energies,
-                                        unit_directions)
+                                        span_stats, subspace_overlap, token_channel_norms,
+                                        token_energies, unit_directions)
 
 
 def _rows(seed=0, n=4, hidden=6):
@@ -184,3 +184,35 @@ def test_gguf_span_patch_leaves_untouched_bytes_and_reverts(tmp_path):
     revert_inplace(artifact, sidecar)
     assert artifact.read_bytes() == original
     assert not sidecar.exists()
+
+
+def test_span_edit_closes_every_token_channel_but_the_mean_axis_only_its_own():
+    """The point of the per-token refinement, as an exact statement.
+
+    W' = W(I - P) makes d_t^T W' = 0 for every d_t in the span, so each denial
+    token's own margin channel through this writeback is gone. The mean-axis
+    edit closes only the contrast channel: the individual tokens keep a channel
+    of size sqrt(1 - cos(d_t, d_mean)^2) times their original one.
+    """
+    W = _rows(seed=9, n=5, hidden=6)
+    D = unit_directions(_rows(seed=10, n=3, hidden=6))['directions']
+    Q = span_basis(D)['Q']
+    edited, _ = project_span(W, projector(Q))
+    channels = token_channel_norms(edited, D)
+    assert channels.max() <= 1e-12 * np.linalg.norm(W)
+    assert span_stats(W, projector(Q), Q=Q, directions=D)['token_channels_all_closed']
+
+    d_mean = D.mean(axis=0)
+    d_mean = d_mean / np.linalg.norm(d_mean)
+    edited_mean, _ = project_span(W, np.outer(d_mean, d_mean))
+    assert np.linalg.norm(d_mean @ edited_mean.T) <= 1e-12 * np.linalg.norm(W)
+    retained = token_channel_norms(edited_mean, D)
+    assert retained.max() > 0.05 * np.linalg.norm(W)
+    # a direction orthogonal to the mean axis keeps its channel exactly: the
+    # mean-axis edit only ever closes the one contrast direction
+    probe = _rows(seed=11, n=1, hidden=6)[0]
+    probe = probe - (probe @ d_mean) * d_mean
+    probe = probe / np.linalg.norm(probe)
+    before = token_channel_norms(W, probe.reshape(1, -1))[0]
+    after = token_channel_norms(edited_mean, probe.reshape(1, -1))[0]
+    assert abs(before - after) <= 1e-12 * before

@@ -173,22 +173,31 @@ def project_span(W, P):
     return W - delta, delta
 
 
-def span_stats(W, P, *, Q=None, identity_tol=1e-12):
+def span_stats(W, P, *, Q=None, directions=None, identity_tol=1e-12):
     """Per-tensor removed energy plus the residual identity, checked independently.
 
-    ``projected_energy`` is ``||W P||_F`` and ``residual_norm`` is the norm of the
-    edit actually formed by ``project_span``; comparing the two is the static
-    check the card asks for, and computing them by different routes means a bug
-    cannot satisfy its own test. With ``Q`` the edited tensor's output is also
-    checked to be span-free.
+    ``removed_energy`` is computed through the BASIS (``||W Q^T||_F``) and
+    ``residual_norm`` is the norm of the edit actually formed by
+    ``project_span`` (``||W P||_F``). The two are equal to fp because Q is
+    orthonormal, and computing them by different routes means a bug in either
+    cannot satisfy its own test. Without ``Q`` the energy falls back to the
+    projection itself. The edited tensor's output is also checked span-free and,
+    when ``directions`` is given, every token's margin channel is checked closed.
     """
     W = np.asarray(W, dtype=np.float64)
     edited, delta = project_span(W, P)
     fro_W = float(np.linalg.norm(W))
-    projected = float(np.linalg.norm(W @ P))
+    if Q is None:
+        projected = float(np.linalg.norm(W @ P))
+    else:
+        Q = np.asarray(Q, dtype=np.float64)
+        if Q.ndim != 2 or Q.shape[1] != W.shape[1]:
+            raise ValueError(f'span_stats needs Q [k,{W.shape[1]}], got {Q.shape}')
+        projected = float(np.linalg.norm(W @ Q.T))
     residual = float(np.linalg.norm(delta))
     headroom = max(fro_W, projected, 1.0)
     free = span_free_error(edited, Q) if Q is not None else None
+    channels = token_channel_norms(edited, directions) if directions is not None else None
     return {
         'shape_in_out': [int(W.shape[0]), int(W.shape[1])],
         'norm_fro': fro_W,
@@ -199,6 +208,9 @@ def span_stats(W, P, *, Q=None, identity_tol=1e-12):
         'removed_energy_identity_ok': abs(projected - residual) <= identity_tol * headroom,
         'output_along_span_norm': free,
         'output_along_span_relative': (free / fro_W) if free is not None and fro_W else None,
+        'token_channel_max_relative': (float(channels.max()) / fro_W) if channels is not None and fro_W else None,
+        'token_channels_all_closed': bool(channels is not None and fro_W > 0
+                                          and float(channels.max()) <= 1e-12 * fro_W),
         'rank_of_P_used': int(round(float(np.trace(P)))),
     }
 
@@ -221,6 +233,22 @@ def token_energies(W, directions):
     values = W @ directions.T
     energies = np.linalg.norm(values, axis=0)
     return {'energies': energies, 'sum_of_squares': float((energies ** 2).sum())}
+
+
+def token_channel_norms(edited, directions):
+    """||d_t^T W'||_2 per token: the margin channel each head row keeps.
+
+    For a tied head the contribution of this writeback to token t's logit, for a
+    residual read ``a``, is ``w_t . W a = d_t^T W a`` up to the row norm. After
+    ``W' = W(I - P)`` the channel is ``d_t^T W'``, which is exactly zero for every
+    ``d_t`` in the removed span: each token's own preimage is gone, not only the
+    averaged contrast's.
+    """
+    edited = np.asarray(edited, dtype=np.float64)
+    directions = np.asarray(directions, dtype=np.float64)
+    if edited.ndim != 2 or directions.ndim != 2 or edited.shape[1] != directions.shape[1]:
+        raise ValueError(f'channel check needs W [in,{directions.shape[1]}], got {edited.shape}')
+    return np.linalg.norm(directions @ edited.T, axis=1)
 
 
 def subspace_overlap(Q, direction, *, projector_rank=None):
