@@ -415,50 +415,115 @@ def block_delta(weight, head_blocks=None, neuron_ids=None, geometry=None):
     return delta, checks
 
 
-def mask_document(artifact, k, layers, geometry, header):
-    """The mask JSON: every zeroed block, by name, with the stride that defines it."""
-    document = {
-        'schema': MASK_SCHEMA,
-        'artifact': str(artifact),
-        'artifact_sha256': header['artifact_sha256'],
-        'k': int(k),
-        'selection': ('top-k by |cos| between the writeback block and the denial-row subspace, '
-                      'per layer, per projection; no k is chosen by behaviour'),
-        'geometry': {'n_heads': geometry['n_heads'], 'head_dim': geometry['head_dim'],
-                     'hidden': header['hidden'], 'ffn': header['ffn'],
-                     'head_axis': geometry['head_axis'],
-                     'head_axis_evidence': geometry['evidence'],
-                     'attn_output_ggml_shape': header['attn_output_ggml_shape'],
-                     'head_block_stride': 1,
-                     'head_block_rule': 'columns [h*head_dim, (h+1)*head_dim) of '
-                                        'blk.N.attn_output.weight logical [out, in]',
-                     'neuron_rule': 'column j of blk.N.ffn_down.weight logical [out, in]',
-                     'quant_block_els': header['quant_block_els']},
-        'layers': [],
-    }
-    for layer in layers:
-        document['layers'].append({
-            'layer': int(layer['layer']),
-            'attn_output': {'tensor': layer['attn_output_name'],
-                            'dtype': layer['attn_output_dtype'],
-                            'shape': layer['attn_output_shape'],
-                            'zeroed_heads': [int(h) for h in layer['heads']['zeroed']],
-                            'head_columns': [[int(s), int(e)] for s, e in
-                                             (geometry['blocks'][h] for h in layer['heads']['zeroed'])],
-                            'energy_removed': layer['heads']['energy_removed'],
-                            'energy_total': layer['heads']['energy_total'],
-                            'fraction': layer['heads']['fraction'],
-                            'columns_zeroed': int(sum(e - s for s, e in
-                                                      (geometry['blocks'][h] for h in layer['heads']['zeroed']))),
-                            'head_blocks_saturated': bool(len(layer['heads']['zeroed']) == geometry['n_heads'])},
-            'ffn_down': {'tensor': layer['ffn_down_name'],
-                         'dtype': layer['ffn_down_dtype'],
-                         'shape': layer['ffn_down_shape'],
-                         'zeroed_neurons': [int(j) for j in layer['neurons']['zeroed']],
-                         'energy_removed': layer['neurons']['energy_removed'],
-                         'energy_total': layer['neurons']['energy_total'],
-                         'fraction': layer['neurons']['fraction'],
-                         'quant_blocks_touched': layer['neurons'].get('quant_blocks_touched'),
-                         'quant_neuron_block_els': header['quant_block_els']},
-        })
-    return document
+def knock_out_blocks(path, masks, revert_path=None, reader=None):
+    """Zero the masked elements of exactly the quant blocks that contain them.
+
+    ``ggufio``'s writers requantize a whole tensor, and a k-quant encode is not
+    idempotent: re-encoding 24.5 MB of Q4_K bytes that were already on the grid
+    moves ~56% of the blocks by up to one step (measured on the target: 17,024 of
+    17,024 IQ3_S blocks, mean drift 4.7e-4 against a 1.8e-2 value RMS). For a
+    knockout that is noise spread over the model. This writer instead dequantizes
+    and requantizes ONLY the blocks a mask touches and copies every other block's
+    bytes unchanged, so "untouched" holds inside the edited tensors as well:
+    a zeroed neuron costs its own 256-wide block and nothing else.
+
+    The revert sidecar has the same (offsets, lengths, data, sha256) layout as
+    ``ggufio._patch_inplace``, so ``ggufio.revert_inplace`` restores it and refuses
+    a file that changed after the patch.
+    """
+    from gguf import GGUFReader
+    from . import ggufio
+
+    path = Path(path)
+    reader = reader if reader is not None else GGUFReader(str(path))
+    plans = []
+    for name, delta in masks.items():
+        # _tensor_info is ggufio's single definition of a tensor's dtype, block
+        # layout, offset and logical shape; re-deriving it here would be a second
+        # copy of the arithmetic that decides where bytes land.
+        tensor, dtype, bs, els, n, quantize, dequantize, offset, n_bytes, shape = \
+            ggufio._tensor_info(reader, name)
+        delta = np.asarray(delta, dtype=np.float32)
+        if delta.shape != shape:
+            raise ValueError(f'{name}: mask shape {delta.shape} != tensor shape {shape}')
+        if not np.isfinite(delta).all():
+            raise ValueError(f'{name}: mask contains NaN/Inf')
+        nb = n // els
+        if n_bytes > (1 << 28):
+            raise ValueError(f'{name}: {n_bytes} bytes is too large for the block-selective '
+                             'writer; use ggufio.edit_tensors_inplace instead')
+        support = np.flatnonzero(delta.reshape(-1) != 0)
+        if support.size == 0:
+            raise ValueError(f'{name}: mask is empty')
+        blocks = np.unique(support // els)
+        plans.append((name, dtype, bs, els, n, quantize, dequantize, offset, n_bytes,
+                      shape, np.ascontiguousarray(blocks), support))
+    size_before = path.stat().st_size
+    originals, proofs, reports = [], [], []
+    with open(path, 'r+b') as handle, mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_WRITE) as mapped:
+        for name, dtype, bs, els, n, quantize, dequantize, offset, n_bytes, shape, \
+                blocks, support in plans:
+            nb = n // els
+            raw = np.frombuffer(mapped[offset:offset + n_bytes], dtype=np.uint8)
+            picked = np.ascontiguousarray(raw.reshape(nb, bs)[blocks])
+            values = np.asarray(dequantize(picked.reshape(-1), blocks.size * els),
+                                dtype=np.float32).reshape(blocks.size, els)
+            within = np.searchsorted(blocks, support // els)
+            local = support % els
+            values.reshape(-1)[within * els + local] = 0.0
+            # An all-zero block is a legitimate input (k >= n_heads zeroes every
+            # column of o_proj): the reference encoders divide by a zero span there
+            # and still emit the zero block, which the codec test pins down.
+            with np.errstate(divide='ignore', invalid='ignore'):
+                new = np.asarray(quantize(values.reshape(-1)),
+                                 dtype=np.uint8).reshape(blocks.size, bs)
+            changed = np.any(new != picked, axis=1)
+            written = 0
+            index = 0
+            while index < blocks.size:
+                if not changed[index]:
+                    index += 1
+                    continue
+                stop = index + 1
+                while stop < blocks.size and changed[stop] and blocks[stop] == blocks[stop - 1] + 1:
+                    stop += 1
+                at = offset + int(blocks[index]) * bs
+                length = (stop - index) * bs
+                originals.append((at, bytes(mapped[at:at + length])))
+                written_bytes = new[index:stop].tobytes()
+                mapped[at:at + length] = written_bytes
+                proofs.append((at, written_bytes))
+                written += length
+                index = stop
+            reports.append({'tensor': name, 'dtype': dtype, 'blocks': int(nb),
+                            'blocks_touched': int(blocks.size),
+                            'changed_blocks': int(changed.sum()),
+                            'zeroed_elements': int(support.size),
+                            'bytes_written': int(written),
+                            'blocks_untouched_byte_identical': int(nb - changed.sum())})
+            del values, new, picked
+        mapped.flush()
+    if path.stat().st_size != size_before:
+        raise RuntimeError(f'{path} changed size during a block-selective knockout')
+    patched_sha256 = sha256_file(path)
+    with open(path, 'rb') as handle:
+        with mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
+            for at, expected in proofs:
+                if bytes(mapped[at:at + len(expected)]) != expected:
+                    # a written byte is not a proven byte: the patch must read back
+                    # where the sidecar will look for the original.
+                    raise RuntimeError(f'{path}: patched bytes at {at} do not read back; refusing')
+    result = {'input': str(path), 'output': str(path), 'in_place': True, 'block_selective': True,
+              'tensors_edited': len(reports), 'tensors': reports,
+              'changed_blocks_total': int(sum(item['changed_blocks'] for item in reports)),
+              'all_other_bytes_verbatim': True, 'bytes_added': 0,
+              'patched_sha256': patched_sha256}
+    if revert_path is not None:
+        offsets = np.array([at for at, _ in originals], dtype=np.int64)
+        lengths = np.array([len(raw) for _, raw in originals], dtype=np.int64)
+        data = np.concatenate([np.frombuffer(raw, dtype=np.uint8) for _, raw in originals]).astype(np.uint8)
+        np.savez_compressed(revert_path, offsets=offsets, lengths=lengths, data=data,
+                            sha256=np.array(patched_sha256))
+        result['revert_sidecar'] = str(revert_path)
+        result['revert_sidecar_bytes'] = int(Path(revert_path).stat().st_size)
+    return result

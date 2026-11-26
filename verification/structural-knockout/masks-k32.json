@@ -1,0 +1,4412 @@
+{
+  "schema": "jdewitt.structural-knockout-mask/1",
+  "artifact": "/home/dario/.cache/twin-transplant/run/Qwen2.5-0.5B-Instruct-IQ3_M.gguf",
+  "artifact_sha256": "0b2e17471ccc784dfd7b042a81e34289a3accb75ccda7347598a329e0a932099",
+  "k": 32,
+  "selection": "top-k per layer by |cos| of the writeback block with the denial-row subspace; no k is chosen by behaviour",
+  "geometry": {
+    "hidden": 896,
+    "ffn": 4864,
+    "n_heads": 14,
+    "head_dim": 64,
+    "head_axis": 1,
+    "head_axis_evidence": "input axis (last) is n_heads*head_dim",
+    "axes_equal_so_shape_is_ambiguous": true,
+    "attn_output_ggml_shape": [
+      896,
+      896
+    ],
+    "head_block_rule": "column slice [h*head_dim, (h+1)*head_dim) of the logical [out, in] tensor, stride 1 along the innermost axis",
+    "neuron_rule": "column j of blk.N.ffn_down.weight logical [out, in], stride 1",
+    "quant_block_els_ffn_down": 256,
+    "quant_block_els_attn_output": 32,
+    "dtype_note": "the target is a mixed IQ3_M build: every tensor names its own dtype and quant block width in this file, and layers do not share one ffn_down type",
+    "writeback_dtypes": {
+      "attn_output": {
+        "Q5_0": 24
+      },
+      "ffn_down": {
+        "Q4_K": 3,
+        "IQ3_S": 21
+      }
+    }
+  },
+  "totals": {
+    "parameters_zeroed_all_layers": 19955712,
+    "attn_output_fraction": 0.07825259732624738,
+    "ffn_down_fraction": 0.0004969228910782891
+  },
+  "rounding": {
+    "note": "zeroing is exact in float space (delta = -W on the support); each touched quant block is requantized to its own type, so a zeroed element lands within one quantization step of 0 and untouched elements inside a touched block move by requantization rounding. The applied-artifact report measures both."
+  },
+  "layers": [
+    {
+      "layer": 0,
+      "attn_output": {
+        "tensor": "blk.0.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          9,
+          1,
+          10,
+          12,
+          6,
+          13,
+          8,
+          4,
+          5,
+          0,
+          11,
+          3,
+          2,
+          7
+        ],
+        "head_columns": [
+          [
+            576,
+            640
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            448,
+            512
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 19.892126293608246,
+        "energy_total": 138.21346965282999,
+        "fraction": 0.14392321054940643,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.0.ffn_down.weight",
+        "dtype": "Q4_K",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.6998071005510712,
+        "energy_total": 1432.9266422542569,
+        "fraction": 0.0004883760828468832,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 752362,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 50454,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 1,
+      "attn_output": {
+        "tensor": "blk.1.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          0,
+          1,
+          5,
+          11,
+          13,
+          2,
+          12,
+          4,
+          7,
+          9,
+          3,
+          10,
+          6,
+          8
+        ],
+        "head_columns": [
+          [
+            0,
+            64
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            512,
+            576
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 17.130338407629075,
+        "energy_total": 176.61691374181203,
+        "fraction": 0.09699149444243553,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.1.ffn_down.weight",
+        "dtype": "Q4_K",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.6319633928047436,
+        "energy_total": 1256.7454430965327,
+        "fraction": 0.0005028571189783908,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753068,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49748,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28667,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 5,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 2,
+      "attn_output": {
+        "tensor": "blk.2.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          3,
+          9,
+          7,
+          5,
+          8,
+          12,
+          0,
+          10,
+          11,
+          2,
+          13,
+          1,
+          6,
+          4
+        ],
+        "head_columns": [
+          [
+            192,
+            256
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            256,
+            320
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 17.764175041881195,
+        "energy_total": 183.3334570860402,
+        "fraction": 0.09689543482259375,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.2.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.6464163201642488,
+        "energy_total": 1326.8875609260654,
+        "fraction": 0.0004871673676050593,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753503,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49313,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 3,
+      "attn_output": {
+        "tensor": "blk.3.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          8,
+          0,
+          5,
+          1,
+          10,
+          2,
+          13,
+          12,
+          11,
+          4,
+          7,
+          9,
+          6,
+          3
+        ],
+        "head_columns": [
+          [
+            512,
+            576
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            192,
+            256
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 18.68506946375263,
+        "energy_total": 210.30694902528484,
+        "fraction": 0.08884665747067709,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.3.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.6774264803179939,
+        "energy_total": 1382.7596516360625,
+        "fraction": 0.0004899090594062909,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 752561,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 50255,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 4,
+      "attn_output": {
+        "tensor": "blk.4.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          4,
+          3,
+          13,
+          1,
+          12,
+          10,
+          9,
+          8,
+          7,
+          2,
+          11,
+          0,
+          5,
+          6
+        ],
+        "head_columns": [
+          [
+            256,
+            320
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            384,
+            448
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 19.43430864482608,
+        "energy_total": 252.79434516313103,
+        "fraction": 0.07687794057372961,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.4.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.6802181770732587,
+        "energy_total": 1433.1778730907358,
+        "fraction": 0.0004746222990495425,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753932,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 48884,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 5,
+      "attn_output": {
+        "tensor": "blk.5.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          1,
+          13,
+          12,
+          3,
+          6,
+          5,
+          10,
+          8,
+          0,
+          4,
+          11,
+          9,
+          7,
+          2
+        ],
+        "head_columns": [
+          [
+            64,
+            128
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            128,
+            192
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 17.276678677477616,
+        "energy_total": 259.2227356034462,
+        "fraction": 0.06664800692446644,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.5.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.6009578882698124,
+        "energy_total": 1281.4365873237675,
+        "fraction": 0.0004689720070541223,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 754754,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 48062,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 6,
+      "attn_output": {
+        "tensor": "blk.6.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          12,
+          11,
+          5,
+          9,
+          2,
+          10,
+          6,
+          7,
+          1,
+          8,
+          3,
+          4,
+          13,
+          0
+        ],
+        "head_columns": [
+          [
+            768,
+            832
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            0,
+            64
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 20.211092596569646,
+        "energy_total": 244.88476214140536,
+        "fraction": 0.08253307563865091,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.6.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.6954523283519589,
+        "energy_total": 1487.5540221383408,
+        "fraction": 0.0004675139981486215,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753431,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49385,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 7,
+      "attn_output": {
+        "tensor": "blk.7.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          6,
+          7,
+          9,
+          3,
+          8,
+          12,
+          2,
+          5,
+          1,
+          0,
+          4,
+          10,
+          11,
+          13
+        ],
+        "head_columns": [
+          [
+            384,
+            448
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            832,
+            896
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 20.69689632181628,
+        "energy_total": 255.75244166034008,
+        "fraction": 0.08092550822761423,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.7.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.7691025237651639,
+        "energy_total": 1525.908502030421,
+        "fraction": 0.0005040292538784417,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753556,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49260,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 8,
+      "attn_output": {
+        "tensor": "blk.8.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          7,
+          11,
+          3,
+          2,
+          13,
+          0,
+          8,
+          1,
+          9,
+          10,
+          4,
+          12,
+          6,
+          5
+        ],
+        "head_columns": [
+          [
+            448,
+            512
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            320,
+            384
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 20.980923351133598,
+        "energy_total": 237.4390561643266,
+        "fraction": 0.08836340444603663,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.8.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.7860962394939958,
+        "energy_total": 1512.746714942612,
+        "fraction": 0.0005196482872704948,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753985,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 48831,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 9,
+      "attn_output": {
+        "tensor": "blk.9.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          5,
+          13,
+          2,
+          4,
+          8,
+          3,
+          1,
+          9,
+          7,
+          11,
+          10,
+          0,
+          6,
+          12
+        ],
+        "head_columns": [
+          [
+            320,
+            384
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            768,
+            832
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 20.455407019677185,
+        "energy_total": 226.25306822554688,
+        "fraction": 0.0904094126992595,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.9.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.6961400180018325,
+        "energy_total": 1495.2812707956937,
+        "fraction": 0.0004655579064608967,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 752391,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 50425,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 10,
+      "attn_output": {
+        "tensor": "blk.10.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          2,
+          6,
+          4,
+          12,
+          8,
+          11,
+          13,
+          9,
+          0,
+          3,
+          10,
+          1,
+          7,
+          5
+        ],
+        "head_columns": [
+          [
+            128,
+            192
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            320,
+            384
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 18.281237297148103,
+        "energy_total": 265.2719558964415,
+        "fraction": 0.06891507711536927,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.10.ffn_down.weight",
+        "dtype": "Q4_K",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.6542094053872514,
+        "energy_total": 1343.9853365759807,
+        "fraction": 0.0004867682612177565,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 754031,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 48785,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 11,
+      "attn_output": {
+        "tensor": "blk.11.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          12,
+          4,
+          0,
+          2,
+          6,
+          10,
+          1,
+          3,
+          7,
+          13,
+          11,
+          9,
+          8,
+          5
+        ],
+        "head_columns": [
+          [
+            768,
+            832
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            320,
+            384
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 20.512309511377047,
+        "energy_total": 243.50206663639102,
+        "fraction": 0.0842387491602156,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.11.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.723504232342671,
+        "energy_total": 1480.931171904675,
+        "fraction": 0.000488546831931526,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753330,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49486,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 12,
+      "attn_output": {
+        "tensor": "blk.12.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          2,
+          10,
+          6,
+          0,
+          3,
+          9,
+          12,
+          11,
+          8,
+          5,
+          1,
+          13,
+          7,
+          4
+        ],
+        "head_columns": [
+          [
+            128,
+            192
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            256,
+            320
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 20.853171760111266,
+        "energy_total": 256.30088773866544,
+        "fraction": 0.08136207386598672,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.12.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.8170688705779124,
+        "energy_total": 1533.1323509907302,
+        "fraction": 0.0005329408580087114,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753664,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49152,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 13,
+      "attn_output": {
+        "tensor": "blk.13.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          6,
+          9,
+          4,
+          12,
+          10,
+          13,
+          2,
+          5,
+          11,
+          8,
+          7,
+          3,
+          1,
+          0
+        ],
+        "head_columns": [
+          [
+            384,
+            448
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            0,
+            64
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 22.229811716606235,
+        "energy_total": 243.05047223543755,
+        "fraction": 0.09146170962824839,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.13.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.7769388522879039,
+        "energy_total": 1587.9440459159591,
+        "fraction": 0.0004892734440398682,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 754338,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 48478,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 14,
+      "attn_output": {
+        "tensor": "blk.14.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          0,
+          13,
+          9,
+          4,
+          5,
+          2,
+          7,
+          8,
+          6,
+          12,
+          3,
+          1,
+          11,
+          10
+        ],
+        "head_columns": [
+          [
+            0,
+            64
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            640,
+            704
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 21.434822590881286,
+        "energy_total": 269.5616708349231,
+        "fraction": 0.07951732352930754,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.14.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.7431749229473674,
+        "energy_total": 1565.7867673804003,
+        "fraction": 0.0004746335442537411,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753484,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49332,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 15,
+      "attn_output": {
+        "tensor": "blk.15.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          1,
+          4,
+          13,
+          11,
+          6,
+          5,
+          2,
+          10,
+          12,
+          7,
+          8,
+          0,
+          9,
+          3
+        ],
+        "head_columns": [
+          [
+            64,
+            128
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            192,
+            256
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 22.335288911648234,
+        "energy_total": 260.8212887142606,
+        "fraction": 0.08563445500078551,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.15.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.7842025458944917,
+        "energy_total": 1656.5998899213164,
+        "fraction": 0.0004733807787055563,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753625,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49191,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 16,
+      "attn_output": {
+        "tensor": "blk.16.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          7,
+          12,
+          13,
+          1,
+          0,
+          8,
+          10,
+          3,
+          11,
+          6,
+          2,
+          4,
+          5,
+          9
+        ],
+        "head_columns": [
+          [
+            448,
+            512
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            576,
+            640
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 20.910530387378373,
+        "energy_total": 302.49168959985167,
+        "fraction": 0.06912761939027044,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.16.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.7572818286631798,
+        "energy_total": 1524.8287006673768,
+        "fraction": 0.0004966340339290162,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 755491,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 47325,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 17,
+      "attn_output": {
+        "tensor": "blk.17.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          10,
+          13,
+          12,
+          9,
+          5,
+          7,
+          3,
+          1,
+          6,
+          0,
+          8,
+          4,
+          2,
+          11
+        ],
+        "head_columns": [
+          [
+            640,
+            704
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            704,
+            768
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 20.63833884181177,
+        "energy_total": 288.6452923442066,
+        "fraction": 0.07150069441354602,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.17.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.7476972706190554,
+        "energy_total": 1475.8023230548974,
+        "fraction": 0.0005066378192652041,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 752273,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 50543,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 18,
+      "attn_output": {
+        "tensor": "blk.18.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          4,
+          12,
+          2,
+          6,
+          11,
+          1,
+          3,
+          7,
+          9,
+          13,
+          8,
+          0,
+          5,
+          10
+        ],
+        "head_columns": [
+          [
+            256,
+            320
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            640,
+            704
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 22.457261724958368,
+        "energy_total": 306.134635828972,
+        "fraction": 0.07335746791325026,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.18.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.7966948723079291,
+        "energy_total": 1604.9675050064661,
+        "fraction": 0.0004963931480374235,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753378,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49438,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 19,
+      "attn_output": {
+        "tensor": "blk.19.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          2,
+          3,
+          5,
+          4,
+          0,
+          1,
+          11,
+          10,
+          12,
+          9,
+          6,
+          8,
+          7,
+          13
+        ],
+        "head_columns": [
+          [
+            128,
+            192
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            832,
+            896
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 24.829449107923818,
+        "energy_total": 263.58656191949285,
+        "fraction": 0.0941984634084171,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.19.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 1.0399621155829257,
+        "energy_total": 1686.5967978696228,
+        "fraction": 0.0006166038717116767,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753271,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49545,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 20,
+      "attn_output": {
+        "tensor": "blk.20.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          6,
+          11,
+          8,
+          4,
+          9,
+          2,
+          10,
+          5,
+          7,
+          13,
+          0,
+          3,
+          1,
+          12
+        ],
+        "head_columns": [
+          [
+            384,
+            448
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            768,
+            832
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 24.301290612257525,
+        "energy_total": 356.06361210927435,
+        "fraction": 0.0682498570081336,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.20.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.7700351505661047,
+        "energy_total": 1745.9980832743754,
+        "fraction": 0.00044102863453435837,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753003,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 49813,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 21,
+      "attn_output": {
+        "tensor": "blk.21.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          0,
+          5,
+          11,
+          1,
+          8,
+          4,
+          10,
+          13,
+          7,
+          2,
+          6,
+          9,
+          12,
+          3
+        ],
+        "head_columns": [
+          [
+            0,
+            64
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            640,
+            704
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            192,
+            256
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 23.323006806594055,
+        "energy_total": 384.7086343317044,
+        "fraction": 0.06062511918171412,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.21.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.9669206210777236,
+        "energy_total": 1790.4009962498312,
+        "fraction": 0.000540058133961628,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 753957,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 48859,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 22,
+      "attn_output": {
+        "tensor": "blk.22.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          0,
+          4,
+          2,
+          9,
+          8,
+          1,
+          13,
+          12,
+          6,
+          5,
+          11,
+          7,
+          3,
+          10
+        ],
+        "head_columns": [
+          [
+            0,
+            64
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            192,
+            256
+          ],
+          [
+            640,
+            704
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 23.39430830460743,
+        "energy_total": 373.96835810736707,
+        "fraction": 0.06255691904792351,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.22.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.9845514604554866,
+        "energy_total": 1837.554646696982,
+        "fraction": 0.0005357943842514969,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 755101,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 47715,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    },
+    {
+      "layer": 23,
+      "attn_output": {
+        "tensor": "blk.23.attn_output.weight",
+        "dtype": "Q5_0",
+        "shape": [
+          896,
+          896
+        ],
+        "zeroed_heads": [
+          3,
+          2,
+          4,
+          13,
+          7,
+          5,
+          12,
+          6,
+          9,
+          0,
+          11,
+          8,
+          1,
+          10
+        ],
+        "head_columns": [
+          [
+            192,
+            256
+          ],
+          [
+            128,
+            192
+          ],
+          [
+            256,
+            320
+          ],
+          [
+            832,
+            896
+          ],
+          [
+            448,
+            512
+          ],
+          [
+            320,
+            384
+          ],
+          [
+            768,
+            832
+          ],
+          [
+            384,
+            448
+          ],
+          [
+            576,
+            640
+          ],
+          [
+            0,
+            64
+          ],
+          [
+            704,
+            768
+          ],
+          [
+            512,
+            576
+          ],
+          [
+            64,
+            128
+          ],
+          [
+            640,
+            704
+          ]
+        ],
+        "column_stride": 1,
+        "columns_zeroed": 896,
+        "all_heads_zeroed": true,
+        "energy_removed": 17.518992474493718,
+        "energy_total": 333.7323894966012,
+        "fraction": 0.05249413310143257,
+        "quant_blocks_per_row_covered": 28,
+        "quant_terms": {
+          "block_els": 32,
+          "head_dim": 64,
+          "head_blocks_on_quant_grid": true
+        }
+      },
+      "ffn_down": {
+        "tensor": "blk.23.ffn_down.weight",
+        "dtype": "IQ3_S",
+        "shape": [
+          896,
+          4864
+        ],
+        "zeroed_neurons": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31
+        ],
+        "column_stride": 1,
+        "quant_block_els": 256,
+        "quant_blocks_touched_per_row": 1,
+        "quant_blocks_touched_total": 896,
+        "neighbour_columns_inside_a_touched_block": 224,
+        "energy_removed": 0.6487722393630458,
+        "energy_total": 1443.3321182882532,
+        "fraction": 0.00044949615625021185,
+        "quant_terms": {
+          "block_els": 256,
+          "quant_blocks_touched": 1,
+          "columns_shared_with_untouched_neighbours": 224
+        }
+      },
+      "delta_checks": {
+        "attn_output": {
+          "support_elements": 751164,
+          "expected_elements": 802816,
+          "already_zero_weight_elements": 51652,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 896,
+          "expected_columns": 896,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        },
+        "ffn_down": {
+          "support_elements": 28672,
+          "expected_elements": 28672,
+          "already_zero_weight_elements": 0,
+          "support_pattern_matches": true,
+          "support_inside_expected": true,
+          "columns_touched": 32,
+          "expected_columns": 32,
+          "columns_already_zero": 0,
+          "columns_match_expected": true,
+          "outside_support_is_zero": true,
+          "inside_support_is_negative_weight": true,
+          "columns_are_disjoint": true
+        }
+      }
+    }
+  ]
+}

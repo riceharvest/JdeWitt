@@ -6,7 +6,7 @@ import pytest
 from jdewitt import ggufio, knockout as kn
 from jdewitt.quants import CODECS
 
-HIDDEN, FFN, N_VOCAB, N_HEADS = 32, 256, 8, 4
+HIDDEN, FFN, N_VOCAB, N_HEADS = 32, 512, 8, 4  # FFN spans two Q4_K blocks per row
 HEAD_DIM = HIDDEN // N_HEADS  # 8
 
 
@@ -263,3 +263,71 @@ def test_denial_forms_prefers_the_grown_surface_table():
     table = kn.denial_forms()
     assert len(table['forms']) >= 20
     assert table['sha256'] and table['source'].endswith('.json')
+
+
+def test_knock_out_blocks_leaves_every_untouched_quant_block_byte_identical(tmp_path):
+    path = tmp_path / 'fixture.gguf'
+    _write_gguf(path)
+    pristine = tmp_path / 'pristine.gguf'
+    pristine.write_bytes(path.read_bytes())
+    pristine_sha = hashlib.sha256(pristine.read_bytes()).hexdigest()
+    shapes = kn.read_shapes(path)
+    down = kn.fast_dequant(path, 'blk.0.ffn_down.weight')
+    direction = kn.fast_dequant(path, 'token_embd.weight')[0].reshape(1, -1)
+    basis, _spectrum, _rank = kn.orthonormal_basis(direction)
+    neuron = int(kn.top_k(kn.score_neurons(down, basis)['subspace_cos'], 1)[0])
+    delta, _checks = kn.block_delta(down, neuron_ids=[neuron])
+    entry = shapes['blk.0.ffn_down.weight']
+    block_bytes, block_els = CODECS[entry['dtype']][:2]
+    touched = set(int(index) for index in np.unique(np.flatnonzero(delta.reshape(-1)) // block_els))
+
+    sidecar = tmp_path / 'revert.npz'
+    patch = kn.knock_out_blocks(path, {'blk.0.ffn_down.weight': delta}, revert_path=sidecar)
+    report = patch['tensors'][0]
+    assert report['blocks_touched'] == len(touched) == HIDDEN  # one block per row holds the column
+    assert report['zeroed_elements'] == HIDDEN
+    assert report['blocks_untouched_byte_identical'] == report['blocks'] - report['changed_blocks']
+    assert report['changed_blocks'] < report['blocks']  # the other block of every row stays put
+
+    # every quant block that carries no zero is byte-identical, and so is the header
+    before = pristine.read_bytes()
+    after = path.read_bytes()
+    blocks = entry['n_bytes'] // block_bytes
+    moved = 0
+    for index in range(blocks):
+        start = entry['offset'] + index * block_bytes
+        slice_ = slice(start, start + block_bytes)
+        if after[slice_] != before[slice_]:
+            moved += 1
+            assert index in touched, f'block {index} moved but carries no zero'
+    assert moved > 0
+    # a touched block may still be byte-identical when the zeroed element already
+    # quantized to 0, which is why the claim is "only touched blocks can move"
+    assert moved <= len(touched)
+    assert after[:entry['offset']] == before[:entry['offset']]  # header/metadata untouched
+
+    # the revert sidecar restores the artifact byte for byte
+    reverted = ggufio.revert_inplace(path, sidecar)
+    assert reverted['restored_sha256'] == pristine_sha
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == pristine_sha
+
+
+def test_knock_out_blocks_refuses_an_empty_or_misshaped_mask(tmp_path):
+    path = tmp_path / 'fixture.gguf'
+    _write_gguf(path)
+    down = kn.fast_dequant(path, 'blk.0.ffn_down.weight')
+    with pytest.raises(ValueError, match='mask is empty'):
+        kn.knock_out_blocks(path, {'blk.0.ffn_down.weight': np.zeros_like(down)})
+    with pytest.raises(ValueError, match='tensor shape'):
+        kn.knock_out_blocks(path, {'blk.0.ffn_down.weight': np.ones((2, 2), dtype=np.float32)})
+
+
+def test_a_fully_zeroed_block_ships_as_zeros_in_every_touched_type():
+    # The knockout relies on this: when a mask zeroes a whole block (k >= n_heads
+    # zeroes all of o_proj), the encoder must emit a block that decodes to 0.0.
+    for name in ('Q5_0', 'Q4_K', 'IQ3_S', 'IQ4_NL'):
+        block_bytes, block_els, quantize, dequantize = CODECS[name]
+        raw = np.asarray(quantize(np.zeros(block_els * 2, dtype=np.float32)), dtype=np.uint8)
+        assert raw.size == block_bytes * 2, name
+        values = dequantize(raw, block_els * 2)
+        assert np.all(np.asarray(values) == 0.0), name

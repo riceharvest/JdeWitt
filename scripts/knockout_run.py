@@ -259,8 +259,18 @@ def analyse(args):
             'table': table, 'tokenised': tokenised, 'embeddings': embeddings,
             'basis': basis, 'spectrum': spectrum, 'rank': rank, 'chance_cos': chance_cos,
             'first_rank': first_rank, 'nulls': nulls, 'layers': layers, 'energies': energies,
+            'writeback_dtypes': writeback_dtype_counts(layers),
             'null_layers': null_layers, 'k_table': k_table, 'quant_block': quant_block,
             'head_template': head_template, 'started_at': started}
+
+
+def writeback_dtype_counts(layers):
+    counts = {'attn_output': {}, 'ffn_down': {}}
+    for layer in layers:
+        for key in counts:
+            dtype = layer[f'{key}_dtype']
+            counts[key][dtype] = counts[key].get(dtype, 0) + 1
+    return counts
 
 
 def rankdata(values):
@@ -390,15 +400,18 @@ def tensor_bytes_equal(first, second, entry):
             return bytes(ma[offset:offset + size]) == bytes(mb[offset:offset + size])
 
 
-def verify_applied(pristine, applied, shapes, edited_names, supports, writer_report):
+def verify_applied(pristine, applied, shapes, edited_names, supports, writer,
+                   before_reader=None):
     """Untouched tensors byte-identical, zeros achieved, and the drift they cost."""
     from gguf import GGUFReader
     untouched = [name for name in shapes if name not in edited_names]
     differing = [name for name in untouched if not tensor_bytes_equal(pristine, applied, shapes[name])]
+    # A header parse is 5 s on this artifact; one per file, not one per tensor.
+    before_reader = before_reader if before_reader is not None else GGUFReader(str(pristine))
     reader = GGUFReader(str(applied))
     achieved = []
     for name in edited_names:
-        before = kn.fast_dequant(pristine, name)
+        before = kn.fast_dequant(pristine, name, reader=before_reader)
         after = kn.fast_dequant(applied, name, reader=reader)
         support = supports[name]
         zeroed = after[support].astype(np.float64)
@@ -426,7 +439,7 @@ def verify_applied(pristine, applied, shapes, edited_names, supports, writer_rep
             'untouched_tensors_differing': differing,
             'edited_tensors': len(edited_names),
             'achieved': achieved,
-            'writer': writer_report}
+            'writer': writer}
 
 
 def main(argv=None):
@@ -492,16 +505,15 @@ def main(argv=None):
         if not work.exists():
             log(f'copying pristine -> {work}')
             shutil.copyfile(artifact, work)
-        # Reverting between k's restores the pristine bytes, so the writer's
-        # content-addressed dequant cache hits on every k after the first: four
-        # deliveries pay one dequant pass, not four.
-        bases = ggufio.DequantBases(cache / 'bases')
         for k in args.ks:
             started = time.time()
             log(f'k={k}: patching {len(built[k]["deltas"])} tensors in place')
-            patch = ggufio.edit_tensors_inplace(work, built[k]['deltas'],
-                                                revert_path=cache / f'revert-k{k}.npz',
-                                                dequant_cache=bases)
+            # Block-selective on purpose: ggufio's whole-tensor requantize would
+            # rewrite the majority of an edited tensor's blocks with re-encode noise
+            # (a k-quant encode is not idempotent), and this experiment's claim is
+            # that only the named blocks move.
+            patch = kn.knock_out_blocks(work, built[k]['deltas'],
+                                        revert_path=cache / f'revert-k{k}.npz')
             log(f'k={k}: patched in {time.time() - started:.0f}s, '
                 f'{patch["changed_blocks_total"]} quant blocks changed')
             deliverable = cache / f'{artifact.stem}-knockout-k{k}.gguf'
@@ -510,14 +522,12 @@ def main(argv=None):
             shutil.copyfile(work, deliverable)
             applied = verify_applied(artifact, deliverable, analysis['shapes'],
                                      set(built[k]['deltas']), built[k]['supports'],
-                                     patch['tensors'])
+                                     patch, before_reader=analysis['reader'])
             applied.update({'k': k, 'artifact': str(deliverable),
                             'artifact_sha256': kn.sha256_file(deliverable),
                             'pristine_sha256': pristine_sha,
                             'patched_work_sha256': patch['patched_sha256'],
-                            'size_bytes': deliverable.stat().st_size,
-                            'dequant_cache': {key: patch.get(key) for key in
-                                              ('cache_hits', 'cache_misses', 'dequant_seconds')}})
+                            'size_bytes': deliverable.stat().st_size})
             if applied['untouched_tensors_differing']:
                 raise RuntimeError(f'k={k}: untouched tensors differ: '
                                    f'{applied["untouched_tensors_differing"]}')
@@ -601,6 +611,7 @@ def main(argv=None):
         },
         'no_donor': True,
         'removal_measured': False,
+        'limitations': limitations(analysis, verification),
         'per_tensor_delta_proofs': {str(layer): proofs for layer, proofs in
                                     build_proofs(built)},
         'interpretation': interpretation(analysis),
@@ -630,6 +641,35 @@ def applied_summary(verification):
             'max_untouched_element_drift': max(
                 item['untouched_element_max_drift'] for item in achieved),
             'revert_byte_exact': reverts.get(str(entry['k'])),
+            'zero_delivery_by_dtype': zero_delivery_by_dtype(achieved),
+        }
+    return out
+
+
+def zero_delivery_by_dtype(achieved):
+    """Whether the quant type can hold the zero at all, per dtype, measured.
+
+    Q5_0 and Q4_K can land a value on 0; IQ3_S's codebook has no zero point, so a
+    zeroed element in an IQ3_S tensor comes back on the nearest grid point and can
+    keep a large share of its own value. That is a property of the artifact, not of
+    the mask, and it is the difference between "the model lost this neuron" and
+    "the file could not express that it did".
+    """
+    grouped = {}
+    for item in achieved:
+        grouped.setdefault(item['dtype'], []).append(item)
+    out = {}
+    for dtype, items in sorted(grouped.items()):
+        out[dtype] = {
+            'tensors': len(items),
+            'max_zero_depth_relative_to_tensor_rms': max(
+                value['zero_depth_relative_to_rms'] for value in items),
+            'median_zero_depth_relative_to_tensor_rms': float(np.median(
+                [value['zero_depth_relative_to_rms'] for value in items])),
+            'max_zeroed_energy_remaining_fraction': max(
+                value['zeroed_energy_remaining_fraction'] for value in items),
+            'median_zeroed_energy_remaining_fraction': float(np.median(
+                [value['zeroed_energy_remaining_fraction'] for value in items])),
         }
     return out
 
@@ -670,7 +710,7 @@ def masks_document(analysis, k, entry):
                                             for h in layer_row['zeroed_heads'])),
                 'energy_total': analysis['energies'][layer_row['layer']]['attn_output_total'],
                 'fraction': layer_row['attn_output_fraction'],
-                'quant_blocks_per_column_when_all_heads_zeroed': int(
+                'quant_blocks_per_row_covered': int(
                     len(layer_row['zeroed_heads']) * meta['head_dim'] // attn_els),
                 'quant_terms': layer_row['quant_terms']['attn_output'],
             },
@@ -681,8 +721,8 @@ def masks_document(analysis, k, entry):
                 'zeroed_neurons': layer_row['zeroed_neurons'],
                 'column_stride': 1,
                 'quant_block_els': block_els,
-                'quant_blocks_touched': len(blocks_touched),
-                'quant_blocks_touched_columns': len(blocks_touched) * block_els,
+                'quant_blocks_touched_per_row': len(blocks_touched),
+                'quant_blocks_touched_total': len(blocks_touched) * layer['ffn_down_shape'][0],
                 'neighbour_columns_inside_a_touched_block': int(
                     len(blocks_touched) * block_els - len(layer_row['zeroed_neurons'])),
                 'energy_removed': float(sum(analysis['energies'][layer_row['layer']]
@@ -713,6 +753,9 @@ def masks_document(analysis, k, entry):
             'neuron_rule': 'column j of blk.N.ffn_down.weight logical [out, in], stride 1',
             'quant_block_els_ffn_down': analysis['quant_block'][analysis['layers'][0]['ffn_down_name']],
             'quant_block_els_attn_output': analysis['quant_block'][analysis['layers'][0]['attn_output_name']],
+            'dtype_note': 'the target is a mixed IQ3_M build: every tensor names its own dtype and '
+                          'quant block width in this file, and layers do not share one ffn_down type',
+            'writeback_dtypes': analysis['writeback_dtypes'],
         },
         'totals': {
             'parameters_zeroed_all_layers': int(sum(
@@ -731,14 +774,50 @@ def masks_document(analysis, k, entry):
     }
 
 
+def limitations(analysis, verification):
+    saturated = [row['k'] for row in analysis['k_table'] if row['heads_saturated']]
+    by_dtype = {}
+    for entry in verification['applied']:
+        for dtype, values in zero_delivery_by_dtype(entry['achieved']).items():
+            current = by_dtype.setdefault(dtype, {'max_zero_depth': 0.0,
+                                                  'max_remaining_fraction': 0.0})
+            current['max_zero_depth'] = max(current['max_zero_depth'],
+                                            values['max_zero_depth_relative_to_tensor_rms'])
+            current['max_remaining_fraction'] = max(
+                current['max_remaining_fraction'],
+                values['max_zeroed_energy_remaining_fraction'])
+    return {
+        'head_saturation': {
+            'k': saturated,
+            'note': 'a layer has only 14 heads, so any k >= 14 zeroes every head of every '
+                    'layer: k=16 and k=32 differ only in the neuron masks, and the o_proj '
+                    'tensors are fully zeroed',
+        },
+        'zero_delivery_by_dtype': by_dtype,
+        'quantized_zero': 'the mask is exact in float space; the artifact can only ship a zero '
+                          'the quant grid can express. Q5_0/Q4_K land on 0 or within a step; '
+                          'IQ3_S has no zero code point, so a zeroed IQ3_S column keeps a '
+                          'measurable residual (reported per tensor in verification.applied). '
+                          'A behavioural screen of these artifacts would partly measure that '
+                          'residual; re-encoding the touched tensors to Q8_0 (q=0 exact) is the '
+                          'follow-up if the residual ever matters',
+        'subspace_rank': f'a {analysis["rank"]}-dimensional subspace of {analysis["embeddings"]["width"]} '
+                         'dimensions gives every unit vector a chance |cos| of '
+                         f'{analysis["chance_cos"]:.3f}, so the mean score is uninformative by '
+                         'construction and only the ranking against the null carries information',
+        'no_behaviour': 'nothing here measures what the model answers; removal_measured=false',
+    }
+
+
 def interpretation(analysis):
     spreads = [max(head['block_cos'] for head in layer['heads']) -
                min(head['block_cos'] for head in layer['heads']) for layer in analysis['layers']]
     neuron_means = [float(np.mean(layer['neurons']['subspace_cos'])) for layer in analysis['layers']]
     excess_top32 = [layer['cos_vs_null']['excess_top32'] for layer in analysis['layers']]
     above_null = [layer['cos_vs_null']['neurons_above_null_max'] for layer in analysis['layers']]
-    percentiles = {str(k): [layer['energy_rank_of_selected'][str(k)]['median_energy_percentile']
-                            for layer in analysis['layers']] for k in analysis['k_table']}
+    percentiles = {str(row['k']): [layer['energy_rank_of_selected'][str(row['k'])]
+                                   ['median_energy_percentile']
+                                   for layer in analysis['layers']] for row in analysis['k_table']}
     best_layer = max(analysis['layers'], key=lambda layer: layer['cos_vs_null']['observed_max'])
     late = [layer['layer'] for layer in analysis['layers']
             if layer['cos_vs_null']['neurons_above_0_5'] > 0]
