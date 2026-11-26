@@ -258,6 +258,11 @@ def analyse(args, resolver, inventory, head, targets, shapes):
             mean_edited, _ = project_span(W, np.outer(d_mean, d_mean))
             mean_channels = token_channel_norms(mean_edited, directions['directions'])
             mean_own_channel = float(np.linalg.norm(d_mean @ mean_edited.T))
+            # What the SPAN edit leaves of the mean axis's own channel. d̄ is 55°
+            # out of the span, so this is not zero and is measured, not inferred
+            # from the cosine.
+            span_keeps_contrast = float(np.linalg.norm(
+                d_mean @ (W - W @ P).T))
             energies = token_energies(W, directions['directions'])
             module = 'attn' if '.attn_output.' in name else 'ffn'
             row = {
@@ -280,6 +285,7 @@ def analyse(args, resolver, inventory, head, targets, shapes):
                 'mean_axis_token_channel_max_relative': r(
                     float(mean_channels.max()) / stats['norm_fro'], 6),
                 'mean_axis_own_channel_relative': r(mean_own_channel / stats['norm_fro'], 3),
+                'span_edit_mean_axis_channel_relative': r(span_keeps_contrast / stats['norm_fro'], 6),
                 'per_token_energy_relative': [r(v / stats['norm_fro'], 5)
                                               for v in energies['energies']],
                 'token_energy_over_span_energy': r(
@@ -390,6 +396,14 @@ def analyse(args, resolver, inventory, head, targets, shapes):
                 row['mean_axis_own_channel_relative'] <= 1e-12 for row in edit_rows),
             'mean_axis_token_channel_mean_relative': r(float(np.mean(
                 [row['mean_axis_token_channel_mean_relative'] for row in edit_rows])), 6),
+            'span_edit_mean_axis_channel_relative_mean': r(float(np.mean(
+                [row['span_edit_mean_axis_channel_relative'] for row in edit_rows])), 6),
+            'span_edit_mean_axis_channel_relative_min': r(float(np.min(
+                [row['span_edit_mean_axis_channel_relative'] for row in edit_rows])), 6),
+            'span_edit_mean_axis_channel_relative_max': r(float(np.max(
+                [row['span_edit_mean_axis_channel_relative'] for row in edit_rows])), 6),
+            'span_edit_closes_the_contrast_channel': bool(max(
+                row['span_edit_mean_axis_channel_relative'] for row in edit_rows) <= 1e-12),
         },
     }
 

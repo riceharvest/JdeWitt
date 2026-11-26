@@ -216,3 +216,12 @@ def test_span_edit_closes_every_token_channel_but_the_mean_axis_only_its_own():
     before = token_channel_norms(W, probe.reshape(1, -1))[0]
     after = token_channel_norms(edited_mean, probe.reshape(1, -1))[0]
     assert abs(before - after) <= 1e-12 * before
+
+    # and the span edit leaves a direction OUTSIDE the span untouched: the two
+    # projectors close different channels, which is why the costs differ
+    outside = np.linalg.svd(Q)[2][-1]
+    outside = outside / np.linalg.norm(outside)
+    before = token_channel_norms(W, outside.reshape(1, -1))[0]
+    after = token_channel_norms(edited, outside.reshape(1, -1))[0]
+    assert before > 0.01 * np.linalg.norm(W)
+    assert abs(before - after) <= 1e-12 * before
