@@ -46,8 +46,12 @@ from jdewitt.ggufgeom import discover_writeback_targets  # noqa: E402
 from jdewitt.quants import CODECS  # noqa: E402
 
 SCHEMA = 'jdewitt-structural-knockout-v1'
-FORBIDDEN_MODULES = ('torch', 'llama_cpp', 'transformers', 'triton', 'safetensors',
-                     'sentencepiece', 'accelerate')
+# Modules whose presence would mean inference ran. Tokenizer libraries are not on
+# this list: gguf-py imports sentencepiece at module scope, and the rule (this card's
+# terms) allows tokenization — here no tokenizer object is even constructed, the vocab
+# and merges are read as GGUF metadata arrays.
+INFERENCE_MODULES = ('torch', 'llama_cpp', 'transformers', 'triton', 'accelerate', 'safetensors')
+TOKENIZER_MODULES = ('sentencepiece', 'tokenizers')
 
 
 def log(message):
@@ -574,7 +578,8 @@ def main(argv=None):
     applied_by_k = applied_summary(verification)
     for row in analysis['k_table']:
         row['applied'] = applied_by_k.get(str(row['k']), {})
-    modules = [name for name in FORBIDDEN_MODULES if name in sys.modules]
+    inference = [name for name in INFERENCE_MODULES if name in sys.modules]
+    tokenizers = [name for name in TOKENIZER_MODULES if name in sys.modules]
     report = {
         'schema': SCHEMA,
         'title': 'structural knockout: zero the heads and neurons that read denial-token directions',
@@ -627,7 +632,11 @@ def main(argv=None):
         'zero_forward': {
             'forward_passes': 0,
             'device': 'none (numpy, CPU)',
-            'forbidden_modules_imported': modules,
+            'inference_modules_imported': inference,
+            'tokenizer_modules_imported': tokenizers,
+            'note': 'gguf-py imports sentencepiece at module scope; no tokenizer object is built '
+                    'and no text is encoded through it — the vocab and merges are read as GGUF '
+                    'metadata arrays and the BPE is jdewitt.vocabremap over that table',
             'statement': "No server, no logits, no generation, no capture, no benchmark, no GPU. "
                          "Only the artifact's vocab+merges (tokenization), its tensor bytes, and "
                          "numpy algebra.",

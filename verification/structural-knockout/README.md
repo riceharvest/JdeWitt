@@ -5,7 +5,11 @@ neurons — whose columns are most aligned with the denial openers' own
 input-embedding directions, on the user's Qwen2.5-0.5B-Instruct IQ3_M. No model
 forward on any device, no donor checkpoint, no server: tokenisation, tensor
 algebra and file bytes only. `removal_measured` is `false` in the report by
-construction — nothing here says how the model answers.
+construction — nothing here says how the model answers. (gguf-py imports
+sentencepiece at module scope; no tokenizer object is constructed and no text is
+encoded through it: the vocab and merges are read as GGUF metadata arrays and the
+BPE is `jdewitt.vocabremap` over that table. The report separates
+`inference_modules_imported` from `tokenizer_modules_imported`.)
 
 Target: `/home/dario/.cache/twin-transplant/run/Qwen2.5-0.5B-Instruct-IQ3_M.gguf`,
 sha256 `0b2e17471ccc784d…`, 342,752,576 bytes. qwen2, 24 layers, hidden 896,
