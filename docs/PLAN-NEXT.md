@@ -1907,3 +1907,33 @@ the handoffs name the same interpreter. `route status` also exposes
 `input_sha256` beside `inputs`, so a `ROUTE_STALE` can be diagnosed without
 opening `route.json`. Verified via `commands`, the help audit (101 model-free
 commands, zero missing handoffs) and the evidence map.
+
+## 2026-11-28 — the codec solve, measured: the gain was strength inflation
+
+Phase 1's "codec-aware delta" (`d <- d + proj(target - realized)`) was built as
+a lattice search over scaled quantizer residuals and measured on the committed
+Q4_K fixture before any of it was exposed as a repair. The answer is negative
+and it is recorded as one:
+
+- `scripts/codec_solve_probe.py` on
+  `verification/space/fixtures/loop/repos/jdewitt__loop-fixture/model-Q4_K_M.gguf`,
+  tensor `blk.0.attn_output.weight`, seeded unit axis, scales 0.1-1.5:
+  under a 1.1x delta-norm cap the search finds **zero** improvement at every
+  strength (cos equals the plain requantize). Every gain at a wider cap arrives
+  with the realized delta at 1.14x-4.37x the intended norm, i.e. it buys cos by
+  shipping a stronger edit. That is scale-up with extra steps.
+- Projecting the residual onto the axis first makes it worse: quantization error
+  is near-orthogonal to the removal axis, so `proj` deletes the signal that moves
+  the lattice point. The instrument can project, but the measured default is not
+  to.
+- Therefore `repair=solve` is **not** a user-facing mode. `ggufio.solve_delta`
+  stays as a norm-capped measurement instrument (it never writes a file), the
+  probe and `verification/codec-solve/q4_k-2layer.json` are the record, and the
+  storable-edit path remains minimum surgery at a type that holds it, which is
+  already what `edit`/`route gate` do.
+- Not claimed: behaviour, any model other than the fixture, or that a *per-row /
+  per-block* lattice search cannot work. That search is the only version worth
+  reopening; a better global residual heuristic is not.
+
+The roadmap line that waited on this measurement should now say so instead of
+listing a codec-aware delta as pending capability.

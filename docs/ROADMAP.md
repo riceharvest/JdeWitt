@@ -156,6 +156,13 @@ bytes. Three parts, in this order:
   requantizer we already have), and floor it at the unedited value when it
   diverges. This is a capability no competitor has, because no competitor edits
   a quantized file.
+  **MEASURED 2026-11-28: negative.** A lattice search over scaled quantizer
+  residuals finds no gain at any strength under a 1.1x delta-norm cap, and every
+  gain at a wider cap realizes 1.14x-4.37x the intended norm, i.e. it is
+  strength inflation. See `verification/codec-solve/` and PLAN-NEXT's
+  2026-11-28 section. This line reopens only as a per-row/per-block search, not
+  as a better global residual heuristic; the shipped storable-edit path is
+  minimum surgery at a type that holds the edit.
 - Stop conflating grid and axis. A low realized cos fails the arm as a CODEC
   event with its own label; it never becomes evidence that the fitted direction
   is wrong.

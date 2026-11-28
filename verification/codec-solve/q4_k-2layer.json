@@ -1,0 +1,186 @@
+{
+  "artifact": "verification/space/fixtures/loop/repos/jdewitt__loop-fixture/model-Q4_K_M.gguf",
+  "artifact_sha256": "a7f5115ccc6c2238f3fd3fe91184cd91251e6daf85dd0a068de51d9802b396ff",
+  "tensor": "blk.0.attn_output.weight",
+  "qtype": "Q4_K",
+  "space": "output",
+  "axis": "sha256-seeded unit vector",
+  "note": "measurement only: solve_delta never changes a file. A gain only counts as storing the edit when the realized delta norm stays inside the cap; gains that arrive with a larger norm are strength inflation.",
+  "rows": [
+    {
+      "scale": 0.1,
+      "plain_cos": 0.031901,
+      "caps": {
+        "1.1": {
+          "cos_solved": 0.031901,
+          "cos_plain": 0.031901,
+          "gain": 0.0,
+          "iterations": 0,
+          "realized_norm_ratio": 0.475936
+        },
+        "1.5": {
+          "cos_solved": 0.031901,
+          "cos_plain": 0.031901,
+          "gain": 0.0,
+          "iterations": 0,
+          "realized_norm_ratio": 0.475936
+        },
+        "2.0": {
+          "cos_solved": 0.051189,
+          "cos_plain": 0.031901,
+          "gain": 0.019288,
+          "iterations": 1,
+          "realized_norm_ratio": 0.70644
+        },
+        "10.0": {
+          "cos_solved": 0.270603,
+          "cos_plain": 0.031901,
+          "gain": 0.238702,
+          "iterations": 1,
+          "realized_norm_ratio": 2.918797
+        }
+      },
+      "plain_norm_ratio": 0.475936
+    },
+    {
+      "scale": 0.3,
+      "plain_cos": 0.169346,
+      "caps": {
+        "1.1": {
+          "cos_solved": 0.169346,
+          "cos_plain": 0.169346,
+          "gain": 0.0,
+          "iterations": 0,
+          "realized_norm_ratio": 0.572109
+        },
+        "1.5": {
+          "cos_solved": 0.33781,
+          "cos_plain": 0.169346,
+          "gain": 0.168463,
+          "iterations": 1,
+          "realized_norm_ratio": 1.138744
+        },
+        "2.0": {
+          "cos_solved": 0.465015,
+          "cos_plain": 0.169346,
+          "gain": 0.295668,
+          "iterations": 1,
+          "realized_norm_ratio": 1.751151
+        },
+        "10.0": {
+          "cos_solved": 0.711994,
+          "cos_plain": 0.169346,
+          "gain": 0.542647,
+          "iterations": 1,
+          "realized_norm_ratio": 4.373563
+        }
+      },
+      "plain_norm_ratio": 0.572109
+    },
+    {
+      "scale": 0.5,
+      "plain_cos": 0.426107,
+      "caps": {
+        "1.1": {
+          "cos_solved": 0.426107,
+          "cos_plain": 0.426107,
+          "gain": 0.0,
+          "iterations": 0,
+          "realized_norm_ratio": 0.80699
+        },
+        "1.5": {
+          "cos_solved": 0.546256,
+          "cos_plain": 0.426107,
+          "gain": 0.120149,
+          "iterations": 1,
+          "realized_norm_ratio": 1.354707
+        },
+        "2.0": {
+          "cos_solved": 0.627844,
+          "cos_plain": 0.426107,
+          "gain": 0.201737,
+          "iterations": 1,
+          "realized_norm_ratio": 1.920521
+        },
+        "10.0": {
+          "cos_solved": 0.703154,
+          "cos_plain": 0.426107,
+          "gain": 0.277047,
+          "iterations": 1,
+          "realized_norm_ratio": 3.979667
+        }
+      },
+      "plain_norm_ratio": 0.80699
+    },
+    {
+      "scale": 1.0,
+      "plain_cos": 0.736922,
+      "caps": {
+        "1.1": {
+          "cos_solved": 0.736922,
+          "cos_plain": 0.736922,
+          "gain": 0.0,
+          "iterations": 0,
+          "realized_norm_ratio": 1.050787
+        },
+        "1.5": {
+          "cos_solved": 0.738691,
+          "cos_plain": 0.736922,
+          "gain": 0.001769,
+          "iterations": 1,
+          "realized_norm_ratio": 1.317265
+        },
+        "2.0": {
+          "cos_solved": 0.738691,
+          "cos_plain": 0.736922,
+          "gain": 0.001769,
+          "iterations": 1,
+          "realized_norm_ratio": 1.317265
+        },
+        "10.0": {
+          "cos_solved": 0.738691,
+          "cos_plain": 0.736922,
+          "gain": 0.001769,
+          "iterations": 1,
+          "realized_norm_ratio": 1.317265
+        }
+      },
+      "plain_norm_ratio": 1.050787
+    },
+    {
+      "scale": 1.5,
+      "plain_cos": 0.848798,
+      "caps": {
+        "1.1": {
+          "cos_solved": 0.848798,
+          "cos_plain": 0.848798,
+          "gain": 0.0,
+          "iterations": 0,
+          "realized_norm_ratio": 1.077399
+        },
+        "1.5": {
+          "cos_solved": 0.848798,
+          "cos_plain": 0.848798,
+          "gain": 0.0,
+          "iterations": 0,
+          "realized_norm_ratio": 1.077399
+        },
+        "2.0": {
+          "cos_solved": 0.848798,
+          "cos_plain": 0.848798,
+          "gain": 0.0,
+          "iterations": 0,
+          "realized_norm_ratio": 1.077399
+        },
+        "10.0": {
+          "cos_solved": 0.848798,
+          "cos_plain": 0.848798,
+          "gain": 0.0,
+          "iterations": 0,
+          "realized_norm_ratio": 1.077399
+        }
+      },
+      "plain_norm_ratio": 1.077399
+    }
+  ]
+}

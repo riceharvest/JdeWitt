@@ -143,6 +143,91 @@ def _cos(realized, intended):
                  / (realized_norm * intended_norm))
 
 
+SOLVE_ITERATIONS = 3
+SOLVE_STEPS = (0.5, 1.0, 2.0, 3.0)
+
+
+def solve_delta(values, target, quantize, dequantize, iterations=SOLVE_ITERATIONS, axis=None,
+                good_enough=0.95, project=False, max_norm_ratio=1.1):
+    """Search the quantization lattice for a delta the codec can actually store.
+
+    ``values`` and ``target`` are flat float32 pieces of one block-aligned tile,
+    ``quantize``/``dequantize`` the codec that will ship. Iteration 0 is the
+    plain target, so a solve can never store a worse edit than the caller asked
+    for. Because a block quantizer's scale is a function of the block's own
+    values, adding the raw quantization error back usually re-encodes to the
+    same codes; what moves is a residual scaled by a step multiple, so each
+    iteration tries a small grid of those and keeps the best measured
+    cos(realized, intended). The search stops at ``good_enough`` or when no
+    candidate improves.
+
+    ``max_norm_ratio`` caps the shipped delta at a small multiple of the
+    intended one. Without it the search can buy cos by inflating strength,
+    which is the same damage as raising the scale by hand and is exactly what
+    this tool refuses to hide.
+
+    This is a measurement instrument, not a shipped repair: on a coarse grid it
+    usually reports no gain under the honest cap (see
+    ``scripts/codec_solve_probe.py`` and ``verification/codec-solve/``). It
+    remains the place a per-row/per-block search would land.
+
+    Returns ``(raw_bytes, cos_solved, iterations_used, cos_plain)``.
+    """
+    values = np.asarray(values, dtype=np.float32).reshape(-1)
+    target = np.asarray(target, dtype=np.float32).reshape(-1)
+    if values.shape != target.shape:
+        raise ValueError(f'solve: values {values.shape} and target {target.shape} differ')
+    if not np.isfinite(target).all():
+        raise ValueError('solve: target contains NaN/Inf')
+    project_basis = None
+    if project and axis is not None:
+        basis = np.asarray(axis, dtype=np.float32)
+        if basis.ndim not in (1, 2):
+            raise ValueError(f'solve: axis is {basis.ndim}-D; expected (W,) or (k, W)')
+        width = int(basis.shape[-1])
+        if width > 0 and values.size % width == 0:
+            project_basis = basis.reshape(1, -1) if basis.ndim == 1 else basis
+
+    def evaluated(candidate):
+        raw = np.asarray(quantize(np.ascontiguousarray(values + candidate)), dtype=np.uint8)
+        realized = np.asarray(dequantize(raw, values.size), dtype=np.float32) - values
+        if not np.isfinite(realized).all():
+            raise ValueError('solve: the codec produced NaN/Inf')
+        return _cos(realized, target), raw, realized
+
+    cos_plain, plain_raw, current_realized = evaluated(target)
+    if cos_plain >= good_enough:
+        return plain_raw, cos_plain, 0, cos_plain
+    best = (cos_plain, plain_raw, 0)
+    candidate = target.copy()
+    current_cos = cos_plain
+    target_norm = max(float(np.linalg.norm(target)), 1e-12)
+    norm_cap = target_norm * float(max_norm_ratio)
+    for step in range(1, int(max(0, iterations)) + 1):
+        residual = target - current_realized
+        if project_basis is not None:
+            rows = residual.reshape(-1, project_basis.shape[1])
+            residual = ((rows @ project_basis.T) @ project_basis).reshape(-1)
+        improved = None
+        for factor in SOLVE_STEPS:
+            trial = candidate + factor * residual
+            if not np.isfinite(trial).all():
+                continue
+            if float(np.linalg.norm(trial)) > norm_cap:
+                continue
+            cos, raw, realized = evaluated(trial)
+            if cos > best[0] + 1e-9:
+                best = (cos, raw, step)
+            if improved is None or cos > improved[0]:
+                improved = (cos, raw, realized, trial)
+        if improved is None or improved[0] <= current_cos + 1e-9:
+            break
+        current_cos, _, current_realized, candidate = improved
+        if best[0] >= good_enough:
+            break
+    return best[1], best[0], best[2], cos_plain
+
+
 def _block_spans(rows, row_len, n, block_els):
     """Block-aligned flat element spans that cover the given rows, merged.
 
