@@ -1931,9 +1931,11 @@ and it is recorded as one:
   probe and `verification/codec-solve/q4_k-2layer.json` are the record, and the
   storable-edit path remains minimum surgery at a type that holds it, which is
   already what `edit`/`route gate` do.
-- Not claimed: behaviour, any model other than the fixture, or that a *per-row /
-  per-block* lattice search cannot work. That search is the only version worth
-  reopening; a better global residual heuristic is not.
+- Not claimed: behaviour, any model other than the fixture, or that no
+  per-row/per-block construction can work. The naive one (each row picks its own
+  strength under a per-row cap) was measured and is worse than plain: it selects
+  short realized rows and shrinks the global edit. Reopening needs a global norm
+  budget, not a better local heuristic.
 
 The roadmap line that waited on this measurement should now say so instead of
 listing a codec-aware delta as pending capability.

@@ -44,8 +44,56 @@ def deterministic_axis(name: str, width: int) -> np.ndarray:
     return axis / np.linalg.norm(axis)
 
 
+def per_row_search(matrix, axis, scale, quantize, dequantize, space, block_els,
+                   cap=1.1, steps=31):
+    """Per-row strength search under a per-row delta-norm cap.
+
+    The last version of the codec solve anyone would defend is per row: each
+    row's quantized block is independent, so maybe the strength that stores
+    row i best differs from the one that stores row j best. This measures it:
+    every row picks the candidate scale with the best row cos whose realized
+    row norm stays inside the cap; the report is the global cos of the chosen
+    rows, not the average of row cosines.
+
+    Only defined when a row is a whole number of codec blocks, which is the case
+    where a block belongs to exactly one row.
+    """
+    rows, width = matrix.shape
+    if width % block_els:
+        return {'aligned': False,
+                'detail': f'row width {width} is not a whole number of {block_els}-element blocks'}
+    target = axis_delta(axis, matrix, float(scale), space)
+    best_real = np.empty_like(matrix)
+    best_cos = np.full(rows, -2.0)
+    grid = np.linspace(0.5, 2.0, int(steps))
+    for factor in grid:
+        edited = matrix - float(scale * factor) * np.outer(matrix @ axis, axis)
+        raw = np.asarray(quantize(np.ascontiguousarray(edited.reshape(-1))), dtype=np.uint8)
+        real = np.asarray(dequantize(raw, matrix.size), dtype=np.float32).reshape(rows, width) - matrix
+        for row in range(rows):
+            target_norm = float(np.linalg.norm(target[row]))
+            if target_norm <= 1e-9:
+                continue
+            if float(np.linalg.norm(real[row])) / target_norm > cap:
+                continue
+            cos = _cos(real[row], target[row])
+            if cos > best_cos[row]:
+                best_cos[row] = cos
+                best_real[row] = real[row]
+    got = best_cos > -2
+    if not got.any():
+        return {'aligned': True, 'rows_selected': 0, 'cos': None, 'norm_ratio': None}
+    realized = best_real[got]
+    intended = target[got]
+    return {'aligned': True,
+            'rows_selected': int(got.sum()), 'rows': int(rows),
+            'cos': round(_cos(realized.reshape(-1), intended.reshape(-1)), 6),
+            'norm_ratio': round(float(np.linalg.norm(realized))
+                                / (float(np.linalg.norm(intended)) + 1e-12), 6)}
+
+
 def probe(artifact: Path, tensor: str, scales, space: str, axis_file=None,
-          caps=(1.1, 1.5, 2.0, 10.0), iterations: int = 3) -> dict:
+          caps=(1.1, 1.5, 2.0, 10.0), iterations: int = 3, per_row: bool = False) -> dict:
     values = np.asarray(dequantize_tensor(str(artifact), tensor), dtype=np.float32)
     if values.ndim == 1:
         values = values.reshape(1, -1)
@@ -91,6 +139,9 @@ def probe(artifact: Path, tensor: str, scales, space: str, axis_file=None,
                 'realized_norm_ratio': round(float(np.linalg.norm(solved))
                                              / (target_norm + 1e-12), 6),
             }
+        if per_row:
+            row['per_row_1.1'] = per_row_search(matrix, axis, float(scale), quantize,
+                                                dequantize, space, _els)
         rows.append(row)
     return {'artifact': str(artifact), 'artifact_sha256': hashlib.sha256(
                 artifact.read_bytes()).hexdigest(),
@@ -115,11 +166,13 @@ def main(argv=None):
     parser.add_argument('--space', choices=('output', 'input'), default='output')
     parser.add_argument('--axis-file', type=Path, default=None)
     parser.add_argument('--iterations', type=int, default=3)
+    parser.add_argument('--per-row', action='store_true',
+                        help='also run the per-row strength search under the 1.1x row-norm cap')
     parser.add_argument('--out', type=Path, default=None)
     args = parser.parse_args(argv)
     scales = [float(part) for part in args.scales.split(',') if part.strip()]
     report = probe(args.artifact, args.tensor, scales, args.space, args.axis_file,
-                   iterations=args.iterations)
+                   iterations=args.iterations, per_row=args.per_row)
     text = json.dumps(report, indent=2)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

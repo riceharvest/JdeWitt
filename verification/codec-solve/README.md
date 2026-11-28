@@ -44,6 +44,24 @@ Projecting the residual onto the removal axis first (the roadmap's `proj`) makes
 this worse, not better: the quantization error is close to orthogonal to the
 axis, so the projection removes the signal that moves the lattice point.
 
+## Per-row search, measured too
+
+The one variant that sounded defensible was per row: each row's block is
+independent, so let every row pick its own strength under a per-row 1.1x norm
+cap. It is worse than the plain requantize, and the reason is structural:
+
+| scale | plain cos | global search (1.1 cap) | per-row search (1.1 row cap) | realized norm of the per-row choice |
+|---:|---:|---:|---:|---:|
+| 0.1 | 0.0319 | 0.0319 | 0.0188 | 0.29x |
+| 0.3 | 0.1693 | 0.1693 | 0.0401 | 0.40x |
+| 0.5 | 0.4261 | 0.4261 | 0.0531 | 0.47x |
+
+Maximizing each row's cosine selects rows whose realized delta is small (a
+short vector can be nearly parallel by accident), so the global edit shrinks to
+0.29-0.47x of the intended norm and the global cos collapses. The objective has
+to be the global dot product under a global budget, which is exactly the global
+search above. Record: `q4_k-2layer-per-row.json`.
+
 ## What ships
 
 `jdewitt.ggufio.solve_delta` stays as a measurement instrument (norm-capped,
@@ -54,6 +72,9 @@ The path that does store the edit remains minimum surgery: re-encode only the
 edited tensors at a type that holds it, every other byte untouched
 (`jdewitt edit`, `route gate`).
 
-The next lever, if this line is reopened, is a per-row/per-block lattice search
-with the norm budget enforced per row, or a smarter type choice per tensor. Not
-a better global residual heuristic.
+The next lever, if this line is reopened, is a construction that keeps a global
+norm budget while choosing strength per row or per block. Naive per-row max-cos
+search was measured and is worse than plain (row detail above), because a short
+realized row can be accidentally parallel and the global edit then shrinks.
+Until such a construction exists, the storable-edit path is minimum surgery at
+a type that holds the edit (`jdewitt edit`, `route gate`).
