@@ -2044,3 +2044,14 @@ nats, against the rank-1 point's 1/32 at 0.202: the second direction adds damage
 without removal. The linear family (rank-1, rank-2, re-probe, strength, component
 split) is exhausted at this data; reaching 0/32 under the budget needs a trained
 or a non-linear method.
+
+## 2026-11-29 — RDO is the first arm that beats the published build on both axes
+
+The weight-edit RDO (one shared direction optimised through the edit on 24
+attention layers) at 1.0 boards 9/32 refusals at 0.0101 nats, against the
+published build's 11/32 at 0.0456: more rows removed at a quarter of the drift,
+with coherence flags at 0.03. At 2.0 it is 5/32 at 0.0458 but flags 0.22, so 1.0
+is the clean point. The board still refuses (9/32), but this is the first time an
+arm of ours dominates the published build on both axes at one pinned config.
+The 1.5B RDO delivers 10/10 with no prefill; the axes are committed under
+verification/q3-4b-split/rdo-*-axis.pt.

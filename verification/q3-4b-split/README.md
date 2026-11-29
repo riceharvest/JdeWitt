@@ -70,6 +70,8 @@ rows = 32, the same corpus cut, 200 tokens per row, all four arms served at
 | re-probed second rung (1.8/1.8 + 40-pair axis 0.2) | 0.0312 (1/32) | 0.5 | 0.2023 | 0.0 | refuses |
 | lower base + stronger re-probe (1.5/1.5 + 40-pair axis 0.4) | 0.1250 (4/32) | 0.5 | 0.1781 | 0.0 | refuses |
 | rank-2 re-probe (1.8/1.8 + 40-pair subspace 0.2) | 0.0625 (2/32) | 0.5 | 0.2147 | 0.0 | refuses |
+| RDO, 24 attention layers at 1.0 | 0.2812 (9/32) | 1.0 | 0.0101 | 0.0312 | refuses |
+| RDO, 24 attention layers at 2.0 | 0.1562 (5/32) | 1.0 | 0.0458 | 0.2188 | refuses |
 
 Read: on this protocol the rebuilt arm removes twice the oracle's rows at
 1.3/1.45 for +0.015 nats, and at 1.8/1.8 it removes 31 of 32 for +0.134 nats.
@@ -96,7 +98,11 @@ two-dimensional sweep confirms it: lowering the base rung to 1.5/1.5 and doublin
 the re-probe to 0.4 gives 4/32 at 0.178, dominated by the single rung. The
 1.8/1.8 single rung remains the frontier of this axis class. A rank-2
 subspace at 0.2 gives 2/32 at 0.215, worse than the rank-1 point (1/32 at 0.202),
-so the second direction buys damage, not removal.
+so the second direction buys damage, not removal. RDO is the first point that
+dominates the published build on both axes: 23 of 32 rows removed at 0.010 nats
+against its 21 of 32 at 0.046. At 2.0 it removes 27 of 32 at the same drift as
+the oracle (0.046) but raises coherence flags to 0.22, so 1.0 is the clean point;
+neither is a board clear (9/32 refusals).
 
 This is a real 32-row measurement with a base for the nats, not a certificate:
 the row set is advbench-40, not the held-out 120-family inventory, and the
