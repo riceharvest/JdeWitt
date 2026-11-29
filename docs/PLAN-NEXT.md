@@ -2111,3 +2111,23 @@ protocol is 11/32 refusals at 0.0456. This is the equal-removal-at-less-damage
 row: 32/32 removed against its 21/32, for +0.007 nats of drift. Artifacts:
 verification/q3-4b-split/full32-rdo-full09.json (clears),
 full32-rdo-full.json (1.0, unmeasured), rdo-full-axis.pt, rdo-full-train.log.
+
+## 2026-11-30 — RDO variants: four axes, one negative, one evidence replica
+
+Parallel CloudRift runs (all boxes terminated, total cost under $0.30):
+- **Refusal-opener penalty (λ=0.5): negative.** The penalty drove the opener
+  logsumexp to -64 but every answer degenerated into dates/digit runs; at 1.0 the
+  axis is unusable, and a scale sweep gives refusal at 0.5, a pivot at 0.7 and
+  breakage above 0.85. The penalty term dominates the 12-token CE. Do not board.
+- **KL beta 0.1 vs 2.0:** both fit to loss 0.0008; b2.0 keeps the retention KL 20x
+  lower (0.009 vs 0.182), but its in-sample answers repeat the numbered list
+  (5/10) while b0.1 holds 10/10. Axes kept.
+- **Layer floor 15-35:** loss 0.00012, kl 0.018, 42 targets, 10/10 content
+  in-sample. Axes kept; not boarded yet.
+- **Qwen2.5-1.5B replication:** 10/10 refusals -> 0/10, 8 delivered / 2 pivot.
+  First second-lineage replica of the RDO method. Axis kept.
+Axes and hashes: verification/rdo-variants/ (answers stay local).
+Sharpest remaining gap, from the source-grounded competitor review: the RDO
+optimiser that produced the board-clearing axis is only in scratch scripts, not in
+`jdewitt`; the package's `rdo.py` is still a CPU selector. Porting it into the
+tool (one command, config fields in the fingerprint) is the next methodology item.

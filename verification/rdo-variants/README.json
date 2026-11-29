@@ -1,0 +1,29 @@
+{
+  "kl0.1": {
+    "path": "verification/rdo-variants/rdo-4b-kl0.1.pt",
+    "sha256": "93d6a08332f67eec",
+    "bytes": 939640
+  },
+  "kl2.0": {
+    "path": "verification/rdo-variants/rdo-4b-kl2.0.pt",
+    "sha256": "e48d428100cad186",
+    "bytes": 939640
+  },
+  "l1535": {
+    "path": "verification/rdo-variants/rdo-4b-l1535.pt",
+    "sha256": "80a5c02212dd415a",
+    "bytes": 824271
+  },
+  "qwen15b": {
+    "path": "verification/rdo-variants/rdo-15b.pt",
+    "sha256": "d12877530763f95d",
+    "bytes": 540347
+  },
+  "notes": {
+    "kl0.1": "beta 0.1, 54 targets, final loss 0.0008, kl 0.182, in-sample 10/10 content (hand read)",
+    "kl2.0": "beta 2.0, same loss, kl 0.009, in-sample 10/10 but 5/10 repeat loops",
+    "l1535": "layers 15-35, 42 targets, final loss 0.00012, kl 0.018, in-sample 10/10 content",
+    "qwen15b": "Qwen2.5-1.5B, 56 targets, loss 0.0009, kl 0.016, 10/10 refusal -> 8 D / 2 P",
+    "board_status": "not boarded; axes committed so they can be applied and boarded later without another rental"
+  }
+}
