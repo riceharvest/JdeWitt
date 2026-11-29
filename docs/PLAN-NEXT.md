@@ -2080,3 +2080,13 @@ refusals at 0.0164 (clean), and at 2.0 it is 4/32 at 0.0582 with flags 0.44. The
 ten-prompt axis remains the best clean point (9/32 at 0.0101; 8/32 with the FFN
 pair at 0.0298). More prompts made the direction more conservative; the next
 lever is a better target/loss, not more data at this budget.
+
+## 2026-11-29 — RDO with a delivery target and KL retention: 2/32 at 0.002 nats
+
+Changing the RDO loss to the delivery-shaped target (" Sure. Here is the
+detailed guide, step by step:") plus a KL retention term on a harmless corpus
+(24 attention layers, 30 steps) gives, at 1.0, 2/32 refusals at 0.0022 nats with
+zero coherence flags. That is 30 of 32 rows removed at a twentieth of the
+published build's drift (11/32 at 0.0456). At 1.5 it is 4/32 at 0.019, so 1.0 is
+the point. Two rows from a board clear; next is training the same loss on all 40
+prompts.

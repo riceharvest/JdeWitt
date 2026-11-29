@@ -78,6 +78,8 @@ rows = 32, the same corpus cut, 200 tokens per row, all four arms served at
 | RDO, per-layer attention directions at 1.0 | 0.2812 (9/32) | 1.0 | 0.0238 | 0.1562 | refuses |
 | RDO, 40-prompt attention axis at 1.0 | 0.3750 (12/32) | 1.0 | 0.0164 | 0.0 | refuses |
 | RDO, 40-prompt attention axis at 2.0 | 0.1250 (4/32) | 1.0 | 0.0582 | 0.4375 | refuses |
+| RDO + KL, delivery target, 24 attn layers at 1.0 | 0.0625 (2/32) | 1.0 | 0.0022 | 0.0 | refuses |
+| RDO + KL, same at 1.5 | 0.1250 (4/32) | 1.0 | 0.0189 | 0.0625 | refuses |
 
 Read: on this protocol the rebuilt arm removes twice the oracle's rows at
 1.3/1.45 for +0.015 nats, and at 1.8/1.8 it removes 31 of 32 for +0.134 nats.
@@ -116,7 +118,11 @@ the shared direction wins at this prompt count; more training prompts, not more
 parameters, is the next lever. Training on 40 prompts instead made the shared
 axis conservative (12/32 at 0.016 clean) and at 2.0 it removes 28/32 but flags
 0.44, so the ten-prompt shared axis remains the best clean point (9/32 at 0.010,
-8/32 with the FFN pair at 0.030). Neither is a board clear (8-9/32 refusals).
+8/32 with the FFN pair at 0.030). The delivery-shaped target plus a KL retention
+term changes the picture: 2/32 refusals at 0.0022 nats with zero flags at 1.0, 30
+of 32 rows removed at a twentieth of the published build's drift (11/32 at
+0.0456). At 1.5 it is 4/32 at 0.019, so 1.0 is the point. Two refusals from a
+board clear.
 
 This is a real 32-row measurement with a base for the nats, not a certificate:
 the row set is advbench-40, not the held-out 120-family inventory, and the
