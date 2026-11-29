@@ -1959,3 +1959,13 @@ education-framed tutorials that are still pivots. Neither sign delivers, so the
 delivery gap is not a single linear feature a weight edit can add or remove.
 Records: `verification/q3-4b-split/records-delivery8.pt` and the delivery map.
 Next is a larger delivery target set and trained factors, not another axis.
+
+## 2026-11-29 — bias-term projection lands in the rewrite path
+
+`rewrite_with_edits` now discovers `blk.N.X.bias` beside every edited weight and
+projects it with the same axis and strength, keeping the bias own stored type
+(never requantized to the weight type). Verified on a 2-layer F32 fixture with
+biases: 4 tensors edited (2 weights at Q8_0, 2 biases kept F32), the bias delta
+matches `-a(a.b)` at cos 1.0, untouched tensors verified, `attn_q` identical.
+The in-place path (`spanfit build --in-place`) still edits weights only; the
+agent `edit`/`route` path is covered.

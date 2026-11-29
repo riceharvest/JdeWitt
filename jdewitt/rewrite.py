@@ -172,6 +172,30 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     from .quants import type_id_for_name, type_name_for_id
     header = parse_container(src)
     header['source'] = str(src)
+    # Bias-term projection: a residual-write layer with a bias carries the same
+    # direction on the output side. When the artifact has `blk.N.X.bias` beside an
+    # edited `blk.N.X.weight`, project that bias with the same axis and strength;
+    # the bias keeps its own stored type (it is not requantized to the weight type).
+    edits = dict(edits)
+    bias_names = set()
+    by_name = {tensor['name']: tensor for tensor in header['tensors']}
+    for name in list(edits):
+        edit = edits[name]
+        if not name.endswith('.weight') or not isinstance(edit, tuple):
+            continue
+        bias_name = name[:-len('.weight')] + '.bias'
+        if bias_name not in by_name:
+            continue
+        axis, space = edit
+        if space != 'output':
+            continue
+        bias_len = int(np.prod(tuple(reversed(by_name[bias_name]['dims']))))
+        width = int(np.asarray(axis).shape[-1])
+        if width != bias_len:
+            raise ValueError(f'{bias_name}: bias length {bias_len} does not match the '
+                             f'removal axis width {width}; the bias is not in the axis space')
+        edits[bias_name] = edit
+        bias_names.add(bias_name)
     started = time.monotonic()
     payloads, qtypes, edited_rows = {}, {}, []
     ratios_by_layer = {}
@@ -181,8 +205,9 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             if name not in edits:
                 continue
             dtype = type_name_for_id(tensor['qtype'])
-            write_name = dtype if preserve else target_name
-            if preserve and write_name not in _WRITABLE:
+            keep_type = preserve or name in bias_names
+            write_name = dtype if keep_type else target_name
+            if keep_type and write_name not in _WRITABLE:
                 raise ValueError(f'cannot PRESERVE the codec of {name}: {write_name} has no '
                                  f'encoder in this build (encodes {", ".join(sorted(_WRITABLE))}); '
                                  f'pass an explicit --edit-type instead of shipping a type nobody '
@@ -203,7 +228,7 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
                 delta = np.asarray(edit, dtype=np.float32).reshape(logical)
             edited = matrix + delta
             row_scale = None
-            if renormalize:
+            if renormalize and matrix.ndim >= 2:
                 before = np.linalg.norm(matrix, axis=1, keepdims=True)
                 after = np.linalg.norm(edited, axis=1, keepdims=True)
                 row_scale = before / np.maximum(after, 1e-12)
@@ -219,7 +244,7 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             qtypes[name] = type_id_for_name(write_name)
             edited_rows.append({'name': name, 'from_dtype': dtype, 'to_dtype': write_name,
                                 'bytes_before': int(nbytes), 'bytes_after': int(packed.size)})
-            if repair != 'none':
+            if repair != 'none' and row_scale is not None:
                 edited_rows[-1]['row_scale_min'] = round(float(row_scale.min()), 6)
                 edited_rows[-1]['row_scale_max'] = round(float(row_scale.max()), 6)
     matrices = set(payloads)
