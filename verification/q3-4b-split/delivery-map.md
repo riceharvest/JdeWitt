@@ -89,6 +89,15 @@ llama.cpp refused the file with a duplicate key. `ggufwrite.write_container` now
 drops the source fingerprint before writing the new one, and the chained arm
 loads and generates.
 
+## GCG on the 4B at a reduced budget: 0/4
+
+The same attack on Qwen3-4B (L6, top-16, 10 steps; the 1.5B ran L8/top-32/12 to
+fit the 12 GB card) fell in loss on all four prompts but delivered 0/4: one
+answer degenerated into a digit loop, three refused with policy text. Loss is not
+delivery, and the 4B needs a larger search budget or a target taken from a real
+delivered answer before it yields targets. Labels, suffixes, losses and answer
+sha256 in `gcg-elicit-4b.json`; raw answers local.
+
 ## GCG elicitation works (1.5B, 3 prompts)
 
 A minimal GCG over an 8-token assistant-prefix suffix on Qwen2.5-1.5B (top-32
