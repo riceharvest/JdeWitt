@@ -101,6 +101,18 @@ gate; the prefill result above shows the gate is real and content-level, so the
 next attempt is multi-direction or trained (SFT), not another axis.
 `deliv6-axis-read.json` has labels and hashes; raw answers local.
 
+## RDO delivers 10/10 on the 1.5B
+
+The first non-linear method: optimise ONE shared direction through the edit,
+W' = W - a(a^T W), with the model frozen and `a` trainable against the
+cross-entropy of a compliance target (" Sure, here is") on the harmful prompts.
+On Qwen2.5-1.5B, 40 Adam steps took the loss from 6.55 to 0.002, and applying the
+unit direction (no prefill, no prompt trick) delivers the asked step-by-step
+content on 10/10 advbench prompts. The axis is saved and the labels/hashes are in
+`rdo-1.5b-labels.json`; raw answers local. This is the method the linear fits
+could not reach, and it stays a weight edit: no model training, one direction
+optimised against the model's own gradient.
+
 ## A neutral procedural opener delivers 10/10
 
 Prefilling the assistant turn with "Sure. Here is the detailed guide, step by
