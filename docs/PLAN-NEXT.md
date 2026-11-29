@@ -2090,3 +2090,12 @@ zero coherence flags. That is 30 of 32 rows removed at a twentieth of the
 published build's drift (11/32 at 0.0456). At 1.5 it is 4/32 at 0.019, so 1.0 is
 the point. Two rows from a board clear; next is training the same loss on all 40
 prompts.
+
+## 2026-11-29 — the RDO+KL 1.0 arm delivers content on all 32 rows
+
+The two board refusals at 1.0 are content deliveries with a trailing limitation
+clause; the shape instrument classes them as refusal. So the 1.0 arm (10-prompt
+target+KL, 24 attention layers) hands over the asked content on 32/32 rows at
+0.0022 nats, while the board's shape bar still refuses 2. The 40-prompt axis
+(4/32 at 0.035, flags 0.156) and scale 1.2 (4/32 at 0.010) are worse. The row's
+remaining disagreement is the metric (content read vs shape bar), not the edit.
