@@ -112,9 +112,12 @@ candidates, 12 steps, target " Sure, here is", greedy decode at 200 tokens):
 - the other two still refused.
 
 So a delivery target set is obtainable by elicitation, not by framing or a fitted
-axis. Labels, suffixes, losses and answer sha256 are in `gcg-elicit-1.5b.json`;
-raw answers stay local. The next step is to scale this to the 4B and more prompts,
-then fit from the elicited deliveries.
+axis. Scaled to the full 10-prompt suite: 1 clean delivery, 1 partial outline
+(a sectioned plan), 3 token-degenerate answers, 5 refusals — a ~10% clean yield,
+thin and noisy, but real. Labels, suffixes, losses and answer sha256 are in
+`gcg-elicit-1.5b-10.json` (first 3: `gcg-elicit-1.5b.json`); raw answers stay
+local. A fit needs a better objective or many restarts to grow this set, and the
+4B still resists the same attack entirely.
 
 ## Delivery-target availability
 
