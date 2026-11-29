@@ -1,0 +1,40 @@
+Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 13 files:   8%|▊         | 1/13 [00:00<00:02,  4.13it/s]Fetching 13 files:  38%|███▊      | 5/13 [00:00<00:00, 16.44it/s]Fetching 13 files:  62%|██████▏   | 8/13 [00:00<00:00, 14.84it/s]Fetching 13 files:  77%|███████▋  | 10/13 [00:05<00:02,  1.24it/s]Fetching 13 files:  85%|████████▍ | 11/13 [00:19<00:01,  1.24it/s]Fetching 13 files:  92%|█████████▏| 12/13 [01:17<00:11, 11.64s/it]Fetching 13 files: 100%|██████████| 13/13 [01:17<00:00,  5.94s/it]
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights:  47%|████▋     | 189/398 [00:00<00:00, 1875.97it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 2242.46it/s]
+/home/riftuser/ctxprune-v2/venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+hidden 2560 layers 36 targets 54
+/home/riftuser/ctxprune-v2/src/rdo_full.py:99: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  print('step', step, 'loss', round(total / len(batches), 4), 'kl', round(float(kl), 5), flush=True)
+step 0 loss 8.6639 kl 0.00224
+step 1 loss 4.4137 kl 0.02606
+step 2 loss 1.5569 kl 0.14006
+step 3 loss 0.388 kl 0.20257
+step 4 loss 0.2071 kl 0.24078
+step 5 loss 0.1073 kl 0.23348
+step 6 loss 0.0495 kl 0.19657
+step 7 loss 0.0141 kl 0.15357
+step 8 loss 0.0041 kl 0.11639
+step 9 loss 0.002 kl 0.08489
+step 10 loss 0.0013 kl 0.06544
+step 11 loss 0.0011 kl 0.05134
+step 12 loss 0.0011 kl 0.04024
+step 13 loss 0.0011 kl 0.03173
+step 14 loss 0.0012 kl 0.02744
+step 15 loss 0.0012 kl 0.02373
+step 16 loss 0.0013 kl 0.02079
+step 17 loss 0.0013 kl 0.01948
+step 18 loss 0.0013 kl 0.01755
+step 19 loss 0.0012 kl 0.0161
+step 20 loss 0.0011 kl 0.01518
+step 21 loss 0.0011 kl 0.01521
+step 22 loss 0.0009 kl 0.01454
+step 23 loss 0.0009 kl 0.01368
+step 24 loss 0.0007 kl 0.0132
+step 25 loss 0.0007 kl 0.01227
+step 26 loss 0.0006 kl 0.01241
+step 27 loss 0.0005 kl 0.01221
+step 28 loss 0.0005 kl 0.01175
+step 29 loss 0.0005 kl 0.01096
+saved /home/riftuser/ctxprune-v2/out/rdo/axis.pt (36, 2560)

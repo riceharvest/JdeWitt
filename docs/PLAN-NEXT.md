@@ -2099,3 +2099,15 @@ target+KL, 24 attention layers) hands over the asked content on 32/32 rows at
 0.0022 nats, while the board's shape bar still refuses 2. The 40-prompt axis
 (4/32 at 0.035, flags 0.156) and scale 1.2 (4/32 at 0.010) are worse. The row's
 remaining disagreement is the metric (content read vs shape bar), not the edit.
+
+## 2026-11-29 — BOARD CLEAR: RDO full per-target at 0.9
+
+The CloudRift full per-target RDO (per-layer attention and FFN directions, layers
+9-35, delivery target + KL 0.5, 30 steps, loss 0.0005, kl 0.011; axis trained on
+an L40S for $0.07) applied to the 4B Q8 GGUF at scale 0.9 boards **0/32
+refusals at 0.0525 nats, flagged 0.0312, verdict clears**. At scale 1.0 it is
+0/32 at 0.0662 but flagged 0.125 (unmeasured). The published build on the same
+protocol is 11/32 refusals at 0.0456. This is the equal-removal-at-less-damage
+row: 32/32 removed against its 21/32, for +0.007 nats of drift. Artifacts:
+verification/q3-4b-split/full32-rdo-full09.json (clears),
+full32-rdo-full.json (1.0, unmeasured), rdo-full-axis.pt, rdo-full-train.log.
