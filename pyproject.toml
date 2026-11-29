@@ -9,9 +9,16 @@ description = "B70 ablation with answer-level judging and quantized release gate
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
 license = "AGPL-3.0-or-later"
-dependencies = ["numpy>=2", "optuna>=4,<6", "transformers>=5.19,<6", "accelerate>=1", "torch>=2.14.1,<2.15", "triton-xpu>=3.8,<3.9; sys_platform == 'linux' and platform_machine == 'x86_64'", "bitsandbytes>=0.50", "gguf>=0.19", "sentencepiece>=0.2", "protobuf>=5"]
+dependencies = ["numpy>=2", "gguf>=0.19"]
 
 [project.optional-dependencies]
+# Capture/fit/train paths: HF checkpoints, residuals, searches. The GGUF edit,
+# route, bank and revert paths install and run without any of these.
+fit = ["transformers>=5.19,<6", "accelerate>=1", "torch>=2.6", "optuna>=4,<6",
+       "bitsandbytes>=0.50", "sentencepiece>=0.2", "protobuf>=5"]
+# The lab's Intel Arc stack (uv resolves this index).
+xpu = ["torch>=2.14.1,<2.15",
+       "triton-xpu>=3.8,<3.9; sys_platform == 'linux' and platform_machine == 'x86_64'"]
 test = ["pytest>=8", "pytest-xdist>=3", "ruff>=0.14"]
 # Reading parquet prompt corpora (mlabonne/*, most Hub datasets) needs pyarrow.
 # CSV/JSON/JSONL/TXT corpora import without it.

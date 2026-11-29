@@ -4,6 +4,19 @@
 Λ    Nine heads. One refusal.
 ```
 
+## Start here
+
+- Hosted, no install: <https://huggingface.co/spaces/darioooooo0o/jdewitt-bank>
+  applies the banked edit to a covered base (Qwen3-4B-Instruct-2507, Q4_K/Q5_K/
+  Q6_K/Q8_0) and hands back the file. No inference runs there.
+- Local, slim (GGUF edit, route, revert; no torch): `pip install "jdewitt @
+  git+https://github.com/riceharvest/JdeWitt"`, then `jdewitt commands` for the
+  whole surface as JSON and `jdewitt route --gguf YOUR.gguf` for the survey plus
+  the exact next command.
+- Capture and fit (needs torch and a device): `pip install "jdewitt[fit] @
+  git+https://github.com/riceharvest/JdeWitt"`; on this lab's Intel Arc stack,
+  `jdewitt[fit,xpu]`.
+
 ## I. The Name
 
 August 20, 1672. The Hague. Two brothers — Johan and Cornelis de Witt —

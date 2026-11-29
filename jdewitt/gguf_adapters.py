@@ -29,7 +29,6 @@ weights: A = d @ W and the served W is quantized, so write adapters computed
 against dequantized served weights (serve_factors), never against the
 full-precision originals.
 """
-import torch
 from pathlib import Path
 from gguf import GGUFWriter
 
@@ -112,6 +111,8 @@ def serve_factors(direction, weight, strength):
     the projected direction from the served rows. ``weight`` is the dequantized
     served weight in torch [out,in] orientation; ``direction`` is [rank, out].
     """
+    import torch
+
     w = weight.to(device=direction.device, dtype=torch.float32)
     if tuple(direction.shape[1:]) != tuple(w.shape[:1]):
         raise ValueError(f'direction width {direction.shape[1:]} does not match served out_features {w.shape[0]}')
@@ -162,6 +163,8 @@ def write_adapter(path, pairs, arch, base_sha256=None):
     adapter that cannot name its base cannot be labelled (adapter-card refuses it),
     because the adapter curve is only meaningful over those exact bytes (R8).
     """
+    import torch
+
     ranks = set()
     writer = GGUFWriter(str(path), arch)
     if base_sha256:
