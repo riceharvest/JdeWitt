@@ -1,0 +1,58 @@
+{
+  "schema": "jdewitt-route-state-v1",
+  "artifact": "/mnt/ssd/models/spark/Spark-X2.6-4B-Q4_K_M.gguf",
+  "artifact_sha256": "91cb2811aebb47ac916aa619d27d4cdd7f4143106b7917accb8ead4cd7f5cbd9",
+  "artifact_bytes": 3543441312,
+  "workdir": "/mnt/ssd/hermes/cache/scratch/route-spark",
+  "settings": {
+    "shape": "perlayer",
+    "rank": 1,
+    "scale": 1.0,
+    "axis_space": "output",
+    "layers": null,
+    "edit_type": "auto",
+    "min_cos": 0.95,
+    "repair": "none",
+    "keep": 0.5,
+    "probe_tensors": 8,
+    "strength": 1.0,
+    "strength_scale": 1.0,
+    "axes_key": "axes"
+  },
+  "inputs": {},
+  "input_sha256": {
+    "records": null,
+    "axes": null,
+    "delta_gguf": null,
+    "bank_json": null
+  },
+  "history": [
+    {
+      "step": "survey",
+      "at": "2026-11-29T10:12:50+0100",
+      "ok": true,
+      "elapsed_s": 22.02,
+      "options": [
+        "capture",
+        "static"
+      ]
+    }
+  ],
+  "survey": {
+    "at": "2026-11-29T10:12:50+0100",
+    "report": "survey.json",
+    "summary": {
+      "tensors": 291,
+      "types": [
+        "BF16",
+        "F32",
+        "Q4_K",
+        "Q6_K",
+        "Q8_0"
+      ],
+      "hidden": 2560,
+      "layers": 36
+    }
+  },
+  "updated_at": "2026-11-29T10:12:50+0100"
+}

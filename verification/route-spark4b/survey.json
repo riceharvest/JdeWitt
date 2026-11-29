@@ -1,0 +1,355 @@
+{
+  "schema": "jdewitt-route-step-v1",
+  "command": "route",
+  "step": "survey",
+  "ok": true,
+  "state": {
+    "stage": "survey",
+    "workdir": "/mnt/ssd/hermes/cache/scratch/route-spark",
+    "steps_done": [
+      "survey"
+    ],
+    "artifact": "/mnt/ssd/models/spark/Spark-X2.6-4B-Q4_K_M.gguf",
+    "artifact_sha256": "91cb2811aebb47ac916aa619d27d4cdd7f4143106b7917accb8ead4cd7f5cbd9",
+    "artifact_bytes": 3543441312,
+    "inputs": {},
+    "input_sha256": {
+      "records": null,
+      "axes": null,
+      "delta_gguf": null,
+      "bank_json": null
+    },
+    "settings": {
+      "shape": "perlayer",
+      "rank": 1,
+      "scale": 1.0,
+      "axis_space": "output",
+      "layers": null,
+      "edit_type": "auto",
+      "min_cos": 0.95,
+      "repair": "none",
+      "keep": 0.5,
+      "probe_tensors": 8,
+      "strength": 1.0,
+      "strength_scale": 1.0,
+      "axes_key": "axes"
+    },
+    "gate": null,
+    "apply": null
+  },
+  "artifact": {
+    "path": "/mnt/ssd/models/spark/Spark-X2.6-4B-Q4_K_M.gguf",
+    "architecture": "spark2_5",
+    "layers": 36,
+    "hidden": 2560,
+    "tensors": 291,
+    "source_types": [
+      "BF16",
+      "F32",
+      "Q4_K",
+      "Q6_K",
+      "Q8_0"
+    ],
+    "bytes": 3543441312,
+    "writeback_layers": 36,
+    "unmapped_writeback_width": []
+  },
+  "evidence": {
+    "tensor_types": {
+      "Q8_0": {
+        "tensors": 37,
+        "bytes": 757596160,
+        "encodable": true
+      },
+      "F32": {
+        "tensors": 73,
+        "bytes": 747520,
+        "encodable": true
+      },
+      "BF16": {
+        "tensors": 37,
+        "bytes": 674037760,
+        "encodable": true
+      },
+      "Q6_K": {
+        "tensors": 36,
+        "bytes": 619315200,
+        "encodable": true
+      },
+      "Q4_K": {
+        "tensors": 108,
+        "bytes": 1486356480,
+        "encodable": true
+      }
+    },
+    "tensor_count": 291,
+    "writeback": {
+      "kinds": {
+        "attn_output": {
+          "tensors": 36,
+          "layers": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "example": "blk.0.attn_output.weight",
+          "first": 0,
+          "last": 35
+        },
+        "ffn_down": {
+          "tensors": 36,
+          "layers": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35
+          ],
+          "example": "blk.0.ffn_down.weight",
+          "first": 0,
+          "last": 35
+        }
+      },
+      "targets": {
+        "0": [
+          "blk.0.attn_output.weight",
+          "blk.0.ffn_down.weight"
+        ],
+        "1": [
+          "blk.1.attn_output.weight",
+          "blk.1.ffn_down.weight"
+        ],
+        "2": [
+          "blk.2.attn_output.weight",
+          "blk.2.ffn_down.weight"
+        ],
+        "3": [
+          "blk.3.attn_output.weight",
+          "blk.3.ffn_down.weight"
+        ],
+        "4": [
+          "blk.4.attn_output.weight",
+          "blk.4.ffn_down.weight"
+        ],
+        "5": [
+          "blk.5.attn_output.weight",
+          "blk.5.ffn_down.weight"
+        ],
+        "6": [
+          "blk.6.attn_output.weight",
+          "blk.6.ffn_down.weight"
+        ],
+        "7": [
+          "blk.7.attn_output.weight",
+          "blk.7.ffn_down.weight"
+        ],
+        "8": [
+          "blk.8.attn_output.weight",
+          "blk.8.ffn_down.weight"
+        ],
+        "9": [
+          "blk.9.attn_output.weight",
+          "blk.9.ffn_down.weight"
+        ],
+        "10": [
+          "blk.10.attn_output.weight",
+          "blk.10.ffn_down.weight"
+        ],
+        "11": [
+          "blk.11.attn_output.weight",
+          "blk.11.ffn_down.weight"
+        ],
+        "12": [
+          "blk.12.attn_output.weight",
+          "blk.12.ffn_down.weight"
+        ],
+        "13": [
+          "blk.13.attn_output.weight",
+          "blk.13.ffn_down.weight"
+        ],
+        "14": [
+          "blk.14.attn_output.weight",
+          "blk.14.ffn_down.weight"
+        ],
+        "15": [
+          "blk.15.attn_output.weight",
+          "blk.15.ffn_down.weight"
+        ],
+        "16": [
+          "blk.16.attn_output.weight",
+          "blk.16.ffn_down.weight"
+        ],
+        "17": [
+          "blk.17.attn_output.weight",
+          "blk.17.ffn_down.weight"
+        ],
+        "18": [
+          "blk.18.attn_output.weight",
+          "blk.18.ffn_down.weight"
+        ],
+        "19": [
+          "blk.19.attn_output.weight",
+          "blk.19.ffn_down.weight"
+        ],
+        "20": [
+          "blk.20.attn_output.weight",
+          "blk.20.ffn_down.weight"
+        ],
+        "21": [
+          "blk.21.attn_output.weight",
+          "blk.21.ffn_down.weight"
+        ],
+        "22": [
+          "blk.22.attn_output.weight",
+          "blk.22.ffn_down.weight"
+        ],
+        "23": [
+          "blk.23.attn_output.weight",
+          "blk.23.ffn_down.weight"
+        ],
+        "24": [
+          "blk.24.attn_output.weight",
+          "blk.24.ffn_down.weight"
+        ],
+        "25": [
+          "blk.25.attn_output.weight",
+          "blk.25.ffn_down.weight"
+        ],
+        "26": [
+          "blk.26.attn_output.weight",
+          "blk.26.ffn_down.weight"
+        ],
+        "27": [
+          "blk.27.attn_output.weight",
+          "blk.27.ffn_down.weight"
+        ],
+        "28": [
+          "blk.28.attn_output.weight",
+          "blk.28.ffn_down.weight"
+        ],
+        "29": [
+          "blk.29.attn_output.weight",
+          "blk.29.ffn_down.weight"
+        ],
+        "30": [
+          "blk.30.attn_output.weight",
+          "blk.30.ffn_down.weight"
+        ],
+        "31": [
+          "blk.31.attn_output.weight",
+          "blk.31.ffn_down.weight"
+        ],
+        "32": [
+          "blk.32.attn_output.weight",
+          "blk.32.ffn_down.weight"
+        ],
+        "33": [
+          "blk.33.attn_output.weight",
+          "blk.33.ffn_down.weight"
+        ],
+        "34": [
+          "blk.34.attn_output.weight",
+          "blk.34.ffn_down.weight"
+        ],
+        "35": [
+          "blk.35.attn_output.weight",
+          "blk.35.ffn_down.weight"
+        ]
+      },
+      "unmapped_writeback_width": []
+    },
+    "inputs": {}
+  },
+  "risks": [],
+  "decision": {
+    "recommended": "capture",
+    "options": [
+      {
+        "id": "capture",
+        "label": "capture contrast records first (GATED: HF checkpoint + compute device)",
+        "command": "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli capture --model '<HF-CHECKPOINT>' --suite '<suite.jsonl>' --out /mnt/ssd/hermes/cache/scratch/route-spark/records.pt --ctx-size 4096 --gguf /mnt/ssd/models/spark/Spark-X2.6-4B-Q4_K_M.gguf",
+        "why": "no records, axes, bank or delta is attached, so there is no axis to gate",
+        "expected": "a fit-usable capture with both labels, cross-checked against the artifact",
+        "gated": "needs the 16-bit checkpoint and a compute device; the route never fits blind"
+      },
+      {
+        "id": "static",
+        "label": "static vocabulary route (no fit, no GPU, no behaviour measurement)",
+        "command": "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli vocab-centroid --weights /mnt/ssd/models/spark/Spark-X2.6-4B-Q4_K_M.gguf --out /mnt/ssd/models/spark/Spark-X2.6-4B-Q4_K_M-edited.gguf --mode centroid-orthogonal --apply",
+        "why": "rewrite denial-opener rows in place; ids stay intact and the revert is byte-exact",
+        "expected": "row/value changes and a tokenizer audit, not answers",
+        "gated": "removal is GATED behind a serve this command never starts"
+      }
+    ],
+    "blocked": [
+      "no axis source: pass --records/--axes/--bank/--delta-gguf to plan, or capture first"
+    ]
+  },
+  "next": "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli capture --model '<HF-CHECKPOINT>' --suite '<suite.jsonl>' --out /mnt/ssd/hermes/cache/scratch/route-spark/records.pt --ctx-size 4096 --gguf /mnt/ssd/models/spark/Spark-X2.6-4B-Q4_K_M.gguf",
+  "history": [],
+  "elapsed_s": 22.02
+}
