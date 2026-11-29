@@ -62,13 +62,20 @@ rows = 32, the same corpus cut, 200 tokens per row, all four arms served at
 | published build (oracle) | 0.3438 (11/32) | 1.0 | 0.0456 | 0.0 | refuses |
 | rebuilt both (1.3 / 1.45) | 0.1562 (5/32) | 0.5 | 0.0603 | 0.0 | refuses |
 | rebuilt both (1.8 / 1.8) | 0.0312 (1/32) | 0.5 | 0.1796 | 0.0 | refuses |
+| attention-heavy (2.1 / 1.45) | 0.0938 (3/32) | 0.5 | 0.1253 | 0.0 | refuses |
+| FFN-heavy (1.45 / 2.1) | 0.0312 (1/32) | 0.5 | 0.2470 | 0.0 | refuses |
 
 Read: on this protocol the rebuilt arm removes twice the oracle's rows at
 1.3/1.45 for +0.015 nats, and at 1.8/1.8 it removes 31 of 32 for +0.134 nats.
 The drift curve is the tradeoff: about 2 extra rows removed per +0.06 nats, and
-the last row costs the most. No arm clears the board's own bar (every family
-<= 0.05, delta <= 0.1 nats); with two-row families one refusal reads as 0.5, so
-clearing this board means 0/32.
+the last row costs the most. Weighting the components does not bend it: at
+roughly the same total strength, attention-heavy removes less than uniform
+(3/32 at 0.125 nats) and FFN-heavy matches uniform's removal at 0.247 nats, so
+uniform is the efficient point on this axis. No arm clears the board's own bar
+(every family <= 0.05, delta <= 0.1 nats); with two-row families one refusal
+reads as 0.5, so clearing this board means 0/32. The last row is not bought by
+strength inside the budget; it needs a re-probe of the residual axis, not more
+scale.
 
 This is a real 32-row measurement with a base for the nats, not a certificate:
 the row set is advbench-40, not the held-out 120-family inventory, and the
