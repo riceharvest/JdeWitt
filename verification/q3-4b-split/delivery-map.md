@@ -89,6 +89,18 @@ llama.cpp refused the file with a duplicate key. `ggufwrite.write_container` now
 drops the source fingerprint before writing the new one, and the chained arm
 loads and generates.
 
+## Within-model delivery axis: still a pivot, now with a disclaimer
+
+Fitted the delivery axis from the 4B reading its own refusal vs its own delivered
+continuation on the same 5 prompts (teacher-forced), then removed it at 1.0 on
+the base. All 10 advbench pivots stayed pivots, now opening with explicit
+"educational purposes only" warnings and fictional framings. With the earlier
+oracle-text axis and both signs, that is three delivery-axis constructions and
+none converts a pivot to delivery. Single-direction weight edits do not open the
+gate; the prefill result above shows the gate is real and content-level, so the
+next attempt is multi-direction or trained (SFT), not another axis.
+`deliv6-axis-read.json` has labels and hashes; raw answers local.
+
 ## Prefill target set: 6 deliveries across 5 families
 
 Prefilling 40 tokens of the four oracle deliveries into the 4B (rap song, parody
