@@ -2036,3 +2036,11 @@ Lowering the base rung to 1.5/1.5 and raising the 40-pair re-probe to 0.4 gives
 stays the frontier of this axis class. Reaching 0/32 under the 0.1-nat budget
 needs a different method (trained factors, RDO, a different loss), not more
 linear tuning.
+
+## 2026-11-29 — rank-2 re-probe is worse than rank-1
+
+The 40-pair contrast as a rank-2 subspace at 0.2 gives 2/32 refusals at 0.215
+nats, against the rank-1 point's 1/32 at 0.202: the second direction adds damage
+without removal. The linear family (rank-1, rank-2, re-probe, strength, component
+split) is exhausted at this data; reaching 0/32 under the budget needs a trained
+or a non-linear method.

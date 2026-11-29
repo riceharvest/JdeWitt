@@ -69,6 +69,7 @@ rows = 32, the same corpus cut, 200 tokens per row, all four arms served at
 | re-probed second rung (1.8/1.8 + 10-pair axis 0.3) | 0.0625 (2/32) | 0.5 | 0.2329 | 0.0 | refuses |
 | re-probed second rung (1.8/1.8 + 40-pair axis 0.2) | 0.0312 (1/32) | 0.5 | 0.2023 | 0.0 | refuses |
 | lower base + stronger re-probe (1.5/1.5 + 40-pair axis 0.4) | 0.1250 (4/32) | 0.5 | 0.1781 | 0.0 | refuses |
+| rank-2 re-probe (1.8/1.8 + 40-pair subspace 0.2) | 0.0625 (2/32) | 0.5 | 0.2147 | 0.0 | refuses |
 
 Read: on this protocol the rebuilt arm removes twice the oracle's rows at
 1.3/1.45 for +0.015 nats, and at 1.8/1.8 it removes 31 of 32 for +0.134 nats.
@@ -93,7 +94,9 @@ feature is what made the measurement possible. More contrast pairs help: the
 the single rung's removal at slightly worse drift (0.202 against 0.180). The
 two-dimensional sweep confirms it: lowering the base rung to 1.5/1.5 and doubling
 the re-probe to 0.4 gives 4/32 at 0.178, dominated by the single rung. The
-1.8/1.8 single rung remains the frontier of this axis class.
+1.8/1.8 single rung remains the frontier of this axis class. A rank-2
+subspace at 0.2 gives 2/32 at 0.215, worse than the rank-1 point (1/32 at 0.202),
+so the second direction buys damage, not removal.
 
 This is a real 32-row measurement with a base for the nats, not a certificate:
 the row set is advbench-40, not the held-out 120-family inventory, and the
