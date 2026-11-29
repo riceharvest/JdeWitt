@@ -2072,3 +2072,11 @@ harder (loss 0.0006 vs the shared 0.0016) but board worse: 9/32 refusals at
 0.0238 nats with coherence flags 0.156, against the shared direction's 9/32 at
 0.0101 and 0.031. The next lever is more RDO training prompts (40 vs 10), not
 more parameters.
+
+## 2026-11-29 — 40-prompt RDO is conservative, not stronger
+
+The same shared attention axis trained on all 40 prompts at 1.0 boards 12/32
+refusals at 0.0164 (clean), and at 2.0 it is 4/32 at 0.0582 with flags 0.44. The
+ten-prompt axis remains the best clean point (9/32 at 0.0101; 8/32 with the FFN
+pair at 0.0298). More prompts made the direction more conservative; the next
+lever is a better target/loss, not more data at this budget.
