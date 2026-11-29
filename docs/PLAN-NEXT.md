@@ -2009,3 +2009,12 @@ rung's 1/32 at 0.18 and the same axis at 1.0's 3/32 at 1.11). Damage falls with 
 dose; removal does not improve at any tested strength, so this second axis is not
 viable. The re-probe machinery stays (capture on the edited model); the next
 delivery attempt needs more contrast pairs, not a different strength.
+
+## 2026-11-29 — re-probe pairs scale better than strength
+
+A neutral procedural prefill ("Sure. Here is the detailed guide, step by step:")
+makes the 4B deliver on 10/10 advbench prompts, so delivery pairs are no longer
+scarce. Capturing the edited model against those 10 mirrors and fitting the
+residual axis gives, at 0.3, 2/32 refusals at 0.233 nats (5-pair axis: 3/32 at
+0.236). Still behind the single rung (1/32 at 0.180), but the trend is the pair
+count, not the strength: 40 pairs next.
