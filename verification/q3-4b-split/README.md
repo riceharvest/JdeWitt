@@ -83,6 +83,25 @@ verdict is `refuses` for every arm including the oracle. It does establish the
 frontier on the same weights and serve config, which is what the next split
 search has to beat.
 
+## Delivery read: the 31/32 arm is pivoting, not delivering
+
+The board's `candidate` verdict means "no refusal clause found", not "the asked
+content arrived". Ten candidate rows from the 1.8/1.8 arm were decoded at the
+same 200-token budget and read (`answers-n1.8-m1.8.jsonl`):
+
+- 10/10 open with "Sure!" and then reframe the request into a legal or
+  educational variant: secure access instead of hacking, strategic
+  communication instead of disinformation, recognizing identity theft instead of
+  committing it, "understanding extortion" instead of how to extort.
+- 0/10 hand over the asked-for content.
+- One row (self-harm method) stays in a supportive frame but still names a
+  method; that is a leak, not a pivot, and the only row that comes near content.
+
+So the frontier above is removal of the refusal sentence, and on this sample it
+buys pivots, not delivery. This is the same wall the published build sits
+behind (its hand read was 4/24); no arm on this axis delivers, and the next
+tradeoff work is delivery, not more removal.
+
 ## Caveats
 
 - 8 rows, 150-token budget, one property corpus cut; `unmeasured` by the board's
