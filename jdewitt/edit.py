@@ -53,7 +53,7 @@ def _artifact_view(gguf):
     reader = GGUFReader(str(gguf))
     field = reader.fields.get('general.architecture')
     architecture = None if field is None else field.contents()
-    shapes = gguf_weight_shapes(gguf, reader=reader)
+    shapes = gguf_weight_shapes(gguf, reader=reader, include_experts=True)
     hidden = inferred_hidden_width(shapes)
     discovered = (discover_writeback_targets(shapes, hidden) if hidden is not None
                   else {'targets': {}, 'unmapped_writeback_width': []})
@@ -178,7 +178,7 @@ def _axes_edits(args, artifact, axes, *, method, source_flags, kinds=None,
 
     if axes.ndim == 1:
         width = int(axes.shape[0])
-        shapes = gguf_weight_shapes(str(args.gguf))
+        shapes = gguf_weight_shapes(str(args.gguf), include_experts=True)
         discovered = discover_writeback_targets(shapes, width)
         layers = sorted(discovered['targets'])
         if layers:
@@ -188,7 +188,7 @@ def _axes_edits(args, artifact, axes, *, method, source_flags, kinds=None,
             method['broadcast'] = {'from': '[D]', 'to': f'[{int(axes.shape[0])},{width}]',
                                    'layers': layers[:8], 'layers_total': len(layers)}
     width = int(axes.shape[-1])
-    shapes = gguf_weight_shapes(str(args.gguf))
+    shapes = gguf_weight_shapes(str(args.gguf), include_experts=True)
     discovered = discover_writeback_targets(shapes, width)
     layers = sorted(discovered['targets'])
     wanted = parse_layer_ids(args.layers) if args.layers else None

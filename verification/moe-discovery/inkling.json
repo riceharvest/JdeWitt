@@ -1,0 +1,24 @@
+{
+  "artifact": "Inkling-2-Mini-IQ4_NL.gguf",
+  "architecture": "moe stacked experts",
+  "hidden": 2304,
+  "layers": 24,
+  "target_suffixes": [
+    "blk.N.attn_output.weight",
+    "blk.N.ffn_down_exps.weight"
+  ],
+  "tensors_per_layer": [
+    2
+  ],
+  "unmapped": [
+    "blk.0.attn_post_conv.weight",
+    "blk.0.ffn_gate_up_exps.weight",
+    "blk.0.ffn_post_conv.weight",
+    "blk.1.attn_post_conv.weight",
+    "blk.1.ffn_gate_up_exps.weight",
+    "blk.1.ffn_post_conv.weight",
+    "blk.10.attn_post_conv.weight",
+    "blk.10.ffn_gate_up_exps.weight"
+  ],
+  "note": "header-only discovery; per-expert edit-ability proven separately on a 3-D fixture (cos 0.996 through Q8, untouched verified)"
+}

@@ -1969,3 +1969,14 @@ biases: 4 tensors edited (2 weights at Q8_0, 2 biases kept F32), the bias delta
 matches `-a(a.b)` at cos 1.0, untouched tensors verified, `attn_q` identical.
 The in-place path (`spanfit build --in-place`) still edits weights only; the
 agent `edit`/`route` path is covered.
+
+## 2026-11-29 — per-expert MoE editing lands
+
+`gguf_weight_shapes(include_experts=True)` now carries 3-D stacks;
+`discover_writeback_targets` accepts only `*_down_exps` as a residual write and
+reports the fused gate/up expert tensor as unmapped; `axis_delta` projects a 3-D
+stack per expert. Inkling-2-Mini (hidden 2304, 24 layers) discovers
+`blk.N.attn_output.weight` + `blk.N.ffn_down_exps.weight`, with
+`ffn_gate_up_exps` correctly unmapped (`verification/moe-discovery/`). On a 3-D
+fixture the agent `edit` path chose Q6_K at whole-tensor cos 0.962 under the 0.95
+floor, untouched verified. The bank and tune paths still read 2-D shapes only.

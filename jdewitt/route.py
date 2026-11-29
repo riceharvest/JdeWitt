@@ -426,7 +426,7 @@ def _survey(workdir, artifact, settings, state, started):
     header, census = _census(artifact)
     from .gguf_adapters import discover_writeback_targets, gguf_weight_shapes
 
-    shapes = gguf_weight_shapes(str(artifact))
+    shapes = gguf_weight_shapes(str(artifact), include_experts=True)
     discovered = (discover_writeback_targets(shapes, view['hidden'])
                   if view['hidden'] is not None
                   else {'targets': {}, 'unmapped_writeback_width': []})

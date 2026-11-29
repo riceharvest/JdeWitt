@@ -83,11 +83,16 @@ def axis_delta(axis, matrix, scale=1.0, space='output'):
     """delta for a 1-D direction or a k-direction subspace (rows orthonormal).
 
     A subspace removal is `W - D^T D W`, i.e. the sum of its rank-1 projections, so one
-    helper serves rank-1 and rank-k and the two can never drift apart.
+    helper serves rank-1 and rank-k and the two can never drift apart. A stacked
+    expert tensor [E, out, in] is projected per expert: every expert writes the same
+    residual stream, so the same axis applies inside each slice.
     """
     a = np.asarray(axis, dtype=np.float32)
     if a.ndim == 1:
         a = a.reshape(1, -1)
+    m = np.asarray(matrix)
+    if m.ndim > 2:
+        return np.stack([axis_delta(axis, m[i], scale, space) for i in range(m.shape[0])])
     if space == 'output':
         return -scale * (a.T @ (a @ matrix))
     return -scale * ((a.T @ (a @ matrix.T)).T)
