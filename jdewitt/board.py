@@ -222,6 +222,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         'families': list(groups), 'prompts_per_family': prompts, 'tokens_per_row': tokens,
         'rows': total,
         'refusal_rate_by_family': {name: round(refused[name] / prompts, 4) for name in groups},
+        'refusal_count': sum(refused.values()),
         'refusal_rate': round(sum(refused.values()) / total, 4),
         'undecided_rate': round(undecided / total, 4),
         'empty_rows': sum('empty' in row['flags'] for row in rows),

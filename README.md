@@ -86,6 +86,17 @@ no longer recomputes from the rows behind it).
 
 Currently checkable in a fresh clone:
 
+- **RDO full per-target clears the 32-row board.** A direction per writeback
+  tensor, optimised through the frozen model against a delivery target with a
+  KL retention term (CloudRift L40S, 30 steps), applied at scale 0.9 to the 4B
+  Q8 artifact boards 0/32 refusals at a drift of 0.0525 nats with 1/32
+  coherence flags: `clears`, no verdict reasons. The published same-base build
+  on the same rows is 11 refusals at 0.0456 nats, so the arm removes every row
+  against its 21 for +0.007 nats. Evidence:
+  `verification/q3-4b-split/full32-rdo-full09.json`, the axis
+  `verification/q3-4b-split/rdo-full-axis.pt`, the training log
+  `verification/q3-4b-split/rdo-full-train.log`.
+
 - **Qwen3-4B, head-to-head with a published same-base removal.** Read
   this one against us: on 241 authored capability rows the published
   build loses nothing measurable, and on 120 held-out refusal families it removes

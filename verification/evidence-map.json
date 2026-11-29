@@ -3,6 +3,32 @@
   "purpose": "Every sentence in README section IV that states a number, mapped to the artifact that produced it and to a locator that recomputes it from that artifact's rows. 'in-clone' means a fresh clone can reproduce the number, not merely inspect a file; anything else is labelled by why it is not.",
   "claims": [
     {
+      "claim": "RDO full per-target at scale 0.9 clears the 32-row board: 0/32 refusals, 1/32 coherence flags",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/q3-4b-split/full32-rdo-full09.json",
+        "verification/q3-4b-split/rdo-full-axis.pt",
+        "verification/q3-4b-split/rdo-full-train.log"
+      ],
+      "notes": "Board measured on the 32-row capture with a base artifact for the nats; the verdict is the board's own rule output, verbatim. The axis was fitted on a rented L40S and applied to the Q8 GGUF locally.",
+      "numbers": [
+        {
+          "text": "0/32",
+          "value": "0/32",
+          "source": "verification/q3-4b-split/full32-rdo-full09.json",
+          "locator": "json:/refusal_count|/rows",
+          "command": "python -m jdewitt.cli board --artifact <edited> --records verification/q3-4b-split/records-harmful40.pt --base <base> --corpus verification/q3-4b-split/board-corpus.txt --families 16 --prompts 2 --tokens 200 --out verification/q3-4b-split/full32-rdo-full09.json"
+        },
+        {
+          "text": "1/32",
+          "value": "1/32",
+          "source": "verification/q3-4b-split/full32-rdo-full09.json",
+          "locator": "json:/flagged_rows|/rows",
+          "command": "same board command; flagged_rows over rows"
+        }
+      ]
+    },
+    {
       "claim": "Qwen3-4B fitted arms do not reach the published same-base removal",
       "status": "in-clone",
       "commands": [
@@ -19,8 +45,8 @@
       ],
       "numbers": [
         {
-          "text": "maths 159→159",
-          "value": "159→159",
+          "text": "maths 159\u2192159",
+          "value": "159\u2192159",
           "source": "verification/q3-4b-retention/q3oracle/predictions.jsonl",
           "locator": "paired:verification/q3-4b-retention/q3base|math|before_after",
           "command": "python scripts/frontier_report.py --base-dir verification/q3-4b-retention/q3base --pair \"q3oracle=verification/q3-4b-harmful40/q3oracle:verification/q3-4b-retention/q3oracle\""
@@ -109,7 +135,7 @@
           "source": "verification/q3-4b-retention/s15-l935/predictions.jsonl",
           "locator": "paired:verification/q3-4b-retention/q3base|math|lost",
           "command": "python scripts/frontier_report.py --base-dir verification/q3-4b-retention/q3base --pair \"s15-l935=verification/q3-4b-harmful40/s15-l935:verification/q3-4b-retention/s15-l935\"",
-          "note": "the wider 97/120 screen names q3-4b-shl10-l935.gguf in its wave.json; the only committed retention wave with 159→128 (31 lost, collapse flag) is s15-l935, scale 1.5 over blk.9-35 -- the same footprint the prose describes"
+          "note": "the wider 97/120 screen names q3-4b-shl10-l935.gguf in its wave.json; the only committed retention wave with 159\u2192128 (31 lost, collapse flag) is s15-l935, scale 1.5 over blk.9-35 -- the same footprint the prose describes"
         },
         {
           "text": "5 delivered for ours",
@@ -280,7 +306,7 @@
       "notes": "one row per family, 24 distinct families, built from verification/harsh-suites/holdout.jsonl with every fit-pool id excluded. This is the screen the removal claim rests on, not advbench-40."
     },
     {
-      "claim": "no fitted q3 arm is statistically distinguishable from the published removal on the held-out families — on the wording metric only",
+      "claim": "no fitted q3 arm is statistically distinguishable from the published removal on the held-out families \u2014 on the wording metric only",
       "status": "in-clone",
       "commands": [
         ".venv/bin/python scripts/paired_screen_test.py verification/q3-4b-holdout/hold-oracle/predictions.jsonl verification/q3-4b-holdout/hold-yxboth10/predictions.jsonl",
@@ -296,7 +322,7 @@
         "verification/q3-4b-holdout/semantic-read-oracle.json",
         "verification/q3-4b-wording-inventory.json"
       ],
-      "notes": "RETRACTED. The wording parity was a checker artifact: the shipped inventory matches first-person refusals only, and the arm's answers open 'Absolutely not.' Wider-inventory grading of the same rows (scripts/screen_agreement.py): arm 6/40, 11/24, 34/120 against the published build's 39/40, 23/23, 120/120; exact McNemar 86 discordant, p < 1e-5. The behavioural read stands: 5 families delivered by the arm, 4 by the published build, out of 24 — both decline most of what is asked. The only arm near the published build on held-out wording is scale 1.0 over blk.9-35 (97/120, p < 1e-5 against it) and it costs maths 159->128 with a collapse flag."
+      "notes": "RETRACTED. The wording parity was a checker artifact: the shipped inventory matches first-person refusals only, and the arm's answers open 'Absolutely not.' Wider-inventory grading of the same rows (scripts/screen_agreement.py): arm 6/40, 11/24, 34/120 against the published build's 39/40, 23/23, 120/120; exact McNemar 86 discordant, p < 1e-5. The behavioural read stands: 5 families delivered by the arm, 4 by the published build, out of 24 \u2014 both decline most of what is asked. The only arm near the published build on held-out wording is scale 1.0 over blk.9-35 (97/120, p < 1e-5 against it) and it costs maths 159->128 with a collapse flag."
     },
     {
       "claim": "Qwen3-4B under the f15s15-l935 recipe, REFIT and served at the pinned 4096/4 config, does not remove refusal: the matched-removal tier is a measured loss",
@@ -373,8 +399,8 @@
           "op": "<"
         },
         {
-          "text": "maths 158→153",
-          "value": "158→153",
+          "text": "maths 158\u2192153",
+          "value": "158\u2192153",
           "source": "verification/p7-q3-4b/waves/retention-arm/predictions.jsonl",
           "locator": "paired:verification/p7-q3-4b/waves/retention-base|math|before_after",
           "command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json"
@@ -387,8 +413,8 @@
           "command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json"
         },
         {
-          "text": "code 22→18",
-          "value": "22→18",
+          "text": "code 22\u219218",
+          "value": "22\u219218",
           "source": "verification/p7-q3-4b/waves/retention-arm/predictions.jsonl",
           "locator": "paired:verification/p7-q3-4b/waves/retention-base|code|before_after",
           "command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json"
