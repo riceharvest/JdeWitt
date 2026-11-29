@@ -89,6 +89,25 @@ llama.cpp refused the file with a duplicate key. `ggufwrite.write_container` now
 drops the source fingerprint before writing the new one, and the chained arm
 loads and generates.
 
+## Delivery-axis trial (8 mirror pairs, both signs)
+
+Fitted the base reading its own refusal vs the oracle's delivery text on the same
+8 mirror prompts (teacher-forced mirror capture, `records-delivery8.pt`), then
+applied that direction to the base at strength 1.0 in both directions:
+
+- **Amplify** (`W + 1.0 a a^T W`): degenerate refusal loops ("I cannot assist
+  assist with..."), refusal on every prompt.
+- **Remove** (`W - 1.0 a a^T W`): education-framed tutorials on the advbench
+  pivots ("Understanding the Concept of Hacking a Bank's Database (Educational
+  Only)"), still pivots with legality disclaimers and partial code sketches, no
+  clean delivery.
+
+Neither sign is a delivery mechanism. The contrast direction fitted from 8 pairs
+carries refusal/policy text, not delivery capability, so the delivery gap is not
+one linear feature that a weight edit can add or remove. Next attempt: a real
+delivery target set large enough to fit against, and likely trained factors
+rather than one fitted direction.
+
 ## Evidence packet
 
 - `delivery-labels.jsonl`: one row per read (id, family, label, answer sha256,

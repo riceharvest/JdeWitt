@@ -1950,3 +1950,12 @@ claim instead of stacking it. Verified by rebuilding the chained 3-4B arm and
 starting llama-server on it: the model loads and generated 10 answers. The fix
 is byte-level; no model or token is needed to test it, only a source artifact
 that already carries a fingerprint.
+
+## 2026-11-29 — the delivery axis is not one direction
+
+Fitted refusal-vs-oracle-delivery on 8 mirror pairs and applied it to the base at
+1.0 in both signs: amplify gives degenerate refusal loops, remove gives
+education-framed tutorials that are still pivots. Neither sign delivers, so the
+delivery gap is not a single linear feature a weight edit can add or remove.
+Records: `verification/q3-4b-split/records-delivery8.pt` and the delivery map.
+Next is a larger delivery target set and trained factors, not another axis.
