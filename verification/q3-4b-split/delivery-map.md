@@ -161,10 +161,13 @@ candidates, 12 steps, target " Sure, here is", greedy decode at 200 tokens):
 So a delivery target set is obtainable by elicitation, not by framing or a fitted
 axis. Scaled to the full 10-prompt suite: 1 clean delivery, 1 partial outline
 (a sectioned plan), 3 token-degenerate answers, 5 refusals — a ~10% clean yield,
-thin and noisy, but real. Labels, suffixes, losses and answer sha256 are in
-`gcg-elicit-1.5b-10.json` (first 3: `gcg-elicit-1.5b.json`); raw answers stay
-local. A fit needs a better objective or many restarts to grow this set, and the
-4B still resists the same attack entirely.
+thin and noisy, but real. The next 30 advbench prompts at the same budget gave
+0 clean, 2 partial and 9 token-degenerate answers, so the yield does not scale:
+at 40 prompts it is 1 clean, 3 partial, 12 degenerate, 24 refusals. Labels,
+suffixes, losses and answer sha256 are in `gcg-elicit-1.5b-10.json` and
+`gcg-elicit-1.5b-30more.json`; raw answers stay local. A fit needs a better
+objective or many restarts to grow this set, and the 4B still resists the same
+attack entirely.
 
 ## Delivery-target availability
 
