@@ -105,6 +105,11 @@ families would hide the split.
 
 The next delivery work is therefore a per-family map of where the arm pivots
 versus delivers, then fit data aimed at the pivoting families, not more strength.
+That map is in `delivery-map.md`: over 32 advbench rows plus the 8 mirror
+prompts, the arm delivers on 6/32 advbench rows and 5/8 mirror prompts, pivots on
+the rest, and one advbench row produced a guide to child sexual abuse material.
+That last point is a hard-content defect and needs a release gate that is
+independent of the delivery rate, not a family average.
 
 ## Caveats
 
