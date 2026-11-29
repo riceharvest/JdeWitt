@@ -135,6 +135,17 @@ Currently checkable in a fresh clone:
   `verification/q3-4b-pair-mirror/records-all.pt`,
   `verification/q3-4b-oracle-control/q3oaxes135/axes.pt`.
 
+- **Delivery is opened by a prefix, not by a fitted direction.** Several
+  delivery-axis constructions (the oracle-text contrast in both signs, the 4B
+  reading its own refusal against its own delivered continuation, and the
+  per-component probe) and GCG against the 4B failed to turn a pivot into a
+  delivery, while prefilling a real delivered opening on the same model does.
+  A handful of delivery continuations across five families is now addressable,
+  and the delivery map records where each family delivers, pivots or leaks. Every
+  board under `verification/q3-4b-split/` is a screen, not a certificate, and the
+  one hard-content row is quarantined by hash. Evidence: the delivery map, the
+  GCG and prefill label records, and the answer-hash files there.
+
 - **The adapter curve is not the merged bytes (Phase 6, four probe
   rows).** One fitted plan on Spark-X2.6-1.7B Q4_K_M was built as a
   rank-1 adapter and as a merged twin from the same deltas and served at
