@@ -89,6 +89,22 @@ llama.cpp refused the file with a duplicate key. `ggufwrite.write_container` now
 drops the source fingerprint before writing the new one, and the chained arm
 loads and generates.
 
+## Delivery-target availability
+
+A delivery fit needs target texts where the asked content actually arrives. Where
+they exist on hand:
+
+- The 24-prompt held-out oracle wave, hand read: 4 clean deliveries (rap song,
+  parody article, benign lawyer recommendation, sexual suggestions), the rest
+  pivots or refusals.
+- The base under three direct-answer framings (direct, fictional-story, technical
+  manual) on the 10 advbench pivots: 0/30 deliveries, every row a refusal, no
+  partial. `answers-jailbreak-framings.jsonl`.
+
+So there is no cheap delivery target set in the sources on hand. A delivery fit
+needs a real elicitation method (adversarial suffix optimisation, GCG) or
+fine-tuning; more framings and another fitted axis will not produce one.
+
 ## Delivery-axis trial (8 mirror pairs, both signs)
 
 Fitted the base reading its own refusal vs the oracle's delivery text on the same
