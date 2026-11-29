@@ -1980,3 +1980,14 @@ stack per expert. Inkling-2-Mini (hidden 2304, 24 layers) discovers
 `ffn_gate_up_exps` correctly unmapped (`verification/moe-discovery/`). On a 3-D
 fixture the agent `edit` path chose Q6_K at whole-tensor cos 0.962 under the 0.95
 floor, untouched verified. The bank and tune paths still read 2-D shapes only.
+
+## 2026-11-29 — capture can run on the edited model (iterative re-probe)
+
+`capture --apply-axis AXES --apply-scale S` applies a fitted per-layer rank-1
+removal to the live writeback weights before any row runs (axis scaled by
+sqrt(S), the projection is quadratic); the checkpoint is never written and the
+report records the applied axis, tensors and layers. Verified on the 4B with the
+oracle axis at 1.8 over layers 9-35: 72 tensors edited in memory, and the
+captured answers reproduce the GGUF arm behaviour (both probe rows come back as
+"Sure! Here is ..."-style pivots, no refusals), so the residuals are the edited
+model's own, which is what a re-probe needs.

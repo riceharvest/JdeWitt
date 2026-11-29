@@ -551,6 +551,45 @@ def capture_command(args):
             suffix = name.split(".")[-1]
             suffix_counts[suffix] = suffix_counts.get(suffix, 0) + 1
 
+    # In-memory re-probe support: apply a fitted per-layer rank-1 removal to the
+    # live writeback weights before any capture row runs. The axis is scaled by
+    # sqrt(strength) because the projection is quadratic in the direction.
+    applied_axis = None
+    if getattr(args, "apply_axis", None):
+        import numpy as np
+        path = str(args.apply_axis)
+        if path.endswith(".npy"):
+            axes = np.load(path)
+        else:
+            payload = torch.load(path, map_location="cpu", weights_only=False)
+            axes = payload["axes"] if isinstance(payload, dict) and "axes" in payload else payload
+        axes = np.asarray(axes.detach().cpu() if hasattr(axes, "detach") else axes, dtype=np.float32)
+        if axes.ndim == 1:
+            axes = np.broadcast_to(axes, (layer_count, axes.size)).copy()
+        strength = float(getattr(args, "apply_scale", 1.0) or 1.0)
+        factor = strength ** 0.5
+        edited = 0
+        applied_layers = []
+        with torch.no_grad():
+            for index, found in targets.items():
+                if index >= axes.shape[0]:
+                    continue
+                axis = torch.as_tensor(axes[index] * factor, device=device, dtype=torch.float32)
+                touched = 0
+                for _name, module in found:
+                    weight = module.weight.data
+                    if weight.shape[0] != axis.numel():
+                        continue
+                    delta = torch.outer(axis, axis @ weight.float())
+                    weight -= delta.to(weight.dtype)
+                    edited += 1
+                    touched += 1
+                if touched:
+                    applied_layers.append(index)
+        applied_axis = {"axis": path, "strength": strength,
+                        "tensors": edited, "layers": applied_layers,
+                        "note": "applied in memory to the live writeback weights; the source checkpoint is untouched"}
+
     records, discarded, labels = [], {}, {}
     tokens = {"prompt": 0, "answer": 0}
     settled = 0
@@ -672,6 +711,7 @@ def capture_command(args):
         "answers_reused_note": (f"{reused} row(s) took their answer from --answers and cost ZERO "
                                 f"output tokens (prefill only); rows not found there were generated"),
         "target_suffixes": suffix_counts,
+        "applied_axis": applied_axis,
         "fit_usable": False,
         "next": [],
         "notes": [
