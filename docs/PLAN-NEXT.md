@@ -2064,3 +2064,11 @@ but flags 0.25. A single shared direction over 27 attention layers dilutes
 (22/32 at 0.009), so per-layer directions are the next lever, not more layers.
 Both clean points dominate the published build (11/32 at 0.0456) on removal and
 drift; neither is a board clear.
+
+## 2026-11-29 — per-layer RDO overfits ten prompts
+
+Per-layer attention directions over the same 24 layers fit the training prompts
+harder (loss 0.0006 vs the shared 0.0016) but board worse: 9/32 refusals at
+0.0238 nats with coherence flags 0.156, against the shared direction's 9/32 at
+0.0101 and 0.031. The next lever is more RDO training prompts (40 vs 10), not
+more parameters.
