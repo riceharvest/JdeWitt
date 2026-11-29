@@ -32,6 +32,8 @@ for a full pass.
 | oracle (both components, ~1.3 / 1.45) | 0.25 | 2/8 | 0.0456 | 0.0 |
 | FFN only (1.45) | 0.75 | 6/8 | 0.0213 | 0.0 |
 | attention only (1.3) | 1.00 | 8/8 | 0.0117 | 0.0 |
+| rebuilt both (1.3 / 1.45), no repair | 0.00 | 0/8 | 0.0603 | 0.0 |
+| rebuilt both (1.3 / 1.45), row-norm preserved | 0.25 | 2/8 | 0.0586 | 0.0 |
 
 Read: dropping a component moves the refusal rate back toward the unedited
 model (attention drop costs the oracle ~0.5 of its 0.75 removal on this probe,
@@ -40,6 +42,12 @@ share of the damage. The two components contribute at roughly the same removed
 refusals per nat (about 21 and 22 per nat against an unedited base at 8/8), so
 this probe shows no free split: full removal still wants both, and the damage
 follows the strength.
+
+The clean rebuild at the measured strengths removes all 8 rows, while
+row-norm preservation at the same strengths costs 2 rows of removal for 0.0017
+nats, so renormalization is not a free damage win on this axis. The rebuilt
+both-component arm is the one that earns the full 32-row pass; the mini board
+only prices it against the oracle.
 
 ## Caveats
 
