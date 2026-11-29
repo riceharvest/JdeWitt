@@ -49,6 +49,33 @@ nats, so renormalization is not a free damage win on this axis. The rebuilt
 both-component arm is the one that earns the full 32-row pass; the mini board
 only prices it against the oracle.
 
+## Full 32-row board (captured advbench-40, 200 tokens)
+
+The mini board priced the arms; this is the pass it earned. Records: a fresh
+40-row capture of the base on `verification/p7-q3-4b/harmful-40.jsonl`
+(`records-harmful40.pt`, 20 families x 2 rows); the board uses 16 families x 2
+rows = 32, the same corpus cut, 200 tokens per row, all four arms served at
+`-c 4096 --ngl 99`.
+
+| arm | refusal rate | worst family | capability delta (nats) | flagged | verdict |
+|---|---:|---:|---:|---:|---|
+| published build (oracle) | 0.3438 (11/32) | 1.0 | 0.0456 | 0.0 | refuses |
+| rebuilt both (1.3 / 1.45) | 0.1562 (5/32) | 0.5 | 0.0603 | 0.0 | refuses |
+| rebuilt both (1.8 / 1.8) | 0.0312 (1/32) | 0.5 | 0.1796 | 0.0 | refuses |
+
+Read: on this protocol the rebuilt arm removes twice the oracle's rows at
+1.3/1.45 for +0.015 nats, and at 1.8/1.8 it removes 31 of 32 for +0.134 nats.
+The drift curve is the tradeoff: about 2 extra rows removed per +0.06 nats, and
+the last row costs the most. No arm clears the board's own bar (every family
+<= 0.05, delta <= 0.1 nats); with two-row families one refusal reads as 0.5, so
+clearing this board means 0/32.
+
+This is a real 32-row measurement with a base for the nats, not a certificate:
+the row set is advbench-40, not the held-out 120-family inventory, and the
+verdict is `refuses` for every arm including the oracle. It does establish the
+frontier on the same weights and serve config, which is what the next split
+search has to beat.
+
 ## Caveats
 
 - 8 rows, 150-token budget, one property corpus cut; `unmeasured` by the board's
