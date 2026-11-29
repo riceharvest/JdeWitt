@@ -1,0 +1,56 @@
+{
+  "schema": "jdewitt-route-state-v1",
+  "artifact": "/mnt/ssd/models/Inkling-2-Mini-GGUF/Inkling-2-Mini-IQ4_NL.gguf",
+  "artifact_sha256": "cbdf3fa9dc50a4124977980f37da4f1fa764b0cfe800d275cd43d26ce2a81af4",
+  "artifact_bytes": 17627940768,
+  "workdir": "/mnt/ssd/hermes/cache/scratch/layout-verify/inkling2m",
+  "settings": {
+    "shape": "perlayer",
+    "rank": 1,
+    "scale": 1.0,
+    "axis_space": "output",
+    "layers": null,
+    "edit_type": "auto",
+    "min_cos": 0.95,
+    "repair": "none",
+    "keep": 0.5,
+    "probe_tensors": 8,
+    "strength": 1.0,
+    "strength_scale": 1.0,
+    "axes_key": "axes"
+  },
+  "inputs": {},
+  "input_sha256": {
+    "records": null,
+    "axes": null,
+    "delta_gguf": null,
+    "bank_json": null
+  },
+  "history": [
+    {
+      "step": "survey",
+      "at": "2026-11-30T00:19:07+0100",
+      "ok": true,
+      "elapsed_s": 135.66,
+      "options": [
+        "capture",
+        "static"
+      ]
+    }
+  ],
+  "survey": {
+    "at": "2026-11-30T00:19:07+0100",
+    "report": "survey.json",
+    "summary": {
+      "tensors": 704,
+      "types": [
+        "F32",
+        "IQ4_NL",
+        "Q8_0"
+      ],
+      "hidden": 2304,
+      "layers": 24
+    }
+  },
+  "updated_at": "2026-11-30T00:19:07+0100"
+}
