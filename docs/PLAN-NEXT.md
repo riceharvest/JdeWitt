@@ -2001,3 +2001,11 @@ on the 32-row capture: 3/32 refusals at 1.11 nats, against the single-rung arm's
 capability; with five pairs and strength 1.0 it is a loss, recorded as one. The
 re-probe machinery is live (`capture --apply-axis`); the next attempt needs more
 pairs and a strength sweep, not a bigger axis.
+
+## 2026-11-29 — the re-probe axis has no useful dose
+
+The same residual axis at 0.3 gives 3/32 refusals at 0.24 nats (against the single
+rung's 1/32 at 0.18 and the same axis at 1.0's 3/32 at 1.11). Damage falls with the
+dose; removal does not improve at any tested strength, so this second axis is not
+viable. The re-probe machinery stays (capture on the edited model); the next
+delivery attempt needs more contrast pairs, not a different strength.

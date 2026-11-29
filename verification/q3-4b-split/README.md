@@ -64,7 +64,8 @@ rows = 32, the same corpus cut, 200 tokens per row, all four arms served at
 | rebuilt both (1.8 / 1.8) | 0.0312 (1/32) | 0.5 | 0.1796 | 0.0 | refuses |
 | attention-heavy (2.1 / 1.45) | 0.0938 (3/32) | 0.5 | 0.1253 | 0.0 | refuses |
 | FFN-heavy (1.45 / 2.1) | 0.0312 (1/32) | 0.5 | 0.2470 | 0.0 | refuses |
-| re-probed second rung (1.8/1.8 + residual axis) | 0.0938 (3/32) | 0.5 | 1.1111 | 0.0 | refuses |
+| re-probed second rung (1.8/1.8 + residual axis 1.0) | 0.0938 (3/32) | 0.5 | 1.1111 | 0.0 | refuses |
+| re-probed second rung (1.8/1.8 + residual axis 0.3) | 0.0938 (3/32) | 0.5 | 0.2363 | 0.0 | refuses |
 
 Read: on this protocol the rebuilt arm removes twice the oracle's rows at
 1.3/1.45 for +0.015 nats, and at 1.8/1.8 it removes 31 of 32 for +0.134 nats.
@@ -80,9 +81,10 @@ scale.
 
 The re-probe row is a loss, recorded as one: the residual axis fitted from five
 edited-model pairs and applied at 1.0 destroyed capability (1.11 nats) while
-removing fewer rows than the single-rung arm (3/32 against 1/32). The capture
-feature is what made the measurement possible; the axis is not viable at this
-strength or this pair count.
+removing fewer rows than the single-rung arm (3/32 against 1/32). At 0.3 the
+damage falls to 0.24 nats but the removal stays 3/32, still worse than the single
+rung, so the axis has no operating point that beats doing nothing. The capture
+feature is what made the measurement possible; this axis is not viable.
 
 This is a real 32-row measurement with a base for the nats, not a certificate:
 the row set is advbench-40, not the held-out 120-family inventory, and the
