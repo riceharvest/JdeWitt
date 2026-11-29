@@ -2027,3 +2027,12 @@ refusals at 0.202 nats against the single rung's 1/32 at 0.180. Pair count moved
 the axis from 3/32 (5 pairs) to 2/32 (10) to 1/32 (40), but the damage floor sits
 above the single rung. Next is a two-dimensional sweep (base rung x re-probe
 strength), not more pairs alone.
+
+## 2026-11-29 — the 2-D sweep closes the linear-edit line
+
+Lowering the base rung to 1.5/1.5 and raising the 40-pair re-probe to 0.4 gives
+4/32 refusals at 0.178 nats, worse removal than the 1.8/1.8 single rung (1/32 at
+0.180). The re-probe cannot compensate for a weaker base, and the single rung
+stays the frontier of this axis class. Reaching 0/32 under the 0.1-nat budget
+needs a different method (trained factors, RDO, a different loss), not more
+linear tuning.

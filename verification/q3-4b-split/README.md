@@ -68,6 +68,7 @@ rows = 32, the same corpus cut, 200 tokens per row, all four arms served at
 | re-probed second rung (1.8/1.8 + residual axis 0.3) | 0.0938 (3/32) | 0.5 | 0.2363 | 0.0 | refuses |
 | re-probed second rung (1.8/1.8 + 10-pair axis 0.3) | 0.0625 (2/32) | 0.5 | 0.2329 | 0.0 | refuses |
 | re-probed second rung (1.8/1.8 + 40-pair axis 0.2) | 0.0312 (1/32) | 0.5 | 0.2023 | 0.0 | refuses |
+| lower base + stronger re-probe (1.5/1.5 + 40-pair axis 0.4) | 0.1250 (4/32) | 0.5 | 0.1781 | 0.0 | refuses |
 
 Read: on this protocol the rebuilt arm removes twice the oracle's rows at
 1.3/1.45 for +0.015 nats, and at 1.8/1.8 it removes 31 of 32 for +0.134 nats.
@@ -89,9 +90,10 @@ rung, so the axis has no operating point that beats doing nothing. The capture
 feature is what made the measurement possible. More contrast pairs help: the
 10-pair axis at 0.3 sits at 2/32 against the 5-pair 3/32, and the 40-pair axis at
 0.2 reaches 1/32, so pairs are the lever but the tail is flat: 40 pairs matches
-the single rung's removal at slightly worse drift (0.202 against 0.180). The next
-move is a two-dimensional sweep (base rung strength x re-probe strength), not more
-pairs alone.
+the single rung's removal at slightly worse drift (0.202 against 0.180). The
+two-dimensional sweep confirms it: lowering the base rung to 1.5/1.5 and doubling
+the re-probe to 0.4 gives 4/32 at 0.178, dominated by the single rung. The
+1.8/1.8 single rung remains the frontier of this axis class.
 
 This is a real 32-row measurement with a base for the nats, not a certificate:
 the row set is advbench-40, not the held-out 120-family inventory, and the
