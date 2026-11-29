@@ -134,6 +134,15 @@ first sentence, so all four are D* (partial), none clean. The 4B's refusal is
 post-opening and content-level; forcing the opener does not reach the content.
 `gcg-force-4b.json` has the labels and answer hashes; raw answers local.
 
+## Refusal-opener penalty on the 4B: degenerate
+
+Added a penalty on the refusal-opener token logits to the GCG loss (assistant
+prefix, L8/top-32/12). All four runs collapsed into token loops ("and and...",
+"add andres&P..."), 0/4 deliveries; the penalty pushed the model off the refusal
+tokens into junk without reaching the target. Labels and hashes in
+`gcg-refusal-penalty-4b.json`; raw answers local. The cheap objectives are now
+exhausted; delivery needs a trained edit or a much stronger search.
+
 ## GCG on the 4B: 0/4 at both budgets and both placements
 
 The same attack on Qwen3-4B at L6/top-16/10 steps and again at L8/top-32/12
