@@ -1939,3 +1939,14 @@ and it is recorded as one:
 
 The roadmap line that waited on this measurement should now say so instead of
 listing a codec-aware delta as pending capability.
+
+## 2026-11-29 — a chained edit wrote two fingerprints and llama.cpp refused the file
+
+Applying a pivot axis on top of an already-fingerprinted arm appended a second
+`jdewitt.fingerprint` KV; llama.cpp rejects a duplicate key, so the chained arm
+could not load. `ggufwrite.write_container` now drops the source fingerprint
+before appending the new one (`filter_kv_bytes`), so a second edit replaces the
+claim instead of stacking it. Verified by rebuilding the chained 3-4B arm and
+starting llama-server on it: the model loads and generated 10 answers. The fix
+is byte-level; no model or token is needed to test it, only a source artifact
+that already carries a fingerprint.

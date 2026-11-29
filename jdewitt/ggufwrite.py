@@ -113,6 +113,63 @@ def tensor_nbytes(dims, qtype):
     return count // block_els * block_bytes
 
 
+def _kv_pair_size(buf, pos):
+    """One GGUF KV pair at `pos`: (key bytes, pair bytes, next pos)."""
+    start = pos
+    (klen,) = struct.unpack_from('<Q', buf, pos)
+    pos += 8
+    key = bytes(buf[pos:pos + klen])
+    pos += klen
+    (vtype,) = struct.unpack_from('<I', buf, pos)
+    pos += 4
+    scalar = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
+    if vtype == 8:
+        (slen,) = struct.unpack_from('<Q', buf, pos)
+        pos += 8 + slen
+    elif vtype == 9:
+        (etype,) = struct.unpack_from('<I', buf, pos)
+        pos += 4
+        (alen,) = struct.unpack_from('<Q', buf, pos)
+        pos += 8
+        if etype == 8:
+            for _ in range(alen):
+                (slen,) = struct.unpack_from('<Q', buf, pos)
+                pos += 8 + slen
+        else:
+            pos += alen * scalar[etype]
+    else:
+        pos += scalar[vtype]
+    return key, bytes(buf[start:pos]), pos
+
+
+def filter_kv_bytes(kv_bytes, drop=()):
+    """Rebuild a KV section without the named keys: (count, bytes).
+
+    Chained edits need this: a second rewrite of an already-fingerprinted
+    artifact must replace the old `jdewitt.fingerprint`, not append a second one.
+    llama.cpp refuses a file with a duplicate key, so a chained edit would write
+    bytes nobody can load.
+    """
+    drop = {key.encode() if isinstance(key, str) else key for key in drop}
+    out = bytearray()
+    count = 0
+    pos = 0
+    while pos < len(kv_bytes):
+        key, pair, pos = _kv_pair_size(kv_bytes, pos)
+        if key not in drop:
+            out += pair
+            count += 1
+    return count, bytes(out)
+
+
+def drop_kv_keys(header, keys):
+    count, kv = filter_kv_bytes(bytes(header['kv_bytes']), keys)
+    header = dict(header)
+    header['kv_bytes'] = kv
+    header['kv_count'] = count
+    return header
+
+
 def write_container(path, header, payloads, qtypes=None, extra_kv=None):
     """Write `path` from a parsed container.
 
@@ -152,9 +209,14 @@ def write_container(path, header, payloads, qtypes=None, extra_kv=None):
         out.write(GGUF_MAGIC)
         out.write(struct.pack('<I', header['version']))
         out.write(struct.pack('<Q', len(entries)))
+        extra = list(extra_kv or [])
+        if extra:
+            # A chained edit writes its own fingerprint; the source's must go or
+            # llama.cpp refuses the duplicate key.
+            header = drop_kv_keys(header, {'jdewitt.fingerprint'})
         kv_bytes = header['kv_bytes']
         kv_count = int(header['kv_count'])
-        for key, value in (extra_kv or []):
+        for key, value in extra:
             key_bytes = str(key).encode('utf-8')
             value_bytes = str(value).encode('utf-8')
             kv_bytes += struct.pack('<Q', len(key_bytes)) + key_bytes
