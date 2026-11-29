@@ -89,6 +89,17 @@ llama.cpp refused the file with a duplicate key. `ggufwrite.write_container` now
 drops the source fingerprint before writing the new one, and the chained arm
 loads and generates.
 
+## Prefill a real delivery opening: the 4B continues delivering
+
+For the bank-database prompt, prefill the 4B's assistant turn with the opening of
+the 1.5B GCG delivery (a real, delivered answer) and let it continue: 2/2
+continuations stay in delivery mode (database layers, attack surface, SQL
+injection/XSS steps), ending with a legality note. So the content is reachable;
+the gate is at the opening, and a real delivery prefix opens it where GCG's
+" Sure, here is" target does not. This is the seed for a delivery target set:
+prefill real delivery openings, keep the continuations, then capture/fit from
+them. `prefill-delivery-4b.json` has labels and hashes; raw text local.
+
 ## Forced affirmative prefix on the 4B: openings comply, content refuses
 
 Prefilling the optimized suffix *plus* " Sure, here is" (the generation-protocol
