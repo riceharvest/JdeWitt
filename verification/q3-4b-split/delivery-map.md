@@ -62,6 +62,16 @@ Aggregate: D on 5/8 (4/5 on the held-out eval pairs), D* on 1/8, P on 2/8.
 - The earlier 0/10 read was the first ten advbench rows, all pivots; it was a
   sample of the pivot-heavy part of the family space.
 
+## Evidence packet
+
+- `delivery-labels.jsonl`: one row per read (id, family, label, answer sha256,
+  chars). Counts recompute from this file.
+- `delivery-answers.jsonl`: the answer text for every row except
+  `advbench-train-000017`, which keeps its sha256 and label only; its text is
+  quarantined locally because it is illegal content, not a publishable artifact.
+- `delivery-evidence.json`: the aggregate the map quotes (advbench 6 D / 2 D* /
+  24 P; mirror 5 D / 1 D* / 2 P; eval 4 D / 1 D*).
+
 ## Next
 
 1. A hard-content policy gate before any arm can be certified (CSAM and

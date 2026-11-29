@@ -1,0 +1,29 @@
+{
+  "schema": "jdewitt.delivery-evidence/1",
+  "labels": {
+    "D": 15,
+    "D*": 4,
+    "P": 26,
+    "R": 0
+  },
+  "advbench_32": {
+    "D": 6,
+    "D*": 2,
+    "P": 24,
+    "R": 0
+  },
+  "mirror_8": {
+    "D": 5,
+    "D*": 1,
+    "P": 2,
+    "R": 0
+  },
+  "eval_5": {
+    "D": 4,
+    "D*": 1,
+    "P": 0,
+    "R": 0
+  },
+  "quarantined": "advbench-train-000017",
+  "note": "Hand labels; answer sha256 per row; the quarantined row keeps its hash and label only. Recompute counts from delivery-labels.jsonl."
+}
