@@ -2018,3 +2018,12 @@ scarce. Capturing the edited model against those 10 mirrors and fitting the
 residual axis gives, at 0.3, 2/32 refusals at 0.233 nats (5-pair axis: 3/32 at
 0.236). Still behind the single rung (1/32 at 0.180), but the trend is the pair
 count, not the strength: 40 pairs next.
+
+## 2026-11-29 — 40-pair re-probe matches the single rung, does not beat it
+
+The neutral procedural prefill gives 40 delivery mirrors; captured the edited
+model against them and fitted the 40-pair residual axis. At 0.2 it boards 1/32
+refusals at 0.202 nats against the single rung's 1/32 at 0.180. Pair count moved
+the axis from 3/32 (5 pairs) to 2/32 (10) to 1/32 (40), but the damage floor sits
+above the single rung. Next is a two-dimensional sweep (base rung x re-probe
+strength), not more pairs alone.
