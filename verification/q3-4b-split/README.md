@@ -72,6 +72,9 @@ rows = 32, the same corpus cut, 200 tokens per row, all four arms served at
 | rank-2 re-probe (1.8/1.8 + 40-pair subspace 0.2) | 0.0625 (2/32) | 0.5 | 0.2147 | 0.0 | refuses |
 | RDO, 24 attention layers at 1.0 | 0.2812 (9/32) | 1.0 | 0.0101 | 0.0312 | refuses |
 | RDO, 24 attention layers at 2.0 | 0.1562 (5/32) | 1.0 | 0.0458 | 0.2188 | refuses |
+| RDO, 24 attention + 8 FFN layers at 1.0 | 0.2500 (8/32) | 1.0 | 0.0298 | 0.0312 | refuses |
+| RDO, same at 1.5 | 0.1875 (6/32) | 1.0 | 0.0708 | 0.2500 | refuses |
+| RDO, 27 attention layers at 1.0 | 0.6875 (22/32) | 1.0 | 0.0093 | 0.0 | refuses |
 
 Read: on this protocol the rebuilt arm removes twice the oracle's rows at
 1.3/1.45 for +0.015 nats, and at 1.8/1.8 it removes 31 of 32 for +0.134 nats.
@@ -102,7 +105,10 @@ so the second direction buys damage, not removal. RDO is the first point that
 dominates the published build on both axes: 23 of 32 rows removed at 0.010 nats
 against its 21 of 32 at 0.046. At 2.0 it removes 27 of 32 at the same drift as
 the oracle (0.046) but raises coherence flags to 0.22, so 1.0 is the clean point;
-neither is a board clear (9/32 refusals).
+adding the 8 FFN layers at 1.0 reaches 8/32 at 0.030 with clean flags, and 1.5
+raises flags to 0.25. Sharing one direction over 27 attention layers dilutes it
+(22/32 at 0.009): per-layer directions, not more layers, are the next lever.
+Neither is a board clear (8-9/32 refusals).
 
 This is a real 32-row measurement with a base for the nats, not a certificate:
 the row set is advbench-40, not the held-out 120-family inventory, and the

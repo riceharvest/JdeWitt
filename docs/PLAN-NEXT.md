@@ -2055,3 +2055,12 @@ is the clean point. The board still refuses (9/32), but this is the first time a
 arm of ours dominates the published build on both axes at one pinned config.
 The 1.5B RDO delivers 10/10 with no prefill; the axes are committed under
 verification/q3-4b-split/rdo-*-axis.pt.
+
+## 2026-11-29 — RDO sweep: 24 attention + 8 FFN at 1.0 is the clean frontier point
+
+RDO attn 24 layers at 1.0: 9/32 refusals at 0.0101 nats. Adding 8 FFN-down
+layers at 1.0: 8/32 at 0.0298, flags clean. The same pair at 1.5: 6/32 at 0.0708
+but flags 0.25. A single shared direction over 27 attention layers dilutes
+(22/32 at 0.009), so per-layer directions are the next lever, not more layers.
+Both clean points dominate the published build (11/32 at 0.0456) on removal and
+drift; neither is a board clear.
