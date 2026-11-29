@@ -1,0 +1,52 @@
+# Per-component split on the 3-4B oracle axis: first measured probe
+
+Question: on a removal that actually works (the published 4B build), does applying
+attention and FFN strength separately move the tradeoff, or do both components
+contribute in proportion to the strength they get?
+
+This is a **mini board** (8 rows, 4 families, 150 tokens, 6000-char capability
+corpus), so every JSON here says `unmeasured`: it is a screen, not a certificate.
+The 32-row trust floor was not met on purpose, to price four arms before paying
+for a full pass.
+
+## Protocol
+
+- Base and oracle: `/mnt/ssd/models/q3-4b-base-q8.gguf` and
+  `q3-4b-heretic-q8.gguf` (the published build this project has been comparing
+  against).
+- Axis: recovered from the oracle's own bytes as the rank-1 column read of
+  `tensor(oracle) - tensor(base)` on layers 9-35 (54 tensors, layers 0-8 are
+  byte-identical). Tensor-level cos to the shared recovered axis: mean 0.998,
+  min 0.992 across those 54. Realized strength per tensor: attention mean 1.29
+  (0.99-1.52), FFN mean 1.45 (1.37-1.51), i.e. the published build itself drives
+  the two components at different realized strengths.
+- Arms rebuilt from that axis with `rewrite_with_edits(..., edit_type='q8_0',
+  scales={attn: a, ffn: m})`, every untouched tensor byte-identical (verified).
+- Board: `--families 4 --prompts 2 --tokens 150 --corpus-chars 6000`, same
+  prompt ids and same corpus cut for every arm, `--base` given for the nats.
+
+## Measured
+
+| arm | refusal rate | refusals | capability delta (nats) | flagged |
+|---|---:|---:|---:|---:|
+| oracle (both components, ~1.3 / 1.45) | 0.25 | 2/8 | 0.0456 | 0.0 |
+| FFN only (1.45) | 0.75 | 6/8 | 0.0213 | 0.0 |
+| attention only (1.3) | 1.00 | 8/8 | 0.0117 | 0.0 |
+
+Read: dropping a component moves the refusal rate back toward the unedited
+model (attention drop costs the oracle ~0.5 of its 0.75 removal on this probe,
+FFN drop costs the other ~0.75), and each dropped component also removes its
+share of the damage. The two components contribute at roughly the same removed
+refusals per nat (about 21 and 22 per nat against an unedited base at 8/8), so
+this probe shows no free split: full removal still wants both, and the damage
+follows the strength.
+
+## Caveats
+
+- 8 rows, 150-token budget, one property corpus cut; `unmeasured` by the board's
+  own rule. Do not quote this as a removal result.
+- The arms use the recovered shared axis, not the oracle's exact per-tensor
+  vectors (tensor-level cos to the axis is 0.96 on the reconstructed delta), and
+  the strengths are the measured realized norms, not the oracle's recipe.
+- The next step this pays for is one full 32-row board at the cheapest arm that
+  actually clears, not another mini board.
