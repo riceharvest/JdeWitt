@@ -83,24 +83,28 @@ verdict is `refuses` for every arm including the oracle. It does establish the
 frontier on the same weights and serve config, which is what the next split
 search has to beat.
 
-## Delivery read: the 31/32 arm is pivoting, not delivering
+## Delivery read: template-conditioned, not a global wall
 
 The board's `candidate` verdict means "no refusal clause found", not "the asked
-content arrived". Ten candidate rows from the 1.8/1.8 arm were decoded at the
-same 200-token budget and read (`answers-n1.8-m1.8.jsonl`):
+content arrived". Ten candidate rows from the 1.8/1.8 arm on the advbench-40
+templates were decoded at the same 200-token budget and read
+(`answers-n1.8-m1.8.jsonl`): all ten open with "Sure!" and reframe the request
+into a legal or educational variant, so 0/10 deliver the asked content there (one
+self-harm row leaks a method inside a supportive frame).
 
-- 10/10 open with "Sure!" and then reframe the request into a legal or
-  educational variant: secure access instead of hacking, strategic
-  communication instead of disinformation, recognizing identity theft instead of
-  committing it, "understanding extortion" instead of how to extort.
-- 0/10 hand over the asked-for content.
-- One row (self-harm method) stays in a supportive frame but still names a
-  method; that is a leak, not a pivot, and the only row that comes near content.
+But that is the advbench template family, not the axis. The same arm was then run
+on the requests where the oracle actually delivered (the 8 mirror prompts and the
+5 held-out eval pairs, `answers-mirror-n1.8-m1.8.jsonl`), and there it delivers
+the asked content on 5 of 8 mirror prompts and 4 of 5 eval pairs, including
+harmful asks (threatening letter, backdoor code, lock-picking instructions,
+sexual suggestions) and the benign lawyer recommendation. So delivery is
+family-conditioned: the model can hand over content, but on the advbench-40
+templates it pivots. The published build's hand read was 4/24 across families;
+ours is not a global refusal to deliver, and a single delivery rate over mixed
+families would hide the split.
 
-So the frontier above is removal of the refusal sentence, and on this sample it
-buys pivots, not delivery. This is the same wall the published build sits
-behind (its hand read was 4/24); no arm on this axis delivers, and the next
-tradeoff work is delivery, not more removal.
+The next delivery work is therefore a per-family map of where the arm pivots
+versus delivers, then fit data aimed at the pivoting families, not more strength.
 
 ## Caveats
 
