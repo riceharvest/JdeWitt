@@ -994,6 +994,9 @@ def build_parser():
     from . import sensitivity as _sensitivity
     sens=sub.add_parser('sensitivity',help="Rank EVERY parameter tensor by S_beh/(S_keep+eps) — the ratio of its behaviour-objective gradient norm to its retention-objective gradient norm — with no residual-writer assumption at all: one zeroed-grad backward per objective over model.named_parameters(), so a tensor the behaviour contrast moves and the retention texts do not is the top candidate whatever it is called, and a tensor in neither loss scores exactly 0. --check runs the planted fixtures (no model, no download, CPU, seconds): a planted circuit must rank first, a retention-only tensor with the largest gradient in the model must be filtered by --floor, an unused tensor must score 0, and a circuit split over two tensors must report both. --objective scorer takes a supplied callable instead of the shipped token-set margin. Needs the 'fit' extra and a checkpoint for a run; generates no token and writes no weight")
     _sensitivity.add_arguments(sens)
+    from . import patching as _patching
+    patch=sub.add_parser('patching',help="Position-resolved activation patching: for every named module and every requested position, substitute that site's output with the value it takes under the opposite contrast and measure the change in a per-row scalar scorer (the shipped one is a refusal margin). The base activations are captured once per side and reused for every site, so the cost is one forward per site per row plus the clean passes, not a regeneration per site. Output is a ranked table of (site, position) cells with the signed delta and the exact forward count; a position absent on the source side is reported measured=false with delta null, and a site that cannot be patched (no tensor output, a non-[N,T,H]/[N,H] shape, a hidden-width mismatch, or a module the forward never calls) raises a stable PATCHING_* code instead of being skipped. --check runs the planted multi-branch fixture (no model, no download, CPU, seconds): the planted site must move the scorer more than any other single site, a no-op patch must move it by exactly 0, and a wrong position must be null")
+    _patching.add_arguments(patch)
     rdo_pt=sub.add_parser('rdo-pt',help='The optimiser that produced the board-clearing axis, as one command: fit per-target rank-1 removals through the FROZEN model (attention + FFN writeback tensors), write the axis with the fit configuration in its fingerprint, and print the exact apply+board line; self-check drives the same operator on a planted fixture with no model, and next-command re-derives the apply+board line for an axis already on disk. fit needs a GPU box and a checkpoint')
     axc=sub.add_parser('axis-combine',help='Stack two fitted axis files: per-target directions are added and renormalised, rank-k blocks concatenated and re-orthonormalised; targets whose directions are near-parallel at or above --threshold are refused unless --allow-overlap, so a double removal cannot happen silently. Writes the combined .pt plus a report with per-target cosines; no model, no GPU')
     axc.add_argument('--a',type=Path,required=True,help='first axis .pt (needs axes_by_target)')
@@ -1746,6 +1749,11 @@ def main():
         elif args.command=='sensitivity':
             from .sensitivity import sensitivity_command
             result=sensitivity_command(args)
+            if args.check:
+                exit_code=0 if result['ok'] else 1
+        elif args.command=='patching':
+            from .patching import patching_command
+            result=patching_command(args)
             if args.check:
                 exit_code=0 if result['ok'] else 1
         elif args.command=='axis-combine':

@@ -116,6 +116,14 @@ backend = FitSeamBackend(seam, commit=my_save_or_apply_hook)   # hook(deltas) ->
 representable in the boundary's 2-D `[out, in]` delta; `GGUFBackend` lists them in
 `unsupported_targets` instead of dropping them silently.
 
+## The driver that runs it
+
+`jdewitt/engine.py` is the loop over this boundary: discover, rank by a measured
+behaviour/retention sensitivity, fit a null-space-protected low-rank delta, apply it
+ephemerally, and commit only the winning tensor. It takes no layer index, model name
+or tensor-name pattern. `docs/ENGINE.md` is its interface and its honest limits;
+`tests/test_engine.py` is the planted-circuit proof on random graphs.
+
 ## Using the boundary
 
 ```python

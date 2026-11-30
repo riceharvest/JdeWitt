@@ -91,6 +91,7 @@ jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours
 | `capture`, `rdo-pt fit` | generate contrast rows, fit the axis, record the whole configuration in its fingerprint |
 | `reprobe` | capture the *edited* model and fit the residual axis it still carries |
 | `sensitivity` | rank **every** parameter tensor by `S_beh/(S_keep+eps)`, with no residual-writer assumption; `--check` proves it on planted fixtures |
+| `patching` | position-resolved activation patching: substitute one named site's output at one token with its value under the opposite contrast and measure the scorer delta; `--check` proves the planted circuit, the no-op and the null position |
 | `search` | multi-fidelity search: analytical warm start, 8/24/full-board halving, Pareto plan and reproduction manifest |
 | `axis-combine` | stack two fitted axes; refuses near-parallel per-target directions instead of doubling a removal |
 | `screen`, `board`, `pareto` | score saved answers, board a served artifact, select under explicit budgets |

@@ -144,6 +144,22 @@ EXPLAINER = {
         'agent_action': 'Fix the operand the message names (cast to float32, use a discovered '
                         'name and its exact shape, choose a new output path). The boundary '
                         'refuses rather than narrowing, ignoring or overwriting.'},
+    'ENGINE_INPUT': {
+        'meaning': 'The model-independent loop was handed operands it cannot use: an '
+                   'empty or ragged trajectory set, a prompt that is not token ids, an '
+                   'empty contrast class, or a rank/scale/tolerance outside its range. '
+                   'Nothing was discovered, fitted or written.',
+        'agent_action': 'Tokenize before the call (the driver has no tokenizer) and pass '
+                        'lists of integer token ids; keep a rank in >= 1, a probe scale in '
+                        '(0, 1] and a non-negative tolerance. The loop does not guess a '
+                        'prompt, a class or a scale.'},
+    'ENGINE_SCORER': {
+        'meaning': 'A pluggable behaviour or retention scorer returned something that is '
+                   'not one finite scalar (an array, None, NaN or Inf). No ranking or '
+                   'acceptance could be computed, so nothing was fitted or written.',
+        'agent_action': 'Reduce inside the scorer and return one finite float. The driver '
+                        'will not average an array for you: a mean it chose would make every '
+                        'score downstream describe a statistic the caller never asked for.'},
     'INPUT_ERROR': {'meaning': 'Invalid argument or configuration value; the message names the field.',
                     'agent_action': 'Fix the named field; --set values are JSON-parsed, quote deliberately.'},
     'OPERATION_FAILED': {'meaning': 'Runtime failure with no more specific code.',
@@ -290,6 +306,62 @@ EXPLAINER = {
     'SENSITIVITY_INPUT': {
         'meaning': 'A sensitivity operand cannot produce a ranking: a contrast row declares no A/B pair, a retain file carries no text, an objective is not one finite scalar, the caller is inside torch.inference_mode(), or an eps/floor/top operand is out of range.',
         'agent_action': 'Read the message for the operand and fix it; nothing was loaded or written. Contrast rows need "prompt" plus "a"/"b" (or a_ids/b_ids); the retain file needs text or {"text": ...} rows.'},
+    'UPDATE_INPUT': {
+        'meaning': 'The additive-update engine was given an operand it cannot use: a non-2-D gradient or activation block, mismatched widths, NaN/Inf, or a non-positive lr. Nothing was fitted.',
+        'agent_action': 'Pass the behaviour gradient as [out, in] and the retained activations as [kept, in] (reshape a higher-rank tensor and its activations to the same [out, in] convention); fix the value the message names.'},
+    'UPDATE_RANK_INVALID': {
+        'meaning': 'The requested update rank is not a positive integer, or exceeds the smallest tensor dimension. No step exists with that rank.',
+        'agent_action': 'Ask for 1 <= rank <= min(out, in); the diagnostics report the rank that was actually available.'},
+    'UPDATE_RANK_EXCEEDS_NULL': {
+        'meaning': 'The requested rank is larger than the input dimension left free by the retained activations. The constraint, not the gradient, caps the rank.',
+        'agent_action': 'Lower the rank, or record retained activations that span fewer input directions; a rank the null space cannot carry was never fitted.'},
+    'UPDATE_RIDGE_INVALID': {
+        'meaning': 'ridge is negative or non-finite. A negative damping would amplify the directions the solve exists to suppress.',
+        'agent_action': 'Pass ridge >= 0 (0 is the undamped truncated step). The keep guarantee does not depend on this value.'},
+    'UPDATE_KEEP_EMPTY': {
+        'meaning': 'activations_keep has zero rows: there is no retained output to protect, so the "keep guarantee" would be a claim with no evidence.',
+        'agent_action': 'Record the kept inputs for the corpus that must not move, or do not call this engine; an unconstrained update is a different operation.'},
+    'UPDATE_KEEP_DEGENERATE': {
+        'meaning': 'The retained activations have numerical rank 0 (all-zero or rounding noise), so they define no input subspace to stay orthogonal to.',
+        'agent_action': 'Fix the capture: the recorded rows are not activations the tensor can see. An all-zero baseline makes every direction look protected.'},
+    'UPDATE_NULL_SPACE_EMPTY': {
+        'meaning': 'The retained activations span every input dimension, so the only step that leaves all of them fixed is the zero step. Nothing was fitted.',
+        'agent_action': 'Record fewer independent retained rows/lower-dimensional activations, or accept that the retained corpus constrains this tensor completely; do not lower the guarantee to get a non-zero step.'},
+    'UPDATE_NO_SIGNAL': {
+        'meaning': 'The behaviour gradient has no component outside the retained-activation span, so no protected step reduces the objective to first order.',
+        'agent_action': 'Check that the gradient and the retained set belong to the same tensor and objective; re-capturing the behaviour rows is usually what moves this.'},
+    'PATCHING_EXTRA_MISSING': {
+        'meaning': 'patching needs torch (and transformers for a model run) from the "fit" extra and one is '
+                   'not importable. Nothing was loaded and no forward ran.',
+        'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter '
+                        'running patching; `patching --check` proves the estimator on a planted fixture and '
+                        'needs torch only, not a checkpoint.'},
+    'PATCHING_INPUT': {
+        'meaning': 'A patching operand cannot produce a measurement: no contrast rows or sites, a batch missing '
+                   'a side/position/readout, a scorer that is not callable or does not return one finite '
+                   'scalar per row, or an eps/direction/site specification out of range.',
+        'agent_action': 'Read the message for the operand and fix it; nothing was loaded or written. Contrast '
+                        'rows need a non-empty "a" and "b" prompt; sites are module names the model resolves.'},
+    'PATCHING_SITE_MISSING': {
+        'meaning': 'A --sites name does not resolve to a module on this model; nothing was patched.',
+        'agent_action': 'Use a name from `named_modules()` (the message lists modules with the same leaf '
+                        'name); patching never guesses a near-miss name.'},
+    'PATCHING_NO_OUTPUT': {
+        'meaning': 'A named site module returned no tensor (its output and its first tuple/list element are '
+                   'not tensors), so there is no activation to substitute; nothing was ranked for it.',
+        'agent_action': 'Name a module whose output is the residual-stream activation (a Linear/projection/'
+                        'norm), or wrap the module so the tensor is its first output element.'},
+    'PATCHING_SHAPE': {
+        'meaning': 'A site activation cannot be indexed as [N, T, H] or [N, H]: the row count disagrees with '
+                   'the position vector, or the two contrast sides carry different hidden widths. Nothing '
+                   'was substituted for that site.',
+        'agent_action': 'Check that both sides are the same model and that positions are per row; a batched '
+                        'patch needs one hidden width, so split a mixed batch instead of masking it.'},
+    'PATCHING_SITE_UNUSED': {
+        'meaning': 'The forward never called a named site module, so a hook on it would change nothing and '
+                   'the ranking would carry a fabricated zero.',
+        'agent_action': 'Remove the site, or name the module that actually writes the activation on this '
+                        'graph; a module that is defined but not called has no position to patch.'},
     'LOAD_4BIT_EXTRA_MISSING': {
         'meaning': 'The optional 4-bit capture/fit path needs a package of the "fit" extra (torch, transformers, bitsandbytes) and it is not installed. Nothing was loaded and no checkpoint was read.',
         'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter running the capture; do not fall back to full precision silently, and do not re-label a bf16 run as 4-bit.'},
@@ -663,6 +735,24 @@ class BackendPrimitiveUnsupported(NotImplementedError):
         super().__init__(f'{self.code}: {backend_id}.{primitive}: {message}')
 
 
+class EngineRefused(ValueError):
+    """The model-independent loop cannot run the operands it was handed.
+
+    ``code`` names the rule, and nothing was fitted, applied or committed:
+
+    * ``ENGINE_INPUT`` -- a trajectory set is empty or ragged, a prompt is not token
+      ids, or a rank/scale/tolerance operand is outside its stated range. The loop
+      never tokenizes, so text here is a caller bug rather than something to guess at.
+    * ``ENGINE_SCORER`` -- a pluggable scorer returned something that is not one
+      finite scalar. A driver that reduced an array itself would pick a mean the
+      caller never chose, and every score downstream would describe that mean.
+    """
+
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
 class EditRefused(ValueError):
     """A shared-gate write refusal from `jdewitt edit`, `edit-quantized` or an
     in-place merge.
@@ -809,6 +899,44 @@ class SensitivityRefused(ValueError):
     planted ``--check`` never raises on a failed expectation: it returns ``ok: false`` and exits 1 with
     the named check, because the numbers themselves are the evidence.
     """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class UpdateRefused(ValueError):
+    """The additive-update engine cannot fit the step it was asked for; ``code`` names why.
+
+    Raised before any factor is returned, so a caller never gets a partial update. The codes are
+    UPDATE_INPUT / UPDATE_RANK_INVALID / UPDATE_RANK_EXCEEDS_NULL / UPDATE_RIDGE_INVALID /
+    UPDATE_KEEP_EMPTY / UPDATE_KEEP_DEGENERATE / UPDATE_NULL_SPACE_EMPTY / UPDATE_NO_SIGNAL.
+    Each one means the honest answer is "no step", not a weaker guarantee: an empty kept set, a
+    full-rank kept span, or a gradient with no component outside it all make the promised keep
+    bound either vacuous or impossible, and returning a step anyway would misreport it.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class PatchingRefused(ValueError):
+    """`patching` cannot measure an activation substitution; ``code`` names why.
+
+    PATCHING_EXTRA_MISSING: torch (or, for a model run, transformers) from the ``fit`` extra is not
+    importable, so no forward ran and no delta exists. PATCHING_INPUT: an operand cannot produce a
+    measurement (no contrast rows, no site set, a batch missing a side/position/readout, a scorer that
+    is not callable or does not return one finite scalar per row, an eps or direction out of range).
+    PATCHING_SITE_MISSING: a named module does not exist on the model. PATCHING_NO_OUTPUT: a site
+    module returns no tensor (its output and its first tuple element are not tensors), so there is no
+    activation to substitute. PATCHING_SHAPE: a site activation is not ``[N, T, H]``/``[N, H]``, its
+    row count disagrees with the position vector, or the two contrast sides carry different hidden
+    widths. PATCHING_SITE_UNUSED: the forward never calls the module, so patching it would silently
+    change nothing. A position that simply does not exist on the source side is not an
+    error: that cell is reported measured=false with a reason, never as a zero. The
+    planted ``--check`` never raises on a failed expectation: it returns ``ok: false``
+    with the named check, because the numbers are the evidence.
+    """
+
     def __init__(self, code, message):
         self.code = code
         super().__init__(f'{code}: {message}')
@@ -993,12 +1121,12 @@ def error_code(exception):
                              MatrixRefused, ReleaseRefused, BankRefused, BankApplyRefused,
                              EditRefused, RouteRefused, AblagentRefused, ReprobeRefused,
                              ExportRefused, RdoPerTargetRefused, LayerprobeRefused, AttributionRefused,
-                             SensitivityRefused,
+                             SensitivityRefused, UpdateRefused, PatchingRefused,
                              JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
                              RepackRefused, RecipeRefused, GraphTraceRefused,
-                             BackendRefused, BackendPrimitiveUnsupported)):
+                             BackendRefused, BackendPrimitiveUnsupported, EngineRefused)):
         return exception.code
     for cls, code in ((SearchRejected, 'SEARCH_REJECTED'),
                       (UnsupportedMethod, 'UNSUPPORTED_METHOD'),
