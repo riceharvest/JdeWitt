@@ -69,6 +69,16 @@ jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours
 4. **Score by shape, not by vocabulary.** The deterministic reads classify every answer as written / narrated / prose / declined / stubbed, plus conservative and strict refusal reads and a thinking-trace/answer split for reasoning checkpoints. An optional JSONL judge runs as a subprocess beside those reads and never replaces them.
 5. **Select honestly.** Pareto selection refuses a zero-refusal trial past the capability budget, refuses any row whose answers never arrived, and names what it excluded. A rung whose candidates all tie on refusal says so instead of ranking by damage.
 
+## Model-agnostic core
+
+The editing math does not branch on a model name. A short inventory:
+
+- **Discovery by width, not by name.** Any module whose output is residual-wide inside the requested layer range is a writeback target, whatever it is called; a seeded suite randomises the names and a shared module case (`tests/test_discovery_width.py`).
+- **A four-primitive runtime boundary** (`jdewitt.backend`): discover targets, collect activations, apply an ephemeral delta, commit weights. The GGUF backend implements discovery, in-memory apply and commit; activation collection refuses with a stable code because it needs a forward pass.
+- **Causal ranking before fitting.** `sensitivity` ranks every parameter tensor by behaviour/retention gradient ratio; `attribution` gives a one-pass first-order site ranking and flags disagreement with the measured effect; `patching` substitutes an activation at a chosen position and scores the delta. All three feed `search` as warm starts, and a sensitivity report can feed `fit --targets-from`.
+- **Protection and generic updates.** `fit --null-space` projects each direction off the capability-activation span, `update.py` fits a low-rank additive delta with the same keep guarantee on any tensor, and `engine.py` runs discover -> rank -> fit -> apply -> commit on randomly generated graphs with no layer, name or tokenizer input, refusing with `no_candidate` when nothing is planted.
+- **The zero-architecture policy is enforced**, not just stated: `scripts/architecture_config_audit.py` fails on a new family-name branch and on a stale exemption.
+
 ## Coverage
 
 | Area | State |
