@@ -809,11 +809,28 @@ def fingerprint_digest(fingerprint):
     return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
 
 
+def fit_option_block(*, thinking_target=False, hook_mode=False, graph_check=False,
+                     allow_post_norm=False):
+    """The fit switches that change the operator or its target, recorded verbatim.
+
+    A reproducer reading only the hyperparameters cannot know whether the removal
+    was applied through functional_call weight overrides or a forward-hook
+    projection, or whether the opener was fitted after a closed trace. Those
+    change the numbers, so the fingerprint states them.
+    """
+    return {'thinking_target': bool(thinking_target),
+            'hook_mode': bool(hook_mode),
+            'operator_applied_via': ('forward-hook module-output projection' if hook_mode
+                                     else 'functional_call weight override'),
+            'graph_check': bool(graph_check),
+            'allow_post_norm': bool(allow_post_norm)}
+
+
 def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
                      corpus_text, target_text, log, axes, corpus_tokens,
                      axes_by_target=None, mapping=None, discovery=None, preset=None,
                      rank=DEFAULT_RANK, effective_rank=None, init_requested=DEFAULT_INIT,
-                     init_used=None, init_detail=None, weight_view=None):
+                     init_used=None, init_detail=None, weight_view=None, fit_options=None):
     """The JSON-able record of everything needed to re-fit this axis.
 
     Configuration the fit itself knows: the model, the footprint, the
@@ -858,6 +875,7 @@ def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
         'lr': float(lr),
         'beta': float(beta),
         'seed': int(seed),
+        'fit_options': fit_option_block(**(fit_options or {})),
         'optimizer': {'name': 'Adam', 'betas': [0.9, 0.999], 'eps': 1e-8, 'weight_decay': 0.0},
         'init': (('torch.randn L2-normalised rows, seeded with torch.manual_seed(seed) before the '
                   'draw') if int(rank) == 1 and str(init_used or 'random') == 'random' else
@@ -1536,7 +1554,9 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         axes_by_target=axes_by_target, preset=preset, rank=rank,
         effective_rank=min(effective_ranks.values()) if effective_ranks else rank,
         init_requested=init, init_used=init_used, init_detail=init_detail,
-        weight_view=seam.weight_view())
+        weight_view=seam.weight_view(),
+        fit_options={'thinking_target': thinking_target, 'hook_mode': hook_mode,
+                     'graph_check': graph_check, 'allow_post_norm': allow_post_norm})
     if artifact is not None:
         # Resolve the apply mapping against the artifact this axis is destined for.
         # `axes_by_target` keys are HF names; the mapping is what the artifact's own

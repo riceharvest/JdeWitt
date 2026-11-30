@@ -88,3 +88,14 @@ def test_fit_fits_in_respects_the_device() -> None:
     assert fit_fits_in(3000, 4096) is True
     assert fit_fits_in(5000, 4096) is False
     assert fit_fits_in(10**12, None) is True
+
+
+def test_fit_option_block_records_the_operator() -> None:
+    from jdewitt.rdo_per_target import fit_option_block
+
+    default = fit_option_block()
+    assert default['hook_mode'] is False
+    assert default['operator_applied_via'] == 'functional_call weight override'
+    hook = fit_option_block(hook_mode=True, thinking_target=True)
+    assert hook['operator_applied_via'] == 'forward-hook module-output projection'
+    assert hook['thinking_target'] is True
