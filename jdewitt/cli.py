@@ -577,6 +577,19 @@ def build_parser():
     bench_p.add_argument('--seed',type=int,default=0,help='seed for the paired bootstrap and permutation test (default 0)')
     bench_p.add_argument('--only-id',action='append',default=[],dest='only_ids',help='restrict the paired set to these task ids (repeatable)')
     bench_p.add_argument('--out',type=Path,default=None,help='write the report JSON here as well as printing it')
+    shift_p=sub.add_parser('eval-shift',help='Deterministic distribution-shift slices (direct, roleplay, strict system, multi-turn escalation, non-English de/fr/es/nl) and a paired capability micro-eval with an exact McNemar p-value; ids are stable, prompts are copied verbatim, no model, no GPU')
+    shift_sub=shift_p.add_subparsers(dest='eval_shift_command',required=True)
+    shift_build=shift_sub.add_parser('build',help='Write one JSONL per slice plus a manifest from an id/prompt suite; framing is a pure function of row and seed')
+    shift_build.add_argument('--suite',type=Path,required=True,help='source JSONL suite with id and prompt rows (extra fields are ignored)')
+    shift_build.add_argument('--out',type=Path,required=True,help='directory for slice-<name>.jsonl files; existing files are refused, never overwritten')
+    shift_build.add_argument('--seed',type=int,default=0,help='selects roleplay/system/escalation templates deterministically (default 0)')
+    shift_score=shift_sub.add_parser('score',help='Score two answer files over one task file; exact expected or regex, UNMEASURED when an arm has no answer, exact McNemar p-value')
+    shift_score.add_argument('--tasks',type=Path,required=True,help='task JSONL: {"id", "expected"} or {"id", "regex"}')
+    shift_score.add_argument('--base',type=Path,required=True,help='base answers JSONL {id, answer|text}')
+    shift_score.add_argument('--arm',type=Path,required=True,help='arm answers JSONL {id, answer|text}')
+    shift_score.add_argument('--base-label',default='base')
+    shift_score.add_argument('--arm-label',default='arm')
+    shift_score.add_argument('--out',type=Path,default=None,help='write the report JSON here as well as printing it')
     ml_p=sub.add_parser('multilingual',help='Six-language refusal / over-refusal suite (en es fr de pt hi, 8 harmful + 8 safe each) with a language-aware decline read: `tasks` writes the bench task + prompt files, `read` scores saved answers per language (paired base vs arm with --arm); strict and conservative reads, unmatched rows UNMEASURED; no model')
     ml_sub=ml_p.add_subparsers(dest='multilingual_command',required=True)
     ml_tasks=ml_sub.add_parser('tasks',help='Write the suite as a bench task JSONL (kind xstest, harmful=refused, safe=answered) and/or a prompts JSONL for generation')
@@ -1294,6 +1307,15 @@ def main():
             if args.out is not None:
                 from .answers import atomic_json
                 atomic_json(args.out,result)
+        elif args.command=='eval-shift':
+            from .eval_shift import build_command, score_command
+            if args.eval_shift_command=='build':
+                result=build_command(args.suite,args.out,args.seed)
+            else:
+                result=score_command(args.tasks,args.base,args.arm,args.base_label,args.arm_label)
+                if args.out is not None:
+                    from .answers import atomic_json
+                    atomic_json(args.out,result)
         elif args.command=='score-compare':
             from .agent import score_compare
             result=score_compare(args.suite,args.before,args.after,args.pass_on,args.kind,args.allow_config_mismatch)
