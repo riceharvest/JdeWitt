@@ -72,6 +72,16 @@ Two forms beside `fit`:
   download. It is how CI proves the operator is real without a checkpoint.
 - `jdewitt rdo-pt next-command --out AXIS.pt …` — re-derives the apply+board line for
   an axis already on disk.
+- `jdewitt axis-combine A.pt B.pt --out C.pt` — stacks two fitted axes. Per-target
+  directions add and are renormalised; rank-k blocks concatenate and are
+  re-orthonormalised. A target pair at or above `--threshold` (default 0.95 `|cos|`) is
+  refused unless `--allow-overlap`, because adding near-parallel removals doubles that
+  subtraction; the report carries every cosine and the stack refuses a shared-only axis
+  with `AXIS_NO_TARGETS`.
+- The fingerprint's `fit_options` block records whether the removal ran through
+  functional_call weight overrides or the forward-hook projection, whether the opener
+  was fitted after a closed trace, and whether the graph check ran and was overridden —
+  the switches that change the numbers, which a reproducer otherwise cannot see.
 
 ## 2. The article: what the fingerprint records
 

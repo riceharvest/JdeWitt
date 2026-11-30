@@ -233,6 +233,12 @@ Currently checkable in a fresh clone:
   `docs/RDO-OPTIMISER.md` carries the method and both honest limits — the scratch
   trainer's directions were unseeded, and `axes` is the per-layer combination while
   `axes_by_target` is what the arm actually applied.
+- **Axes stack, and a stack cannot double-remove silently.** `jdewitt axis-combine A.pt
+  B.pt --out C.pt` adds the per-target directions, re-orthonormalises rank-k blocks,
+  and refuses any target pair at or above |cos| 0.95 unless `--allow-overlap`; the
+  report carries the per-target cosines and both source paths. The fit fingerprint now
+  also states whether the removal ran through functional_call weight overrides or the
+  forward-hook projection, and whether the opener was fitted after a closed trace.
 - **Per-target apply is a mode, and the difference is measured.** `edit --per-target`
   applies `axes_by_target` one direction per tensor kind. **The two modes are different
   edits, and that is measured from the committed axis alone:** `combine_axes` reproduces
