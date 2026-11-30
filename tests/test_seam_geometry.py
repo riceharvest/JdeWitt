@@ -72,3 +72,19 @@ def test_nonlinear_targets_does_not_flag_an_untraced_writer() -> None:
     writers = [{'name': 'model.layers.0.self_attn.o_proj', 'linear_write': False}]
     names = ['model.layers.1.mlp.down_proj.weight']
     assert nonlinear_targets(writers, names) == []
+
+
+def test_estimate_fit_bytes_counts_dense_and_overrides() -> None:
+    from jdewitt.rdo_per_target import estimate_fit_bytes
+
+    estimate = estimate_fit_bytes([1000, 2000], model_bytes=1000)
+    assert estimate == {'dense': 6000, 'overrides': 6000, 'model': 1000,
+                        'total': 13000, 'target_parameters': 3000}
+
+
+def test_fit_fits_in_respects_the_device() -> None:
+    from jdewitt.rdo_per_target import fit_fits_in
+
+    assert fit_fits_in(3000, 4096) is True
+    assert fit_fits_in(5000, 4096) is False
+    assert fit_fits_in(10**12, None) is True

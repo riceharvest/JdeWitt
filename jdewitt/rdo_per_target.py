@@ -219,6 +219,27 @@ def geometry_value(config, name):
                      'a fit needs the decoder geometry')
 
 
+def estimate_fit_bytes(weight_numels, model_bytes=0, dense_bytes=2, override_bytes=2):
+    """Peak bytes a per-target fit adds on top of the loaded checkpoint.
+
+    Each target is dequantised to a dense matrix and each step builds a full
+    replacement for every target, so the extra footprint is the target weights
+    twice (dense copy + override) at the working dtype. On a 4-bit 27B this is
+    what OOMed a 32 GB card at the first forward, after the weights had loaded.
+    """
+    numel = sum(int(count) for count in weight_numels)
+    dense = numel * int(dense_bytes)
+    overrides = numel * int(override_bytes)
+    return {'dense': dense, 'overrides': overrides, 'model': int(model_bytes),
+            'total': dense + overrides + int(model_bytes),
+            'target_parameters': numel}
+
+
+def fit_fits_in(total_bytes, device_bytes):
+    """Whether the estimate fits the device, with the device bytes as truth."""
+    return device_bytes is None or int(total_bytes) <= int(device_bytes)
+
+
 def nonlinear_targets(graph_writers, parameter_names):
     """Fit targets whose residual write the graph traced as non-linear.
 
@@ -1319,6 +1340,27 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         if match is None:  # pragma: no cover - names() only returns matching names
             raise ValueError(f'{name} is not a known writeback target')
         layer_of[name] = int(match.group(2))
+
+    quantization = getattr(seam, 'quantization', None)
+    live_model = getattr(seam, 'model', None)
+    if quantization and live_model is not None:
+        import torch
+        target_numels = [live_model.get_parameter(name).numel() for name in names]
+        model_bytes = sum(parameter.numel() * parameter.element_size()
+                          for parameter in live_model.parameters())
+        estimate = estimate_fit_bytes(target_numels, model_bytes=model_bytes)
+        device = getattr(seam, 'device', None)
+        device_bytes = None
+        if device is not None and device.type == 'cuda':
+            device_bytes = torch.cuda.get_device_properties(device).total_memory
+        if not fit_fits_in(estimate['total'], device_bytes):
+            offered = 'unknown' if device_bytes is None else f'{device_bytes / 2 ** 30:.1f} GiB'
+            raise ValueError(
+                f'the 4-bit fit needs about {estimate["total"] / 2 ** 30:.1f} GiB at peak '
+                f'({estimate["target_parameters"] / 1e9:.1f}B target parameters densified plus their '
+                f'per-step overrides), but the device offers {offered}. '
+                'Reduce --layers or --kinds, or fit on a larger device; this refuses instead of '
+                'OOMing at the first forward')
 
     if graph_check:
         import torch
