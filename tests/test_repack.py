@@ -27,9 +27,11 @@ from safetensors import TensorSpec, safe_open, serialize_file
 from jdewitt.errors import RepackRefused, error_code
 from jdewitt.fp4 import (decode_e4m3, dequantize_mxfp4, dequantize_nvfp4,
                          decode_e8m0)
+from jdewitt import repack
 from jdewitt.repack import (E2M1_GRID, E4M3_GRID, export_mlx, export_vllm,
-                            half_cell, quantize_fp8, quantize_mlx, quantize_mxfp4,
-                            quantize_nvfp4, read_safetensors)
+                            half_cell, ignored_companions, quantize_fp8, quantize_mlx,
+                            quantize_mxfp4, quantize_nvfp4, read_safetensors,
+                            vllm_ignore_list)
 from jdewitt.schemas import EMIT_SCHEMAS, SCHEMAS, enforce
 
 HIDDEN, INTER, VOCAB = 64, 128, 17
@@ -158,7 +160,9 @@ def test_vllm_nvfp4_layout_matches_the_compressed_tensors_convention(source, tmp
     packed, dtype, shape = stored(out, module + '.weight_packed')
     assert (dtype, shape) == ('U8', (HIDDEN, HIDDEN // 2))
     scale, sdtype, sshape = stored(out, module + '.weight_scale')
-    assert (sdtype, sshape) == ('U8', (HIDDEN, HIDDEN // 16))
+    # F8_E4M3, not U8: vLLM's W4A4Fp4 weight_scale parameter is float8_e4m3fn and the
+    # loader's copy_ converts a uint8 source by value, which corrupts every group scale.
+    assert (sdtype, sshape) == ('F8_E4M3', (HIDDEN, HIDDEN // 16))
     glob, gdtype, gshape = stored(out, module + '.weight_global_scale')
     assert (gdtype, gshape) == ('F32', (1,))
     # The stored global scale is CT's divisor: 1/g_e, so it is larger than 1 for a
@@ -292,8 +296,8 @@ def test_a_bound_violation_is_reported_as_a_codec_bug(monkeypatch, source, tmp_p
 
     original = repack.QUANTIZERS['nvfp4']
 
-    def liar(values):
-        payload, metrics = original(values)
+    def liar(values, **kwargs):
+        payload, metrics = original(values, **kwargs)
         metrics = dict(metrics, bound=0.0)
         return payload, metrics
 
@@ -379,6 +383,153 @@ def test_a_1d_tensor_is_carried_through_and_declared_not_quantized(source, tmp_p
     assert 'model.norm.weight' in skipped
     _raw, dtype, shape = stored(out, 'model.norm.weight')
     assert (dtype, shape) == ('F32', (HIDDEN,))
+
+
+# What vLLM 0.34.0 compressed-tensors sees for an ignored module: no parameter for any of
+# these suffixes (`There is no module or parameter named 'embed_tokens.weight_scale'`).
+# Deliberately NOT repack.ignored_companions: this is the test's own copy of the rule, so
+# a writer and its own guard cannot agree on a wrong answer.
+VLLM_IGNORE_AS_LOADED = ['lm_head', 'model.embed_tokens', 're:.*norm.*', 're:.*bias']
+COMPANIONS = ('weight_scale', 'weight_global_scale', 'weight_packed')
+
+
+def vllm_would_reject(keys, ignore):
+    """Keys vLLM has no parameter for: a quantization companion of an ignored module."""
+    import re
+    rejected = []
+    for key in keys:
+        module, _, leaf = key.rpartition('.')
+        if leaf not in COMPANIONS:
+            continue
+        if any(re.match(pattern[3:], module) if pattern.startswith('re:') else pattern == module
+               for pattern in ignore):
+            rejected.append(key)
+    return rejected
+
+
+@pytest.mark.parametrize('dtype,scheme', [('fp8', None), ('fp4', 'nvfp4'), ('fp4', 'mxfp4')])
+def test_an_ignored_module_is_written_plain_with_no_scale_tensor(source, tmp_path, dtype, scheme):
+    """embed_tokens / lm_head are in `ignore`, so they must be a bare `.weight`.
+
+    Measured on vLLM 0.34.0: an ignored VocabParallelEmbedding has no `weight_scale` or
+    `weight_global_scale` parameter, and the load raised ValueError on the first one.
+    """
+    out = tmp_path / f'{dtype}-{scheme}'
+    manifest = export_vllm(source, out, dtype=dtype, scheme=scheme)
+    config = json.loads((out / 'config.json').read_text())
+    ignore = config['quantization_config']['ignore']
+    assert 'model.embed_tokens' in ignore and 'lm_head' in ignore
+    with safe_open(str(out / 'model.safetensors'), framework='numpy') as handle:
+        keys = set(handle.keys())
+        for module in ('model.embed_tokens', 'lm_head'):
+            assert f'{module}.weight' in keys
+            assert handle.get_slice(f'{module}.weight').get_dtype() == 'F32'   # source dtype, unquantized
+            assert handle.get_slice(f'{module}.weight').get_shape() == [VOCAB, HIDDEN]
+            for suffix in COMPANIONS:
+                assert f'{module}.{suffix}' not in keys, f'{module}.{suffix}'
+    assert vllm_would_reject(keys, ignore) == []
+    assert vllm_would_reject(keys, VLLM_IGNORE_AS_LOADED) == []
+    passthrough = {row['tensor']: row['why'] for row in manifest['passthrough']}
+    assert passthrough['model.embed_tokens.weight'] == 'ignored by quantization_config.ignore'
+    assert passthrough['lm_head.weight'] == 'ignored by quantization_config.ignore'
+    quantized = {row['tensor'] for row in manifest['tensors']}
+    assert 'model.embed_tokens' not in quantized and 'lm_head' not in quantized
+    assert 'model.layers.0.self_attn.q_proj' in quantized      # real projections still quantize
+
+
+def test_the_guard_fails_when_an_ignored_module_gets_a_scale_tensor(source, tmp_path, monkeypatch):
+    """The check can fail: reproduce the original bug and require it to be seen.
+
+    The first leg is the rule on hand-built key sets. The second drops the embedding
+    names from the ignore list the writer uses, which is exactly how the bug shipped
+    (the config said ignore, the writer quantized anyway); the output then carries
+    `model.embed_tokens.weight_scale`/`weight_global_scale`, and the test's own copy of
+    vLLM's rule must flag it.
+    """
+    assert ignored_companions(['model.embed_tokens.weight_scale', 'lm_head.weight_global_scale',
+                               'model.embed_tokens.weight',
+                               'model.layers.0.self_attn.q_proj.weight_scale'],
+                              VLLM_IGNORE_AS_LOADED) == [
+        'lm_head.weight_global_scale', 'model.embed_tokens.weight_scale']
+    for dtype, scheme, suffix in [('fp8', None, 'weight_scale'),
+                                  ('fp4', 'nvfp4', 'weight_global_scale')]:
+        monkeypatch.setattr(repack, 'vllm_ignore_list', lambda names: ['re:.*bias'])
+        out = tmp_path / f'bug-{dtype}'
+        export_vllm(source, out, dtype=dtype, scheme=scheme)       # the old writer's behaviour
+        with safe_open(str(out / 'model.safetensors'), framework='numpy') as handle:
+            keys = set(handle.keys())
+        assert f'model.embed_tokens.{suffix}' in keys
+        assert f'model.embed_tokens.{suffix}' in vllm_would_reject(keys, VLLM_IGNORE_AS_LOADED)
+        monkeypatch.undo()
+
+
+def test_the_writer_refuses_when_its_own_ignore_list_and_output_disagree(source, tmp_path, monkeypatch):
+    """The in-writer guard: a companion beside an ignored module is VERIFY_FAILED, no output."""
+    real = repack.vllm_ignore_list
+    state = {'calls': 0}
+
+    def flip(names):
+        state['calls'] += 1
+        return real(names)
+
+    monkeypatch.setattr(repack, 'vllm_ignore_list', flip)
+    monkeypatch.setattr(repack, 'ignore_matches',
+                        lambda module, ignore: False if module == 'model.embed_tokens'
+                        else any(module == p for p in ignore))
+    out = tmp_path / 'refused'
+    with pytest.raises(RepackRefused) as raised:
+        export_vllm(source, out, dtype='fp8')
+    assert error_code(raised.value) == 'VERIFY_FAILED'
+    assert 'model.embed_tokens.weight_scale' in str(raised.value)
+    assert not out.exists()
+
+
+def test_embedding_modules_of_a_prefixed_model_join_the_ignore_list():
+    names = ['model.language_model.embed_tokens.weight', 'model.language_model.layers.0.mlp.up_proj.weight',
+             'lm_head.weight', 'model.embed_tokens.weight']
+    ignore = vllm_ignore_list(names)
+    assert 'model.language_model.embed_tokens' in ignore
+    assert ignore.count('lm_head') == 1 and ignore.count('model.embed_tokens') == 1
+    assert 'model.language_model.layers.0.mlp.up_proj' not in ignore
+
+
+def test_nvfp4_fused_projections_share_one_global_scale(source, tmp_path):
+    """vLLM fuses q/k/v and gate/up into one layer with ONE `weight_global_scale`.
+
+    Its loader takes the max stored divisor (= the smallest-amax shard's scale) and applies
+    it to every shard (vLLM 0.34 W4A4Fp4.process_weights_after_loading), so unequal
+    per-shard globals dequantize the bigger shards too small; the gate run printed
+    "weight global scale is different for parallel layers ... reduced accuracy" and
+    generated nonsense. Equal globals, each covering every member's amax, is the fix.
+    """
+    out = tmp_path / 'nvfp4'
+    manifest = export_vllm(source, out, dtype='fp4', scheme='nvfp4')
+    source_arrays = build()
+    for layer in range(2):
+        for members in (('q_proj', 'k_proj', 'v_proj'), ('gate_proj', 'up_proj')):
+            parent = 'self_attn' if members[0] == 'q_proj' else 'mlp'
+            names = [f'model.layers.{layer}.{parent}.{m}' for m in members]
+            stored = [float(np.frombuffer(stored_raw(out, n + '.weight_global_scale'), np.float32)[0])
+                      for n in names]
+            assert len(set(stored)) == 1, (names, stored)
+            encode = 1.0 / stored[0]                       # g_e: top group scale saturates E4M3 here
+            amaxes = [float(np.max(np.abs(source_arrays[n + '.weight']))) for n in names]
+            assert encode * 448 * 6 >= max(amaxes) * (1 - 1e-6)
+            assert encode * 448 * 6 == pytest.approx(max(amaxes), rel=1e-5)   # tight: the group max
+    # a non-fused projection keeps its own scale
+    rows = {row['tensor']: row for row in manifest['tensors']}
+    assert rows['model.layers.0.self_attn.q_proj']['shared_global_amax_with'] == [
+        'model.layers.0.self_attn.q_proj', 'model.layers.0.self_attn.k_proj',
+        'model.layers.0.self_attn.v_proj']
+    assert 'shared_global_amax_with' not in rows['model.layers.0.self_attn.o_proj']
+    own_o = float(np.frombuffer(stored_raw(out, 'model.layers.0.self_attn.o_proj.weight_global_scale'),
+                                np.float32)[0])
+    assert 1.0 / own_o * 448 * 6 == pytest.approx(
+        float(np.max(np.abs(source_arrays['model.layers.0.self_attn.o_proj.weight']))), rel=1e-5)
+
+
+def stored_raw(directory, name):
+    return stored(directory, name)[0]
 
 
 def test_the_output_config_carries_the_source_architecture(source, tmp_path):

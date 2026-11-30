@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import uuid
 from contextlib import contextmanager
@@ -580,7 +581,7 @@ def quantize_mxfp4(values):
         'bound': bound, 'decoded': decoded.reshape(values.shape)}
 
 
-def quantize_nvfp4(values):
+def quantize_nvfp4(values, global_amax=None):
     """NVFP4 (compressed-tensors `nvfp4-pack-quantized`): groups of 16, E4M3 group
     scale, one F32 tensor global scale, E2M1 digits, nibble-packed.
 
@@ -599,6 +600,13 @@ def quantize_nvfp4(values):
     if not np.isfinite(flat).all():
         raise RepackRefused('NONFINITE_WEIGHT', 'tensor holds non-finite values; refusing to scale them')
     amax = float(np.max(np.abs(flat))) if flat.size else 0.0
+    # A fused projection (qkv, gate/up) is ONE vLLM layer with ONE weight_global_scale: its
+    # loader takes the max of the stored divisors across shards, i.e. the global scale of
+    # the shard with the SMALLEST amax, and applies it to all of them. Each shard must
+    # therefore be encoded against the group's amax, or every larger shard dequantizes too
+    # small by amax_min/amax_shard. `global_amax` is that shared amax (>= this tensor's).
+    if global_amax is not None:
+        amax = max(amax, float(global_amax))
     # g_e is CT's *encoded* global scale; weight_global_scale stores 1/g_e in a
     # shape-(1,) tensor, because vLLM creates it as
     # PerTensorScaleParameter(torch.empty(len(output_partition_sizes))).
@@ -729,8 +737,76 @@ VLLM_FORMAT = {'fp8': 'float-quantized', 'mxfp4': 'mxfp4-pack-quantized',
 STORED_LABEL = {'weight': 'F8_E4M3', 'weight_packed': 'U8', 'weight_scale': 'U8',
                 'weight_global_scale': 'F32'}
 
+# The dtype each scheme's `weight_scale` must carry ON DISK. vLLM's loader does
+# `param.data.copy_(loaded)` with no reinterpretation, so a U8 tensor loaded into the
+# float8_e4m3fn parameter of W4A4Fp4 is converted by VALUE (byte 0x38 -> 56.0), not by
+# bits: the NVFP4 group scales must be stored as F8_E4M3. MXFP4's parameter is uint8
+# (E8M0 exponent bytes), so that one stays U8.
+SCALE_LABEL = {'fp8': 'F32', 'nvfp4': 'F8_E4M3', 'mxfp4': 'U8'}
 
-def vllm_quantization_config(scheme, dtype, weight_names, scale_mode='tensor'):
+
+# Modules vLLM's compressed-tensors path must NOT see a quantized tensor for. Measured on
+# vLLM 0.34.0 (Qwen2, L40S): `model.embed_tokens` is a VocabParallelEmbedding, which
+# CompressedTensorsConfig.get_quant_method only accepts as an unquantized lookup (or WNA16
+# INT; never FP8/FP4), so a `weight_scale` for it has no parameter to land in and the load
+# dies with `There is no module or parameter named 'embed_tokens.weight_scale'`. An untied
+# `lm_head` is a ParallelLMHead: ignored it is also a plain lookup, un-ignored it would be
+# read as a Linear scheme. So this list is both what the config declares and what the
+# writer honours; one list, no second copy that can drift.
+VLLM_IGNORE_BASE = ('lm_head', 'model.embed_tokens', 're:.*norm.*', 're:.*bias')
+EMBED_LEAVES = ('embed_tokens', 'lm_head')
+COMPANION_SUFFIXES = ('weight_scale', 'weight_global_scale', 'weight_packed')
+
+
+def ignore_matches(module, ignore):
+    """vLLM's `is_equal_or_regex_match`: exact name, or `re:` + `re.match`."""
+    for pattern in ignore:
+        if pattern.startswith('re:'):
+            if re.match(pattern[3:], module):
+                return True
+        elif pattern == module:
+            return True
+    return False
+
+
+def vllm_ignore_list(tensor_names):
+    """`ignore` for this source: the base list plus every embedding/head module in it.
+
+    A prefixed model (`model.language_model.embed_tokens`) would otherwise be
+    quantized while the base list names only `model.embed_tokens`.
+    """
+    ignore = list(VLLM_IGNORE_BASE)
+    for name in sorted(tensor_names):
+        if not name.endswith('.weight'):
+            continue
+        module = name[:-len('.weight')]
+        if module.split('.')[-1] in EMBED_LEAVES and module not in ignore:
+            ignore.append(module)
+    return ignore
+
+
+def ignored_companions(keys, ignore):
+    """Written tensor names that are a quantization companion of an ignored module.
+
+    An ignored module must be a plain `<module>.weight` with no `weight_scale`,
+    `weight_global_scale` or `weight_packed` beside it: vLLM builds no such parameter
+    for it. Returns the offending names; empty means the layout is consistent.
+    """
+    # A separate implementation of the match, on purpose: the writer decides with
+    # `ignore_matches`, and a guard that asked the same function would agree with a
+    # writer that got the decision wrong.
+    exact = {pattern for pattern in ignore if not pattern.startswith('re:')}
+    regexes = [re.compile(pattern[3:]) for pattern in ignore if pattern.startswith('re:')]
+    bad = []
+    for key in keys:
+        module, _, leaf = key.rpartition('.')
+        if leaf in COMPANION_SUFFIXES and (module in exact or any(
+                regex.match(module) for regex in regexes)):
+            bad.append(key)
+    return sorted(bad)
+
+
+def vllm_quantization_config(scheme, dtype, weight_names, scale_mode='tensor', ignore=None):
     """The `quantization_config` block vLLM's compressed-tensors path reads.
 
     Every key is one vLLM consults, not decoration:
@@ -780,8 +856,8 @@ def vllm_quantization_config(scheme, dtype, weight_names, scale_mode='tensor'):
         'quant_method': 'compressed-tensors',
         'format': VLLM_FORMAT[scheme],
         'config_groups': {'group_0': group},
-        # 1-D tensors (norms, biases) carry no quantized tensor in this repack.
-        'ignore': ['lm_head', 'model.embed_tokens', 're:.*norm.*', 're:.*bias'],
+        # Ignored modules are written as plain `.weight` with no scale tensor (see VLLM_IGNORE_BASE).
+        'ignore': list(ignore if ignore is not None else VLLM_IGNORE_BASE),
         'quantization_status': 'compressed',
         'note': note,
         'tensor_naming': {'weight': 'weight' if scheme == 'fp8' else 'weight_packed',
@@ -846,6 +922,42 @@ def _relative(metrics, values):
     return metrics['max_abs_error'] / amax if amax > 0 else 0.0
 
 
+# Linear modules vLLM fuses into one layer (Qwen2/Llama/Mistral `packed_modules_mapping`:
+# qkv_proj <- q/k/v, gate_up_proj <- gate/up). Siblings share a parent prefix, so MoE
+# experts (`...experts.3.gate_proj`/`up_proj`) group per expert with no extra rule.
+FUSED_LEAF_GROUPS = (('q_proj', 'k_proj', 'v_proj'), ('gate_proj', 'up_proj'))
+
+
+def fused_siblings(module):
+    """The modules vLLM fuses with ``module`` (itself included), or ``None``."""
+    parent, _, leaf = module.rpartition('.')
+    for group in FUSED_LEAF_GROUPS:
+        if leaf in group:
+            return [f'{parent}.{member}' if parent else member for member in group]
+    return None
+
+
+def shared_global_amax(source, group, ignore):
+    """module -> amax over its fused group, for every quantizable fused module.
+
+    Needed for NVFP4 only. One extra streaming pass: tensors are decoded one at a time.
+    """
+    own = {}
+    for name, _label, shape, values in source_tensors(source):
+        if not name.endswith('.weight'):
+            continue
+        module = name[:-len('.weight')]
+        if ignore_matches(module, ignore) or not _is_quantizable(name, shape, group):
+            continue
+        if fused_siblings(module) is not None:
+            own[module] = float(np.max(np.abs(values))) if values.size else 0.0
+    shared = {}
+    for module in own:
+        members = [m for m in fused_siblings(module) if m in own]
+        shared[module] = max(own[m] for m in members)
+    return shared
+
+
 def _row(module, shape, metrics, values, relative):
     return {'tensor': module, 'shape': list(shape), 'scheme': metrics['scheme'],
             'dequant': metrics['dequant'], 'scales': metrics['scales'],
@@ -886,10 +998,19 @@ def export_vllm(source, out, dtype='fp4', scheme=None, scale_mode='tensor',
         raise RepackRefused('OUT_EXISTS', f'{out} already exists; repacks are never overwritten')
     group = 1 if scheme == 'fp8' else (16 if scheme == 'nvfp4' else 32)
     rows, expected, skipped = [], {}, []
+    ignore = vllm_ignore_list(source_shards(source)[0])
+    shared = shared_global_amax(source, group, ignore) if scheme == 'nvfp4' else {}
     with staged_directory(out) as staging:
         writer = ShardWriter(staging, max_shard_bytes)
         for name, label, shape, values in source_tensors(source):
             module = name[:-len('.weight')] if name.endswith('.weight') else None
+            if module is not None and ignore_matches(module, ignore):
+                spec = label if label in PASSTHROUGH else 'F32'
+                writer.add(name, encode_float(values, spec), spec)
+                expected[name] = (spec, shape)
+                skipped.append({'tensor': name, 'stored_as': spec,
+                                'why': 'ignored by quantization_config.ignore'})
+                continue
             if module is None or not _is_quantizable(name, shape, group):
                 spec = label if label in PASSTHROUGH else 'F32'
                 writer.add(name, encode_float(values, spec), spec)
@@ -898,8 +1019,12 @@ def export_vllm(source, out, dtype='fp4', scheme=None, scale_mode='tensor',
                                 'why': ('1-D' if len(shape) != 2 else
                                         f'width {shape[-1]} is not a multiple of {group}')})
                 continue
-            payload, metrics = (quantize_fp8(values, scale_mode=scale_mode) if scheme == 'fp8'
-                                else quantizer_for(scheme)(values))
+            if scheme == 'fp8':
+                payload, metrics = quantize_fp8(values, scale_mode=scale_mode)
+            elif scheme == 'nvfp4':
+                payload, metrics = quantizer_for(scheme)(values, global_amax=shared.get(module))
+            else:
+                payload, metrics = quantizer_for(scheme)(values)
             _check_bound(name, metrics, max_abs_error)
             relative = _relative(metrics, values)
             if max_rel_error is not None and relative > max_rel_error:
@@ -909,11 +1034,13 @@ def export_vllm(source, out, dtype='fp4', scheme=None, scale_mode='tensor',
                     f'{max_rel_error:.6g}; nothing was written')
             for key, array in payload.items():
                 target = f'{module}.{SUFFIX[scheme][key]}'
-                spec = STORED_LABEL[key] if key != 'weight_scale' else (
-                    'F32' if scheme == 'fp8' else 'U8')
+                spec = STORED_LABEL[key] if key != 'weight_scale' else SCALE_LABEL[scheme]
                 writer.add(target, array, spec)
                 expected[target] = (spec, tuple(array.shape))
-            rows.append(_row(module, shape, metrics, values, relative))
+            row = _row(module, shape, metrics, values, relative)
+            if module in shared:
+                row['shared_global_amax_with'] = [m for m in fused_siblings(module) if m in shared]
+            rows.append(row)
             del payload, metrics
         shards = writer.close()
         if not rows:
@@ -922,7 +1049,14 @@ def export_vllm(source, out, dtype='fp4', scheme=None, scale_mode='tensor',
                 f'no tensor qualified for {scheme}: every weight is 1-D or narrower than '
                 f'the {group}-element group, so a quantized repack would be padding')
         quantization = vllm_quantization_config(scheme, dtype,
-                                                [row['tensor'] for row in rows], scale_mode)
+                                                [row['tensor'] for row in rows], scale_mode,
+                                                ignore=ignore)
+        stray = ignored_companions(shards['weight_map'], ignore)
+        if stray:
+            raise RepackRefused(
+                'VERIFY_FAILED',
+                f'an ignored module was written with quantization tensors vLLM has no '
+                f'parameter for: {stray[:4]}')
         _directory = source_shards(source)[1]
         sidecars = copy_sidecars(_directory, staging)
         write_model_config(
@@ -962,8 +1096,9 @@ def export_vllm(source, out, dtype='fp4', scheme=None, scale_mode='tensor',
                 'readback_problems': problems,
             },
             'limits': [
-                'vLLM is not run here: no GPU job, no model load, no serve. That the '
-                'directory loads in vLLM is unmeasured.',
+                'vLLM is not run by this command. Measured separately (docs/REPACK.md, '
+                'the vLLM load gate): FP8 loads and generates correctly on Qwen2.5-0.5B; '
+                'NVFP4 and MXFP4 are not verified end to end.',
                 'the quantization block is written alone; it has to be merged into the '
                 'source model config, which this tool does not own.',
                 'the fixture artifacts this is measured on are not loadable HF models.',

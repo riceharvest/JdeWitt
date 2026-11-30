@@ -929,7 +929,9 @@ SCHEMAS = {
                                'max_abs_error': {'type': 'number'},
                                'mean_abs_error': {'type': 'number'},
                                'bound': {'type': 'number'},
-                               'max_rel_error': {'type': 'number'}}}},
+                               'max_rel_error': {'type': 'number'},
+                               'shared_global_amax_with': {'type': 'array',
+                                                           'items': {'type': 'string'}}}}},
             'passthrough': {'type': 'array', 'items': {
                 'type': 'object', 'required': ['tensor', 'stored_as', 'why'],
                 'properties': {'tensor': {'type': 'string'},

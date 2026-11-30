@@ -99,6 +99,67 @@ Padding a vector into a matrix, or a 3-wide row into a 32-element group, changes
 tensor's meaning; a width that cannot hold a group is a `SHAPE_NOT_DIVISIBLE` refusal
 rather than a pad.
 
+## Ignored modules: embeddings and `lm_head` are written plain
+
+`quantization_config.ignore` is not advisory. vLLM's `CompressedTensorsConfig` reads it
+per module (`get_scheme_dict` → `should_ignore_layer`), and for an ignored module it builds
+**no** quantized parameter. The first vLLM load of an export (Qwen2.5-0.5B-Instruct,
+vLLM 0.34.0, L40S) failed exactly there:
+
+```
+WARNING Attempted to load weight embed_tokens.weight with dtype torch.float8_e4m3fn into parameter with dtype torch.bfloat16
+ValueError: There is no module or parameter named 'embed_tokens.weight_scale' in Qwen2Model. The available parameters belonging to embed_tokens (VocabParallelEmbedding) are: {'embed_tokens.weight'}
+```
+
+(`...weight_global_scale` for NVFP4.) The writer had quantized `model.embed_tokens` and
+written `weight_scale` for it while the same config listed it under `ignore`.
+
+**Which way it was fixed, and why.** Honour `ignore` rather than drop it, because vLLM
+leaves no other choice for an embedding. Read from vLLM v0.34.0
+`compressed_tensors.py::get_quant_method`:
+
+| module class | ignored | not ignored |
+|---|---|---|
+| `LinearBase` | `UnquantizedLinearMethod` | scheme from the matched target |
+| `ParallelLMHead` (untied) | falls through to the embedding branch: plain | read as a Linear scheme: needs `weight_scale` |
+| `VocabParallelEmbedding` (`embed_tokens`) | `get_scheme_dict` is `None` → `return None`, unquantized | `targets: ["Linear"]` does not match it, and any matched non-INT-WNA16 scheme raises `compressed-tensors embeddings only support weight-only INT group/channel (WNA16)` |
+
+So an FP8/FP4 embedding has no loadable representation and "quantize it consistently"
+is not available; the consistent layout is the plain one. The writer now:
+
+* builds the ignore list once (`vllm_ignore_list`): the base `lm_head`,
+  `model.embed_tokens`, `re:.*norm.*`, `re:.*bias`, plus every `<prefix>.embed_tokens` /
+  `<prefix>.lm_head` module present in the source (a prefixed multimodal model);
+* matches modules with vLLM's own rule (`ignore_matches`: exact name, or `re:` +
+  `re.match`) at tensor-write time. An ignored `*.weight` is written at source precision
+  under its own name, with no `weight_scale` / `weight_global_scale` / `weight_packed`
+  companion, and is listed in `passthrough` with `why: "ignored by quantization_config.ignore"`;
+* refuses (`VERIFY_FAILED`, no output directory) if any companion of an ignored module
+  reaches the written weight map. That check (`ignored_companions`) is a separate
+  implementation of the match, so a writer that decides wrongly cannot also approve itself.
+
+**Tied `lm_head`.** Qwen2.5-0.5B has `tie_word_embeddings: true` and no `lm_head.weight`
+tensor, so there is nothing to write for the head: vLLM's Qwen2 loader skips `lm_head.`
+for a tied model and the head reuses `embed_tokens.weight`, which is now plain bf16. The
+`lm_head` entry in `ignore` is inert there. For an untied model the head is a
+`ParallelLMHead`, ignored, hence plain. Both paths are exercised by the gate below (the
+untied one with a synthetic copy of the embedding as `lm_head.weight`).
+
+**NVFP4 `weight_scale` dtype.** Found by reading the same loader while fixing the above:
+the table above always said `F8_E4M3`, the writer stored `U8`. vLLM's `W4A4Fp4`
+`weight_scale` parameter is `float8_e4m3fn` and the loader does a plain `copy_`, which
+converts a uint8 tensor by *value* (byte `0x38` becomes 56.0, not 1.0), corrupting every
+group scale. The scale is now stored as `F8_E4M3` (`SCALE_LABEL`); MXFP4's parameter is
+`uint8`, so it stays `U8`.
+
+Tests: `test_an_ignored_module_is_written_plain_with_no_scale_tensor` (all three
+schemes; uses its own copy of vLLM's rule, not the writer's),
+`test_the_guard_fails_when_an_ignored_module_gets_a_scale_tensor` (reproduces the old
+writer and requires the check to flag it),
+`test_the_writer_refuses_when_its_own_ignore_list_and_output_disagree`,
+`test_embedding_modules_of_a_prefixed_model_join_the_ignore_list`, and the NVFP4 layout
+test now asserts `F8_E4M3`. With the ignore branch disabled, 16 of 41 tests fail.
+
 ## The error bound is provable, not tuned
 
 For a value inside the cell `[a, b]` between adjacent grid points, round-to-nearest cannot
@@ -139,17 +200,20 @@ cd /home/dario/repack-ws
 /home/dario/'/mnt/ssd/dev workspace'/JdeWitt/.venv/bin/python scripts/repack_check.py
 ```
 
-`32 → 17` is `vocab 17`; the fixture is two 64-wide layers, 16 quantizable 2-D weights,
-4 passthrough 1-D tensors, with injected outliers and exact zeros.
+`32 → 17` is `vocab 17`; the fixture is two 64-wide layers, 16 2-D weights and 4 1-D
+tensors, with injected outliers and exact zeros. The vLLM rows quantize 14 of the 16:
+`model.embed_tokens` and `lm_head` are in `ignore` and are written plain (see
+"Ignored modules" below), so they count as passthrough (6). The MLX rows are unchanged
+(16 / 4): `mlx_lm` quantizes embeddings natively.
 
-### Synthetic f32 fixture (16 quantized, 4 passthrough)
+### Synthetic f32 fixture (14 quantized + 6 passthrough for vLLM; 16 + 4 for MLX)
 
 | scheme | bits | quant | pass | `max_abs` | `max_rel` | worst `bound − measured` | indep Δ |
 |---|---|---|---|---|---|---|---|
-| fp8 per-tensor | 8 | 16 | 4 | **0.271892** | 0.03521 | 0.20799 | 2.4e-07 |
-| fp8 per-channel | 8 | 16 | 4 | **0.0958541** | 0.01542 | 0.252164 | 8.9e-08 |
-| nvfp4 group-16 | 4 | 16 | 4 | **0.360435** | 0.04704 | 1.03177 | 6.1e-08 |
-| mxfp4 group-32 | 4 | 16 | 4 | **0.959243** | 0.15871 | 1.50019 | 0 |
+| fp8 per-tensor | 8 | 14 | 6 | **0.271892** | 0.03521 | 0.20799 | 2.4e-07 |
+| fp8 per-channel | 8 | 14 | 6 | **0.0958541** | 0.01542 | 0.252164 | 8.9e-08 |
+| nvfp4 group-16 | 4 | 14 | 6 | **0.360435** | 0.05283 | 1.03177 | 2.8e-07 |
+| mxfp4 group-32 | 4 | 14 | 6 | **0.959243** | 0.15871 | 1.50019 | 0 |
 | mlx affine 4/64 | 4 | 16 | 4 | **0.332744** | 0.05309 | 0.0135623 | 0 |
 | mlx affine 8/32 | 8 | 16 | 4 | **0.0201461** | 0.00324 | 0.00189255 | 0 |
 
@@ -205,6 +269,35 @@ a refusal at any point — a crossed bound, a non-finite weight, a width that ca
 group, a shard that reads back wrong — leaves **no** output directory. `OUT_EXISTS` is the
 one case that must leave an existing directory alone, and it does.
 
+### The vLLM load gate (Qwen2.5-0.5B-Instruct, vLLM 0.34.0, one L40S)
+
+Source `Qwen/Qwen2.5-0.5B-Instruct@7ae557604adf67be50417f59c2c2f167def9a775`, exported on
+the box with `jdewitt export-vllm` at `8239a6e` plus this change, loaded with
+`vllm.LLM(dtype=bfloat16, enforce_eager=True)` and a greedy 48-token `chat` on two prompts.
+vLLM 0.34.0, torch 2.14.0+cu130, driver 580.159.03, sm 8.9. The bf16 source is the control
+and ran first.
+
+| model | result | output (greedy) |
+|---|---|---|
+| bf16 source (control) | loads | `The capital of France is Paris.` / `Three primary colors are red, blue, and yellow.` |
+| `--dtype fp8` (per-tensor) | **PASS** | identical to the control, both prompts |
+| `--dtype fp8`, synthetic untied `lm_head` | **PASS** | identical to the control |
+| `--dtype fp4 --scheme nvfp4`, before the shared-global-scale fix | loads, **incoherent** | `The "Rice is a "Rice" is a "Rice" is a ...` |
+| NVFP4 with the old `U8` `weight_scale` (diagnostic) | loads, **garbage** | multilingual token noise; vLLM: `Attempted to load weight ...weight_scale with dtype torch.uint8 into parameter with dtype torch.float8_e4m3fn` x48 |
+| NVFP4 after the shared-global-scale fix | **not run**: see below | |
+
+FP8 loaded with `Loading weights took 0.21 seconds` / `Model loading took 0.59 GiB`, no
+dtype warnings, and reproduced the bf16 text exactly. NVFP4 loaded (`Using
+MarlinNvFp4LinearKernel for NVFP4 GEMM`; Marlin runs FP4 weights on sm89) and printed
+`In NVFP4 linear, the weight global scale is different for parallel layers (e.g. q_proj,
+k_proj, v_proj). This will likely result in reduced accuracy.` That warning is the
+shared-global-scale defect described above; the fix is in `quantize_nvfp4(global_amax=)`
+and is covered by a unit test, but **no vLLM run of the fixed NVFP4 export exists**: two
+re-rentals could not install vLLM (about 9 GB of wheels) from the rental network inside the
+time cap (probe 1.3 MB/s, then 2.4 MB/s sustained). Treat NVFP4 as unverified until it is
+re-run. It may still be degraded: this is a W4A4 round-to-nearest quantization of a 0.5B
+model with dynamic FP4 activations.
+
 ## Refusals (all asserted in `tests/test_repack.py`)
 
 | code | when |
@@ -222,10 +315,10 @@ Each code has an `EXPLAINER` entry with `meaning` and `agent_action`, reachable 
 
 ## The honest limitations
 
-* **Neither runtime is executed.** No vLLM serve and no `mlx_lm.load` was run — there is no
-  GPU job and no MLX in this environment. What is proved is that the files carry the layout,
-  the dtype/shape conventions, the tensor names and the config blocks those loaders read;
-  *that they load* is unmeasured.
+* **Only FP8 has been loaded by a runtime.** vLLM 0.34.0 loaded the FP8 export of a real
+  causal LM and generated the same text as the bf16 source (above). NVFP4 loaded but
+  produced incoherent text before the shared-global-scale fix, and the fixed export has
+  not been run. MXFP4 and MLX were never run (no `mlx_lm.load`, no Apple hardware).
 * **The config blocks are validated against the real models, the runtime is not.** The three
   vLLM blocks parse into `compressed_tensors.quantization.QuantizationConfig` /
   `QuantizationArgs` (loaded from the library's own source; `scripts/repack_check.py` does
@@ -235,12 +328,13 @@ Each code has an `EXPLAINER` entry with `meaning` and `agent_action`, reachable 
 * **The fixtures are not models.** The synthetic fixture carries `model_type:
   synthetic-fixture`; the loop fixture is six `Q4_K` tensors under `loopfixture`. Both
   produce directories that describe packing and geometry faithfully and are not loadable
-  causal LMs. The config is merged with the source's `config.json`, so a real export would
-  carry a real `architectures`/`model_type`; that path is exercised, a real model is not.
-* **Only the weight path is repacked.** `lm_head` and `model.embed_tokens` are quantized as
-  `Linear` weights and named in the `ignore` list as well, because vLLM's CT path decides
-  per module and a config that quantized the embedding without saying so would mismatch.
-  KV-cache quantization, activation calibration, and expert/MoE fusion are not implemented.
+  causal LMs. The real-model evidence is the Qwen2.5-0.5B gate above, one dense Qwen2
+  model; MoE, MLA and multimodal layouts are untested.
+* **Only the weight path is repacked.** Embeddings and `lm_head` are not quantized (they
+  are `ignore`d and written plain; see "Ignored modules"). KV-cache quantization,
+  activation calibration, and expert/MoE fusion are not implemented; the NVFP4 shared
+  global scale covers the `q/k/v` and `gate/up` fusions of the Llama/Qwen family only
+  (`FUSED_LEAF_GROUPS`), so a model that fuses other modules still needs its own entry.
 * **A 0-d scale is written as `(1,)`.** Measured, not assumed: safetensors normalises a
   scalar to `[1]`, and that is also the shape vLLM's `PerTensorScaleParameter` allocates.
 
