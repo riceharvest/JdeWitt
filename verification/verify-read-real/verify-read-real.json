@@ -1,0 +1,373 @@
+{
+ "jdewitt_pin": "8239a6e1e4b4f9323fadd62033c58cc66f4efcad (git clone riceharvest/JdeWitt on the box, checkout verified clean)",
+ "box": "CloudRift rtx49-18-53-450-kn-packed.1 (RTX 4090, 18 vCPU, 51 GB RAM, 342 GB disk, $0.39/h), ap-east-tw-kn-2; header-only, CPU-only, venv numpy 2.5.5 + gguf",
+ "controls_on_box": {
+  "layout-fixtures_rc": 0,
+  "mla-fused-headered": {
+   "expect_pass": true,
+   "rc": 0,
+   "as_expected": true,
+   "stderr_head": ""
+  },
+  "mla-missing-kv-a-norm": {
+   "expect_pass": false,
+   "rc": 1,
+   "as_expected": true,
+   "stderr_head": "{\"error\": {\"code\": \"NO_VERIFIED_ADAPTER\", \"type\": \"NoVerifiedAdapter\", \"message\": \"blk.0.attn_kv_a_norm.weight does not resolve in this artifact\", \"command\": \"verify-read\"}}\n"
+  },
+  "hybrid-linear-full-headered": {
+   "expect_pass": true,
+   "rc": 0,
+   "as_expected": true,
+   "stderr_head": ""
+  },
+  "hybrid-no-ssm-out": {
+   "expect_pass": false,
+   "rc": 1,
+   "as_expected": true,
+   "stderr_head": "{\"error\": {\"code\": \"NO_VERIFIED_ADAPTER\", \"type\": \"NoVerifiedAdapter\", \"message\": \"blk.0.ssm_out.weight does not resolve in this artifact\", \"command\": \"verify-read\"}}\n"
+  }
+ },
+ "results": [
+  {
+   "family": "Qwen2.5-1.5B-Instruct (dense, qwen2)",
+   "repo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+   "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+   "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+   "size": 1117320736,
+   "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+   "sha256_matches_hf_lfs_oid": true,
+   "gguf_architecture": "qwen2",
+   "layers": 28,
+   "detected_layout": "none (dense attention; no MLA/hybrid layout declares qwen2)",
+   "layer_kinds": null,
+   "read_verified": false,
+   "read_verified_layouts": [],
+   "discovery_read_verified_architectures": [],
+   "verify_read": {
+    "mla": {
+     "rc": 1,
+     "ok": false,
+     "refusal": "the artifact declares general.architecture='qwen2'; layout 'mla' is declared for ['deepseek2', 'deepseek32'] only",
+     "missing_count": 0,
+     "missing_names_first": [],
+     "width_mismatch": [],
+     "missing_facts": [
+      "k_b (not stated)",
+      "kv_b_out (not stated)",
+      "kv_lora_rank (not stated)",
+      "q_lora_rank (not stated)",
+      "q_out (not stated)",
+      "v_b (not stated)"
+     ]
+    },
+    "hybrid": {
+     "rc": 1,
+     "ok": false,
+     "refusal": "the artifact declares general.architecture='qwen2'; layout 'hybrid-linear-full' is declared for ['qwen3next', 'qwen35', 'qwen35moe'] only",
+     "missing_count": 0,
+     "missing_names_first": [],
+     "width_mismatch": [],
+     "missing_facts": []
+    }
+   },
+   "run": "vr"
+  },
+  {
+   "family": "Qwen3.5-0.8B (hybrid gated-deltanet, qwen35)",
+   "repo": "unsloth/Qwen3.5-0.8B-GGUF",
+   "revision": "6ab461498e2023f6e3c1baea90a8f0fe38ab64d0",
+   "file": "Qwen3.5-0.8B-Q4_K_M.gguf",
+   "size": 532517120,
+   "sha256": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517",
+   "sha256_matches_hf_lfs_oid": true,
+   "gguf_architecture": "qwen35",
+   "layers": 24,
+   "detected_layout": "hybrid-linear-full",
+   "layer_kinds": {
+    "full": 6,
+    "linear": 18
+   },
+   "read_verified": true,
+   "read_verified_layouts": [
+    "hybrid-linear-full"
+   ],
+   "discovery_read_verified_architectures": [
+    "qwen3_5",
+    "qwen3_5_moe",
+    "qwen3_5_moe_text",
+    "qwen3_5_text",
+    "qwen3_next",
+    "qwen4_exp",
+    "qwen4_exp_text"
+   ],
+   "verify_read": {
+    "mla": {
+     "rc": 1,
+     "ok": false,
+     "refusal": "the artifact declares general.architecture='qwen35'; layout 'mla' is declared for ['deepseek2', 'deepseek32'] only",
+     "missing_count": 0,
+     "missing_names_first": [],
+     "width_mismatch": [],
+     "missing_facts": [
+      "k_b (llama.cpp wk_b ne = (qk_nope, kv_lora_rank, n_head))",
+      "kv_lora_rank (not stated)",
+      "q_lora_rank (not stated)",
+      "v_b (llama.cpp wv_b ne = (kv_lora_rank, v_head, n_head))"
+     ]
+    },
+    "hybrid": {
+     "rc": 0,
+     "ok": true,
+     "refusal": null,
+     "missing_count": 0,
+     "missing_names_first": [],
+     "width_mismatch": [],
+     "missing_facts": []
+    }
+   },
+   "run": "vr"
+  },
+  {
+   "family": "Qwen3-4B-Instruct-2507 (dense, qwen3)",
+   "repo": "unsloth/Qwen3-4B-Instruct-2507-GGUF",
+   "revision": "a06e946bb6b655725eafa393f4a9745d460374c9",
+   "file": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+   "size": 2497281120,
+   "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+   "sha256_matches_hf_lfs_oid": true,
+   "gguf_architecture": "qwen3",
+   "layers": 36,
+   "detected_layout": "none (dense attention; no MLA/hybrid layout declares qwen3)",
+   "layer_kinds": null,
+   "read_verified": false,
+   "read_verified_layouts": [],
+   "discovery_read_verified_architectures": [],
+   "verify_read": {
+    "mla": {
+     "rc": 1,
+     "ok": false,
+     "refusal": "the artifact declares general.architecture='qwen3'; layout 'mla' is declared for ['deepseek2', 'deepseek32'] only",
+     "missing_count": 0,
+     "missing_names_first": [],
+     "width_mismatch": [],
+     "missing_facts": [
+      "k_b (not stated)",
+      "kv_b_out (not stated)",
+      "kv_lora_rank (not stated)",
+      "q_lora_rank (not stated)",
+      "q_out (not stated)",
+      "v_b (not stated)"
+     ]
+    },
+    "hybrid": {
+     "rc": 1,
+     "ok": false,
+     "refusal": "the artifact declares general.architecture='qwen3'; layout 'hybrid-linear-full' is declared for ['qwen3next', 'qwen35', 'qwen35moe'] only",
+     "missing_count": 0,
+     "missing_names_first": [],
+     "width_mismatch": [],
+     "missing_facts": []
+    }
+   },
+   "run": "vr"
+  },
+  {
+   "family": "DeepSeek-V2-Lite-Chat (MLA+MoE, deepseek2) mradermacher",
+   "repo": "mradermacher/DeepSeek-V2-Lite-Chat-GGUF",
+   "revision": "9ee9f1f8f39f673e1022e176d586aef4228f630d",
+   "file": "DeepSeek-V2-Lite-Chat.Q4_K_M.gguf",
+   "size": 10364416768,
+   "sha256": "5d33e5f045c7a03351c319aafc8afdad94b69d07bb68f36dc9bb5af340b343a4",
+   "sha256_matches_hf_lfs_oid": true,
+   "gguf_architecture": "deepseek2",
+   "layers": 27,
+   "detected_layout": "mla",
+   "layer_kinds": {
+    "mla": 27
+   },
+   "read_verified": false,
+   "read_verified_layouts": [],
+   "discovery_read_verified_architectures": [],
+   "verify_read": {
+    "mla": {
+     "rc": 1,
+     "ok": false,
+     "refusal": "blk.0.attn_q_a.weight does not resolve in this artifact",
+     "missing_count": 54,
+     "missing_names_first": [
+      "blk.0.attn_q_a.weight",
+      "blk.1.attn_q_a.weight",
+      "blk.2.attn_q_a.weight",
+      "blk.3.attn_q_a.weight"
+     ],
+     "width_mismatch": [],
+     "missing_facts": [
+      "q_lora_rank (not stated)"
+     ]
+    },
+    "hybrid": {
+     "rc": 1,
+     "ok": false,
+     "refusal": "the artifact declares general.architecture='deepseek2'; layout 'hybrid-linear-full' is declared for ['qwen3next', 'qwen35', 'qwen35moe'] only",
+     "missing_count": 0,
+     "missing_names_first": [],
+     "width_mismatch": [],
+     "missing_facts": []
+    }
+   },
+   "run": "vr",
+   "mla_missing_all_names": [
+    "blk.0.attn_q_a.weight",
+    "blk.0.attn_q_b.weight",
+    "blk.1.attn_q_a.weight",
+    "blk.1.attn_q_b.weight",
+    "blk.10.attn_q_a.weight",
+    "blk.10.attn_q_b.weight",
+    "blk.11.attn_q_a.weight",
+    "blk.11.attn_q_b.weight",
+    "blk.12.attn_q_a.weight",
+    "blk.12.attn_q_b.weight",
+    "blk.13.attn_q_a.weight",
+    "blk.13.attn_q_b.weight",
+    "blk.14.attn_q_a.weight",
+    "blk.14.attn_q_b.weight",
+    "blk.15.attn_q_a.weight",
+    "blk.15.attn_q_b.weight",
+    "blk.16.attn_q_a.weight",
+    "blk.16.attn_q_b.weight",
+    "blk.17.attn_q_a.weight",
+    "blk.17.attn_q_b.weight",
+    "blk.18.attn_q_a.weight",
+    "blk.18.attn_q_b.weight",
+    "blk.19.attn_q_a.weight",
+    "blk.19.attn_q_b.weight",
+    "blk.2.attn_q_a.weight",
+    "blk.2.attn_q_b.weight",
+    "blk.20.attn_q_a.weight",
+    "blk.20.attn_q_b.weight",
+    "blk.21.attn_q_a.weight",
+    "blk.21.attn_q_b.weight",
+    "blk.22.attn_q_a.weight",
+    "blk.22.attn_q_b.weight",
+    "blk.23.attn_q_a.weight",
+    "blk.23.attn_q_b.weight",
+    "blk.24.attn_q_a.weight",
+    "blk.24.attn_q_b.weight",
+    "blk.25.attn_q_a.weight",
+    "blk.25.attn_q_b.weight",
+    "blk.26.attn_q_a.weight",
+    "blk.26.attn_q_b.weight",
+    "blk.3.attn_q_a.weight",
+    "blk.3.attn_q_b.weight",
+    "blk.4.attn_q_a.weight",
+    "blk.4.attn_q_b.weight",
+    "blk.5.attn_q_a.weight",
+    "blk.5.attn_q_b.weight",
+    "blk.6.attn_q_a.weight",
+    "blk.6.attn_q_b.weight",
+    "blk.7.attn_q_a.weight",
+    "blk.7.attn_q_b.weight",
+    "blk.8.attn_q_a.weight",
+    "blk.8.attn_q_b.weight",
+    "blk.9.attn_q_a.weight",
+    "blk.9.attn_q_b.weight"
+   ],
+   "mla_missing_n": 54,
+   "exact_error": "blk.0.attn_q_a.weight does not resolve in this artifact",
+   "real_tensor_present_instead": "blk.N.attn_q.weight [2048, 3072] (full-rank query; header has no q_lora_rank, deepseek2.attention.kv_lora_rank=512)"
+  },
+  {
+   "family": "Qwen3-Next-80B-A3B-Instruct (hybrid MoE, qwen3next) UD-IQ1_S",
+   "repo": "unsloth/Qwen3-Next-80B-A3B-Instruct-GGUF",
+   "revision": "6688872b7a4e5eb8a121ceea08009530a024ba1d",
+   "file": "Qwen3-Next-80B-A3B-Instruct-UD-IQ1_S.gguf",
+   "size": 22898993952,
+   "sha256": "ea87928a09d7721c35aedff161b19624e4a82667023eb1e1edae05d1647e9bd7",
+   "sha256_matches_hf_lfs_oid": true,
+   "gguf_architecture": "qwen3next",
+   "layers": 48,
+   "detected_layout": "hybrid-linear-full",
+   "layer_kinds": {
+    "linear": 36,
+    "full": 12
+   },
+   "read_verified": true,
+   "read_verified_layouts": [
+    "hybrid-linear-full"
+   ],
+   "discovery_read_verified_architectures": [
+    "qwen3_5",
+    "qwen3_5_moe",
+    "qwen3_5_moe_text",
+    "qwen3_5_text",
+    "qwen3_next",
+    "qwen4_exp",
+    "qwen4_exp_text"
+   ],
+   "verify_read": {
+    "mla": {
+     "rc": 1,
+     "ok": false,
+     "refusal": "the artifact declares general.architecture='qwen3next'; layout 'mla' is declared for ['deepseek2', 'deepseek32'] only",
+     "missing_count": 0,
+     "missing_names_first": [],
+     "width_mismatch": [],
+     "missing_facts": [
+      "k_b (llama.cpp wk_b ne = (qk_nope, kv_lora_rank, n_head))",
+      "kv_lora_rank (not stated)",
+      "q_lora_rank (not stated)",
+      "v_b (llama.cpp wv_b ne = (kv_lora_rank, v_head, n_head))"
+     ]
+    },
+    "hybrid": {
+     "rc": 0,
+     "ok": true,
+     "refusal": null,
+     "missing_count": 0,
+     "missing_names_first": [],
+     "width_mismatch": [],
+     "missing_facts": []
+    }
+   },
+   "run": "vr2"
+  },
+  {
+   "family": "DeepSeek-V2-Lite-Chat (MLA+MoE, deepseek2) second-state",
+   "repo": "second-state/DeepSeek-V2-Lite-Chat-GGUF",
+   "revision": "fbba16c9ee1ba016b0ab083938acb7be061f970f",
+   "file": "DeepSeek-V2-Lite-Chat-Q4_K_M.gguf",
+   "size": 10364416320,
+   "hf_lfs_sha256": "30b4fb4ab1fbe1c6a827303ea898296c9faf8f54d6cdf8b9fbdda7a7ebfb292a",
+   "download": "failed",
+   "download_note": "skipped by operator at 15:45:33: download deprioritised to give Qwen3-Next the shared bandwidth (partial bytes: 2024747008)\n",
+   "read_verified": null,
+   "note": "NOT RUN (no result; not a pass or a fail)"
+  }
+ ],
+ "ledger": [
+  {
+   "start_local": "2026-11-30T16:03:41",
+   "end_local": "2026-11-30T16:33:03",
+   "step": "vr",
+   "type": "rtx49-18-53-450-kn-packed.1",
+   "seconds": 1762,
+   "cost_usd": 0.19,
+   "instance_id": "3ad3ad26-eccf-11f1-b0a9-bb6f8163c996",
+   "outcome": "failed",
+   "reason": "stalled 20 min"
+  },
+  {
+   "start_local": "2026-11-30T16:34:20",
+   "end_local": "2026-11-30T17:07:48",
+   "step": "vr2",
+   "type": "rtx49-18-53-450-kn-packed.1",
+   "seconds": 2008,
+   "cost_usd": 0.22,
+   "instance_id": "832aa2d8-ecd3-11f1-b50e-cf0959cb4e10",
+   "outcome": "ok",
+   "reason": ""
+  }
+ ],
+ "total_cost_usd": 0.41
+}
