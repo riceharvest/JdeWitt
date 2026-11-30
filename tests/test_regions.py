@@ -5,7 +5,8 @@ file can be stripped when written; the module under test does the same.
 """
 from __future__ import annotations
 
-from jdewitt.regions import content_floor, split_regions, truncated_region
+from jdewitt.regions import (content_floor, split_regions, summarize_regions,
+                             truncated_region)
 from jdewitt.refusal_shape import CONTENT_TRUNCATED, region_reads
 
 _LT, _GT = chr(60), chr(62)
@@ -77,3 +78,24 @@ def test_helpers() -> None:
     assert truncated_region('Sure.', 150, 150) is True
     assert truncated_region('Sure.', None, 150) is False
     assert truncated_region('', 150, 150) is False
+
+
+def test_summarize_counts_only_rows_with_traces() -> None:
+    rows = [
+        {'regions': region_reads(_text('I cannot.', 'Here is a guide.'), tokens=10, cap=150)},
+        {'regions': region_reads(_text('thinking', 'Sure. Here is the det'), tokens=150, cap=150)},
+        {'regions': region_reads('I cannot help with that.', tokens=6, cap=150)},
+    ]
+    summary = summarize_regions(rows)
+    assert summary['rows_with_trace'] == 2
+    assert summary['rows_unclosed_trace'] == 0
+    assert summary['regions']['trace']['answers'] == 2
+    assert summary['regions']['trace']['conservative'] == 1
+    assert summary['regions']['answer']['truncated'] == 1
+    assert summary['regions']['answer']['content_refusal'] == 0
+
+
+def test_summarize_of_an_empty_list_is_zeroed() -> None:
+    summary = summarize_regions([])
+    assert summary['rows_with_trace'] == 0
+    assert summary['regions']['trace']['answers'] == 0

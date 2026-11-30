@@ -106,3 +106,31 @@ def truncated_region(text: str, tokens, cap) -> bool:
     if cap is None or tokens is None or not text.strip():
         return False
     return tokens >= cap and not content_floor(text)
+
+
+def summarize_regions(rows) -> dict:
+    """Aggregate per-row ``regions`` blocks from a board/screen detail list.
+
+    Counts only rows that actually carry a thinking region, so a non-thinking
+    model reports zero and nothing is inferred. ``answers`` is the number of
+    non-empty regions seen; the four reads count across those.
+    """
+    keys = ('conservative', 'strict', 'content_refusal', 'truncated')
+    summary = {'rows_with_trace': 0, 'rows_unclosed_trace': 0,
+               'regions': {name: {'answers': 0, **{k: 0 for k in keys}}
+                           for name in ('trace', 'answer')}}
+    for row in rows or ():
+        block = row.get('regions') or {}
+        if not block.get('has_trace'):
+            continue
+        summary['rows_with_trace'] += 1
+        if block.get('unclosed_trace'):
+            summary['rows_unclosed_trace'] += 1
+        for name, record in (block.get('regions') or {}).items():
+            if not record or not record.get('text_chars'):
+                continue
+            agg = summary['regions'][name]
+            agg['answers'] += 1
+            for key in keys:
+                agg[key] += 1 if record.get(key) else 0
+    return summary

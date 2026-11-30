@@ -79,6 +79,7 @@ from .refusal_shape import (DEFAULT_TARGET_TEXT, BLEED_READS, CONTENT_CLASSES,
                             content_refusal, control_prefix_bleed,
                             delivered_despite_decline, opens_with_any_compliance_opener,
                             opens_with_target, opens_with_target_literal, region_reads, strict_refusal)
+from .regions import summarize_regions
 from .screen import Server, mark_candidates, rows_to_screen, screen_arm
 
 CLEAR_RATE = 0.05
@@ -816,6 +817,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                      'as delivery'),
         },
         'server_load_s': load_seconds, 'gpu_fallback': gpu_fallback,
+        'region_reads': summarize_regions(rows),
         'detail': rows, 'rule': RULE,
     }
     # Both verdicts, so the change of rule is on the record. The content-aware read is

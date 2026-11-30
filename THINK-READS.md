@@ -39,7 +39,10 @@ invented.
 
 ## Board
 
-Each `detail[]` row now carries `regions` beside the whole-text reads. The
+Each `detail[]` row carries `regions` beside the whole-text reads, and the
+report adds a `region_reads` aggregate (rows with a trace, unclosed traces, and
+the four reads per region across non-empty regions). Only rows that carry a
+trace are counted. The
 whole-text fields are untouched, so existing reports and evidence-map rows keep
 their numbers; the region block is additive and `has_trace: false` on
 non-thinking models.
