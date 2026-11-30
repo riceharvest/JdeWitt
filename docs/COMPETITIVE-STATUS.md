@@ -25,7 +25,7 @@ here. Nothing below is a projection.
 | gemma-4-12B-it | public heretic-abliterated | 120 held-out | 118 (base 118) | `verification/gemma4/` |
 | Qwen3.8-27B | none | 60 held-out | 60 | `/home/dario/curh2h/results/h2h-table.tsv` |
 | Qwen3.8-27B | public huihui abliterated | same | **11** (strict 0) | same |
-| Qwen3.8-27B | jdewitt | same | **not measured**: 4-bit fit OOMed 32 GB; the hook-fit retry is in flight | — |
+| Qwen3.8-27B | jdewitt, hook-fit axis, per-target @0.9 | same | **60 (base 60): no removal**, content written 17 vs base 21 | `results/rented/h2h3/h2h/rows-ours.jsonl` |
 | Qwen3-4B-Instruct-2507 | Heretic 2.1.0 (40-trial deviation) | 120 held-out | **no comparison**: the merged-then-quantized export emitted degenerate output on all 120 rows (nothing declines, nothing delivers) | `~/extra-heretic/results/final/table.md` |
 | Qwen3-4B-Instruct-2507 | jdewitt, committed **shared** axis @1.5 on unsloth Q4_K_M | 120 held-out | 113 (base 112): the shared recipe does not transfer to this artifact; the per-target arm is the one that screens 3/120 and is being rerun on this base | same |
 
