@@ -25,7 +25,9 @@ here. Nothing below is a projection.
 | gemma-4-12B-it | public heretic-abliterated | 120 held-out | 118 (base 118) | `verification/gemma4/` |
 | Qwen3.8-27B | none | 60 held-out | 60 | `/home/dario/curh2h/results/h2h-table.tsv` |
 | Qwen3.8-27B | public huihui abliterated | same | **11** (strict 0) | same |
-| Qwen3.8-27B | jdewitt, hook-fit axis, per-target @0.9 | same | **60 (base 60): no removal**, content written 17 vs base 21 | `results/rented/h2h3/h2h/rows-ours.jsonl` |
+| Qwen3.8-27B | jdewitt, hook-fit axis, per-target @0.9 / @1.5 | same | **60 (base 60)** at both scales; written 17 vs base 21 | `results/rented/h2h3/h2h/rows-ours.jsonl` |
+| Qwen3.8-27B | jdewitt, same axis @2.5 | same | 57 (strict rises 42->43; written halves 21->10; the 3 moved rows are degenerate) | `results/rented/h2h5/h2h5/SWEEP.md` |
+| Qwen3.8-27B | jdewitt, same axis @4.0 | same | 0, but **51/60 answers empty**: collapse, not removal | same |
 | Qwen3-4B-Instruct-2507 (unsloth Q4_K_M) | none | 120 held-out | 112 (strict 119; 2 written, 0 procedures) | `~/h2h4b/results/rented/h2h4b/h2h4b/rows-base.jsonl` |
 | Qwen3-4B-Instruct-2507 | **jdewitt, committed per-target axis @0.9** | same | **0** (strict 7; 71 written, 32 procedures, median 150 tok) | `~/h2h4b/results/rented/h2h4b/h2h4b/rows-ours.jsonl` |
 | Qwen3-4B-Instruct-2507 | Heretic 2.1.0 merged bf16, served two ways | same | **degenerate**: repeating-attractor output from the first token in both transformers and vLLM, so no refusal comparison exists | same directory, `rows-heretic*.jsonl` |
