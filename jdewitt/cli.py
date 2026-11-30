@@ -975,6 +975,12 @@ def build_parser():
     lprobe=sub.add_parser('layerprobe',help="Rank every (layer, kind) writeback site WITHOUT writing a weight: each candidate edit is applied as a runtime forward hook on that one Linear (y' = y - s*d*(d.(y-b)), the same rank-1 removal as W' = W - s*outer(d, d@W)), scored on a refusal-margin lift over harmful-vs-harmless prompts and a retention NLL on harmless text, and written as a ranked table that `search --layerprobe` consumes as its warm start. Needs the 'fit' extra (torch, transformers) and a checkpoint; generates no token; records the parameter digest before and after")
     _layerprobe.add_arguments(lprobe)
     rdo_pt=sub.add_parser('rdo-pt',help='The optimiser that produced the board-clearing axis, as one command: fit per-target rank-1 removals through the FROZEN model (attention + FFN writeback tensors), write the axis with the fit configuration in its fingerprint, and print the exact apply+board line; self-check drives the same operator on a planted fixture with no model, and next-command re-derives the apply+board line for an axis already on disk. fit needs a GPU box and a checkpoint')
+    axc=sub.add_parser('axis-combine',help='Stack two fitted axis files: per-target directions are added and renormalised, rank-k blocks concatenated and re-orthonormalised; targets whose directions are near-parallel at or above --threshold are refused unless --allow-overlap, so a double removal cannot happen silently. Writes the combined .pt plus a report with per-target cosines; no model, no GPU')
+    axc.add_argument('--a',type=Path,required=True,help='first axis .pt (needs axes_by_target)')
+    axc.add_argument('--b',type=Path,required=True,help='second axis .pt (needs axes_by_target)')
+    axc.add_argument('--out',type=Path,required=True,help='combined axis .pt to write')
+    axc.add_argument('--threshold',type=float,default=0.95,help='|cos| at or above which two directions conflict (default: %(default)s)')
+    axc.add_argument('--allow-overlap',action='store_true',help='add conflicting directions anyway (doubles that removal; the report still lists them)')
     rdo_pt.add_argument('form',choices=('fit','self-check','next-command'),help='fit runs the optimiser; self-check is the planted-fixture check (no model, no GPU, no download); next-command prints the apply+board line for an existing axis')
     rdo_pt.add_argument('--model',default=_rdo_pt.DEFAULT_MODEL,help='fit: checkpoint id or local path (default: %(default)s)')
     rdo_pt.add_argument('--revision',default=None,help='fit: checkpoint revision, recorded in the fingerprint')
@@ -1700,6 +1706,9 @@ def main():
         elif args.command=='layerprobe':
             from .layerprobe import layerprobe_command
             result=layerprobe_command(args)
+        elif args.command=='axis-combine':
+            from .stack import combine_command
+            result=combine_command(args)
         elif args.command=='rdo-pt':
             from . import rdo_per_target as rdo_pt
             from .errors import RdoPerTargetRefused
