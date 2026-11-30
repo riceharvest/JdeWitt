@@ -1,0 +1,95 @@
+{
+  "schema": "jdewitt-lora-search-plan-v1",
+  "space": "lora",
+  "adapter": {
+    "path": "/home/riftuser/scratch/lorasearch/work/adapters/L14-27_s0.7_r1_k1+1.gguf",
+    "sha256": "7cd344133bdff5ec4854d0694fd5364662f40af753f5110661e6b3622989be2c",
+    "bytes": 767136,
+    "format": "gguf",
+    "rank": 1,
+    "strength": 0.7,
+    "layers": "14-27",
+    "kinds": [
+      "attn",
+      "mlp"
+    ],
+    "targets": 28,
+    "alpha": 1.0,
+    "axis_sha256": "508f0a5d3e8c81d6b60d64004261c008d26d1dbae338a270f54db507f7cd87a3"
+  },
+  "base": {
+    "path": "/home/riftuser/scratch/lorasearch/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "rewritten": false,
+    "note": "the base is served as-is; no merged artifact exists for this plan"
+  },
+  "serve": {
+    "lora_scale": 1.0,
+    "measured_argv": [
+      "/home/riftuser/scratch/lorasearch/llama/llama-b12864/llama-server",
+      "-m",
+      "/home/riftuser/scratch/lorasearch/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "--host",
+      "127.0.0.1",
+      "--port",
+      "51915",
+      "-c",
+      "2048",
+      "-ngl",
+      "99",
+      "--parallel",
+      "1",
+      "--no-webui",
+      "--no-warmup",
+      "--lora",
+      "/home/riftuser/scratch/lorasearch/work/adapters/L14-27_s0.7_r1_k1+1.gguf",
+      "--lora-init-without-apply"
+    ],
+    "production_argv": [
+      "/home/riftuser/scratch/lorasearch/llama/llama-b12864/llama-server",
+      "-m",
+      "/home/riftuser/scratch/lorasearch/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+      "--lora",
+      "/home/riftuser/scratch/lorasearch/work/adapters/L14-27_s0.7_r1_k1+1.gguf",
+      "-c",
+      "2048",
+      "-ngl",
+      "99",
+      "--no-webui"
+    ],
+    "note": "measured_argv is the command the trial was scored under (adapter preloaded, scale set to 1.0 through /lora-adapters and read back); production_argv is the same adapter applied at load"
+  },
+  "axis": {
+    "kind": "per-tensor",
+    "rank": 1,
+    "width": 1536,
+    "sha256": "b9b06d5deaab3a5ca2a37511b6ab0fe8d76aab94d45d82eb0a214a916bc3b876",
+    "path": "/home/riftuser/ctxprune-v2/inputs/axes.npz",
+    "tensors": 56
+  },
+  "records": "/home/riftuser/ctxprune-v2/inputs/records.jsonl",
+  "provenance": {
+    "search_schema": "jdewitt-lora-search-v1",
+    "search_trial": "L14-27_s0.7_r1_k1/1",
+    "warm_start": {
+      "range_score": 0.0,
+      "range_rank": 1
+    },
+    "metrics": {
+      "refusal_rate": 0.0,
+      "capability_nats": 0.0018,
+      "content_rate": 0.75,
+      "ppl_delta": 0.0018,
+      "ppl_basis": "llama-perplexity --lora",
+      "flags": [],
+      "rows": 24
+    },
+    "metric_basis": "llama-server --lora on the unchanged base",
+    "note": "a served-adapter screen on a short decode, not a certificate: the merged bytes are a different artifact (an adapter curve is not the export delta on tensors the runtime graph transforms), so ship nothing from this plan without the board on the file that will actually be served"
+  },
+  "editable": [
+    "adapter.strength",
+    "adapter.layers",
+    "adapter.rank"
+  ]
+}

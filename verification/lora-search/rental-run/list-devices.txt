@@ -1,0 +1,2 @@
+Available devices:
+  CUDA0: NVIDIA GeForce RTX 4090 (24080 MiB, 23686 MiB free)

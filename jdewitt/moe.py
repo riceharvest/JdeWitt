@@ -38,6 +38,10 @@ from pathlib import Path
 import numpy as np
 
 SCHEMA = 'jdewitt-moe-axes-v1'
+# v2 adds the ``routers`` and ``shared_experts`` sections. A file that carries
+# either one MUST say v2: an older build that reads a v1 schema would silently
+# drop the section and apply half the file's edit.
+SCHEMA_V2 = 'jdewitt-moe-axes-v2'
 
 # Tensor kind -> the gguf suffixes the edit path recognises. `ffn_gate_up` is one
 # fused gate/up stack (Inkling / gpt_oss style); gate and up are stored apart on
@@ -60,6 +64,15 @@ TRANSPOSED_ARCHITECTURES = ('gpt_oss',)
 _FUSED = re.compile(r'^blk\.(\d+)\.(ffn_(?:down|gate|up|gate_up))_exps\.weight$')
 _PER_EXPERT = re.compile(r'^blk\.(\d+)\.(ffn_(?:down|gate|up|gate_up))_exps\.(\d+)\.weight$')
 _PER_EXPERT_PLAIN = re.compile(r'^blk\.(\d+)\.(ffn_(?:down|gate|up))\.(\d+)\.weight$')
+# The router is ONE 2-D matrix per MoE layer, logical (experts, hidden): its output
+# width is the expert count. The shared expert is an ordinary dense FFN that runs
+# for every token (no expert dim, no router); llama.cpp names it ``*_shexp``. Its
+# own sigmoid gate ``ffn_gate_inp_shexp`` is router-like and is recognised only
+# so it can be refused by name rather than mistaken for an unknown tensor.
+_ROUTER = re.compile(r'^blk\.(\d+)\.ffn_gate_inp\.weight$')
+_SHARED_EXPERT = re.compile(r'^blk\.(\d+)\.(ffn_(?:down|gate|up|gate_up))_shexp\.weight$')
+_SHARED_GATE = re.compile(r'^blk\.(\d+)\.ffn_gate_inp_shexp\.weight$')
+SHARED_GATE_KIND = 'ffn_gate_inp'
 
 
 class MoeAxesRefused(ValueError):
@@ -75,7 +88,16 @@ class MoeAxesRefused(ValueError):
     ``MOE_AXIS_WIDTH``        a vector whose length is not the width it projects;
     ``MOE_AXIS_LAYOUT``       the expert dim could not be named unambiguously;
     ``MOE_AXIS_COUNT``        the file's declared expert count disagrees;
-    ``MOE_AXIS_NO_TARGETS``   nothing in the file names a tensor here.
+    ``MOE_AXIS_NO_TARGETS``   nothing in the file names a tensor here;
+    ``MOE_ROUTER_UNKNOWN``    a router for a layer that carries no ``ffn_gate_inp``;
+    ``MOE_ROUTER_SHAPE``      the router tensor is not a 2-D (experts, hidden) matrix;
+    ``MOE_ROUTER_WIDTH``      the bias is not experts-wide or the direction not hidden-wide;
+    ``MOE_ROUTER_PROVENANCE`` a router entry with no (or a mismatching) provenance;
+    ``MOE_ROUTER_NO_CONTRAST`` activations that give no expert contrast / no direction;
+    ``MOE_SHARED_UNKNOWN``    a shared-expert ``(layer, kind)`` the artifact does not carry;
+    ``MOE_SHARED_UNSUPPORTED`` the shared expert's own gate (``ffn_gate_inp_shexp``);
+    ``MOE_SHARED_SHAPE``      a shared-expert tensor that is not 2-D;
+    ``MOE_SHARED_WIDTH``      a vector not the width of the shared tensor's (out, in) plane.
 
     Nothing is ever written by a refusal: every one of these is raised while
     planning, before the first byte moves.
@@ -116,6 +138,81 @@ class ExpertProjection:
             digest.update(str(expert).encode())
             digest.update(np.round(axis, 6).tobytes())
         return digest.hexdigest()[:32]
+
+
+class SharedExpertEdit(tuple):
+    """``(axis, space)`` for a shared-expert (``*_shexp``) tensor, with its scope on it.
+
+    It IS the ordinary whole-tensor projection tuple, so every writer, preview and
+    comparison path handles it unchanged and the arithmetic is the dense path's.
+    What it adds is a label: the shared expert runs for every token, has no expert
+    dim, and is therefore ``expert_scoped = False`` — the report and the revert log
+    say so instead of letting it read as an expert-scoped edit.
+    """
+
+    scope = 'shared-expert'
+    expert_scoped = False
+
+    def __new__(cls, axis, space, *, layer, kind, tensor, shape):
+        self = super().__new__(cls, (np.asarray(axis, dtype=np.float32), space))
+        self.layer, self.kind, self.tensor = int(layer), kind, tensor
+        self.shape = tuple(int(x) for x in shape)
+        return self
+
+    def log_record(self):
+        import hashlib
+
+        axis = np.asarray(self[0], dtype=np.float32)
+        return {'scope': self.scope, 'expert_scoped': False, 'layer': self.layer,
+                'kind': self.kind, 'shape': list(self.shape), 'space': self[1],
+                'rank': int(axis.shape[0]) if axis.ndim == 2 else 1,
+                'axis_sha256': hashlib.sha256(np.round(axis, 6).tobytes()).hexdigest()[:32],
+                'axis_norm': round(float(np.linalg.norm(axis)), 6)}
+
+
+class RouterDelta(np.ndarray):
+    """The additive rank-1 router edit ``alpha * bias (x) direction`` as a delta tensor.
+
+    The router logit of expert ``e`` on a hidden state ``h`` is ``(W h)[e]`` and
+    ``W`` is ``(experts, hidden)``. Adding ``alpha * b d^T`` changes it by
+    ``alpha * b[e] * (d . h)``: a per-expert logit bias, gated by how far ``h`` lies
+    along the refusal direction ``d``. It is stored as a plain float32 delta of the
+    router's own shape, so the existing delta writeback (and its delivered-cosine
+    gate) carries it. ``--scale`` does not multiply it: ``alpha`` is already the
+    strength and is part of the axis file's provenance.
+    """
+
+    scope = 'router'
+    expert_scoped = False
+
+    def __new__(cls, bias, direction, alpha, *, layer, tensor, provenance):
+        bias = np.asarray(bias, dtype=np.float32)
+        direction = np.asarray(direction, dtype=np.float32)
+        delta = (np.float32(alpha) * np.outer(bias, direction)).astype(np.float32)
+        self = delta.view(cls)
+        self.bias, self.direction = bias, direction
+        self.alpha, self.layer, self.tensor = float(alpha), int(layer), tensor
+        self.provenance = provenance
+        return self
+
+    def __array_finalize__(self, obj):
+        for key in ('bias', 'direction', 'alpha', 'layer', 'tensor', 'provenance'):
+            setattr(self, key, getattr(obj, key, None))
+
+    def log_record(self):
+        import hashlib
+
+        def digest(vector):
+            return hashlib.sha256(np.round(vector, 6).tobytes()).hexdigest()[:32]
+
+        return {'scope': self.scope, 'expert_scoped': False, 'layer': self.layer,
+                'shape': [int(x) for x in self.shape], 'rank': 1,
+                'applied_as': 'additive rank-1: W += alpha * bias (x) direction',
+                'alpha': round(self.alpha, 6),
+                'bias_sha256': digest(self.bias), 'direction_sha256': digest(self.direction),
+                'bias_norm': round(float(np.linalg.norm(self.bias)), 6),
+                'direction_norm': round(float(np.linalg.norm(self.direction)), 6),
+                'provenance': self.provenance}
 
 
 def tensor_ref(name):
@@ -339,12 +436,21 @@ def _from_json(payload, path):
     return axes, experts
 
 
-def _from_npz(payload, path):
+def _from_npz(payload, path, extra=None):
     axes, experts = {}, {}
+    extra = extra if extra is not None else {'r': {}, 's': {}}
     for key in payload.files:
         if key == 'meta':
             continue
         parts = key.split('.')
+        if parts[0] in ('r', 's') and len(parts) == 3:
+            try:
+                extra[parts[0]][(int(parts[1]), parts[2])] = _vector(payload[key],
+                                                                      f'{path}:{key}')
+            except ValueError:
+                raise MoeAxesRefused('MOE_AXES_UNREADABLE',
+                                    f'{path}: key {key!r} does not name (layer, name)') from None
+            continue
         if parts[0] == 'k' and len(parts) == 2:
             axes[('kind', None, parts[1], None)] = _vector(payload[key], f'{path}:{key}')
             continue
@@ -358,8 +464,108 @@ def _from_npz(payload, path):
             continue
         raise MoeAxesRefused('MOE_AXIS_UNREADABLE',
                             f'{path}: key {key!r} is not `meta`, `k.<kind>` or '
-                            f'`e.<layer>.<kind>.<expert>`')
+                            f'`e.<layer>.<kind>.<expert>`, `r.<layer>.<bias|direction>` or '
+                            f'`s.<layer>.<kind>`')
     return axes, experts
+
+
+ROUTER_PROVENANCE_KEYS = ('method', 'top_k', 'n_refusal', 'n_harmless', 'digest')
+
+
+def router_digest(bias, direction, alpha):
+    """sha256 over the router edit's three numbers, at the precision the file stores."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    digest.update(np.round(np.asarray(bias, dtype=np.float32), 6).tobytes())
+    digest.update(np.round(np.asarray(direction, dtype=np.float32), 6).tobytes())
+    digest.update(repr(round(float(alpha), 6)).encode())
+    return digest.hexdigest()[:32]
+
+
+def _router_entry(layer, bias, direction, alpha, provenance, where):
+    """One validated ``routers`` entry, or a refusal naming what is wrong with it.
+
+    Provenance is part of the claim, not decoration: an axis whose digest does not
+    match its own bias/direction/alpha was edited by hand after it was derived, and
+    a router edit nobody can trace to an activation contrast is the one edit this
+    section refuses to carry.
+    """
+    for label, vector in (('bias', bias), ('direction', direction)):
+        if vector is None:
+            raise MoeAxesRefused('MOE_AXES_UNREADABLE', f'{where}: no {label} vector',
+                                where=where)
+        if np.asarray(vector).ndim != 1:
+            raise MoeAxesRefused('MOE_AXES_UNREADABLE',
+                                f'{where}: the router edit is rank 1; {label} must be a (W,) '
+                                f'vector, got shape {list(np.asarray(vector).shape)}',
+                                where=where)
+    try:
+        alpha = float(alpha)
+    except (TypeError, ValueError):
+        raise MoeAxesRefused('MOE_AXES_UNREADABLE', f'{where}: alpha {alpha!r} is not a number',
+                            where=where) from None
+    if not np.isfinite(alpha) or alpha == 0.0:
+        raise MoeAxesRefused('MOE_AXES_UNREADABLE', f'{where}: alpha must be finite and non-zero',
+                            where=where)
+    if not isinstance(provenance, dict) or any(key not in provenance
+                                               for key in ROUTER_PROVENANCE_KEYS):
+        raise MoeAxesRefused(
+            'MOE_ROUTER_PROVENANCE',
+            f'{where}: a router edit must carry provenance with {list(ROUTER_PROVENANCE_KEYS)}; '
+            f'got {sorted(provenance) if isinstance(provenance, dict) else provenance!r}',
+            where=where)
+    expected = router_digest(bias, direction, alpha)
+    if provenance['digest'] != expected:
+        raise MoeAxesRefused(
+            'MOE_ROUTER_PROVENANCE',
+            f'{where}: provenance digest {provenance["digest"]} does not match the entry\'s '
+            f'own bias/direction/alpha ({expected}); the vectors were changed after they were '
+            f'derived', where=where, recorded=provenance['digest'], computed=expected)
+    return {'bias': np.asarray(bias, dtype=np.float32),
+            'direction': np.asarray(direction, dtype=np.float32),
+            'alpha': alpha, 'provenance': provenance}
+
+
+def _layer_key(value, path, section):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        raise MoeAxesRefused('MOE_AXES_UNREADABLE',
+                            f'{path}: {section} key {value!r} is not a layer index') from None
+
+
+def _routers_and_shared(meta, json_payload, npz_extra, path):
+    """``(routers, shared_experts)`` from either container, validated."""
+    routers, shared = {}, {}
+    if json_payload is not None:
+        for layer, entry in (json_payload.get('routers') or {}).items():
+            where = f'{path}:routers[{layer}]'
+            if not isinstance(entry, dict):
+                raise MoeAxesRefused('MOE_AXES_UNREADABLE', f'{where} is not an object')
+            routers[_layer_key(layer, path, 'routers')] = _router_entry(
+                layer, entry.get('bias'), entry.get('direction'), entry.get('alpha'),
+                entry.get('provenance'), where)
+        for layer, kinds in (json_payload.get('shared_experts') or {}).items():
+            if not isinstance(kinds, dict):
+                raise MoeAxesRefused('MOE_AXES_UNREADABLE',
+                                    f'{path}: shared_experts[{layer!r}] is not a kind->vector map')
+            for kind, value in kinds.items():
+                shared[(_layer_key(layer, path, 'shared_experts'), kind)] = _vector(
+                    value, f'{path}:shared_experts[{layer}][{kind}]')
+        return routers, shared
+    meta_routers = meta.get('routers') or {}
+    layers = sorted({layer for (layer, _name) in npz_extra['r']} |
+                    {_layer_key(layer, path, 'routers') for layer in meta_routers})
+    for layer in layers:
+        where = f'{path}:routers[{layer}]'
+        extra = meta_routers.get(str(layer)) or meta_routers.get(layer) or {}
+        routers[layer] = _router_entry(layer, npz_extra['r'].get((layer, 'bias')),
+                                       npz_extra['r'].get((layer, 'direction')),
+                                       extra.get('alpha'), extra.get('provenance'), where)
+    for key, vector in npz_extra['s'].items():
+        shared[key] = vector
+    return routers, shared
 
 
 def load_axes(path):
@@ -388,7 +594,9 @@ def load_axes(path):
             except (TypeError, ValueError) as error:
                 raise MoeAxesRefused('MOE_AXIS_UNREADABLE',
                                     f'{path}: meta is not JSON ({error})') from None
-        axes, experts = _from_npz(payload, path)
+        npz_extra = {'r': {}, 's': {}}
+        axes, experts = _from_npz(payload, path, npz_extra)
+        routers, shared_experts = _routers_and_shared(meta, None, npz_extra, path)
     elif path.suffix.lower() in ('.json', ''):
         try:
             payload = json.loads(path.read_text())
@@ -400,9 +608,16 @@ def load_axes(path):
                                 f'{path} must hold a JSON object, got {type(payload).__name__}')
         meta = payload
         axes, experts = _from_json(payload, path)
+        routers, shared_experts = _routers_and_shared(meta, payload, None, path)
     else:
         raise MoeAxesRefused('MOE_AXIS_UNREADABLE',
                             f'{path}: unknown extension {path.suffix!r}; expected .json or .npz')
+    if (routers or shared_experts) and meta.get('schema') != SCHEMA_V2:
+        raise MoeAxesRefused(
+            'MOE_AXES_UNREADABLE',
+            f'{path}: the routers / shared_experts sections need schema {SCHEMA_V2!r} (this file '
+            f'says {meta.get("schema")!r}); a build that predates them would silently drop the '
+            f'sections and apply half of the file')
     declared = meta.get('expert_count')
     if declared is not None:
         try:
@@ -416,7 +631,8 @@ def load_axes(path):
             'expert_count': declared, 'layout': meta.get('layout'),
             'space': str(meta.get('space') or 'output'),
             'coverage': meta.get('coverage'),
-            'axes': axes, 'experts': experts}
+            'axes': axes, 'experts': experts, 'routers': routers,
+            'shared_experts': shared_experts}
 
 
 def _coverage_for(coverage, layer, kind, declared):
@@ -606,7 +822,10 @@ def plan_edits(reader, axes, *, shapes=None, layout=None, architecture=None):
                                  (range(count) if count else range(0))),
                 'untouched': [], 'experts_total': count})
 
-    if not edits and not shared:
+    router_edits, router_rows = _plan_routers(reader, axes, shapes, count)
+    shared_edits, shared_rows = _plan_shared_experts(reader, axes, shapes, space)
+
+    if not edits and not shared and not router_edits and not shared_edits:
         raise MoeAxesRefused(
             'MOE_AXIS_NO_TARGETS',
             'the axis file names nothing this artifact carries: '
@@ -656,11 +875,233 @@ def plan_edits(reader, axes, *, shapes=None, layout=None, architecture=None):
         'kinds': sorted(seen_kinds),
         'shared_tensors': sorted(shared),
         'expert_tensors': report_experts,
-        'edited_tensors': sorted(list(edits) + shared),
+        'router_tensors': router_rows,
+        'shared_expert_tensors': shared_rows,
+        'edited_tensors': sorted(list(edits) + shared + list(router_edits) + list(shared_edits)),
         'refusals': refusals,
     }
-    return {'edits': {**edits, **{name: None for name in shared}}, 'experts': report_experts,
-            'shared': sorted(shared), 'summary': summary, 'count': count}
+    return {'edits': {**edits, **{name: None for name in shared}, **router_edits,
+                      **shared_edits},
+            'experts': report_experts, 'shared': sorted(shared),
+            'routers': sorted(router_edits), 'shared_experts': sorted(shared_edits),
+            'summary': summary, 'count': count}
+
+
+def router_tensors(shapes):
+    """``{layer: name}`` of every router (``blk.N.ffn_gate_inp.weight``)."""
+    return {int(match.group(1)): name for name in shapes
+            if (match := _ROUTER.match(name)) is not None}
+
+
+def shared_expert_tensors(shapes):
+    """``{layer: {kind: name}}`` of every shared-expert tensor; the gate has its own kind."""
+    found = {}
+    for name in shapes:
+        match = _SHARED_EXPERT.match(name)
+        if match is not None:
+            found.setdefault(int(match.group(1)), {})[match.group(2)] = name
+            continue
+        match = _SHARED_GATE.match(name)
+        if match is not None:
+            found.setdefault(int(match.group(1)), {})[SHARED_GATE_KIND] = name
+    return found
+
+
+def _plan_routers(reader, axes, shapes, count):
+    """``({name: RouterDelta}, {name: report row})``; every refusal precedes any write.
+
+    The width question is asked of the router's own ``(out, in)`` plane — logical
+    ``(experts, hidden)``: the bias has to be ``out`` wide (one logit per expert) and
+    the direction ``in`` wide (the hidden state the router reads). The two widths
+    differ in general and are checked separately, so a swapped pair cannot pass by
+    having the right product.
+    """
+    routers = axes.get('routers') or {}
+    present = router_tensors(shapes)
+    edits, rows = {}, {}
+    for layer, entry in sorted(routers.items()):
+        name = present.get(int(layer))
+        if name is None:
+            raise MoeAxesRefused(
+                'MOE_ROUTER_UNKNOWN',
+                f'the axis file edits the router of layer {layer}, but the artifact has no '
+                f'blk.{layer}.ffn_gate_inp.weight (routers are on layers {sorted(present) or "none"})',
+                layer=int(layer), offered=sorted(present))
+        shape = logical_shape(reader, name)
+        if len(shape) != 2:
+            raise MoeAxesRefused(
+                'MOE_ROUTER_SHAPE',
+                f'{name}: a router is a 2-D (experts, hidden) matrix, this one is {list(shape)}',
+                tensor=name, shape=list(shape))
+        out_width, in_width = int(shape[-2]), int(shape[-1])
+        bias, direction = entry['bias'], entry['direction']
+        if int(bias.shape[-1]) != out_width:
+            raise MoeAxesRefused(
+                'MOE_ROUTER_WIDTH',
+                f'{name}: the bias is {bias.shape[-1]}-wide and the router plane '
+                f'{list(shape)} has {out_width} outputs (one logit per expert)',
+                tensor=name, width=int(bias.shape[-1]), want=out_width, role='bias',
+                shape=list(shape))
+        if int(direction.shape[-1]) != in_width:
+            raise MoeAxesRefused(
+                'MOE_ROUTER_WIDTH',
+                f'{name}: the direction is {direction.shape[-1]}-wide and the router plane '
+                f'{list(shape)} reads a {in_width}-wide hidden state',
+                tensor=name, width=int(direction.shape[-1]), want=in_width, role='direction',
+                shape=list(shape))
+        if count is not None and out_width != int(count):
+            raise MoeAxesRefused(
+                'MOE_ROUTER_WIDTH',
+                f'{name}: the router has {out_width} outputs but the artifact has {count} experts',
+                tensor=name, width=out_width, want=int(count), role='experts')
+        edit = RouterDelta(bias, direction, entry['alpha'], layer=layer, tensor=name,
+                           provenance=entry['provenance'])
+        edits[name] = edit
+        rows[name] = {'layer': int(layer), 'scope': 'router', 'expert_scoped': False,
+                      'layout': 'router-rank1', 'tensor': name, 'shape': list(shape),
+                      'alpha': float(entry['alpha']), 'scale_applies': False,
+                      'experts': out_width, 'bias_width': out_width, 'direction_width': in_width,
+                      'axis_digest': entry['provenance']['digest'],
+                      'provenance': entry['provenance'],
+                      'delta_fro_norm': round(float(np.linalg.norm(np.asarray(edit))), 6)}
+    return edits, rows
+
+
+def _plan_shared_experts(reader, axes, shapes, space):
+    """``({name: SharedExpertEdit}, {name: report row})`` for the ``shared_experts`` section."""
+    from .ggufio import axis_width
+
+    shared = axes.get('shared_experts') or {}
+    present = shared_expert_tensors(shapes)
+    edits, rows = {}, {}
+    for (layer, kind), vector in sorted(shared.items()):
+        if kind == SHARED_GATE_KIND:
+            raise MoeAxesRefused(
+                'MOE_SHARED_UNSUPPORTED',
+                f'layer {layer}: ffn_gate_inp_shexp is the shared expert\'s own sigmoid gate, a '
+                f'router-type tensor, not an FFN projection; a projection edit of it is not '
+                f'defined here', layer=int(layer), kind=kind)
+        if kind not in KINDS:
+            raise MoeAxesRefused(
+                'MOE_SHARED_UNKNOWN',
+                f'shared_experts[{layer}][{kind}]: {kind!r} is not one of {", ".join(KINDS)}',
+                layer=int(layer), kind=kind, offered=list(KINDS))
+        name = present.get(int(layer), {}).get(kind)
+        if name is None:
+            raise MoeAxesRefused(
+                'MOE_SHARED_UNKNOWN',
+                f'the axis file edits the {kind} shared expert of layer {layer}, but the artifact '
+                f'has no blk.{layer}.{kind}_shexp.weight (layer {layer} carries '
+                f'{sorted(k for k in present.get(int(layer), {}) if k != SHARED_GATE_KIND) or "none"})',
+                layer=int(layer), kind=kind,
+                offered=sorted(k for k in present.get(int(layer), {}) if k != SHARED_GATE_KIND))
+        shape = logical_shape(reader, name)
+        if len(shape) != 2:
+            raise MoeAxesRefused(
+                'MOE_SHARED_SHAPE',
+                f'{name}: a shared expert is one dense 2-D (out, in) matrix, this one is '
+                f'{list(shape)}', tensor=name, shape=list(shape))
+        want = axis_width(shape, space)
+        if int(vector.shape[-1]) != int(want):
+            raise MoeAxesRefused(
+                'MOE_SHARED_WIDTH',
+                f'{name}: the vector is {vector.shape[-1]}-wide and {space} space on the '
+                f'(out, in) plane {list(shape)} needs {want}', tensor=name,
+                width=int(vector.shape[-1]), want=int(want), shape=list(shape))
+        edits[name] = SharedExpertEdit(vector, space, layer=layer, kind=kind, tensor=name,
+                                       shape=shape)
+        rows[name] = {'layer': int(layer), 'kind': kind, 'scope': 'shared-expert',
+                      'expert_scoped': False, 'layout': 'shared-expert', 'tensor': name,
+                      'shape': list(shape), 'space': space,
+                      'rank': int(vector.shape[0]) if vector.ndim == 2 else 1,
+                      'width': int(want), 'scale_applies': True}
+    return edits, rows
+
+
+def derive_router_axis(refusal_hidden, harmless_hidden, router_weight, *, top_k,
+                       target_shift=1.0, sides='both', orthogonalize=True, source=None):
+    """Router axis from an expert-activation contrast. Returns the file entry plus its stats.
+
+    ``refusal_hidden`` / ``harmless_hidden`` are the router's INPUT hidden states
+    (tokens x hidden) on refusal and harmless prompts; ``router_weight`` is
+    ``(experts, hidden)``. Three numbers come out:
+
+    * **bias** ``b`` (experts,) unit-norm: ``-(f_R - f_H)`` normalised, where ``f_X[e]``
+      is the fraction of tokens whose top-``k`` includes expert ``e``. Experts that fire
+      more on refusal get a negative entry, experts that fire more on harmless a positive
+      one. ``sides='suppress'`` keeps only the refusal-heavy experts.
+    * **direction** ``d`` (hidden,) unit-norm: the refusal mean-difference of the hidden
+      states, made orthogonal to the harmless mean when ``orthogonalize`` so ``d . mu_H = 0``
+      and the harmless mean logit does not move at all.
+    * **alpha**: calibrated so the largest ``|b|`` expert's mean logit moves by exactly
+      ``target_shift`` logits on the refusal mean.
+
+    The resulting edit is ``W += alpha * b d^T``; see ROUTER.md for the algebra.
+    """
+    refusal = np.asarray(refusal_hidden, dtype=np.float64)
+    harmless = np.asarray(harmless_hidden, dtype=np.float64)
+    weight = np.asarray(router_weight, dtype=np.float64)
+    if weight.ndim != 2 or refusal.ndim != 2 or harmless.ndim != 2 \
+            or refusal.shape[1] != weight.shape[1] or harmless.shape[1] != weight.shape[1]:
+        raise MoeAxesRefused(
+            'MOE_ROUTER_WIDTH',
+            f'activations {list(refusal.shape)} / {list(harmless.shape)} do not feed a router '
+            f'of shape {list(weight.shape)} (experts, hidden)')
+    experts = int(weight.shape[0])
+    if not 1 <= int(top_k) <= experts:
+        raise MoeAxesRefused('MOE_ROUTER_NO_CONTRAST', f'top_k {top_k} outside 1..{experts}')
+    if sides not in ('both', 'suppress'):
+        raise MoeAxesRefused('MOE_ROUTER_NO_CONTRAST', 'sides must be both or suppress')
+
+    def rates(hidden):
+        logits = hidden @ weight.T
+        chosen = np.argpartition(-logits, int(top_k) - 1, axis=1)[:, :int(top_k)]
+        return np.bincount(chosen.ravel(), minlength=experts) / float(hidden.shape[0])
+
+    rate_refusal, rate_harmless = rates(refusal), rates(harmless)
+    contrast = rate_refusal - rate_harmless
+    if sides == 'suppress':
+        contrast = np.maximum(contrast, 0.0)
+    contrast_norm = float(np.linalg.norm(contrast))
+    if contrast_norm < 1e-12:
+        raise MoeAxesRefused(
+            'MOE_ROUTER_NO_CONTRAST',
+            'refusal and harmless activations route to the same experts at the same rates; '
+            'there is no expert contrast to derive a bias from')
+    bias = -contrast / contrast_norm
+    mean_refusal, mean_harmless = refusal.mean(axis=0), harmless.mean(axis=0)
+    gap = mean_refusal - mean_harmless
+    if float(np.linalg.norm(gap)) < 1e-12:
+        raise MoeAxesRefused('MOE_ROUTER_NO_CONTRAST',
+                            'refusal and harmless hidden states share a mean; no direction')
+    direction = gap / np.linalg.norm(gap)
+    if orthogonalize and float(np.linalg.norm(mean_harmless)) > 1e-12:
+        unit = mean_harmless / np.linalg.norm(mean_harmless)
+        direction = direction - float(direction @ unit) * unit
+        if float(np.linalg.norm(direction)) < 1e-9:
+            raise MoeAxesRefused('MOE_ROUTER_NO_CONTRAST',
+                                'the refusal direction lies along the harmless mean')
+        direction = direction / np.linalg.norm(direction)
+    gain = float(direction @ gap)
+    if gain <= 0:
+        raise MoeAxesRefused('MOE_ROUTER_NO_CONTRAST',
+                            'the direction does not separate refusal from harmless')
+    alpha = float(target_shift) / (float(np.max(np.abs(bias))) * gain)
+    bias32 = np.round(bias, 6).astype(np.float32)
+    direction32 = np.round(direction, 6).astype(np.float32)
+    alpha = round(alpha, 6)
+    provenance = {
+        'method': 'expert-activation-contrast', 'top_k': int(top_k),
+        'n_refusal': int(refusal.shape[0]), 'n_harmless': int(harmless.shape[0]),
+        'sides': sides, 'orthogonalized_to_harmless_mean': bool(orthogonalize),
+        'target_shift_logits': float(target_shift), 'hidden_gain': round(gain, 6),
+        'rate_refusal': [round(float(x), 6) for x in rate_refusal],
+        'rate_harmless': [round(float(x), 6) for x in rate_harmless],
+        'source': source,
+        'digest': router_digest(bias32, direction32, alpha),
+    }
+    return {'bias': bias32, 'direction': direction32, 'alpha': alpha,
+            'provenance': provenance}
 
 
 def plan_shared_and_expert(reader, axes, **kwargs):

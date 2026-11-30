@@ -1,0 +1,6 @@
+step	rc	seconds
+fetch_llama	0	476
+fetch_base	0	77
+dry_run	0	12
+search	0	218
+check_adapter	0	247

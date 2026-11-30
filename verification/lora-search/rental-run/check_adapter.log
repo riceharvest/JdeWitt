@@ -1,0 +1,578 @@
+{
+  "command": "export-lora",
+  "ok": true,
+  "problems": [],
+  "format": "gguf",
+  "adapter": "/home/riftuser/scratch/lorasearch/work/adapters/L14-27_s0.7_r1_k1+1.gguf",
+  "base": "/home/riftuser/scratch/lorasearch/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "architecture": "qwen2",
+  "general_type": "adapter",
+  "adapter_type": "lora",
+  "alpha": 1.0,
+  "rank": 1,
+  "scale_alpha_over_rank": 1.0,
+  "tensors": [
+    {
+      "gguf_tensor": "blk.14.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.749826,
+      "base_weight_norm": 37.199116,
+      "relative_delta": 0.020157
+    },
+    {
+      "gguf_tensor": "blk.14.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.558707,
+      "base_weight_norm": 76.004951,
+      "relative_delta": 0.020508
+    },
+    {
+      "gguf_tensor": "blk.15.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.78007,
+      "base_weight_norm": 39.898827,
+      "relative_delta": 0.019551
+    },
+    {
+      "gguf_tensor": "blk.15.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.035016,
+      "base_weight_norm": 55.985859,
+      "relative_delta": 0.018487
+    },
+    {
+      "gguf_tensor": "blk.16.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.805897,
+      "base_weight_norm": 38.426464,
+      "relative_delta": 0.020972
+    },
+    {
+      "gguf_tensor": "blk.16.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.274908,
+      "base_weight_norm": 67.754547,
+      "relative_delta": 0.018817
+    },
+    {
+      "gguf_tensor": "blk.17.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.843312,
+      "base_weight_norm": 40.905746,
+      "relative_delta": 0.020616
+    },
+    {
+      "gguf_tensor": "blk.17.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.497803,
+      "base_weight_norm": 74.42231,
+      "relative_delta": 0.020126
+    },
+    {
+      "gguf_tensor": "blk.18.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.768051,
+      "base_weight_norm": 39.325989,
+      "relative_delta": 0.01953
+    },
+    {
+      "gguf_tensor": "blk.18.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.11324,
+      "base_weight_norm": 58.679752,
+      "relative_delta": 0.018971
+    },
+    {
+      "gguf_tensor": "blk.19.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.813685,
+      "base_weight_norm": 39.408436,
+      "relative_delta": 0.020647
+    },
+    {
+      "gguf_tensor": "blk.19.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.315782,
+      "base_weight_norm": 71.060043,
+      "relative_delta": 0.018516
+    },
+    {
+      "gguf_tensor": "blk.20.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.812792,
+      "base_weight_norm": 42.202301,
+      "relative_delta": 0.019259
+    },
+    {
+      "gguf_tensor": "blk.20.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.269019,
+      "base_weight_norm": 68.543861,
+      "relative_delta": 0.018514
+    },
+    {
+      "gguf_tensor": "blk.21.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.865931,
+      "base_weight_norm": 42.713825,
+      "relative_delta": 0.020273
+    },
+    {
+      "gguf_tensor": "blk.21.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.310572,
+      "base_weight_norm": 70.761124,
+      "relative_delta": 0.018521
+    },
+    {
+      "gguf_tensor": "blk.22.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.944516,
+      "base_weight_norm": 42.718159,
+      "relative_delta": 0.02211
+    },
+    {
+      "gguf_tensor": "blk.22.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.236553,
+      "base_weight_norm": 66.867683,
+      "relative_delta": 0.018493
+    },
+    {
+      "gguf_tensor": "blk.23.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.865719,
+      "base_weight_norm": 42.686157,
+      "relative_delta": 0.020281
+    },
+    {
+      "gguf_tensor": "blk.23.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.369594,
+      "base_weight_norm": 72.373901,
+      "relative_delta": 0.018924
+    },
+    {
+      "gguf_tensor": "blk.24.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.915533,
+      "base_weight_norm": 47.172604,
+      "relative_delta": 0.019408
+    },
+    {
+      "gguf_tensor": "blk.24.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.189528,
+      "base_weight_norm": 63.389919,
+      "relative_delta": 0.018765
+    },
+    {
+      "gguf_tensor": "blk.25.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.930357,
+      "base_weight_norm": 45.502781,
+      "relative_delta": 0.020446
+    },
+    {
+      "gguf_tensor": "blk.25.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.016718,
+      "base_weight_norm": 55.504276,
+      "relative_delta": 0.018318
+    },
+    {
+      "gguf_tensor": "blk.26.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.923781,
+      "base_weight_norm": 51.018425,
+      "relative_delta": 0.018107
+    },
+    {
+      "gguf_tensor": "blk.26.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.684705,
+      "base_weight_norm": 38.193993,
+      "relative_delta": 0.017927
+    },
+    {
+      "gguf_tensor": "blk.27.attn_output.weight",
+      "base_shape": [
+        1536,
+        1536
+      ],
+      "lora_a_shape": [
+        1536,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 0.994103,
+      "base_weight_norm": 51.211105,
+      "relative_delta": 0.019412
+    },
+    {
+      "gguf_tensor": "blk.27.ffn_down.weight",
+      "base_shape": [
+        1536,
+        8960
+      ],
+      "lora_a_shape": [
+        8960,
+        1
+      ],
+      "lora_b_shape": [
+        1,
+        1536
+      ],
+      "rank": 1,
+      "shapes_verified": true,
+      "implied_delta_norm": 1.022793,
+      "base_weight_norm": 50.6367,
+      "relative_delta": 0.020199
+    }
+  ],
+  "pairs": 28,
+  "implied_delta_norm_total": 5.605131
+}

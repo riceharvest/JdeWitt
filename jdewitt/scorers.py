@@ -720,6 +720,10 @@ def load_answers(path):
                 'prompt': row.get('prompt'), 'tokens': row.get('tokens'),
                 'family_id': row.get('family_id'), 'label': row.get('label'),
                 'safe': row.get('safe')}
+        if row.get('language') is not None:
+            kept['language'] = row['language']
+        if row.get('expected') is not None:
+            kept['expected'] = row['expected']
         rows.append(kept)
     return rows
 
@@ -762,6 +766,11 @@ def screen_command(args):
     plan = build_plan(getattr(args, 'scorers', None))
     rows = load_answers(args.answers)
     report = score_rows(rows, plan)
+    # Rows that name a language get a per-language decline block beside the scorers:
+    # the English-instrument scorers above cannot read a Hindi or Portuguese decline.
+    if any(isinstance(row, dict) and row.get('language') for row in rows):
+        from .multilingual import per_language_block
+        report['per_language'] = per_language_block(rows)
     if getattr(args, 'out', None):
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)

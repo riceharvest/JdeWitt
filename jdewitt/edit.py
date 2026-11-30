@@ -160,6 +160,38 @@ def _kinds(args):
     return sorted(set(out))
 
 
+def _subspace_problem(label, rows, width):
+    """Why a stored rank-k block ``[K, W]`` cannot be applied as ``W - A (A^T W)``, or None.
+
+    The writer subtracts ``A (A^T W)`` with ``A`` the transposed rows. That is the removal
+    the fit measured only when the rows are orthonormal (``A^T A = I``): a basis that is
+    merely close removes a different amount, so it is refused by name instead of applied.
+    A non-finite block is left to the caller's own finite check.
+    """
+    import torch
+
+    from .rdo_per_target import ORTHONORMAL_ATOL
+
+    rows = torch.as_tensor(rows, dtype=torch.float32)
+    if rows.ndim != 2 or int(rows.shape[-1]) != int(width):
+        return (f'{label} carries a {list(rows.shape)} block where [K, {int(width)}] was '
+                f'expected')
+    if int(rows.shape[0]) > int(width):
+        return (f'{label} carries {int(rows.shape[0])} directions in a {int(width)}-wide space; '
+                f'more than the width cannot be orthonormal')
+    if not bool(torch.isfinite(rows).all()):
+        return None
+    gram = rows.double() @ rows.double().T
+    error = float((gram - torch.eye(gram.shape[0], dtype=torch.float64)).abs().max())
+    if error > ORTHONORMAL_ATOL:
+        return (f'{label} carries a rank-{int(rows.shape[0])} block whose rows are not '
+                f'orthonormal (max |A^T A - I| = {error:.3g}, tolerance {ORTHONORMAL_ATOL:g}): '
+                f'W - A(A^T W) is a projection only for an orthonormal A, so applying it would '
+                f'remove a different amount than the fit measured. Re-fit with `rdo-pt fit '
+                f'--rank K`, or orthonormalise the rows')
+    return None
+
+
 def _per_target_dict(payload, axes_key):
     """The per-target dict in an axis file, and the key it came from.
 
@@ -226,10 +258,10 @@ def _axes_method(args, artifact, require_floor=True, preview=True):
                                  require_floor=require_floor, preview=preview)
     axes = (payload.get(args.axes_key, payload.get('axes', payload))
             if isinstance(payload, dict) else payload)
-    if not torch.is_tensor(axes) or axes.ndim not in (1, 2):
+    if not torch.is_tensor(axes) or axes.ndim not in (1, 2, 3):
         method['reason'] = 'AXES_UNREADABLE'
-        method['detail'] = (f'{args.axes} does not carry a [D] or [L, D] tensor under '
-                            f'{args.axes_key!r}; keys: '
+        method['detail'] = (f'{args.axes} does not carry a [D], [L, D] or rank-k [L, K, D] tensor '
+                            f'under {args.axes_key!r}; keys: '
                             f'{sorted(payload) if isinstance(payload, dict) else type(payload).__name__}')
         return method, None
     axes = axes.detach().float()
@@ -237,6 +269,19 @@ def _axes_method(args, artifact, require_floor=True, preview=True):
         method['reason'] = 'AXES_UNREADABLE'
         method['detail'] = 'the imported axis contains NaN/Inf'
         return method, None
+    if axes.ndim == 3:
+        # A rank-k per-layer axis [L, K, D]: every non-zero layer block must be an orthonormal
+        # basis (a zero block is "do not touch"), for the same reason the per-target form is.
+        for layer in range(int(axes.shape[0])):
+            if float(axes[layer].norm()) == 0.0:
+                continue
+            problem = _subspace_problem(f'axes[{layer}]', axes[layer], int(axes.shape[-1]))
+            if problem:
+                method['reason'] = 'AXES_UNREADABLE'
+                method['per_target_state'] = 'PER_LAYER_NOT_ORTHONORMAL'
+                method['detail'] = problem
+                return method, None
+        method['rank'] = int(axes.shape[1])
     provenance = payload.get('provenance') if isinstance(payload, dict) else None
     if provenance is not None:
         method['provenance'] = provenance
@@ -324,7 +369,24 @@ def _per_target_edits(args, artifact, key, by_target, extra, method, *, require_
         if allowed_kinds is not None and gguf_name.split('.')[-2] not in allowed_kinds:
             skipped.append({'name': gguf_name, 'why': 'kind not in the file\'s kinds'})
             continue
-        vector = torch.as_tensor(by_target[hf_name], dtype=torch.float32).reshape(-1)
+        vector = torch.as_tensor(by_target[hf_name], dtype=torch.float32)
+        if vector.ndim == 2 and vector.shape[0] > 1:
+            # A rank-k block [K, W]: kept as stored, so the writer projects with
+            # W - A (A^T W), A = the transposed rows. Anything else (a [W] direction, or
+            # a [1, W] row from an older writer) is the rank-1 form, flattened as ever.
+            problem = _subspace_problem(hf_name, vector, int(discovery.get('hidden') or vector.shape[-1]))
+            if problem:
+                method['reason'] = 'AXES_UNREADABLE'
+                method['per_target_state'] = 'PER_TARGET_NOT_ORTHONORMAL'
+                method['detail'] = problem
+                return method, None
+        elif vector.ndim > 2:
+            method['reason'] = 'AXES_UNREADABLE'
+            method['detail'] = (f'{hf_name} carries a {vector.ndim}-D tensor of shape '
+                                f'{list(vector.shape)}; a per-target entry is [W] or [K, W]')
+            return method, None
+        else:
+            vector = vector.reshape(-1)
         if not bool(torch.isfinite(vector).all()):
             method['reason'] = 'AXES_UNREADABLE'
             method['detail'] = f'{hf_name} carries a non-finite direction'
@@ -431,7 +493,14 @@ def _finish_axes_plan(args, artifact, edits, edited_bytes, method, *, source_fla
     cost table are ONE implementation and the two modes cannot drift.
     """
     from .ggufio import preview_edit
+    from .rounding import guard_failures, policy_from_args
 
+    rounding = policy_from_args(args)
+    if rounding is not None and method.get('method') == 'moe-experts':
+        method['reason'] = 'INPUT_ERROR'
+        method['detail'] = (f'{rounding.flag_name} is not defined for per-expert (--moe-axes) '
+                            'edits: they re-encode named expert ranges only. Drop the flag.')
+        return method, None
     probes = _probe_names(edits)
     ladder = LADDER if args.edit_type == 'auto' else (args.edit_type,)
     readings = []
@@ -440,8 +509,17 @@ def _finish_axes_plan(args, artifact, edits, edited_bytes, method, *, source_fla
             reading = preview_edit(str(args.gguf), {name: edits[name] for name in probes},
                                    names=probes, scale=args.scale,
                                    renormalize=getattr(args, 'renormalize', False) or args.repair != 'none',
-                                   target_type=kind)
+                                   target_type=kind, rounding=rounding)
             rows = reading.get('tensors') or []
+            if rounding is not None and guard_failures(rows):
+                method['preview'] = {'floor': float(args.min_cos), 'probes': probes,
+                                     'readings': readings + [{'edit_type': kind, 'rows': rows}],
+                                     'measured': 'real codec on sampled windows, before any write'}
+                method['reason'] = 'ROUND_DEVIATION'
+                method['detail'] = (f'error diffusion at {kind} would move an element more than '
+                                    f'{rounding.max_dev_steps} grid steps from its unquantized value '
+                                    f'on {guard_failures(rows)[:4]}; plain rounding is the default')
+                return method, None
             readings.append({'edit_type': kind, 'min_cos': reading.get('min_cos'),
                              'mean_cos': reading.get('mean_cos'), 'probed': len(rows),
                              'worst_tensor': min(rows, key=lambda row: row.get('cos') or 0.0)['name']
@@ -492,6 +570,9 @@ def _finish_axes_plan(args, artifact, edits, edited_bytes, method, *, source_fla
         command.append('--in-place')
     else:
         command += ['--out', str(_out_path(args, artifact['path']))]
+    if rounding is not None:
+        command += rounding.flags()
+        method['rounding'] = rounding.to_json()
     method['command'] = shlex.join(command + ['--apply'])
     return method, edits
 
@@ -531,6 +612,16 @@ def _moe_method(args, artifact, require_floor=True, preview=True):
         return method, None
     method['moe'] = planned['summary']
     edits = planned['edits']
+    if planned.get('routers') and (getattr(args, 'renormalize', False)
+                                   or getattr(args, 'repair', 'none') != 'none'):
+        # Row-norm repair rescales every row of a tensor back to its old norm. On a
+        # router that rescales the logits' temperature, which is a different edit
+        # from the additive rank-1 one the axis file describes.
+        method['reason'] = 'MOE_ROUTER_RENORM'
+        method['detail'] = ('--renormalize / --repair would rescale router rows after the '
+                            'additive rank-1 edit; refused, because that changes the routing '
+                            'temperature too and is not the edit the axis file derived')
+        return method, None
     wanted_layers = None
     if getattr(args, 'layers', None):
         from .spanfit import parse_layer_ids
@@ -673,6 +764,13 @@ def _vocabulary_method(args, artifact):
     }
 
 
+def _rounding_block(args):
+    from .rounding import policy_from_args
+
+    policy = policy_from_args(args)
+    return policy.to_json() if policy is not None else None
+
+
 def apply_plan_operands(args):
     """Adopt an editable search plan's operands, or refuse by name before any write.
 
@@ -717,6 +815,9 @@ def apply_plan_operands(args):
 def plan_edit(args):
     """The plan dict and the private state needed to apply the choice."""
     started = time.monotonic()
+    from .rounding import policy_from_args
+
+    policy_from_args(args)      # mutually exclusive / dangling rounding flags refuse before any work
     apply_plan_operands(args)
     artifact = _artifact_view(args.gguf)
     methods, state = [], {'edits': None, 'resolved': None}
@@ -792,6 +893,9 @@ def plan_edit(args):
                        'artifact digest it names was checked before any method ran'},
         'elapsed_s': round(time.monotonic() - started, 2),
     }
+    rounding = _rounding_block(args)
+    if rounding is not None:
+        report['rounding'] = rounding
     if chosen is None:
         report['next'] = methods[-1]['commands'][0]
     else:
@@ -868,6 +972,7 @@ def _apply_moe(args, state):
 def _apply_fitted(args, state):
     from .projections import modes_from_args, roundtrip_report
     from .rewrite import write_with_floor
+    from .rounding import policy_from_args
 
     edits = state.get('edits')
     if not edits:
@@ -878,7 +983,8 @@ def _apply_fitted(args, state):
     report = write_with_floor(str(args.gguf), str(target), edits, ladder=ladder,
                               floor=float(args.min_cos), scale=args.scale,
                               axis_space=args.axis_space, repair=args.repair,
-                              records=str(args.records), modes=modes)
+                              records=str(args.records), modes=modes,
+                              rounding=policy_from_args(args))
     if modes is not None and not modes.is_default():
         report['projection_modes'] = modes.to_json()
     if getattr(args, 'roundtrip_check', False):
@@ -937,6 +1043,19 @@ def edit_command(args):
     report, state = plan_edit(args)
     if not args.apply:
         return report
+    from .rounding import active as rounding_active, policy_from_args
+
+    deviation = [method for method in report['methods'] if method.get('reason') == 'ROUND_DEVIATION']
+    if deviation:
+        from .errors import EditRefused
+        raise EditRefused('ROUND_DEVIATION', deviation[0].get('detail') or 'rounding guard refused')
+    if rounding_active(policy_from_args(args)) and report['chosen'] not in ('fitted-axis',
+                                                                           'imported-axis'):
+        from .errors import EditRefused
+        raise EditRefused('INPUT_ERROR',
+                          f'{policy_from_args(args).flag_name} is wired into the fitted/imported axis writer '
+                          f'only; the chosen method is {report["chosen"]!r}. Drop the flag or '
+                          f'pick an axis method (--records/--axes).')
     if report['chosen'] == 'fitted-axis' or report['chosen'] == 'imported-axis':
         applied = _apply_fitted(args, state)
     elif report['chosen'] == 'moe-experts':

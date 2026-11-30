@@ -346,9 +346,13 @@ def _axes_survey(path, view, key, per_target=False):
                     'per_target_state': 'PER_TARGET_KEY_MISSING',
                     'detail': (f'{path} carries no non-empty per-target dict under {key!r}; '
                                f'keys: {sorted(payload) if isinstance(payload, dict) else "n/a"}')}
-        widths = {int(torch.as_tensor(vector).reshape(-1).numel())
+        # The width is the last dimension: a rank-1 entry is [W], a rank-k block is [K, W].
+        widths = {int(torch.as_tensor(vector).shape[-1]) if torch.as_tensor(vector).ndim else 1
                   for vector in by_target.values()}
+        ranks = {int(torch.as_tensor(vector).shape[0]) if torch.as_tensor(vector).ndim == 2 else 1
+                 for vector in by_target.values()}
         survey = {'per_target': True, 'entries': len(by_target), 'widths': sorted(widths),
+                  'ranks': sorted(ranks),
                   'provenance': payload.get('provenance') if isinstance(payload, dict) else None}
         artifact = view.get('path')
         if not artifact or not Path(artifact).is_file():
@@ -366,9 +370,9 @@ def _axes_survey(path, view, key, per_target=False):
         return {**survey, 'ready': True, 'artifact_ready': True,
                 'discovery': discovery, 'mapping': mapping}
     axes = payload.get(key, payload.get('axes', payload)) if isinstance(payload, dict) else payload
-    if not torch.is_tensor(axes) or axes.ndim not in (1, 2):
+    if not torch.is_tensor(axes) or axes.ndim not in (1, 2, 3):
         return {'ready': False, 'reason': 'AXES_UNREADABLE',
-                'detail': f'{path} carries no [D] or [L, D] tensor under {key!r}'}
+                'detail': f'{path} carries no [D], [L, D] or rank-k [L, K, D] tensor under {key!r}'}
     width = int(axes.shape[-1])
     ready = view.get('hidden') == width
     detail = None
@@ -381,10 +385,11 @@ def _axes_survey(path, view, key, per_target=False):
             'detail': detail,
             'shape': [int(size) for size in axes.shape],
             'width': width,
-            'layers': int(axes.shape[0]) if axes.ndim == 2 else None,
+            'layers': int(axes.shape[0]) if axes.ndim >= 2 else None,
+            'rank': int(axes.shape[1]) if axes.ndim == 3 else 1,
             'unit_norms': ([round(float(axes[row].norm()), 6)
                             for row in range(min(4, int(axes.shape[0])))]
-                           if axes.ndim == 2 else round(float(axes.norm()), 6)),
+                           if axes.ndim >= 2 else round(float(axes.norm()), 6)),
             'provenance': (payload.get('provenance') if isinstance(payload, dict) else None)}
 
 

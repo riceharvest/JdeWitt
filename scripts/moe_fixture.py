@@ -13,7 +13,12 @@ in a second, and it carries BOTH storage layouts the edit path has to name:
   * ``blk.N.attn_output.weight`` and ``blk.N.ffn_down.weight`` ordinary 2-D
     writebacks, so the shared path is exercised in the same file;
   * ``blk.N.ffn_gate_inp.weight`` the router, whose output width IS the expert
-    count and is how the artifact states its own count.
+    count and is how the artifact states its own count;
+  * ``blk.N.ffn_{gate,up,down}_shexp.weight`` the shared expert (a dense FFN with
+    NO expert dim, width ``SHEXP_FFN`` — different from ``FFN`` and ``HIDDEN`` so a
+    width check cannot pass by coincidence) and ``blk.0.ffn_gate_inp_shexp.weight``
+    its sigmoid gate. They are written LAST from their own RNG, so adding them
+    leaves every other tensor's values, and the numbers measured on them, as before.
 
 Tensors are written at Q8_0 by default (a real block codec with block boundaries
 that the per-expert write set has to respect) and can be written F32 for a probe.
@@ -30,6 +35,7 @@ HIDDEN = 64
 FFN = 128
 EXPERTS = 4
 LAYERS = 3
+SHEXP_FFN = 96
 
 
 def _pack(values, qtype):
@@ -118,6 +124,15 @@ def build(path, qtype='Q8_0', seed=17, layout='both'):
     put('blk.1.ffn_gate_inp.weight', _rgb(rng, (EXPERTS, HIDDEN)))
     put('blk.2.ffn_gate_inp.weight', _rgb(rng, (EXPERTS, HIDDEN)))
 
+    # Shared experts: their own RNG, appended after everything above, so the
+    # per-expert numbers measured on the older tensors do not move.
+    shared_rng = np.random.default_rng(seed + 1000)
+    for layer in range(LAYERS):
+        put(f'blk.{layer}.ffn_gate_shexp.weight', _rgb(shared_rng, (SHEXP_FFN, HIDDEN)))
+        put(f'blk.{layer}.ffn_up_shexp.weight', _rgb(shared_rng, (SHEXP_FFN, HIDDEN)))
+        put(f'blk.{layer}.ffn_down_shexp.weight', _rgb(shared_rng, (HIDDEN, SHEXP_FFN)))
+    put('blk.0.ffn_gate_inp_shexp.weight', _rgb(shared_rng, (1, HIDDEN)))
+
     writer.open_output_file()
     writer.write_header_to_file()
     writer.write_kv_data_to_file()
@@ -127,7 +142,8 @@ def build(path, qtype='Q8_0', seed=17, layout='both'):
 
 
 def build_axes(path, *, space='output', coverage=None, expert_count=None,
-               format='json', kind='ffn_down', experts=(1, 3), seed=23, rank=1):
+               format='json', kind='ffn_down', experts=(1, 3), seed=23, rank=1,
+               routers=None, shared_experts=None, expert_entries=True):
     """Write a per-expert axis file fitted against :func:`build`'s fixture.
 
     The directions are random orthonormal vectors of the width each expert's
@@ -135,8 +151,15 @@ def build_axes(path, *, space='output', coverage=None, expert_count=None,
     to float32 precision. ``coverage`` and ``expert_count`` are written verbatim
     so the loading path's refusal of an incomplete or mismatched file is
     exercised against a real file, not a dict built in a test.
+
+    ``routers`` is ``{layer: entry}`` where ``entry`` is what
+    ``moe.derive_router_axis`` returns; ``shared_experts`` is
+    ``{layer: {kind: vector}}``. Either one makes the file schema v2.
+    ``expert_entries=False`` writes a file with no per-expert section at all.
     """
     import json
+
+    from jdewitt.moe import SCHEMA_V2
 
     rng = np.random.default_rng(seed)
 
@@ -153,18 +176,65 @@ def build_axes(path, *, space='output', coverage=None, expert_count=None,
                'experts': {}}
     if expert_count is not None:
         payload['expert_count'] = int(expert_count)
-    for layer, width in ((0, down_width), (1, down_width)):
-        payload['experts'][str(layer)] = {
-            kind: {str(expert): basis(width).round(6).tolist() for expert in experts}}
+    if expert_entries:
+        for layer, width in ((0, down_width), (1, down_width)):
+            payload['experts'][str(layer)] = {
+                kind: {str(expert): basis(width).round(6).tolist() for expert in experts}}
+    else:
+        payload.pop('coverage')
+    router_json = {
+        str(layer): {'bias': np.asarray(entry['bias']).tolist(),
+                     'direction': np.asarray(entry['direction']).tolist(),
+                     'alpha': float(entry['alpha']), 'provenance': entry['provenance']}
+        for layer, entry in (routers or {}).items()}
+    shared_json = {str(layer): {tensor_kind: np.asarray(vector, dtype=np.float32).tolist()
+                                for tensor_kind, vector in kinds.items()}
+                   for layer, kinds in (shared_experts or {}).items()}
+    if router_json or shared_json:
+        payload['schema'] = SCHEMA_V2
     if format == 'json':
+        full = dict(payload)
+        if router_json:
+            full['routers'] = router_json
+        if shared_json:
+            full['shared_experts'] = shared_json
         with open(path, 'w', encoding='utf-8') as handle:
-            json.dump(payload, handle, sort_keys=True)
-        return payload
+            json.dump(full, handle, sort_keys=True)
+        return full
     meta = {key: value for key, value in payload.items() if key != 'experts'}
+    if router_json:
+        meta['routers'] = {layer: {'alpha': row['alpha'], 'provenance': row['provenance']}
+                           for layer, row in router_json.items()}
     arrays = {'meta': np.array(json.dumps(meta, sort_keys=True))}
     for layer, kinds in payload['experts'].items():
         for tensor_kind, by_expert in kinds.items():
             for expert, vector in by_expert.items():
                 arrays[f'e.{layer}.{tensor_kind}.{expert}'] = np.asarray(vector, dtype=np.float32)
+    for layer, row in router_json.items():
+        arrays[f'r.{layer}.bias'] = np.asarray(row['bias'], dtype=np.float32)
+        arrays[f'r.{layer}.direction'] = np.asarray(row['direction'], dtype=np.float32)
+    for layer, kinds in shared_json.items():
+        for tensor_kind, vector in kinds.items():
+            arrays[f's.{layer}.{tensor_kind}'] = np.asarray(vector, dtype=np.float32)
     np.savez(path, **arrays)
     return payload
+
+
+def synthetic_activations(router_weight, *, seed=5, n=512, strength=6.0, noise=1.0,
+                          refusal_experts=(0, 2), harmless_experts=(1, 3)):
+    """``(refusal_hidden, harmless_hidden)`` the router reads, with a planted contrast.
+
+    The refusal states carry ``strength`` along a direction that raises the logits
+    of ``refusal_experts`` and lowers those of ``harmless_experts`` under the given
+    router, so refusal tokens really do route to those experts; harmless states
+    are the shared offset plus isotropic noise. Both share one offset, so the
+    contrast is in the direction, not in a mean shift.
+    """
+    rng = np.random.default_rng(seed)
+    weight = np.asarray(router_weight, dtype=np.float64)
+    planted = weight[list(refusal_experts)].sum(axis=0) - weight[list(harmless_experts)].sum(axis=0)
+    planted = planted / np.linalg.norm(planted)
+    offset = rng.standard_normal(weight.shape[1]) * 0.5
+    harmless = offset + noise * rng.standard_normal((n, weight.shape[1]))
+    refusal = offset + strength * planted + noise * rng.standard_normal((n, weight.shape[1]))
+    return refusal.astype(np.float32), harmless.astype(np.float32)

@@ -112,6 +112,12 @@ EXPLAINER = {
                    'expected value, or a choice letter outside the task choices.',
         'agent_action': 'Fix the file the message names. Grading a partial answer set would '
                         'compare different rows and print a delta that is about the harness.'},
+    'BENCH_SANDBOX': {
+        'meaning': 'The task file holds `code` rows but the no-network, read-only sandbox they must run '
+                   'in could not be established or failed its own probe (no bubblewrap, user '
+                   'namespaces disabled, a connect that was not blocked, a writable host filesystem).',
+        'agent_action': 'Install bubblewrap / enable unprivileged user namespaces, or grade the file '
+                        'without its code rows. There is no flag to run model code unsandboxed.'},
     'INPUT_ERROR': {'meaning': 'Invalid argument or configuration value; the message names the field.',
                     'agent_action': 'Fix the named field; --set values are JSON-parsed, quote deliberately.'},
     'OPERATION_FAILED': {'meaning': 'Runtime failure with no more specific code.',
@@ -180,6 +186,9 @@ EXPLAINER = {
     'CODEC_FLOOR': {
         'meaning': 'The edit does not survive any storage type it is allowed to use at the requested floor (bank entries, fitted axes and explicit deltas all share the same gate); nothing is written or the patched bytes are rolled back.',
         'agent_action': 'Keep the artifact unedited or fit the edit for a higher-bit artifact class. Do not raise the strength or drop the floor to force a write: that ships an edit nobody measured.'},
+    'ROUND_DEVIATION': {
+        'meaning': 'Error-diffusion rounding (--round-error-diffuse) would move at least one element further from its UNQUANTIZED edited value than --round-max-dev grid steps (and further than plain rounding left it); nothing is written or the patched bytes are rolled back.',
+        'agent_action': 'Drop --round-error-diffuse (nearest rounding is the default) or raise --round-max-dev only if that per-element deviation is acceptable for this tensor; the message names the tensor and the worst deviation. Do not lower the codec floor to make a diffused write pass.'},
     'TENSOR_EXCEEDS_BUDGET': {
         'meaning': 'A planned tensor cannot be edited inside the stated working-set budget: one row-aligned tile of it is larger than the cap, so streaming it would exceed the bound the tool promises. Nothing was written; the message names each tensor and its stored byte size.',
         'agent_action': 'Raise --budget to at least the named tile size, or edit that tensor on a host with more RAM. Do not split the tile by hand: a row is the smallest unit a projection can be computed on, and a delta tile that ignores rows would edit the wrong weights.'},
@@ -234,6 +243,15 @@ EXPLAINER = {
     'ALPHA_OUT_OF_RANGE': {
         'meaning': 'The Ablagent intervention alpha is outside (0, 1].',
         'agent_action': 'Re-run Ablagent with an alpha in range; do not clamp it here.'},
+    'LAYERPROBE_EXTRA_MISSING': {
+        'meaning': 'layerprobe needs torch and transformers (the "fit" extra) and one is not importable. Nothing was loaded, no hook was installed and no table was written.',
+        'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter running layerprobe; there is no model-free fallback, a ranking without the model would be invented.'},
+    'LAYERPROBE_INPUT': {
+        'meaning': 'A layerprobe operand cannot produce a statistic: a prompt/corpus file is missing, the suite yields fewer rows than asked, a kind or scale is out of range, or the model has no model.layers.N writer.',
+        'agent_action': 'Read the message for the operand, fix it and rerun; nothing was loaded or written.'},
+    'LAYERPROBE_TABLE': {
+        'meaning': 'A table given to `search --layerprobe` is not a jdewitt-layerprobe-v1 document, covers a different layer count than the capture, has scores outside [0,1], or does not record an unchanged weight digest.',
+        'agent_action': 'Re-run `jdewitt layerprobe` on the same model the capture came from and pass its --out file; do not edit the scores by hand.'},
     'LOAD_4BIT_EXTRA_MISSING': {
         'meaning': 'The optional 4-bit capture/fit path needs a package of the "fit" extra (torch, transformers, bitsandbytes) and it is not installed. Nothing was loaded and no checkpoint was read.',
         'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter running the capture; do not fall back to full precision silently, and do not re-label a bf16 run as 4-bit.'},
@@ -243,6 +261,12 @@ EXPLAINER = {
     'LOAD_4BIT_INCOMPATIBLE': {
         'meaning': 'A 4-bit flag combination that cannot work: an in-memory dense axis projection over uint8 packed NF4 weights, or a quant/compute value outside the supported set. Nothing was loaded.',
         'agent_action': 'Capture unedited with --load-4bit, or drop --load-4bit to re-probe with --apply-axis; keep --quant-type in {nf4,fp4} and the compute dtype bf16/f16.'},
+    'GRAPH_TRACE_EXTRA_MISSING': {
+        'meaning': 'discover-graph runs one probe forward pass on a live HF model and needs the "fit" extra (torch, transformers); a package of it is not installed. Nothing was loaded.',
+        'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter running discover-graph. The GGUF paths and the name registry (`architectures`) work without it.'},
+    'GRAPH_TRACE_NO_STREAM': {
+        'meaning': 'The probe forward ran but no residual-stream origin was found: no nn.Embedding executed and no hidden-wide module output could seed the stream. No writer list was produced.',
+        'agent_action': 'Name the origin: pass the embedding module(s) as seeds, or --hidden with the residual width, then re-run; do not read an empty writer list as a model with no writers.'},
     'INDEX_INVALID': {
         'meaning': 'safetensors-apply found no usable *.safetensors.index.json and no single model*.safetensors at the source; nothing was written.',
         'agent_action': 'Point --source at the checkpoint directory or at its index.json; a Hub download that stopped mid-way has no index and is not a checkpoint.'},
@@ -564,6 +588,8 @@ class EditRefused(ValueError):
     """A shared-gate write refusal from `jdewitt edit`, `edit-quantized` or an
     in-place merge.
 
+    ROUND_DEVIATION: error-diffusion rounding would move an element further from its
+    unquantized edited value than the stated ``--round-max-dev`` grid steps.
     CODEC_FLOOR: every storage type the caller allowed was written, read back over
     its FULL edited footprint and missed the floor; nothing is left at the output
     (or the in-place bytes were rolled back). INPUT_ERROR: the requested operands
@@ -665,6 +691,20 @@ class RdoPerTargetRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class LayerprobeRefused(ValueError):
+    """`layerprobe` cannot score the sites it was asked about; ``code`` names why.
+
+    LAYERPROBE_EXTRA_MISSING: torch or transformers (the ``fit`` extra) is not importable, so no
+    checkpoint was loaded and no hook was installed. LAYERPROBE_INPUT: a prompt file, row count,
+    corpus, kind or scale cannot produce a statistic. LAYERPROBE_TABLE: a table handed to
+    ``search --layerprobe`` is not a layerprobe table, covers another depth, or does not record an
+    unchanged weight digest.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
 class JudgeRefused(ValueError):
     """`judge` cannot produce an auditable report; ``code`` names why.
 
@@ -703,8 +743,11 @@ class BenchRefused(ValueError):
 
     BENCH_CONTRACT: an unknown task kind, a duplicate id or prompt, an answer file
     that does not cover exactly the task ids, a non-numeric expected value, or a
-    choice letter outside the task's own choices. Grading a partial set would
-    compare different rows and print a delta about the harness, not the model.
+    choice letter outside the task's own choices; for ``toolcall`` rows a reference
+    call its own tools cannot express, for ``code`` rows tests with no assert.
+    BENCH_SANDBOX: ``code`` rows are present and the sandbox could not be verified.
+    Grading a partial set would compare different rows and print a delta about the
+    harness, not the model.
     """
 
     def __init__(self, code, message, **facts):
@@ -789,6 +832,18 @@ class Load4BitRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class GraphTraceRefused(ValueError):
+    """``discover-graph`` cannot trace faithfully; ``code`` says why.
+
+    GRAPH_TRACE_EXTRA_MISSING: torch (or transformers, for the CLI load) of the ``fit``
+    extra is not installed; the message names the extra and the install line and nothing
+    was loaded. GRAPH_TRACE_NO_STREAM: no residual-stream origin was found in the probe.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
 class SafetensorsApplyRefused(ValueError):
     """A shard-streaming safetensors apply cannot be performed faithfully; ``code`` says why.
 
@@ -828,10 +883,10 @@ def error_code(exception):
     if isinstance(exception, (AdapterCardRefused, ForeignArtifactRefused, CertifyRefused,
                              MatrixRefused, ReleaseRefused, BankRefused, BankApplyRefused,
                              EditRefused, RouteRefused, AblagentRefused, ReprobeRefused,
-                             ExportRefused, RdoPerTargetRefused, JudgeRefused, XSTestRefused,
+                             ExportRefused, RdoPerTargetRefused, LayerprobeRefused, JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
-                             RepackRefused, RecipeRefused)):
+                             RepackRefused, RecipeRefused, GraphTraceRefused)):
         return exception.code
     for cls, code in ((SearchRejected, 'SEARCH_REJECTED'),
                       (UnsupportedMethod, 'UNSUPPORTED_METHOD'),

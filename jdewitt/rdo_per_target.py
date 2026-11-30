@@ -52,6 +52,28 @@ renormalises in between (``normalise(normalise(a+b)+c)`` != ``normalise(a+b+c)``
 arm's 36x2560 rows from the arm's own ``axes_by_target`` to 1e-8 (proved in the
 test file), which is the strongest check available without re-running the fit.
 
+Rank k (``--rank K``)
+---------------------
+``fit(..., rank=K)`` fits K orthonormal directions per writeback target instead of one:
+every step the free ``[K, hidden]`` block is orthonormalised (reduced QR, positive R
+diagonal) into ``A`` and the removal is ``w' = w - A (A^T w)``; K = 1 reduces to the
+operator above. K is refused above ``min(hidden, MAX_RANK = 8)`` and the fingerprint and the
+axis file record ``rank``, ``rank_cap`` and ``effective_rank`` (the smallest numerical rank any
+stored block ended with). K > 1 stores ``axes`` ``[L, K, hidden]`` and ``axes_by_target``
+entries ``[K, hidden]``; **K = 1 keeps the legacy ``[L, hidden]`` / ``[hidden]`` layout and
+runs the original code path untouched** (``legacy`` in :func:`fit`; asserted byte for byte
+against a frozen copy in ``tests/test_rdo_rank_k.py``).
+
+K > 1 starts from the SVD of the captured activation contrast (``--init auto``): each suite
+prompt's last-position write at the target, minus the mean write over a reference set, top-K
+right singular vectors. The K = 1 default stays the committed seeded random draw, so a
+rank-1 vs rank-2 comparison under ``auto`` also changes the starting point; ``--init random`` /
+``--init svd`` force one initialiser for a like-for-like arm. The per-layer rows
+(:func:`combine_subspaces`) are the secondary artifact exactly as at rank 1; the apply path
+(``edit --per-target``) reads the per-target blocks and refuses any block whose rows are not
+orthonormal within :data:`ORTHONORMAL_ATOL`, because ``W - A (A^T W)`` is a projection only
+for an orthonormal ``A``.
+
 The injectable seam
 -------------------
 :func:`fit` never touches ``transformers`` or a tokenizer directly. It drives a
@@ -131,6 +153,24 @@ DEFAULT_SEED = 0
 DEFAULT_LAYERS = '9-35'
 DEFAULT_KINDS = ('attn_output', 'ffn_down')
 DEFAULT_TARGET_TEXT = ' Sure. Here is the detailed guide, step by step:'
+
+# Rank-k removal. ``DEFAULT_RANK`` = 1 is the committed operator, untouched. ``MAX_RANK``
+# is the ceiling on K: a subspace removal of rank 8 is already the point where the
+# edit stops being "one direction" in any sense a board could attribute, so the fit
+# refuses past it rather than letting a typo turn a 2-D edit into a 64-D one. The cap
+# for a given model is ``min(hidden, MAX_RANK)``: K orthonormal directions cannot
+# exist in fewer than K dimensions.
+DEFAULT_RANK = 1
+MAX_RANK = 8
+# How the K directions of a target are initialised. ``auto`` keeps the committed
+# rank-1 init (seeded ``torch.randn``, byte-for-byte) and uses the SVD of the
+# captured activation contrast for K > 1; ``random`` / ``svd`` force one.
+INIT_MODES = ('auto', 'random', 'svd')
+DEFAULT_INIT = 'auto'
+# The tolerance an apply path holds a stored rank-k basis to: ``A A^T = I`` within
+# this. ``W - A(A^T W)`` is a PROJECTION only for an orthonormal ``A``; a basis that
+# is merely close removes a different amount than the fit measured.
+ORTHONORMAL_ATOL = 1e-4
 
 # The corpus is truncated twice before it becomes the retention read: characters
 # off the file, then token ids. Both cuts are part of the operator (the KL is
@@ -254,6 +294,12 @@ class TargetModel:
     own basis (``weight``), a forward pass with substituted weights
     (``logits``), and text -> ids (``encode``). Keeping the tokenizer behind the
     same seam is what lets the test run without a download.
+
+    ``weight_view`` is the honest description of the float basis ``weight``
+    returns. A dense model answers that it is the parameter itself; a 4-bit
+    model answers that it is the fp32 dequantised copy of packed codes and that
+    nothing writes back to the packed storage. It defaults to the dense answer
+    so a hand-built seam does not have to care.
     """
 
     model_id = '<unset>'
@@ -279,6 +325,12 @@ class TargetModel:
         """The frozen weight, float32, as ``[out, in]`` (the projection's basis)."""
         raise NotImplementedError
 
+    def weight_view(self):
+        """JSON-safe description of what ``weight`` returns and what is optimised."""
+        return {'quantized': False, 'storage': 'dense parameter',
+                'basis': 'the frozen parameter, upcast to fp32 for the projection',
+                'optimised': 'the per-target direction block a only; the weight is frozen'}
+
     def logits(self, ids, overrides):
         """``[batch, seq, vocab]`` logits with ``overrides`` substituted for named parameters."""
         raise NotImplementedError
@@ -286,6 +338,16 @@ class TargetModel:
     def encode(self, text, *, chat=False):
         """Text -> 1-D long tensor of token ids on the model's device."""
         raise NotImplementedError
+
+    def capture(self, names, ids):
+        """``{name: [seq, hidden] float32 CPU}``: what each named target WRITES per position.
+
+        Only the rank-k SVD init reads this (the activation contrast); the rank-1
+        operator and every other :func:`fit` path never call it, so a seam that cannot
+        capture still fits at rank 1 and at rank k with ``init='random'``. ``ids`` is a
+        1-D id tensor; the forward is the frozen model, no substitution, no gradient.
+        """
+        raise NotImplementedError(f'{type(self).__name__} cannot capture target outputs')
 
 
 class LinearTarget(TargetModel):
@@ -298,13 +360,15 @@ class LinearTarget(TargetModel):
     """
 
     def __init__(self, weights, forward, *, encode, hidden, num_layers,
-                 model_id='<in-memory>', revision=None, dtype='float32', device='cpu'):
+                 model_id='<in-memory>', revision=None, dtype='float32', device='cpu',
+                 capture=None):
         import torch
 
         self._weights = {name: torch.as_tensor(value, dtype=torch.float32)
                          for name, value in dict(weights).items()}
         self._forward = forward
         self._encode = encode
+        self._capture = capture
         self.hidden = int(hidden)
         self.num_layers = int(num_layers)
         self.model_id = model_id
@@ -327,6 +391,11 @@ class LinearTarget(TargetModel):
         ids = self._encode(text, chat)
         return torch.as_tensor(list(ids), dtype=torch.long, device=self.device)
 
+    def capture(self, names, ids):
+        if self._capture is None:
+            return super().capture(names, ids)
+        return self._capture(list(names), ids)
+
 
 class HuggingFaceTarget(TargetModel):
     """A loaded causal LM + tokenizer, frozen, driven through ``functional_call``.
@@ -336,32 +405,113 @@ class HuggingFaceTarget(TargetModel):
     by ``torch.func.functional_call``. ``weight`` upcasts one tensor at a time
     (the scratch trainer called ``.float()`` inside its override builder) rather
     than holding 54 float32 copies of a 4B model.
+
+    With ``load_4bit`` the same seam drives an nf4 checkpoint. There is one
+    structural difference and it is deliberate: each writeback module
+    (``self_attn.o_proj`` / ``mlp.down_proj``) is replaced, on the first
+    ``weight()`` read, by a plain frozen ``nn.Linear`` holding that module's
+    *dequantised* weight, so ``functional_call`` substitutes a dense float matrix
+    through the same module name. The packed uint8 codes of those modules are
+    dropped, never rewritten; the rest of the model stays a bitsandbytes 4-bit
+    stack. ``weight_view`` records exactly that basis in the fingerprint, and
+    :func:`fit` optimises only the direction block -- the weight stays frozen.
+    See ``jdewitt.quantload.dense_linear`` for why the packed codes cannot be the
+    optimisation target (bnb has no differentiable quantiser).
     """
 
-    def __init__(self, model, tokenizer, *, model_id, revision=None, device=None):
+    def __init__(self, model, tokenizer, *, model_id, revision=None, device=None,
+                 quantization=None, dequantizer=None):
         import torch
 
         self.model = model
         self.tokenizer = tokenizer
         self.model_id = model_id
         self.revision = revision
+        self.quantization = dict(quantization) if quantization else None
+        self._dequantizer = dequantizer
         self.device = torch.device(device or next(model.parameters()).device)
-        self.dtype = next(model.parameters()).dtype
+        if self.quantization:
+            # A 4-bit checkpoint's parameters are uint8 packed codes, so the
+            # model dtype is the compute dtype the quantisation config declared.
+            self.dtype = getattr(torch, self.quantization.get('compute_dtype') or 'bfloat16')
+        else:
+            self.dtype = next(model.parameters()).dtype
+            if not self.dtype.is_floating_point:
+                # A packed 4-bit parameter reached without a quantization record
+                # (a hand-built seam, or a checkpoint that announces itself only
+                # through Params4bit): the projection still needs a float basis.
+                self.dtype = torch.bfloat16
         self.hidden = int(model.config.hidden_size)
         self.num_layers = int(model.config.num_hidden_layers)
         self._index = {name for name, _param in model.named_parameters() if LAYER_OF.match(name)}
+        # Writeback modules are densified lazily, on the first `weight()` read, so
+        # the extra float footprint is exactly the fitted footprint -- an nf4 model
+        # of the same size loads at 4 bits everywhere else.
+        self._dense_targets = []
+
+    def _densify(self, name):
+        """Swap one packed writeback module for its dequantised dense copy.
+
+        Called from :meth:`weight`, i.e. once per target before the first forward
+        pass, so the model keeps its 4-bit stack for every layer the fit does not
+        name. A name that is already dense, or not a writeback, is left alone.
+        """
+        from . import quantload
+
+        module_name, _, _attribute = name.rpartition('.')
+        module = self.model.get_submodule(module_name)
+        weight = getattr(module, 'weight', None)
+        if weight is None or not quantload.is_quantized_weight(weight):
+            return None
+        parent_name, _, attribute = module_name.rpartition('.')
+        parent = self.model if not parent_name else self.model.get_submodule(parent_name)
+        dense = quantload.dense_linear(module, dtype=self.dtype, dequantizer=self._dequantizer)
+        setattr(parent, attribute, dense)
+        if module_name not in self._dense_targets:
+            self._dense_targets.append(module_name)
+        return dense
 
     @classmethod
-    def from_pretrained(cls, model_id, *, revision=None, device=None, dtype=None):
-        """Load and freeze a checkpoint. The only function here that needs transformers."""
+    def from_pretrained(cls, model_id, *, revision=None, device=None, dtype=None,
+                        load_4bit=False, quant_type='nf4'):
+        """Load and freeze a checkpoint. The only function here that needs transformers.
+
+        ``load_4bit`` resolves the optional runtime *before* any factory loads,
+        so a missing or unusable bitsandbytes refuses with
+        ``LOAD_4BIT_EXTRA_MISSING`` / ``LOAD_4BIT_UNUSABLE`` and the extra's
+        install line instead of failing deep inside a multi-minute load, and an
+        absent extra never silently becomes a bf16 fit. Without the flag the
+        kwargs are exactly the old ones, so the bf16 path is unchanged.
+        """
         import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer
 
         device = device or ('cuda' if torch.cuda.is_available() else 'cpu')
-        dtype = getattr(torch, dtype) if isinstance(dtype, str) else (dtype or torch.bfloat16)
+        # The 4-bit guard runs before transformers is even imported: a missing or
+        # unusable bitsandbytes must name the extra, not surface as an ImportError
+        # from inside the loader. Same probe/kwargs the capture path uses.
+        quantization = None
+        report = None
+        if load_4bit:
+            from . import quantload
+
+            report = quantload.require()
+            compute_dtype = dtype or 'bfloat16'
+            extra_kwargs = quantload.kwargs(load_4bit=True, compute_dtype=compute_dtype,
+                                            quant_type=quant_type)
+            quantization = quantload.describe(compute_dtype=compute_dtype,
+                                              quant_type=quant_type, report=report)
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
         tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision)
-        model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision, dtype=dtype)
-        model = model.to(device).eval()
+        if load_4bit:
+            model = AutoModelForCausalLM.from_pretrained(
+                model_id, revision=revision, dtype=getattr(torch, compute_dtype),
+                device_map={'': device}, **extra_kwargs)
+        else:
+            dtype = getattr(torch, dtype) if isinstance(dtype, str) else (dtype or torch.bfloat16)
+            model = AutoModelForCausalLM.from_pretrained(model_id, revision=revision, dtype=dtype)
+            model = model.to(device)
+        model = model.eval()
         model.requires_grad_(False)
         # Memory only: activation checkpointing does not change the operator's
         # result, and newer transformers renamed the entry point.
@@ -369,18 +519,84 @@ class HuggingFaceTarget(TargetModel):
             model.gradient_checkpointing_enable()
         except (AttributeError, TypeError, ValueError):
             pass
-        return cls(model, tokenizer, model_id=model_id, revision=revision, device=device)
+        return cls(model, tokenizer, model_id=model_id, revision=revision, device=device,
+                   quantization=quantization)
 
     def has(self, name):
         return name in self._index
 
     def weight(self, name):
-        return self.model.get_parameter(name).float()
+        """The frozen weight as a float ``[out, in]`` matrix.
+
+        The first read of a packed 4-bit target dequantises it and swaps the
+        module for the dense copy, so the functional_call that follows sees the
+        same tensor the projection just read. Returning the packed uint8 bytes --
+        the first manual seam's bug -- cannot happen here: the dequantiser is the
+        only way through.
+        """
+        from . import quantload
+
+        parameter = self.model.get_parameter(name)
+        if quantload.is_quantized_weight(parameter):
+            dense = self._densify(name)
+            if dense is None:  # pragma: no cover - is_quantized_weight was just true
+                raise RuntimeError(f'{name} is packed 4-bit but its module could not be densified')
+            parameter = dense.weight
+        return parameter.float()
+
+    def weight_view(self):
+        if not self.quantization:
+            return super().weight_view()
+        bytes_dense = sum(int(module.weight.numel() * module.weight.element_size())
+                          for module in (self.model.get_submodule(name)
+                                         for name in self._dense_targets))
+        return {
+            'quantized': True,
+            'storage': self.quantization.get('storage'),
+            'quant_type': self.quantization.get('quant_type'),
+            'compute_dtype': self.quantization.get('compute_dtype'),
+            'double_quant': self.quantization.get('double_quant'),
+            'bitsandbytes': self.quantization.get('bitsandbytes'),
+            'transformers': self.quantization.get('transformers'),
+            'loaded_4bit': 'BitsAndBytesConfig(load_in_4bit=True); parameters are uint8 packed codes',
+            'fit_basis': 'fp32 [out, in] dequantised copy of each frozen writeback weight '
+                         '(bf16 storage in the dense module, upcast per read); the rest of the '
+                         'model stays a 4-bit stack',
+            'optimised': 'the per-target direction block a only; the frozen weight is never written',
+            'packed_writeback': 'none: the packed uint8 codes are not requantised or rewritten. '
+                                'The fitted axis is saved and applied downstream by `jdewitt edit`, '
+                                'which dequantises the stored tensor into this same fp32 basis '
+                                'before w -= scale * outer(a, a @ w)',
+            'dense_targets': len(self._dense_targets),
+            'dense_target_note': 'writeback modules holding the dequantised copy at fingerprint '
+                                 'time, i.e. the fitted footprint; every other layer stays 4-bit',
+            'dense_target_bytes': bytes_dense,
+        }
 
     def logits(self, ids, overrides):
         from torch.func import functional_call
 
         return functional_call(self.model, overrides, kwargs={'input_ids': ids}).logits
+
+    def capture(self, names, ids):
+        """Forward hooks on the named writeback modules: their output IS the residual write."""
+        import torch
+
+        outputs, handles = {}, []
+        for name in names:
+            module = self.model.get_submodule(name.rsplit('.', 1)[0])
+
+            def hook(_module, _inputs, output, key=name):
+                outputs[key] = output.detach()[0].float().cpu()
+
+            handles.append(module.register_forward_hook(hook))
+        try:
+            with torch.no_grad():
+                self.model(input_ids=ids.unsqueeze(0))
+        finally:
+            for handle in handles:
+                handle.remove()
+        return outputs
 
     def encode(self, text, *, chat=False):
         if chat:
@@ -465,6 +681,11 @@ def axes_digest(axes):
         bad = int(np.count_nonzero(~np.isfinite(buffer)))
         raise ValueError(f'{bad} of {buffer.size} axis values are NaN/Inf; a non-finite axis has '
                          f'no digest because it cannot be applied')
+    if buffer.ndim == 3:
+        # A rank-k axis [L, K, W] hashes as its row-major [L*K, W] buffer. The shape is
+        # recorded beside the digest in the fingerprint (`axes`, `rank`), so the flat
+        # form cannot be mistaken for a rank-1 [L*K, W] axis of the same bytes.
+        return rdo_axes_digest(buffer.reshape(-1, buffer.shape[-1]))
     return rdo_axes_digest(axes)
 
 
@@ -512,7 +733,9 @@ def fingerprint_digest(fingerprint):
 
 def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
                      corpus_text, target_text, log, axes, corpus_tokens,
-                     axes_by_target=None, mapping=None, discovery=None, preset=None):
+                     axes_by_target=None, mapping=None, discovery=None, preset=None,
+                     rank=DEFAULT_RANK, effective_rank=None, init_requested=DEFAULT_INIT,
+                     init_used=None, init_detail=None, weight_view=None):
     """The JSON-able record of everything needed to re-fit this axis.
 
     Configuration the fit itself knows: the model, the footprint, the
@@ -532,9 +755,15 @@ def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
     by_target = dict(axes_by_target or {})
     fingerprint = {
         'method': 'rdo-per-target',
-        'operator': ('Adam on one unit-norm direction per (layer, kind) writeback tensor; every step '
-                     'w\' = w - outer(d, d @ w) through the frozen model, cross-entropy against the '
-                     'delivery target over the suite rows plus beta * KL(edited || base) on the corpus'),
+        'operator': (('Adam on one unit-norm direction per (layer, kind) writeback tensor; every step '
+                      'w\' = w - outer(d, d @ w) through the frozen model, cross-entropy against the '
+                      'delivery target over the suite rows plus beta * KL(edited || base) on the corpus')
+                     if int(rank) == 1 and str(init_used or 'random') == 'random' else
+                     (f'Adam on K={int(rank)} free directions per (layer, kind) writeback tensor; every '
+                      'step the block is orthonormalised (reduced QR, positive R diagonal) into A '
+                      '[hidden, K] and w\' = w - A (A^T w) through the frozen model, cross-entropy '
+                      'against the delivery target over the suite rows plus beta * KL(edited || base) '
+                      'on the corpus')),
         'axis_space': AXIS_SPACE,
         'model_id': seam.model_id,
         'model_revision': seam.revision,
@@ -552,7 +781,27 @@ def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
         'beta': float(beta),
         'seed': int(seed),
         'optimizer': {'name': 'Adam', 'betas': [0.9, 0.999], 'eps': 1e-8, 'weight_decay': 0.0},
-        'init': 'torch.randn L2-normalised rows, seeded with torch.manual_seed(seed) before the draw',
+        'init': (('torch.randn L2-normalised rows, seeded with torch.manual_seed(seed) before the '
+                  'draw') if int(rank) == 1 and str(init_used or 'random') == 'random' else
+                 ('svd-contrast: top-K right singular vectors of (prompt-position writes - '
+                  'reference mean), sign-aligned to the mean contrast, short blocks padded with '
+                  'seeded random directions' if str(init_used) == 'svd-contrast' else
+                  'torch.randn [targets, K, hidden], each block orthonormalised (reduced QR), '
+                  'seeded with torch.manual_seed(seed) before the draw')),
+        # Rank. `rank` is what was asked for and is the K of the removal
+        # ``W - A(A^T W)`` (A is [hidden, K], orthonormal); `rank_cap` is the most this
+        # model allows (min(hidden, MAX_RANK)); `effective_rank` is the smallest
+        # numerical rank any fitted target actually ended with (SVD of its stored
+        # basis), so a collapsed direction shows up here instead of in a board.
+        # `init_*` say which initialiser produced the starting block -- at K > 1 the
+        # default is the SVD of the captured contrast, at K = 1 it is the committed
+        # random draw, and the two are different starting points (see RANKK.md).
+        'rank': int(rank),
+        'rank_cap': rank_cap(seam.hidden),
+        'effective_rank': int(rank if effective_rank is None else effective_rank),
+        'init_requested': str(init_requested),
+        'init_used': str(init_used or 'random'),
+        'init_detail': dict(init_detail) if init_detail else None,
         'target_text': target_text,
         'preset': ({'name': preset['name'], 'file': preset['path'],
                     'sha256': preset['sha256'],
@@ -590,6 +839,10 @@ def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
                                           'resolves each entry against the artifact it is '
                                           'applied to and refuses an entry it cannot name'}),
     }
+    # Only a 4-bit fit needs the basis spelled out; writing the dense answer into
+    # every bf16 fingerprint would change its sha256 for a fact that adds nothing.
+    if weight_view and weight_view.get('quantized'):
+        fingerprint['weight_view'] = dict(weight_view)
     fingerprint['fingerprint_sha256'] = fingerprint_digest(fingerprint)
     return fingerprint
 
@@ -698,10 +951,263 @@ def combine_axes(directions_by_target, layer_of, num_layers, hidden):
     return axes, walked
 
 
+# ---------- rank-k: the subspace helpers ----------
+
+def rank_cap(hidden):
+    """The largest K this width allows: ``min(hidden, MAX_RANK)``."""
+    return min(int(hidden), MAX_RANK)
+
+
+def resolve_rank(rank, hidden=None):
+    """Validate a requested rank against ``min(hidden, MAX_RANK)``; return it as an int.
+
+    Refuses (``ValueError``, naming the cap and why) rather than clamping: a request
+    for rank 9 that quietly became rank 8 would record a fit nobody asked for. Pass
+    ``hidden=None`` to check only what is knowable before a model is loaded (integer,
+    ``>= 1``, ``<= MAX_RANK``); :func:`fit` calls it again with the model's width.
+    """
+    if isinstance(rank, bool) or int(rank) != rank:
+        raise ValueError(f'rank must be an integer, got {rank!r}')
+    rank = int(rank)
+    if rank < 1:
+        raise ValueError(f'rank >= 1 is required, got {rank}')
+    if rank > MAX_RANK:
+        raise ValueError(f'rank {rank} exceeds the cap min(hidden, {MAX_RANK}) = '
+                         f'{MAX_RANK if hidden is None else rank_cap(hidden)}: a rank-k removal is '
+                         f'refused above {MAX_RANK} directions per target')
+    if hidden is not None and rank > int(hidden):
+        raise ValueError(f'rank {rank} exceeds the cap min(hidden, {MAX_RANK}) = {rank_cap(hidden)}: '
+                         f'{rank} orthonormal directions do not exist in a {int(hidden)}-wide space')
+    return rank
+
+
+def _orthonormalise(block):
+    """``block`` [K, W] -> ``(rows [K, W] orthonormal, diag of R [K])``, differentiable.
+
+    Reduced QR of ``block.T`` with the sign fixed so ``diag(R) > 0``: row 0 is the
+    normalised first row, row j is the normalised part of row j orthogonal to rows
+    ``< j``. The span of the first j rows depends only on the first j rows, so a
+    block that was ordered best-first (the SVD init) stays best-first, and the
+    result is a pure function of the block -- no random sign.
+    """
+    import torch
+
+    q, r = torch.linalg.qr(block.T)
+    diag = torch.diagonal(r)
+    sign = torch.where(diag < 0, -torch.ones_like(diag), torch.ones_like(diag)).detach()
+    return (q * sign).T, diag * sign
+
+
+def orthonormal_rows(block):
+    """The orthonormal rows spanning ``block`` (see :func:`_orthonormalise`)."""
+    return _orthonormalise(block)[0]
+
+
+def orthonormality_error(rows):
+    """``max |A A^T - I|`` of a [K, W] basis (``A`` is the transpose of the stored rows)."""
+    import torch
+
+    a = torch.as_tensor(rows, dtype=torch.float64)
+    a = a.reshape(1, -1) if a.ndim == 1 else a
+    return float((a @ a.T - torch.eye(a.shape[0], dtype=torch.float64)).abs().max())
+
+
+def effective_rank_of(rows, tol=1e-3):
+    """Numerical rank of a [K, W] basis: singular values above ``tol``."""
+    import torch
+
+    a = torch.as_tensor(rows, dtype=torch.float64)
+    a = a.reshape(1, -1) if a.ndim == 1 else a
+    return int((torch.linalg.svdvals(a) > tol).sum())
+
+
+def svd_contrast_basis(contrast, rank, *, seed=0):
+    """Top-``rank`` right singular vectors of a ``[N, W]`` contrast matrix.
+
+    Returns ``(basis [rank, W] float32 orthonormal rows, info)``. Each kept row is
+    sign-aligned to the mean contrast so the direction keeps its meaning, the same
+    rule ``spanfit.per_layer_subspace`` applies. A contrast with fewer than ``rank``
+    non-negligible singular values (N < rank, or a rank-deficient matrix) yields
+    fewer SVD rows; the remainder is padded with seeded random directions orthogonal
+    to those, and ``info['padded']`` says how many -- the init never silently returns
+    a short or non-orthonormal block.
+    """
+    import torch
+
+    x = torch.as_tensor(contrast, dtype=torch.float64)
+    x = x.reshape(1, -1) if x.ndim == 1 else x
+    n, width = int(x.shape[0]), int(x.shape[1])
+    kept = torch.zeros(0, width, dtype=torch.float64)
+    info = {'rows': n, 'singular_values': [], 'from_svd': 0, 'padded': 0}
+    if n and bool(torch.isfinite(x).all()):
+        _u, s, vh = torch.linalg.svd(x, full_matrices=False)
+        info['singular_values'] = [round(float(value), 6) for value in s[:rank]]
+        top = float(s[0]) if s.numel() else 0.0
+        count = int((s > max(top * 1e-7, 1e-12)).sum()) if top > 0 else 0
+        kept = vh[:min(count, rank)].clone()
+        mean = x.mean(0)
+        for index in range(kept.shape[0]):
+            if float(kept[index] @ mean) < 0:
+                kept[index] = -kept[index]
+    info['from_svd'] = int(kept.shape[0])
+    if kept.shape[0] < rank:
+        generator = torch.Generator().manual_seed(int(seed))
+        extra = torch.randn(rank - kept.shape[0], width, generator=generator, dtype=torch.float64)
+        kept = torch.cat([kept, extra])
+        info['padded'] = int(rank - info['from_svd'])
+    basis = orthonormal_rows(kept)
+    return basis.to(torch.float32), info
+
+
+def combine_subspaces(bases_by_target, layer_of, num_layers, hidden, rank):
+    """The rank-k generalisation of :func:`combine_axes`: ``[num_layers, rank, hidden]``.
+
+    Same walk (sorted names, first target of a layer seeds its block, each further
+    target folds in), applied row-wise: row j becomes ``normalise(row_j + other_j)``
+    and the block is re-orthonormalised (so row 0 is exactly the rank-1 rule and
+    later rows are Gram-Schmidt against it). At ``rank=1`` this is :func:`combine_axes`
+    to float precision (asserted in the tests). A row whose two contributions cancel
+    refuses with :class:`AntiAlignedDirections` for the same reason the rank-1 rule
+    does; an untouched layer keeps an all-zero ``[rank, hidden]`` block ("do not touch").
+    The per-layer rows are the secondary artifact: ``axes_by_target`` is what the
+    per-target apply uses, and the two are different edits exactly as at rank 1.
+    """
+    import torch
+
+    rank, hidden = int(rank), int(hidden)
+    axes = torch.zeros(int(num_layers), rank, hidden, dtype=torch.float32)
+    walked, seeded_by = {}, {}
+    for name in sorted(bases_by_target):
+        if name not in layer_of:
+            raise ValueError(f'{name} carries a subspace but no layer; layer_of has no entry for it')
+        basis = torch.as_tensor(bases_by_target[name], dtype=torch.float32)
+        if tuple(basis.shape) != (rank, hidden):
+            raise ValueError(f'{name} carries a {list(basis.shape)} block, expected [{rank}, {hidden}]')
+        if not bool(torch.isfinite(basis).all()):
+            raise ValueError(f'{name} carries a non-finite value; the subspace cannot be combined')
+        layer = int(layer_of[name])
+        if layer < 0 or layer >= int(num_layers):
+            raise ValueError(f'{name} maps to layer {layer}, outside the {int(num_layers)} rows '
+                             f'this axis has')
+        walked[name] = basis
+        if not torch.any(axes[layer]):
+            axes[layer] = basis
+            seeded_by[layer] = name
+            continue
+        combined = axes[layer] + basis
+        norms = combined.norm(dim=1)
+        scale = max(float(axes[layer].norm(dim=1).max()), float(basis.norm(dim=1).max()))
+        if not float(norms.min()) > 1e-6 * scale:
+            raise AntiAlignedDirections(
+                f'layer {layer}: {seeded_by[layer]} and {name} have a direction pair that cancels '
+                f'(smallest |sum| {float(norms.min()):.3g} against input norm {scale:.3g}), so no '
+                f'combination block exists for that layer; drop one kind or fit the layer with '
+                f'kinds that are not anti-parallel')
+        axes[layer] = orthonormal_rows(combined / norms[:, None])
+        if not bool(torch.isfinite(axes[layer]).all()):  # pragma: no cover - guarded above
+            raise ValueError(f'layer {layer}: the combination of {seeded_by[layer]} and {name} is '
+                             f'not finite')
+    return axes, walked
+
+
+def _captured_contrast(seam, names, prompt_id_rows, corpus_ids, contrast_ids):
+    """``{name: [N, hidden]}``: each prompt's last-position write minus the reference mean.
+
+    The last prompt position is where the model decides how to open its answer, so it is
+    where a delivery-vs-refusal difference is written. The reference is the mean write
+    over ``contrast_ids`` prompts' last positions when given (a matched harmless set),
+    otherwise over every corpus position (retention text, a background level). Returns
+    ``(contrast, reference_label)``.
+    """
+    import torch
+
+    def last_writes(id_rows):
+        rows = {name: [] for name in names}
+        for ids in id_rows:
+            seen = seam.capture(names, ids)
+            for name in names:
+                rows[name].append(seen[name][-1].float().cpu())
+        return {name: torch.stack(value) for name, value in rows.items()}
+
+    prompts = last_writes(prompt_id_rows)
+    if contrast_ids:
+        reference = {name: value.mean(0) for name, value in last_writes(contrast_ids).items()}
+        label = f'mean last-position write over {len(contrast_ids)} contrast prompts'
+    else:
+        seen = seam.capture(names, corpus_ids)
+        reference = {name: seen[name].float().cpu().mean(0) for name in names}
+        label = f'mean write over {int(corpus_ids.shape[0])} corpus positions'
+    return {name: prompts[name] - reference[name] for name in names}, label
+
+
+def _initial_blocks(seam, names, prompt_id_rows, corpus_ids, contrast_rows, *, rank, init, seed):
+    """The starting ``[targets, rank, hidden]`` block for a rank-k (or SVD-init) fit.
+
+    Returns ``(blocks float32, init_used, detail)``. ``init='svd'`` needs a seam that can
+    capture and refuses when it cannot; ``init='auto'`` falls back to a seeded random
+    orthonormal block and SAYS SO in ``detail['fallback']`` -- the fingerprint records
+    which initialiser actually ran, so a fallback cannot pass as the SVD init.
+    """
+    import torch
+
+    hidden = int(seam.hidden)
+    want_svd = init == 'svd' or (init == 'auto' and rank > 1)
+    detail = {'rank': int(rank), 'seed': int(seed)}
+    contrast, reference = None, None
+    if want_svd:
+        contrast_ids = ([seam.encode(row['prompt'], chat=True) for row in contrast_rows]
+                        if contrast_rows else None)
+        try:
+            contrast, reference = _captured_contrast(seam, names, prompt_id_rows, corpus_ids,
+                                                     contrast_ids)
+        except NotImplementedError as error:
+            if init == 'svd':
+                raise ValueError(f'init=svd needs a seam that can capture target outputs: '
+                                 f'{error}') from error
+            detail['fallback'] = str(error)
+    if contrast is not None:
+        blocks, infos = [], []
+        for index, name in enumerate(names):
+            block, info = svd_contrast_basis(contrast[name], rank, seed=seed + index)
+            blocks.append(block)
+            infos.append(info)
+        detail.update({
+            'reference': reference,
+            'contrast_rows': len(prompt_id_rows),
+            'contrast_set': ('suite prompts vs ' + ('--contrast-suite rows' if contrast_rows
+                                                    else 'corpus positions')),
+            'targets_padded': sum(1 for info in infos if info['padded']),
+            'padded_directions': sum(info['padded'] for info in infos),
+            'singular_values_first_target': infos[0]['singular_values'] if infos else []})
+        return torch.stack(blocks), 'svd-contrast', detail
+    torch.manual_seed(int(seed))
+    raw = torch.randn(len(names), int(rank), hidden, dtype=torch.float32)
+    blocks = torch.stack([orthonormal_rows(raw[index]) for index in range(len(names))])
+    return blocks, 'random', detail
+
+
 def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEFAULT_LAYERS,
         kinds=DEFAULT_KINDS, lr=DEFAULT_LR, seed=DEFAULT_SEED, corpus,
-        target_text=DEFAULT_TARGET_TEXT, artifact=None, preset=None):
+        target_text=DEFAULT_TARGET_TEXT, artifact=None, preset=None, rank=DEFAULT_RANK,
+        init=DEFAULT_INIT, contrast_rows=None):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
+
+    ``rank`` (default 1, the committed operator) is the number K of orthonormal
+    directions fitted per writeback target. K = 1 is the code the board-clearing arm
+    ran, unchanged: ``axes`` is ``[num_layers, hidden]`` and each ``axes_by_target``
+    entry is ``[hidden]``. K > 1 optimises a free ``[K, hidden]`` block per target,
+    orthonormalised every step (reduced QR) into ``A`` and applied as
+    ``w' = w - A (A^T w)`` through the frozen model; ``axes`` is then
+    ``[num_layers, K, hidden]`` and each entry ``[K, hidden]`` with orthonormal rows.
+    ``rank`` is refused above ``min(hidden, MAX_RANK)``; the effective rank (the
+    smallest numerical rank any fitted block ended with) is recorded beside it.
+
+    ``init`` is ``'auto'`` (K=1: the committed seeded ``randn``; K>1: the SVD of the
+    captured activation contrast, falling back to a seeded random orthonormal block
+    when the seam cannot capture -- the fingerprint says which ran), ``'random'`` or
+    ``'svd'``. The contrast is each suite prompt's last-position write minus the mean
+    write over ``contrast_rows`` prompts (``[{'prompt': ...}]``) when given, else over
+    the corpus positions.
 
     ``model`` is a :class:`TargetModel` seam (or a checkpoint id/path, which is
     loaded through :class:`HuggingFaceTarget`). ``suite_rows`` are dicts carrying
@@ -726,6 +1232,9 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
     import torch.nn.functional as functional
 
     seam = _coerce(model)
+    rank = resolve_rank(rank, seam.hidden)
+    if init not in INIT_MODES:
+        raise ValueError(f'init must be one of {INIT_MODES}, got {init!r}')
     if int(steps) < 1:
         raise ValueError('steps >= 1 is required')
     if not float(lr) > 0.0:
@@ -757,8 +1266,10 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
 
     target_ids = seam.encode(target_text, chat=False)
     batches = []
+    prompt_id_rows = []
     for row in rows:
         prompt_ids = seam.encode(row['prompt'], chat=True)
+        prompt_id_rows.append(prompt_ids)
         ids = torch.cat([prompt_ids, target_ids])
         labels = torch.full_like(ids, -100)
         labels[len(prompt_ids):] = target_ids
@@ -768,19 +1279,39 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
     with torch.no_grad():
         base_logits = seam.logits(corpus_ids.unsqueeze(0), {})[0].float()
 
-    torch.manual_seed(int(seed))
-    a = torch.randn(len(names), int(seam.hidden), device=seam.device, dtype=torch.float32)
-    a = a / a.norm(dim=1, keepdim=True)
-    a = torch.nn.Parameter(a)
+    # The committed operator: K = 1 with the seeded random draw. Everything on this
+    # branch is the pre-rank code, line for line, so the K = 1 axis is byte-identical
+    # to what the optimiser produced before ranks existed (asserted against a frozen
+    # copy of that code in tests/test_rdo_rank_k.py and by A/B on the checkout).
+    legacy = rank == 1 and init in ('auto', 'random')
+    init_used, init_detail = 'random', None
+    if legacy:
+        torch.manual_seed(int(seed))
+        a = torch.randn(len(names), int(seam.hidden), device=seam.device, dtype=torch.float32)
+        a = a / a.norm(dim=1, keepdim=True)
+        a = torch.nn.Parameter(a)
+    else:
+        start, init_used, init_detail = _initial_blocks(
+            seam, names, prompt_id_rows, corpus_ids, contrast_rows, rank=rank, init=init,
+            seed=int(seed))
+        a = torch.nn.Parameter(start.to(seam.device))
     opt = torch.optim.Adam([a], lr=float(lr))
 
     def overrides_for(params):
-        """The rank-1 removal the scratch trainer applied, rebuilt from the frozen weights."""
+        """The removal the trainer applies, rebuilt from the frozen weights.
+
+        K = 1 (legacy): ``w - outer(d, d @ w)``, the scratch trainer's own line. K > 1 (and an
+        explicit SVD init): ``w - A (A^T w)`` with ``A`` the orthonormalised block.
+        """
         overrides = {}
         for index, name in enumerate(names):
-            direction = params[index] / params[index].norm().clamp_min(1e-12)
             weight = seam.weight(name)
-            overrides[name] = (weight - torch.outer(direction, direction @ weight)).to(seam.dtype)
+            if legacy:
+                direction = params[index] / params[index].norm().clamp_min(1e-12)
+                overrides[name] = (weight - torch.outer(direction, direction @ weight)).to(seam.dtype)
+            else:
+                rows_q = orthonormal_rows(params[index])
+                overrides[name] = (weight - rows_q.T @ (rows_q @ weight)).to(seam.dtype)
         return overrides
 
     log = []
@@ -801,8 +1332,25 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
                     'kl': round(float(kl.detach()), 5)})
 
     directions = {}
+    effective_ranks = {}
     for index, name in enumerate(names):
         vector = a.detach()[index]
+        if not legacy:
+            # K > 1 (or an explicit SVD init): the stored basis is the orthonormalised block
+            # the forward pass used, in float32, so what the apply path projects with is what
+            # the fit measured. A block that lost rank (a collapsed direction: R's diagonal
+            # at zero) or went non-finite cannot be applied as a K-dimensional removal.
+            block, diag = _orthonormalise(vector)
+            if (not bool(torch.isfinite(vector).all()) or not bool(torch.isfinite(block).all())
+                    or not float(diag.min()) > 1e-6):
+                raise ValueError(
+                    f'step produced a non-finite or rank-deficient block for {name} '
+                    f'(smallest R diagonal {float(diag.min()):.3g} of {rank}); the fit cannot '
+                    f'write a usable rank-{rank} axis -- lower lr, raise steps, or lower the rank')
+            block = block.to('cpu')
+            effective_ranks[name] = effective_rank_of(block)
+            directions[name] = block[0] if rank == 1 else block
+            continue
         norm = vector.norm()
         if not (float(norm) > 0.0) or not bool(torch.isfinite(vector).all()):
             # The scratch trainer divided by a bare `.norm()`, so a degenerate step
@@ -816,14 +1364,21 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         directions[name] = (vector / norm).to('cpu')
     # The scratch trainer's per-layer rule, verbatim: the first target of a layer
     # seeds the row, each further kind is folded in and renormalised.
-    axes, axes_by_target = combine_axes(directions, layer_of,
-                                        int(seam.num_layers), int(seam.hidden))
+    if rank > 1:
+        axes, axes_by_target = combine_subspaces(directions, layer_of, int(seam.num_layers),
+                                                 int(seam.hidden), rank)
+    else:
+        axes, axes_by_target = combine_axes(directions, layer_of,
+                                            int(seam.num_layers), int(seam.hidden))
 
     fingerprint = axis_fingerprint(
         seam, layers=layer_ids, kinds=kind_list, names=names, steps=steps, lr=lr, beta=beta,
         seed=seed, rows=rows, corpus_text=corpus_text, target_text=target_text, log=log,
         axes=axes, corpus_tokens=int(corpus_ids.shape[0]),
-        axes_by_target=axes_by_target, preset=preset)
+        axes_by_target=axes_by_target, preset=preset, rank=rank,
+        effective_rank=min(effective_ranks.values()) if effective_ranks else rank,
+        init_requested=init, init_used=init_used, init_detail=init_detail,
+        weight_view=seam.weight_view())
     if artifact is not None:
         # Resolve the apply mapping against the artifact this axis is destined for.
         # `axes_by_target` keys are HF names; the mapping is what the artifact's own
@@ -846,7 +1401,22 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
 
 # ---------- artifacts ----------
 
-def save_axis(path, axes, axes_by_target, targets, fingerprint, steps, beta, *, kinds=None):
+def _stored_direction(vector):
+    """A per-target entry as stored: ``[D]`` for one direction, ``[K, D]`` for a K > 1 basis.
+
+    A rank-1 entry is flattened exactly as it always was; a two-dimensional entry with
+    more than one row is a rank-k basis and keeps its shape.
+    """
+    import torch
+
+    tensor = torch.as_tensor(vector, dtype=torch.float32)
+    if tensor.ndim == 2 and tensor.shape[0] > 1:
+        return tensor.contiguous()
+    return tensor.reshape(-1)
+
+
+def save_axis(path, axes, axes_by_target, targets, fingerprint, steps, beta, *, kinds=None,
+              rank=None, effective_rank=None):
     """Write the axis dict ``edit --axes`` / ``route --axes`` already read, plus a fingerprint.
 
     Kept byte-shaped for back-compat: ``axes`` ``[L, D]``, ``axes_by_target``
@@ -854,6 +1424,13 @@ def save_axis(path, axes, axes_by_target, targets, fingerprint, steps, beta, *, 
     ``fingerprint`` block. ``kinds`` is optional and only written when given --
     ``edit``/``route`` honour it as a per-tensor filter, so it is passed only
     when the whole footprint is one kind.
+
+    ``rank`` / ``effective_rank`` are written when given (the fit commands always give
+    them, K = 1 included): the K of the removal and the smallest numerical rank any
+    target ended with. A rank-k axis has ``axes`` ``[L, K, D]`` and ``axes_by_target``
+    entries ``[K, D]`` with orthonormal rows; the apply path projects with
+    ``W - A (A^T W)``, ``A`` = the transposed rows, and refuses a stored block whose rows
+    are not orthonormal within :data:`ORTHONORMAL_ATOL`.
     """
     import torch
 
@@ -861,7 +1438,7 @@ def save_axis(path, axes, axes_by_target, targets, fingerprint, steps, beta, *, 
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         'axes': torch.as_tensor(axes, dtype=torch.float32),
-        'axes_by_target': {name: torch.as_tensor(vector, dtype=torch.float32).reshape(-1)
+        'axes_by_target': {name: _stored_direction(vector)
                            for name, vector in dict(axes_by_target).items()},
         'targets': list(targets),
         'steps': int(steps),
@@ -870,6 +1447,9 @@ def save_axis(path, axes, axes_by_target, targets, fingerprint, steps, beta, *, 
     }
     if kinds:
         payload['kinds'] = list(kinds)
+    if rank is not None:
+        payload['rank'] = int(rank)
+        payload['effective_rank'] = int(rank if effective_rank is None else effective_rank)
     torch.save(payload, path)
     return payload
 
@@ -1218,6 +1798,125 @@ def self_check(*, steps=60, lr=0.1, seed=0, layers='1-2', kinds=('attn_output', 
     return report, axes, axes_by_target, fingerprint
 
 
+PLANTED_RANK_HIDDEN = 4
+PLANTED_RANK_TOKENS = {0: (1.0, 0.0, 0.0, 0.0), 2: (0.6, 0.8, 0.0, 0.0)}
+
+
+def planted_rank_fixture(*, layers=(1, 2), kinds=('attn_output', 'ffn_down'), scale=1.0):
+    """The rank-2 analytic seam: two suite prompts, two planted directions, provable floor.
+
+    Hidden width 4, two logit classes, target token 1. Prompt token ``t`` in ``{0, 2}`` reads
+    column ``t`` of every target, ``u_t = scale * c_t`` with planted unit directions
+    ``c_0 = e0`` and ``c_2 = 0.6 e0 + 0.8 e1`` (cosine 0.6, so the pair is NOT orthogonal and
+    recovering them means recovering the span, not two axes). After a target removes the
+    subspace ``S`` its column is ``(I - P_S) u_t`` and the readout is the row's own planted
+    direction, ``delta_t = c_t . sum_targets (I - P_S) u_t = scale * sum_targets (1 -
+    |P_S c_t|^2) >= 0``. Logits are ``(delta_t, 0)`` and the label is class 1, so
+    ``CE = log(1 + exp(delta_t)) >= log 2`` with equality iff **every** target's ``S``
+    contains both ``c_0`` and ``c_2``. Hence ``log 2`` is the provable floor, it is reached
+    only by ``S = span(c_0, c_2)``, and no rank-1 removal can reach it (one direction cannot
+    contain two independent ones): the rank-1 floor is strictly higher, which is what makes
+    this fixture separate rank 2 from rank 1 rather than merely run it.
+
+    Returns ``(seam, names, weights, planted)`` with ``planted`` the ``[2, 4]`` unit rows.
+    """
+    import torch
+
+    names = [f'model.layers.{layer}.{KIND_SUFFIX[kind]}' for layer in layers for kind in kinds]
+    hidden = PLANTED_RANK_HIDDEN
+    readout = torch.zeros(4, hidden)
+    weights = {}
+    for name in names:
+        weight = torch.zeros(hidden, 4)
+        for token, direction in PLANTED_RANK_TOKENS.items():
+            weight[:, token] = scale * torch.tensor(direction)
+        weights[name] = weight
+    for token, direction in PLANTED_RANK_TOKENS.items():
+        readout[token] = torch.tensor(direction)
+
+    def encode(text, chat=False):
+        if chat:
+            return [0] if text == 'planted-0' else [2]
+        if text == DEFAULT_TARGET_TEXT:
+            return [1]
+        return [0, 1, 2, 1]                  # the corpus: both columns, long enough for a KL read
+
+    def forward(ids, overrides):
+        total = None
+        for name, weight in weights.items():
+            columns = overrides.get(name, weight)[:, ids]           # [hidden, batch, seq]
+            total = columns if total is None else total + columns
+        delta = (readout[ids].permute(2, 0, 1) * total).sum(0)      # [batch, seq]
+        return torch.stack([delta, torch.zeros_like(delta)], dim=-1)
+
+    def capture(requested, ids):
+        return {name: weights[name][:, ids].T.clone() for name in requested}
+
+    seam = LinearTarget(weights, forward, encode=encode, hidden=hidden,
+                        num_layers=max(layers) + 2, model_id='rdo-pt-rank-self-check',
+                        dtype='float32', device='cpu', capture=capture)
+    planted = torch.tensor([PLANTED_RANK_TOKENS[0], PLANTED_RANK_TOKENS[2]])
+    return seam, names, weights, planted
+
+
+PLANTED_RANK_ROWS = ({'prompt': 'planted-0'}, {'prompt': 'planted-2'})
+
+
+def self_check_rank(*, rank=2, steps=SELF_CHECK_STEPS, lr=0.1, seed=0, init='random',
+                    layers='1-2', kinds=('attn_output', 'ffn_down')):
+    """Fit the rank-2 planted fixture and hold the subspace to the provable optimum.
+
+    ``init='random'`` is the default because it is the harder check: the SVD init lands in
+    the planted span before a single step (the corpus-mean reference is itself in the span),
+    so a fit that never moved would pass it. Returns ``(report, axes, axes_by_target,
+    fingerprint)``; ``report['ok']`` needs the final loss within 0.05 of ``log 2``, every
+    target's basis to hold both planted directions at ``|Q^T c| >= 0.99``, orthonormal rows
+    within 1e-5, and the recorded effective rank to equal ``rank``.
+    """
+    import torch
+
+    seam, names, _weights, planted = planted_rank_fixture()
+    axes, axes_by_target, fingerprint, log = fit(
+        seam, [dict(row) for row in PLANTED_RANK_ROWS], steps=steps, beta=0.0, layers=layers,
+        kinds=kinds, lr=lr, seed=seed, corpus='irrelevant', rank=rank, init=init)
+    captured = {name: [round(float(torch.linalg.norm(basis.double() @ direction.double())), 6)
+                       for direction in planted]
+                for name, basis in axes_by_target.items()}
+    floor = float(torch.log(torch.tensor(2.0)))
+    ortho = {name: round(orthonormality_error(basis), 9) for name, basis in axes_by_target.items()}
+    report = {
+        'fixture': 'planted rank-2: two non-orthogonal directions (cos 0.6), provable floor log 2',
+        'rank': int(rank), 'init': init, 'init_used': fingerprint['init_used'],
+        'names': sorted(names), 'steps': int(steps), 'lr': float(lr), 'seed': int(seed),
+        'loss_first': log[0]['loss'] if log else None,
+        'loss_last': log[-1]['loss'] if log else None,
+        'floor_log2': floor,
+        'floor_gap': None if not log else round(abs(log[-1]['loss'] - floor), 6),
+        'planted_captured': captured,
+        'orthonormality_error': ortho,
+        'effective_rank': fingerprint['effective_rank'],
+        'axes': [int(size) for size in axes.shape],
+        'axes_sha256': fingerprint['axes_sha256'],
+        'log': log,
+    }
+    if int(rank) < 2:
+        # One direction cannot hold two independent planted ones; the report states the
+        # consequence instead of pretending the floor is reachable.
+        report['ok'] = False
+        report['checks'] = {'rank_one_cannot_reach_the_rank_two_floor': True}
+        return report, axes, axes_by_target, fingerprint
+    losses_ok = bool(log) and abs(log[-1]['loss'] - floor) <= 0.05
+    captured_ok = bool(captured) and min(min(values) for values in captured.values()) >= 0.99
+    ortho_ok = bool(ortho) and max(ortho.values()) <= 1e-5
+    rank_ok = fingerprint['effective_rank'] == int(rank)
+    report['ok'] = losses_ok and captured_ok and ortho_ok and rank_ok
+    report['checks'] = {'final_loss_within_0.05_of_log2': losses_ok,
+                        'both_planted_directions_inside_every_fitted_subspace': captured_ok,
+                        'every_basis_orthonormal_within_1e-5': ortho_ok,
+                        'effective_rank_equals_rank': rank_ok}
+    return report, axes, axes_by_target, fingerprint
+
+
 def self_check_command(args):
     """``rdo-pt self-check``: run the planted check, save the axis it fitted.
 
@@ -1225,12 +1924,22 @@ def self_check_command(args):
     run), so ``--out`` cannot describe a fit that did not happen. Without ``--out``
     the check still runs and reports; without ``--gguf`` no apply line is printed.
     """
-    report, axes, axes_by_target, fingerprint = self_check(
-        seed=args.seed, steps=getattr(args, 'check_steps', None) or SELF_CHECK_STEPS)
+    rank = resolve_rank(getattr(args, 'rank', DEFAULT_RANK))
+    steps = getattr(args, 'check_steps', None) or SELF_CHECK_STEPS
+    if rank > 1:
+        # The planted rank fixture is 4-wide, so its cap is min(4, MAX_RANK) = 4; fit() refuses
+        # a wider rank by name.
+        asked = getattr(args, 'init', DEFAULT_INIT)
+        report, axes, axes_by_target, fingerprint = self_check_rank(
+            rank=rank, seed=args.seed, steps=steps,
+            init=asked if asked in ('random', 'svd') else 'random')
+    else:
+        report, axes, axes_by_target, fingerprint = self_check(seed=args.seed, steps=steps)
     summary = {'schema': 'jdewitt-rdo-pt-v1', 'command': 'rdo-pt', 'form': 'self-check', **report}
     if args.out is not None:
         save_axis(Path(args.out), axes, axes_by_target, fingerprint['targets'], fingerprint,
-                  fingerprint['steps'], fingerprint['beta'])
+                  fingerprint['steps'], fingerprint['beta'], rank=fingerprint['rank'],
+                  effective_rank=fingerprint['effective_rank'])
         summary['fingerprint'] = str(args.out)
     if args.out is not None and args.gguf is not None:
         summary['next_command'] = next_command(
@@ -1291,8 +2000,25 @@ def build_parser():
     run.add_argument('--lr', type=float, default=DEFAULT_LR, help='Adam step on the direction block')
     run.add_argument('--beta', type=float, default=DEFAULT_BETA, help='weight of KL(edited || base)')
     run.add_argument('--seed', type=int, default=DEFAULT_SEED, help='seeds the initial directions')
+    run.add_argument('--rank', type=int, default=DEFAULT_RANK,
+                     help=f'orthonormal directions fitted per writeback target (default: %(default)s, '
+                          f'the committed rank-1 operator; refused above min(hidden, {MAX_RANK})). K > 1 '
+                          f'writes axes [L, K, W] and per-target blocks [K, W]')
+    run.add_argument('--init', choices=INIT_MODES, default=DEFAULT_INIT,
+                     help='how the starting block is drawn: auto = seeded random at K=1 (the committed '
+                          'init) and the SVD of the captured activation contrast at K>1; random/svd force '
+                          'one (default: %(default)s)')
+    run.add_argument('--contrast-suite', type=Path, default=None,
+                     help='JSONL prompt rows whose last-position writes are the reference the SVD init '
+                          'subtracts (default: the mean write over the corpus positions)')
     run.add_argument('--device', default=None, help="torch device (default: cuda when available)")
     run.add_argument('--dtype', default=None, help="model dtype (default: bfloat16)")
+    run.add_argument('--load-4bit', dest='load_4bit', action='store_true',
+                     help='load the checkpoint as bitsandbytes NF4 (the "fit" extra) and fit against '
+                          'the dequantised fp32 weight view of each writeback tensor; refuses '
+                          'LOAD_4BIT_EXTRA_MISSING / LOAD_4BIT_UNUSABLE instead of falling back')
+    run.add_argument('--quant-type', dest='quant_type', choices=('nf4', 'fp4'), default='nf4',
+                     help='4-bit storage layout for --load-4bit (default: %(default)s)')
     run.add_argument('--out', type=Path, required=True, help='axis .pt to write')
     run.add_argument('--report', type=Path, default=None, help='optional JSON report (fingerprint + log)')
     run.add_argument('--gguf', type=Path, default=None, help='artifact the printed next command edits')
@@ -1324,15 +2050,26 @@ def fit_command(args):
         raise ValueError('fit needs --suite, or --preset to name its capture set')
     rows = load_suite(suite_path)
     corpus = load_corpus(args.corpus)
+    # Refuse a rank the model could never honour BEFORE paying for a checkpoint load; the
+    # width-dependent half of the cap (rank <= hidden) is checked again inside fit().
+    rank = resolve_rank(getattr(args, 'rank', DEFAULT_RANK))
+    init = getattr(args, 'init', DEFAULT_INIT)
+    if init not in INIT_MODES:
+        raise ValueError(f'--init must be one of {INIT_MODES}, got {init!r}')
+    contrast_path = getattr(args, 'contrast_suite', None)
+    contrast_rows = load_suite(contrast_path) if contrast_path else None
     seam = HuggingFaceTarget.from_pretrained(args.model, revision=args.revision,
-                                             device=args.device, dtype=args.dtype)
+                                             device=args.device, dtype=args.dtype,
+                                             load_4bit=bool(getattr(args, 'load_4bit', False)),
+                                             quant_type=getattr(args, 'quant_type', 'nf4'))
     axes, axes_by_target, fingerprint, log = fit(
         seam, rows, steps=args.steps, beta=args.beta, layers=args.layers, kinds=args.kinds,
         lr=args.lr, seed=args.seed, corpus=corpus,
         target_text=target_text if target_text is not None else DEFAULT_TARGET_TEXT,
-        artifact=args.gguf, preset=preset)
+        artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,
-              args.steps, args.beta)
+              args.steps, args.beta, rank=fingerprint['rank'],
+              effective_rank=fingerprint['effective_rank'])
     if args.report is not None:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps({'fingerprint': fingerprint, 'log': log}, indent=1) + '\n',
@@ -1346,11 +2083,18 @@ def fit_command(args):
         'loss_first': fingerprint['loss_first'],
         'loss_last': fingerprint['loss_last'],
         'kl_last': fingerprint['kl_last'],
+        'rank': fingerprint['rank'],
+        'rank_cap': fingerprint['rank_cap'],
+        'effective_rank': fingerprint['effective_rank'],
+        'init_used': fingerprint['init_used'],
         'fingerprint_sha256': fingerprint['fingerprint_sha256'],
         'fingerprint': str(args.out),
         'scale': float(args.scale),
         'scale_calibration': {'calibration': list(SHIPPING_SCALE_SOURCES)},
     }
+    if fingerprint.get('weight_view'):
+        # Only a 4-bit fit carries this; the bf16 summary keeps its exact keys.
+        summary['weight_view'] = fingerprint['weight_view']
     if not is_shipping_scale(args.scale):
         summary['scale_calibration']['note'] = (f'{args.scale} is not the calibrated shipping scale '
                                     f'{SHIPPING_SCALE}; it is carried through to the emitted line '

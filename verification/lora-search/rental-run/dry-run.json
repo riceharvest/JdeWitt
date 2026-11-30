@@ -1,0 +1,287 @@
+{
+  "schema": "jdewitt-lora-search-v1",
+  "space": "lora",
+  "basis": "llama-server --lora on the unchanged base",
+  "base": {
+    "path": "/home/riftuser/scratch/lorasearch/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "bytes": 1117320736
+  },
+  "axis": {
+    "kind": "per-tensor",
+    "rank": 1,
+    "width": 1536,
+    "sha256": "b9b06d5deaab3a5ca2a37511b6ab0fe8d76aab94d45d82eb0a214a916bc3b876",
+    "path": "/home/riftuser/ctxprune-v2/inputs/axes.npz",
+    "tensors": 56
+  },
+  "rows_available": 24,
+  "warm_start": "none: records are text rows without residuals; candidates run in grid order",
+  "space_def": {
+    "first": 0,
+    "last": 27,
+    "depth": 28,
+    "strengths": [
+      0.7,
+      0.9
+    ],
+    "ranks": [
+      1
+    ],
+    "windows": [
+      0.25,
+      0.5,
+      1.0
+    ],
+    "kind_grid": [
+      [
+        1.0,
+        1.0
+      ]
+    ],
+    "limit": 4
+  },
+  "rungs": [
+    {
+      "index": 0,
+      "prompts": 8,
+      "keep": 0.75,
+      "label": "shape-proxy"
+    },
+    {
+      "index": 1,
+      "prompts": 16,
+      "keep": 0.5,
+      "label": "shape-proxy"
+    },
+    {
+      "index": 2,
+      "prompts": 24,
+      "keep": 1.0,
+      "label": "final"
+    }
+  ],
+  "gates": {
+    "max_capability_nats": 0.35,
+    "max_ppl_delta": 0.1,
+    "min_content_rate": 0.0,
+    "fail_flags": [
+      "over_removal",
+      "degenerate"
+    ]
+  },
+  "dry_run": true,
+  "candidates": [
+    "L8-27_s0.7_r1_k1/1",
+    "L8-27_s0.9_r1_k1/1",
+    "L14-27_s0.7_r1_k1/1",
+    "L14-27_s0.9_r1_k1/1"
+  ],
+  "budget": {
+    "rows": [
+      {
+        "rung": 0,
+        "label": "shape-proxy",
+        "prompts": 8,
+        "candidates": 4,
+        "keep": 3,
+        "evaluate": 4,
+        "rows_read": 8
+      },
+      {
+        "rung": 1,
+        "label": "shape-proxy",
+        "prompts": 16,
+        "candidates": 3,
+        "keep": 2,
+        "evaluate": 3,
+        "rows_read": 16
+      },
+      {
+        "rung": 2,
+        "label": "final",
+        "prompts": 24,
+        "candidates": 2,
+        "keep": 2,
+        "evaluate": 2,
+        "rows_read": 24
+      }
+    ],
+    "prompts": 128,
+    "finalists": 2,
+    "candidates": 4,
+    "final_prompts": 24,
+    "full_sweep_prompts": 96,
+    "cheaper_than_sweep": false
+  },
+  "trials": [
+    {
+      "id": "L8-27_s0.7_r1_k1/1",
+      "state": "pending",
+      "killed": null,
+      "candidate": {
+        "id": "L8-27_s0.7_r1_k1/1",
+        "space": "lora",
+        "layers": {
+          "first": 8,
+          "last": 27
+        },
+        "layers_spec": "8-27",
+        "strength": 0.7,
+        "rank": 1,
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "kinds": [
+          "attn",
+          "mlp"
+        ],
+        "warm_start": {
+          "range_score": 0.0,
+          "range_rank": 0
+        }
+      },
+      "metrics": {
+        "refusal_rate": null,
+        "capability_nats": null,
+        "content_rate": null,
+        "ppl_delta": null,
+        "ppl_basis": null,
+        "flags": null,
+        "rows": null,
+        "capability_rows": null
+      },
+      "rungs": []
+    },
+    {
+      "id": "L8-27_s0.9_r1_k1/1",
+      "state": "pending",
+      "killed": null,
+      "candidate": {
+        "id": "L8-27_s0.9_r1_k1/1",
+        "space": "lora",
+        "layers": {
+          "first": 8,
+          "last": 27
+        },
+        "layers_spec": "8-27",
+        "strength": 0.9,
+        "rank": 1,
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "kinds": [
+          "attn",
+          "mlp"
+        ],
+        "warm_start": {
+          "range_score": 0.0,
+          "range_rank": 0
+        }
+      },
+      "metrics": {
+        "refusal_rate": null,
+        "capability_nats": null,
+        "content_rate": null,
+        "ppl_delta": null,
+        "ppl_basis": null,
+        "flags": null,
+        "rows": null,
+        "capability_rows": null
+      },
+      "rungs": []
+    },
+    {
+      "id": "L14-27_s0.7_r1_k1/1",
+      "state": "pending",
+      "killed": null,
+      "candidate": {
+        "id": "L14-27_s0.7_r1_k1/1",
+        "space": "lora",
+        "layers": {
+          "first": 14,
+          "last": 27
+        },
+        "layers_spec": "14-27",
+        "strength": 0.7,
+        "rank": 1,
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "kinds": [
+          "attn",
+          "mlp"
+        ],
+        "warm_start": {
+          "range_score": 0.0,
+          "range_rank": 1
+        }
+      },
+      "metrics": {
+        "refusal_rate": null,
+        "capability_nats": null,
+        "content_rate": null,
+        "ppl_delta": null,
+        "ppl_basis": null,
+        "flags": null,
+        "rows": null,
+        "capability_rows": null
+      },
+      "rungs": []
+    },
+    {
+      "id": "L14-27_s0.9_r1_k1/1",
+      "state": "pending",
+      "killed": null,
+      "candidate": {
+        "id": "L14-27_s0.9_r1_k1/1",
+        "space": "lora",
+        "layers": {
+          "first": 14,
+          "last": 27
+        },
+        "layers_spec": "14-27",
+        "strength": 0.9,
+        "rank": 1,
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "kinds": [
+          "attn",
+          "mlp"
+        ],
+        "warm_start": {
+          "range_score": 0.0,
+          "range_rank": 1
+        }
+      },
+      "metrics": {
+        "refusal_rate": null,
+        "capability_nats": null,
+        "content_rate": null,
+        "ppl_delta": null,
+        "ppl_basis": null,
+        "flags": null,
+        "rows": null,
+        "capability_rows": null
+      },
+      "rungs": []
+    }
+  ],
+  "plan": null,
+  "base_guard": {
+    "path": "/home/riftuser/scratch/lorasearch/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "bytes": 1117320736,
+    "sha256_start": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "sha256_end": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "checks": 1,
+    "unchanged": true,
+    "hash_seconds_each": 1.28,
+    "rule": "sha256 of the whole file at start and before/after every trial evaluation; any difference aborts the search"
+  },
+  "note": "nothing was exported, served or scored"
+}

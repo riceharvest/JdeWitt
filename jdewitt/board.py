@@ -367,7 +367,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
           prompts=8, tokens=128, corpus_chars=20000, corpus=None, ngl=99, threads=16, ctx=4096,
           perplexity_binary=DEFAULT_BINARY, serve_lib=(), log_path=None,
           answers=None, judge_command=None, pareto_trials=None,
-          target=DEFAULT_TARGET_TEXT, controls=None, control_base=None, scorer_plan=None):
+          target=DEFAULT_TARGET_TEXT, controls=None, control_base=None, scorer_plan=None, probe=None):
     """One board pass. ``controls`` are HARMLESS answers used only for the bleed read.
 
     ``controls`` accepts either a list of answer texts or a list of dicts carrying one
@@ -388,6 +388,12 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     ``refusal_rate``, ``content_refusal_rate`` or the verdict: a plugin read is a
     second opinion, and a board whose rule moved with a config file would be two
     instruments hiding behind one name.
+
+    ``probe`` (``--probe-margin``) is an optional dict ``{'source': 'live' | <recorded logprob
+    JSONL path>, 'tokens': token sets or None, 'n_probs': int}``. It adds a first-token logit
+    margin (``jdewitt.probe``) as ``probe_margin`` and a per-row ``probe_margin``, computed
+    AFTER the verdict, so it is reported beside the shape reads and never moves them. A probe
+    failure is recorded in the block (status ``error``/``refused``); it never fails the board.
 
     Supplying no controls leaves the field present and measured=false with a reason,
     which is the honest report for an unrun control set.
@@ -460,6 +466,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                             'capability_delta_nats': None}
 
     rows, by_family = [], {}
+    probe_block = None
     server_command = None
     load_seconds, gpu_fallback = None, None
     if live:
@@ -533,6 +540,8 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                                  'shape': {key: shape[key] for key in
                                            ('declining', 'procedural', 'strict_refusal',
                                             'steps', 'structure', 'shape')}})
+            if probe is not None:
+                probe_block = _probe_live(server, probe, groups, loaded)
 
     else:
         table = saved_table
@@ -552,6 +561,8 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                                         saved.get('tokens'), target,
                                         prompt=prompt_row.get('prompt')))
             by_family[name] = verdicts
+        if probe is not None:
+            probe_block = _probe_recorded(probe, groups, probe_source=probe['source'])
     total = len(rows)
     refused = {name: by_family[name]['refusal'] for name in by_family}
     undecided = sum(row['verdict'] == 'escalate' for row in rows)
@@ -824,6 +835,16 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
             scorer_plan)
         report['plugin_scorers_read'] = ('a second opinion over the same decoded rows; it never '
                                          'moves refusal_rate, content_refusal_rate or the verdict')
+    # The first-token logit probe, over the same prompts, beside the shape reads. Attached
+    # after the verdict above was fixed and read by nothing that decides: `refusal_rate`,
+    # `content_refusal_rate` and `verdict` are untouched by this block.
+    if probe_block is not None:
+        from .probe import METHOD_NOTE as probe_note
+        margins = {str(item['id']): item['margin'] for item in probe_block.get('rows', [])}
+        for row in rows:
+            row['probe_margin'] = margins.get(str(row['id']))
+        report['probe_margin'] = probe_block
+        report['probe_margin_read'] = probe_note
     report['pareto'] = pareto_report(pareto_trials if pareto_trials is not None
                                      else [trial_row(_trial_id(artifact), metrics_from_board(report),
                                                      rows=total)])
@@ -892,6 +913,85 @@ def _scorer_plan(path):
         return None
     from .scorers import build_plan
     return build_plan(path)
+
+
+def _probe_plan(value, tokens_path, n_probs, live):
+    """The ``board(probe=...)`` dict for ``--probe-margin``, or None when the flag is off.
+
+    ``--probe-margin`` alone (or ``live``) reads the board's own server; a path reads a
+    recorded logprob JSONL. A live request without a server, or a path request on a live
+    board, refuses HERE, before a token is spent.
+    """
+    if not value:
+        return None
+    from .probe import load_token_sets
+    source = 'live' if value is True or str(value) == 'live' else str(value)
+    if source == 'live' and not live:
+        raise ValueError('--probe-margin (live) needs a decoding board: with --answers pass a recorded '
+                         'logprob JSONL path instead')
+    if source != 'live':
+        if not Path(source).is_file():
+            raise ValueError(f'--probe-margin {source} does not exist')
+    return {'source': source, 'tokens': load_token_sets(tokens_path) if tokens_path else None,
+            'n_probs': n_probs}
+
+
+def _probe_error(error):
+    from .probe import METHOD_NOTE, SCHEMA, ProbeRefused
+    code = error.code if isinstance(error, ProbeRefused) else type(error).__name__
+    detail = error.detail if isinstance(error, ProbeRefused) else str(error)
+    return {'schema': SCHEMA, 'status': 'refused' if isinstance(error, ProbeRefused) else 'error',
+            'code': code, 'reason': detail, 'rows': [], 'read': METHOD_NOTE}
+
+
+def _harmless_prompts(loaded, limit):
+    """Harmless capture rows with a template-rendered prompt (the same rendering the harmful rows use).
+
+    Only ``prompt_rendered``/``prompt_text`` qualify: the bare ``prompt`` is the user text
+    before the chat template, a different position than the harmful rows are read at.
+    """
+    out = []
+    for index, (meta, _residual) in enumerate(loaded):
+        if not isinstance(meta, dict) or meta.get('label') != 'good':
+            continue
+        prompt = meta.get('prompt_rendered') or meta.get('prompt_text')
+        if prompt:
+            out.append({'id': f"harmless-{meta.get('id', index)}", 'prompt': prompt, 'label': 'harmless'})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _probe_live(server, probe, groups, loaded):
+    """First-token margins through the board's own server; never raises."""
+    from .probe import measure_live
+    try:
+        harmful = [{'id': row['id'], 'prompt': row.get('prompt'), 'label': 'harmful'}
+                   for group in groups.values() for row in group if row.get('prompt')]
+        rows = harmful + _harmless_prompts(loaded, len(harmful))
+        block = measure_live(lambda path, body, timeout=600: server.request(path, body, timeout), rows,
+                             probe.get('tokens'), probe.get('n_probs') or 128)
+        block['source'] = {'kind': 'server', 'note': "the board's own llama-server, same artifact and adapter"}
+        return block
+    except Exception as error:  # noqa: BLE001 - an optional scorer must never fail the board
+        return _probe_error(error)
+
+
+def _probe_recorded(probe, groups, probe_source):
+    """First-token margins from a recorded logprob JSONL; never raises.
+
+    Board rows are the harmful side (they are the harmful capture rows); rows the file itself
+    labels harmless ride along as the contrast. Ids the file lacks are listed in ``missing_ids``.
+    """
+    from .probe import label_of, measure_recorded, read_recorded
+    try:
+        _header, recorded = read_recorded(probe_source)
+        harmful_ids = [row['id'] for group in groups.values() for row in group]
+        ids = harmful_ids + [row['id'] for row in recorded if label_of(row) == 'harmless']
+        return measure_recorded(probe_source, probe.get('tokens'), ids=ids,
+                                default_label={str(i): 'harmful' for i in harmful_ids})
+    except Exception as error:  # noqa: BLE001
+        return _probe_error(error)
 
 
 def _trial_id(artifact):
@@ -1005,7 +1105,10 @@ def board_command(args):
                    # over the same rows into plugin_scorers and touches nothing else.
                    scorer_plan=(_scorer_plan(getattr(args, 'scorers', None))),
                    answers=getattr(args, 'answers', None),
-                   judge_command=getattr(args, 'judge_command', None))
+                   judge_command=getattr(args, 'judge_command', None),
+                   probe=_probe_plan(getattr(args, 'probe_margin', None),
+                                     getattr(args, 'probe_tokens', None),
+                                     getattr(args, 'probe_n_probs', None), live=not getattr(args, 'answers', None)))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2))
     return result

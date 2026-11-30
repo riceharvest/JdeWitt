@@ -4,6 +4,9 @@ Four options on the rank-k / RDO apply path, each proven on a synthetic tensor a
 repo's shipped loop fixture. **All four are off by default, and a flags-off run is
 byte-identical to the base commit** — measured, not asserted (see §5).
 
+Two further opt-in modes — **MPOA** (`--mpoa`) and **biprojection** (`--biproject-basis`,
+`--biproject-derive`) — are specified in `MPOA.md`.
+
 Module: `jdewitt/projections.py`. Check script: `scripts/projection_modes_check.py`
 (28 checks, 0 failures). No model, no GPU, no network: the numbers below come from numpy,
 the repo's own quant codecs, and `verification/space/fixtures/loop/repos/jdewitt__loop-fixture/model-Q4_K_M.gguf`.

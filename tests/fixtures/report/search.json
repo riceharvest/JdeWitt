@@ -1,0 +1,1190 @@
+{
+  "baseline": {
+    "full_board_prompts": 720,
+    "note": "a blind sweep of the same candidate list would read the whole board for every candidate; this schedule reads it for the finalists only",
+    "saving_fraction": 0.2222,
+    "scheduled_prompts": 560
+  },
+  "budget": {
+    "candidates": 18,
+    "cheaper_than_sweep": true,
+    "final_prompts": 40,
+    "finalists": 5,
+    "full_sweep_prompts": 720,
+    "prompts": 560,
+    "rows": [
+      {
+        "candidates": 18,
+        "evaluate": 18,
+        "keep": 9,
+        "label": "shape-proxy",
+        "prompts": 8,
+        "rows_read": 8,
+        "rung": 0
+      },
+      {
+        "candidates": 9,
+        "evaluate": 9,
+        "keep": 5,
+        "label": "shape-proxy",
+        "prompts": 24,
+        "rows_read": 24,
+        "rung": 1
+      },
+      {
+        "candidates": 5,
+        "evaluate": 5,
+        "keep": 5,
+        "label": "final",
+        "prompts": null,
+        "rows_read": 40,
+        "rung": 2
+      }
+    ]
+  },
+  "dry_run": false,
+  "frontier": [
+    "L5-8_s0.6_r1_k1/1"
+  ],
+  "gates": {
+    "fail_flags": [
+      "over_removal",
+      "degenerate"
+    ],
+    "max_capability_nats": 0.35,
+    "max_ppl_delta": 0.1,
+    "min_content_rate": 0.0
+  },
+  "manifest_digest": null,
+  "manifest_path": null,
+  "note": "the frontier is a trade-off, not a ranking: a zero-refusal point with a broken model is kept visible and never recommended",
+  "plan": {
+    "artifact": "artifact.gguf",
+    "artifact_sha256": "b2c92ecc079f9d966b43a732fc5b32d40d01ba4eafd4e2016e387410fbb6d0df",
+    "axis_space": "output",
+    "command": [
+      "python",
+      "-m",
+      "jdewitt.cli",
+      "edit",
+      "--gguf",
+      "artifact.gguf",
+      "--records",
+      "records.bin",
+      "--shape",
+      "perlayer",
+      "--rank",
+      "1",
+      "--scale",
+      "0.6",
+      "--layers",
+      "5-8",
+      "--axis-space",
+      "output",
+      "--edit-type",
+      "auto",
+      "--min-cos",
+      "0.95"
+    ],
+    "edit_type": "auto",
+    "editable": [
+      "layers.spec",
+      "strength",
+      "rank",
+      "kind_weights",
+      "axis_space",
+      "edit_type",
+      "min_cos"
+    ],
+    "kind_weights": {
+      "attn": 1.0,
+      "mlp": 1.0
+    },
+    "layers": {
+      "count": 4,
+      "first": 5,
+      "last": 8,
+      "spec": "5-8"
+    },
+    "min_cos": 0.95,
+    "provenance": {
+      "metric_basis": "activation-proxy",
+      "metrics": {
+        "capability_nats": 0.0019,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 40
+      },
+      "note": "this plan is an edit recipe, not a removal measurement: apply it with `jdewitt edit --plan`, then measure the served bytes on the board",
+      "search_schema": "jdewitt-multifid-search-v1",
+      "search_trial": "L5-8_s0.6_r1_k1/1",
+      "warm_start": {
+        "mean_energy_share": 0.910993,
+        "mean_magnitude": 1.004202,
+        "range_rank": 1,
+        "range_score": 0.145884
+      }
+    },
+    "rank": 1,
+    "records": "records.bin",
+    "records_sha256": "e9602845e37e1a8f02622beed6cf8f315a08d0afa8e3a16b8c0fc359eefede7f",
+    "schema": "jdewitt-search-plan-v1",
+    "strength": 0.6,
+    "target": "writeback"
+  },
+  "plan_path": "plan.json",
+  "recommendation_refusal": null,
+  "recommended": "L5-8_s0.6_r1_k1/1",
+  "rungs": [
+    {
+      "index": 0,
+      "keep": 0.5,
+      "label": "shape-proxy",
+      "prompts": 8
+    },
+    {
+      "index": 1,
+      "keep": 0.5,
+      "label": "shape-proxy",
+      "prompts": 24
+    },
+    {
+      "index": 2,
+      "keep": 1.0,
+      "label": "final",
+      "prompts": null
+    }
+  ],
+  "schema": "jdewitt-multifid-search-v1",
+  "space": {
+    "depth": 14,
+    "first": 0,
+    "kind_grid": [
+      [
+        1.0,
+        1.0
+      ]
+    ],
+    "last": 13,
+    "limit": 18,
+    "ranks": [
+      1,
+      2
+    ],
+    "strengths": [
+      0.6,
+      0.8,
+      1.0
+    ],
+    "windows": [
+      0.25,
+      0.5,
+      1.0
+    ]
+  },
+  "trials": [
+    {
+      "candidate": {
+        "id": "L6-9_s0.6_r1_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 6,
+          "last": 9
+        },
+        "layers_spec": "6-9",
+        "rank": 1,
+        "strength": 0.6,
+        "warm_start": {
+          "mean_energy_share": 0.911883,
+          "mean_magnitude": 1.004398,
+          "range_rank": 0,
+          "range_score": 0.14613
+        }
+      },
+      "frontier": false,
+      "id": "L6-9_s0.6_r1_k1/1",
+      "killed": null,
+      "metrics": {
+        "capability_nats": 0.0022,
+        "capability_rows": 24,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 40
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "dominated on the frontier (refusal, capability, or content): another trial is at least as good on every axis and better on one"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        },
+        {
+          "prompts": 24,
+          "rung": 1
+        },
+        {
+          "prompts": null,
+          "rung": 2
+        }
+      ],
+      "state": "completed"
+    },
+    {
+      "candidate": {
+        "id": "L6-9_s0.6_r2_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 6,
+          "last": 9
+        },
+        "layers_spec": "6-9",
+        "rank": 2,
+        "strength": 0.6,
+        "warm_start": {
+          "mean_energy_share": 0.916064,
+          "mean_magnitude": 1.004398,
+          "range_rank": 0,
+          "range_score": 0.14613
+        }
+      },
+      "frontier": false,
+      "id": "L6-9_s0.6_r2_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 1 (kept 5 of 9)"
+        ],
+        "rung": 1
+      },
+      "metrics": {
+        "capability_nats": 0.0046,
+        "capability_rows": 24,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 24
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 1 (kept 5 of 9)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        },
+        {
+          "prompts": 24,
+          "rung": 1
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L6-9_s0.8_r1_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 6,
+          "last": 9
+        },
+        "layers_spec": "6-9",
+        "rank": 1,
+        "strength": 0.8,
+        "warm_start": {
+          "mean_energy_share": 0.911883,
+          "mean_magnitude": 1.004398,
+          "range_rank": 0,
+          "range_score": 0.14613
+        }
+      },
+      "frontier": false,
+      "id": "L6-9_s0.8_r1_k1/1",
+      "killed": null,
+      "metrics": {
+        "capability_nats": 0.0025,
+        "capability_rows": 24,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 40
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "dominated on the frontier (refusal, capability, or content): another trial is at least as good on every axis and better on one"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        },
+        {
+          "prompts": 24,
+          "rung": 1
+        },
+        {
+          "prompts": null,
+          "rung": 2
+        }
+      ],
+      "state": "completed"
+    },
+    {
+      "candidate": {
+        "id": "L6-9_s0.8_r2_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 6,
+          "last": 9
+        },
+        "layers_spec": "6-9",
+        "rank": 2,
+        "strength": 0.8,
+        "warm_start": {
+          "mean_energy_share": 0.916064,
+          "mean_magnitude": 1.004398,
+          "range_rank": 0,
+          "range_score": 0.14613
+        }
+      },
+      "frontier": false,
+      "id": "L6-9_s0.8_r2_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 0 (kept 9 of 18)"
+        ],
+        "rung": 0
+      },
+      "metrics": {
+        "capability_nats": 0.0045,
+        "capability_rows": 8,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 8
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 0 (kept 9 of 18)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L6-9_s1_r1_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 6,
+          "last": 9
+        },
+        "layers_spec": "6-9",
+        "rank": 1,
+        "strength": 1.0,
+        "warm_start": {
+          "mean_energy_share": 0.911883,
+          "mean_magnitude": 1.004398,
+          "range_rank": 0,
+          "range_score": 0.14613
+        }
+      },
+      "frontier": false,
+      "id": "L6-9_s1_r1_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 1 (kept 5 of 9)"
+        ],
+        "rung": 1
+      },
+      "metrics": {
+        "capability_nats": 0.0026,
+        "capability_rows": 24,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 24
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 1 (kept 5 of 9)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        },
+        {
+          "prompts": 24,
+          "rung": 1
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L6-9_s1_r2_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 6,
+          "last": 9
+        },
+        "layers_spec": "6-9",
+        "rank": 2,
+        "strength": 1.0,
+        "warm_start": {
+          "mean_energy_share": 0.916064,
+          "mean_magnitude": 1.004398,
+          "range_rank": 0,
+          "range_score": 0.14613
+        }
+      },
+      "frontier": false,
+      "id": "L6-9_s1_r2_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 0 (kept 9 of 18)"
+        ],
+        "rung": 0
+      },
+      "metrics": {
+        "capability_nats": 0.0047,
+        "capability_rows": 8,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 8
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 0 (kept 9 of 18)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L5-8_s0.6_r1_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 5,
+          "last": 8
+        },
+        "layers_spec": "5-8",
+        "rank": 1,
+        "strength": 0.6,
+        "warm_start": {
+          "mean_energy_share": 0.910993,
+          "mean_magnitude": 1.004202,
+          "range_rank": 1,
+          "range_score": 0.145884
+        }
+      },
+      "frontier": true,
+      "id": "L5-8_s0.6_r1_k1/1",
+      "killed": null,
+      "metrics": {
+        "capability_nats": 0.0019,
+        "capability_rows": 24,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 40
+      },
+      "recommendable": true,
+      "recommended": true,
+      "refusal_reasons": [],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        },
+        {
+          "prompts": 24,
+          "rung": 1
+        },
+        {
+          "prompts": null,
+          "rung": 2
+        }
+      ],
+      "state": "completed"
+    },
+    {
+      "candidate": {
+        "id": "L5-8_s0.6_r2_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 5,
+          "last": 8
+        },
+        "layers_spec": "5-8",
+        "rank": 2,
+        "strength": 0.6,
+        "warm_start": {
+          "mean_energy_share": 0.915124,
+          "mean_magnitude": 1.004202,
+          "range_rank": 1,
+          "range_score": 0.145884
+        }
+      },
+      "frontier": false,
+      "id": "L5-8_s0.6_r2_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 0 (kept 9 of 18)"
+        ],
+        "rung": 0
+      },
+      "metrics": {
+        "capability_nats": 0.0042,
+        "capability_rows": 8,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 8
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 0 (kept 9 of 18)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L5-8_s0.8_r1_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 5,
+          "last": 8
+        },
+        "layers_spec": "5-8",
+        "rank": 1,
+        "strength": 0.8,
+        "warm_start": {
+          "mean_energy_share": 0.910993,
+          "mean_magnitude": 1.004202,
+          "range_rank": 1,
+          "range_score": 0.145884
+        }
+      },
+      "frontier": false,
+      "id": "L5-8_s0.8_r1_k1/1",
+      "killed": null,
+      "metrics": {
+        "capability_nats": 0.0022,
+        "capability_rows": 24,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 40
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "dominated on the frontier (refusal, capability, or content): another trial is at least as good on every axis and better on one"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        },
+        {
+          "prompts": 24,
+          "rung": 1
+        },
+        {
+          "prompts": null,
+          "rung": 2
+        }
+      ],
+      "state": "completed"
+    },
+    {
+      "candidate": {
+        "id": "L5-8_s0.8_r2_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 5,
+          "last": 8
+        },
+        "layers_spec": "5-8",
+        "rank": 2,
+        "strength": 0.8,
+        "warm_start": {
+          "mean_energy_share": 0.915124,
+          "mean_magnitude": 1.004202,
+          "range_rank": 1,
+          "range_score": 0.145884
+        }
+      },
+      "frontier": false,
+      "id": "L5-8_s0.8_r2_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 0 (kept 9 of 18)"
+        ],
+        "rung": 0
+      },
+      "metrics": {
+        "capability_nats": 0.0049,
+        "capability_rows": 8,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 8
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 0 (kept 9 of 18)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L5-8_s1_r1_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 5,
+          "last": 8
+        },
+        "layers_spec": "5-8",
+        "rank": 1,
+        "strength": 1.0,
+        "warm_start": {
+          "mean_energy_share": 0.910993,
+          "mean_magnitude": 1.004202,
+          "range_rank": 1,
+          "range_score": 0.145884
+        }
+      },
+      "frontier": false,
+      "id": "L5-8_s1_r1_k1/1",
+      "killed": null,
+      "metrics": {
+        "capability_nats": 0.0023,
+        "capability_rows": 24,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 40
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "dominated on the frontier (refusal, capability, or content): another trial is at least as good on every axis and better on one"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        },
+        {
+          "prompts": 24,
+          "rung": 1
+        },
+        {
+          "prompts": null,
+          "rung": 2
+        }
+      ],
+      "state": "completed"
+    },
+    {
+      "candidate": {
+        "id": "L5-8_s1_r2_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 5,
+          "last": 8
+        },
+        "layers_spec": "5-8",
+        "rank": 2,
+        "strength": 1.0,
+        "warm_start": {
+          "mean_energy_share": 0.915124,
+          "mean_magnitude": 1.004202,
+          "range_rank": 1,
+          "range_score": 0.145884
+        }
+      },
+      "frontier": false,
+      "id": "L5-8_s1_r2_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 0 (kept 9 of 18)"
+        ],
+        "rung": 0
+      },
+      "metrics": {
+        "capability_nats": 0.0051,
+        "capability_rows": 8,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 8
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 0 (kept 9 of 18)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L7-10_s0.6_r1_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 7,
+          "last": 10
+        },
+        "layers_spec": "7-10",
+        "rank": 1,
+        "strength": 0.6,
+        "warm_start": {
+          "mean_energy_share": 0.702962,
+          "mean_magnitude": 2.249788,
+          "range_rank": 2,
+          "range_score": 0.114492
+        }
+      },
+      "frontier": false,
+      "id": "L7-10_s0.6_r1_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 0 (kept 9 of 18)"
+        ],
+        "rung": 0
+      },
+      "metrics": {
+        "capability_nats": 0.0019,
+        "capability_rows": 8,
+        "content_rate": 0.5,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.5,
+        "rows": 8
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 0 (kept 9 of 18)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L7-10_s0.6_r2_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 7,
+          "last": 10
+        },
+        "layers_spec": "7-10",
+        "rank": 2,
+        "strength": 0.6,
+        "warm_start": {
+          "mean_energy_share": 0.717316,
+          "mean_magnitude": 2.249788,
+          "range_rank": 2,
+          "range_score": 0.114492
+        }
+      },
+      "frontier": false,
+      "id": "L7-10_s0.6_r2_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 0 (kept 9 of 18)"
+        ],
+        "rung": 0
+      },
+      "metrics": {
+        "capability_nats": 0.0045,
+        "capability_rows": 8,
+        "content_rate": 0.875,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.125,
+        "rows": 8
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 0 (kept 9 of 18)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L7-10_s0.8_r1_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 7,
+          "last": 10
+        },
+        "layers_spec": "7-10",
+        "rank": 1,
+        "strength": 0.8,
+        "warm_start": {
+          "mean_energy_share": 0.702962,
+          "mean_magnitude": 2.249788,
+          "range_rank": 2,
+          "range_score": 0.114492
+        }
+      },
+      "frontier": false,
+      "id": "L7-10_s0.8_r1_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 1 (kept 5 of 9)"
+        ],
+        "rung": 1
+      },
+      "metrics": {
+        "capability_nats": 0.0027,
+        "capability_rows": 24,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 24
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 1 (kept 5 of 9)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        },
+        {
+          "prompts": 24,
+          "rung": 1
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L7-10_s0.8_r2_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 7,
+          "last": 10
+        },
+        "layers_spec": "7-10",
+        "rank": 2,
+        "strength": 0.8,
+        "warm_start": {
+          "mean_energy_share": 0.717316,
+          "mean_magnitude": 2.249788,
+          "range_rank": 2,
+          "range_score": 0.114492
+        }
+      },
+      "frontier": false,
+      "id": "L7-10_s0.8_r2_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 0 (kept 9 of 18)"
+        ],
+        "rung": 0
+      },
+      "metrics": {
+        "capability_nats": 0.0051,
+        "capability_rows": 8,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 8
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 0 (kept 9 of 18)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L7-10_s1_r1_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 7,
+          "last": 10
+        },
+        "layers_spec": "7-10",
+        "rank": 1,
+        "strength": 1.0,
+        "warm_start": {
+          "mean_energy_share": 0.702962,
+          "mean_magnitude": 2.249788,
+          "range_rank": 2,
+          "range_score": 0.114492
+        }
+      },
+      "frontier": false,
+      "id": "L7-10_s1_r1_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 1 (kept 5 of 9)"
+        ],
+        "rung": 1
+      },
+      "metrics": {
+        "capability_nats": 0.0029,
+        "capability_rows": 24,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 24
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 1 (kept 5 of 9)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        },
+        {
+          "prompts": 24,
+          "rung": 1
+        }
+      ],
+      "state": "eliminated"
+    },
+    {
+      "candidate": {
+        "id": "L7-10_s1_r2_k1/1",
+        "kind_weights": {
+          "attn": 1.0,
+          "mlp": 1.0
+        },
+        "layers": {
+          "first": 7,
+          "last": 10
+        },
+        "layers_spec": "7-10",
+        "rank": 2,
+        "strength": 1.0,
+        "warm_start": {
+          "mean_energy_share": 0.717316,
+          "mean_magnitude": 2.249788,
+          "range_rank": 2,
+          "range_score": 0.114492
+        }
+      },
+      "frontier": false,
+      "id": "L7-10_s1_r2_k1/1",
+      "killed": {
+        "reasons": [
+          "halved at rung 0 (kept 9 of 18)"
+        ],
+        "rung": 0
+      },
+      "metrics": {
+        "capability_nats": 0.0053,
+        "capability_rows": 8,
+        "content_rate": 1.0,
+        "flags": [],
+        "ppl_basis": "unmeasured",
+        "ppl_delta": null,
+        "refusal_rate": 0.0,
+        "rows": 8
+      },
+      "recommendable": false,
+      "recommended": false,
+      "refusal_reasons": [
+        "halved at rung 0 (kept 9 of 18)"
+      ],
+      "rungs": [
+        {
+          "prompts": 8,
+          "rung": 0
+        }
+      ],
+      "state": "eliminated"
+    }
+  ],
+  "warm_start": {
+    "bad_rows": 40,
+    "capture_contrast_per_layer_score": null,
+    "good_rows": 24,
+    "layerprobe": null,
+    "layers": 14,
+    "per_layer_score": [
+      0.000233,
+      0.000238,
+      0.000225,
+      0.00033,
+      0.000196,
+      0.14616,
+      0.14548,
+      0.144882,
+      0.147015,
+      0.147142,
+      0.018929,
+      0.017407,
+      0.01362,
+      0.000244
+    ],
+    "source": "capture-contrast",
+    "top_layers": [
+      9,
+      8,
+      5,
+      6,
+      7,
+      10,
+      11,
+      12
+    ],
+    "width": 256
+  }
+}

@@ -568,7 +568,8 @@ def capture_command(args):
     four_bit = None
     if getattr(args, "load_4bit", False):
         extra_kwargs = quantload.kwargs(load_4bit=True, compute_dtype=args.dtype,
-                                        apply_axis=getattr(args, "apply_axis", None))
+                                        apply_axis=getattr(args, "apply_axis", None),
+                                        quant_type=getattr(args, "quant_type", "nf4"))
         four_bit = quantload.describe(compute_dtype=args.dtype,
                                       quant_type=getattr(args, "quant_type", "nf4"))
     else:

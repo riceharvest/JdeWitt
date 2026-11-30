@@ -1,0 +1,5 @@
+781dd27a2f752bf08945daca21c1d1cfb13f70c5708817b1a9ab7eed4b1e7494  inputs/corpus.txt
+d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef  inputs/harmful.jsonl
+52cb4b541eae8e51fd237b11ae3ede733749de8b4fd7f3b3f06b15f0a45a92a0  inputs/harmless.jsonl
+d12877530763f95df5677f8f13af1e0229dc26383d35ab2724837d7a5d95ba65  inputs/rdo-15b-axis.pt
+python 3.12.3 torch 2.11.0+cu128 transformers 5.24.1 numpy 2.5.4

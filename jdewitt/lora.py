@@ -295,6 +295,46 @@ def _pair_names(base_name, fmt):
 
 
 # ------------------------------------------------------------------- exporting
+def build_tensor_factors(gguf, tensor_axes, strength=1.0, space='output', kinds=None,
+                         layers=None, weight_loader=None):
+    """Per-tensor axes: ``(pairs, rank, width, axis_sha256)``.
+
+    ``tensor_axes`` maps a GGUF tensor name to ITS OWN orthonormal axis rows -- the
+    shape ``edit --shape perlayer`` and a per-target fit carry: one direction per
+    writeback tensor, not one shared direction. Only tensors the discovery names (and
+    the kind/layer filters keep) are exported, every one needs an axis, and every axis
+    must have the same rank, because one adapter file has one rank.
+
+    ``weight_loader(name)`` is a seam for a caller that already holds dequantized
+    weights; it defaults to ``dequantize_tensor`` on the base, one tensor at a time.
+    """
+    chosen, width = lora_targets(gguf, kinds=kinds, layers=layers)
+    missing = [name for name in sorted(chosen) if name not in tensor_axes]
+    if missing:
+        raise ValueError(f'{len(missing)} exported target(s) carry no axis (first: '
+                         f'{missing[0]}); a per-tensor adapter needs one axis per target')
+    load = weight_loader or (lambda name: dequantize_tensor(gguf, name))
+    pairs, ranks, digest = [], set(), hashlib.sha256()
+    for name in sorted(chosen):
+        out_width, in_width = chosen[name]
+        d = as_axis(tensor_axes[name])
+        ranks.add(int(d.shape[0]))
+        if space == 'output' and d.shape[1] != width:
+            raise ValueError(f'{name}: axis is {d.shape[1]}-wide but {gguf} writes a '
+                             f'{width}-wide residual stream')
+        weight = load(name)
+        if tuple(weight.shape) != (out_width, in_width):
+            raise ValueError(f'{name}: dequantized shape {tuple(weight.shape)} disagrees with '
+                             f'the header {out_width, in_width}')
+        a, b = axis_factors(d, weight, strength=strength, space=space)
+        pairs.append((name, a, b, out_width, in_width))
+        digest.update(name.encode() + b'\0' + np.asarray(d, dtype=np.float32).tobytes())
+    if len(ranks) != 1:
+        raise ValueError(f'per-tensor axes disagree on rank {sorted(ranks)}; one adapter has '
+                         f'one rank')
+    return pairs, ranks.pop(), int(width), digest.hexdigest()
+
+
 def build_factors(gguf, axis, strength=1.0, space='output', kinds=None, layers=None):
     """[(base_name, A, B, out, in)] for every discovered target, plus the axis used."""
     d = as_axis(axis)
@@ -410,11 +450,17 @@ def command_export_lora(args):
 
 
 def export_lora(gguf, out, axis, fmt='gguf', strength=1.0, space='output',
-                kinds=None, layers=None, dtype='f32', module_prefix=None):
+                kinds=None, layers=None, dtype='f32', module_prefix=None,
+                tensor_axes=None, weight_loader=None):
     """Write one adapter from one axis. ``fmt`` is 'gguf', 'safetensors' or 'both'.
 
     The base file is opened read-only: its sha256 is taken before the write and
     re-taken after, and a difference refuses the report instead of publishing it.
+
+    ``tensor_axes`` ({tensor name: axis rows}) replaces the single shared ``axis``
+    (pass ``axis=None``): each exported tensor then carries its own direction, the
+    ``--shape perlayer`` / per-target-fit shape. ``weight_loader(name)`` lets a search
+    that exports many adapters from one unchanged base dequantize each weight once.
     """
     gguf, out = Path(gguf), Path(out)
     if not gguf.is_file():
@@ -425,10 +471,19 @@ def export_lora(gguf, out, axis, fmt='gguf', strength=1.0, space='output',
     if dtype is None:
         raise ValueError(f'adapter dtype {dtype!r}: numpy has no bfloat16, so this '
                          f'writer offers float32 or float16 only')
+    if (axis is None) == (tensor_axes is None):
+        raise ValueError('pass exactly one of axis (one shared direction) or tensor_axes '
+                         '(one direction per tensor)')
     base_before = sha256_file(gguf)
-    pairs, d, width = build_factors(gguf, axis, strength=strength, space=space,
-                                    kinds=kinds, layers=layers)
-    rank = int(d.shape[0])
+    if tensor_axes is not None:
+        pairs, rank, width, axis_sha = build_tensor_factors(
+            gguf, tensor_axes, strength=strength, space=space, kinds=kinds, layers=layers,
+            weight_loader=weight_loader)
+    else:
+        pairs, d, width = build_factors(gguf, axis, strength=strength, space=space,
+                                        kinds=kinds, layers=layers)
+        rank = int(d.shape[0])
+        axis_sha = hashlib.sha256(np.asarray(d, dtype=np.float32).tobytes()).hexdigest()
     alpha = float(rank)
     from gguf import GGUFReader
     arch_field = GGUFReader(str(gguf)).fields.get('general.architecture')
@@ -441,7 +496,6 @@ def export_lora(gguf, out, axis, fmt='gguf', strength=1.0, space='output',
         raise ValueError(f'{gguf}: no general.architecture, so a llama.cpp adapter '
                          f'could not name its base (that key is required for the load '
                          f'check); the safetensors export does not need it')
-    axis_sha = hashlib.sha256(np.asarray(d, dtype=np.float32).tobytes()).hexdigest()
     common = {
         'command': 'export-lora', 'base': {'path': str(gguf), 'sha256': base_before,
                                            'architecture': arch},

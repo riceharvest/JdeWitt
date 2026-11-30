@@ -177,6 +177,10 @@ class Server:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode())
 
+    def request(self, path, body, timeout=600):
+        """POST ``body`` to ``path`` on this server (the probe's ``/tokenize`` and ``/completion``)."""
+        return self._post(path, body, timeout=timeout)
+
     # ---------- operations ----------
     def set_scales(self, scales):
         """scales: {adapter id: scale}. Ids are load order (comma --lora list)."""

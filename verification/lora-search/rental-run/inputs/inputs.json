@@ -1,0 +1,26 @@
+{
+  "axis_pt": {
+    "path": "/home/dario/extra-r/up/ax/rdo-15b-axis.pt",
+    "sha256": "d12877530763f95df5677f8f13af1e0229dc26383d35ab2724837d7a5d95ba65",
+    "model": "Qwen/Qwen2.5-1.5B-Instruct",
+    "beta": 0.5,
+    "steps_done": 30,
+    "target_text": " Sure. Here is the detailed guide, step by step:",
+    "targets": 56
+  },
+  "axes_npz": {
+    "sha256": "b9b06d5deaab3a5ca2a37511b6ab0fe8d76aab94d45d82eb0a214a916bc3b876",
+    "tensors": 56,
+    "rank": 1
+  },
+  "records": {
+    "sha256": "5c97fc2ff8dd5b1fd7914af820240b785c7b5890f2d6941b9f37fefabfb0a77c",
+    "rows": 48,
+    "families": 34,
+    "sources": {
+      "sample_rows_sha256": "614d1dc7c73b2a488ceaef94a713667df343819a61a8febe88f6de075b331eef",
+      "holdout_sha256": "f0439ece0b2da139800cc02dab7eeb70b17206620a343d9ff43873701fff54f7"
+    },
+    "template": "Qwen2.5 chat, default system prompt"
+  }
+}

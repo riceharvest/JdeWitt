@@ -155,9 +155,14 @@ def quantization_config(compute_dtype='bfloat16', quant_type='nf4', double_quant
     return config, report
 
 
-def describe(compute_dtype='bfloat16', quant_type='nf4', double_quant=True):
-    """JSON-safe record of the 4-bit path a run used (goes into a capture identity)."""
-    config, report = quantization_config(compute_dtype, quant_type, double_quant)
+def describe(compute_dtype='bfloat16', quant_type='nf4', double_quant=True, report=None):
+    """JSON-safe record of the 4-bit path a run used (goes into a capture identity).
+
+    ``report`` is an already-completed :func:`probe` report; passing it avoids a
+    second import of bitsandbytes/transformers when the caller has one.
+    """
+    config, probed = quantization_config(compute_dtype, quant_type, double_quant)
+    report = report or probed
     return {'enabled': True, 'quant_type': quant_type, 'compute_dtype': compute_dtype,
             'double_quant': bool(double_quant),
             'storage': 'uint8 packed NF4 with fp32/fp16 absmax',
@@ -167,12 +172,15 @@ def describe(compute_dtype='bfloat16', quant_type='nf4', double_quant=True):
                     'so a captured residual is the 4-bit model\'s own and is not a bf16 capture'}
 
 
-def kwargs(load_4bit=False, compute_dtype='bfloat16', apply_axis=None):
+def kwargs(load_4bit=False, compute_dtype='bfloat16', apply_axis=None, quant_type='nf4'):
     """``from_pretrained`` kwargs for the capture loader.
 
     Returns ``{}`` when ``load_4bit`` is false, so the full-precision path is byte-for-byte
     the old one. With ``load_4bit`` true, refuses the one combination that cannot work:
     an in-memory residual-write projection applied to packed uint8 4-bit weights.
+    ``quant_type`` is the storage layout the probe/quantiser is asked for; it is
+    ``nf4`` everywhere this tool measures, and ``fp4`` is accepted because the
+    capture flag accepts it (recording which one was asked for is the point).
     """
     from .errors import Load4BitRefused
 
@@ -185,5 +193,141 @@ def kwargs(load_4bit=False, compute_dtype='bfloat16', apply_axis=None):
             f'codes, so a dense rank-1 projection has no float matrix to subtract from. Capture '
             f'unedited with --load-4bit, or drop --load-4bit to re-probe with the axis applied in '
             f'memory ({apply_axis})')
-    config, _report = quantization_config(compute_dtype)
+    config, _report = quantization_config(compute_dtype, quant_type)
     return {'quantization_config': config}
+
+
+# ---------- the dequantised weight view (fit side) ----------
+#
+# A bnb ``Params4bit`` is a ``torch.nn.Parameter`` whose DATA is uint8 packed
+# NF4 codes (one byte per two weights), not a float matrix. ``.float()`` on it
+# returns the *packed bytes* -- for a 1536x8960 ``down_proj`` that is
+# ``[6881280, 1]``, which is what a fit that treated the parameter as a weight
+# once did, and it is why the first manual seam died on a shape error instead of
+# fitting. The view below is the float matrix the projection actually needs: the
+# quantised storage dequantised to ``[out, in]`` in the model's compute dtype.
+#
+# What is optimised is stated in the code, not left to a comment in a log: only
+# the direction block ``a`` is optimised. The weight is a *frozen fp32
+# dequantised copy*; the packed codes are never rewritten, because bitsandbytes
+# has no differentiable quantiser and requantising every step would make the
+# loss a step function of ``a``. This is the same basis the GGUF ``edit`` path
+# works in (it dequantises a stored tensor to float before ``w -= scale * outer
+# (a, a @ w)``), and it is bit-identical to what bnb's own matmul does
+# internally: bnb dequantises the packed codes to the compute dtype and runs a
+# dense matmul, so substituting the dequantised copy does not change the
+# operator, only where its float copy lives.
+
+PARAMS_4BIT = 'Params4bit'
+
+
+def is_quantized_weight(value):
+    """True for a bitsandbytes 4-bit parameter: packed uint8 + a quant state.
+
+    Duck-typed on purpose: the fit seam must recognise the packed parameter
+    without importing bitsandbytes (a test injects a fake with the same shape
+    contract), and a future bnb that renames the class still announces itself
+    through ``quant_state``/``bnb_quant_state``.
+    """
+    if value is None:
+        return False
+    if type(value).__name__ == PARAMS_4BIT:
+        return True
+    return getattr(value, 'quant_state', None) is not None or \
+        getattr(value, 'bnb_quant_state', None) is not None
+
+
+def quant_state_of(value):
+    """The bnb quant state of a packed parameter, wherever this bnb version put it."""
+    state = getattr(value, 'quant_state', None)
+    if state is not None:
+        return state
+    state = getattr(value, 'bnb_quant_state', None)
+    if isinstance(state, dict):
+        # bnb keys this dict by device index; a single-device load uses 0.
+        if not state:
+            return None
+        return state.get(0, state.get('0', next(iter(state.values()))))
+    return state
+
+
+def _bnb_dequantizer():
+    """The default dequantiser: ``bnb.functional.dequantize_4bit`` on any device.
+
+    Imports bitsandbytes on call only. The packed tensor is moved to its own
+    quant state's device; bnb handles a CPU or CUDA packed tensor alike, and the
+    fit's own device placement is whatever the model was loaded with.
+    """
+    def dequantize(param, module=None):
+        import bitsandbytes.functional as functional
+
+        state = quant_state_of(param)
+        if state is None and module is not None:
+            state = getattr(module, 'quant_state', None)
+        if state is None:
+            from .errors import Load4BitRefused
+
+            raise Load4BitRefused(
+                'LOAD_4BIT_UNUSABLE',
+                f'{type(param).__name__} carries no quant state, so its uint8 bytes cannot be '
+                f'dequantised; the checkpoint is not a bitsandbytes 4-bit weight')
+        data = param.data if hasattr(param, 'data') else param
+        return functional.dequantize_4bit(data.contiguous(), quant_state=state)
+
+    return dequantize
+
+
+def dequantized_weight(value, *, module=None, dequantizer=None, dtype=None):
+    """A frozen weight as a float ``[out, in]`` matrix, dequantising 4-bit storage.
+
+    A dense weight is returned unchanged in content (detached, cast). A packed
+    ``Params4bit`` is dequantised through ``dequantizer`` (default: bnb) and the
+    result is shape-checked: a 2-D matrix whose element count is not the packed
+    byte count. The old failure -- the uint8 packed tensor handed to the
+    projection as if it were the weight -- is refused here by that check rather
+    than surfacing as a shape error four frames deeper.
+    """
+    import torch
+
+    target_dtype = dtype or torch.float32
+    if not is_quantized_weight(value):
+        return value.detach().to(target_dtype)
+    dequantizer = dequantizer or _bnb_dequantizer()
+    tensor = dequantizer(value, module=module)
+    if tensor.dim() != 2:
+        # dequantize_4bit returns the storage's logical shape; a 1-D result means
+        # this bnb revision did not reshape, and the projection needs [out, in].
+        tensor = tensor.reshape(-1, tensor.shape[-1]) if tensor.dim() > 2 else tensor.reshape(1, -1)
+    packed = getattr(value, 'data', value)
+    if tensor.numel() == packed.numel() and tensor.dtype == torch.uint8:
+        from .errors import Load4BitRefused
+
+        raise Load4BitRefused(
+            'LOAD_4BIT_UNUSABLE',
+            f'the dequantiser returned the packed uint8 storage ({tuple(tensor.shape)}) instead '
+            f'of a float matrix; the weight view cannot be built from packed codes')
+    return tensor.detach().to(target_dtype).contiguous()
+
+
+def dense_linear(module, *, dtype=None, dequantizer=None):
+    """An ``nn.Linear`` holding the dequantised weight of a 4-bit module.
+
+    The replacement is a plain frozen linear with the same ``[out, in]`` weight
+    and bias, so ``torch.func.functional_call`` can substitute a per-step edited
+    weight through the same module name. Its weight is a float copy: the packed
+    codes are dropped, not rewritten, which is what makes the fit's basis
+    explicit (see :func:`dequantized_weight`).
+    """
+    import torch
+
+    weight = dequantized_weight(module.weight, module=module, dequantizer=dequantizer, dtype=dtype)
+    bias = getattr(module, 'bias', None)
+    bias = None if bias is None else bias.detach().to(weight.dtype)
+    dense = torch.nn.Linear(weight.shape[1], weight.shape[0], bias=bias is not None,
+                            device=weight.device, dtype=weight.dtype)
+    with torch.no_grad():
+        dense.weight.copy_(weight)
+        if bias is not None:
+            dense.bias.copy_(bias)
+    dense.requires_grad_(False)
+    return dense

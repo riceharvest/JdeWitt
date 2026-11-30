@@ -1,0 +1,24 @@
+== suites (real tree)
+   73 passed, 1 deselected in 10.42s
+== mutants (throwaway copy)
+   guard-never-raises                 killed    failing: ['test_a_trial_that_rewrites_the_base_aborts_the_search', 'test_cli_search_space_lora_catches_a_server_that_rewrites_the_base', 'test_guard_hashes_content_not_size_and_reports_each_check']
+   trial-skips-the-guard              killed    failing: ['test_a_trial_that_rewrites_the_base_aborts_the_search', 'test_every_trial_serves_an_adapter_on_the_same_unchanged_base', 'test_the_unadapted_base_is_a_row_in_every_pareto_block']
+   scale-not-read-back                killed    failing: ['test_a_server_that_does_not_apply_the_adapter_is_refused_not_scored']
+   rows-decoded-again-each-rung       killed    failing: ['test_halving_frontier_and_pareto_are_the_existing_code']
+   adapter-size-guard-off             killed    failing: ['test_a_rewrite_masquerading_as_an_adapter_is_refused']
+RESULT PASS
+
+== lint
+   ruff check jdewitt tests/test_lora_search.py tests/lora_search_fakes.py verification/lora-search : All checks passed!
+
+== whole tests/ tree, no torch in the venv (numpy + gguf + pytest only), same command on both trees
+   base  (git archive 8239a6e): 68 failed, 864 passed, 2 skipped, 71 errors
+          (11 of the 68 are tests/test_publish.py cases that need the untracked fixture-arm-Q8_0.gguf,
+           which a git archive does not carry; the working-tree copy has it)
+   this tree                  : 57 failed, 896 passed, 2 skipped, 71 errors
+   new failures vs base       : 0   (comm -13 of the sorted FAILED/ERROR ids)
+   failures in test_lora_search: 0
+   no failure/error id here is absent from the base tree's list; they come from the CPU-only venv's missing
+   optional packages / console script (error census over this tree's run: 75x No module named 'torch',
+   34x 'optuna', 7x 'huggingface_hub', 3x 'safetensors', 2x 'regex', 4x no `jdewitt` console script on PATH);
+   e.g. tests/test_multifid.py::test_search_cli_dry_run_... needs torch to write its fixture .pt

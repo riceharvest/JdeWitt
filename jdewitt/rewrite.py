@@ -127,7 +127,8 @@ def axis_fingerprint(edits, names=None):
 
 def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='output',
                        edit_type='q6_k', renormalize=False, verify_untouched=True,
-                       repair='none', norm_clamp=(0.9, 1.1), claims=None, modes=None):
+                       repair='none', norm_clamp=(0.9, 1.1), claims=None, modes=None,
+                       rounding=None):
     """Write `out`: the user's artifact, with the edited tensors re-encoded.
 
     ``edits`` maps a tensor name to ``(axis, space)`` (a fitted direction) or to an
@@ -150,6 +151,14 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     ``modes`` None or all-off, the delta is ``ggufio.axis_delta`` and the bytes are the
     same bytes this writer always produced. 1-D tensors (a sibling bias) always take the
     plain projection, and the report says so per tensor.
+
+    ``rounding`` (a :class:`jdewitt.rounding.RoundingPolicy`) re-encodes each edited tensor
+    with error diffusion on the codec's own scale/min bytes instead of nearest rounding.
+    It is OFF by default (None): without it every byte this writer emits is unchanged.
+    Each edited row of the report then carries a ``rounding`` block (plain vs diffused
+    statistics, grid source, deviation guard) and a guard refusal (``ROUND_DEVIATION``)
+    is raised before ``out`` exists. A type with no uniform grid (F16, BF16, F32, Q2_K,
+    Q3_K, IQ*) keeps the ordinary encode and says ``applied: false``.
     """
 
 
@@ -177,6 +186,7 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
                          f'have to be.')
     from .quants import type_id_for_name, type_name_for_id
     from .ggufio import sibling_bias_edits
+    from .rounding import active as rounding_active, encode_tensor
     header = parse_container(src)
     header['source'] = str(src)
     # Bias-term projection: a residual-write layer with a bias carries the same
@@ -256,13 +266,26 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             padded = flat.size + (-flat.size) % new_block_els
             if padded != flat.size:
                 flat = np.concatenate([flat, np.zeros(padded - flat.size, dtype=np.float32)])
-            packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
+            rounding_row = None
+            if rounding_active(rounding):
+                held = raw if write_name == dtype and padded == matrix.size else None
+                base_padded = matrix.reshape(-1).astype(np.float32)
+                if padded != base_padded.size:
+                    base_padded = np.concatenate(
+                        [base_padded, np.zeros(padded - base_padded.size, dtype=np.float32)])
+                packed, rounding_row = encode_tensor(
+                    write_name, flat, line=int(logical[-1]) if logical else padded,
+                    policy=rounding, base=base_padded, base_raw=held, name=name)
+            else:
+                packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
             payloads[name] = packed
             qtypes[name] = type_id_for_name(write_name)
             row = {'name': name, 'from_dtype': dtype, 'to_dtype': write_name,
                    'bytes_before': int(nbytes), 'bytes_after': int(packed.size)}
             if mode_info is not None:
                 row['projection_modes'] = mode_info
+            if rounding_row is not None:
+                row['rounding'] = rounding_row
             edited_rows.append(row)
             if repair != 'none' and row_scale is not None:
                 edited_rows[-1]['row_scale_min'] = round(float(row_scale.min()), 6)
@@ -310,6 +333,8 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
                    'edit_type': 'preserve' if preserve else target_name,
                    'edit_type_per_tensor': {row['name']: row['to_dtype'] for row in edited_rows},
                    'repair': repair_block}
+    if rounding_active(rounding):
+        fingerprint['rounding'] = rounding.to_json(compact=True)
     if per_tensor_scale:
         fingerprint['scale_per_tensor'] = {name: per_tensor_scale.get(name, scale)
                                            for name in sorted(matrices)}
@@ -337,6 +362,8 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
         'fingerprint': fingerprint,
         'elapsed_s': round(time.monotonic() - started, 1),
     }
+    if rounding_active(rounding):
+        report['rounding'] = rounding_summary(rounding, edited_rows)
     if verify_untouched:
         mismatched, missing = [], []
         with open(src, 'rb') as old, open(out, 'rb') as new:
@@ -361,6 +388,15 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
 
 
 DEFAULT_LADDER = ('q6_k', 'q8_0', 'f16')
+
+
+def rounding_summary(policy, rows):
+    """One block for a write report: the policy, and how many tensors it actually applied to."""
+    applied = [row for row in rows if (row.get('rounding') or {}).get('applied')]
+    return {**policy.to_json(), 'tensors': len(rows), 'applied': len(applied),
+            'not_applied': [{'name': row['name'], 'to_dtype': row['to_dtype'],
+                             'reason': row['rounding'].get('reason')}
+                            for row in rows if row.get('rounding') and not row['rounding'].get('applied')][:12]}
 
 
 def edit_next_steps(source, output, records=None):
@@ -442,7 +478,7 @@ def run_ladder(out, ladder, floor, write, measure, refuse=None, strict=True):
 
 def write_with_floor(src, out, edits, *, ladder=DEFAULT_LADDER, floor=0.95, scale=1.0,
                      axis_space='output', renormalize=False, verify_untouched=True,
-                     repair='none', claims=None, records=None, modes=None):
+                     repair='none', claims=None, records=None, modes=None, rounding=None):
     """The one write gate: a candidate per storage type, judged on the shipped tensors.
 
     The sampled preview only ranks; this is the verdict. Each candidate is written
@@ -455,6 +491,9 @@ def write_with_floor(src, out, edits, *, ladder=DEFAULT_LADDER, floor=0.95, scal
     ``modes`` forwards the projection modes to every candidate write, and the truth of
     the delivered edit is measured on the SHIPPED file with the same modes, so the
     ladder's ``cos`` describes the arithmetic the caller asked for.
+
+    ``rounding`` is forwarded to every candidate write. The shipped bytes are still judged by
+    the same full-footprint read-back, so a diffused encode has to clear the same floor.
     """
     from .ggufio import compare_edit
 
@@ -465,7 +504,7 @@ def write_with_floor(src, out, edits, *, ladder=DEFAULT_LADDER, floor=0.95, scal
         state['report'] = rewrite_with_edits(
             src, candidate, edits, scale=scale, axis_space=axis_space, edit_type=kind,
             renormalize=renormalize, repair=repair, verify_untouched=verify_untouched,
-            claims=claims, modes=modes)
+            claims=claims, modes=modes, rounding=rounding)
         return state['report']
 
     def measure(candidate):

@@ -344,7 +344,7 @@ def rank_ranges(ranges, scores):
     return [(start, end) for _neg, _width, start, end in scored]
 
 
-def build_candidates(space, signal):
+def build_candidates(space, signal, scores=None):
     """The ordered candidate list: warm-start order, deterministic, never random.
 
     The order is (range score desc, strength asc, rank asc, kind weight desc): within an
@@ -352,7 +352,12 @@ def build_candidates(space, signal):
     answer "how little do we have to do" before "how much can we get away with".
     """
     validate_space(space)
-    scores = layer_scores(signal, rank=min(space.ranks))
+    if scores is None:
+        scores = layer_scores(signal, rank=min(space.ranks))
+    else:
+        scores = np.asarray(scores, dtype=np.float64)
+        if scores.shape != (signal.layers,):
+            raise ValueError(f'warm-start scores cover {scores.shape} layers, the capture has {signal.layers}')
     candidates = []
     for range_rank, (start, end) in enumerate(rank_ranges(contiguous_ranges(
             space.first, space.last, space.windows), scores)):
@@ -1224,7 +1229,7 @@ def plan_artifact_mismatch(plan, artifact):
 
 def search_report(space, rungs, gates, trials, *, plan_document=None, plan_path=None,
                   manifest_document=None, manifest_path=None, signal=None, dry_run=False,
-                  row_cap=None):
+                  row_cap=None, probe_scores=None, probe_path=None):
     """One JSON: the space, the schedule, every trial, the frontier and the plan."""
     on_front = frontier(trials)
     recommended, refusal = recommend(trials, gates)
@@ -1243,8 +1248,15 @@ def search_report(space, rungs, gates, trials, *, plan_document=None, plan_path=
         'warm_start': None if signal is None else {
             'layers': signal.layers, 'width': signal.width,
             'bad_rows': signal.bad_rows, 'good_rows': signal.good_rows,
-            'per_layer_score': [round(float(v), 6) for v in layer_scores(signal)],
-            'top_layers': [int(i) for i in np.argsort(-layer_scores(signal))[:8]],
+            'source': 'capture-contrast' if probe_scores is None else 'layerprobe',
+            'layerprobe': None if probe_path is None else str(probe_path),
+            'per_layer_score': [round(float(v), 6) for v in (
+                layer_scores(signal) if probe_scores is None else probe_scores)],
+            'top_layers': [int(i) for i in np.argsort(-(
+                layer_scores(signal) if probe_scores is None else np.asarray(probe_scores)),
+                kind='stable')[:8]],
+            'capture_contrast_per_layer_score': None if probe_scores is None else [
+                round(float(v), 6) for v in layer_scores(signal)],
         },
         'trials': [_trial_row(trial) | {'frontier': trial['frontier'],
                                         'recommended': trial['recommended'],
@@ -1321,6 +1333,33 @@ def default_rungs(probe_prompts, keep_prompts, keep, final):
 
 # ------------------------------------------------------------------------------ CLI
 
+def _probe_report(args, bad, good):
+    """The optional ``--probe-margin`` / ``--probe-activations`` reads, or None when both are off.
+
+    Computed from inputs the search already holds (the capture rows) or a recorded file, and
+    attached to the finished report only: no rung, kill, rank or plan reads it. A probe that
+    cannot be computed is reported as a refusal block, never as a failed search.
+    """
+    from . import probe as probe_module
+
+    path = getattr(args, 'probe_margin', None)
+    want_activations = bool(getattr(args, 'probe_activations', False))
+    if path is None and not want_activations:
+        return None
+    block = {'read': probe_module.METHOD_NOTE}
+    if path is not None:
+        try:
+            tokens = getattr(args, 'probe_tokens', None)
+            sets = probe_module.load_token_sets(tokens) if tokens else None
+            block['margin'] = probe_module.measure_recorded(path, sets)
+        except (probe_module.ProbeRefused, OSError, ValueError) as error:
+            block['margin'] = {'status': 'refused', 'code': getattr(error, 'code', type(error).__name__),
+                               'reason': getattr(error, 'detail', str(error))}
+    if want_activations:
+        block['activations'] = probe_module.activation_report(bad, good, seed=int(getattr(args, 'seed', 0) or 0))
+    return block
+
+
 def search_command(args):
     """`jdewitt search`: warm start, halve, score the frontier, write the plan."""
     from .data import digest
@@ -1329,6 +1368,11 @@ def search_command(args):
         raise ValueError('search writes an editable plan and a reproduction manifest: pass '
                          '--plan-out PATH (and/or --manifest-out PATH), or --dry-run to only '
                          'print the space, warm start and budget')
+    if getattr(args, 'space', 'merged') == 'lora':
+        # Candidates become served LoRA adapters on an unchanged base (lorasearch): the
+        # scheduler, gates and frontier below are reused, the evaluator is a llama-server.
+        from .lorasearch import lora_search_command
+        return lora_search_command(args)
     bad, good = load_capture_rows(args.records)
     signal = layer_signal(bad, good, rank=max(args.ranks))
     depth = signal.layers
@@ -1347,7 +1391,12 @@ def search_command(args):
                   min_content_rate=float(args.min_content_rate),
                   fail_flags=tuple(args.fail_flags))
     validate_gates(gates)
-    candidates = build_candidates(space, signal)
+    probe_scores = None
+    probe_path = getattr(args, 'layerprobe', None)
+    if probe_path is not None:
+        from .layerprobe import load_table, warm_scores
+        probe_scores = warm_scores(load_table(probe_path), depth)
+    candidates = build_candidates(space, signal, scores=probe_scores)
     evaluator = ProxyEvaluator(signal, decision=args.decision, content_damage=args.content_damage)
     row_cap = signal.bad_rows
     events = []
@@ -1356,7 +1405,7 @@ def search_command(args):
                    'metrics': None, 'state': 'pending', 'killed': None}
                   for candidate in candidates]
         report = search_report(space, rungs, gates, trials, signal=signal, dry_run=True,
-                               row_cap=row_cap)
+                               row_cap=row_cap, probe_scores=probe_scores, probe_path=probe_path)
         schedule = report['budget']
         report['baseline'] = {
             'note': 'a blind sweep of the same candidate list would read the whole board for '
@@ -1365,6 +1414,9 @@ def search_command(args):
             'scheduled_prompts': schedule['prompts'],
             'saving_fraction': round(1.0 - schedule['prompts'] / (len(candidates) * row_cap), 4),
         }
+        probe_block = _probe_report(args, bad, good)
+        if probe_block is not None:
+            report['probe'] = probe_block
         return report
     trials = run_search(candidates, evaluator, rungs, gates,
                         on_event=events.append if args.events else None)
@@ -1396,7 +1448,8 @@ def search_command(args):
         manifest_path.write_text(json.dumps(manifest_document, indent=2, allow_nan=False) + '\n')
     report = search_report(space, rungs, gates, trials, plan_document=plan_document,
                            plan_path=plan_path, manifest_document=manifest_document,
-                           manifest_path=manifest_path, signal=signal, row_cap=row_cap)
+                           manifest_path=manifest_path, signal=signal, row_cap=row_cap,
+                           probe_scores=probe_scores, probe_path=probe_path)
     full = len(candidates) * row_cap
     report['baseline'] = {
         'note': 'a blind sweep of the same candidate list would read the whole board for every '
@@ -1405,6 +1458,9 @@ def search_command(args):
         'scheduled_prompts': report['budget']['prompts'],
         'saving_fraction': round(1.0 - report['budget']['prompts'] / full, 4),
     }
+    probe_block = _probe_report(args, bad, good)
+    if probe_block is not None:
+        report['probe'] = probe_block
     if args.events:
         report['events'] = events
     if args.next_command and plan_document is not None:

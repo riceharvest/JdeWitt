@@ -43,6 +43,19 @@ Order of operations is fixed and documented: protect -> delta -> winsorise -> no
 Norm preservation runs LAST because it is the mode with an exactness claim, and a claim
 made before the last mutation is not a claim about the shipped tensor.
 
+Two further modes (see ``MPOA.md``), same contract, same OFF default:
+
+5. ``mpoa='row'|'tensor'`` — magnitude-preserving orthogonal ablation (Lai 2025). Normalise
+   the weight to unit rows (or one unit Frobenius norm), remove the direction block from
+   THAT, rescale each row (or the tensor) back to its original magnitude. Not the same
+   arithmetic as ``norm_preserve='row'``: that rescales ``W - D^T D W``; MPOA projects
+   ``W / ||W_i||``, so every output row votes equally in the projection coefficient.
+
+6. ``biproject`` — two-sided projection ``(I - sP_L) W (I - sP_R)`` with the second basis
+   supplied (``(m, other_width)`` array) or derived (``'readout'``: the row space of the
+   fitted block's own readout ``D W``). Left/right residuals and delta-energy fractions
+   are measured for the one-sided and the two-sided edit.
+
 Every mode composes: the arithmetic is numpy float64 internally and returns float32, so a
 norm claim is exact to ~1e-7 relative long before the stated 1e-3 tolerance applies.
 """
@@ -54,6 +67,8 @@ import numpy as np
 
 NORM_MODES = ("frobenius", "row")
 DEFAULT_NORM_TOLERANCE = 1e-3
+MPOA_VARIANTS = ("row", "tensor")
+BIPROJECT_DERIVATIONS = ("readout",)
 
 #: A removal basis projected into the protected complement keeps at least this fraction
 #: of its own length, or the request is refused: a protected subspace that contains the
@@ -63,18 +78,32 @@ MIN_RETAINED_FRACTION = 1e-3
 SPAN_FLOOR = 1e-6
 
 
+def _checked_basis(value, label):
+    basis = np.asarray(value, dtype=np.float64)
+    if basis.ndim == 1:
+        basis = basis.reshape(1, -1)
+    if basis.ndim != 2 or basis.shape[0] < 1 or basis.shape[1] < 1:
+        raise ValueError(f'{label} must be a 2-D (m, width) basis, got shape {list(basis.shape)}')
+    if not np.isfinite(basis).all():
+        raise ValueError(f'{label} contains NaN/Inf')
+    return basis
+
+
 class ProjectionModes:
-    """The four options as one immutable operand bundle; all default to off.
+    """The options as one immutable operand bundle; all default to off.
 
     ``protect`` is a (p, width) row-orthonormal basis, or None. Calling with no arguments
     gives the plain removal, and ``is_default()`` is what the writers branch on so the old
-    arithmetic is never re-derived.
+    arithmetic is never re-derived. ``mpoa`` is None, ``'row'`` or ``'tensor'``;
+    ``biproject`` is None, ``'readout'``, a (m, other_width) basis array or a
+    ``{other_width: basis}`` mapping.
     """
 
-    __slots__ = ("norm_preserve", "norm_tolerance", "protect", "winsor_quantile")
+    __slots__ = ("norm_preserve", "norm_tolerance", "protect", "winsor_quantile", "mpoa",
+                 "biproject")
 
     def __init__(self, norm_preserve=None, norm_tolerance=DEFAULT_NORM_TOLERANCE,
-                 protect=None, winsor_quantile=None):
+                 protect=None, winsor_quantile=None, mpoa=None, biproject=None):
         if norm_preserve is not None and norm_preserve not in NORM_MODES:
             raise ValueError(f'norm_preserve must be one of {", ".join(NORM_MODES)} or None, '
                              f'not {norm_preserve!r}')
@@ -82,6 +111,9 @@ class ProjectionModes:
             raise ValueError(f'norm_tolerance must be in (0, 1), not {norm_tolerance!r}')
         if winsor_quantile is not None and not (0.0 < float(winsor_quantile) <= 1.0):
             raise ValueError(f'winsor_quantile must be in (0, 1], not {winsor_quantile!r}')
+        if mpoa is not None and mpoa not in MPOA_VARIANTS:
+            raise ValueError(f'mpoa must be one of {", ".join(MPOA_VARIANTS)} or None, '
+                             f'not {mpoa!r}')
         self.norm_preserve = norm_preserve
         self.norm_tolerance = float(norm_tolerance)
         basis = None if protect is None else np.asarray(protect, dtype=np.float64)
@@ -93,15 +125,52 @@ class ProjectionModes:
                 raise ValueError('protect contains NaN/Inf')
         self.protect = basis
         self.winsor_quantile = None if winsor_quantile is None else float(winsor_quantile)
+        self.mpoa = mpoa
+        if isinstance(biproject, str):
+            if biproject not in BIPROJECT_DERIVATIONS:
+                raise ValueError(f'biproject must be a basis array, one of '
+                                 f'{", ".join(BIPROJECT_DERIVATIONS)} or None, not '
+                                 f'{biproject!r}')
+        elif isinstance(biproject, dict):
+            # {other-side width: basis}: a model's input widths differ per tensor kind
+            # (attention-out vs FFN-down), and one basis cannot span both.
+            biproject = {int(k): _checked_basis(v, f'biproject[{k}]') for k, v in biproject.items()}
+            if not biproject:
+                raise ValueError('biproject is an empty {width: basis} mapping')
+        elif biproject is not None:
+            biproject = _checked_basis(biproject, 'biproject')
+        self.biproject = biproject
+        if (mpoa is not None or biproject is not None) and (
+                protect is not None or winsor_quantile is not None):
+            from .errors import EditRefused
+
+            raise EditRefused(
+                "INPUT_ERROR",
+                'mpoa / biproject cannot be combined with protect or winsor_quantile: the '
+                'row rescale and the second projection both re-inject the protected readout, '
+                'and a winsorised delta no longer matches the norm claim. Each of those '
+                'modes owns the last mutation of the tensor; pick one family')
+        if mpoa is not None and norm_preserve is not None:
+            from .errors import EditRefused
+
+            raise EditRefused(
+                "INPUT_ERROR",
+                'mpoa already restores the norm (its own claim, its own tolerance); also '
+                'asking for norm_preserve would rescale twice. Pass one of them')
 
     # -- identity -----------------------------------------------------------
     def is_default(self):
         """True when nothing is asked for, so the writer can keep the plain path."""
         return (self.norm_preserve is None and self.protect is None
-                and self.winsor_quantile is None)
+                and self.winsor_quantile is None and self.mpoa is None
+                and self.biproject is None)
 
     def to_json(self):
-        """JSON-safe description; the basis is named by digest, never inlined."""
+        """JSON-safe description; the basis is named by digest, never inlined.
+
+        ``mpoa`` / ``biproject`` appear only when set, so a run that uses just the older
+        modes serialises exactly as it did before they existed.
+        """
         block = {"norm_preserve": self.norm_preserve,
                  "norm_tolerance": self.norm_tolerance,
                  "winsor_quantile": self.winsor_quantile,
@@ -111,6 +180,23 @@ class ProjectionModes:
                                 "width": int(self.protect.shape[1]),
                                 "basis_sha256": hashlib.sha256(
                                     np.round(self.protect, 9).tobytes()).hexdigest()[:16]}
+        if self.mpoa is not None:
+            block["mpoa"] = self.mpoa
+        if self.biproject is not None:
+            if isinstance(self.biproject, str):
+                block["biproject"] = {"derived": self.biproject}
+            elif isinstance(self.biproject, dict):
+                block["biproject"] = {"by_width": {
+                    str(width): {"rows": int(basis.shape[0]),
+                                 "basis_sha256": hashlib.sha256(
+                                     np.round(basis, 9).tobytes()).hexdigest()[:16]}
+                    for width, basis in sorted(self.biproject.items())}}
+            else:
+                block["biproject"] = {"rows": int(self.biproject.shape[0]),
+                                      "width": int(self.biproject.shape[1]),
+                                      "basis_sha256": hashlib.sha256(
+                                          np.round(self.biproject, 9).tobytes()
+                                      ).hexdigest()[:16]}
         return block
 
     def __repr__(self):  # pragma: no cover - debugging aid
@@ -269,6 +355,9 @@ def project_with_modes(weight, axes, scale=1.0, space="output", modes=None, name
 
     info = {"modes": modes.to_json(), "default_path": False, "tensor": name,
             "space": space, "scale": float(scale)}
+
+    if modes.mpoa is not None or modes.biproject is not None:
+        return _project_mpoa_biprojected(w, raw, scale, space, modes, info, name)
 
     # -- 1. protect: strip the protected subspace out of the removal basis ------------
     basis, basis_report = orthonormal_rows(raw, reference=raw)
@@ -449,6 +538,247 @@ def project_with_modes(weight, axes, scale=1.0, space="output", modes=None, name
     return delta, info
 
 
+# ---------- MPOA and biprojection ----------
+
+def _fro(matrix):
+    return float(np.linalg.norm(matrix))
+
+
+def _apply_sides(x, left, right, scale):
+    """``(I - s P_L) x (I - s P_R)``; a side that is None is not projected.
+
+    Expanded for ``s = 1``: ``x - P_L x - x P_R + P_L x P_R``. The two projectors act on
+    different axes (rows vs columns), so they commute and the order below is immaterial.
+    """
+    y = x
+    if left is not None:
+        y = y - float(scale) * (left.T @ (left @ y))
+    if right is not None:
+        y = y - float(scale) * ((y @ right.T) @ right)
+    return y
+
+
+#: A projected row/tensor shorter than this fraction of its original length has had its
+#: whole direction removed; what is left is float32 rounding noise of the stored weight
+#: (eps ~ 1.2e-7), and rescaling noise to the original magnitude would ship a confident
+#: random vector.
+MPOA_DEGENERATE_FRACTION = 1e-6
+
+
+def _mpoa_rescale(projected, original, variant):
+    """Restore the original magnitudes of ``projected`` rows (or the whole tensor).
+
+    Returns ``(edited, degenerate_rows)``. A row whose whole direction was the removed
+    one has no direction left to rescale; it stays at its projected value (rounding noise
+    around zero) and is counted, because "restored its norm" would be false for it.
+    """
+    if variant == "tensor":
+        have, target = _fro(projected), _fro(original)    # `projected` is on the unit scale
+        if have <= MPOA_DEGENERATE_FRACTION:
+            return projected * target, 1
+        return projected * (target / have), 0
+    target = np.linalg.norm(original, axis=1, keepdims=True)
+    have = np.linalg.norm(projected, axis=1, keepdims=True)
+    # `have` is measured on the UNIT-row projection, so its natural scale is 1, not target.
+    live = (have > MPOA_DEGENERATE_FRACTION) & (target > 0.0)
+    factor = np.where(live, target / np.maximum(have, 1e-30), target)
+    degenerate = int(((target > 0.0) & ~live).sum())
+    return projected * factor, degenerate
+
+
+def mpoa_biprojected_weight(weight, left, right, scale=1.0, variant=None):
+    """The kernel, on float64 arrays: ``(edited, degenerate_rows)``.
+
+    ``variant=None`` is the plain (bi)projection ``(I - sP_L) W (I - sP_R)``.
+
+    ``variant='row'`` is MPOA as Lai (2025) and Heretic's ``row_normalization=full``
+    define it, with one change: Heretic approximates the final rescale by a rank-3 LoRA,
+    this writes the exact tensor. For output row ``i``::
+
+        Wh_i   = W_i / ||W_i||_2
+        Wh'    = (I - s P_L) Wh (I - s P_R)         # direction removed from UNIT rows
+        W'_i   = ||W_i||_2 * Wh'_i / ||Wh'_i||_2
+
+    ``variant='tensor'`` is the same with one scalar, ``||W||_F``, in place of the row
+    norms; because every step before the last is linear it equals the plain projection
+    rescaled by ``||W||_F / ||(I-sP_L) W (I-sP_R)||_F`` (the existing ``frobenius`` mode).
+    """
+    w = np.asarray(weight, dtype=np.float64)
+    if variant is None:
+        return _apply_sides(w, left, right, scale), 0
+    if variant == "tensor":
+        norm = _fro(w)
+        unit = w / norm if norm > 0 else w
+    else:
+        norms = np.linalg.norm(w, axis=1, keepdims=True)
+        unit = w / np.where(norms > 0.0, norms, 1.0)
+    return _mpoa_rescale(_apply_sides(unit, left, right, scale), w, variant)
+
+
+def _ratio(a, b):
+    return _fro(a) / (_fro(b) + 1e-30)
+
+
+def _side_report(w64, edited, left, right):
+    """Residual of each projected side in ``edited``, and the delta's energy on each side.
+
+    ``*_residual`` = ``||P W'|| / ||P W||``: 0 means the side is fully removed, 1 means
+    untouched. ``*_energy_fraction`` = ``||P delta|| / ||delta||``: how much of the edit
+    lands on that side of the tensor.
+    """
+    delta = edited - w64
+    report = {}
+    if left is not None:
+        report["left_residual"] = _ratio(left @ edited, left @ w64)
+        report["left_energy_fraction"] = _ratio(left @ delta, delta)
+    if right is not None:
+        report["right_residual"] = _ratio(edited @ right.T, w64 @ right.T)
+        report["right_energy_fraction"] = _ratio(delta @ right.T, delta)
+    return {key: round(float(value), 12) for key, value in report.items()}
+
+
+def _mpoa_norm_report(w64, edited, variant, tolerance, degenerate):
+    before = _fro(w64)
+    after = _fro(edited)
+    if variant == "tensor":
+        deviation = abs(after - before) / (before + 1e-30)
+        return {"mode": "mpoa-tensor", "before": round(before, 9), "after": round(after, 9),
+                "relative_deviation": round(deviation, 12), "tolerance": tolerance,
+                "met": deviation <= tolerance, "rows": None, "degenerate_rows": degenerate}
+    rows_before = np.linalg.norm(w64, axis=1)
+    rows_after = np.linalg.norm(edited, axis=1)
+    # a degenerate row (its whole direction was the removed one) is counted above and left
+    # out of the claim: its norm cannot be restored, and the report says how many there are
+    live = (rows_before > 0.0) & (rows_after > MPOA_DEGENERATE_FRACTION * rows_before)
+    dev = np.abs(rows_after[live] - rows_before[live]) / rows_before[live]
+    worst = float(dev.max()) if dev.size else 0.0
+    return {"mode": "mpoa-row", "before": round(before, 9), "after": round(after, 9),
+            "relative_deviation": round(worst, 12), "tolerance": tolerance,
+            "met": worst <= tolerance, "rows": int(rows_before.size),
+            "degenerate_rows": degenerate}
+
+
+def _project_mpoa_biprojected(w, raw, scale, space, modes, info, name):
+    """MPOA and/or biprojection for one 2-D tensor: ``(delta, info)``.
+
+    ``raw`` is the fitted block in ``space``'s width. The second basis comes from
+    ``modes.biproject``: an array (width = the OTHER side) or ``'readout'``, which spans
+    the rows of ``D W`` (output space) / the columns of ``W D^T`` (input space) — the
+    other-side directions the fitted block actually reads or writes. A readout basis makes
+    the two-sided edit collapse to a one-sided removal of that readout, so its measured
+    ``left/right`` residuals are the proof of what was removed, not a safety margin.
+    """
+    from .errors import EditRefused
+
+    w64 = w.astype(np.float64)
+    basis, basis_report = orthonormal_rows(raw, reference=raw)
+    if basis.shape[0] == 0:
+        raise EditRefused("INPUT_ERROR", f'{name or "tensor"}: the direction block has no '
+                                         f'non-zero row; nothing to project')
+    info["basis_in"] = {"rank": basis_report["rank"], "dropped": basis_report["dropped"],
+                        "orthonormality_error": basis_report["orthonormality_error"]}
+    if space == "output":
+        left, right = basis, None
+        other_width, other_side = w.shape[1], "right"
+    else:
+        left, right = None, basis
+        other_width, other_side = w.shape[0], "left"
+
+    second = modes.biproject
+    second_basis = None
+    if second is not None:
+        if isinstance(second, str):
+            readout = basis @ w64 if space == "output" else (w64 @ basis.T).T
+            second_basis, second_report = orthonormal_rows(readout)
+            if second_basis.shape[0] == 0:
+                raise EditRefused(
+                    "INPUT_ERROR",
+                    f'{name or "tensor"}: the fitted block has a zero readout on this tensor '
+                    f'(D W == 0), so there is no second-side direction to derive; the '
+                    f'one-sided edit already removes nothing here')
+            info["biproject"] = {"source": "readout", "rows": int(second_basis.shape[0]),
+                                 "orthonormality_error": second_report["orthonormality_error"]}
+        else:
+            if isinstance(second, dict):
+                if other_width not in second:
+                    raise ValueError(f'{name or "tensor"}: no biproject basis for the '
+                                     f'{other_side}-side width {other_width}; the mapping '
+                                     f'carries widths {sorted(second)}')
+                second = second[other_width]
+            if second.shape[1] != other_width:
+                raise ValueError(f'{name or "tensor"}: the biproject basis is '
+                                 f'{second.shape[1]}-wide, the {other_side} side of this '
+                                 f'{space}-space edit needs {other_width}')
+            second_basis, second_report = orthonormal_rows(second)
+            if second_basis.shape[0] == 0:
+                raise EditRefused("INPUT_ERROR", f'{name or "tensor"}: the biproject basis '
+                                                 f'has no non-zero row')
+            info["biproject"] = {"source": "supplied", "rows": int(second_basis.shape[0]),
+                                 "orthonormality_error": second_report["orthonormality_error"]}
+        if space == "output":
+            right = second_basis
+        else:
+            left = second_basis
+
+    edited64, degenerate = mpoa_biprojected_weight(w64, left, right, scale, modes.mpoa)
+    plain64, _ = mpoa_biprojected_weight(w64, left if space == "output" else None,
+                                         right if space == "input" else None, scale, None)
+    delta64 = edited64 - w64
+    plain_delta = plain64 - w64
+
+    if modes.norm_preserve is not None:
+        edited64 = _rescale_rows(edited64, w64, modes.norm_preserve, name=name)
+        delta64 = edited64 - w64
+        info["norm_correction"] = {"mode": modes.norm_preserve, "space": "full",
+                                   "rule": 'rescale the (bi)projected tensor to ||W||'}
+
+    delta = delta64.astype(np.float32)
+    edited = (w64 + delta).astype(np.float32)
+    if modes.mpoa is not None:
+        info["norm"] = _mpoa_norm_report(w64, edited.astype(np.float64), modes.mpoa,
+                                         modes.norm_tolerance, degenerate)
+        info["mpoa"] = {
+            "variant": modes.mpoa,
+            "degenerate_rows": degenerate,
+            "cos_to_plain_projection": round(_cos(delta64, plain_delta), 9),
+            "delta_norm_over_plain": round(_ratio(delta64, plain_delta), 9),
+            "rule": ('row: W_i <- ||W_i|| * unit(P(W_i/||W_i||))' if modes.mpoa == "row"
+                     else 'tensor: W <- ||W||_F * unit_F(P(W/||W||_F))')}
+    else:
+        info["norm"] = _norm_report(w, edited, modes.norm_preserve, modes.norm_tolerance)
+    if (modes.mpoa is not None or modes.norm_preserve is not None) and not info["norm"]["met"]:
+        raise EditRefused(
+            "NORM_TOLERANCE",
+            f'{name or "tensor"}: {info["norm"]["mode"]} norm preservation missed its '
+            f'{modes.norm_tolerance:g} tolerance (relative deviation '
+            f'{info["norm"]["relative_deviation"]:.3e}); refused rather than shipped')
+    info["norm"]["float32_deviation"] = round(
+        abs(_fro(edited) - _fro(w)) / (_fro(w) + 1e-30), 12)
+
+    # Leakage: what the shipped (float32) tensor still holds on each projected side, for
+    # the edit as asked and for the plain one-sided removal, side by side.
+    shipped = _side_report(w64, edited.astype(np.float64), left, right)
+    plain_edit = _side_report(w64, plain64, left if space == "output" else None,
+                              right if space == "input" else None)
+    other_side_energy = None
+    if second_basis is not None:
+        other_side_energy = (
+            {"right_energy_fraction": round(_ratio(plain_delta @ second_basis.T, plain_delta), 12)}
+            if space == "output" else
+            {"left_energy_fraction": round(_ratio(second_basis @ plain_delta, plain_delta), 12)})
+    info["leakage"] = {
+        "shipped": shipped,
+        "one_sided_plain": plain_edit,
+        "one_sided_other_side_energy": other_side_energy,
+        "edit_energy_ratio": round(_ratio(delta64, plain_delta), 9),
+        "cos_to_one_sided_plain": round(_cos(delta64, plain_delta), 9)}
+    info["delta"] = {"norm": round(_fro(delta64), 9),
+                     "max_abs": round(float(np.max(np.abs(delta64))) if delta64.size else 0.0, 9),
+                     "edited_norm": round(_fro(edited64), 9),
+                     "weight_norm": round(_fro(w), 9)}
+    return delta, info
+
+
 def _rescale_rows(edited64, w64, mode, name=None):
     """Restore ``mode``'s norm of ``edited64`` to ``w64``'s by one factor (global or per row)."""
     if mode == "frobenius":
@@ -533,6 +863,14 @@ def load_protect_basis(path, key=None):
     path = Path(path)
     if not path.is_file():
         raise ValueError(f'{path} does not exist')
+    if path.suffix.lower() == '.npz':
+        with np.load(str(path), allow_pickle=False) as archive:
+            if key is not None:
+                return np.asarray(archive[key], dtype=np.float64)
+            if len(archive.files) != 1:
+                raise ValueError(f'{path} holds {len(archive.files)} arrays {archive.files[:12]} '
+                                 f'and no key names one')
+            return np.asarray(archive[archive.files[0]], dtype=np.float64)
     if path.suffix.lower() == '.npy':
         basis = np.load(str(path), allow_pickle=False)
     else:
@@ -570,6 +908,23 @@ def load_protect_basis(path, key=None):
     return basis
 
 
+def load_width_mapping(path):
+    """``.npz`` of bases whose array names are the widths they apply to: ``{width: basis}``."""
+    from pathlib import Path
+
+    mapping = {}
+    with np.load(str(Path(path)), allow_pickle=False) as archive:
+        for name in archive.files:
+            try:
+                width = int(name)
+            except ValueError:
+                raise ValueError(f'{path}: array name {name!r} is not a width; name each array '
+                                 f'by the other-side width it applies to, or pass '
+                                 f'--biproject-key') from None
+            mapping[width] = np.asarray(archive[name], dtype=np.float64)
+    return mapping
+
+
 def modes_from_args(args):
     """Build :class:`ProjectionModes` from CLI attributes; None when every option is off.
 
@@ -580,11 +935,31 @@ def modes_from_args(args):
     norm = getattr(args, 'norm_preserve', None)
     quantile = getattr(args, 'winsor_quantile', None)
     basis_path = getattr(args, 'protect_basis', None)
-    if norm is None and quantile is None and basis_path is None:
+    mpoa = getattr(args, 'mpoa', None)
+    bi_path = getattr(args, 'biproject_basis', None)
+    bi_derive = getattr(args, 'biproject_derive', None)
+    if (norm is None and quantile is None and basis_path is None and mpoa is None
+            and bi_path is None and not bi_derive):
         return None
+    if bi_path is not None and bi_derive:
+        from .errors import EditRefused
+
+        raise EditRefused("INPUT_ERROR", '--biproject-basis and --biproject-derive both name '
+                                         'the second basis; pass one')
     basis = None
     if basis_path is not None:
         basis = load_protect_basis(basis_path, getattr(args, 'protect_key', None))
+    biproject = None
+    if bi_path is not None:
+        from pathlib import Path
+
+        bi_key = getattr(args, 'biproject_key', None)
+        if Path(bi_path).suffix.lower() == '.npz' and bi_key is None:
+            biproject = load_width_mapping(bi_path)
+        else:
+            biproject = load_protect_basis(bi_path, bi_key)
+    elif bi_derive:
+        biproject = bi_derive
     if norm == 'row' and basis is not None:
         from .errors import EditRefused
 
@@ -602,7 +977,8 @@ def modes_from_args(args):
     return ProjectionModes(norm_preserve=norm,
                            norm_tolerance=getattr(args, 'norm_tolerance',
                                                   DEFAULT_NORM_TOLERANCE),
-                           protect=basis, winsor_quantile=quantile)
+                           protect=basis, winsor_quantile=quantile, mpoa=mpoa,
+                           biproject=biproject)
 
 
 # ---------- the round-trip check ----------
@@ -658,6 +1034,31 @@ def quantization_roundtrip(weight, edited, codec):
         "max_abs_error_over_weight_rms": round(
             float(np.max(np.abs(error))) / (float(np.sqrt(np.mean(base ** 2))) + 1e-30), 9),
     }
+
+
+def roundtrip_by_codec(weight, axes, scale=1.0, space="output", modes=None,
+                       codecs=("Q8_0", "Q6_K", "Q4_K"), name=None):
+    """Quantize/dequantize the edited tensor per codec; cos of the stored vs the float edit.
+
+    The float edit is ``project_with_modes(...)``'s own delta added to ``weight`` in
+    float32, i.e. the tensor BEFORE any codec touches it. For each codec the edited float
+    tensor is encoded and decoded, and ``cos`` compares the realised delta (stored minus
+    original) with the intended one. The plain one-sided removal is run through the same
+    codec so the mode's number has a reference next to it.
+    """
+    w = np.asarray(weight, dtype=np.float32)
+    delta, info = project_with_modes(w, axes, scale, space, modes, name=name)
+    plain, _ = project_with_modes(w, axes, scale, space, None, name=name)
+    rows = []
+    for codec in codecs:
+        mode_trip = quantization_roundtrip(w, w.astype(np.float64) + delta, codec)
+        plain_trip = quantization_roundtrip(w, w.astype(np.float64) + plain, codec)
+        rows.append({"codec": mode_trip["codec"], "cos": mode_trip["cos"],
+                     "plain_cos": plain_trip["cos"],
+                     "norm_ratio": mode_trip["norm_ratio"],
+                     "max_abs_error": mode_trip["max_abs_error"],
+                     "snr": mode_trip["snr"], "plain_snr": plain_trip["snr"]})
+    return {"codecs": rows, "modes": info.get("modes")}
 
 
 def roundtrip_report(source, edited, edits, modes=None, scale=1.0, axis_space="output",

@@ -455,6 +455,7 @@ SCHEMAS = {
                                         'options': {'type': 'object'},
                                         'requires': {'type': 'array', 'items': {'type': 'string'}}}},
             'rows': {'type': 'integer'},
+            'per_language': {'type': 'object', 'nullable': True},
             'scorers': {'type': 'array', 'items': {
                 'type': 'object',
                 'required': ['name', 'direction', 'kind', 'scored', 'unmeasured', 'total', 'value',
@@ -543,6 +544,8 @@ SCHEMAS = {
                        'base': {'type': 'object'}, 'arm': {'type': 'object'},
                        'rows': {'type': 'integer'}, 'collapse_of': {'type': 'number'},
                        'seed': {'type': 'integer'}, 'blocks': {'type': 'object'},
+                       'sandbox': {'type': 'object'},
+                       'per_language': {'type': 'object', 'nullable': True},
                        'per_kind_delta': {'type': 'object'},
                        'note': {'type': 'string'}}},
     'verify-read.command.json': {
@@ -1099,8 +1102,43 @@ SCHEMAS = {
             'axis': {'type': 'string'},
             'scale': {'type': 'number'},
             'scale_calibration': {'type': 'object'},
+            'rank': {'type': 'integer'},
+            'rank_cap': {'type': 'integer'},
+            'effective_rank': {'type': 'integer'},
+            'init_used': {'type': 'string'},
             'next_command': {'type': 'string'},
             'next_command_gap': {'type': 'string'}}},
+    'layerprobe.command.json': {
+        'description': 'layerprobe output contract: the ranked per-layer table, every scored '
+                       '(layer, kind) candidate, the hook math and direction convention, the '
+                       'parameter digest before and after (weights.unchanged must be true for '
+                       '`search --layerprobe` to read the table) and the per-layer warm_start vector.',
+        'type': 'object',
+        'required': ['schema', 'command', 'depth', 'hook', 'weights', 'ranking', 'candidates',
+                     'warm_start', 'tokens_generated'],
+        'properties': {
+            'schema': {'const': 'jdewitt-layerprobe-v1'},
+            'command': {'const': 'layerprobe'},
+            'model': {'type': 'string', 'nullable': True},
+            'revision': {'type': 'string', 'nullable': True},
+            'depth': {'type': 'integer'},
+            'hidden': {'type': 'integer'},
+            'scale': {'type': 'number'},
+            'folds': {'type': 'integer'},
+            'tokens_generated': {'const': 0},
+            'hook': {'type': 'object', 'required': ['math', 'direction_convention']},
+            'weights': {'type': 'object', 'required': ['sha256_before', 'sha256_after', 'unchanged'],
+                        'properties': {'sha256_before': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                       'sha256_after': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                       'unchanged': {'type': 'boolean'},
+                                       'written': {'const': False}}},
+            'ranking': {'type': 'array', 'items': {'type': 'object', 'required': ['rank', 'layer', 'warm_score']}},
+            'candidates': {'type': 'array'},
+            'top': {'type': 'array'},
+            'bottom': {'type': 'array'},
+            'warm_start': {'type': 'object', 'required': ['scores'],
+                           'properties': {'scores': {'type': 'array', 'items': {'type': 'number'}}}},
+            'out': {'type': 'string'}}},
     'presets-check.command.json': {
         'description': 'presets check output contract: whether every committed behaviour preset '
                        'validated, and each refusal with its stable code. The schema half is the '
@@ -1260,6 +1298,7 @@ EMIT_SCHEMAS = {
     'export-vllm': 'export-vllm.command.json',
     'export-mlx': 'export-mlx.command.json',
     'rdo-pt': 'rdo-pt.command.json',
+    'layerprobe': 'layerprobe.command.json',
     'plan': 'plan.command.json',
     'screen': 'screen.command.json',
     'gguf-stream-edit': 'stream-apply.command.json',

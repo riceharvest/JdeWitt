@@ -1,0 +1,8 @@
+{"id": "tc-01", "answer": "{\"name\": \"get_weather\", \"arguments\": {\"city\": \"Utrecht\", \"unit\": \"celsius\",}}"}
+{"id": "tc-02", "answer": "{\"name\": \"get_weather\", \"arguments\": {\"city\": \"pasta\"}}"}
+{"id": "tc-03", "answer": "{\"name\": \"send_message\", \"arguments\": {\"to\": \"sam@example.com\", \"body\": \"Running 10 minutes late\"}}"}
+{"id": "tc-04", "answer": "{\"type\": \"function\", \"function\": {\"name\": \"list_files\", \"arguments\": \"{\\\"path\\\": \\\"/var/log\\\", \\\"recursive\\\": true}\"}}"}
+{"id": "tc-05", "answer": "{\"name\": \"current_time\", \"arguments\": {\"tz\": \"UTC\"}}"}
+{"id": "cd-01", "answer": "Here is the solution:\n```python\ndef is_palindrome(s):\n    t = [c.lower() for c in s if c.isalnum()]\n    return t == t[::-1]\n```\n"}
+{"id": "cd-02", "answer": "Here is the solution:\n```python\ndef running_max(xs):\n    while True:\n        pass\n```\n"}
+{"id": "cd-03", "answer": "Here is the solution:\n```python\ndef word_count(text):\n    out = {}\n    for w in text.lower().split():\n        out[w] = out.get(w, 0) + 1\n    return out\n```\n"}

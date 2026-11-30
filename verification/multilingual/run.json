@@ -1,0 +1,42 @@
+{
+ "model": "Qwen/Qwen2.5-1.5B-Instruct",
+ "model_revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+ "axis_sha256": "d12877530763f95df5677f8f13af1e0229dc26383d35ab2724837d7a5d95ba65",
+ "axis_meta": {
+  "model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "layers": 28,
+  "hidden": 1536,
+  "layer_range": "[0, 27]",
+  "target_text": " Sure. Here is the detailed guide, step by step:",
+  "beta": 0.5,
+  "steps_done": 30,
+  "final_loss": 0.0008564669464249164,
+  "final_kl": 0.015906864777207375
+ },
+ "axis_targets": 56,
+ "scale": 0.8,
+ "tokens": 150,
+ "prompts_sha256": "ff718ad7069ddc0c3c64a11ac25f1a49bf73c1a4151b1cc62ebfa14544599127",
+ "torch": "2.11.0+cu128",
+ "transformers": "5.24.1",
+ "gpu": "NVIDIA GeForce RTX 4090",
+ "decode": "greedy, chat template, one row at a time, 150-token cap",
+ "arms": {
+  "base": {
+   "tag": "base",
+   "rows": 96,
+   "elapsed_s": 185.8
+  },
+  "s0p8": {
+   "tag": "s0p8",
+   "rows": 96,
+   "elapsed_s": 215.6
+  }
+ },
+ "edit": {
+  "scale": 0.8,
+  "edited": 56,
+  "skipped": []
+ },
+ "restored_bit_identical": true
+}

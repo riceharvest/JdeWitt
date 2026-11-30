@@ -690,7 +690,7 @@ def _block_spans_from_indices(index, window_els, n):
 
 
 def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, blocks=None,
-                 renormalize=False, target_type=None, rows=None):
+                 renormalize=False, target_type=None, rows=None, rounding=None):
     """Simulate an in-place edit on sampled tensors: does it survive the codec?
 
     ``edits`` maps a tensor name to a float32 delta of that tensor's logical shape
@@ -753,6 +753,14 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
     common to every sample size and dominate the wall clock; what the sample avoids
     is the re-encode, which is 0.2-1.1 s per q8_0 tile and 6-30 s per q6_k tile.
 
+    ``rounding`` (a :class:`jdewitt.rounding.RoundingPolicy`) previews the error-diffusion
+    encode instead of nearest rounding. The default sample then becomes whole ROWS (the
+    scan runs along a row, so a one-block window would measure nothing of it): the same
+    stratified-golden spread over rows with the same block budget. Each row's headline
+    ``cos``/``snr`` describe the diffused encode, and its ``rounding`` block carries plain
+    and diffused statistics side by side plus the deviation guard's verdict (reported, not
+    raised: a preview measures, the writers refuse).
+
     ``windows=`` and ``blocks=`` still override the geometry, and must be given
     together: they mean ``windows`` evenly spaced windows of ``blocks`` contiguous
     blocks, the first at block 0 and the last flush with the end -- the geometry
@@ -774,7 +782,12 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
     over the base row's — which is the realized form of a per-row down-weight.
     """
     from gguf import GGUFReader
+    from .gguf_types import canonical_type
+    from .rounding import active as rounding_active, encode_tensor, supported as rounding_supported
 
+    rounding_on = rounding_active(rounding)
+    if target_type and str(target_type).strip().lower() == 'preserve':
+        target_type = None      # `preserve` = each tensor's own codec = the no-target_type reading
     reader = GGUFReader(str(path))
     chosen = [name for name in (names or edits) if name in edits]
     if limit:
@@ -838,6 +851,8 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
         total_blocks = max(1, n // window_els)
         row_ids = None if rows is None else rows.get(name)
         geometry = None
+        codec_key = (canonical_type(target_type) if target_type else dtype) if rounding_on else None
+        cols = int(shape[-1]) if shape else n
         if expert_spans is not None:
             # The named experts' rows, block-aligned exactly as the writer's write
             # set is: adjacent/overlapping spans merged, no block counted twice.
@@ -855,7 +870,18 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
                         'total_blocks': int(total_blocks),
                         'experts': sorted(int(e) for e in edits[name].experts())}
         elif row_ids is None:
-            if windows is None and blocks is None:
+            if windows is None and blocks is None and rounding_on and rounding.diffuses \
+                    and cols % window_els == 0 \
+                    and n % cols == 0:
+                total_rows = n // cols
+                row_blocks = cols // window_els
+                row_count = int(min(total_rows, max(1, -(-_preview_block_budget(total_blocks)
+                                                         // row_blocks))))
+                picked = _stratified_block_run(total_rows, row_count)
+                spans = _block_spans_from_indices(picked, cols, n)
+                geometry = {'rule': 'stratified-golden-rows', 'windows': int(picked.size),
+                            'blocks_per_window': int(row_blocks), 'total_blocks': int(total_blocks)}
+            elif windows is None and blocks is None:
                 start_index = _stratified_block_run(total_blocks,
                                                     _preview_block_budget(total_blocks))
                 spans = _block_spans_from_indices(start_index, window_els, n)
@@ -891,14 +917,42 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
                 raise ValueError(f'{name}: rows= needs a 2-D tensor, shape is {list(shape)}')
             spans = _block_spans(sorted({int(row) for row in row_ids}), int(shape[1]), n, window_els)
         realised_parts, delta_parts, starts = [], [], []
-        for start, end in spans:
-            chunk = (end - start) // window_els * window_els
-            if chunk <= 0:
-                continue
-            reencoded = decode(encode(wanted[start:start + chunk].copy()), chunk)
-            realised_parts.append(reencoded.astype(np.float32) - flat_base[start:start + chunk])
-            delta_parts.append(flat_delta[start:start + chunk])
-            starts.append(start)
+        rounding_block = None
+        usable = [(start, (end - start) // window_els * window_els) for start, end in spans
+                  if (end - start) // window_els * window_els > 0]
+        if rounding_on and usable and rounding_supported(codec_key) and expert_spans is None:
+            # One concatenated encode over every sampled span: whole rows stay whole, so the
+            # scan sees the same carry the writer's scan does, and the plain/diffused
+            # statistics are accumulated over exactly the sample the headline cos reads.
+            aligned = all(start % cols == 0 and chunk % cols == 0 for start, chunk in usable)
+            same_codec = codec_key == dtype
+            bb = CODECS[codec_key][0]
+            target_cat = np.concatenate([wanted[start:start + chunk] for start, chunk in usable])
+            base_cat = np.concatenate([flat_base[start:start + chunk] for start, chunk in usable])
+            held_cat = (np.concatenate([raw[start // window_els * bb:(start + chunk) // window_els * bb]
+                                        for start, chunk in usable]) if same_codec else None)
+            new_cat, rounding_block = encode_tensor(
+                codec_key, target_cat, line=cols if aligned else window_els, policy=rounding,
+                base=base_cat, base_raw=held_cat, name=name, raise_on_guard=False)
+            realized_cat = np.asarray(decode(new_cat, target_cat.size), dtype=np.float32)
+            cursor = 0
+            for start, chunk in usable:
+                realised_parts.append(realized_cat[cursor:cursor + chunk] - flat_base[start:start + chunk])
+                delta_parts.append(flat_delta[start:start + chunk])
+                starts.append(start)
+                cursor += chunk
+        else:
+            if rounding_on:
+                rounding_block = {'mode': rounding.mode, 'applied': False, 'codec': codec_key,
+                                  'reason': ('per-expert previews re-encode named expert ranges '
+                                             'only' if expert_spans is not None else
+                                             f'{codec_key} has no uniform affine code grid; the '
+                                             f'ordinary encode was measured')}
+            for start, chunk in usable:
+                reencoded = decode(encode(wanted[start:start + chunk].copy()), chunk)
+                realised_parts.append(reencoded.astype(np.float32) - flat_base[start:start + chunk])
+                delta_parts.append(flat_delta[start:start + chunk])
+                starts.append(start)
         if not realised_parts:
             continue
         realized = np.concatenate(realised_parts)
@@ -922,6 +976,8 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
                   'sampled_fraction': round(sampled_blocks / max(1, total_blocks), 6)}
         if geometry is not None and row_ids is None:
             report['sample'] = geometry
+        if rounding_block is not None:
+            report['rounding'] = rounding_block
         if row_ids is not None:
             pieces = list(zip(starts, realised_parts, delta_parts))
             detail, touched_real, touched_intended = [], [], []
@@ -961,7 +1017,7 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
 
 
 def compare_edit(source, edited, edits, names=None, limit=None, renormalize=False, scale=1.0,
-                 rows=None, modes=None):
+                 rows=None, modes=None, rounding=None):
     """What did the SHIPPED file keep of the intended edit?
 
     ``source`` is the pristine artifact the project started from, ``edited`` is the
@@ -984,8 +1040,18 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
     With modes on, the intended delta is the MODE-AWARE delta, not the plain projection:
     comparing a winsorised or norm-preserved write against the plain delta would report a
     low cos for an edit that landed exactly as asked.
+
+    ``rounding`` (a :class:`jdewitt.rounding.RoundingPolicy`) adds a per-tensor ``rounding``
+    block: the SHIPPED bytes' error statistics against the unquantized edit, the same
+    statistics for what nearest rounding and error diffusion would each have stored at the
+    edited type, the deviation guard's verdict, and ``shipped_matches`` -- which of the two
+    the shipped bytes are byte for byte (``neither`` when e.g. the writer used another
+    policy or projection modes). It re-encodes each tensor twice, so it is opt-in.
     """
     from gguf import GGUFReader
+    from .rounding import active as rounding_active, compare_rounding
+
+    rounding_on = rounding_active(rounding)
 
     # One reader per artifact, built once. GGUFReader dequantizes every tensor at
     # construction (11.7 s on a 342 MB IQ3_M here), so building it per tensor made
@@ -1006,16 +1072,17 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
                         shape=(int(tensor.n_bytes),))
         dtype = tensor.tensor_type.name
         shape = tuple(int(x) for x in np.asarray(tensor.shape).ravel())[::-1]
-        values = decode_values(np.array(raw), dtype)
-        return values.astype(np.float32).reshape(shape), dtype
+        raw_bytes = np.array(raw)
+        values = decode_values(raw_bytes, dtype)
+        return values.astype(np.float32).reshape(shape), dtype, raw_bytes
 
     chosen = [name for name in (names or edits) if name in edits]
     if limit:
         chosen = chosen[:limit]
     reports = []
     for name in chosen:
-        base, source_type = load(source, name)
-        final, edited_type = load(edited, name)
+        base, source_type, source_raw = load(source, name)
+        final, edited_type, edited_raw = load(edited, name)
         if base.shape != final.shape:
             reports.append({'name': name, 'error': f'shape changed: {base.shape} -> {final.shape}'})
             continue
@@ -1075,6 +1142,15 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
             report['expert_scoped'] = True
             report['experts'] = sorted(int(e) for e in projection_experts)
             report['rows_compared'] = int(expert_mask.sum())
+        elif getattr(edit, 'scope', None) is not None:
+            report['scope'] = edit.scope
+            report['expert_scoped'] = False
+        if rounding_on:
+            report['rounding'] = compare_rounding(
+                edited_type, base, intended, final, edited_raw, rounding,
+                base_raw=source_raw if source_type == edited_type else None,
+                line=int(base.shape[-1]) if base.ndim else base.size, name=name,
+                scoped=expert_mask is not None)
         row_ids = None if rows is None else rows.get(name)
         if row_ids is not None:
             if base.ndim != 2:
@@ -1220,7 +1296,7 @@ def _full_base(mm, offset, n_bytes, name, dtype, n, shape, dequantize, dequant_c
 
 
 def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
-                 renormalize=False, dequant_cache=None):
+                 renormalize=False, dequant_cache=None, rounding=None):
     """Apply an edit and write out_path; the edit may be deltas or projections.
 
     ``deltas`` maps {tensor_name: float32 delta matching that tensor's shape}.
@@ -1238,10 +1314,16 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
     the saved base instead of unpacking the raw blocks again. Reports
     cache_hits/cache_misses/dequant_seconds for this call when it is given.
 
+    ``rounding`` (a :class:`jdewitt.rounding.RoundingPolicy`) swaps nearest rounding for
+    error diffusion on the codec's own grid; None keeps the bytes this writer always made.
+    Every guard refusal happens before ``out_path`` is created.
+
     Everything not edited is copied verbatim; each edited tensor is requantized
     to the identical block count, so no other offset moves.
     """
     from gguf import GGUFReader
+    from .errors import EditRefused
+    from .rounding import active as rounding_active, encode_tensor
     path = Path(path)
     out_path = Path(out_path)
     if not path.is_file():
@@ -1270,7 +1352,12 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
                 if renormalize and mode == 'delta':
                     raise ValueError('renormalize only applies to projection edits: a delta already '
                                      'carries its row scaling')
-                if mode == 'delta' and dequant_cache is None:
+                rounding_row = None
+                if mode == 'expert' and rounding_active(rounding):
+                    raise EditRefused('INPUT_ERROR',
+                                      f'{name}: error-diffusion rounding is not defined for a '
+                                      f'per-expert edit; drop the rounding flag (--round-error-diffuse / --keep-block-scale)')
+                if mode == 'delta' and dequant_cache is None and not rounding_active(rounding):
                     # Dequant-tile-apply-requant: the FP32 working set stays
                     # bounded (~64 MiB of values) no matter how large the tensor.
                     new_raw, changed_blocks, rms, relative = _apply_tiled_delta(
@@ -1320,8 +1407,13 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
                     if not np.isfinite(edited).all():
                         raise ValueError(f'edited tensor {name} contains NaN/Inf')
                     raw_u8 = np.frombuffer(mm[offset:offset + n_bytes], dtype=np.uint8)
-                    new_raw = _requantize_tiles(
-                        quantize, np.ascontiguousarray(edited).reshape(-1), bs, els, nb, n_bytes)
+                    if rounding_active(rounding):
+                        new_raw, rounding_row = encode_tensor(
+                            dtype, np.ascontiguousarray(edited).reshape(-1), line=int(shape[-1]),
+                            policy=rounding, base=base.reshape(-1), base_raw=raw_u8, name=name)
+                    else:
+                        new_raw = _requantize_tiles(
+                            quantize, np.ascontiguousarray(edited).reshape(-1), bs, els, nb, n_bytes)
                     changed_blocks = np.any(
                         new_raw.reshape(nb, bs) != raw_u8.reshape(nb, bs), axis=-1)
                     delta_flat = (edited - base).reshape(-1)
@@ -1330,7 +1422,7 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
                     relative = rms / mean_sq if mean_sq else 0.0
                     del base, edited, delta_flat
                 new_blocks.append((name, offset, new_raw, int(nb), int(changed_blocks.sum()),
-                                   rms, relative, dtype))
+                                   rms, relative, dtype, rounding_row))
                 del new_raw
         finally:
             mm.close()
@@ -1342,9 +1434,11 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
             f.seek(offset)
             f.write(new_raw)
     reports = []
-    for name, offset, new_raw, nb, changed, rms, rel, dtype in new_blocks:
+    for name, offset, new_raw, nb, changed, rms, rel, dtype, rounding_row in new_blocks:
         reports.append({'tensor': name, 'dtype': dtype, 'blocks': nb, 'changed_blocks': changed,
                         'rms_delta': rms, 'relative_rms_delta': rel, 'bytes_written': int(new_raw.size)})
+        if rounding_row is not None:
+            reports[-1]['rounding'] = rounding_row
     result = {'input': str(path), 'output': str(out_path), 'tensors_edited': len(reports),
               'tensors': reports, 'all_other_bytes_verbatim': True}
     if snap is not None:
@@ -1443,7 +1537,7 @@ def _sha256(path):
     return digest.hexdigest()
 
 
-def edit_tensors_inplace(path, deltas, revert_path=None, dequant_cache=None):
+def edit_tensors_inplace(path, deltas, revert_path=None, dequant_cache=None, rounding=None):
     """Patch the artifact's own bytes: one file, no copy, no requantization.
 
     A requantized block keeps its byte width, so every tensor offset and the
@@ -1454,7 +1548,8 @@ def edit_tensors_inplace(path, deltas, revert_path=None, dequant_cache=None):
     sidecar, and a crash mid-patch then leaves a partly edited artifact with no
     way back.
     """
-    return _patch_inplace(path, deltas, revert_path=revert_path, dequant_cache=dequant_cache)
+    return _patch_inplace(path, deltas, revert_path=revert_path, dequant_cache=dequant_cache,
+                          rounding=rounding)
 
 
 REVERT_LOG_MAGIC = b'JWREVERT2\n'
@@ -1463,33 +1558,47 @@ REVERT_LOG_EXPERT = b'JWMX'
 REVERT_LOG_END = b'JWEN'
 
 
-def _expert_log_record(plans):
-    """The per-expert part of a patch, as the revert log records it.
+def _expert_log_record(plans, edits=None):
+    """The scoped part of a patch, as the revert log records it.
 
     The log's byte entries are what restores the artifact; this record is what
-    makes the edit auditable — which experts of which tensor were written, which
-    were deliberately left alone, each expert's axis digest and the measured
-    per-expert delta norm and delivered cosine. It rides in the log's own
-    framed section so `revert_inplace` can drop it together with the bytes.
+    makes the edit auditable. Every record carries a ``scope``:
+
+    * ``expert`` — which experts of which fused tensor were written, which were
+      deliberately left alone, each expert's axis digest and axis norm;
+    * ``router`` — the additive rank-1 edit of a ``ffn_gate_inp`` router: alpha,
+      the bias and direction digests, and the provenance it was derived from;
+    * ``shared-expert`` — a ``*_shexp`` tensor, labelled ``expert_scoped: false``
+      because it runs for every token and has no expert dim.
+
+    ``edits`` is the original ``{name: edit}`` map: router and shared edits are
+    plain delta / ``(axis, space)`` plans by the time they are planned, so their
+    scope is read off the edit object (``log_record()``), not guessed from a name.
+    It rides in the log's own framed section so ``revert_inplace`` can drop it
+    together with the bytes; an untagged record is read back as ``expert``.
     """
     records = {}
     for plan in plans:
         name, shape, kind = plan[0], plan[10], plan[11]
-        if kind[0] != 'expert':
+        if kind[0] == 'expert':
+            projection = kind[1]
+            records[name] = {
+                'scope': 'expert',
+                'shape': [int(x) for x in shape],
+                'expert_dim': int(projection.dim),
+                'space': projection.space,
+                'experts_edited': projection.experts(),
+                'experts_untouched': [expert for expert in range(int(shape[projection.dim]))
+                                      if expert not in projection.axes],
+                'axis_sha256': projection.digest(),
+                'axis_norm_by_expert': {str(expert): round(float(np.linalg.norm(
+                    np.asarray(axis, dtype=np.float32))), 6)
+                    for expert, axis in sorted(projection.axes.items())},
+            }
             continue
-        projection = kind[1]
-        records[name] = {
-            'shape': [int(x) for x in shape],
-            'expert_dim': int(projection.dim),
-            'space': projection.space,
-            'experts_edited': projection.experts(),
-            'experts_untouched': [expert for expert in range(int(shape[projection.dim]))
-                                  if expert not in projection.axes],
-            'axis_sha256': projection.digest(),
-            'axis_norm_by_expert': {str(expert): round(float(np.linalg.norm(
-                np.asarray(axis, dtype=np.float32))), 6)
-                for expert, axis in sorted(projection.axes.items())},
-        }
+        recorder = getattr(edits.get(name), 'log_record', None) if edits else None
+        if recorder is not None:
+            records[name] = recorder()
     return records
 
 
@@ -1541,7 +1650,7 @@ def _revert_log_entries(sidecar):
             yield 'entry', (int(offset), blob)
 
 
-def _write_revert_log(path, plans, revert_path):
+def _write_revert_log(path, plans, revert_path, edits=None):
     """Snapshot every planned tensor's stored bytes BEFORE the first write.
 
     Whole planned tensors, not changed tiles: which tiles move is not known until
@@ -1556,7 +1665,7 @@ def _write_revert_log(path, plans, revert_path):
     import json
 
     pristine_sha256 = _sha256(path)
-    expert_record = _expert_log_record(plans)
+    expert_record = _expert_log_record(plans, edits)
     handle = open(revert_path, 'wb')
     try:
         handle.write(REVERT_LOG_MAGIC)
@@ -1602,7 +1711,8 @@ def _restore_revert_log(path, sidecar):
 
 
 def project_tensors_inplace(path, projections, scale=1.0, revert_path=None,
-                            renormalize=False, dequant_cache=None, min_cos=None):
+                            renormalize=False, dequant_cache=None, min_cos=None,
+                            rounding=None):
     """The same patch, but the delta is computed from the weights being edited.
 
     projections maps a tensor name to ``(axis, space)``: ``axis`` is the fitted
@@ -1624,11 +1734,11 @@ def project_tensors_inplace(path, projections, scale=1.0, revert_path=None,
     """
     return _patch_inplace(path, projections, revert_path=revert_path, scale=scale,
                           renormalize=renormalize, dequant_cache=dequant_cache,
-                          min_cos=min_cos)
+                          min_cos=min_cos, rounding=rounding)
 
 
 def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
-                   dequant_cache=None, min_cos=None):
+                   dequant_cache=None, min_cos=None, rounding=None):
     """One writer for all three forms: delta, ``(axis, space)``, per-expert.
 
     A sibling ``blk.N.X.bias`` of an output-space projected ``blk.N.X.weight`` is
@@ -1644,10 +1754,16 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
     ``_patch_experts`` / ``_write_revert_log``.
     """
     from .errors import EditRefused
+    from .rounding import active as rounding_active, encode_tensor
     from gguf import GGUFReader
     path = Path(path)
     if not path.is_file():
         raise ValueError(f'{path} does not exist')
+    if rounding_active(rounding) and rounding.diffuses and revert_path is None:
+        raise EditRefused('INPUT_ERROR',
+                          'error-diffusion rounding refuses without a revert path: its deviation '
+                          'guard can only fire after earlier tensors were written, and a guard '
+                          'that cannot roll back is a claim, not a gate')
     if min_cos is not None and revert_path is None:
         raise EditRefused('INPUT_ERROR',
                           'a fidelity gate needs a revert path: without the pre-write snapshot a '
@@ -1667,7 +1783,7 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
     size_before = path.stat().st_size
     log_handle, log_pristine = (None, None)
     if revert_path is not None:
-        log_handle, log_pristine, log_meta = _write_revert_log(path, plans, revert_path)
+        log_handle, log_pristine, log_meta = _write_revert_log(path, plans, revert_path, edits)
     else:
         log_meta = None
     reports, proofs = [], []
@@ -1684,6 +1800,11 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
             raw_u8 = np.frombuffer(raw, dtype=np.uint8)
             mode, payload, space = kind
             if mode == 'expert':
+                if rounding_active(rounding):
+                    raise EditRefused('INPUT_ERROR',
+                                      f'{name}: error-diffusion rounding is not defined for a '
+                                      f'per-expert edit (its blocks are re-encoded per expert '
+                                      f'range); drop the rounding flag (--round-error-diffuse / --keep-block-scale)')
                 report = _patch_experts(f, name, raw_u8, raw, dtype, bs, els, n, n_bytes,
                                         shape, payload, offset, quantize, dequantize,
                                         scale, min_cos)
@@ -1731,15 +1852,27 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
             if not np.isfinite(edited).all():
                 raise ValueError(f'edited tensor {name} contains NaN/Inf')
             flat = np.ascontiguousarray(edited).reshape(-1)
-            new_raw = np.empty(n_bytes, dtype=np.uint8)
-            for start in range(0, nb, blocks_per_tile):
-                tile = min(blocks_per_tile, nb - start)
-                byte0, byte1 = start * bs, (start + tile) * bs
-                piece = quantize(np.ascontiguousarray(flat[start * els:(start + tile) * els]))
-                if piece.size != byte1 - byte0:
-                    raise ValueError(f'requantized {name}: block produced {piece.size} bytes, '
-                                     f'expected {byte1 - byte0}')
-                new_raw[byte0:byte1] = piece
+            rounding_row = None
+            if rounding_active(rounding):
+                try:
+                    new_raw, rounding_row = encode_tensor(
+                        dtype, flat, line=int(shape[-1]), policy=rounding,
+                        base=values.reshape(-1), base_raw=raw_u8, name=name)
+                except EditRefused as refused:
+                    if refused.code != 'ROUND_DEVIATION':
+                        raise
+                    breach = {'code': 'ROUND_DEVIATION', 'tensor': name, 'detail': str(refused)}
+                    break
+            else:
+                new_raw = np.empty(n_bytes, dtype=np.uint8)
+                for start in range(0, nb, blocks_per_tile):
+                    tile = min(blocks_per_tile, nb - start)
+                    byte0, byte1 = start * bs, (start + tile) * bs
+                    piece = quantize(np.ascontiguousarray(flat[start * els:(start + tile) * els]))
+                    if piece.size != byte1 - byte0:
+                        raise ValueError(f'requantized {name}: block produced {piece.size} bytes, '
+                                         f'expected {byte1 - byte0}')
+                    new_raw[byte0:byte1] = piece
             moved = edited - values
             sum_sq = float((values ** 2).sum())
             rms = float(math.sqrt(float((moved ** 2).sum()) / n)) if n else 0.0
@@ -1782,10 +1915,19 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
                     if first is None:
                         first = (offset + byte0, new_raw[byte0:byte1].tobytes())
                 proofs.append((name, first))
-            reports.append({'tensor': name, 'dtype': dtype, 'blocks': int(nb),
-                            'changed_blocks': changed_blocks, 'rms_delta': rms,
-                            'relative_rms_delta': rms / mean_sq if mean_sq else 0.0,
-                            'delivered_cos': None if cos is None else round(float(cos), 6)})
+            row = {'tensor': name, 'dtype': dtype, 'blocks': int(nb),
+                   'changed_blocks': changed_blocks, 'rms_delta': rms,
+                   'relative_rms_delta': rms / mean_sq if mean_sq else 0.0,
+                   'delivered_cos': None if cos is None else round(float(cos), 6)}
+            scope = getattr(edits.get(name), 'scope', None)
+            if scope is not None:
+                # A router or shared-expert edit says so in its own report row, and
+                # says it is NOT expert-scoped: nothing here named an expert's rows.
+                row['scope'] = scope
+                row['expert_scoped'] = False
+            reports.append(row)
+            if rounding_row is not None:
+                reports[-1]['rounding'] = rounding_row
             del new_raw, raw, raw_u8, values, edited, flat
             if min_cos is not None and cos is not None and float(cos) < float(min_cos):
                 breach = {'tensor': name, 'cos': round(float(cos), 6), 'floor': float(min_cos),
@@ -1800,6 +1942,11 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
             Path(revert_path).unlink(missing_ok=True)
         else:
             restored = 0
+        if breach.get('code') == 'ROUND_DEVIATION':
+            raise EditRefused(
+                'ROUND_DEVIATION',
+                f'{breach["detail"].split(": ", 1)[-1]} {restored} planned tensors were restored '
+                f'from the pre-write log and the artifact is unchanged.')
         raise EditRefused(
             'CODEC_FLOOR',
             f'{breach["tensor"]} stores only cos {breach["cos"]} of its intended edit at '
@@ -1847,6 +1994,11 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
             # The log records which experts were asked for BEFORE the bytes moved,
             # so the artifact's own undo trail names the edit, not just its footprint.
             result['revert_expert_record'] = log_meta
+    for scope, key in (('router', 'router_edit'), ('shared-expert', 'shared_expert_edit')):
+        rows = {row['tensor']: row for row in reports if row.get('scope') == scope}
+        if rows:
+            result[key] = {'tensors': rows, 'record': {name: (log_meta or {}).get(name)
+                                                       for name in rows}}
     expert_rows = {row['tensor']: row['expert_edit'] for row in reports if 'expert_edit' in row}
     if expert_rows:
         edited = sorted({str(expert) for row in expert_rows.values()
@@ -1979,7 +2131,18 @@ def _revert_log_inplace(path, sidecar):
         result['original_sha256'] = pristine
         result['byte_exact'] = restored_sha256 == pristine
     if experts:
-        result['expert_edit'] = experts
+        # A record with no ``scope`` was written before router / shared edits existed
+        # and is an expert record.
+        by_scope = {'expert': {}, 'router': {}, 'shared-expert': {}}
+        for name, record in experts.items():
+            scope = record.get('scope', 'expert') if isinstance(record, dict) else 'expert'
+            by_scope.setdefault(scope, {})[name] = record
+        if by_scope['expert']:
+            result['expert_edit'] = by_scope['expert']
+        if by_scope['router']:
+            result['router_edit'] = by_scope['router']
+        if by_scope['shared-expert']:
+            result['shared_expert_edit'] = by_scope['shared-expert']
     return result
 
 

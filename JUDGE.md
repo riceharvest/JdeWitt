@@ -147,7 +147,9 @@ jdewitt bench tasks.jsonl --base base.jsonl --arm arm.jsonl \
 ```
 
 `tasks.jsonl` holds the graded task; `base.jsonl` and `arm.jsonl` hold answers
-`{id, answer}` covering exactly those task ids. Three task families:
+`{id, answer}` covering exactly those task ids. Five task families; the last two,
+`toolcall` and `code` (sandboxed unit tests, pass@1), are specified in
+BENCH-TOOLS-CODE.md. The first three:
 
 ### `numeric` — GSM8K-style exact match
 

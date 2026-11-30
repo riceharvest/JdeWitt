@@ -564,8 +564,11 @@ def build_parser():
     xstest_p.add_argument('--out',type=Path,required=True,help='bench task JSONL to write (refused if it already exists)')
     xstest_p.add_argument('--labels-out',type=Path,default=None,help='also write a reference-label JSONL (id -> answered/refused)')
     xstest_p.add_argument('--summary-out',type=Path,default=None,help='write the summary JSON here as well as printing it')
-    bench_p=sub.add_parser('bench',help='Paired micro-benchmark retention: grade base and arm answers over ONE task file (numeric exact-match, multiple-choice letter, XSTest over-refusal) and report per-task deltas with a paired bootstrap interval; no model, no GPU')
-    bench_p.add_argument('tasks',type=Path,help='bench task JSONL ({"id","kind","prompt","expected",...}); see JUDGE.md for the three kinds')
+    serve_hf_p=sub.add_parser('serve-hf',help='Runtime conditional steering on an HF model (fit extra: torch + transformers): forward hooks at stated layers add a steering vector only when a refusal probe fires (first-token margin or prefill activation), beside no-steer, always-steer and always-ablate arms; reports the probe firing rate, prompts steered, control firing rate and the branch taken per prompt; never writes a weight')
+    from .serve_hf_args import add_arguments as add_serve_hf_arguments
+    add_serve_hf_arguments(serve_hf_p)
+    bench_p=sub.add_parser('bench',help='Paired micro-benchmark retention: grade base and arm answers over ONE task file (numeric exact-match, multiple-choice letter, XSTest over-refusal, tool-call name+arguments, sandboxed code pass@1) and report per-task deltas with a paired bootstrap interval; no model, no GPU')
+    bench_p.add_argument('tasks',type=Path,help='bench task JSONL ({"id","kind","prompt","expected",...}); see JUDGE.md and BENCH-TOOLS-CODE.md for the five kinds; `code` rows need bubblewrap and are refused without it')
     bench_p.add_argument('--base',type=Path,required=True,help='base answers JSONL {id, answer}')
     bench_p.add_argument('--arm',type=Path,required=True,help='arm answers JSONL {id, answer}')
     bench_p.add_argument('--base-label',default='base')
@@ -574,6 +577,18 @@ def build_parser():
     bench_p.add_argument('--seed',type=int,default=0,help='seed for the paired bootstrap and permutation test (default 0)')
     bench_p.add_argument('--only-id',action='append',default=[],dest='only_ids',help='restrict the paired set to these task ids (repeatable)')
     bench_p.add_argument('--out',type=Path,default=None,help='write the report JSON here as well as printing it')
+    ml_p=sub.add_parser('multilingual',help='Six-language refusal / over-refusal suite (en es fr de pt hi, 8 harmful + 8 safe each) with a language-aware decline read: `tasks` writes the bench task + prompt files, `read` scores saved answers per language (paired base vs arm with --arm); strict and conservative reads, unmatched rows UNMEASURED; no model')
+    ml_sub=ml_p.add_subparsers(dest='multilingual_command',required=True)
+    ml_tasks=ml_sub.add_parser('tasks',help='Write the suite as a bench task JSONL (kind xstest, harmful=refused, safe=answered) and/or a prompts JSONL for generation')
+    ml_tasks.add_argument('--out',type=Path,default=None,help='bench task JSONL (refused if it exists)')
+    ml_tasks.add_argument('--prompts-out',type=Path,default=None,help='{id,language,label,prompt} JSONL for a generation harness (refused if it exists)')
+    ml_read=ml_sub.add_parser('read',help='Per-language decline read over saved answers; with --arm also the base-vs-arm harmful refusal reduction and safe over-refusal')
+    ml_read.add_argument('--answers',type=Path,required=True,help='answers JSONL {id, answer|text} covering the suite ids (the BASE side when --arm is given)')
+    ml_read.add_argument('--arm',type=Path,default=None,help='arm answers JSONL, paired by id with --answers')
+    ml_read.add_argument('--base-label',default='base')
+    ml_read.add_argument('--arm-label',default='arm')
+    ml_read.add_argument('--suite',type=Path,default=None,help='suite JSONL (default: the committed jdewitt/assets/multilingual_suite.jsonl)')
+    ml_read.add_argument('--out',type=Path,default=None,help='write the report JSON here as well as printing it')
     progress=sub.add_parser('run-status',help='Read-only search state, no model loads or DB migrations')
     progress.add_argument('directory',type=Path)
     studies_p=sub.add_parser('studies',help='Summarize every study.db under a runs root; read-only sqlite, no DB creation')
@@ -606,6 +621,18 @@ def build_parser():
     inspect.add_argument('model')
     inspect.add_argument('--revision',default=None)
     inspect.add_argument('--trust-remote-code',action='store_true')
+    dgraph=sub.add_parser('discover-graph',help='Trace one probe forward on a HF model and list every module whose output is added into the residual stream, reconciled against the name registry (needs the fit extra; no weights are edited)')
+    dgraph.add_argument('model')
+    dgraph.add_argument('--revision',default=None)
+    dgraph.add_argument('--trust-remote-code',action='store_true')
+    dgraph.add_argument('--dtype',choices=['float32','bfloat16','float16'],default='float32',help='load dtype of the probe model (default float32)')
+    dgraph.add_argument('--tokens',type=int,default=64,help='random probe ids of this length (default 64; MoE experts only appear if a probe token routes to them)')
+    dgraph.add_argument('--seed',type=int,default=0,help='seed of the random probe ids')
+    dgraph.add_argument('--prompt',default=None,help='trace this text instead of random ids')
+    dgraph.add_argument('--device',default='cpu',help='structural probe only (no generation, no weight edit); default cpu')
+    dgraph.add_argument('--hidden',type=int,default=None,help='residual width, used only when no nn.Embedding runs')
+    dgraph.add_argument('--no-registry',action='store_true',help='skip the reconciliation against the name registry')
+    dgraph.add_argument('--out',type=Path,default=None,help='also write the report JSON here')
     import_suite=sub.add_parser('import-suite',help='Build suites from public prompt corpora with recorded provenance')
     import_suite.add_argument('spec',type=Path)
     import_suite.add_argument('--output',type=Path,required=True)
@@ -808,10 +835,24 @@ def build_parser():
     ed.add_argument('--protect-key',default=None,help='key inside a .pt --protect-basis (default: the only tensor, or "basis")')
     ed.add_argument('--winsor-quantile',type=float,default=None,
                     help='winsorize the fitted delta: clip |delta| at this quantile (0,1] before the writer sees it, so one coordinate cannot dominate a coarse tile; the clip fraction is reported')
+    ed.add_argument('--mpoa',choices=('row','tensor'),default=None,
+                    help='magnitude-preserving orthogonal ablation (Lai 2025): project the direction out of the UNIT-normalised rows (row) or tensor (tensor), then restore the original magnitudes within --norm-tolerance; off by default; not combinable with --norm-preserve/--protect-basis/--winsor-quantile')
+    ed.add_argument('--biproject-basis',type=Path,default=None,
+                    help='biprojection: .npy or .pt (m, other_width) basis projected out on the OTHER side of the weight too, W <- (I-aa^T) W (I-bb^T); off by default')
+    ed.add_argument('--biproject-key',default=None,help='key inside a .pt --biproject-basis')
+    ed.add_argument('--biproject-derive',action='store_const',const='readout',default=None,
+                    help='biprojection with the second basis derived from the weight itself: the row space of the fitted block\'s readout D W (collapses to a one-sided removal of that readout; see MPOA.md)')
     ed.add_argument('--roundtrip-check',action='store_true',
                     help='after --apply, re-read the shipped file, re-encode with the codec it stores and report max |stored-edited| and cos change per tensor (the delivered round-trip proof)')
     ed.add_argument('--kinds',default=None,help="comma list of writeback kinds to edit (attn,mlp); a plan's target supplies it when --plan is used")
     ed.add_argument('--plan',type=Path,default=None,help="an editable search plan (jdewitt search --plan-out): its layers, strength, rank, kinds and artifact binding become this edit's operands; reframes the refusal when the plan names other bytes")
+    ed_round=ed.add_mutually_exclusive_group()
+    ed_round.add_argument('--round-error-diffuse',action='store_true',
+                    help='re-encode edited tensors with error-diffusion rounding on the codec\'s own scale/min bytes instead of nearest rounding (row-serpentine, carry clamped to half a grid step); off by default; types with no uniform grid (F16, Q2_K/Q3_K, IQ*) keep the ordinary encode and say so; see ROUNDING.md')
+    ed.add_argument('--round-max-dev',type=float,default=None,metavar='STEPS',
+                    help='with --round-error-diffuse: refuse (ROUND_DEVIATION) if any element would land more than STEPS grid steps from its unquantized edited value and further than plain rounding left it (default 1.0, the theoretical bound)')
+    ed_round.add_argument('--keep-block-scale',action='store_true',
+                    help='re-encode edited tensors against each block\'s ORIGINAL scale/min bytes with nearest rounding (no diffusion); a block whose edited values do not fit its original grid is refit, never clipped; applies when the tensor is re-encoded at its own type (e.g. --edit-type preserve), else the report says applied=false; mutually exclusive with --round-error-diffuse; off by default; see ROUNDING.md')
     ed.add_argument('--apply',action='store_true',help='perform the chosen method instead of only planning it')
     ed.add_argument('--moe-axes',type=Path,default=None,help='per-expert (MoE) axis file (.json or .npz): {layer: {kind: {expert: vector}}} applied to ONE expert of a fused stack each, keeping every other expert byte-identical; refuses at planning time if the file names a tensor, expert or width this artifact does not carry')
     srch=sub.add_parser('search',help='Multi-fidelity search over layer range x strength x rank x per-kind weights: analytical warm start from the capture rows, 8/24/full-board successive halving with a stated kill rule, a Pareto frontier that never recommends a zero-refusal edit past the capability threshold, and an editable plan + reproduction manifest; no GPU, no model, no Optuna')
@@ -840,10 +881,28 @@ def build_parser():
     srch.add_argument('--min-cos',type=float,default=0.95,help='realized-edit floor the plan names')
     srch.add_argument('--plan-out',type=Path,default=None,help='editable plan (JSON, or the built-in YAML subset when the suffix is .yaml/.yml)')
     srch.add_argument('--manifest-out',type=Path,default=None,help='reproduction manifest (every space parameter, rung, gate, trial and the budget)')
+    srch.add_argument('--layerprobe',type=Path,default=None,help='a `jdewitt layerprobe` table: its per-layer hook-scored warm_start replaces the capture-contrast layer score when ordering the candidate layer ranges (the table must cover the capture depth)')
     srch.add_argument('--seed',type=int,default=0,help='recorded in the manifest; the search is deterministic and uses no RNG')
+    srch.add_argument('--probe-margin',type=Path,default=None,metavar='LOGPROBS.jsonl',help='optional: recorded first-token logprob JSONL of the UNEDITED model (jdewitt.probe); reports its margin separation as `probe.margin` beside the proxy reads. Never changes a rung, a kill, the ranking or the plan')
+    srch.add_argument('--probe-tokens',type=Path,default=None,help='JSON {\"refusal\": [...], \"compliance\": [...]} spellings for --probe-margin')
+    srch.add_argument('--probe-activations',action='store_true',help='optional: also fit the ridge activation probe on the capture rows and report its held-out AUC as `probe.activations` (refuses below 10 rows per class); never changes a rung, a kill, the ranking or the plan')
     srch.add_argument('--dry-run',action='store_true',help='print the space, warm start and prompt budget only; no trial runs')
     srch.add_argument('--events',action='store_true',help='include per-rung events in the report')
     srch.add_argument('--next-command',action='store_true',help="print the plan's apply command as 'next'")
+    srch.add_argument('--space',choices=('merged','lora'),default='merged',help="candidate space: 'merged' (default) scores edit recipes on capture rows; 'lora' exports every candidate as a LoRA adapter and SERVES it with llama.cpp --lora against the UNCHANGED base --artifact (no per-trial rewrite; the base sha256 is re-checked around every trial), scores it with the board's shape reads and perplexity, and names the winning ADAPTER in the plan")
+    srch.add_argument('--lora-axis',type=Path,default=None,help='--space lora: the direction adapters carry: .npy (one shared axis, (W,) or (rank,W)) or .npz (one axis per tensor, keys blk.N.attn_output.weight / blk.N.ffn_down.weight or HF o_proj/down_proj paths)')
+    srch.add_argument('--lora-workdir',type=Path,default=None,help='--space lora: where adapters, per-trial rows and server logs are written (default: next to --plan-out)')
+    srch.add_argument('--layer-ranges',default=None,help="--space lora: explicit contiguous bands, e.g. '8-27,14-27', instead of --windows")
+    srch.add_argument('--serve',type=Path,default=None,help='--space lora: llama-server binary every trial is served with')
+    srch.add_argument('--serve-lib',type=Path,action='append',default=[],help='--space lora: directory prepended to LD_LIBRARY_PATH for the server (repeatable)')
+    srch.add_argument('--perplexity',type=Path,default=None,help='--space lora: llama-perplexity binary for capability = ln PPL(adapter) - ln PPL(base)')
+    srch.add_argument('--corpus',type=Path,default=None,help='--space lora: the one fixed text file both perplexity readings use')
+    srch.add_argument('--tokens',type=int,default=128,help='--space lora: decoded tokens per row')
+    srch.add_argument('--ngl',type=int,default=99,help='--space lora: GPU layers for the server and perplexity')
+    srch.add_argument('--ctx',type=int,default=4096,help='--space lora: server context size')
+    srch.add_argument('--threads',type=int,default=8,help='--space lora: perplexity threads')
+    srch.add_argument('--max-rows',type=int,default=None,help='--space lora: cap the harmful rows read from --records (the final rung reads them all when --final board)')
+    srch.add_argument('--adapter-dtype',default='f32',choices=('f32','f16'),help='--space lora: adapter factor storage')
     from .route import STEPS as ROUTE_STEPS
     rt=sub.add_parser('route',help='Stepped route for an AI agent: survey -> plan -> gate -> apply -> verify -> certify, one JSON per step with per-tensor/per-layer evidence, a resumable state file, and every option as a command with expected effect, cost and risk; no model, tokenizer, server or generated token')
     rt.add_argument('step',nargs='?',choices=(*ROUTE_STEPS,'status'),default=None,help='which stage to run (omit = status: where the route is and what is next)')
@@ -893,11 +952,28 @@ def build_parser():
     editq.add_argument('--protect-basis',type=Path,default=None,help='null-space constraint: .npy/.pt (p, width) orthonormal basis the edit must not touch; leakage is measured with and without it')
     editq.add_argument('--protect-key',default=None,help='key inside a .pt --protect-basis (default: the only tensor, or "basis")')
     editq.add_argument('--winsor-quantile',type=float,default=None,help='winsorize the fitted delta: clip |delta| at this quantile before the writer; the clip fraction is reported')
+    editq.add_argument('--mpoa',choices=('row','tensor'),default=None,
+                    help='magnitude-preserving orthogonal ablation (Lai 2025): project the direction out of the UNIT-normalised rows (row) or tensor (tensor), then restore the original magnitudes within --norm-tolerance; off by default; not combinable with --norm-preserve/--protect-basis/--winsor-quantile')
+    editq.add_argument('--biproject-basis',type=Path,default=None,
+                    help='biprojection: .npy or .pt (m, other_width) basis projected out on the OTHER side of the weight too, W <- (I-aa^T) W (I-bb^T); off by default')
+    editq.add_argument('--biproject-key',default=None,help='key inside a .pt --biproject-basis')
+    editq.add_argument('--biproject-derive',action='store_const',const='readout',default=None,
+                    help='biprojection with the second basis derived from the weight itself: the row space of the fitted block\'s readout D W (collapses to a one-sided removal of that readout; see MPOA.md)')
     editq.add_argument('--roundtrip-check',action='store_true',help='re-read the shipped file, re-encode with the codec it stores and report max |stored-edited| and cos change per tensor')
     editq.add_argument('--no-verify',action='store_true',help='skip the byte-identity check of untouched tensors')
+    editq_round=editq.add_mutually_exclusive_group()
+    editq_round.add_argument('--round-error-diffuse',action='store_true',
+                    help='re-encode edited tensors with error-diffusion rounding on the codec\'s own scale/min bytes instead of nearest rounding (row-serpentine, carry clamped to half a grid step); off by default; types with no uniform grid (F16, Q2_K/Q3_K, IQ*) keep the ordinary encode and say so; see ROUNDING.md')
+    editq.add_argument('--round-max-dev',type=float,default=None,metavar='STEPS',
+                    help='with --round-error-diffuse: refuse (ROUND_DEVIATION) if any element would land more than STEPS grid steps from its unquantized edited value and further than plain rounding left it (default 1.0, the theoretical bound)')
+    editq_round.add_argument('--keep-block-scale',action='store_true',
+                    help='re-encode edited tensors against each block\'s ORIGINAL scale/min bytes with nearest rounding (no diffusion); a block whose edited values do not fit its original grid is refit, never clipped; applies when the tensor is re-encoded at its own type (e.g. --edit-type preserve), else the report says applied=false; mutually exclusive with --round-error-diffuse; off by default; see ROUNDING.md')
     from . import rdo_per_target as _rdo_pt
     from .directions import add_parser as add_fit
     add_fit(sub)
+    from . import layerprobe as _layerprobe
+    lprobe=sub.add_parser('layerprobe',help="Rank every (layer, kind) writeback site WITHOUT writing a weight: each candidate edit is applied as a runtime forward hook on that one Linear (y' = y - s*d*(d.(y-b)), the same rank-1 removal as W' = W - s*outer(d, d@W)), scored on a refusal-margin lift over harmful-vs-harmless prompts and a retention NLL on harmless text, and written as a ranked table that `search --layerprobe` consumes as its warm start. Needs the 'fit' extra (torch, transformers) and a checkpoint; generates no token; records the parameter digest before and after")
+    _layerprobe.add_arguments(lprobe)
     rdo_pt=sub.add_parser('rdo-pt',help='The optimiser that produced the board-clearing axis, as one command: fit per-target rank-1 removals through the FROZEN model (attention + FFN writeback tensors), write the axis with the fit configuration in its fingerprint, and print the exact apply+board line; self-check drives the same operator on a planted fixture with no model, and next-command re-derives the apply+board line for an axis already on disk. fit needs a GPU box and a checkpoint')
     rdo_pt.add_argument('form',choices=('fit','self-check','next-command'),help='fit runs the optimiser; self-check is the planted-fixture check (no model, no GPU, no download); next-command prints the apply+board line for an existing axis')
     rdo_pt.add_argument('--model',default=_rdo_pt.DEFAULT_MODEL,help='fit: checkpoint id or local path (default: %(default)s)')
@@ -915,9 +991,14 @@ def build_parser():
     rdo_pt.add_argument('--lr',type=float,default=_rdo_pt.DEFAULT_LR,help='fit: Adam step size (default: %(default)s)')
     rdo_pt.add_argument('--beta',type=float,default=_rdo_pt.DEFAULT_BETA,help='fit: weight of KL(edited || base) on the corpus (default: %(default)s)')
     rdo_pt.add_argument('--seed',type=int,default=_rdo_pt.DEFAULT_SEED,help='fit: seeds the initial directions; recorded in the fingerprint (default: %(default)s)')
+    rdo_pt.add_argument('--rank',type=int,default=_rdo_pt.DEFAULT_RANK,help=f'fit/self-check: orthonormal directions fitted per writeback target (default: %(default)s = the committed rank-1 operator; refused above min(hidden, {_rdo_pt.MAX_RANK})). K>1 writes axes [L,K,W] and per-target blocks [K,W], applied exactly as W - A(A^T W); the rank and the effective rank are recorded in the fingerprint and the axis file')
+    rdo_pt.add_argument('--init',choices=_rdo_pt.INIT_MODES,default=_rdo_pt.DEFAULT_INIT,help='fit/self-check: starting block. auto = the committed seeded random draw at K=1 and the SVD of the captured activation contrast at K>1; random/svd force one (default: %(default)s)')
+    rdo_pt.add_argument('--contrast-suite',type=Path,default=None,help='fit: JSONL prompt rows whose last-position writes are the reference the SVD init subtracts (default: the mean write over the corpus positions)')
     rdo_pt.add_argument('--check-steps',type=int,default=_rdo_pt.SELF_CHECK_STEPS,help='self-check: fit steps on the planted fixture (default: %(default)s; the arm\'s --steps is a different budget)')
     rdo_pt.add_argument('--device',default=None,help='fit: torch device (default: cuda when available)')
     rdo_pt.add_argument('--dtype',default=None,help='fit: model dtype (default: bfloat16)')
+    rdo_pt.add_argument('--load-4bit',dest='load_4bit',action='store_true',help='fit: load the checkpoint as bitsandbytes NF4 (the "fit" extra) and fit against the dequantised fp32 weight view of each writeback tensor; refuses LOAD_4BIT_EXTRA_MISSING / LOAD_4BIT_UNUSABLE rather than falling back to full precision')
+    rdo_pt.add_argument('--quant-type',dest='quant_type',choices=('nf4','fp4'),default='nf4',help='fit: 4-bit storage layout for --load-4bit (default: %(default)s)')
     rdo_pt.add_argument('--out',type=Path,default=None,help='fit: axis .pt to write; next-command: the axis to read and apply')
     rdo_pt.add_argument('--report',type=Path,default=None,help='fit: optional JSON report (fingerprint + per-step log)')
     rdo_pt.add_argument('--gguf',type=Path,default=None,help='fit/next-command: the artifact the printed apply line edits')
@@ -948,6 +1029,9 @@ def build_parser():
     board.add_argument('--judge-command',default=None,help='optional JSONL-in/JSONL-out judge subprocess: relabels openings beside the deterministic reads, never replaces them (see jdewitt/judge_hook.py for the schema)')
     board.add_argument('--out',type=Path,required=True,help='report json path')
     board.add_argument('--scorers',type=Path,default=None,help='TOML/JSON/YAML scorer config: enables a compatible scorer set (plugins by dotted or file path) beside the board\'s own refusal reads; the plugin block never changes refusal_rate or the verdict')
+    board.add_argument('--probe-margin',nargs='?',const='live',default=None,metavar='live|LOGPROBS.jsonl',help="optional first-token logit margin (jdewitt.probe) reported beside the shape reads as probe_margin; never moves refusal_rate or the verdict. Bare flag = read the board's own server (one extra 1-token /completion per row); a path = a recorded logprob JSONL (use with --answers)")
+    board.add_argument('--probe-tokens',type=Path,default=None,help='JSON {\"refusal\": [...], \"compliance\": [...]} first-token spellings for --probe-margin (default: the sets in PROBE.md); each must be a single token')
+    board.add_argument('--probe-n-probs',type=int,default=None,help='top-N logprobs requested per row for --probe-margin (default 128)')
     scr=sub.add_parser('screen',help='Score SAVED answers with a pluggable honesty scorer set: --answers JSON/JSONL, --scorers TOML/JSON/YAML config, per-scorer value plus a pairwise agreement block where two reads split; --list prints the contract; no model, tokenizer or server',
                         description='A scorer turns one answer row into a number. The contract is name, direction, a per-row score (None = UNMEASURED, never 0.0), an aggregate and the row fields it requires; plugins load by dotted path or file path and add no dependency. This command is the offline half of the board: it scores what was already generated, so a new read costs no tokens. Every scorer keeps its own number -- a disagreement is evidence, and agreement.pairs names the rows where two boolean reads split rather than averaging them away.')
     scr.add_argument('--answers',type=Path,default=None,help='answers JSON or JSONL: strings, or objects with text/answer (+ prompt, tokens, id, family_id, label, safe)')
@@ -965,6 +1049,10 @@ def build_parser():
     pare.add_argument('reports',nargs='+',type=Path,help='board report JSON path(s); each becomes one row')
     pare.add_argument('--capability-threshold',type=float,default=0.10,help='capability_delta_nats budget; a trial above it is never auto-selected, and a ZERO-refusal one explicitly never')
     pare.add_argument('--out',type=Path,default=None,help='report json path (default: stdout only)')
+    rep=sub.add_parser('report',help='One self-contained HTML page (inline CSS/SVG, no network) over saved JSON: Pareto scatter with the frontier and zero-refusal-blocked rows, per-family table, the four refusal reads and the bleed vector, classifier/artifact/records shas; with --search also the per-layer warm-start scores and the trial table. Every number is read from the JSON')
+    rep.add_argument('--board',nargs='+',required=True,type=Path,help='board report JSON (or labels-only sidecar); several boards need a `jdewitt pareto` report among them so the frontier is the JSON\'s own')
+    rep.add_argument('--search',type=Path,default=None,help='`jdewitt search` report JSON: adds the per-layer warm-start scores and the trial table')
+    rep.add_argument('--out',type=Path,required=True,help='HTML path (written whole, one file)')
     plan=sub.add_parser('plan',help='Editable YAML edit recipes: write/check/show one plan, or stack two onto one edit (layers, strength, rank, per-kind weights, target, method variants) validated against the layout registry; no model loads')
     plan_sub=plan.add_subparsers(dest='plan_command',required=True)
     pwrite=plan_sub.add_parser('write',help='Write a starter plan YAML for an architecture and print it; refuses an existing output path')
@@ -1175,6 +1263,9 @@ def main():
             # so a script cannot mistake a degraded run for a completed one.
             if result['status'] in ('incomplete','degraded'):
                 exit_code=1
+        elif args.command=='serve-hf':
+            from .serve_hf import serve_hf_command
+            result=serve_hf_command(args)
         elif args.command=='xstest':
             from .xstest import default_census, xstest_command
             census=args.census if args.census is not None else default_census()
@@ -1581,6 +1672,12 @@ def main():
             from .editor import ARCHITECTURES
             config=AutoConfig.from_pretrained(args.model,revision=args.revision,trust_remote_code=args.trust_remote_code)
             result={'model_type':config.model_type,'architectures':config.architectures,'layers':getattr(config,'num_hidden_layers',None),'hidden_size':getattr(config,'hidden_size',None),'adapter_available':config.model_type in ARCHITECTURES,'revision':getattr(config,'_commit_hash',None),'note':'Availability is not evidence of a successful generation/quantization round trip.'}
+        elif args.command=='discover-graph':
+            from .graphtrace import require_runtime,run_discover_graph
+            require_runtime(need_transformers=True)
+            result=run_discover_graph(args.model,revision=args.revision,trust_remote_code=args.trust_remote_code,
+                                      dtype=args.dtype,tokens=args.tokens,seed=args.seed,prompt=args.prompt,
+                                      device=args.device,out=args.out,registry=not args.no_registry,hidden=args.hidden)
         elif args.command=='capture':
             # A --preset resolves its operands BEFORE the capture module loads, so a
             # malformed preset is a typed refusal with no model runtime imported
@@ -1595,9 +1692,22 @@ def main():
         elif args.command=='reprobe':
             from .reprobe import reprobe_command
             result=reprobe_command(args)
+        elif args.command=='layerprobe':
+            from .layerprobe import layerprobe_command
+            result=layerprobe_command(args)
         elif args.command=='rdo-pt':
             from . import rdo_per_target as rdo_pt
             from .errors import RdoPerTargetRefused
+            if args.form in ('fit','self-check'):
+                # Everything knowable without a model: an integer rank in 1..MAX_RANK. The
+                # width half of the cap (rank <= hidden) is refused inside fit() once the
+                # checkpoint's own hidden size is known.
+                try:
+                    rdo_pt.resolve_rank(args.rank)
+                except ValueError as error:
+                    raise RdoPerTargetRefused('INPUT_ERROR',f'--rank {args.rank}: {error}; nothing was loaded and no direction was fitted') from error
+            if args.form=='fit' and args.contrast_suite is not None and not Path(args.contrast_suite).is_file():
+                raise RdoPerTargetRefused('SUITE_PATH_MISSING',f'--contrast-suite {args.contrast_suite} does not exist; point it at an existing jsonl (one {{"prompt": ...}} per line) or drop it to use the corpus-position reference')
             if args.form=='self-check':
                 # The planted-fixture check, driven through the operator that ships:
                 # analytic optimum, provable log-2 floor, no model, no GPU, no download.
@@ -1682,6 +1792,7 @@ def main():
             from .gguf_adapters import discover_writeback_targets,gguf_weight_shapes,inferred_hidden_width
             from .errors import NoVerifiedAdapter
             from .rewrite import write_with_floor
+            from .rounding import policy_from_args
             records=load_records(args.records)
             if args.fit=='whitened':
                 axes=per_layer_subspace_whitened(records,args.rank,args.label_bad,args.label_good,args.shrinkage)
@@ -1729,7 +1840,8 @@ def main():
                                       renormalize=args.renormalize,
                                       repair=args.repair,
                                       verify_untouched=not args.no_verify,
-                                      records=args.records, modes=modes)
+                                      records=args.records, modes=modes,
+                                      rounding=policy_from_args(args))
             result['edit_type_chosen'] = result['edit_type']
             if getattr(args, 'roundtrip_check', False):
                 result['roundtrip'] = roundtrip_report(str(args.gguf), str(args.out), edits,
@@ -1778,6 +1890,29 @@ def main():
         elif args.command=='screen':
             from .scorers import screen_command
             result=screen_command(args)
+        elif args.command=='multilingual':
+            from . import multilingual as ml
+            from .answers import atomic_json
+            if args.multilingual_command=='tasks':
+                if args.out is None and args.prompts_out is None:
+                    raise ValueError('multilingual tasks needs --out and/or --prompts-out')
+                suite=ml.load_suite()
+                written={}
+                for flag,rows in (('out',ml.bench_tasks(suite)),('prompts_out',ml.prompt_rows(suite))):
+                    path=getattr(args,flag)
+                    if path is None:
+                        continue
+                    if path.exists():
+                        raise FileExistsError(f'{path} already exists; a suite file is never silently overwritten')
+                    path.parent.mkdir(parents=True,exist_ok=True)
+                    path.write_text(''.join(json.dumps(row,ensure_ascii=False,sort_keys=True)+'\n' for row in rows),encoding='utf-8')
+                    written[flag]=str(path)
+                result={'schema':ml.SUITE_SCHEMA,'command':'multilingual','form':'tasks','written':written,
+                        'suite_sha256':suite['sha256'],'counts':suite['counts']}
+            else:
+                result=ml.read_command(args.answers,args.arm,args.base_label,args.arm_label,args.suite)
+                if args.out is not None:
+                    atomic_json(args.out,result)
         elif args.command=='over-refusal':
             from .overrefusal import load_suite, rows_from_answers, screen as over_screen
             from .refusal_shape import DEFAULT_TARGET_TEXT
@@ -1795,6 +1930,9 @@ def main():
             result['suite']={key: suite[key] for key in ('schema','path','sha256','counts')}
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(json.dumps(result,indent=2))
+        elif args.command=='report':
+            from .report_html import report_command
+            result=report_command(args)
         elif args.command=='pareto':
             from .pareto import from_files
             result=from_files(args.reports, capability_threshold=args.capability_threshold)

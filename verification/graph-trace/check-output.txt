@@ -1,0 +1,55 @@
+$ ruff check jdewitt/graphtrace.py jdewitt/errors.py jdewitt/cli.py tests/test_graphtrace.py
+All checks passed!
+
+$ pytest tests/test_graphtrace.py -v -n 0
+============================= test session starts ==============================
+platform linux -- Python 3.12.12, pytest-9.2.0, pluggy-1.7.0 -- /home/dario/trace-venv/bin/python
+rootdir: /home/dario/trace-ws
+configfile: pyproject.toml
+plugins: xdist-3.8.0, anyio-4.16.0
+collecting ... collected 33 items
+tests/test_graphtrace.py::test_trace_finds_exactly_the_planted_writers PASSED [  3%]
+tests/test_graphtrace.py::test_trace_ignores_look_alike_non_writers PASSED [  6%]
+tests/test_graphtrace.py::test_gates_are_reported_and_are_not_writers PASSED [  9%]
+tests/test_graphtrace.py::test_writer_facts_shape_scale_and_wrappers PASSED [ 12%]
+tests/test_graphtrace.py::test_trace_is_not_vacuous_a_planted_extra_write_is_found PASSED [ 15%]
+tests/test_graphtrace.py::test_post_norm_write_is_flagged_not_linear PASSED [ 18%]
+tests/test_graphtrace.py::test_no_stream_origin_is_a_typed_refusal PASSED [ 21%]
+tests/test_graphtrace.py::test_model_state_is_restored PASSED            [ 24%]
+tests/test_graphtrace.py::test_residual_idioms_in_place_alpha_addcmul_sub PASSED [ 27%]
+tests/test_graphtrace.py::test_write_assembled_through_in_place_slice_assignment_is_followed PASSED [ 30%]
+tests/test_graphtrace.py::test_no_op_view_does_not_cut_the_data_flow PASSED [ 33%]
+tests/test_graphtrace.py::test_unexecuted_expert_is_reported_not_executed_not_as_a_non_writer PASSED [ 36%]
+tests/test_graphtrace.py::test_reconcile_buckets_matched_registry_only_graph_only PASSED [ 39%]
+tests/test_graphtrace.py::test_real_dense_architectures_match_the_registry_exactly[qwen2] PASSED [ 42%]
+tests/test_graphtrace.py::test_real_dense_architectures_match_the_registry_exactly[llama] PASSED [ 45%]
+tests/test_graphtrace.py::test_real_dense_architectures_match_the_registry_exactly[gemma2] PASSED [ 48%]
+tests/test_graphtrace.py::test_gemma_post_norm_writers_are_flagged_renormalized PASSED [ 51%]
+tests/test_graphtrace.py::test_qwen2_moe_result_does_not_depend_on_the_experts_kernel[eager] PASSED [ 54%]
+tests/test_graphtrace.py::test_qwen2_moe_result_does_not_depend_on_the_experts_kernel[grouped_mm] PASSED [ 57%]
+tests/test_graphtrace.py::test_qwen2_moe_result_does_not_depend_on_the_experts_kernel[batched_mm] PASSED [ 60%]
+tests/test_graphtrace.py::test_other_real_architectures_by_structure[gpt_neox-names0] PASSED [ 63%]
+tests/test_graphtrace.py::test_other_real_architectures_by_structure[gpt2-names1] PASSED [ 66%]
+tests/test_graphtrace.py::test_other_real_architectures_by_structure[qwen3_next-names2] PASSED [ 69%]
+tests/test_graphtrace.py::test_other_real_architectures_by_structure[gpt_oss-names3] PASSED [ 72%]
+tests/test_graphtrace.py::test_qwen2_moe_router_and_shared_expert_tensors PASSED [ 75%]
+tests/test_graphtrace.py::test_unregistered_architecture_is_all_graph_only PASSED [ 78%]
+tests/test_graphtrace.py::test_registry_only_names_a_declared_projection_that_ran_but_never_wrote PASSED [ 81%]
+tests/test_graphtrace.py::test_refuses_naming_the_extra_when_torch_is_missing PASSED [ 84%]
+tests/test_graphtrace.py::test_cli_without_torch_refuses_before_loading_anything PASSED [ 87%]
+tests/test_graphtrace.py::test_an_empty_namespace_directory_named_torch_is_not_torch PASSED [ 90%]
+tests/test_graphtrace.py::test_a_torch_that_cannot_be_imported_is_named_not_swallowed PASSED [ 93%]
+tests/test_graphtrace.py::test_help_and_commands_stay_torch_free PASSED  [ 96%]
+tests/test_graphtrace.py::test_cli_end_to_end_on_a_saved_tiny_checkpoint PASSED [100%]
+============================= 33 passed ==============================
+
+$ python3 -m jdewitt.cli discover-graph Qwen/Qwen2.5-0.5B-Instruct   # host python3.14: ~/.local/.../torch is an empty namespace dir
+{"error": {"code": "GRAPH_TRACE_EXTRA_MISSING", "type": "GraphTraceRefused", "message": "GRAPH_TRACE_EXTRA_MISSING: discover-graph needs the 'fit' extra and it is not usable here (torch: found only as an empty namespace directory ['/home/dario/.local/lib/python3.14/site-packages/torch'], not a package). Nothing was loaded. Install it with pip install \"jdewitt[fit]\" in the interpreter that runs this command; the GGUF edit/route/bank paths do not need it.", "command": "discover-graph"}}
+exit=1
+
+$ python scripts/help_audit.py   # base: subparsers 122 help_ok 122 commands_covered 122
+{'subparsers': 123, 'help_ok': 123, 'commands_covered': 123}
+
+$ pytest -q -n 4 -m "not xpu"   # whole suite, CPU venv without optuna/bitsandbytes
+41 failed, 1590 passed, 4 skipped, 1 warning, 15 errors in 47.18s
+base (master copy, same venv): 41 failed, 1557 passed, 4 skipped, 15 errors; failing node ids identical (comm -3 empty)

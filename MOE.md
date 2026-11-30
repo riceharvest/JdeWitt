@@ -215,3 +215,10 @@ experts 1 and 3 edited, 0 and 2 untouched.
 
 `63 checks passed, 0 failed`. The fixture is tiny (≈340 KB) and the whole check
 runs in a few seconds with no model, no GPU and no network.
+
+## Router and shared experts
+
+The router (`blk.N.ffn_gate_inp.weight`) and the shared expert (`*_shexp`) are edited
+through the `routers` / `shared_experts` sections of a `jdewitt-moe-axes-v2` file,
+with their own scope labels and refusals; see `ROUTER.md` and
+`scripts/router_check.py`. They never ride the per-kind `axes` broadcast.
