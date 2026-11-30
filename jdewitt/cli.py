@@ -783,6 +783,7 @@ def build_parser():
     ed.add_argument('--records',type=Path,default=None,help='capture records .pt: fit the axis on the model being edited (primary method)')
     ed.add_argument('--axes',type=Path,default=None,help='imported axis .pt ([D] or [L,D], torch.save {"axes": ...}) — an externally recovered direction (Ablagent import, twin abduction, published diff)')
     ed.add_argument('--axes-key',default='axes',help='key inside the --axes file (default: axes)')
+    ed.add_argument('--per-target',action='store_true',help='--axes: apply the per-target mapping stored in the file (axes_by_target) instead of the per-layer axis; the mapping is resolved against the artifact itself')
     ed.add_argument('--bank',type=Path,default=None,help='Space bank directory: apply a digest-pinned banked axis (zero-fit path)')
     ed.add_argument('--entry',default=None,help='bank entry key (default: the entry that covers the artifact)')
     ed.add_argument('--delta-gguf',type=Path,default=None,help='explicit delta GGUF from gguf-delta-pack')

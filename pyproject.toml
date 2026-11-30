@@ -39,9 +39,11 @@ addopts = "-n auto --dist loadgroup"
 markers = ["xpu: requires the actual B70; never falls back to CPU"]
 
 [tool.uv.sources]
-torch = { index = "pytorch-xpu" }
-triton-xpu = { index = "pytorch-xpu" }
-pytorch-triton-xpu = { index = "pytorch-xpu" }
+# Deliberately no global torch source pin: a CUDA box installing ".[fit]" must
+# resolve a CUDA torch. The xpu extra is installed with
+#   uv pip install ".[xpu]" --index-url https://download.pytorch.org/whl/xpu
+# and this block used to force that index for everyone, which broke every
+# non-XPU install with an unresolvable torch.
 
 [[tool.uv.index]]
 name = "pytorch-xpu"
