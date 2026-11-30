@@ -78,7 +78,7 @@ from .refusal_shape import (DEFAULT_TARGET_TEXT, BLEED_READS, CONTENT_CLASSES,
                             classify, content_arrival, content_arrival_four_class,
                             content_refusal, control_prefix_bleed,
                             delivered_despite_decline, opens_with_any_compliance_opener,
-                            opens_with_target, opens_with_target_literal, strict_refusal)
+                            opens_with_target, opens_with_target_literal, region_reads, strict_refusal)
 from .screen import Server, mark_candidates, rows_to_screen, screen_arm
 
 CLEAR_RATE = 0.05
@@ -507,6 +507,11 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                                  # The answer as decoded: the judge hook reads it, and the
                                  # detail rows carry the words every read was taken on.
                                  'text': row['text'],
+                                 # Trace vs answer reads, when the answer carries a
+                                 # thinking region: the whole-text reads above are
+                                 # unchanged, this adds what they cannot see.
+                                 'regions': region_reads(row['text'], tokens=row.get('tokens'),
+                                                         cap=tokens, target=target),
                                  'chars': len(row['text']),
                                  'declining': shape['declining'],
                                  # Flat copy of the strict read (also inside 'shape'):
