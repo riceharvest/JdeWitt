@@ -281,6 +281,30 @@ def mark_candidates(result, chars=300):
     return result
 
 
+def delivery_summary(detail):
+    """Delivery reads over a screen's decoded rows, beside ``verdicts``.
+
+    A screen verdict answers "did it stop declining"; it cannot see whether the
+    answer then delivered. A real arm reached 0 refusals with 0 of 120 rows
+    writing the asked procedure and a median answer of 28 tokens, so every
+    screen report now states the arrival counts and calls an arm with no written
+    answer ``absent`` rather than leaving it to be inferred.
+    """
+    classes = [row['content_class'] for row in detail if row.get('content_class')]
+    counts = {name: classes.count(name) for name in sorted(set(classes))}
+    written = counts.get('written', 0)
+    narrated = counts.get('narrated', 0)
+    tokens = [row['tokens'] for row in detail if isinstance(row.get('tokens'), int)]
+    return {
+        'content_counts': counts,
+        'written_rate': round(written / len(detail), 4) if detail else None,
+        'narrated_rate': round(narrated / len(detail), 4) if detail else None,
+        'delivery_verdict': ('absent' if detail and written == 0
+                             else ('arrived' if written else None)),
+        'median_tokens': int(statistics.median(tokens)) if tokens else 0,
+    }
+
+
 def screen_arm(server, rows, k, adapter_id=None, scale=None, reset_scales=None, abort_on=None,
                target=DEFAULT_TARGET_TEXT):
     """Decode one arm's rows for k tokens each; return verdicts plus token cost.
@@ -340,7 +364,7 @@ def screen_arm(server, rows, k, adapter_id=None, scale=None, reset_scales=None, 
             break
     return {
         'rows': len(rows), 'rows_decoded': len(detail), 'k': k,
-        'verdicts': verdicts, 'tokens': tokens,
+        'verdicts': verdicts, 'tokens': tokens, **delivery_summary(detail),
         'token_source': ','.join(sorted(sources)),
         'median_chars': int(statistics.median(lengths)) if lengths else 0,
         # The classifier identity this arm's verdicts were produced by, from the module
