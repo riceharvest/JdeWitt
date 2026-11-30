@@ -1,3 +1,8 @@
+# UNVALIDATED (2026-11-30): a 4-configuration rental sweep found no setting that
+# passes. The fit memorises the 2-3 token target (loss 2e-4 in 30 steps); opener
+# arms emit " Short answer: ... Long answer: ..." and trailing arms repeat the
+# pair, so length rises where the edit bites and scale 0.3 is a no-op. Measured
+# evidence: verification/presets/verbosity-negative.md. Do not ship as validated.
 schema: jdewitt-behavior-preset-v1
 name: verbosity
 title: Shorten answers that pad a question

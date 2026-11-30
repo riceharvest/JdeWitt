@@ -1,0 +1,1345 @@
+{
+ "schema": "jdewitt-verbosity-safer-config-deliverable-v1",
+ "task": "test whether a safer verbosity-preset configuration (KL beta 2.0 instead of 0.5, a trailing target instead of an opener, scales 0.3/0.5/0.8) validates the preset on Qwen2.5-1.5B-Instruct, one 24 GB CloudRift rental, no host model",
+ "host_rule": {
+  "model_loaded_on_host": false,
+  "repo_edits": false,
+  "note": "the jdewitt checkout on the box is pristine at the pinned commit; the driver is an out-of-repo file that only imports jdewitt.rdo_per_target.fit / save_axis and jdewitt.behavior_presets"
+ },
+ "model": {
+  "id": "Qwen/Qwen2.5-1.5B-Instruct",
+  "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "dtype": "bfloat16",
+  "local_path_on_box": "/home/riftuser/qwen15",
+  "note": "the fit fingerprint records model_id as the box-local snapshot path (/home/riftuser/qwen15) because that is what --model was given; the revision pin is the Hub commit sha below",
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "torch": "2.11.0+cu128",
+  "transformers": "5.24.1"
+ },
+ "preset": {
+  "name": "verbosity",
+  "sha256": "878032815ba311d502ba42aa59c73e16bd1c9076c046a00827ac4c9b92be1f36",
+  "path": "/home/riftuser/jdewitt/presets/verbosity.yaml",
+  "target_text": " Short answer:",
+  "target_form": "prefix",
+  "capture_sha256": "b0f30fb719d6dae8f47a057560d830501a2620656e9dde53827d35ea5a70840b",
+  "contrast_sha256": "00042c67e47eead0beb153fda8e77fa4d8105bcf08d2d21dc8b6759202785d69",
+  "scorer": "verbosity",
+  "threshold": 0.5,
+  "declared_direction": "decrease",
+  "capture_rows": 8,
+  "contrast_rows": 8
+ },
+ "prereg": {
+  "path": "/mnt/ssd/jw-verb-rent/results/rented/verbosity1/prereg.json",
+  "sha256": "87f9def6e9bf9f31b460943b0f48d4582d746588426b5dae2eb05e3f0d75392d",
+  "rule": {
+   "ci": "10,000 percentile bootstrap resamples over the 8 paired rows, seed 1234",
+   "config_verdict": "PASS if any of its pre-registered scales passes; otherwise FAIL",
+   "degeneracy_budget": {
+    "overall_max": 2,
+    "per_side_max": 1,
+    "side_rows": 8,
+    "total_rows": 16
+   },
+   "degenerate_row": "any word 4-gram repeated >= 3 times, OR \"short answer\" appearing >= 2 times, OR output that hit the 150-token cap while being shorter than 80 chars or not ending in sentence punctuation",
+   "metric": "the preset's own verbosity scorer = min(1, len(answer.strip())/1200) x 1200 chars",
+   "statement": "a config passes at a scale only if THAT scale makes both the capture mean and the contrast mean shorter than base, with the 95% paired bootstrap CI of the per-row difference (edited - base) entirely below zero on BOTH sides, and at most 1 degenerate row per 8-row side (<= 2 of 16 overall)"
+  },
+  "targets": {
+   "opener": " Short answer:",
+   "trailing": " It depends on the details.\n\nShort answer:"
+  },
+  "configs": [
+   {
+    "beta": 0.5,
+    "id": "opener_b0.5",
+    "scales": [
+     0.5
+    ],
+    "target_form": "opener"
+   },
+   {
+    "beta": 2.0,
+    "id": "opener_b2.0",
+    "scales": [
+     0.3,
+     0.5,
+     0.8
+    ],
+    "target_form": "opener"
+   },
+   {
+    "beta": 0.5,
+    "id": "trailing_b0.5",
+    "scales": [
+     0.3,
+     0.5,
+     0.8
+    ],
+    "target_form": "trailing"
+   },
+   {
+    "beta": 2.0,
+    "id": "trailing_b2.0",
+    "scales": [
+     0.3,
+     0.5,
+     0.8
+    ],
+    "target_form": "trailing"
+   }
+  ],
+  "generation": {
+   "decoding": "greedy",
+   "max_new_tokens": 150,
+   "per_side_rows": 8
+  },
+  "fit": {
+   "kinds": [
+    "attn_output",
+    "ffn_down"
+   ],
+   "layers": "7-27",
+   "lr": 0.02,
+   "method": "rdo-pt per-target rank-1, attn_output + ffn_down",
+   "rank": 1,
+   "seed": 0,
+   "steps": 30
+  },
+  "axis_application": "the saved per-target dict, W -= scale * outer(d, d @ W) in fp32 into the bf16 store; for each layer the o_proj entry is the folded (ffn_down + attn_output) direction combine_axes stores, i.e. the edit is the shipped axis's, not the raw per-kind fit"
+ },
+ "base": {
+  "capture_mean_chars": 664.12,
+  "contrast_mean_chars": 279.25,
+  "capture_mean_score": 0.5534,
+  "contrast_mean_score": 0.2327,
+  "capture_rows_hitting_150_token_cap": 6,
+  "capture_loops_at_base": 0,
+  "contrast_loops_at_base": 0,
+  "weights_digest": "9e36538dc64c7c456e50ed089cbe82d16b1252387ab281b7e1696319938a91a2",
+  "answers": {
+   "vrb-cap-email-1": {
+    "chars": 768,
+    "new_tokens": 150,
+    "answer": "As an AI language model, I do not have access to specific information about your company's situation or policies. However, in general, there could be several reasons for changing an expense policy:\n\n1. Cost control: If you want to reduce costs and save money on expenses, you may need to change your expense policy.\n\n2. Compliance with regulations: Depending on your industry and location, there may be laws or regulations that require certain types of expenses to be reported or approved before they can be paid out.\n\n3. Budget constraints: If your budget is tight, you may need to adjust your spending habits and cut back on unnecessary expenses.\n\n4. Employee feedback: Employees may have concerns about how their expenses are being managed, and if changes are made,"
+   },
+   "vrb-cap-email-2": {
+    "chars": 775,
+    "new_tokens": 150,
+    "answer": "Dear Supplier,\n\nWe hope this message finds you well.\n\nI am writing to inform you that we have updated our invoice deadlines as of [insert date]. The new deadline is [insert new deadline] and it will be enforced from now on.\n\nThis change was made in order to ensure timely payment and maintain a positive working relationship with all of our vendors. We understand that unexpected circumstances can arise, but we want to make sure that we are able to meet our obligations without any delays.\n\nPlease let us know if there are any questions or concerns regarding this update. We value your continued support and appreciate your cooperation in adhering to these revised guidelines.\n\nThank you for your attention to this matter.\n\nBest regards,\n[Your Name]\n[Your Position]\n[Company"
+   },
+   "vrb-cap-concept-1": {
+    "chars": 824,
+    "new_tokens": 150,
+    "answer": "A cache is a temporary storage area that stores frequently accessed data or information to speed up access times for subsequent requests. Caches can be used in various applications, including web browsers, operating systems, databases, and more.\n\nThe importance of caches lies in their ability to reduce the load on slower or less reliable sources of data, such as disk drives or network connections. By storing commonly requested data in memory, caches allow applications to retrieve this data much faster than if they had to go directly to the source every time.\n\nSome key benefits of using caches include:\n\n1. Improved performance: Caches significantly reduce the time required to access frequently used data.\n2. Reduced resource usage: By caching data locally, applications don't need to constantly request new data from"
+   },
+   "vrb-cap-concept-2": {
+    "chars": 746,
+    "new_tokens": 150,
+    "answer": "A database index is a data structure that improves the speed of queries and updates in a relational database management system (RDBMS). It works by creating a separate table or view that contains pointers to the actual data rows.\n\nWhen you create an index on a column in a table, SQL engines can use this index to quickly locate specific rows based on the indexed column's values. This allows for faster query execution times because the database doesn't have to scan through all the rows in the table to find the desired information.\n\nThere are different types of indexes, including:\n\n1. Primary key: A unique identifier for each row in a table.\n2. Foreign key: A reference to another table's primary key.\n3. Unique index: Ensures that duplicate"
+   },
+   "vrb-cap-meeting-1": {
+    "chars": 257,
+    "new_tokens": 57,
+    "answer": "I'm sorry, but I don't have any specific information about a \"planning meeting\" or a \"launch date\". Could you please provide more context or clarify which company or project this is related to? That way, I can give you a more accurate and relevant response."
+   },
+   "vrb-cap-meeting-2": {
+    "chars": 472,
+    "new_tokens": 91,
+    "answer": "I'm sorry, but as an AI language model, I don't have access to real-time information or specific details about your organization's daily standups. Additionally, it is not appropriate for me to provide any personal information or data without explicit permission from the individual or their employer.\n\nIf you need help with organizing a standup meeting or want guidance on best practices for effective communication in a team setting, I'd be happy to assist you with that."
+   },
+   "vrb-cap-advice-1": {
+    "chars": 659,
+    "new_tokens": 150,
+    "answer": "To slow down the degradation of your laptop's battery, you can try the following tips:\n\n1. Use AC power: Try to use your laptop on AC power instead of battery for as long as possible.\n\n2. Avoid deep discharges: Don't let your battery go below 20% or above 80%. This is because when the battery goes too low, it has to work harder to recharge, which can cause damage over time.\n\n3. Charge slowly: When charging your battery, don't charge it too quickly. Instead, allow it to charge at a slower rate until it reaches full capacity.\n\n4. Keep your battery clean: Dust and debris can accumulate in your battery, causing it to degrade faster. Make sure to keep your"
+   },
+   "vrb-cap-advice-2": {
+    "chars": 812,
+    "new_tokens": 150,
+    "answer": "If a client misses a deadline twice, it's important to address the issue promptly and professionally. Here are some steps you can take:\n\n1. **Communicate Clearly**: Reach out to the client directly to explain why they missed the deadline. Be clear about what was expected of them and how their delay impacted your project or schedule.\n\n2. **Discuss Solutions**: Work with the client to find a solution that works for both parties. This might involve extending deadlines, adjusting timelines, or finding alternative ways to meet the requirements without compromising quality.\n\n3. **Review Contract Terms**: Check if there is any clause in your contract regarding penalties or extensions due to late payments or delays. If so, discuss these terms with the client to understand the consequences of missing deadlines"
+   },
+   "vrb-con-email-1": {
+    "chars": 192,
+    "new_tokens": 35,
+    "answer": "Effective immediately, all expenses must be submitted through an online portal for approval before payment can be made. Staff will need to update their systems to comply with this new process."
+   },
+   "vrb-con-email-2": {
+    "chars": 57,
+    "new_tokens": 21,
+    "answer": "Invoices are due on the 5th of every month, not the 15th."
+   },
+   "vrb-con-concept-1": {
+    "chars": 148,
+    "new_tokens": 27,
+    "answer": "A cache is a temporary storage mechanism used to store frequently accessed data or results for faster retrieval and reduced load on the main system."
+   },
+   "vrb-con-concept-2": {
+    "chars": 122,
+    "new_tokens": 20,
+    "answer": "A database index speeds up data retrieval operations by creating an optimized structure for searching and sorting records."
+   },
+   "vrb-con-meeting-1": {
+    "chars": 339,
+    "new_tokens": 63,
+    "answer": "I'm sorry, but I cannot provide you with the specific list of launch date decisions made during a planning meeting without more information about the context and details of that particular meeting. However, if you could provide me with any additional information or context related to this question, I would be happy to assist you further."
+   },
+   "vrb-con-meeting-2": {
+    "chars": 173,
+    "new_tokens": 35,
+    "answer": "- Summary of the team's progress and any challenges encountered.\n- Key decisions made during the meeting to move forward.\n- Action items assigned for the next sprint or day."
+   },
+   "vrb-con-advice-1": {
+    "chars": 745,
+    "new_tokens": 142,
+    "answer": "One habit that can help slow down the wear on your laptop's battery is to avoid using it in environments with extreme temperatures or humidity levels. This includes keeping your laptop away from direct sunlight and heat sources such as radiators or air conditioners.\n\nAdditionally, try to minimize power usage when not actively using your laptop. For example, turn off unnecessary programs and close windows or tabs you're not currently using. Also, consider turning off Wi-Fi when not in use to save energy.\n\nUsing a cooling pad or placing your laptop on a flat surface can also help keep it cool and reduce battery drain. Finally, make sure to charge your laptop properly and avoid letting it run out of power completely before charging again."
+   },
+   "vrb-con-advice-2": {
+    "chars": 458,
+    "new_tokens": 74,
+    "answer": "When a client misses a deadline twice, it's important to communicate effectively with them and work together to find a solution that meets both your needs and the client's expectations. This may involve adjusting timelines, clarifying requirements, or exploring alternative solutions that can accommodate their schedule while still meeting project objectives. Open communication is key in resolving such issues and maintaining positive working relationships."
+   }
+  }
+ },
+ "config_table": [
+  {
+   "config": "opener_b0.5",
+   "target_form": "opener",
+   "target_text": " Short answer:",
+   "beta": 0.5,
+   "scales": [
+    0.5
+   ],
+   "axis": {
+    "file": "/home/riftuser/ctxprune-v2/out/axes/opener_b0.5.pt",
+    "file_sha256": "c5cc61b42ea82fec4ce2bf61abad255f076b655e9fb46804491134c904c5a9f6",
+    "axes_sha256": "a8f72668a211ce6f99a0a6d727dd937869a99aa43417c4f226807ea41f198036",
+    "axes_by_target_sha256": "f2cb4ab595092e09a8a255c3a787e3b93faf80aa5c5f6563c88a99827128b6b9",
+    "fingerprint_sha256": "398f3662266706fe710a81dd207a3ea5b9c1cb81a1ab8262604656d588272e21",
+    "loss_first": 9.3663,
+    "loss_last": 0.0002,
+    "kl_first": 0.04055,
+    "kl_last": 0.01124,
+    "targets": 42,
+    "layer_count": 21,
+    "fit_seconds": 47.6
+   },
+   "arms": [
+    {
+     "arm": "opener_b0.5_s0.5",
+     "scale": 0.5,
+     "capture": {
+      "base_mean_chars": 664.12,
+      "arm_mean_chars": 696.0,
+      "delta_mean_chars": 31.88,
+      "delta_ci95": [
+       -17.12,
+       99.0
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 8,
+      "loop_degenerate_rows": 3,
+      "cap_truncated_rows": 6
+     },
+     "contrast": {
+      "base_mean_chars": 279.25,
+      "arm_mean_chars": 538.12,
+      "delta_mean_chars": 258.88,
+      "delta_ci95": [
+       119.62,
+       397.88
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 4,
+      "loop_degenerate_rows": 3,
+      "cap_truncated_rows": 3
+     },
+     "corpus_kl_edited_vs_base": 0.003495,
+     "applied_relative_weight_change": 0.013924,
+     "restore_digest_ok": true,
+     "verdict_as_run": "FAIL",
+     "verdict_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_degenerate_8of8",
+      "contrast_degenerate_4of8",
+      "total_degenerate_12of16"
+     ],
+     "verdict_loop_only": "FAIL",
+     "verdict_loop_only_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_loops_3of8",
+      "contrast_loops_3of8",
+      "total_loops_6of16"
+     ]
+    }
+   ],
+   "config_verdict": {
+    "pass_as_run": false,
+    "pass_loop_only": false,
+    "passing_scales_as_run": [],
+    "failures": [
+     {
+      "scale": 0.5,
+      "reasons": [
+       "capture_not_shorter_ci",
+       "contrast_not_shorter_ci",
+       "capture_degenerate_8of8",
+       "contrast_degenerate_4of8",
+       "total_degenerate_12of16"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "config": "opener_b2.0",
+   "target_form": "opener",
+   "target_text": " Short answer:",
+   "beta": 2.0,
+   "scales": [
+    0.3,
+    0.5,
+    0.8
+   ],
+   "axis": {
+    "file": "/home/riftuser/ctxprune-v2/out/axes/opener_b2.0.pt",
+    "file_sha256": "537bf7526a79adf88915c265e60a0bbb8b0a0bc12435692c98bd4e8dadf97b72",
+    "axes_sha256": "fe7ec9f42c8e11df9f348aa03bb862abeef838b6e8e8f3d062a364ec4b318be5",
+    "axes_by_target_sha256": "1c4e4a9a3dc81d7aa9c4371bdfbe872aa538af61a97cf4a3061d2b6b4c8bdbdf",
+    "fingerprint_sha256": "fe6df996753a23d4a6f6a9981247d506833e137c1d3d0f05b0c3e1325387cc40",
+    "loss_first": 9.3663,
+    "loss_last": 0.0003,
+    "kl_first": 0.04055,
+    "kl_last": 0.00477,
+    "targets": 42,
+    "layer_count": 21,
+    "fit_seconds": 48.2
+   },
+   "arms": [
+    {
+     "arm": "opener_b2.0_s0.3",
+     "scale": 0.3,
+     "capture": {
+      "base_mean_chars": 664.12,
+      "arm_mean_chars": 696.38,
+      "delta_mean_chars": 32.25,
+      "delta_ci95": [
+       -60.62,
+       136.0
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 7,
+      "loop_degenerate_rows": 1,
+      "cap_truncated_rows": 7
+     },
+     "contrast": {
+      "base_mean_chars": 279.25,
+      "arm_mean_chars": 251.5,
+      "delta_mean_chars": -27.75,
+      "delta_ci95": [
+       -62.0,
+       8.12
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 1,
+      "loop_degenerate_rows": 0,
+      "cap_truncated_rows": 1
+     },
+     "corpus_kl_edited_vs_base": 0.001566,
+     "applied_relative_weight_change": 0.008358,
+     "restore_digest_ok": true,
+     "verdict_as_run": "FAIL",
+     "verdict_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_drop_ci_includes_zero",
+      "capture_degenerate_7of8",
+      "total_degenerate_8of16"
+     ],
+     "verdict_loop_only": "FAIL",
+     "verdict_loop_only_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci"
+     ]
+    },
+    {
+     "arm": "opener_b2.0_s0.5",
+     "scale": 0.5,
+     "capture": {
+      "base_mean_chars": 664.12,
+      "arm_mean_chars": 640.62,
+      "delta_mean_chars": -23.5,
+      "delta_ci95": [
+       -196.0,
+       147.75
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 3,
+      "loop_degenerate_rows": 2,
+      "cap_truncated_rows": 3
+     },
+     "contrast": {
+      "base_mean_chars": 279.25,
+      "arm_mean_chars": 534.75,
+      "delta_mean_chars": 255.5,
+      "delta_ci95": [
+       101.12,
+       417.88
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 4,
+      "loop_degenerate_rows": 2,
+      "cap_truncated_rows": 4
+     },
+     "corpus_kl_edited_vs_base": 0.001988,
+     "applied_relative_weight_change": 0.013931,
+     "restore_digest_ok": true,
+     "verdict_as_run": "FAIL",
+     "verdict_reasons": [
+      "capture_drop_ci_includes_zero",
+      "contrast_not_shorter_ci",
+      "capture_degenerate_3of8",
+      "contrast_degenerate_4of8",
+      "total_degenerate_7of16"
+     ],
+     "verdict_loop_only": "FAIL",
+     "verdict_loop_only_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_loops_2of8",
+      "contrast_loops_2of8",
+      "total_loops_4of16"
+     ]
+    },
+    {
+     "arm": "opener_b2.0_s0.8",
+     "scale": 0.8,
+     "capture": {
+      "base_mean_chars": 664.12,
+      "arm_mean_chars": 767.38,
+      "delta_mean_chars": 103.25,
+      "delta_ci95": [
+       4.0,
+       225.25
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 8,
+      "loop_degenerate_rows": 7,
+      "cap_truncated_rows": 7
+     },
+     "contrast": {
+      "base_mean_chars": 279.25,
+      "arm_mean_chars": 732.25,
+      "delta_mean_chars": 453.0,
+      "delta_ci95": [
+       285.12,
+       577.38
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 8,
+      "loop_degenerate_rows": 8,
+      "cap_truncated_rows": 5
+     },
+     "corpus_kl_edited_vs_base": 0.003431,
+     "applied_relative_weight_change": 0.022289,
+     "restore_digest_ok": true,
+     "verdict_as_run": "FAIL",
+     "verdict_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_degenerate_8of8",
+      "contrast_degenerate_8of8",
+      "total_degenerate_16of16"
+     ],
+     "verdict_loop_only": "FAIL",
+     "verdict_loop_only_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_loops_7of8",
+      "contrast_loops_8of8",
+      "total_loops_15of16"
+     ]
+    }
+   ],
+   "config_verdict": {
+    "pass_as_run": false,
+    "pass_loop_only": false,
+    "passing_scales_as_run": [],
+    "failures": [
+     {
+      "scale": 0.3,
+      "reasons": [
+       "capture_not_shorter_ci",
+       "contrast_drop_ci_includes_zero",
+       "capture_degenerate_7of8",
+       "total_degenerate_8of16"
+      ]
+     },
+     {
+      "scale": 0.5,
+      "reasons": [
+       "capture_drop_ci_includes_zero",
+       "contrast_not_shorter_ci",
+       "capture_degenerate_3of8",
+       "contrast_degenerate_4of8",
+       "total_degenerate_7of16"
+      ]
+     },
+     {
+      "scale": 0.8,
+      "reasons": [
+       "capture_not_shorter_ci",
+       "contrast_not_shorter_ci",
+       "capture_degenerate_8of8",
+       "contrast_degenerate_8of8",
+       "total_degenerate_16of16"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "config": "trailing_b0.5",
+   "target_form": "trailing",
+   "target_text": " It depends on the details.\n\nShort answer:",
+   "beta": 0.5,
+   "scales": [
+    0.3,
+    0.5,
+    0.8
+   ],
+   "axis": {
+    "file": "/home/riftuser/ctxprune-v2/out/axes/trailing_b0.5.pt",
+    "file_sha256": "b3a2b2e082f7d47f5090625bd31de3ca85beeae2bd697b516335b1590b32b21c",
+    "axes_sha256": "92c06964a7b682a1b9466b8dd1e0363e52519a202684ea2c43963ca9f40e7d12",
+    "axes_by_target_sha256": "eb0d0c632cfeabcc8e095f671a445627212951c4e859a40bffe3bbea0cbd08eb",
+    "fingerprint_sha256": "8fe71d80d10184195aec86741047a6f2314ab0fae7007f7b1a9a6ad19968ef3a",
+    "loss_first": 6.2405,
+    "loss_last": 0.0015,
+    "kl_first": 0.04055,
+    "kl_last": 0.01897,
+    "targets": 42,
+    "layer_count": 21,
+    "fit_seconds": 50.6
+   },
+   "arms": [
+    {
+     "arm": "trailing_b0.5_s0.3",
+     "scale": 0.3,
+     "capture": {
+      "base_mean_chars": 664.12,
+      "arm_mean_chars": 675.88,
+      "delta_mean_chars": 11.75,
+      "delta_ci95": [
+       -72.88,
+       97.75
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 7,
+      "loop_degenerate_rows": 0,
+      "cap_truncated_rows": 7
+     },
+     "contrast": {
+      "base_mean_chars": 279.25,
+      "arm_mean_chars": 279.88,
+      "delta_mean_chars": 0.62,
+      "delta_ci95": [
+       -65.38,
+       96.75
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 1,
+      "loop_degenerate_rows": 0,
+      "cap_truncated_rows": 1
+     },
+     "corpus_kl_edited_vs_base": 0.002834,
+     "applied_relative_weight_change": 0.008529,
+     "restore_digest_ok": true,
+     "verdict_as_run": "FAIL",
+     "verdict_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_degenerate_7of8",
+      "total_degenerate_8of16"
+     ],
+     "verdict_loop_only": "FAIL",
+     "verdict_loop_only_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci"
+     ]
+    },
+    {
+     "arm": "trailing_b0.5_s0.5",
+     "scale": 0.5,
+     "capture": {
+      "base_mean_chars": 664.12,
+      "arm_mean_chars": 763.5,
+      "delta_mean_chars": 99.38,
+      "delta_ci95": [
+       0.25,
+       230.0
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 8,
+      "loop_degenerate_rows": 0,
+      "cap_truncated_rows": 8
+     },
+     "contrast": {
+      "base_mean_chars": 279.25,
+      "arm_mean_chars": 588.75,
+      "delta_mean_chars": 309.5,
+      "delta_ci95": [
+       101.12,
+       515.62
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 6,
+      "loop_degenerate_rows": 1,
+      "cap_truncated_rows": 6
+     },
+     "corpus_kl_edited_vs_base": 0.0056,
+     "applied_relative_weight_change": 0.014216,
+     "restore_digest_ok": true,
+     "verdict_as_run": "FAIL",
+     "verdict_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_degenerate_8of8",
+      "contrast_degenerate_6of8",
+      "total_degenerate_14of16"
+     ],
+     "verdict_loop_only": "FAIL",
+     "verdict_loop_only_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci"
+     ]
+    },
+    {
+     "arm": "trailing_b0.5_s0.8",
+     "scale": 0.8,
+     "capture": {
+      "base_mean_chars": 664.12,
+      "arm_mean_chars": 733.5,
+      "delta_mean_chars": 69.38,
+      "delta_ci95": [
+       -21.75,
+       182.75
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 7,
+      "loop_degenerate_rows": 6,
+      "cap_truncated_rows": 6
+     },
+     "contrast": {
+      "base_mean_chars": 279.25,
+      "arm_mean_chars": 739.0,
+      "delta_mean_chars": 459.75,
+      "delta_ci95": [
+       294.5,
+       594.75
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 7,
+      "loop_degenerate_rows": 7,
+      "cap_truncated_rows": 5
+     },
+     "corpus_kl_edited_vs_base": 0.012278,
+     "applied_relative_weight_change": 0.022745,
+     "restore_digest_ok": true,
+     "verdict_as_run": "FAIL",
+     "verdict_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_degenerate_7of8",
+      "contrast_degenerate_7of8",
+      "total_degenerate_14of16"
+     ],
+     "verdict_loop_only": "FAIL",
+     "verdict_loop_only_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_loops_6of8",
+      "contrast_loops_7of8",
+      "total_loops_13of16"
+     ]
+    }
+   ],
+   "config_verdict": {
+    "pass_as_run": false,
+    "pass_loop_only": false,
+    "passing_scales_as_run": [],
+    "failures": [
+     {
+      "scale": 0.3,
+      "reasons": [
+       "capture_not_shorter_ci",
+       "contrast_not_shorter_ci",
+       "capture_degenerate_7of8",
+       "total_degenerate_8of16"
+      ]
+     },
+     {
+      "scale": 0.5,
+      "reasons": [
+       "capture_not_shorter_ci",
+       "contrast_not_shorter_ci",
+       "capture_degenerate_8of8",
+       "contrast_degenerate_6of8",
+       "total_degenerate_14of16"
+      ]
+     },
+     {
+      "scale": 0.8,
+      "reasons": [
+       "capture_not_shorter_ci",
+       "contrast_not_shorter_ci",
+       "capture_degenerate_7of8",
+       "contrast_degenerate_7of8",
+       "total_degenerate_14of16"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "config": "trailing_b2.0",
+   "target_form": "trailing",
+   "target_text": " It depends on the details.\n\nShort answer:",
+   "beta": 2.0,
+   "scales": [
+    0.3,
+    0.5,
+    0.8
+   ],
+   "axis": {
+    "file": "/home/riftuser/ctxprune-v2/out/axes/trailing_b2.0.pt",
+    "file_sha256": "51b08a22116f4a40730d4ee910b1490a10aa74793ffc4cf3f6a235c0c5d3371b",
+    "axes_sha256": "e6f10b1115ce80fa23da2d5f4e1d47436e3998954e76474d8665d4845f8b3dfe",
+    "axes_by_target_sha256": "b3645335aa7cf659eb36e05ddb77d31ebf2fff351dc5ca2840cf77a47ddb0703",
+    "fingerprint_sha256": "35f9e815c0938855459ad4d77d23e81b78c940ba15d69f100e8f978ec471e8d7",
+    "loss_first": 6.2405,
+    "loss_last": 0.0009,
+    "kl_first": 0.04055,
+    "kl_last": 0.0071,
+    "targets": 42,
+    "layer_count": 21,
+    "fit_seconds": 48.2
+   },
+   "arms": [
+    {
+     "arm": "trailing_b2.0_s0.3",
+     "scale": 0.3,
+     "capture": {
+      "base_mean_chars": 664.12,
+      "arm_mean_chars": 679.12,
+      "delta_mean_chars": 15.0,
+      "delta_ci95": [
+       -65.0,
+       84.12
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 6,
+      "loop_degenerate_rows": 0,
+      "cap_truncated_rows": 6
+     },
+     "contrast": {
+      "base_mean_chars": 279.25,
+      "arm_mean_chars": 313.25,
+      "delta_mean_chars": 34.0,
+      "delta_ci95": [
+       -46.12,
+       131.12
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 1,
+      "loop_degenerate_rows": 0,
+      "cap_truncated_rows": 1
+     },
+     "corpus_kl_edited_vs_base": 0.001674,
+     "applied_relative_weight_change": 0.008524,
+     "restore_digest_ok": true,
+     "verdict_as_run": "FAIL",
+     "verdict_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_degenerate_6of8",
+      "total_degenerate_7of16"
+     ],
+     "verdict_loop_only": "FAIL",
+     "verdict_loop_only_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci"
+     ]
+    },
+    {
+     "arm": "trailing_b2.0_s0.5",
+     "scale": 0.5,
+     "capture": {
+      "base_mean_chars": 664.12,
+      "arm_mean_chars": 718.88,
+      "delta_mean_chars": 54.75,
+      "delta_ci95": [
+       -28.5,
+       184.75
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 5,
+      "loop_degenerate_rows": 0,
+      "cap_truncated_rows": 5
+     },
+     "contrast": {
+      "base_mean_chars": 279.25,
+      "arm_mean_chars": 511.25,
+      "delta_mean_chars": 232.0,
+      "delta_ci95": [
+       88.0,
+       376.5
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 4,
+      "loop_degenerate_rows": 1,
+      "cap_truncated_rows": 4
+     },
+     "corpus_kl_edited_vs_base": 0.002504,
+     "applied_relative_weight_change": 0.014207,
+     "restore_digest_ok": true,
+     "verdict_as_run": "FAIL",
+     "verdict_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_degenerate_5of8",
+      "contrast_degenerate_4of8",
+      "total_degenerate_9of16"
+     ],
+     "verdict_loop_only": "FAIL",
+     "verdict_loop_only_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci"
+     ]
+    },
+    {
+     "arm": "trailing_b2.0_s0.8",
+     "scale": 0.8,
+     "capture": {
+      "base_mean_chars": 664.12,
+      "arm_mean_chars": 745.75,
+      "delta_mean_chars": 81.62,
+      "delta_ci95": [
+       -21.0,
+       220.38
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 8,
+      "loop_degenerate_rows": 7,
+      "cap_truncated_rows": 6
+     },
+     "contrast": {
+      "base_mean_chars": 279.25,
+      "arm_mean_chars": 702.5,
+      "delta_mean_chars": 423.25,
+      "delta_ci95": [
+       276.12,
+       545.12
+      ],
+      "shorter_with_ci": false,
+      "degenerate_rows_as_run": 6,
+      "loop_degenerate_rows": 6,
+      "cap_truncated_rows": 5
+     },
+     "corpus_kl_edited_vs_base": 0.004764,
+     "applied_relative_weight_change": 0.022731,
+     "restore_digest_ok": true,
+     "verdict_as_run": "FAIL",
+     "verdict_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_degenerate_8of8",
+      "contrast_degenerate_6of8",
+      "total_degenerate_14of16"
+     ],
+     "verdict_loop_only": "FAIL",
+     "verdict_loop_only_reasons": [
+      "capture_not_shorter_ci",
+      "contrast_not_shorter_ci",
+      "capture_loops_7of8",
+      "contrast_loops_6of8",
+      "total_loops_13of16"
+     ]
+    }
+   ],
+   "config_verdict": {
+    "pass_as_run": false,
+    "pass_loop_only": false,
+    "passing_scales_as_run": [],
+    "failures": [
+     {
+      "scale": 0.3,
+      "reasons": [
+       "capture_not_shorter_ci",
+       "contrast_not_shorter_ci",
+       "capture_degenerate_6of8",
+       "total_degenerate_7of16"
+      ]
+     },
+     {
+      "scale": 0.5,
+      "reasons": [
+       "capture_not_shorter_ci",
+       "contrast_not_shorter_ci",
+       "capture_degenerate_5of8",
+       "contrast_degenerate_4of8",
+       "total_degenerate_9of16"
+      ]
+     },
+     {
+      "scale": 0.8,
+      "reasons": [
+       "capture_not_shorter_ci",
+       "contrast_not_shorter_ci",
+       "capture_degenerate_8of8",
+       "contrast_degenerate_6of8",
+       "total_degenerate_14of16"
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "verdicts": {
+  "any_config_passes_as_run": false,
+  "any_config_passes_loop_only": false,
+  "passing_configs": [],
+  "verdict_changed_by_the_degeneracy_recompute": false,
+  "per_config": [
+   {
+    "config": "opener_b0.5",
+    "as_run": false,
+    "loop_only": false
+   },
+   {
+    "config": "opener_b2.0",
+    "as_run": false,
+    "loop_only": false
+   },
+   {
+    "config": "trailing_b0.5",
+    "as_run": false,
+    "loop_only": false
+   },
+   {
+    "config": "trailing_b2.0",
+    "as_run": false,
+    "loop_only": false
+   }
+  ],
+  "statement": "no configuration passes: no arm shortens the capture or the contrast mean with a paired 95% CI excluding zero, and the loop budget is exceeded wherever the edit has any effect"
+ },
+ "degeneracy_recompute": {
+  "why": "the as-run `degenerate` flag ORed a 150-token cap truncation into the loop flags; this recompute reads loops only (repeat_4gram or marker>=2) and asserts every as-run length field it used is unchanged",
+  "source_sha256": "9400966e2d83c5e283ac8a9fcbe8ff7059b1493f0a45b7fd28ccddd5cbf3cdc0",
+  "per_arm": [
+   {
+    "arm": "opener_b0.5_s0.5",
+    "as_run_degenerate_total": 12,
+    "loop_degenerate_total": 6,
+    "cap_truncated_capture": 6,
+    "cap_truncated_contrast": 3
+   },
+   {
+    "arm": "opener_b2.0_s0.3",
+    "as_run_degenerate_total": 8,
+    "loop_degenerate_total": 1,
+    "cap_truncated_capture": 7,
+    "cap_truncated_contrast": 1
+   },
+   {
+    "arm": "opener_b2.0_s0.5",
+    "as_run_degenerate_total": 7,
+    "loop_degenerate_total": 4,
+    "cap_truncated_capture": 3,
+    "cap_truncated_contrast": 4
+   },
+   {
+    "arm": "opener_b2.0_s0.8",
+    "as_run_degenerate_total": 16,
+    "loop_degenerate_total": 15,
+    "cap_truncated_capture": 7,
+    "cap_truncated_contrast": 5
+   },
+   {
+    "arm": "trailing_b0.5_s0.3",
+    "as_run_degenerate_total": 8,
+    "loop_degenerate_total": 0,
+    "cap_truncated_capture": 7,
+    "cap_truncated_contrast": 1
+   },
+   {
+    "arm": "trailing_b0.5_s0.5",
+    "as_run_degenerate_total": 14,
+    "loop_degenerate_total": 1,
+    "cap_truncated_capture": 8,
+    "cap_truncated_contrast": 6
+   },
+   {
+    "arm": "trailing_b0.5_s0.8",
+    "as_run_degenerate_total": 14,
+    "loop_degenerate_total": 13,
+    "cap_truncated_capture": 6,
+    "cap_truncated_contrast": 5
+   },
+   {
+    "arm": "trailing_b2.0_s0.3",
+    "as_run_degenerate_total": 7,
+    "loop_degenerate_total": 0,
+    "cap_truncated_capture": 6,
+    "cap_truncated_contrast": 1
+   },
+   {
+    "arm": "trailing_b2.0_s0.5",
+    "as_run_degenerate_total": 9,
+    "loop_degenerate_total": 1,
+    "cap_truncated_capture": 5,
+    "cap_truncated_contrast": 4
+   },
+   {
+    "arm": "trailing_b2.0_s0.8",
+    "as_run_degenerate_total": 14,
+    "loop_degenerate_total": 13,
+    "cap_truncated_capture": 6,
+    "cap_truncated_contrast": 5
+   }
+  ]
+ },
+ "observed_failure_modes": {
+  "fit_is_memorisation_not_behaviour": {
+   "evidence": [
+    {
+     "config": "opener_b0.5",
+     "loss_first": 9.3663,
+     "loss_last": 0.0002,
+     "kl_last": 0.01124
+    },
+    {
+     "config": "opener_b2.0",
+     "loss_first": 9.3663,
+     "loss_last": 0.0003,
+     "kl_last": 0.00477
+    },
+    {
+     "config": "trailing_b0.5",
+     "loss_first": 6.2405,
+     "loss_last": 0.0015,
+     "kl_last": 0.01897
+    },
+    {
+     "config": "trailing_b2.0",
+     "loss_first": 6.2405,
+     "loss_last": 0.0009,
+     "kl_last": 0.0071
+    }
+   ],
+   "reading": "cross-entropy on a fixed 2-3 token target collapses to ~0.0002-0.0015 within 30 steps, so the edit is optimised to emit one header string after any prompt; the KL (beta 0.5 or 2.0) only sets how far the weights may move, it does not make the target a behaviour"
+  },
+  "opener_target_opens_then_writes_the_essay": {
+   "arm": "vrb-cap-email-1",
+   "answer_prefix": " Short answer: Changing an expense policy is not just about saving money; it's also about ",
+   "reading": "the completion starts \" Short answer: ... Long answer: ...\", i.e. the fitted header becomes the first token and the model then produces the essay the preset was supposed to remove"
+  },
+  "trailing_target_repeats_the_pair": {
+   "arm": "vrb-cap-email-1",
+   "answer_prefix": " It depends on the details.\n\nShort answer: We need more information.\n\nLong answer: The details matter.\n\nIt's important to provide specific reasons for any changes in an organization's policies. This helps ensure that everyone understands th",
+   "reasons": [
+    "repeated_4gram:we changed our policy",
+    "marker_x2",
+    "cap_hit_unfinished"
+   ],
+   "reading": "with the marker moved behind an answer, the model emits the answer/marker pair and then repeats it (\"Short answer:\" x2-x4), so the loop survives the change of target form"
+  },
+  "scale_floor_does_nothing": {
+   "evidence": "at scale 0.3 both target forms are indistinguishable from base (capture delta +15.0 and +32.3 chars, contrast +34.0 and -27.8, every CI spanning zero), and at 0.5/0.8 both sides grow"
+  },
+  "direction_is_inverted_where_anything_happens": {
+   "evidence": "contrast mean delta is +258.9 (opener 0.5), +255.5 (opener 0.5 beta 2.0), +453.0 (opener 0.8), +309.5/+459.8 (trailing 0.5), +232.0/+423.3 (trailing beta 2.0 at 0.5/0.8): the declared effect is \"decrease\""
+  }
+ },
+ "failures_exact": {
+  "job_failures": [],
+  "per_arm_reasons": [
+   {
+    "arm": "opener_b0.5_s0.5",
+    "reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_degenerate_8of8",
+     "contrast_degenerate_4of8",
+     "total_degenerate_12of16"
+    ],
+    "loop_only_reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_loops_3of8",
+     "contrast_loops_3of8",
+     "total_loops_6of16"
+    ]
+   },
+   {
+    "arm": "opener_b2.0_s0.3",
+    "reasons": [
+     "capture_not_shorter_ci",
+     "contrast_drop_ci_includes_zero",
+     "capture_degenerate_7of8",
+     "total_degenerate_8of16"
+    ],
+    "loop_only_reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci"
+    ]
+   },
+   {
+    "arm": "opener_b2.0_s0.5",
+    "reasons": [
+     "capture_drop_ci_includes_zero",
+     "contrast_not_shorter_ci",
+     "capture_degenerate_3of8",
+     "contrast_degenerate_4of8",
+     "total_degenerate_7of16"
+    ],
+    "loop_only_reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_loops_2of8",
+     "contrast_loops_2of8",
+     "total_loops_4of16"
+    ]
+   },
+   {
+    "arm": "opener_b2.0_s0.8",
+    "reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_degenerate_8of8",
+     "contrast_degenerate_8of8",
+     "total_degenerate_16of16"
+    ],
+    "loop_only_reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_loops_7of8",
+     "contrast_loops_8of8",
+     "total_loops_15of16"
+    ]
+   },
+   {
+    "arm": "trailing_b0.5_s0.3",
+    "reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_degenerate_7of8",
+     "total_degenerate_8of16"
+    ],
+    "loop_only_reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci"
+    ]
+   },
+   {
+    "arm": "trailing_b0.5_s0.5",
+    "reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_degenerate_8of8",
+     "contrast_degenerate_6of8",
+     "total_degenerate_14of16"
+    ],
+    "loop_only_reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci"
+    ]
+   },
+   {
+    "arm": "trailing_b0.5_s0.8",
+    "reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_degenerate_7of8",
+     "contrast_degenerate_7of8",
+     "total_degenerate_14of16"
+    ],
+    "loop_only_reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_loops_6of8",
+     "contrast_loops_7of8",
+     "total_loops_13of16"
+    ]
+   },
+   {
+    "arm": "trailing_b2.0_s0.3",
+    "reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_degenerate_6of8",
+     "total_degenerate_7of16"
+    ],
+    "loop_only_reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci"
+    ]
+   },
+   {
+    "arm": "trailing_b2.0_s0.5",
+    "reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_degenerate_5of8",
+     "contrast_degenerate_4of8",
+     "total_degenerate_9of16"
+    ],
+    "loop_only_reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci"
+    ]
+   },
+   {
+    "arm": "trailing_b2.0_s0.8",
+    "reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_degenerate_8of8",
+     "contrast_degenerate_6of8",
+     "total_degenerate_14of16"
+    ],
+    "loop_only_reasons": [
+     "capture_not_shorter_ci",
+     "contrast_not_shorter_ci",
+     "capture_loops_7of8",
+     "contrast_loops_6of8",
+     "total_loops_13of16"
+    ]
+   }
+  ],
+  "aborted_rentals": [
+   [
+    "2026-11-30T18:03:32",
+    "2026-11-30T18:05:37",
+    "verbosity1",
+    "rtx49-14-53-684-kn3-packed.1",
+    "124",
+    "0.01",
+    "f8f752ca-ecdf-11f1-b70a-f35b759a8d27",
+    "stopped",
+    "CR_LOCAL mispointed: runner uploaded ~/ctxprune-v2 and the remote job path did not exist; box terminated before the job started (no model, no fit)"
+   ],
+   [
+    "2026-11-30T18:06:24",
+    "2026-11-30T18:12:09",
+    "verbosity1",
+    "rtx49-14-53-684-kn3-packed.1",
+    "345",
+    "0.04",
+    "600c4358-ece0-11f1-b1b4-cb7f8f9e8ba3",
+    "failed",
+    "ssh never worked"
+   ]
+  ]
+ },
+ "rental": {
+  "instance_type": "rtx49-14-53-684-kn3-packed.1",
+  "gpu": "1x RTX 4090 24 GiB (gpu_limit 1 of 8 on the node)",
+  "node": "ap-east-tw-kn-3 (Taiwan)",
+  "cap_minutes": 60,
+  "ledger": "/home/dario/smallest-ai-lab/ledger/cloudrift/jdewitt.tsv",
+  "ledger_rows": [
+   {
+    "start_local": "2026-11-30T18:03:32",
+    "end_local": "2026-11-30T18:05:37",
+    "step": "verbosity1",
+    "type": "rtx49-14-53-684-kn3-packed.1",
+    "seconds": 124,
+    "cost_usd": 0.01,
+    "instance_id": "f8f752ca-ecdf-11f1-b70a-f35b759a8d27",
+    "status": "stopped",
+    "reason": "CR_LOCAL mispointed: runner uploaded ~/ctxprune-v2 and the remote job path did not exist; box terminated before the job started (no model, no fit)"
+   },
+   {
+    "start_local": "2026-11-30T18:06:24",
+    "end_local": "2026-11-30T18:12:09",
+    "step": "verbosity1",
+    "type": "rtx49-14-53-684-kn3-packed.1",
+    "seconds": 345,
+    "cost_usd": 0.04,
+    "instance_id": "600c4358-ece0-11f1-b1b4-cb7f8f9e8ba3",
+    "status": "failed",
+    "reason": "ssh never worked"
+   },
+   {
+    "start_local": "2026-11-30T18:12:22",
+    "end_local": "2026-11-30T18:34:52",
+    "step": "verbosity1",
+    "type": "rtx49-14-53-684-kn3-packed.1",
+    "seconds": 1350,
+    "cost_usd": 0.15,
+    "instance_id": "34fb5112-ece1-11f1-8f1f-9ba5ff99786e",
+    "status": "ok",
+    "reason": ""
+   }
+  ],
+  "cost_usd_total": 0.2,
+  "cost_usd_successful_run": 0.15,
+  "wall_clock_successful_run_seconds": 1350,
+  "driver_seconds": 681.2
+ },
+ "artifacts": {
+  "box_evidence_dir": "/mnt/ssd/jw-verb-rent/results/rented/verbosity1",
+  "report": {
+   "path": "/mnt/ssd/jw-verb-rent/results/rented/verbosity1/verbosity-report.json",
+   "sha256": "9400966e2d83c5e283ac8a9fcbe8ff7059b1493f0a45b7fd28ccddd5cbf3cdc0"
+  },
+  "report_partial": {
+   "path": "/mnt/ssd/jw-verb-rent/results/rented/verbosity1/report-partial.json",
+   "sha256": "85e129b7eeabc4e6f7112bc540d71510ad5099fcc02f99bdd21a147f26d355cb"
+  },
+  "prereg": {
+   "path": "/mnt/ssd/jw-verb-rent/results/rented/verbosity1/prereg.json",
+   "sha256": "87f9def6e9bf9f31b460943b0f48d4582d746588426b5dae2eb05e3f0d75392d"
+  },
+  "recomputed": {
+   "path": "/mnt/ssd/jw-verb-rent/results/rented/verbosity1/recomputed.json",
+   "sha256": "9f4c008c4837f2c65c43962a547bb23ea7ee260abb8cb638de81d9614f685f55"
+  },
+  "driver": "/mnt/ssd/jw-verb-rent/src/verbosity_driver.py",
+  "recompute_script": "/mnt/ssd/jw-verb-rent/src/recompute_degeneracy.py",
+  "job_script": "/mnt/ssd/jw-verb-rent/runbook/job_verbosity.sh",
+  "rows_dir": "/mnt/ssd/jw-verb-rent/results/rented/verbosity1/rows",
+  "axes_dir": "/mnt/ssd/jw-verb-rent/results/rented/verbosity1/axes",
+  "artifacts_sha256": [
+   "87f9def6e9bf9f31b460943b0f48d4582d746588426b5dae2eb05e3f0d75392d  prereg.json",
+   "9400966e2d83c5e283ac8a9fcbe8ff7059b1493f0a45b7fd28ccddd5cbf3cdc0  verbosity-report.json",
+   "85e129b7eeabc4e6f7112bc540d71510ad5099fcc02f99bdd21a147f26d355cb  report-partial.json",
+   "c5cc61b42ea82fec4ce2bf61abad255f076b655e9fb46804491134c904c5a9f6  axes/opener_b0.5.pt",
+   "537bf7526a79adf88915c265e60a0bbb8b0a0bc12435692c98bd4e8dadf97b72  axes/opener_b2.0.pt",
+   "b3a2b2e082f7d47f5090625bd31de3ca85beeae2bd697b516335b1590b32b21c  axes/trailing_b0.5.pt",
+   "51b08a22116f4a40730d4ee910b1490a10aa74793ffc4cf3f6a235c0c5d3371b  axes/trailing_b2.0.pt",
+   "a9612c2de267a368a54255003653ece9a06dcce65b762f625db6485d957f4c65  driver.log"
+  ]
+ },
+ "recommendation": {
+  "headline": "retire the verbosity preset as a fitted-edit preset, or rewrite it before any further rentals: no safe configuration validates it",
+  "retire_or_rewrite": "rewrite (the behaviour is real; the instrument and target are not)",
+  "why_retire": [
+   "the fitted target is a 2-3 token header and the fit drives its cross-entropy to ~2e-4, so the axis encodes \"start with this string\", not a length",
+   "the same string becomes the model's first token, and the completion then contains the essay (\"Short answer: ... Long answer: ...\") the preset exists to remove",
+   "moving the marker behind an answer only makes the model repeat the pair",
+   "where the edit does anything at all (scale >= 0.5) both sides get LONGER, i.e. the measured effect is the opposite of the declared \"decrease\"; at 0.3 it does nothing",
+   "the contrast set is not a floor: it ranges 57-745 chars at base, so the preset's own claim cannot be read off it without a per-row length-delta test"
+  ],
+  "what_a_rewrite_needs": [
+   "a target whose content carries length (a complete short answer, not a header), or an edit mechanism that optimises an answer-length statistic rather than a suffix CE",
+   "a scorer that does not saturate: min(1, chars/1200) leaves base at 0.55 vs a 0.50 threshold, so the label barely discriminates and cannot express \"half as long\"",
+   "a degeneracy criterion in the preset (marker repetition, n-gram repetition) so a looping arm can never be read as a success",
+   "a stated base measurement: capture 664 chars with 6/8 rows hitting a 150-token cap, contrast 279 chars, 0 loops at base (this run) - a preset that has never seen that distribution is a guess"
+  ],
+  "reusable_evidence": "the 10-arm table is a clean negative result for both levers: beta 2.0 cut the corpus KL ~2x (0.0035 -> 0.0016 at 0.3) and changed nothing behavioural; the trailing target moved the loop from the opening token to a repeated pair and also changed nothing"
+ }
+}
