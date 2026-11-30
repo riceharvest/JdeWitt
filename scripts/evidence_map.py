@@ -43,7 +43,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAP = ROOT / 'verification/evidence-map.json'
-README = ROOT / 'README.md'
+README = ROOT / 'docs' / 'EVIDENCE-CLAIMS.md'
 SUITE = ROOT / 'verification/capability/capability-run-en.jsonl'
 
 sys.path.insert(0, str(ROOT))
@@ -72,7 +72,7 @@ def readme_section_iv() -> list[tuple[int, str]]:
     lines = README.read_text(encoding='utf-8').splitlines()
     start = next((i for i, line in enumerate(lines) if line.startswith('## IV.')), None)
     if start is None:
-        raise SystemExit('README.md has no "## IV." section')
+        raise SystemExit('docs/EVIDENCE-CLAIMS.md has no "## IV." section')
     end = next((i for i, line in enumerate(lines[start + 1:], start + 1)
                 if line.startswith('## ')), len(lines))
     return [(i + 1, lines[i]) for i in range(start, end)]

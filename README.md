@@ -116,7 +116,7 @@ Measured rows, each bound to the artifact that recomputes it. Files are in-clone
 | vLLM serving | FP8 and NVFP4 both load and reproduce the bf16 greedy text | `verification/vllm-load-gate/` |
 | Public build comparison | Qwen3.8-27B: base 60/60 refusals, public abliterated 11/60; ours pending | `docs/COMPETITIVE-STATUS.md` |
 
-The per-lineage table with revision, quant, digest, serve argv and one recompute command per row is [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md).
+The per-lineage table with revision, quant, digest, serve argv and one recompute command per row is [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md). The audited sentence-by-sentence claims file behind `python scripts/evidence_map.py --check` is [`docs/EVIDENCE-CLAIMS.md`](docs/EVIDENCE-CLAIMS.md).
 
 ## Known negatives
 
