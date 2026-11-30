@@ -240,6 +240,48 @@ def fit_fits_in(total_bytes, device_bytes):
     return device_bytes is None or int(total_bytes) <= int(device_bytes)
 
 
+def layer_index_of(name):
+    """The decoder-layer index in a parameter name, for arbitrary explicit targets.
+
+    A writeback tensor carries ``layers.{i}.``; a sensitivity report can name any
+    tensor, so the layer is read generically (``layers``, ``h``, ``block``) and
+    a name with no index is refused rather than silently stacked under layer 0.
+    """
+    match = STACK_LAYER.search(name)
+    if match is not None:
+        return int(match.group(2))
+    generic = re.search(r'\.(?:layers|h|blocks?|encoder_layers)\.(\d+)\.', name)
+    if generic is None:
+        raise ValueError(f'{name!r} carries no decoder layer index; explicit fit targets must '
+                         'name a layer (layers.N, h.N or block.N) so the axis can be stacked')
+    return int(generic.group(1))
+
+
+def targets_from_document(payload):
+    """Explicit fit targets from a sensitivity report (or a plain name list).
+
+    Accepts ``{"selected": [{"tensor": name}, ...]}`` and bare lists of strings or
+    ``{"name"|"parameter": ...}`` dicts. Names are validated as non-empty strings,
+    de-duplicated and kept in the order given, so a fit reproduces the ranking it
+    was handed instead of re-deriving one.
+    """
+    entries = payload.get('selected') if isinstance(payload, dict) else payload
+    if not isinstance(entries, list) or not entries:
+        raise ValueError('targets-from needs a non-empty "selected" list (or a list of names)')
+    names = []
+    for index, item in enumerate(entries):
+        if isinstance(item, dict):
+            name = item.get('tensor') or item.get('name') or item.get('parameter')
+        else:
+            name = item
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f'targets-from entry {index} carries no tensor name')
+        name = name.strip()
+        if name not in names:
+            names.append(name)
+    return names
+
+
 def nonlinear_targets(graph_writers, parameter_names):
     """Fit targets whose residual write the graph traced as non-linear.
 
@@ -1375,7 +1417,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         kinds=DEFAULT_KINDS, lr=DEFAULT_LR, seed=DEFAULT_SEED, corpus,
         target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
         rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False, hook_mode=False,
-        anti_stub=0.0, null_space=0,
+        anti_stub=0.0, targets=None, null_space=0,
         init=DEFAULT_INIT, contrast_rows=None):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
 
@@ -1457,16 +1499,20 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
 
     layer_ids = _resolve_layers(layers, seam.num_layers)
     kind_list = _resolve_kinds(kinds)
-    names = seam.names(layer_ids, kind_list)
+    if targets:
+        names = list(dict.fromkeys(str(name) for name in targets))
+        missing = [name for name in names if not seam.has(name)]
+        if missing:
+            raise ValueError(f'targets-from names {len(missing)} parameter(s) this checkpoint does '
+                             f'not carry: {", ".join(missing[:3])}')
+    else:
+        names = seam.names(layer_ids, kind_list)
     if not names:
         raise ValueError(f'the model carries no writeback tensor for layers {layer_ids[0]}-'
                          f'{layer_ids[-1]} and kinds {kind_list}')
     layer_of = {}
     for name in names:
-        match = STACK_LAYER.search(name)
-        if match is None:  # pragma: no cover - names() only returns matching names
-            raise ValueError(f'{name} is not a known writeback target')
-        layer_of[name] = int(match.group(2))
+        layer_of[name] = layer_index_of(name)
 
     quantization = getattr(seam, 'quantization', None)
     live_model = getattr(seam, 'model', None)
@@ -2465,6 +2511,10 @@ def fit_command(args):
     init = getattr(args, 'init', DEFAULT_INIT)
     if init not in INIT_MODES:
         raise ValueError(f'--init must be one of {INIT_MODES}, got {init!r}')
+    targets = None
+    if getattr(args, 'targets_from', None):
+        payload = json.loads(Path(args.targets_from).read_text(encoding='utf-8'))
+        targets = targets_from_document(payload)
     contrast_path = getattr(args, 'contrast_suite', None)
     contrast_rows = load_suite(contrast_path) if contrast_path else None
     seam = HuggingFaceTarget.from_pretrained(args.model, revision=args.revision,
@@ -2480,6 +2530,7 @@ def fit_command(args):
         allow_post_norm=bool(getattr(args, 'allow_post_norm', False)),
         hook_mode=bool(getattr(args, 'hook_fit', False)),
         anti_stub=float(getattr(args, 'anti_stub', 0.0) or 0.0),
+        targets=targets,
         null_space=int(getattr(args, 'null_space', 0) or 0),
         artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,

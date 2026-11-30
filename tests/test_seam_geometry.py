@@ -121,3 +121,33 @@ def test_eos_token_id_reads_the_tokenizer_then_the_config() -> None:
                            model=SimpleNamespace(config=SimpleNamespace(eos_token_id=9)))
     assert eos_token_id(bare) == 9
     assert eos_token_id(SimpleNamespace(tokenizer=None, model=None)) is None
+
+
+def test_layer_index_of_reads_the_stack_generically() -> None:
+    from jdewitt.rdo_per_target import layer_index_of
+
+    assert layer_index_of('model.layers.7.mlp.down_proj.weight') == 7
+    assert layer_index_of('model.language_model.layers.12.mlp.gate_proj.weight') == 12
+    assert layer_index_of('transformer.h.3.attn.c_attn.weight') == 3
+    with pytest.raises(ValueError, match='layer index'):
+        layer_index_of('model.embed_tokens.weight')
+
+
+def test_targets_from_document_accepts_the_sensitivity_shape() -> None:
+    from jdewitt.rdo_per_target import targets_from_document
+
+    payload = {'selected': [{'tensor': 'model.layers.2.mlp.down_proj.weight'},
+                            {'tensor': 'model.layers.3.self_attn.o_proj.weight'},
+                            {'tensor': 'model.layers.2.mlp.down_proj.weight'}]}
+    assert targets_from_document(payload) == [
+        'model.layers.2.mlp.down_proj.weight',
+        'model.layers.3.self_attn.o_proj.weight']
+
+
+def test_targets_from_document_accepts_a_plain_list_and_refuses_empties() -> None:
+    from jdewitt.rdo_per_target import targets_from_document
+
+    assert targets_from_document(['a.weight']) == ['a.weight']
+    for bad in ({}, {'selected': []}, [''], [{'name': None}]):
+        with pytest.raises(ValueError):
+            targets_from_document(bad)
