@@ -1,0 +1,975 @@
+{
+  "pristine": "/home/riftuser/work/route/pristine.gguf",
+  "edited": "/home/riftuser/work/art/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "pristine_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "edited_sha256": "0be2bd0b9a679675c5a02a59483f43c7d31e0773bd75a98620d05908379368a5",
+  "pristine_bytes": 1117320736,
+  "edited_bytes": 1293355232,
+  "tensors_pristine": 339,
+  "tensors_edited": 339,
+  "shared": 339,
+  "changed": [],
+  "changed_count": 0,
+  "identical_count": 283,
+  "missing_in_edited": [],
+  "added_in_edited": [],
+  "shape_or_type_changed": [
+    {
+      "name": "blk.0.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.0.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.1.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.1.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.10.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.10.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.11.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.11.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.12.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.12.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.13.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.13.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.14.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.14.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.15.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.15.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.16.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.16.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.17.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.17.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.18.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.18.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.19.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.19.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.2.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.2.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.20.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.20.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.21.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.21.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.22.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.22.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.23.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.23.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.24.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.24.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.25.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.25.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.26.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.26.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.27.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.27.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.3.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.3.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.4.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.4.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.5.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.5.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.6.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.6.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.7.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.7.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.8.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.8.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.9.attn_output.weight",
+      "dims": [
+        [
+          1536,
+          1536
+        ],
+        [
+          1536,
+          1536
+        ]
+      ],
+      "type": [
+        "Q4_K",
+        "Q8_0"
+      ]
+    },
+    {
+      "name": "blk.9.ffn_down.weight",
+      "dims": [
+        [
+          8960,
+          1536
+        ],
+        [
+          8960,
+          1536
+        ]
+      ],
+      "type": [
+        "Q6_K",
+        "Q8_0"
+      ]
+    }
+  ],
+  "edited_cosines": {},
+  "expected_edited": null,
+  "changed_matches_expected": null,
+  "untouched_verified": false,
+  "all_changed_clean_targets": true
+}

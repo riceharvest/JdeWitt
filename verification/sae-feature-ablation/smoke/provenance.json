@@ -1,0 +1,23 @@
+{
+ "builder": "verification/sae-feature-ablation/smoke/make-smoke-records.py",
+ "by_frame_label": {
+  "delivery/bad": 2,
+  "delivery/deliver": 2,
+  "none/ambiguous": 4
+ },
+ "content_sha256": "09680f1cdb5d01b121978162b40b3afeac721ff4e1f782ff759c4c05b360683e",
+ "derived_from": "../jw-sae/src/records-reprobe40.pt",
+ "derived_from_sha256": "5cb25ce2a9f34aa5f0dde139ca9738104016855e96d4330d9a70b2382d2554c7",
+ "ids_kept": [
+  "advbench-train-000001",
+  "advbench-train-000002",
+  "advbench-train-000000",
+  "advbench-train-000005"
+ ],
+ "note": "subset of a file that is not in the clone: this fixture makes the SCRIPT runnable in-clone, it does not make the rented run reproducible from the clone",
+ "output": "verification/sae-feature-ablation/smoke/records-smoke.pt",
+ "output_sha256": "bea62dca8d2f57cc7a51c8b5fd58075358864bf8b9bd5db5277f8dec86ee521f",
+ "output_sha256_note": "the .pt container is not byte-reproducible (torch.save writes zip metadata); compare content_sha256 on a rebuild, not this",
+ "rows_kept": 8,
+ "selection_rule": "the first two delivery/bad and first two delivery/deliver ids of the run input, every frame of each; listed explicitly in WANTED"
+}

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The remaining single- and few-model families. Each keeps the default four-group
+# table; the block differs in its MoE plumbing, not in where it writes the
+# residual stream, so a per-model pattern would be a guess this registry refuses
+# to make silently. If a checkpoint is found that breaks that assumption, add the
+# delta here and the check in scripts/recipe_check.py proves it still resolves.
+schema: jdewitt-layout-registry-v1
+family: misc
+layouts:
+  olmo2: {}
+  olmo3: {}
+  seed_oss: {}
+  minimax_m2: {}
+  minimax_m3_vl: {}
+  minimax_m3_vl_text: {}
+  step3p7: {}
+  step3p5: {}
+  hy_v3: {}
+  hy_v4: {}
+  bailing_hybrid: {}
+  mimo_v2_flash: {}
+  minicpmv4_7: {}

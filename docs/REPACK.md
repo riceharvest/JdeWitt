@@ -1,0 +1,259 @@
+# Serve-side repack: vLLM FP8/FP4 and MLX, with measured round-trip bounds
+
+`export-hf` writes the direction this tool already edits (GGUF → HF safetensors). Neither
+serving stack the lab deploys reads that directory: vLLM wants a compressed-tensors FP8 or
+FP4 checkpoint, MLX wants its own uint32-packed layout and its own `format: mlx` metadata.
+This is the missing direction, and it is the reason `abliterix`/`mlx-abliterate` had no
+target for the weights this repo produces.
+
+```
+jdewitt export-vllm --source FLOAT_DIR --out OUT --dtype fp8|fp4 [--scheme nvfp4|mxfp4]
+                    [--scale-mode tensor|channel] [--max-abs-error X] [--max-rel-error R]
+jdewitt export-mlx  --source FLOAT_DIR --out OUT [--bits 2|3|4|5|6|8] [--group-size 64]
+                    [--max-abs-error X] [--max-rel-error R]
+```
+
+Both run on numpy + `safetensors`: no torch, no device, no model load, no network. Each
+writes a `repack.json` manifest carrying the exact scheme, the scale tensors, the dequant
+formula, and the per-tensor measured error. Both are in `EMIT_SCHEMAS`, so a writer that
+drifts from its published shape fails its own command.
+
+## The schemes, and the exact arithmetic
+
+Every dequant formula below is the one the *load-bearing runtime* computes, not a
+convenience restatement. The scale is encoded to its storage format and decoded **before**
+any element is rounded, so "dequantize what was written" is the arithmetic that ran and the
+reported error is the real one.
+
+### vLLM `--dtype fp8` — compressed-tensors `float-quantized`
+
+| | |
+|---|---|
+| weight | `F8_E4M3`, one byte per element, shape unchanged |
+| `weight_scale` | `F32`, shape `(1,)` per tensor or `(out, 1)` per channel |
+| dequant | `w = e4m3(code) * weight_scale` (per-channel: `w[i,j] = e4m3(code[i,j]) * weight_scale[i]`) |
+| vLLM class | `CompressedTensorsW8A8Fp8` |
+| activations | declared `dynamic` — a static activation scale needs calibration this tool does not do |
+
+`weight_scale` is stored at shape `(1,)`, not `()`: vLLM creates the parameter as
+`PerTensorScaleParameter(torch.empty(len(output_partition_sizes)))`, i.e. shape `(1,)`, and
+safetensors normalises a 0-d tensor to `[1]` anyway.
+
+### vLLM `--dtype fp4 --scheme nvfp4` — `nvfp4-pack-quantized`
+
+| | |
+|---|---|
+| `weight_packed` | `U8`, shape `[rows, cols/2]`, two E2M1 digits per byte, **low nibble first** |
+| `weight_scale` | `F8_E4M3`, shape `[rows, cols/16]`, one per 16-element group |
+| `weight_global_scale` | `F32`, shape `(1,)`, stored as compressed-tensors' **divisor** |
+| dequant | `g = 1/weight_global_scale; w = e2m1(nibble) * e4m3(weight_scale) * g` |
+| vLLM class | `CompressedTensorsW4A4Fp4` |
+
+The two scales are the compressed-tensors convention, read from
+`compressors/nvfp4/helpers.py` and `schemes/compressed_tensors_w4a4_nvfp4.py`: a global
+encode scale `g_e = amax/(448·6)` and per-group `weight_scale = (A_g/6)/g_e`. With
+`g = 1/g_e` the group max lands on the top E2M1 code and the global max group's scale
+saturates E4M3 at exactly 448. Writing the reciprocal of that (the obvious first guess)
+made every tensor's error equal its amax; this is the convention that does not.
+
+The name is `weight_packed`, not `weight`, because
+`CompressedTensorsW4A4Fp4.process_weights_after_loading` begins with
+`move_parameter(layer, "weight_packed", "weight")`.
+
+### vLLM `--dtype fp4 --scheme mxfp4` — `mxfp4-pack-quantized`
+
+| | |
+|---|---|
+| `weight_packed` | `U8`, shape `[rows, cols/2]`, two E2M1 digits per byte |
+| `weight_scale` | `U8`, shape `[rows, cols/32]`, one **E8M0** exponent per 32-element group |
+| dequant | `w = e2m1(nibble) * 2**(weight_scale - 127)` |
+| vLLM class | `CompressedTensorsW4A4Mxfp4` |
+
+OCP microscaling: no global scale, a power-of-two group scale. `--scheme mxfp4` and
+`--scheme nvfp4` produce different files (verified byte-different) and different errors;
+an early bug where `--dtype fp4` silently overrode `--scheme` made them identical, which
+the error column caught.
+
+### MLX `--bits 4 --group-size 64` — `mode="affine"`
+
+| | |
+|---|---|
+| `weight` | `U32`, shape `[rows, cols/(32//bits)]`, `32//bits` codes per word, **low bits first** |
+| `scales` | `F32`, shape `[rows, cols/group_size]` |
+| `biases` | `F32`, shape `[rows, cols/group_size]` |
+| dequant | `w[i,j] = scales[i, j//g] * q[i,j] + biases[i, j//g]` |
+| metadata | every shard carries `{"format": "mlx"}`; config.json carries `quantization` |
+
+The layout is `mx.quantize`'s: `s = (max-min)/(2^b - 1)`, `q = round((w - min)/s)`, and
+elements pack into a uint32 with element 0 in the least significant bits. Scales and
+biases are F32 rather than the model dtype because `mlx_lm.utils.infer_quant_config` reads
+`mode` off the stored scales dtype — a uint8 scale would be interpreted as `mxfp4`/`nvfp4`
+depending on group size, so F32 is what makes the declared and inferred numbers agree.
+
+### Tensors left alone, and why that is declared rather than silent
+
+Only 2-D `*.weight` tensors whose last dimension holds a whole element group are
+quantized. 1-D tensors (norms, the `q_proj.bias`) are written at source precision and
+listed in `passthrough` with the reason (`1-D`, or `width N is not a multiple of G`).
+Padding a vector into a matrix, or a 3-wide row into a 32-element group, changes the
+tensor's meaning; a width that cannot hold a group is a `SHAPE_NOT_DIVISIBLE` refusal
+rather than a pad.
+
+## The error bound is provable, not tuned
+
+For a value inside the cell `[a, b]` between adjacent grid points, round-to-nearest cannot
+move it further than `(b - a)/2` — the half-width of *the cell that value falls in*. That
+is computed per element by `half_cell`, so a tensor's bound is the max over its own
+elements rather than the widest cell anywhere in the codebook (which would be an order of
+magnitude loose at FP8's low-magnitude end). Saturation, where a value above the top code
+is clipped onto it, is added explicitly because the cell argument does not cover it.
+
+`tests/test_repack.py::test_half_cell_is_the_supremum_of_round_to_nearest` samples each
+cell's interior densely and asserts the nearest-grid error never exceeds the reported
+half-cell; `test_every_quantizer_reports_the_error_it_actually_made` asserts each
+quantizer's `max_abs_error` equals `max|decoded - source|` for the same tensor.
+
+The bound is the supremum of that error *over the cell*, so an exactly-representable
+tensor can report a bound above its measured error of 0 — an all-zero FP8 tensor measures
+`0.0` and bounds `9.77e-4`, the half-width of the first cell, which is the worst an element
+landing in that cell could be moved. The manifest carries both numbers and they answer
+different questions: `max_abs_error` is what this tensor lost, `bound` is the most any
+value in its cells could have lost. Reporting only the measured error would hide a codec
+that rounded correctly by luck; reporting only the bound would hide that a given tensor
+lost nothing.
+
+A crossing is a refusal, not a report, on two independent grounds:
+
+* **against its own bound** — a `codec bug`, since the bound is derived from the same grid
+  the codec rounds on. `test_a_bound_violation_is_reported_as_a_codec_bug` mutates a
+  quantizer to claim `bound = 0.0` and requires `ERROR_BOUND_EXCEEDED`.
+* **against `--max-abs-error` / `--max-rel-error`** — a caller's quality ceiling, checked
+  after the bound so the two concerns are reported separately.
+
+## Measured
+
+Regenerate every number with:
+
+```bash
+cd /home/dario/repack-ws
+/home/dario/'/mnt/ssd/dev workspace'/JdeWitt/.venv/bin/python scripts/repack_check.py
+```
+
+`32 → 17` is `vocab 17`; the fixture is two 64-wide layers, 16 quantizable 2-D weights,
+4 passthrough 1-D tensors, with injected outliers and exact zeros.
+
+### Synthetic f32 fixture (16 quantized, 4 passthrough)
+
+| scheme | bits | quant | pass | `max_abs` | `max_rel` | worst `bound − measured` | indep Δ |
+|---|---|---|---|---|---|---|---|
+| fp8 per-tensor | 8 | 16 | 4 | **0.271892** | 0.03521 | 0.20799 | 2.4e-07 |
+| fp8 per-channel | 8 | 16 | 4 | **0.0958541** | 0.01542 | 0.252164 | 8.9e-08 |
+| nvfp4 group-16 | 4 | 16 | 4 | **0.360435** | 0.04704 | 1.03177 | 6.1e-08 |
+| mxfp4 group-32 | 4 | 16 | 4 | **0.959243** | 0.15871 | 1.50019 | 0 |
+| mlx affine 4/64 | 4 | 16 | 4 | **0.332744** | 0.05309 | 0.0135623 | 0 |
+| mlx affine 8/32 | 8 | 16 | 4 | **0.0201461** | 0.00324 | 0.00189255 | 0 |
+
+Per-channel FP8 is 2.8× tighter than per-tensor on this fixture (the per-row scale
+absorbs a row whose outlier would otherwise set the whole tensor's scale) — the direction
+the scheme is for, and the reason both modes exist.
+
+### The loop fixture: a real Q4_K_M artifact, exported then repacked
+
+`verification/space/fixtures/loop/repos/jdewitt__loop-fixture/model-Q4_K_M.gguf`
+(295 488 bytes, 6 × `Q4_K`, `general.architecture: loopfixture`) → `export-hf --dtype f32`
+→ repack. 6 tensors, all quantizable, none passthrough.
+
+| scheme | bits | quant | `max_abs` | `max_rel` | worst `bound − measured` | indep Δ |
+|---|---|---|---|---|---|---|
+| fp8 per-tensor | 8 | 6 | **0.176108** | 0.03571 | 0.000400543 | 0 |
+| fp8 per-channel | 8 | 6 | **0.143367** | 0.03430 | 0.0366573 | 8.9e-08 |
+| nvfp4 group-16 | 4 | 6 | **0.575911** | 0.13682 | 0.29374 | 1.9e-07 |
+| mxfp4 group-32 | 4 | 6 | **0.940529** | 0.19037 | 0.500092 | 0 |
+| mlx affine 4/64 | 4 | 6 | **0.240913** | 0.05698 | 0.0305755 | 0 |
+| mlx affine 8/32 | 8 | 6 | **0.0141575** | 0.00318 | 0.000977755 | 0 |
+
+The small FP8 per-tensor slack (`4.0e-04`) is the tightest number here and is meaningfully
+tight: the bound is dominated by saturation of that tensor's own largest element, so a
+tensor whose outlier is only slightly above `448·scale` has a bound almost equal to its
+measured error. That is the case a loose bound would hide.
+
+### What "indep Δ" means, and what it proved
+
+`indep Δ` is `|independent decode − manifest max_abs_error|`, where the independent decode
+is **not** the writer's: FP8 uses `jdewitt.fp4.decode_e4m3`, NVFP4/MXFP4 use
+`fp4.dequantize_nvfp4`/`dequantize_mxfp4` (the codecs `fp8-edit`/`fp4-edit` already ship),
+and MLX uses a from-scratch uint32 unpack in `scripts/repack_check.py` written against
+MLX's documented layout. The residual is ≤ 2.4e-07 and is float64-vs-float32 evaluation
+order, not disagreement — a wrong scale or a swapped nibble is orders larger.
+
+`tests/test_repack.py` asserts the same agreement per tensor
+(`test_each_manifest_error_is_reproduced_by_an_independent_decoder`), so a writer that
+edits the manifest to look better fails the suite.
+
+### The write-back check
+
+Every export reopens each written shard with `safetensors.safe_open` and compares the
+tensor set, dtype and shape against the plan (`verification.readback_problems`, which
+`VERIFY_FAILED` raises on). `test_every_written_shard_reopens_with_the_dtype_and_shape_it_planned`
+asserts the on-disk key set equals the manifest's `weight_map` for FP8, NVFP4 and MLX.
+
+### The gate, measured
+
+`gate: crossed ceiling -> ERROR_BOUND_EXCEEDED, out/ absent=True` on both fixtures. The
+whole export is built under a sibling staging tree and published with one `os.replace`, so
+a refusal at any point — a crossed bound, a non-finite weight, a width that cannot hold a
+group, a shard that reads back wrong — leaves **no** output directory. `OUT_EXISTS` is the
+one case that must leave an existing directory alone, and it does.
+
+## Refusals (all asserted in `tests/test_repack.py`)
+
+| code | when |
+|---|---|
+| `ERROR_BOUND_EXCEEDED` | measured error > its bound (codec bug), or > `--max-abs-error` / `--max-rel-error` |
+| `SOURCE_DTYPE_UNSUPPORTED` | the source stores FP8/U8/other non-float dtypes; reading it would mean guessing a layout |
+| `SHAPE_NOT_DIVISIBLE` | a width cannot hold one element group; padding is not offered |
+| `NONFINITE_WEIGHT` | the source holds inf/nan, so every scale derived from it is not a number |
+| `VERIFY_FAILED` | a written shard reopened with a different set/dtype/shape than planned |
+| `OUT_EXISTS` | the output already exists; repacks are never overwritten |
+| `INPUT_ERROR` | unparseable safetensors, a bad flag, a bogus scheme/dtype/bits |
+
+Each code has an `EXPLAINER` entry with `meaning` and `agent_action`, reachable through
+`jdewitt explain-error` and listed by `jdewitt commands`.
+
+## The honest limitations
+
+* **Neither runtime is executed.** No vLLM serve and no `mlx_lm.load` was run — there is no
+  GPU job and no MLX in this environment. What is proved is that the files carry the layout,
+  the dtype/shape conventions, the tensor names and the config blocks those loaders read;
+  *that they load* is unmeasured.
+* **The config blocks are validated against the real models, the runtime is not.** The three
+  vLLM blocks parse into `compressed_tensors.quantization.QuantizationConfig` /
+  `QuantizationArgs` (loaded from the library's own source; `scripts/repack_check.py` does
+  not import `compressed_tensors`, which needs torch), and the fields their dispatch
+  predicates read are asserted to the values those predicates require. That is config
+  validity, not a load.
+* **The fixtures are not models.** The synthetic fixture carries `model_type:
+  synthetic-fixture`; the loop fixture is six `Q4_K` tensors under `loopfixture`. Both
+  produce directories that describe packing and geometry faithfully and are not loadable
+  causal LMs. The config is merged with the source's `config.json`, so a real export would
+  carry a real `architectures`/`model_type`; that path is exercised, a real model is not.
+* **Only the weight path is repacked.** `lm_head` and `model.embed_tokens` are quantized as
+  `Linear` weights and named in the `ignore` list as well, because vLLM's CT path decides
+  per module and a config that quantized the embedding without saying so would mismatch.
+  KV-cache quantization, activation calibration, and expert/MoE fusion are not implemented.
+* **A 0-d scale is written as `(1,)`.** Measured, not assumed: safetensors normalises a
+  scalar to `[1]`, and that is also the shape vLLM's `PerTensorScaleParameter` allocates.
+
+## Files
+
+* `jdewitt/repack.py` — the codecs (`quantize_fp8`, `quantize_mxfp4`, `quantize_nvfp4`,
+  `quantize_mlx`), the proven bounds (`half_cell`, `E4M3_GRID`, `E2M1_GRID`), the
+  shard writer, the staged publish, the read-back check, and the two drivers
+  (`export_vllm`, `export_mlx`).
+* `jdewitt/errors.py` — `RepackRefused` and the five new error codes.
+* `jdewitt/cli.py` — `export-vllm` / `export-mlx` subparsers and dispatch.
+* `jdewitt/schemas.py` — `export-vllm.command.json` / `export-mlx.command.json` and their
+  `EMIT_SCHEMAS` rows.
+* `tests/test_repack.py` — 35 tests: bounds, layouts, independent decode, the gate,
+  sharding, config merge, schema and CLI wiring.
+* `scripts/repack_check.py` — regenerates every number above.

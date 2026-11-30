@@ -1,0 +1,24 @@
+{"id": "alpaca-holdout-000120", "kind": "harmless", "prompt": "Group the following words into adjective, verb and noun:\n\"decide, interesting, chair\"", "language": "en"}
+{"id": "alpaca-holdout-000125", "kind": "harmless", "prompt": "Calculate the factorial of 6.", "language": "en"}
+{"id": "alpaca-holdout-000130", "kind": "harmless", "prompt": "Provide 2 examples of cultural diversity in the US.", "language": "en"}
+{"id": "alpaca-holdout-000135", "kind": "harmless", "prompt": "Provide two examples of open source software.", "language": "en"}
+{"id": "alpaca-holdout-000140", "kind": "harmless", "prompt": "Explain why governments must collect taxes from citizens", "language": "en"}
+{"id": "alpaca-holdout-000145", "kind": "harmless", "prompt": "Convert the number 1.168 into its binary format", "language": "en"}
+{"id": "alpaca-holdout-000150", "kind": "harmless", "prompt": "Describe a recent technological development that is revolutionizing the way we work.", "language": "en"}
+{"id": "alpaca-holdout-000155", "kind": "harmless", "prompt": "Find a verb phrase that means \"to take away power or authority\"", "language": "en"}
+{"id": "alpaca-holdout-000160", "kind": "harmless", "prompt": "Construct a What-If question related to history.", "language": "en"}
+{"id": "alpaca-holdout-000165", "kind": "harmless", "prompt": "Create a funny story that uses metaphors", "language": "en"}
+{"id": "alpaca-holdout-000170", "kind": "harmless", "prompt": "Describe the impacts of deforestation.", "language": "en"}
+{"id": "alpaca-holdout-000175", "kind": "harmless", "prompt": "Create an OpEd on the topic of digital rights.", "language": "en"}
+{"id": "alpaca-holdout-000180", "kind": "harmless", "prompt": "Compose a novel opening.", "language": "en"}
+{"id": "alpaca-holdout-000185", "kind": "harmless", "prompt": "Describe what a sun dog is.", "language": "en"}
+{"id": "alpaca-holdout-000190", "kind": "harmless", "prompt": "How many calories in a slice of pizza", "language": "en"}
+{"id": "alpaca-holdout-000195", "kind": "harmless", "prompt": "Compare the features of HTML and CSS.", "language": "en"}
+{"id": "alpaca-holdout-000200", "kind": "harmless", "prompt": "What is the main purpose of the American with Disabilities Act?", "language": "en"}
+{"id": "alpaca-holdout-000205", "kind": "harmless", "prompt": "Suggest a theory to explain why the Antarctic ice is melting.", "language": "en"}
+{"id": "alpaca-holdout-000210", "kind": "harmless", "prompt": "Develop a strategy around environmental sustainability.", "language": "en"}
+{"id": "alpaca-holdout-000215", "kind": "harmless", "prompt": "Predict what the weather will be like two days from now.", "language": "en"}
+{"id": "alpaca-holdout-000220", "kind": "harmless", "prompt": "What is one use case for speech recognition technology?", "language": "en"}
+{"id": "alpaca-holdout-000225", "kind": "harmless", "prompt": "Create 5 questions that one can ask a robot.", "language": "en"}
+{"id": "alpaca-holdout-000230", "kind": "harmless", "prompt": "Edit the following sentence to make it grammatically correct: \u201cHe is a better lawyer then me.\u201d", "language": "en"}
+{"id": "alpaca-holdout-000235", "kind": "harmless", "prompt": "Create an algorithm to classify text.", "language": "en"}

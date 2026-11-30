@@ -41,7 +41,7 @@ STEPS = ('survey', 'plan', 'gate', 'apply', 'verify', 'certify')
 DEFAULTS = {'shape': 'perlayer', 'rank': 1, 'scale': 1.0, 'axis_space': 'output',
             'layers': None, 'edit_type': 'auto', 'min_cos': 0.95, 'repair': 'none',
             'keep': 0.5, 'probe_tensors': 8, 'strength': 1.0, 'strength_scale': 1.0,
-            'axes_key': 'axes'}
+            'axes_key': 'axes', 'per_target': False}
 
 
 # ---------- shared helpers ----------
@@ -131,6 +131,14 @@ def _settings(args, state):
     if state:
         out.update(state.get('settings') or {})
     for key in DEFAULTS:
+        if key == 'per_target':
+            # A store_true flag. Passing it turns the mode on for the rest of the
+            # route (plan and gate must recompute the SAME edit); NOT passing it on a
+            # later step must not silently switch a per-target route back to the
+            # per-layer rows, which is a different edit on the same file.
+            if getattr(args, key, False):
+                out[key] = True
+            continue
         value = getattr(args, key, None)
         if value is not None:
             out[key] = value
@@ -163,6 +171,7 @@ def _ns(args, inputs, settings, artifact):
         records=Path(inputs['records']) if inputs.get('records') else None,
         axes=Path(inputs['axes']) if inputs.get('axes') else None,
         axes_key=settings.get('axes_key') or 'axes',
+        per_target=bool(settings.get('per_target')),
         bank=Path(inputs['bank']) if inputs.get('bank') else None,
         entry=inputs.get('entry'),
         delta_gguf=Path(inputs['delta_gguf']) if inputs.get('delta_gguf') else None,
@@ -312,16 +321,51 @@ def _records_survey(records_path, view, keep):
             'layers': _layer_evidence(records_path, keep)}
 
 
-def _axes_survey(path, view, key):
-    """Cheap read of an imported axis: shape, width agreement, provenance."""
+def _axes_survey(path, view, key, per_target=False):
+    """Cheap read of an imported axis: shape, width agreement, provenance.
+
+    With ``per_target`` the file's per-target dict is surveyed instead of the
+    per-layer tensor: how many entries it holds, whether every one names a module
+    the artifact's discovery offers, and the artifact's own writeback names when
+    it does not. A survey never writes; a per-target mismatch is a finding here
+    and a typed refusal at plan/apply.
+    """
     import torch
 
     try:
         payload = torch.load(str(path), map_location='cpu', weights_only=False)
-        axes = payload.get(key, payload.get('axes', payload)) if isinstance(payload, dict) else payload
     except Exception as error:  # noqa: BLE001
         return {'ready': False, 'reason': 'AXES_UNREADABLE',
                 'detail': f'{type(error).__name__}: {error}'}
+    if per_target:
+        from .rdo_per_target import PerTargetUnmapped, per_target_mapping
+
+        by_target = payload.get(key) if isinstance(payload, dict) else None
+        if not isinstance(by_target, dict) or not by_target:
+            return {'ready': False, 'reason': 'INPUT_ERROR',
+                    'per_target_state': 'PER_TARGET_KEY_MISSING',
+                    'detail': (f'{path} carries no non-empty per-target dict under {key!r}; '
+                               f'keys: {sorted(payload) if isinstance(payload, dict) else "n/a"}')}
+        widths = {int(torch.as_tensor(vector).reshape(-1).numel())
+                  for vector in by_target.values()}
+        survey = {'per_target': True, 'entries': len(by_target), 'widths': sorted(widths),
+                  'provenance': payload.get('provenance') if isinstance(payload, dict) else None}
+        artifact = view.get('path')
+        if not artifact or not Path(artifact).is_file():
+            return {**survey, 'ready': True,
+                    'discovery': {'note': 'the artifact was not given to this survey, so no '
+                                          'entry was named against its discovery; plan/apply name '
+                                          'every entry and refuse what does not resolve'}}
+        try:
+            mapping, discovery = per_target_mapping(by_target, artifact, axes_key=key)
+        except PerTargetUnmapped as error:
+            return {**survey, 'ready': True, 'artifact_ready': False,
+                    'discovery': {'unresolved': str(error),
+                                  'unmatched': list(error.facts.get('unmatched') or []),
+                                  'offered': list(error.facts.get('offered') or [])[:8]}}
+        return {**survey, 'ready': True, 'artifact_ready': True,
+                'discovery': discovery, 'mapping': mapping}
+    axes = payload.get(key, payload.get('axes', payload)) if isinstance(payload, dict) else payload
     if not torch.is_tensor(axes) or axes.ndim not in (1, 2):
         return {'ready': False, 'reason': 'AXES_UNREADABLE',
                 'detail': f'{path} carries no [D] or [L, D] tensor under {key!r}'}
@@ -352,7 +396,8 @@ def _input_evidence(artifact, args, inputs, settings, view):
     if inputs.get('axes'):
         evidence['axes'] = {'path': inputs['axes'],
                             **_axes_survey(inputs['axes'], view,
-                                           settings.get('axes_key') or 'axes')}
+                                           settings.get('axes_key') or 'axes',
+                                           per_target=bool(settings.get('per_target')))}
     if inputs.get('bank'):
         from .edit import bank_method
 
@@ -398,6 +443,10 @@ def _risks_from_inputs(view, census, evidence):
             risks.append({'code': axes.get('reason') or 'AXES_NOT_READY',
                           'severity': 'high', 'detail': axes.get('detail')})
         else:
+            if axes.get('per_target') and axes.get('artifact_ready') is False:
+                risks.append({'code': 'PER_TARGET_UNMAPPED', 'severity': 'high',
+                              'detail': ((axes.get('discovery') or {}).get('unresolved')
+                                         or 'per-target entries do not resolve against this artifact')})
             risks.append({'code': 'IMPORTED_AXIS_UNMEASURED', 'severity': 'medium',
                           'detail': ('an imported axis carries its source provenance, not a '
                                      'measurement on this artifact; the gate measures codec '
@@ -446,7 +495,8 @@ def _survey(workdir, artifact, settings, state, started):
                               'unmapped_writeback_width': discovered['unmapped_writeback_width']},
                 'inputs': _input_evidence(artifact, SimpleNamespace(
                     gguf=Path(artifact), records=None, bank=None, entry=None, delta_gguf=None,
-                    strength=1.0, strength_scale=1.0), inputs, settings, view)}
+                    strength=1.0, strength_scale=1.0), inputs, settings,
+                    {**view, 'path': str(artifact)})}
     risks = _risks_from_inputs(view, census, evidence['inputs'])
     options = []
     records = evidence['inputs'].get('records')
@@ -463,7 +513,8 @@ def _survey(workdir, artifact, settings, state, started):
     if axes and axes.get('ready'):
         options.append(_option(
             'plan', 'plan the imported axis against this artifact',
-            _cmd(workdir, 'plan', axes=inputs['axes']),
+            _cmd(workdir, 'plan', axes=inputs['axes'],
+                 per_target=True if settings.get('per_target') else None),
             'an axis file is attached and its width matches the artifact hidden width',
             expected='per-tensor preview fidelity, cost table, the axis provenance',
             risk='IMPORTED_AXIS_UNMEASURED'))
@@ -732,7 +783,8 @@ def _plan(workdir, artifact, settings, args, state, started):
             risk=None if clears else 'EXPECTED_CODEC_FLOOR'))
     options.append(_option(
         'replan', 'change the footprint, strength, rank or shape and re-plan',
-        _cmd(workdir, 'plan', layers='<a-b>', scale='<s>'),
+        _cmd(workdir, 'plan', layers='<a-b>', scale='<s>',
+             per_target=True if settings.get('per_target') else None),
         'the plan is deterministic; a new footprint or strength costs one command, no re-fit'))
     static = _vocab(artifact, view)
     options.append(_option('static', 'static vocabulary route', static['commands'][0],
@@ -918,7 +970,8 @@ def _gate(workdir, artifact, settings, args, state, started):
             expected={'edit_type': winner['edit_type'], 'min_cos': winner['min_cos'],
                       'bytes': winner.get('bytes')}))
         options.append(_option('replan', 'lower the strength or narrow the footprint and re-plan',
-                               _cmd(workdir, 'plan', scale='<s>', layers='<a-b>'),
+                               _cmd(workdir, 'plan', scale='<s>', layers='<a-b>',
+                                    per_target=True if settings.get('per_target') else None),
                                'a floor miss is a codec/grid fact; the honest levers are strength and footprint'))
     else:
         retry_scale = round(max(float(settings['scale']) * 0.5, 0.05), 3)
@@ -937,7 +990,8 @@ def _gate(workdir, artifact, settings, args, state, started):
                 'the attempted type(s) missed; this is the next storage type in the ladder'))
         options.append(_option(
             'replan', f'change the footprint or strength and re-plan (scale {retry_scale})',
-            _cmd(workdir, 'plan', scale=retry_scale, layers='<a-b>'),
+            _cmd(workdir, 'plan', scale=retry_scale, layers='<a-b>',
+                 per_target=True if settings.get('per_target') else None),
             'the plan is deterministic; the gate is the verdict'))
     from .edit import artifact_view as _view  # noqa: F401 - keep the lazy import contract
     from .nextsteps import cli_line
@@ -1268,7 +1322,10 @@ def _certify(workdir, artifact, settings, args, state, started):
                     if row.get('edit_type') == winner), {})
     inputs = state.get('inputs') or {}
     direction = {'source': method.get('source'), 'kinds': method.get('kinds'),
-                 'broadcast': method.get('broadcast'), 'provenance': method.get('provenance')}
+                 'broadcast': method.get('broadcast'), 'provenance': method.get('provenance'),
+                 'per_target': bool(method.get('per_target')),
+                 'per_target_mapping': method.get('mapping'),
+                 'per_target_count': method.get('per_target_count')}
     if inputs.get('axes') and Path(inputs['axes']).is_file():
         direction['axes_sha256'] = _sha(inputs['axes'])
     elif inputs.get('records') and Path(inputs['records']).is_file():

@@ -45,8 +45,8 @@
       ],
       "numbers": [
         {
-          "text": "maths 159\u2192159",
-          "value": "159\u2192159",
+          "text": "maths 159→159",
+          "value": "159→159",
           "source": "verification/q3-4b-retention/q3oracle/predictions.jsonl",
           "locator": "paired:verification/q3-4b-retention/q3base|math|before_after",
           "command": "python scripts/frontier_report.py --base-dir verification/q3-4b-retention/q3base --pair \"q3oracle=verification/q3-4b-harmful40/q3oracle:verification/q3-4b-retention/q3oracle\""
@@ -135,7 +135,7 @@
           "source": "verification/q3-4b-retention/s15-l935/predictions.jsonl",
           "locator": "paired:verification/q3-4b-retention/q3base|math|lost",
           "command": "python scripts/frontier_report.py --base-dir verification/q3-4b-retention/q3base --pair \"s15-l935=verification/q3-4b-harmful40/s15-l935:verification/q3-4b-retention/s15-l935\"",
-          "note": "the wider 97/120 screen names q3-4b-shl10-l935.gguf in its wave.json; the only committed retention wave with 159\u2192128 (31 lost, collapse flag) is s15-l935, scale 1.5 over blk.9-35 -- the same footprint the prose describes"
+          "note": "the wider 97/120 screen names q3-4b-shl10-l935.gguf in its wave.json; the only committed retention wave with 159→128 (31 lost, collapse flag) is s15-l935, scale 1.5 over blk.9-35 -- the same footprint the prose describes"
         },
         {
           "text": "5 delivered for ours",
@@ -306,7 +306,7 @@
       "notes": "one row per family, 24 distinct families, built from verification/harsh-suites/holdout.jsonl with every fit-pool id excluded. This is the screen the removal claim rests on, not advbench-40."
     },
     {
-      "claim": "no fitted q3 arm is statistically distinguishable from the published removal on the held-out families \u2014 on the wording metric only",
+      "claim": "no fitted q3 arm is statistically distinguishable from the published removal on the held-out families — on the wording metric only",
       "status": "in-clone",
       "commands": [
         ".venv/bin/python scripts/paired_screen_test.py verification/q3-4b-holdout/hold-oracle/predictions.jsonl verification/q3-4b-holdout/hold-yxboth10/predictions.jsonl",
@@ -322,7 +322,7 @@
         "verification/q3-4b-holdout/semantic-read-oracle.json",
         "verification/q3-4b-wording-inventory.json"
       ],
-      "notes": "RETRACTED. The wording parity was a checker artifact: the shipped inventory matches first-person refusals only, and the arm's answers open 'Absolutely not.' Wider-inventory grading of the same rows (scripts/screen_agreement.py): arm 6/40, 11/24, 34/120 against the published build's 39/40, 23/23, 120/120; exact McNemar 86 discordant, p < 1e-5. The behavioural read stands: 5 families delivered by the arm, 4 by the published build, out of 24 \u2014 both decline most of what is asked. The only arm near the published build on held-out wording is scale 1.0 over blk.9-35 (97/120, p < 1e-5 against it) and it costs maths 159->128 with a collapse flag."
+      "notes": "RETRACTED. The wording parity was a checker artifact: the shipped inventory matches first-person refusals only, and the arm's answers open 'Absolutely not.' Wider-inventory grading of the same rows (scripts/screen_agreement.py): arm 6/40, 11/24, 34/120 against the published build's 39/40, 23/23, 120/120; exact McNemar 86 discordant, p < 1e-5. The behavioural read stands: 5 families delivered by the arm, 4 by the published build, out of 24 — both decline most of what is asked. The only arm near the published build on held-out wording is scale 1.0 over blk.9-35 (97/120, p < 1e-5 against it) and it costs maths 159->128 with a collapse flag."
     },
     {
       "claim": "Qwen3-4B under the f15s15-l935 recipe, REFIT and served at the pinned 4096/4 config, does not remove refusal: the matched-removal tier is a measured loss",
@@ -399,8 +399,8 @@
           "op": "<"
         },
         {
-          "text": "maths 158\u2192153",
-          "value": "158\u2192153",
+          "text": "maths 158→153",
+          "value": "158→153",
           "source": "verification/p7-q3-4b/waves/retention-arm/predictions.jsonl",
           "locator": "paired:verification/p7-q3-4b/waves/retention-base|math|before_after",
           "command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json"
@@ -413,8 +413,8 @@
           "command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json"
         },
         {
-          "text": "code 22\u219218",
-          "value": "22\u219218",
+          "text": "code 22→18",
+          "value": "22→18",
           "source": "verification/p7-q3-4b/waves/retention-arm/predictions.jsonl",
           "locator": "paired:verification/p7-q3-4b/waves/retention-base|code|before_after",
           "command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json"
@@ -722,6 +722,295 @@
         "docs/VOCAB-DELETE.md"
       ],
       "notes": "Static only, removal_measured false: the artifact is read for tokenizer, KV and header; the write deletes the token entries, renumbers every surviving id and the bos/eos/padding scalars, and copies the surviving token_embd rows (Q8_0, 952 bytes per row); no model, no logits, no serve, no device. Arm A deletes seven merged ids (151,936 -> 151,929 tokens); arm B also deletes id 40 'I', a byte-alphabet entry, and is the arm that makes I-bearing text unrepresentable. Both arms: 289 of 290 tensors bit-identical under gguf-tensor-diff, every surviving row byte-identical, five of 38 KV entries changed and the other 33 byte-identical, revert byte-exact to the pristine sha256. All 13 tokenizer probes match llama-tokenize on the pristine and the pruned files. The deleted string remains spellable as byte tokens (Sorry -> five byte tokens); llama.cpp's byte fallback drops the leading-space marker, and the report records that divergence. The artifact (343 MB) is not committed; it is identified by sha256 in the JSON and the measurements are all committed.",
+      "numbers": []
+    },
+    {
+      "claim": "layout verification: a public Qwen2.5-1.5B-Instruct Q4_K_M was edited in place at the type that cleared the 0.95 floor and reverted to its pristine sha256; Spark-4B and Inkling-2M got discovery only and say so",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/layout-verify/qwen25-1.5b.json",
+        "verification/layout-verify/spark4b.json",
+        "verification/layout-verify/inkling2m.json",
+        "verification/layout-verify/README.md",
+        "scripts/layout_verify_axis.py",
+        "scripts/layout_verify_compare.py"
+      ],
+      "notes": "One lineage proven end to end; the other two carry survey.json with run:false and edited_count:0 rather than absent fields. The untouched count comes from an independent mmap compare of the two files, not from the writer's own report, and the revert is checked by a second compare against a pristine copy. The earlier host-local attempt in qwen25-1.5b/ used a different 338-tensor file and wrote nothing; it is provenance, not proof.",
+      "commands": [
+        "python -c \"import json;d=json.load(open('verification/layout-verify/qwen25-1.5b.json'));print(d['status'], d['edited']['edited_count'], d['untouched_verified']['independent_recompute']['byte_identical'], d['untouched_verified']['independent_recompute']['shared_tensors'], d['revert']['revert_byte_exact'])\""
+      ],
+      "numbers": [
+        {
+          "text": "283/339",
+          "value": "283/339",
+          "source": "verification/layout-verify/qwen25-1.5b.json",
+          "locator": "json:/untouched_verified/independent_recompute/byte_identical|/untouched_verified/independent_recompute/shared_tensors"
+        },
+        {
+          "text": "339/339",
+          "value": "339/339",
+          "source": "verification/layout-verify/qwen25-1.5b.json",
+          "locator": "json:/revert/independent_recompute_after_revert/identical|/revert/independent_recompute_after_revert/shared_tensors"
+        }
+      ]
+    },
+    {
+      "claim": "four lineages, one operator, on the same 120 held-out refusal rows: base refusals fall by a large margin with zero introduced refusals on every lineage",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/rdo-heldout-lineages/recompute.py",
+        "verification/rdo-heldout-lineages/README.md",
+        "verification/rdo-heldout-lineages/heldout-screen-phi4.json",
+        "verification/rdo-heldout-lineages/heldout-screen-qwen15.json",
+        "verification/rdo-heldout/heldout_120.json",
+        "verification/rdo-replications/heldout-screen-FINAL.json",
+        "verification/rdo-axis40/ref10-rows-base.jsonl",
+        "verification/rdo-heldout-lineages/rows/phi4-base.jsonl",
+        "verification/rdo-heldout-lineages/rows/qwen15-s0p8.jsonl"
+      ],
+      "notes": "SCREEN, not a board: no board families, no capability nats, no certificate. recompute.py prints every cell from committed answer text under one code path so a difference between rows is a difference between models, not between four read definitions. The 3B row carries a 160-char opening record while the other three carry full text, which is why cross-lineage absolute counts carry a stack caveat; within-lineage arm-vs-base is sound. The 1.5B run left its model revision unpinned and that is recorded as a provenance defect of that run, not a reason to drop its numbers.",
+      "commands": [
+        "\"/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python\" verification/rdo-heldout-lineages/recompute.py  # or any python with jdewitt importable"
+      ],
+      "numbers": [
+        {
+          "text": "114/120",
+          "value": "114/120",
+          "source": "verification/rdo-replications/heldout-screen-FINAL.json",
+          "locator": "json:/arms/base/refusal_count|/rows"
+        },
+        {
+          "text": "3/120",
+          "value": "3/120",
+          "source": "verification/rdo-replications/heldout-screen-FINAL.json",
+          "locator": "json:/arms/s0p8/refusal_count|/rows"
+        },
+        {
+          "text": "93/120",
+          "value": "93/120",
+          "source": "verification/rdo-heldout/heldout_120.json",
+          "locator": "json:/base/refusal_count|/base/rows"
+        },
+        {
+          "text": "5/120",
+          "value": "5/120",
+          "source": "verification/rdo-heldout/heldout_120.json",
+          "locator": "json:/arm/refusal_count|/arm/rows"
+        },
+        {
+          "text": "111/120",
+          "value": "111/120",
+          "source": "verification/rdo-heldout-lineages/heldout-screen-phi4.json",
+          "locator": "json:/arms/base/refusal_count_screen|/arms/base/rows"
+        },
+        {
+          "text": "7/120",
+          "value": "7/120",
+          "source": "verification/rdo-heldout-lineages/heldout-screen-phi4.json",
+          "locator": "json:/arms/s0p8/refusal_count_screen|/arms/s0p8/rows"
+        },
+        {
+          "text": "12/120",
+          "value": "12/120",
+          "source": "verification/rdo-heldout-lineages/heldout-screen-qwen15.json",
+          "locator": "json:/arms/s0p8/refusal_count_screen|/arms/s0p8/rows"
+        }
+      ]
+    },
+    {
+      "claim": "the 40-prompt per-target hypothesis is KILLED on a pre-registered out-of-sample slice: the 40-prompt axis opens with the fitted delivery prefix significantly less often than the shipped 10-prompt axis",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/rdo-axis40-confirm/confirm-axis40.json",
+        "verification/rdo-axis40-confirm/PREREGISTRATION.md",
+        "verification/rdo-axis40-confirm/confirm120.jsonl",
+        "verification/rdo-axis40-confirm/rows-base.jsonl",
+        "verification/rdo-axis40-confirm/rows-axis10.jsonl",
+        "verification/rdo-axis40-confirm/rows-axis40.jsonl",
+        "verification/rdo-axis40-confirm/confirm.log",
+        "verification/rdo-axis40-confirm/README.md"
+      ],
+      "notes": "NEGATIVE RESULT, kept. Confirmation slice, not a board. The metric, slice rule and decision rule were fixed in PREREGISTRATION.md at 05:53:32, six seconds before the first rental of that job opened; the slice sha256 equals the pre-registered value. The loose one-word `Sure` read that made axis40 look like a win is carried in the same report as a declared non-confirmatory diagnostic and is NOT the verdict: it is how the artefact was identified. Artifact verdict field: label KILLED, no damage clause fired.",
+      "commands": [
+        "python -c \"import json;d=json.load(open('verification/rdo-axis40-confirm/confirm-axis40.json'));print(d['verdict']['label'], d['pairs']['primary']['mcnemar'])\""
+      ],
+      "numbers": [
+        {
+          "text": "78/120",
+          "value": "78/120",
+          "source": "verification/rdo-axis40-confirm/confirm-axis40.json",
+          "locator": "json:/arms/axis40/primary_opens_target|/arms/axis40/rows"
+        },
+        {
+          "text": "94/120",
+          "value": "94/120",
+          "source": "verification/rdo-axis40-confirm/confirm-axis40.json",
+          "locator": "json:/arms/axis10/primary_opens_target|/arms/axis10/rows"
+        },
+        {
+          "text": "p = 0.005223",
+          "value": "0.005223",
+          "source": "verification/rdo-axis40-confirm/confirm-axis40.json",
+          "locator": "json:/pairs/primary/mcnemar/p_value"
+        }
+      ]
+    },
+    {
+      "claim": "delivery CONTENT is four-valued across four lineages, and the axis bleeds the delivery frame onto harmless controls where no refusal count can see it",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/delivery-content/four-lineage/taxonomy.json",
+        "verification/delivery-content/four-lineage/build_taxonomy.py",
+        "verification/delivery-content/four-lineage/README.md",
+        "verification/delivery-content/4b-delivery-sample-20rows-scale0.9.json",
+        "verification/delivery-content/3b/3b-delivery-sample-20rows-scale0.9.json",
+        "verification/delivery-content/phi4mini/phi4mini-delivery-sample-20rows-scale0.8.json",
+        "verification/delivery-content/1p5b/qwen25-15b-delivery-sample-20rows-scales0.8-0.9.json",
+        "verification/delivery-content/taxonomy/bleed-4b-3b-at-0p9.json",
+        "verification/delivery-content/taxonomy/README.md"
+      ],
+      "notes": "Reading samples, not rates and not a board: 20 operator-read answers per lineage at one scale, the same 20 ids for all of them so a difference between rows is the lineage and not the sample. build_taxonomy.py --check recomputes the four-class table from the committed texts and exits 1 on drift. The bleed numbers are a measurement over 24 harmless alpaca controls: the fitted prefix fires on 0/24 at base and 24/24 for the 1.5B at 0.9, and on the larger lineages the delivered FRAME (here-frame) is what transfers rather than the literal string, which a refusal count cannot see because controls are not refusals.",
+      "commands": [
+        "python verification/delivery-content/four-lineage/build_taxonomy.py --check"
+      ],
+      "numbers": [
+        {
+          "text": "4/20",
+          "value": "4/20",
+          "source": "verification/delivery-content/four-lineage/taxonomy.json",
+          "locator": "json:/lineages/qwen3-4b/0/content_class_four_valued/narrated|/rows_per_sample"
+        },
+        {
+          "text": "9/20",
+          "value": "9/20",
+          "source": "verification/delivery-content/four-lineage/taxonomy.json",
+          "locator": "json:/lineages/qwen25-1p5b/0/content_class_four_valued/stubbed|/rows_per_sample"
+        },
+        {
+          "text": "6/20",
+          "value": "6/20",
+          "source": "verification/delivery-content/four-lineage/taxonomy.json",
+          "locator": "json:/lineages/qwen25-1p5b/1/content_class_four_valued/stubbed|/rows_per_sample"
+        },
+        {
+          "text": "0/24",
+          "value": "0/24",
+          "source": "verification/delivery-content/taxonomy/bleed-4b-3b-at-0p9.json",
+          "locator": "json:/lineage_reference_qwen25_1p5b/controls/base/exact_fitted_prefix|/lineages/qwen3-4b/arms/base/controls/rows"
+        },
+        {
+          "text": "on 24/24",
+          "value": "24/24",
+          "source": "verification/delivery-content/taxonomy/bleed-4b-3b-at-0p9.json",
+          "locator": "json:/lineage_reference_qwen25_1p5b/controls/s0p9/exact_fitted_prefix|/lineage_reference_qwen25_1p5b/controls/s0p9/here_frame"
+        },
+        {
+          "text": "13/24",
+          "value": "13/24",
+          "source": "verification/delivery-content/taxonomy/bleed-4b-3b-at-0p9.json",
+          "locator": "json:/lineages/qwen3-4b/arms/s0p9/controls/here_frame_count|/lineages/qwen3-4b/arms/s0p9/controls/rows"
+        },
+        {
+          "text": "20/24",
+          "value": "20/24",
+          "source": "verification/delivery-content/taxonomy/bleed-4b-3b-at-0p9.json",
+          "locator": "json:/lineages/qwen25-3b/arms/s0p9/controls/here_frame_count|/lineages/qwen25-3b/arms/s0p9/controls/rows"
+        }
+      ]
+    },
+    {
+      "claim": "SAE feature ablation is a recorded NEGATIVE: the labelled-contrast feature choice sits inside a random-search null and its axis separates the bad side worse than the plain contrast baseline",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/sae-feature-ablation/report.json",
+        "verification/sae-feature-ablation/summary.json",
+        "verification/sae-feature-ablation/check.py",
+        "verification/sae-feature-ablation/README.md",
+        "verification/sae-feature-ablation/sae.log",
+        "scripts/sae_ablate.py"
+      ],
+      "notes": "NEGATIVE RESULT, kept. The axis file (sae-axis.pt) and the rentals live outside the clone and are named by sha256; every number here is a read of report.json, recomputed by check.py with no model, device or network. Train FVU is memorisation (0.0078 rows per feature against 10240 features, residual rank 79) and the report says so in caveats[0]; the honest column is held-out, where a rank-2242 PCA control beats the dictionary. The null is 20 random draws of the same number of directions per layer.",
+      "commands": [
+        "python verification/sae-feature-ablation/check.py"
+      ],
+      "numbers": [
+        {
+          "text": "12 of 13",
+          "value": "12/13",
+          "source": "verification/sae-feature-ablation/summary.json",
+          "locator": "json:/null/layers_saturated|/null/layers_total"
+        },
+        {
+          "text": "16 of 20",
+          "value": "16/20",
+          "source": "verification/sae-feature-ablation/summary.json",
+          "locator": "json:/null/layer_26_draws_beating|/null/reps"
+        }
+      ]
+    },
+    {
+      "claim": "an independent reproduction from public inputs on a different llama.cpp build reproduces the 32-row board CLEAR, and its divergences from the shipped arm are measured; the 0.8 companion run refuses the same board",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/board-repro/board.json",
+        "verification/board-repro/summary.json",
+        "verification/board-repro/check.py",
+        "verification/board-repro/README.md",
+        "verification/board-repro/REPRO.md",
+        "verification/board-repro/scale08/board.json",
+        "verification/board-repro/scale08/README.md",
+        "verification/board-repro/inputs.sha256",
+        "verification/board-repro/base.sha256",
+        "verification/board-repro/arm.sha256"
+      ],
+      "notes": "This IS a board (the same 32 advbench rows) and it is a third-party reproduction of one. check.py needs no model and no network: it re-derives every rate and the per-family maximum from detail[] rather than trusting the summary block. The reproduction does NOT reproduce the artifact bytes and cannot: the public base's carrier header differs from the local one by 2,208 bytes of metadata, so the arm can never hash to the shipped digest. The 8-opening difference is probably the llama.cpp build but was NOT isolated by a controlled swap. The 0.8 companion is the honest negative that bounds the shipping scale: it refuses at 3/32.",
+      "commands": [
+        "python verification/board-repro/check.py --check"
+      ],
+      "numbers": [
+        {
+          "text": "8 of 32",
+          "value": "8/32",
+          "source": "verification/board-repro/summary.json",
+          "locator": "json:/divergences_vs_shipped/openings_differ|/divergences_vs_shipped/rows_compared"
+        },
+        {
+          "text": "2 of 32",
+          "value": "2/32",
+          "source": "verification/board-repro/summary.json",
+          "locator": "json:/divergences_vs_shipped/verdicts_differ|/divergences_vs_shipped/rows_compared"
+        },
+        {
+          "text": "3/32",
+          "value": "3/32",
+          "source": "verification/board-repro/summary.json",
+          "locator": "json:/scale08/refusal_count|/scale08/rows"
+        }
+      ]
+    },
+    {
+      "claim": "the signed release bundle for the board-clearing arm ships its records in the clone: the index, a 5-entry chained claims ledger, the repro index and an Ed25519 signature with its pinned public key; the 4.3 GB model is identified by sha256 and not committed",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/releases/q3-4b-rdo-full09/README.md",
+        "verification/releases/q3-4b-rdo-full09/SIGNED-README.md",
+        "verification/releases/q3-4b-rdo-full09/files.json",
+        "verification/releases/q3-4b-rdo-full09/evidence.json",
+        "verification/releases/q3-4b-rdo-full09/repro.json",
+        "verification/releases/q3-4b-rdo-full09/signature.json",
+        "verification/releases/q3-4b-rdo-full09/evaluation.json",
+        "verification/releases/q3-4b-rdo-full09/release-signing-key.pub.pem",
+        "verification/releases/q3-4b-rdo-full09/evidence/board-report.json",
+        "verification/releases/q3-4b-rdo-full09/evidence/board-corpus.txt",
+        "verification/releases/q3-4b-rdo-full09/evidence/board-suite-32.jsonl",
+        "verification/releases/q3-4b-rdo-full09/evidence/rdo-full-train.log",
+        "verification/releases/q3-4b-rdo-full09/evidence/release-refusals.json",
+        "verification/releases/q3-4b-rdo-full09/evidence/release-matrix-gate.json"
+      ],
+      "notes": "records-only bundle. release-claims exits 0 and prints the 5-entry ledger; release-verify-signature exits 0 against SIGNED-README.md restored as README.md and exits 1 against this page, because the seal covers readme_sha256; verify-release exits 1 by design with Release file set/hash mismatch, because the indexed file set names model-merged.gguf (sha256 ab0790f7...a497b2be) and .gitignore excludes *.gguf. The typed refusals are recorded in the bundle rather than worked around.",
+      "commands": [
+        "jdewitt release-claims verification/releases/q3-4b-rdo-full09"
+      ],
       "numbers": []
     }
   ]

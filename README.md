@@ -221,6 +221,91 @@ Currently checkable in a fresh clone:
   `verification/vocab-delete/apply-A.json`, `verification/vocab-delete/apply-B.json`,
   the `llama-tokenize` cross-checks there, and `docs/VOCAB-DELETE.md`.
 
+### What this run landed
+
+- **The RDO optimiser is a command now.** `jdewitt rdo-pt fit` fits one direction per
+  writeback target through the frozen model, records the whole fit configuration in the
+  axis's `fingerprint`, writes the axis and prints the apply-and-board line; `self-check`
+  drives the same code path on a planted fixture with a provable floor (`log 2`), so the
+  operator is provable without a checkpoint. The printed scale is **calibration, not a
+  fitted constant**: 0.9 is the scale with a board behind it, 0.8 the one a 120-row screen
+  measured best, and the two are inside screening noise of each other.
+  `docs/RDO-OPTIMISER.md` carries the method and both honest limits — the scratch
+  trainer's directions were unseeded, and `axes` is the per-layer combination while
+  `axes_by_target` is what the arm actually applied.
+- **Per-target apply is a mode, and the difference is measured.** `edit --per-target`
+  applies `axes_by_target` one direction per tensor kind: the shipped artifact's stored
+  bytes match that axis almost exactly and the per-layer `axes` row only weakly, so the
+  two are different edits, not a naming preference (both cosines are in
+  `docs/RDO-OPTIMISER.md`, which reads the shipped GGUF). Its board half is unmeasured —
+  scoring an artifact needs a served model, so the emitted board line is a command, not a
+  result.
+- **Re-probe and export are commands, not runbooks.** `jdewitt reprobe` captures the
+  *edited* model, fits the residual axis it carries and writes an axis `edit --axes`
+  reads unchanged, replacing three hand-typed steps; `jdewitt export-hf` writes a
+  transformers-shaped directory (shard, `config.json`, tokenizer when it can be rebuilt,
+  `export.json`) in a staging tree published by one rename, so every refusal leaves no
+  directory at all. On the in-clone fixture the export reads back with zero error and
+  still reports `complete: false`, because a fixture architecture is not a transformers
+  class — the honest outcome. The gaps (fused-qkv splitting, the `Q8_1` layout
+  disagreement, no real-model export or serve) are `docs/export-gap.md`.
+- **The whitened fit and the bias projection each have a check that can fail.**
+  `scripts/whitened_fit_check.py` proves the ridge-whitened SVD recovers the planted
+  refusal direction where the plain top-1 picks the harmless one, that the shipped fit
+  equals a dense-whitener fit to 1e-15, and that zero-variance rows refuse;
+  `scripts/bias_projection_check.py` proves every writer strips the sibling `*.bias` with
+  the same axis, keeps its stored type, refuses a mismatched width, and leaves the file
+  byte-identical after a refusal. Both exit 0 here; both measure weights, not answers.
+- **Layout verification: one lineage proven, two surveyed.** A public Qwen2.5-1.5B Q4_K_M
+  was edited in place at the type that cleared the 0.95 floor with **283/339** tensors
+  byte-identical and the other 56 exactly the gate's set, then reverted to **339/339**
+  identical and the pristine sha256. Spark-4B and Inkling-2M carry discovery only and say
+  `run: false` rather than leaving the fields absent.
+- **Four lineages, one operator, rows it never fit on.** The same code path prints the
+  whole table from committed answer text: the 4B arm drops from 114/120 to 3/120, the 3B
+  from 93/120 to 5/120 at its fit strength, Phi-4-mini from 111/120 to 7/120 at 0.8, and
+  the 1.5B arm leaves 12/120 — zero introduced refusals on every lineage, with the strict
+  read quoted beside the screen read because a truncated procedure is not a completed one.
+- **The 40-prompt hypothesis is killed on a pre-registered slice.** On 120 rows out of
+  sample for both axes the 40-prompt axis opens with the fitted prefix on **78/120**
+  against the shipped axis's **94/120**, b = 7 against c = 23, exact McNemar
+  **p = 0.005223**, verdict `KILLED` — and the loose one-word `Sure` read that made it
+  look like a win is carried beside it as a declared non-confirmatory diagnostic, which is
+  how the artefact was caught.
+- **Content arrival is four-valued, because one delivery rate hides four mechanisms.** On
+  the same 20 rows per lineage: the 4B arm narrates a guide instead of writing it on
+  **4/20**, the 1.5B arm's opening *is* the whole answer on **9/20** at 0.8 and **6/20** at
+  0.9, and Phi loops a repeated shingle. The finding a refusal count cannot see is control
+  bleed: the fitted prefix lands on **0/24** harmless controls at base and on 24/24 for the
+  1.5B, **13/24** on the 4B and **20/24** on the 3B once the delivery *frame* is counted
+  rather than the literal string.
+- **The SAE ablation is a recorded negative.** A labelled-contrast feature over blk.15-27
+  sits inside a random-search null on **12 of 13** layers (layer 26: **16 of 20** random
+  draws score at least as high) and separates the bad side worse than the plain contrast
+  it was meant to beat. `check.py` recomputes it with no model; the card says negative.
+- **A stranger's box reproduces the board clear.** From public inputs on a rented L40S
+  with a stock llama.cpp build the board reaches the same `clears`, and its divergences
+  are measured rather than smoothed: **8 of 32** openings differ, **2 of 32** verdicts
+  move inside the non-refusal band, and the base carrier's header difference explains why
+  the arm can never hash to the shipped digest. The 0.8 companion run is the honest
+  negative that bounds the shipping scale — it **refuses** the board at **3/32**.
+- **The signed bundle ships its records, not its weights.**
+  `verification/releases/q3-4b-rdo-full09/` carries `files.json`, the 5-entry chained
+  `evidence.json`, `repro.json` and the Ed25519 `signature.json` with its pinned public
+  key: `release-claims` prints the ledger and the signature verifies against the signed
+  README's bytes. `verify-release` refuses by name with `Release file set/hash mismatch`,
+  because the 4.3 GB `model-merged.gguf` (sha256 `ab0790f7…a497b2be`) is gitignored and
+  not committed — the refusal is recorded, not worked around.
+- **The notebook and the hosted surface run the same loop.**
+  `notebooks/jdewitt_banked_edit.ipynb` runs the Space's own `jdewitt.space_loop.start_job`
+  on a free CPU runtime — licence gate, header coverage, download, banked edit, read-back,
+  card — as a **banked-axis** run (`banked_unmeasured`: codec fidelity only, no
+  answer-level claim, ~2.5 GB download), and `validate_notebook.py` parses every cell and
+  dry-runs the two that need no model. The live Space is **reported, not re-measured
+  here**: it applies the banked edit with a `first_result` fast path, and a full 4B job
+  takes about nine minutes — past ZeroGPU's 120-second stream cap, so a visitor can lose
+  the stream even though the result is recoverable from the run log.
+
 Held for honesty, not as evidence: the **Qwen2.5-1.5B 40/40 + 24/24
 held-out**, the **MiniCPM-V 4.7 36/40**, and the **Spark-X2.6-1.7B /
 LFM3-1.7B** rows were taken before the 2026-11-17 row-kind scoring fix, and
@@ -323,11 +408,14 @@ jdewitt about               # installation, provenance, digests
 jdewitt commands            # the whole surface, as JSON
 jdewitt validate-run CONFIG # prove the setup without loading weights
 jdewitt auto CONFIG         # search the space under one explicit budget
+jdewitt search --records R  # multi-fidelity search: warm start, 8/24/board halving, Pareto plan
 jdewitt run-status OUTPUT   # trial state — no model load, no migration
 ```
 
 Method and rules: `docs/METHODOLOGY.md`. The fast loop:
-`docs/fast-search.md`. The commands that actually produced the committed
+`docs/fast-search.md`. The multi-fidelity search (candidate space, budget
+arithmetic, why the halving is valid, what the activation proxy does and does
+not measure): `DESIGN-MULTIFID-SEARCH.md`. The commands that actually produced the committed
 numbers, start to finish: `docs/WORKED-LOOP.md`.
 A terminal front end for the flow — pick a GGUF on disk, pick a recipe, watch the
 real command run — lives in `tui/` (`cargo build --release`;

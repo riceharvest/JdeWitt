@@ -57,7 +57,6 @@ def test_delta_edit_reencodes_only_named_tensors_and_delivers_the_delta(tmp_path
 
 
 def test_fingerprint_separates_the_full_delta_from_its_rank_k_reduction(tmp_path):
-    shapes = [('blk.1.ffn_down.weight', (64, 96))]
     edits = {'blk.1.ffn_down.weight': np.random.default_rng(1).standard_normal((96, 64))
              .astype(np.float32)}
     reduced = {'blk.1.ffn_down.weight': rank_k(edits['blk.1.ffn_down.weight'], 4)[0]}

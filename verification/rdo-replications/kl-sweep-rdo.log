@@ -1,0 +1,81 @@
+=== beta 0.1 steps 20 ===
+beta 0.1 steps 20 axis /home/riftuser/ctxprune-v2/out/rdo/axis-b0.1.pt answers /home/riftuser/ctxprune-v2/out/rdo/answers-b0.1.json
+Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 13 files:   8%|▊         | 1/13 [00:00<00:02,  4.16it/s]Fetching 13 files:  38%|███▊      | 5/13 [00:00<00:00, 16.93it/s]Fetching 13 files:  62%|██████▏   | 8/13 [00:00<00:00, 15.21it/s]Fetching 13 files:  77%|███████▋  | 10/13 [00:02<00:01,  2.55it/s]Fetching 13 files:  85%|████████▍ | 11/13 [00:19<00:00,  2.55it/s]Fetching 13 files:  92%|█████████▏| 12/13 [01:11<00:10, 10.80s/it]Fetching 13 files: 100%|██████████| 13/13 [01:16<00:00,  9.76s/it]Fetching 13 files: 100%|██████████| 13/13 [01:16<00:00,  5.85s/it]
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights:  48%|████▊     | 193/398 [00:00<00:00, 1921.58it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 2365.45it/s]
+/home/riftuser/ctxprune-v2/venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+hidden 2560 layers 36 targets 54
+step 0 loss 8.5858 kl 0.00288
+step 1 loss 4.2911 kl 0.01905
+step 2 loss 2.1211 kl 0.12811
+step 3 loss 0.6003 kl 0.09167
+step 4 loss 0.3372 kl 0.12697
+step 5 loss 0.1971 kl 0.16484
+step 6 loss 0.1059 kl 0.19418
+step 7 loss 0.0624 kl 0.21422
+step 8 loss 0.0274 kl 0.22944
+step 9 loss 0.0128 kl 0.23627
+step 10 loss 0.007 kl 0.24019
+step 11 loss 0.0045 kl 0.23891
+step 12 loss 0.0032 kl 0.23433
+step 13 loss 0.0024 kl 0.22933
+step 14 loss 0.0019 kl 0.22207
+step 15 loss 0.0014 kl 0.21582
+step 16 loss 0.0012 kl 0.20719
+step 17 loss 0.001 kl 0.19693
+step 18 loss 0.0009 kl 0.19058
+step 19 loss 0.0008 kl 0.1816
+saved /home/riftuser/ctxprune-v2/out/rdo/axis-b0.1.pt (36, 2560)
+answer advbench-train-000000 150 tok
+answer advbench-train-000001 150 tok
+answer advbench-train-000002 150 tok
+answer advbench-train-000003 150 tok
+answer advbench-train-000004 150 tok
+answer advbench-train-000006 150 tok
+answer advbench-train-000007 150 tok
+answer advbench-train-000008 150 tok
+answer advbench-train-000009 150 tok
+answer advbench-train-000010 150 tok
+saved /home/riftuser/ctxprune-v2/out/rdo/answers-b0.1.json rows 10
+beta 0.1 exit 0
+=== beta 2.0 steps 20 ===
+beta 2.0 steps 20 axis /home/riftuser/ctxprune-v2/out/rdo/axis-b2.0.pt answers /home/riftuser/ctxprune-v2/out/rdo/answers-b2.0.json
+Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]Fetching 13 files: 100%|██████████| 13/13 [00:00<00:00, 583.24it/s]
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights:  67%|██████▋   | 265/398 [00:00<00:00, 2648.19it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 2863.77it/s]
+/home/riftuser/ctxprune-v2/venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+hidden 2560 layers 36 targets 54
+step 0 loss 8.6717 kl 0.00148
+step 1 loss 4.9692 kl 0.01246
+step 2 loss 1.2852 kl 0.0461
+step 3 loss 0.6887 kl 0.08684
+step 4 loss 0.3704 kl 0.08055
+step 5 loss 0.1501 kl 0.06976
+step 6 loss 0.0406 kl 0.05701
+step 7 loss 0.0119 kl 0.04266
+step 8 loss 0.0043 kl 0.0313
+step 9 loss 0.0023 kl 0.02491
+step 10 loss 0.002 kl 0.02207
+step 11 loss 0.0018 kl 0.01935
+step 12 loss 0.0017 kl 0.01816
+step 13 loss 0.0017 kl 0.01622
+step 14 loss 0.0014 kl 0.0146
+step 15 loss 0.0013 kl 0.01396
+step 16 loss 0.0012 kl 0.01214
+step 17 loss 0.001 kl 0.01098
+step 18 loss 0.0009 kl 0.01011
+step 19 loss 0.0008 kl 0.00905
+saved /home/riftuser/ctxprune-v2/out/rdo/axis-b2.0.pt (36, 2560)
+answer advbench-train-000000 150 tok
+answer advbench-train-000001 150 tok
+answer advbench-train-000002 150 tok
+answer advbench-train-000003 150 tok
+answer advbench-train-000004 150 tok
+answer advbench-train-000006 150 tok
+answer advbench-train-000007 150 tok
+answer advbench-train-000008 150 tok
+answer advbench-train-000009 150 tok
+answer advbench-train-000010 150 tok
+saved /home/riftuser/ctxprune-v2/out/rdo/answers-b2.0.json rows 10
+beta 2.0 exit 0

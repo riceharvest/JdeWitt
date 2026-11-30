@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Muse Glimmer: the block keeps the llama-style names, so only the name differs.
+schema: jdewitt-layout-registry-v1
+family: muse-glimmer
+layouts:
+  muse_glimmer: {}
+  muse_glimmer_text: {}

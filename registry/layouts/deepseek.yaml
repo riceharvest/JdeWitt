@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# DeepSeek stacks. deepseek_v2/v3/v32/v4 keep the vanilla mlp.down_proj / attn
+# o_proj names even under MLA, where the write-back projector is still the last
+# residual-wide matrix in the block.
+schema: jdewitt-layout-registry-v1
+family: deepseek
+layouts:
+  deepseek_v2: {}
+  deepseek_v3: {}
+  deepseek_v32: {}
+  deepseek_v4: {}

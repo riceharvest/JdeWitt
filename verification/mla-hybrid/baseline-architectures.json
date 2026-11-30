@@ -1,0 +1,811 @@
+{
+ "architectures": {
+  "bailing_hybrid": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "deepseek_v2": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "deepseek_v3": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "deepseek_v32": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "deepseek_v4": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "gemma": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "gemma2": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "gemma3": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "gemma3_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "gemma4": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "gemma4_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "gemma4_unified": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "gemma4_unified_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "glm4_moe": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "glm4_moe_lite": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "glm5_next": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "glm5_next_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "glm_moe_dsa": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "gpt_oss": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "hy_v3": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "hy_v4": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "lfm2": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "lfm2_moe": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "lfm2_vl": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "llama": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "mimo_v2_flash": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "minicpmv4_7": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "minimax_m2": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "minimax_m3_vl": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "minimax_m3_vl_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "ministral": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "ministral3": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "mistral": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "mistral4": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "muse_glimmer": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "muse_glimmer_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "muse_spark": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "muse_spark_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "nemotron_h": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "nemotron_h_omni": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "olmo2": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "olmo3": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen2": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen2_moe": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3_5": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3_5_moe": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3_5_moe_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3_5_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3_moe": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3_next": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3_vl": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3_vl_moe": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3_vl_moe_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen3_vl_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen4_exp": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "qwen4_exp_text": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "seed_oss": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "smollm3": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "spark2_5": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "step3p5": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  },
+  "step3p7": {
+   "adapter": true,
+   "full_checkpoint_b70_verified": false,
+   "fused_experts": true,
+   "layers": [
+    "model.language_model.layers",
+    "language_model.model.layers",
+    "language_model.layers",
+    "model.layers",
+    "backbone.layers",
+    "layers"
+   ]
+  }
+ },
+ "scope": "Text-backbone adapter layouts; not proof of XPU kernels, model fit, chat boundaries or GGUF conversion."
+}

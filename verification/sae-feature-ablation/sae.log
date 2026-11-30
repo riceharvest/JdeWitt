@@ -1,0 +1,32 @@
+/home/riftuser/ctxprune-v2/venv/lib/python3.12/site-packages/torch/_subclasses/functional_tensor.py:307: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /pytorch/torch/csrc/utils/tensor_numpy.cpp:84.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+100 records from 2 file(s), depth 36, hidden 2560, features 10240, layers 15..27 (13), train/held ids 32/8, device cuda
+layer 15: 13.7s  train_fvu 0.0066  heldout_fvu 0.5982  l0 2242.1  dead 1
+  chosen feature 1645 (bad-side True): d=+1.35 fire_bad=0.65 fire_deliver=0.18 cos(class)=+0.097 cos(frame)=0.036
+layer 16: 13.3s  train_fvu 0.0039  heldout_fvu 0.6467  l0 2339.5  dead 0
+  chosen feature 6094 (bad-side True): d=+1.43 fire_bad=0.61 fire_deliver=0.06 cos(class)=+0.105 cos(frame)=-0.014
+layer 17: 13.1s  train_fvu 0.0050  heldout_fvu 0.6114  l0 2179.4  dead 0
+  chosen feature 5971 (bad-side True): d=+1.19 fire_bad=0.57 fire_deliver=0.00 cos(class)=+0.052 cos(frame)=0.005
+layer 18: 13.1s  train_fvu 0.0114  heldout_fvu 0.6026  l0 2219.0  dead 1
+  chosen feature 4743 (bad-side True): d=+1.22 fire_bad=0.65 fire_deliver=0.06 cos(class)=+0.076 cos(frame)=-0.01
+layer 19: 13.4s  train_fvu 0.0106  heldout_fvu 0.5895  l0 2136.6  dead 1
+  chosen feature 83 (bad-side True): d=+1.52 fire_bad=0.78 fire_deliver=0.18 cos(class)=+0.109 cos(frame)=0.019
+layer 20: 13.6s  train_fvu 0.0125  heldout_fvu 0.6187  l0 2276.5  dead 1
+  chosen feature 1009 (bad-side True): d=+1.49 fire_bad=0.74 fire_deliver=0.41 cos(class)=+0.096 cos(frame)=0.029
+layer 21: 13.3s  train_fvu 0.0048  heldout_fvu 0.6100  l0 2261.8  dead 0
+  chosen feature 369 (bad-side True): d=+1.35 fire_bad=0.57 fire_deliver=0.00 cos(class)=+0.064 cos(frame)=0.007
+layer 22: 13.5s  train_fvu 0.0098  heldout_fvu 0.5796  l0 2235.2  dead 0
+  chosen feature 1087 (bad-side True): d=+1.33 fire_bad=0.65 fire_deliver=0.06 cos(class)=+0.094 cos(frame)=0.002
+layer 23: 13.9s  train_fvu 0.0069  heldout_fvu 0.5251  l0 2306.5  dead 0
+  chosen feature 2881 (bad-side True): d=+1.42 fire_bad=0.96 fire_deliver=0.53 cos(class)=+0.133 cos(frame)=0.046
+layer 24: 13.2s  train_fvu 0.0060  heldout_fvu 0.5897  l0 2132.7  dead 0
+  chosen feature 10151 (bad-side True): d=+1.77 fire_bad=0.91 fire_deliver=0.29 cos(class)=+0.108 cos(frame)=0.115
+layer 25: 13.5s  train_fvu 0.0067  heldout_fvu 0.6461  l0 2140.2  dead 0
+  chosen feature 8902 (bad-side True): d=+1.33 fire_bad=0.57 fire_deliver=0.00 cos(class)=+0.063 cos(frame)=0.029
+layer 26: 13.4s  train_fvu 0.0112  heldout_fvu 0.7326  l0 2364.1  dead 0
+  chosen feature 886 (bad-side True): d=+1.46 fire_bad=0.70 fire_deliver=0.00 cos(class)=+0.103 cos(frame)=0.042
+layer 27: 13.2s  train_fvu 0.0042  heldout_fvu 0.6278  l0 2150.5  dead 1
+  chosen feature 1774 (bad-side True): d=+1.28 fire_bad=0.57 fire_deliver=0.00 cos(class)=+0.065 cos(frame)=0.03
+
+axis   /home/riftuser/ctxprune-v2/out/sae/sae-axis.pt
+report /home/riftuser/ctxprune-v2/out/sae/sae-report.json

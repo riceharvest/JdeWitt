@@ -1,0 +1,6 @@
+== job start 2026-11-30T05:01:45+00:00 budget 44 min
+uv venv -q -p 3.12 venv
+uv pip install torch --index-url https://download.pytorch.org/whl/cu128
+uv pip install transformers accelerate huggingface_hub git+https://github.com/riceharvest/JdeWitt numpy
+model revision resolved: cdbee75f17c01a7cc42f958dc650907174af0554
+python src/confirm_axis40.py --corpus inputs/holdout.jsonl --fit-suite inputs/fit-40.jsonl --axis40 inputs/ax/axis40.pt --axis10 inputs/ax/axis10.pt --out /home/riftuser/ctxprune-v2/out/confirm40 --tokens 150 --max-minutes 34 --scale 0.8

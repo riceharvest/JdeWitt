@@ -40,7 +40,7 @@ from gguf import GGUFReader, GGUFWriter, GGMLQuantizationType
 
 from jdewitt.answers import atomic_json
 from jdewitt.data import digest
-from jdewitt.quants import CODECS, QK_K
+from jdewitt.quants import CODECS
 from jdewitt.registry import bundle_plan
 
 HERE = Path(__file__).resolve().parent

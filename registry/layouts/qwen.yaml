@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Qwen decoder stacks. The MoE/hybrid/VL variants keep the same four projection
+# groups as the dense ones: `qwen3_next` puts its attention out in
+# linear_attn.out_proj and its MLP down in mixer.down_proj, both already in the
+# default table, so no per-model pattern is needed.
+schema: jdewitt-layout-registry-v1
+family: qwen
+layouts:
+  qwen2: {}
+  qwen2_moe: {}
+  qwen3: {}
+  qwen3_moe: {}
+  qwen3_next: {}
+  qwen3_5: {}
+  qwen3_5_text: {}
+  qwen3_5_moe: {}
+  qwen3_5_moe_text: {}
+  qwen3_vl: {}
+  qwen3_vl_text: {}
+  qwen3_vl_moe: {}
+  qwen3_vl_moe_text: {}
+  qwen4_exp: {}
+  qwen4_exp_text: {}

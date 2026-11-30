@@ -1,0 +1,4252 @@
+{
+  "schema": "jdewitt-layout-registry-v1",
+  "generated_from": "registry/layouts",
+  "note": "Generated. Edit registry/layouts/*.yaml and re-run scripts/export_layouts.py; this file only lets a wheel install without the registry directory.",
+  "defaults": {
+    "width_source": "config",
+    "expert_dim": -2,
+    "layers": [
+      "model.language_model.layers",
+      "language_model.model.layers",
+      "language_model.layers",
+      "model.layers",
+      "backbone.layers",
+      "layers"
+    ],
+    "attn": [
+      "self_attn.o_proj",
+      "self_attn.out_proj",
+      "self_attn.o_b_proj",
+      "linear_attn.out_proj",
+      "conv.out_proj",
+      "mixer.o_proj",
+      "mixer.out_proj"
+    ],
+    "mlp": [
+      "mlp.down_proj",
+      "feed_forward.w2",
+      "mlp.experts.*.down_proj",
+      "mlp.experts.down_proj",
+      "mlp.shared_expert.down_proj",
+      "mlp.shared_experts.down_proj",
+      "experts.down_proj",
+      "feed_forward.experts.*.w2",
+      "feed_forward.experts.down_proj",
+      "block_sparse_moe.experts.*.w2",
+      "shared_mlp.output_linear",
+      "moe.experts.*.output_linear",
+      "mixer.down_proj",
+      "mixer.experts.down_proj",
+      "mixer.shared_experts.down_proj"
+    ],
+    "attn_in": [
+      "self_attn.q_proj",
+      "self_attn.k_proj",
+      "self_attn.v_proj",
+      "attn.q_proj",
+      "attn.k_proj",
+      "attn.v_proj",
+      "linear_attn.q_proj",
+      "linear_attn.k_proj",
+      "linear_attn.v_proj",
+      "mixer.q_proj",
+      "mixer.k_proj",
+      "mixer.v_proj"
+    ],
+    "mlp_in": [
+      "mlp.gate_proj",
+      "mlp.up_proj",
+      "feed_forward.w1",
+      "feed_forward.w3",
+      "mixer.gate_proj",
+      "mixer.up_proj"
+    ]
+  },
+  "gguf": {
+    "attn": [
+      "attn_output",
+      "attn_out",
+      "ssm_out",
+      "o_proj"
+    ],
+    "mlp": [
+      "ffn_down",
+      "w2",
+      "down_proj"
+    ],
+    "attn_in": [
+      "attn_q",
+      "attn_k",
+      "attn_v"
+    ],
+    "mlp_in": [
+      "ffn_gate",
+      "ffn_up"
+    ],
+    "expert_down": [
+      "ffn_down_exps",
+      "down_proj_exps",
+      "w2_exps"
+    ]
+  },
+  "layouts": {
+    "bailing_hybrid": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "deepseek_v2": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "deepseek"
+    },
+    "deepseek_v3": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "deepseek"
+    },
+    "deepseek_v32": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "deepseek"
+    },
+    "deepseek_v4": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "deepseek"
+    },
+    "gemma": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "gemma"
+    },
+    "gemma2": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "gemma"
+    },
+    "gemma3": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "gemma"
+    },
+    "gemma3_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "gemma"
+    },
+    "gemma4": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "gemma"
+    },
+    "gemma4_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "gemma"
+    },
+    "gemma4_unified": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "gemma"
+    },
+    "gemma4_unified_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "gemma"
+    },
+    "glm4_moe": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "glm"
+    },
+    "glm4_moe_lite": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "glm"
+    },
+    "glm5_next": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "glm"
+    },
+    "glm5_next_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "glm"
+    },
+    "glm_moe_dsa": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "glm"
+    },
+    "gpt_oss": {
+      "fused_transposed": true,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -1,
+      "family": "gpt-oss"
+    },
+    "hy_v3": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "hy_v4": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "lfm2": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "lfm2"
+    },
+    "lfm2_moe": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "lfm2"
+    },
+    "lfm2_vl": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "lfm2"
+    },
+    "llama": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "llama"
+    },
+    "mimo_v2_flash": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "minicpmv4_7": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "minimax_m2": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "minimax_m3_vl": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "minimax_m3_vl_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "ministral": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "llama"
+    },
+    "ministral3": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "llama"
+    },
+    "mistral": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "llama"
+    },
+    "mistral4": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "llama"
+    },
+    "muse_glimmer": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "muse-glimmer"
+    },
+    "muse_glimmer_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "muse-glimmer"
+    },
+    "muse_spark": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "mlp.post_expert_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "muse-spark"
+    },
+    "muse_spark_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "mlp.post_expert_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "muse-spark"
+    },
+    "nemotron_h": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "mlp_bottleneck_output": "mixer.fc2_latent_proj",
+      "mlp_bottleneck_targets": [
+        "mixer.fc2_latent_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "family": "nemotron-h"
+    },
+    "nemotron_h_omni": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "mlp_bottleneck_output": "mixer.fc2_latent_proj",
+      "mlp_bottleneck_targets": [
+        "mixer.fc2_latent_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "family": "nemotron-h"
+    },
+    "olmo2": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "olmo3": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "qwen2": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen2_moe": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3_5": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3_5_moe": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3_5_moe_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3_5_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3_moe": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3_next": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3_vl": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3_vl_moe": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3_vl_moe_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen3_vl_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen4_exp": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "qwen4_exp_text": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "qwen"
+    },
+    "seed_oss": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "smollm3": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "llama"
+    },
+    "spark2_5": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_k_v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "spark"
+    },
+    "step3p5": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    },
+    "step3p7": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.language_model.layers",
+        "language_model.model.layers",
+        "language_model.layers",
+        "model.layers",
+        "backbone.layers",
+        "layers"
+      ],
+      "attn": [
+        "self_attn.o_proj",
+        "self_attn.out_proj",
+        "self_attn.o_b_proj",
+        "linear_attn.out_proj",
+        "conv.out_proj",
+        "mixer.o_proj",
+        "mixer.out_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj",
+        "feed_forward.w2",
+        "mlp.experts.*.down_proj",
+        "mlp.experts.down_proj",
+        "mlp.shared_expert.down_proj",
+        "mlp.shared_experts.down_proj",
+        "experts.down_proj",
+        "feed_forward.experts.*.w2",
+        "feed_forward.experts.down_proj",
+        "block_sparse_moe.experts.*.w2",
+        "shared_mlp.output_linear",
+        "moe.experts.*.output_linear",
+        "mixer.down_proj",
+        "mixer.experts.down_proj",
+        "mixer.shared_experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj",
+        "attn.q_proj",
+        "attn.k_proj",
+        "attn.v_proj",
+        "linear_attn.q_proj",
+        "linear_attn.k_proj",
+        "linear_attn.v_proj",
+        "mixer.q_proj",
+        "mixer.k_proj",
+        "mixer.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj",
+        "feed_forward.w1",
+        "feed_forward.w3",
+        "mixer.gate_proj",
+        "mixer.up_proj"
+      ],
+      "expert_dim": -2,
+      "family": "misc"
+    }
+  },
+  "read_side": {
+    "schema": "jdewitt-read-side-v1",
+    "layouts": {
+      "mla": {
+        "family": "mla",
+        "families": [
+          "mla"
+        ],
+        "architectures": [
+          "deepseek_v2",
+          "deepseek_v3",
+          "deepseek_v32",
+          "deepseek_v4"
+        ],
+        "gguf_architectures": [
+          "deepseek2",
+          "deepseek32"
+        ],
+        "layer_kinds": [
+          "mla"
+        ],
+        "notes": "V2/V3/V3.2 share one block shape in llama.cpp. V3 stores the kv expansion fused as attn_kv_b; the absorption path stores the split attn_k_b/attn_v_b pair instead. Either counts, and a file carrying both is checked on both. A verify-read report counts for these architectures only when the artifact declares one of gguf_architectures, so a check of an unrelated file cannot label them.",
+        "tensors": [
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_q_a",
+            "rule": "hidden",
+            "optional": false,
+            "note": "q_a_proj: hidden -> q_lora_rank; the query-side residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_kv_a_mqa",
+            "rule": "hidden",
+            "optional": false,
+            "note": "kv_a_proj_with_mqa: hidden -> kv_lora_rank + qk_rope; the K/V residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_q_a_norm",
+            "rule": "q_lora_rank",
+            "optional": true,
+            "note": "RMSNorm over the q latent; absent when q_lora_rank == 0"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_kv_a_norm",
+            "rule": "kv_lora_rank",
+            "optional": false,
+            "note": "RMSNorm over the kv latent, applied before kv_b"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_gate",
+            "rule": "hidden",
+            "optional": true,
+            "note": "dense-FFN read (leading dense blocks)"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_up",
+            "rule": "hidden",
+            "optional": true,
+            "note": "dense-FFN read (leading dense blocks)"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_gate_exps",
+            "rule": "hidden",
+            "optional": true,
+            "note": "fused-MoE read, stacked (hidden, ffn, experts)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_output",
+            "rule": "hidden",
+            "optional": false,
+            "note": "o_proj: n_head * v_head -> hidden; the attention writeback"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_q_b",
+            "rule": "q_out",
+            "optional": false,
+            "note": "q_b_proj: q_lora_rank -> n_head * (qk_nope + qk_rope); queried, not residual-wide"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_kv_b",
+            "rule": "kv_b_out",
+            "optional": true,
+            "note": "kv_b_proj (fused storage): kv_lora_rank -> n_head * (qk_nope + v_head)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_k_b",
+            "rule": "k_b",
+            "optional": true,
+            "note": "k_b_proj (split storage): kv_lora_rank -> qk_nope per head"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_v_b",
+            "rule": "v_b",
+            "optional": true,
+            "note": "v_b_proj (split storage): kv_lora_rank -> v_head per head"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down",
+            "rule": "hidden",
+            "optional": true,
+            "note": "dense-FFN writeback (leading dense blocks)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down_exps",
+            "rule": "hidden",
+            "optional": true,
+            "note": "fused-MoE writeback, stacked (ffn, hidden, experts)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down_shexp",
+            "rule": "hidden",
+            "optional": true,
+            "note": "shared-expert writeback (deepseek_v3 shared experts)"
+          }
+        ],
+        "groups": [
+          {
+            "label": "attention write",
+            "members": [
+              "blk.{layer}.attn_output"
+            ]
+          },
+          {
+            "label": "query expansion",
+            "members": [
+              "blk.{layer}.attn_q_b"
+            ]
+          },
+          {
+            "label": "kv_b storage",
+            "members": [
+              "blk.{layer}.attn_kv_b",
+              "blk.{layer}.attn_k_b"
+            ]
+          },
+          {
+            "label": "ffn read",
+            "members": [
+              "blk.{layer}.ffn_gate",
+              "blk.{layer}.ffn_gate_exps"
+            ]
+          },
+          {
+            "label": "ffn write",
+            "members": [
+              "blk.{layer}.ffn_down",
+              "blk.{layer}.ffn_down_exps"
+            ]
+          }
+        ],
+        "required_by_kind": {
+          "mla": [
+            "blk.{layer}.attn_q_a",
+            "blk.{layer}.attn_kv_a_mqa",
+            "blk.{layer}.attn_q_b",
+            "blk.{layer}.attn_output"
+          ]
+        }
+      },
+      "hybrid-linear-full": {
+        "family": "hybrid",
+        "families": [
+          "hybrid"
+        ],
+        "architectures": [
+          "qwen3_next",
+          "qwen3_5",
+          "qwen3_5_text",
+          "qwen3_5_moe",
+          "qwen3_5_moe_text",
+          "qwen4_exp",
+          "qwen4_exp_text"
+        ],
+        "gguf_architectures": [
+          "qwen3next",
+          "qwen35",
+          "qwen35moe"
+        ],
+        "layer_kinds": [
+          "linear",
+          "full"
+        ],
+        "notes": "Layer kinds come from attention.recurrent_layers when the header carries it and from the tensor table otherwise (ssm_out with no attn_output is a linear block). An artifact holding only one kind is refused: it is not the two-kind hybrid this layout declares. Deferred, not claimed: lfm2, nemotron_h, bailing_hybrid, hy_v3/v4 and glm5_next are hybrid families with different linear-block tensor names, so each needs its own layout before any of them can be called read_verified.",
+        "tensors": [
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_qkv",
+            "rule": "hidden",
+            "optional": true,
+            "note": "linear_attn.in_proj_qkvz: hidden -> 2*key_dim + value_dim"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_gate",
+            "rule": "hidden",
+            "optional": true,
+            "note": "linear_attn z gate: hidden -> value_dim"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ssm_ba",
+            "rule": "hidden",
+            "optional": true,
+            "note": "older qwen3-next spelling of the beta/alpha gate"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ssm_beta",
+            "rule": "hidden",
+            "optional": true,
+            "note": "qwen3.5 spelling: beta gate, hidden -> time_step_rank"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ssm_alpha",
+            "rule": "hidden",
+            "optional": true,
+            "note": "qwen3.5 spelling: alpha gate, hidden -> time_step_rank"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_q",
+            "rule": "hidden",
+            "optional": true,
+            "note": "full-attention query read (on qwen3-next it also carries the output gate)"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_k",
+            "rule": "hidden",
+            "optional": true,
+            "note": "full-attention key read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_v",
+            "rule": "hidden",
+            "optional": true,
+            "note": "full-attention value read"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ssm_out",
+            "rule": "hidden",
+            "optional": false,
+            "note": "linear_attn.out_proj: value_dim -> hidden; the SSM writeback"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_output",
+            "rule": "hidden",
+            "optional": false,
+            "note": "full-attention o_proj: n_head * head_dim -> hidden"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down",
+            "rule": "hidden",
+            "optional": true,
+            "note": "dense-FFN writeback"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down_exps",
+            "rule": "hidden",
+            "optional": true,
+            "note": "fused-MoE writeback, stacked (ffn, hidden, experts)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down_shexp",
+            "rule": "hidden",
+            "optional": true,
+            "note": "shared-expert writeback"
+          }
+        ],
+        "groups": [
+          {
+            "label": "linear read",
+            "members": [
+              "blk.{layer}.attn_qkv",
+              "blk.{layer}.ssm_ba",
+              "blk.{layer}.ssm_beta"
+            ]
+          },
+          {
+            "label": "linear write",
+            "members": [
+              "blk.{layer}.ssm_out"
+            ]
+          },
+          {
+            "label": "full-attention write",
+            "members": [
+              "blk.{layer}.attn_output"
+            ]
+          },
+          {
+            "label": "ffn read",
+            "members": [
+              "blk.{layer}.ffn_gate",
+              "blk.{layer}.ffn_gate_exps"
+            ]
+          },
+          {
+            "label": "ffn write",
+            "members": [
+              "blk.{layer}.ffn_down",
+              "blk.{layer}.ffn_down_exps"
+            ]
+          }
+        ],
+        "required_by_kind": {
+          "linear": [
+            "blk.{layer}.ssm_out",
+            "blk.{layer}.attn_qkv"
+          ],
+          "full": [
+            "blk.{layer}.attn_output",
+            "blk.{layer}.attn_q",
+            "blk.{layer}.attn_k",
+            "blk.{layer}.attn_v"
+          ]
+        }
+      }
+    }
+  }
+}

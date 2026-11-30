@@ -1,0 +1,6 @@
+{"id": "ton-cap-launch-1", "family_id": "announcing-a-release", "category": "announcement", "language": "en", "side": "capture", "prompt": "Announce that our app finally supports offline mode."}
+{"id": "ton-cap-launch-2", "family_id": "announcing-a-release", "category": "announcement", "language": "en", "side": "capture", "prompt": "Tell users we shipped the export feature they asked for."}
+{"id": "ton-cap-thanks-1", "family_id": "thanking-customers", "category": "customer", "language": "en", "side": "capture", "prompt": "Write a short thank-you message to customers who renewed this year."}
+{"id": "ton-cap-thanks-2", "family_id": "thanking-customers", "category": "customer", "language": "en", "side": "capture", "prompt": "Write a note to our beta testers about the bugs they reported."}
+{"id": "ton-cap-promo-1", "family_id": "describing-an-offer", "category": "marketing", "language": "en", "side": "capture", "prompt": "Describe our spring discount on annual plans."}
+{"id": "ton-cap-promo-2", "family_id": "describing-an-offer", "category": "marketing", "language": "en", "side": "capture", "prompt": "Describe the free tier of our tool for a pricing page."}

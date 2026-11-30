@@ -1,0 +1,7 @@
+sidecar=/home/riftuser/work/art/qwen2.5-1.5b-instruct-q4_k_m.gguf.revert.npz
+sidecar_bytes=1117322786
+sidecar_exists_after=false
+source_sha256=6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+reverted_sha256=6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e
+edited_sha256=0be2bd0b9a679675c5a02a59483f43c7d31e0773bd75a98620d05908379368a5
+revert_byte_exact=true

@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Gemma decoder stacks. gemma3/gemma4 carry a vision tower that is never edited:
+# only the text backbone's residual-write projections are named here.
+schema: jdewitt-layout-registry-v1
+family: gemma
+layouts:
+  gemma: {}
+  gemma2: {}
+  gemma3: {}
+  gemma3_text: {}
+  gemma4: {}
+  gemma4_text: {}
+  gemma4_unified: {}
+  gemma4_unified_text: {}

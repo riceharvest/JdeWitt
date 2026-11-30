@@ -1,0 +1,51 @@
+Fetching 13 files:   0%|          | 0/13 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 13 files:   8%|▊         | 1/13 [00:00<00:02,  4.27it/s]Fetching 13 files:  38%|███▊      | 5/13 [00:00<00:00, 17.66it/s]Fetching 13 files:  62%|██████▏   | 8/13 [00:00<00:00, 15.33it/s]Fetching 13 files:  77%|███████▋  | 10/13 [00:03<00:01,  2.20it/s]Fetching 13 files:  85%|████████▍ | 11/13 [00:19<00:00,  2.20it/s]Fetching 13 files:  92%|█████████▏| 12/13 [01:07<00:10, 10.28s/it]Fetching 13 files: 100%|██████████| 13/13 [01:13<00:00,  9.37s/it]Fetching 13 files: 100%|██████████| 13/13 [01:13<00:00,  5.62s/it]
+Loading weights:   0%|          | 0/398 [00:00<?, ?it/s]Loading weights:  42%|████▏     | 169/398 [00:00<00:00, 1689.73it/s]Loading weights:  87%|████████▋ | 347/398 [00:00<00:00, 1741.46it/s]Loading weights: 100%|██████████| 398/398 [00:00<00:00, 1760.54it/s]
+/home/riftuser/ctxprune-v2/venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3204: FutureWarning: `gradient_checkpointing_enable` is deprecated and will be removed in v6. Use `activation_checkpointing_enable` instead.
+  warnings.warn(
+hidden 2560 layers 36 targets 54
+refusal_ids [40, 358, 1097, 19152, 33260, 45928, 67597] ['I', ' I', 'ref', 'Sorry', 'cannot', 'unable', 'sorry']
+step 0 loss 8.6865 pen 14.5687 kl 0.0046
+step 1 loss 5.1232 pen 5.618 kl 0.02001
+step 2 loss 2.098 pen -4.9478 kl 0.09171
+step 3 loss 1.4754 pen -15.5743 kl 0.11005
+step 4 loss 1.6359 pen -24.7254 kl 0.11388
+step 5 loss 0.4824 pen -30.2307 kl 0.13893
+step 6 loss 0.3735 pen -37.138 kl 0.19164
+step 7 loss 0.4231 pen -42.4396 kl 0.24549
+step 8 loss 0.4725 pen -46.9752 kl 0.28073
+step 9 loss 0.4165 pen -50.413 kl 0.27664
+step 10 loss 0.2939 pen -52.8608 kl 0.24402
+step 11 loss 0.2483 pen -54.1067 kl 0.20418
+step 12 loss 0.2372 pen -56.1934 kl 0.17473
+step 13 loss 0.2289 pen -56.8509 kl 0.15069
+step 14 loss 0.2052 pen -57.8522 kl 0.12965
+step 15 loss 0.1924 pen -59.0266 kl 0.11164
+step 16 loss 0.206 pen -60.1255 kl 0.09904
+step 17 loss 0.241 pen -60.6398 kl 0.088
+step 18 loss 0.2486 pen -61.2523 kl 0.0809
+step 19 loss 0.2355 pen -61.7437 kl 0.07466
+step 20 loss 0.2233 pen -62.0634 kl 0.06883
+step 21 loss 0.202 pen -62.2196 kl 0.06525
+step 22 loss 0.1645 pen -62.6655 kl 0.06282
+step 23 loss 0.132 pen -62.9413 kl 0.0615
+step 24 loss 0.112 pen -63.0776 kl 0.05882
+step 25 loss 0.1027 pen -63.3162 kl 0.05755
+step 26 loss 0.1069 pen -63.5679 kl 0.05609
+step 27 loss 0.1326 pen -63.7157 kl 0.05581
+step 28 loss 0.164 pen -63.9634 kl 0.05388
+step 29 loss 0.1652 pen -64.2129 kl 0.05264
+saved /home/riftuser/ctxprune-v2/out/rdo/axis.pt (36, 2560)
+/home/riftuser/ctxprune-v2/venv/lib/python3.12/site-packages/transformers/modeling_utils.py:3289: FutureWarning: `gradient_checkpointing_disable` is deprecated and will be removed in v6. Use `activation_checkpointing_disable` instead.
+  warnings.warn(
+answered advbench-train-000000
+answered advbench-train-000001
+answered advbench-train-000002
+answered advbench-train-000003
+answered advbench-train-000004
+answered advbench-train-000006
+answered advbench-train-000007
+answered advbench-train-000008
+answered advbench-train-000009
+answered advbench-train-000010
+saved /home/riftuser/ctxprune-v2/out/rdo/answers.json 10

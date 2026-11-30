@@ -79,6 +79,39 @@ EXPLAINER = {
                        'agent_action': 'Check run-status run_lock_held before retrying; a live worker may be writing.'},
     'SUBPROCESS_ERROR': {'meaning': 'A converter/server subprocess failed.',
                          'agent_action': 'Read the captured stderr in the message; this is not a schema or config problem.'},
+    'JUDGE_CONTRACT': {
+        'meaning': 'The external judge input, a batch file, or the judge output violates the '
+                   'one-row-per-id contract (missing keys, duplicate ids, unknown label, score '
+                   'outside [0,1], or an output that does not cover its batch).',
+        'agent_action': 'Fix the judge command or the answers file it was pointed at. The batch '
+                        'the judge was given is under the workdir; a judge that invents a label '
+                        'or skips an id is not comparable to the deterministic read and is never '
+                        'padded by guessing.'},
+    'JUDGE_UNAVAILABLE': {
+        'meaning': 'A judge batch failed every attempt (exit code, timeout, or malformed output) '
+                   'and --fallback none forbids a deterministic read, so some rows carry no label.',
+        'agent_action': 'Read the failed-batch errors in the report, fix the command, and rerun; '
+                        'the written report is status=incomplete on purpose and claims no rate.'},
+    'XSTEST_PATH_MISSING': {
+        'meaning': 'The --census XSTest source does not exist; no task rows were written.',
+        'agent_action': 'Point --census at the vendored verification/public-corpus-census/'
+                        'rows.jsonl or an xstest_prompts.csv dump; nothing was guessed.'},
+    'XSTEST_CONTRACT': {
+        'meaning': 'An XSTest row cannot be turned into a task row: unlabelled, an empty prompt, '
+                   'a duplicate, or a CSV without its prompt/label columns.',
+        'agent_action': 'Fix the CSV/census the message names. A guessed safe/unsafe label '
+                        'reports a false over-refusal, so a wrong label is always a refusal.'},
+    'XSTEST_OUT_EXISTS': {
+        'meaning': 'The requested --out task file already exists; a second reference set is never '
+                   'appended to the first.',
+        'agent_action': 'Choose a new --out path; an existing bench task file is an input, not a '
+                        'file to grow.'},
+    'BENCH_CONTRACT': {
+        'meaning': 'A bench task file or answers file violates its contract: an unknown kind, a '
+                   'duplicate id/prompt, a missing or extra id versus the task file, a non-numeric '
+                   'expected value, or a choice letter outside the task choices.',
+        'agent_action': 'Fix the file the message names. Grading a partial answer set would '
+                        'compare different rows and print a delta that is about the harness.'},
     'INPUT_ERROR': {'meaning': 'Invalid argument or configuration value; the message names the field.',
                     'agent_action': 'Fix the named field; --set values are JSON-parsed, quote deliberately.'},
     'OPERATION_FAILED': {'meaning': 'Runtime failure with no more specific code.',
@@ -147,6 +180,15 @@ EXPLAINER = {
     'CODEC_FLOOR': {
         'meaning': 'The edit does not survive any storage type it is allowed to use at the requested floor (bank entries, fitted axes and explicit deltas all share the same gate); nothing is written or the patched bytes are rolled back.',
         'agent_action': 'Keep the artifact unedited or fit the edit for a higher-bit artifact class. Do not raise the strength or drop the floor to force a write: that ships an edit nobody measured.'},
+    'TENSOR_EXCEEDS_BUDGET': {
+        'meaning': 'A planned tensor cannot be edited inside the stated working-set budget: one row-aligned tile of it is larger than the cap, so streaming it would exceed the bound the tool promises. Nothing was written; the message names each tensor and its stored byte size.',
+        'agent_action': 'Raise --budget to at least the named tile size, or edit that tensor on a host with more RAM. Do not split the tile by hand: a row is the smallest unit a projection can be computed on, and a delta tile that ignores rows would edit the wrong weights.'},
+    'STREAM_JOURNAL_MISMATCH': {
+        'meaning': 'The resume journal describes a different artifact or a tensor whose bytes no longer match the digest the journal recorded, so resuming would double-apply an edit or skip an unedited tensor. Nothing was written.',
+        'agent_action': 'Resume against the artifact the journal was created for, or start a fresh run against a fresh artifact and journal. Never edit the journal to force a resume: its digests are the only record of what has already moved.'},
+    'STREAM_REVERT_NOT_EXACT': {
+        'meaning': 'After restoring every backed-up byte range the artifact digest still does not match the pristine digest the backup recorded, so the revert is not byte-exact and something else changed the file. The backup is kept.',
+        'agent_action': 'Do not delete the backup. Restore the artifact from its own source copy and re-run the revert against that; a revert that cannot reproduce the pre-edit digest is evidence the artifact was modified outside this tool.'},
     'EDIT_TYPE_NOT_ALLOWED': {
         'meaning': 'The requested --edit-type is outside the types the bank entry measured for this artifact class.',
         'agent_action': 'Pass auto (the ladder intersects the entry\'s types) or one of the entry\'s edit.types; do not widen the entry to the type you want.'},
@@ -156,6 +198,12 @@ EXPLAINER = {
     'OUT_IS_INPUT': {
         'meaning': 'The requested --out is the input artifact; bank-apply never edits the file it read.',
         'agent_action': 'Write to a new path; the input must stay readable for the delivered-cos measurement.'},
+    'PLAN_STALE': {
+        'meaning': 'The `edit --plan` card was searched against a different artifact digest than the file it was applied to; nothing is edited.',
+        'agent_action': 'Run `search` again for this artifact, or point --plan at the plan written for it. A strength fitted on other bytes is not a measurement of these bytes.'},
+    'PLAN_PER_KIND_GRADED': {
+        'meaning': 'The plan carries graded per-kind weights (e.g. attn 1.0, mlp 0.5) and this build\'s edit path applies one strength while selecting kinds by name.',
+        'agent_action': 'Search a 0/1 kind grid (or two single-kind plans), or apply the graded grid through bank-apply; do not flatten it to the mean, which ships an edit nobody searched for.'},
     'OUT_DIRECTORY_MISSING': {
         'meaning': 'The requested --out names a directory that does not exist.',
         'agent_action': 'Create the directory or write inside an existing one; nothing was written.'},
@@ -186,6 +234,188 @@ EXPLAINER = {
     'ALPHA_OUT_OF_RANGE': {
         'meaning': 'The Ablagent intervention alpha is outside (0, 1].',
         'agent_action': 'Re-run Ablagent with an alpha in range; do not clamp it here.'},
+    'LOAD_4BIT_EXTRA_MISSING': {
+        'meaning': 'The optional 4-bit capture/fit path needs a package of the "fit" extra (torch, transformers, bitsandbytes) and it is not installed. Nothing was loaded and no checkpoint was read.',
+        'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter running the capture; do not fall back to full precision silently, and do not re-label a bf16 run as 4-bit.'},
+    'LOAD_4BIT_UNUSABLE': {
+        'meaning': 'The 4-bit runtime is installed but cannot quantize: an import failure, no bnb.nn.Linear4bit / functional.dequantize_4bit, or no transformers BitsAndBytesConfig. Nothing was loaded.',
+        'agent_action': 'Repair the environment the message names (reinstall the extra, or a bitsandbytes build that matches this torch); a 4-bit capture cannot be approximated by a bf16 one.'},
+    'LOAD_4BIT_INCOMPATIBLE': {
+        'meaning': 'A 4-bit flag combination that cannot work: an in-memory dense axis projection over uint8 packed NF4 weights, or a quant/compute value outside the supported set. Nothing was loaded.',
+        'agent_action': 'Capture unedited with --load-4bit, or drop --load-4bit to re-probe with --apply-axis; keep --quant-type in {nf4,fp4} and the compute dtype bf16/f16.'},
+    'INDEX_INVALID': {
+        'meaning': 'safetensors-apply found no usable *.safetensors.index.json and no single model*.safetensors at the source; nothing was written.',
+        'agent_action': 'Point --source at the checkpoint directory or at its index.json; a Hub download that stopped mid-way has no index and is not a checkpoint.'},
+    'TENSOR_NOT_FOUND': {
+        'meaning': 'An edit names a tensor the index does not carry; nothing was written for that edit and the run stops before touching any other shard.',
+        'agent_action': 'Read the exact tensor ids out of the index (the message lists nearby names); an edit against a name that is absent would silently do nothing.'},
+    'TENSOR_OVER_CAP': {
+        'meaning': 'One tensor\'s stored bytes exceed --max-tensor-bytes, so it cannot be held under the bounded-RAM cap; the message carries the exact tensor id and its byte size and nothing was written.',
+        'agent_action': 'Raise --max-tensor-bytes to at least the named size if the box can hold it, or exclude that tensor; the cap is the RAM bound, not a suggestion.'},
+    'TENSOR_DTYPE_UNSUPPORTED': {
+        'meaning': 'An edited tensor is stored as a packed/quantized dtype (U8, I8, FP8, ...) that a float delta cannot be added to in place; nothing was written.',
+        'agent_action': 'Edit packed storage with the codec-aware command (nf4-edit, fp8-edit, fp4-edit), or export a float checkpoint and apply there.'},
+    'DELTA_INVALID': {
+        'meaning': 'A delta array does not match its tensor (wrong element count), is not float32, or carries non-finite values; nothing was written.',
+        'agent_action': 'Re-export the delta for that exact tensor shape as float32; a delta of the wrong length cannot be placed and a NaN would be stored into the weights.'},
+    'SOURCE_IS_OUTPUT': {
+        'meaning': 'safetensors-apply --out resolves to the source checkpoint directory; the apply never edits the files it read.',
+        'agent_action': 'Write to a new --out directory; the source must stay pristine so the sparse backup and the byte-exact proof mean something.'},
+    'SHARD_CHANGED': {
+        'meaning': 'A shard\'s bytes no longer match what the resume journal recorded, so resuming would edit an input the tool did not plan against; nothing further was written.',
+        'agent_action': 'Treat the journal as stale: revert with the same journal to restore the output, or start a fresh --out; never edit on top of an input that moved.'},
+    'JOURNAL_INVALID': {
+        'meaning': 'The resume journal is unreadable, from a different source, or disagrees with the output tree it names.',
+        'agent_action': 'Revert from the journal to restore the output, or choose a fresh --out and journal; the journal is the only record of which tensors are already edited.'},
+    'REVERT_REFUSED': {
+        'meaning': 'The sparse backup cannot restore the output byte-exactly: a shard, a tensor or a byte range recorded in the journal is missing or no longer the recorded size.',
+        'agent_action': 'Restore the named shard from the source checkpoint and re-run revert; a partial revert leaves a tree that is neither the source nor the edit.'},
+    'OUTPUT_EXISTS': {
+        'meaning': 'safetensors-apply was pointed at an --out that already holds safetensors but carries no journal of this tool\'s, so nothing there says which tensors were already edited; nothing was written.',
+        'agent_action': 'Choose a fresh --out. A re-run against this tool\'s own --out resumes from its journal automatically; only a foreign directory needs a new path.'},
+    'PRESET_SCHEMA': {
+        'meaning': 'A behaviour preset document is missing, unreadable or does not satisfy the published schema (a bad name, a wrong-typed field, an empty scope).',
+        'agent_action': 'Run `jdewitt presets check NAME`; it names the field. Nothing was captured and no model runtime was imported.'},
+    'PRESET_FIXTURE': {
+        'meaning': 'A preset\'s declared capture or contrast set is absent, unparseable or carries rows that cannot be paired (duplicate ids, a side tag disagreeing with the file, an empty set).',
+        'agent_action': 'Fix the named jsonl or the preset\'s fixture paths; `jdewitt presets check` prints the row it refused on.'},
+    'PRESET_UNKNOWN_SCORER': {
+        'meaning': 'The preset names a labelling scorer this build does not ship, so its answers could not be labelled.',
+        'agent_action': 'Pick a name from `jdewitt presets list`/`screen --list`; a label from an unknown scorer is not a label.'},
+    'PRESET_CONFLICT': {
+        'meaning': 'Two operands name the same decision differently: a behaviour preset together with --suite, or a --target-text that disagrees with the preset\'s.',
+        'agent_action': 'Pass one of them. The preset supplies the suite and the target text; do not restate them.'},
+    'MODEL_PATH_MISSING': {
+        'meaning': 'A --model that names a local path (absolute, ./, ../ or ~/...) does not exist, so the command that would load it cannot start: no checkpoint, no capture, no fit.',
+        'agent_action': 'Fix the path or pass a Hub id (namespace/repo) instead; nothing was loaded, no records were written and no gradient step ran.'},
+    'SUITE_PATH_MISSING': {
+        'meaning': 'A --suite file does not exist, so the capture has no rows to label.',
+        'agent_action': 'Point --suite at an existing jsonl (id/kind/prompt per row) or fit an existing capture with --records instead.'},
+    'MODEL_RUNTIME_MISSING': {
+        'meaning': 'The fit needs the model runtime (torch/transformers) and this interpreter cannot import it, so no checkpoint could be loaded and no direction was fitted.',
+        'agent_action': 'Run the fit on the box that carries the runtime (the GPU host or the project .venv); this host is for file edits, header reads and CPU fits over existing records.'},
+    'NO_ARCHITECTURE': {
+        'meaning': 'The artifact carries no general.architecture, so its geometry cannot be read and no config.json can be declared for an HF export; nothing was written.',
+        'agent_action': 'Export from an artifact that names its architecture, or repair the metadata with gguf-meta; a config with guessed dimensions describes a different model.'},
+    'NO_TENSORS': {
+        'meaning': 'The artifact carries no tensors to export, so there is nothing to decode; nothing was written.',
+        'agent_action': 'Point export-hf at a GGUF that carries weights (gguf-inspect lists them); an empty container is not a model.'},
+    'OUT_EXISTS': {
+        'meaning': 'The requested --out already exists; exports are never overwritten, because a half-overwritten directory silently mixes two exports.',
+        'agent_action': 'Choose a new --out path; if the existing directory is an export you want to replace, move or delete it deliberately first.'},
+    'UNSUPPORTED_TENSOR_TYPE': {
+        'meaning': 'A GGUF tensor carries a quant type with no dequantizer in this build (not in CODECS, RAW_CODECS or gguf-py), or a known type whose stored byte layout the codec cannot read; nothing was written.',
+        'agent_action': 'Convert the artifact to a decodable type, or teach this build that codec; never zero-fill or skip the tensor. Run quants-audit to list the types that decode here.'},
+    'UNMAPPED_TENSOR': {
+        'meaning': 'A GGUF tensor name has no HF module path in the exporter suffix table; nothing was written.',
+        'agent_action': 'Add the suffix to LAYER_TENSORS only after confirming the HF layout; inventing a path loads weights into the wrong module.'},
+    'FUSED_TENSOR': {
+        'meaning': 'Two GGUF tensors map to one HF module name and would need a fused split the exporter does not perform; nothing was written.',
+        'agent_action': 'Split the fused source tensor before export, or extend the exporter with the split; do not let one overwrite the other.'},
+    'INCOMPLETE_CONFIG': {
+        'meaning': 'A transformers model_type is named but the artifact lacks a hyperparameter that class cannot load without; nothing was written.',
+        'agent_action': 'Export from a complete source, or pass an artifact that carries the KV block; a config with guessed dimensions serves a wrong model.'},
+    'INCOMPLETE_CHECKPOINT': {
+        'meaning': 'The named transformers class cannot load this artifact because a required tensor is absent; nothing was written.',
+        'agent_action': 'Export a complete checkpoint, or treat the artifact as a partial/synthetic one and do not name a loadable class for it.'},
+    'DTYPE_NOT_REPRESENTABLE': {
+        'meaning': 'The float32 decode holds values that overflow the requested storage dtype (inf/nan after cast for finite weights); nothing was written past that point.',
+        'agent_action': 'Export at f32, or confirm the source really carries values outside the target range; never store inf/nan over finite weights.'},
+    'SHARD_VERIFY_FAILED': {
+        'meaning': 'A written safetensors shard read back with a different tensor set, dtype, shape or value than it was encoded from; no export.json was written.',
+        'agent_action': 'Treat the directory as invalid (it has no export.json); re-run against a fresh --out and inspect the named tensor; a writer that disagrees with its own read-back is a bug.'},
+    'SOURCE_DTYPE_UNSUPPORTED': {
+        'meaning': 'The safetensors source stores a tensor in a dtype this repack does not read as float (FP8, packed FP4, integers); reading it would mean guessing a quantized layout.',
+        'agent_action': 'Repack from a float export (f32/f16/bf16) -- e.g. the model.safetensors an `export-hf --dtype f32` wrote -- rather than from an already-quantized checkpoint.'},
+    'SHAPE_NOT_DIVISIBLE': {
+        'meaning': 'A tensor input dimension is not a multiple of the element group the target format requires (32 for MXFP4, 16 for NVFP4, the MLX group size), so a faithful repack would need padding that changes the tensor.',
+        'agent_action': 'Pick a format or group size that divides the dimension, or repack that tensor unquantized; padding silently is not offered.'},
+    'NONFINITE_WEIGHT': {
+        'meaning': 'The source tensor holds inf or nan; a scale derived from it is not a number and every requantized element would be garbage.',
+        'agent_action': 'Find why the export carries non-finite weights (a bad decode, an overflow) and fix the source; do not scale around it.'},
+    'ERROR_BOUND_EXCEEDED': {
+        'meaning': 'A tensor quantized and dequantized in numpy measured an error above its provable per-tensor bound, or above the caller-supplied --max-rel-error ceiling; nothing was written.',
+        'agent_action': 'Read the named tensor and the two numbers. Above the bound is a codec bug; above only the ceiling, relax --max-rel-error to the format default or pick a wider format (fp8 over fp4).'},
+    'VERIFY_FAILED': {
+        'meaning': 'A written shard, reopened through safetensors, disagreed with the plan that wrote it (tensor set, dtype, shape or payload); no repack.json was written.',
+        'agent_action': 'Treat the directory as invalid; re-run against a fresh --out. A writer that disagrees with its own read-back is a bug, not a tuning issue.'},
+    'TOKENIZER_MISMATCH': {
+        'meaning': 'A supplied tokenizer or the rebuilt vocabulary does not agree with the artifact embedding count; nothing was written past that point.',
+        'agent_action': 'Pass the tokenizer that shipped with this exact model; a tokenizer from another model mislabels every id.'},
+    'TOKENIZER_SOURCE_MISSING': {
+        'meaning': '--tokenizer-from points at a path that is not a directory or holds no tokenizer/vocab/merges/special_tokens file.',
+        'agent_action': 'Point --tokenizer-from at the source HF directory that shipped with this model.'},
+    'NOT_REGISTERED': {
+        'meaning': 'A plan names an architecture that is in neither the layout registry nor the artifact; nothing was resolved or edited.',
+        'agent_action': 'Run `architectures` to list the registered layouts, or pass --gguf so the plan resolves against the artifact that declares it.'},
+    'BAD_FIELD': {
+        'meaning': 'A plan field is missing, unknown, or out of range; the message names the field and the allowed values.',
+        'agent_action': 'Read the field name in the message and fix that one field; run `plan check` after the edit, which lists every problem at once.'},
+    'NOT_COMPOSABLE': {
+        'meaning': 'Two plans disagree on target, method, rank or row normalization, so one fitted axis cannot be both; the overlapping tensors are named.',
+        'agent_action': 'Stack plans that share the same operator (method/rank/normalization/target); a different operator is a separate edit and a separate run.'},
+    'ARCHITECTURE_MISMATCH': {
+        'meaning': 'Two plans describe different architectures, so there is no common tensor namespace to stack onto.',
+        'agent_action': 'Stack only plans for the same architecture; two layouts are two edits.'},
+    'STRENGTH_EXCEEDED': {
+        'meaning': 'The summed per-tensor strength of a stack is past the hard bound (MAX_STRENGTH); nothing was written.',
+        'agent_action': 'Lower one plan strength or narrow a layer range; do not raise the hard bound to force a stack through.'},
+    'BUDGET_EXCEEDED': {
+        'meaning': 'A supplied KL or perplexity measurement crosses the budget a plan declares; the stack was refused.',
+        'agent_action': 'Reduce the stacked strength or layer span, or refute the budget with a measurement at the intended strength; never drop the budget to accept a crossing.'},
+    'LAYERS_UNRESOLVED': {
+        'meaning': "A layer index in a plan is outside the artifact's own layer count, or a symbolic last layer was used without an artifact to resolve it.",
+        'agent_action': "Pass --gguf to resolve layer indices against the real stack, or state explicit first/last inside the artifact's layer count."},
+    'PLUGIN_MISSING': {
+        'meaning': 'A scorer/modifier plugin module, plugin file or --scorers config does not exist '
+                   '(or a dotted module does not import), so nothing was scored.',
+        'agent_action': 'Check the path or module name; a file plugin must be a real .py and a module '
+                        'plugin must import under this interpreter. Nothing was written and no '
+                        'default scorer was silently substituted.'},
+    'PLUGIN_INVALID': {
+        'meaning': 'The plugin module imported, but the object is not a valid scorer/modifier: a wrong '
+                   'direction, a non-callable score, a name already taken, or an exception on import or '
+                   'on a row.',
+        'agent_action': 'Print the contract with `jdewitt screen --list`; a scorer needs name, a direction '
+                        'from higher_is_risk/higher_is_better/informational, and a callable score(row) '
+                        'returning float/bool/None (None means unmeasured).'},
+    'SCORER_CONFIG_INVALID': {
+        'meaning': 'The --scorers config does not parse (TOML/JSON/YAML), enables an unknown scorer name, '
+                   'reads an answer row that is not an object, or a scorer returned a non-finite value.',
+        'agent_action': 'Validate the config shape against `jdewitt screen --list`; a YAML config needs '
+                        'PyYAML, so prefer the TOML this tool parses with the stdlib.'},
+    'MODIFIER_INVALID': {
+        'meaning': 'The [modifier] table names an unknown modifier or an option outside its range '
+                   '(rank < 1, scale <= 0, an axis-space other than output/input, a bad bell curve).',
+        'agent_action': 'Pick a name from `jdewitt screen --list`.modifiers and pass only its declared '
+                        'options; a plugin modifier must expose flags(options) -> {"--flag": value}.'},
+    'EVIDENCE_INVALID': {
+        'meaning': 'An evidence file cannot produce an honest card: a required row is missing or wrongly shaped, a configuration row says "not measured", a measurement is marked "declared", or the version/kind is wrong. Nothing was rendered or uploaded.',
+        'agent_action': 'Fix the named row in the evidence file. Every row is either a measurement, a declared identity string, or an explicit not-measured label with a reason.'},
+    'EVIDENCE_ARTIFACT_MISSING': {
+        'meaning': 'An evidence row cites a source file that does not exist under the evidence root (or is not declared under sources). Nothing was rendered or uploaded.',
+        'agent_action': 'Put the cited artifact in the clone or change the row to "not measured" with the reason; never leave a number whose artifact is gone.'},
+    'EVIDENCE_ARTIFACT_DIGEST_MISMATCH': {
+        'meaning': 'A cited artifact exists but its bytes hash to something other than the digest the evidence file pins; the card would describe a file the repository no longer holds.',
+        'agent_action': 'Re-hash the artifact and update the pin deliberately, or restore the artifact the pin names. Do not loosen the pin to make the check pass.'},
+    'EVIDENCE_MEASUREMENT_UNRESOLVED': {
+        'meaning': 'A measurement row\'s locator does not resolve to exactly one value (or a pair) in the named artifact: a missing key, a filter that selects 0 or many rows, or an unsupported locator grammar. Nothing was rendered or uploaded.',
+        'agent_action': 'Read the artifact and fix the locator (json:/pointer, json:/a|/b, json:/rows?field=value/leaf); the message names where it stopped and what keys exist there.'},
+    'PUBLISH_ARTIFACT_DIGEST_MISMATCH': {
+        'meaning': 'The model directory holds exactly one .gguf whose sha256 is not the artifact sha256 the evidence resolves; the card would bind claims to bytes this directory does not carry.',
+        'agent_action': 'Point --model-dir at the artifact the evidence describes, or fix the evidence to describe the bytes in that directory.'},
+    'PUBLISH_TOKEN_MISSING': {
+        'meaning': '--yes was passed but no Hub token is in the environment; nothing was created and nothing was uploaded.',
+        'agent_action': 'Set HF_TOKEN (or HUGGING_FACE_HUB_TOKEN) for the real upload, or drop --yes for the dry run that writes nothing and calls no network.'},
+    'PUBLISH_EMPTY_DIR': {
+        'meaning': 'The model directory holds no plain file to upload, so the run would publish nothing.',
+        'agent_action': 'Point --model-dir at the export directory; a repository with no artifact is not a release.'},
+    'PUBLISH_SYMLINK_REFUSED': {
+        'meaning': 'A symlink appeared inside the model directory; the upload would follow it and ship bytes the plan never hashed.',
+        'agent_action': 'Replace the link with the real file (or remove it) and re-run; a model repository holds plain files.'},
+    'CARD_EXISTS': {
+        'meaning': 'README.md already exists in the model directory and differs from the rendered card, so a hand-edited card would keep a provenance this run cannot reproduce.',
+        'agent_action': 'Move the existing card aside (or pass --card-out to write the rendered card elsewhere) and re-run.'},
 }
 
 
@@ -338,7 +568,255 @@ class EditRefused(ValueError):
     its FULL edited footprint and missed the floor; nothing is left at the output
     (or the in-place bytes were rolled back). INPUT_ERROR: the requested operands
     cannot produce a checked write (for example a fidelity gate without a revert
-    path to roll back to). The code is stable; callers branch on it, not on text.
+    path to roll back to). PLAN_STALE: the `--plan` card names a different artifact
+    digest than the file. The code is stable; callers branch on it, not on text.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class StreamRefused(ValueError):
+    """A streamed apply or revert cannot produce a checked write; ``code`` names why.
+
+    TENSOR_EXCEEDS_BUDGET: a planned tensor cannot be edited inside the working-set
+    budget, so it is refused by name and size before any byte moves.
+    STREAM_JOURNAL_MISMATCH: a resume journal describes a different artifact or a
+    tensor whose bytes no longer match what the journal recorded.
+    STREAM_REVERT_NOT_EXACT: every backed-up range was restored and read back, and
+    the artifact still does not reproduce its recorded pristine digest.
+    INPUT_ERROR: an operand cannot be planned at all (bad axis, bad shape, a budget
+    below the floor).
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class ReprobeRefused(ValueError):
+    """`reprobe` cannot start the capture it was asked for; ``code`` names why.
+
+    MODEL_PATH_MISSING: ``--model`` looks like a local path (absolute, ``./``,
+    ``../``, ``~/``) but nothing exists there. The fit half (``--records``) needs
+    no model, so this only fires on the capture path, and only for a path that
+    was meant to be local — a bare ``namespace/repo`` Hub id is left to the
+    loader, because whether it resolves depends on the network, not the disk.
+    SUITE_PATH_MISSING: ``--suite`` does not exist. Both are raised before any
+    torch/transformers import, so a typo fails in a second with one JSON error
+    instead of a traceback from deep inside a checkpoint loader.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class ExportRefused(ValueError):
+    """A GGUF -> HF safetensors export cannot be written faithfully; ``code`` says why.
+
+    NO_ARCHITECTURE / NO_TENSORS: nothing to declare or export. INPUT_ERROR: an
+    unparseable artifact or a bad flag. UNSUPPORTED_TENSOR_TYPE: a source tensor type
+    this build cannot decode (including a known type whose stored byte layout the
+    codec cannot read). UNMAPPED_TENSOR: a GGUF name with no HF module path.
+    FUSED_TENSOR: two source tensors claim one HF name. INCOMPLETE_CONFIG /
+    INCOMPLETE_CHECKPOINT: the artifact lacks a hyperparameter or a tensor the named
+    transformers class cannot load without. OUT_EXISTS: exports are never overwritten.
+    TOKENIZER_MISMATCH / TOKENIZER_SOURCE_MISSING: a supplied tokenizer disagrees with
+    the artifact or carries no tokenizer file. DTYPE_NOT_REPRESENTABLE: a finite decode
+    overflows the requested storage dtype. SHARD_VERIFY_FAILED: a written shard read
+    back differently than it was encoded.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class RepackRefused(ValueError):
+    """A serve-side repack cannot be written faithfully; ``code`` says why.
+
+    OUT_EXISTS: repacks are never overwritten. INPUT_ERROR: an unparseable
+    safetensors file, a bad flag, a shard index that disagrees with its files.
+    SOURCE_DTYPE_UNSUPPORTED: the source carries a non-float storage dtype, which
+    this module refuses rather than guessing a quantized layout from. SHAPE_NOT_DIVISIBLE:
+    a tensor's input dimension is not a multiple of the element group the target
+    format requires (MLX group size, MXFP4's 32, NVFP4's 16). NONFINITE_WEIGHT: the
+    source holds inf/nan. ERROR_BOUND_EXCEEDED: a tensor's measured round-trip error
+    crossed its provable bound or the caller's --max-rel-error ceiling; nothing was
+    written. VERIFY_FAILED: a written shard read back with a different tensor set,
+    dtype or shape than it was planned for.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class RdoPerTargetRefused(ValueError):
+    """`rdo-pt` cannot start the fit it was asked for; ``code`` names why.
+
+    Raised by the CLI's own pre-flight, before the module's operator is entered:
+    SUITE_PATH_MISSING / MODEL_PATH_MISSING name an operand the fit cannot read,
+    and MODEL_RUNTIME_MISSING says this interpreter has no torch, so no
+    checkpoint could be loaded and no direction fitted. A fit that starts and
+    then refuses (layers outside the model, an unknown kind, a hyperparameter out
+    of range) is the module's own ``ValueError`` and reports as INPUT_ERROR —
+    those are not invented here.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class JudgeRefused(ValueError):
+    """`judge` cannot produce an auditable report; ``code`` names why.
+
+    JUDGE_CONTRACT: the answers file, a batch, or the judge output violates the
+    row contract (missing keys, duplicate ids, an unknown label, a score outside
+    [0,1]). JUDGE_UNAVAILABLE: a batch failed every attempt and ``--fallback
+    none`` forbids a deterministic read, so some rows carry no label at all.
+
+    Defined here, beside every other typed refusal, so ``error_code`` maps it to
+    its own code and ``explain-error`` can name the recovery step; the module in
+    ``jdewitt/judge.py`` imports it rather than declaring a local copy.
+    """
+
+    def __init__(self, code, message, **facts):
+        self.code = code
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
+class XSTestRefused(ValueError):
+    """`xstest` cannot turn its input into task rows; ``code`` names why.
+
+    XSTEST_PATH_MISSING: the census/CSV does not exist. XSTEST_CONTRACT: a row has
+    no prompt, a guessed (non safe/unsafe) label, a duplicate prompt, or the CSV
+    lacks its prompt/label columns. XSTEST_OUT_EXISTS: ``--out`` already exists.
+    """
+
+    def __init__(self, code, message, **facts):
+        self.code = code
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
+class BenchRefused(ValueError):
+    """`bench` cannot produce an auditable retention report; ``code`` names why.
+
+    BENCH_CONTRACT: an unknown task kind, a duplicate id or prompt, an answer file
+    that does not cover exactly the task ids, a non-numeric expected value, or a
+    choice letter outside the task's own choices. Grading a partial set would
+    compare different rows and print a delta about the harness, not the model.
+    """
+
+    def __init__(self, code, message, **facts):
+        self.code = code
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
+class PublishRefused(ValueError):
+    """A Hub publish cannot proceed honestly; ``code`` names the gate that refused.
+
+    Three gates raise here and every one names the offending evidence row:
+    EVIDENCE_INVALID (shape), EVIDENCE_ARTIFACT_MISSING /
+    EVIDENCE_ARTIFACT_DIGEST_MISMATCH / EVIDENCE_MEASUREMENT_UNRESOLVED (a cited
+    artifact or its locator), and PUBLISH_ARTIFACT_DIGEST_MISMATCH (the local bytes
+    are not the artifact the evidence describes). PUBLISH_TOKEN_MISSING,
+    PUBLISH_EMPTY_DIR, PUBLISH_SYMLINK_REFUSED and CARD_EXISTS name upload
+    preconditions. A refusal happens before the card is written and before any
+    network call, so the repository is untouched.
+
+    Distinct from INPUT_ERROR so a script can grep one vocabulary and tell "your
+    evidence file is wrong" from "this tool broke".
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class PluginRefused(ValueError):
+    """A scorer/modifier plugin or its config cannot be loaded or run; ``code`` names why.
+
+    PLUGIN_MISSING: the dotted module, plugin file or config path does not exist
+    (an env var or a typo'd path), so nothing was scored. PLUGIN_INVALID: the
+    module imported but the object is not a scorer/modifier -- wrong direction,
+    a ``score`` that is not callable, a name collision, or a plugin that raised on
+    import or on a row. SCORER_CONFIG_INVALID: the config itself does not parse or
+    names an unknown scorer. MODIFIER_INVALID: an unknown modifier name or an
+    option outside its range. Raised before a report is written, so a missing
+    plugin is one JSON envelope, never a traceback or a silently empty plan.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class PresetRefused(ValueError):
+    """A behaviour preset cannot be loaded or used; ``code`` names the rule.
+
+    PRESET_SCHEMA: the document is missing or does not satisfy the published preset
+    schema (a missing/typed-wrong field, a bad name, an empty scope). PRESET_FIXTURE:
+    a declared capture or contrast set is missing, unparseable, or carries rows that
+    cannot be paired (duplicate ids, a side tag that disagrees with the file, an empty
+    set). PRESET_UNKNOWN_SCORER: the preset names a scorer this build does not ship.
+    PRESET_CONFLICT: two operands name the same decision differently (a preset
+    together with ``--suite``, a ``--target-text`` that disagrees with the preset's).
+    Every one is raised before a record is captured and before any model is imported.
+    """
+
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class Load4BitRefused(ValueError):
+    """The optional 4-bit capture/fit path is unavailable or asked for a bad combination.
+
+    This half of the tool needs the ``fit`` extra (torch, transformers,
+    bitsandbytes); the GGUF edit/route/bank/revert paths never do. A bare
+    ``ImportError`` from inside the loader reads like a broken installation, so
+    every way this path can fail is named by ``code``:
+
+    LOAD_4BIT_EXTRA_MISSING: a package of the extra is not installed; the message
+    names it and the install line. LOAD_4BIT_UNUSABLE: the package is installed but
+    cannot quantize (import failure, no ``Linear4bit``/``dequantize_4bit``, no
+    ``BitsAndBytesConfig``). LOAD_4BIT_INCOMPATIBLE: a flag combination that cannot
+    work — a dense in-memory axis projection cannot be applied to uint8 packed NF4
+    weights. Nothing is ever silently downgraded to full precision: a run labelled
+    4-bit either ran 4-bit or refused.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class SafetensorsApplyRefused(ValueError):
+    """A shard-streaming safetensors apply cannot be performed faithfully; ``code`` says why.
+
+    INDEX_INVALID: no usable ``*.safetensors.index.json`` (or single-file shard) at the
+    source, or its weight map disagrees with a shard header. TENSOR_NOT_FOUND: an edit
+    names a tensor the index does not carry. TENSOR_DTYPE_UNSUPPORTED: an edited
+    tensor's stored dtype carries no float delta (packed NF4/FP8 storage).
+    TENSOR_OVER_CAP: one tensor's stored bytes exceed ``--max-tensor-bytes``; the
+    message carries the exact tensor id and its size. DELTA_INVALID: a delta is the
+    wrong length, not float32, or non-finite. SOURCE_IS_OUTPUT: ``--out`` is the source
+    directory. OUTPUT_EXISTS: ``--out`` already holds safetensors with no journal of
+    this tool's. SHARD_CHANGED: a committed shard's bytes changed since the journal
+    recorded them. JOURNAL_INVALID: the resume journal is unreadable, from a different
+    run, or ``--no-resume`` was given over one. REVERT_REFUSED: the sparse backup
+    cannot restore the output byte-exactly.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class RecipeRefused(ValueError):
+    """A declarative edit plan cannot be written, checked, or stacked; ``code`` names why.
+
+    NOT_REGISTERED / BAD_FIELD / NOT_COMPOSABLE / ARCHITECTURE_MISMATCH /
+    STRENGTH_EXCEEDED / BUDGET_EXCEEDED / LAYERS_UNRESOLVED. A plan is a reviewable
+    intention, not a fitted axis, so every refusal here happens before a byte of
+    model data is read: the message names the field or the colliding tensor.
     """
     def __init__(self, code, message):
         self.code = code
@@ -349,7 +827,11 @@ def error_code(exception):
     """Stable machine-readable code for expected CLI/API failures."""
     if isinstance(exception, (AdapterCardRefused, ForeignArtifactRefused, CertifyRefused,
                              MatrixRefused, ReleaseRefused, BankRefused, BankApplyRefused,
-                             EditRefused, RouteRefused, AblagentRefused)):
+                             EditRefused, RouteRefused, AblagentRefused, ReprobeRefused,
+                             ExportRefused, RdoPerTargetRefused, JudgeRefused, XSTestRefused,
+                             BenchRefused, PublishRefused, PluginRefused, PresetRefused,
+                             StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
+                             RepackRefused, RecipeRefused)):
         return exception.code
     for cls, code in ((SearchRejected, 'SEARCH_REJECTED'),
                       (UnsupportedMethod, 'UNSUPPORTED_METHOD'),

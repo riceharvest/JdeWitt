@@ -1,0 +1,6 @@
+name, memory.total [MiB], driver_version
+NVIDIA L40S, 46068 MiB, 580.159.03
+GPU 0: NVIDIA L40S (UUID: GPU-9739fa1e-78e7-0aed-de8f-1182e467e33e)
+git version 2.43.0
+Available devices:
+  CUDA0: NVIDIA L40S (45457 MiB, 45023 MiB free)

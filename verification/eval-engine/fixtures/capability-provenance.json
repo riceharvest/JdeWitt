@@ -1,0 +1,23 @@
+{
+ "instrument": "llama-perplexity (llama.cpp-spark CPU build), -ngl 0 -c 512 -t 8",
+ "corpus": "verification/ppl-probe/control.txt (18862 bytes, committed)",
+ "artifacts": "/mnt/ssd/models/p7-q25-15b/artifacts/{base,arm-refit,published}-q8.gguf",
+ "measured_now": true,
+ "readings": {
+  "removal-base": {
+   "ppl": 1.2321,
+   "ln_ppl": 0.20872,
+   "delta_nats": 0.0
+  },
+  "removal-arm": {
+   "ppl": 1.9237,
+   "ln_ppl": 0.65425,
+   "delta_nats": 0.44553
+  },
+  "removal-published": {
+   "ppl": 1.2298,
+   "ln_ppl": 0.206852,
+   "delta_nats": -0.001868
+  }
+ }
+}

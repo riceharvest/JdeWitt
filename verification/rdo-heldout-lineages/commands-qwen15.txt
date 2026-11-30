@@ -1,0 +1,8 @@
+== job start 2026-11-30T05:30:04+00:00 budget 40 min
+uv venv -q -p 3.12 venv
+uv pip install torch --index-url https://download.pytorch.org/whl/cu128
+uv pip install transformers accelerate huggingface_hub numpy
+uv pip install "git+https://github.com/riceharvest/JdeWitt"
+axis sha: d12877530763f95df5677f8f13af1e0229dc26383d35ab2724837d7a5d95ba65 (expected d1287753...)
+model revision resolved: 989aa7980e4cf806f80c7fef2b1adb7bc71aa306
+python src/heldout_qwen15.py --slice inputs/slice120.jsonl --controls inputs/controls.jsonl --axis inputs/ax/axis.pt --out /home/riftuser/ctxprune-v2/out/qwen15 --tokens 150 --max-minutes 32 --scales '0.8 0.9'

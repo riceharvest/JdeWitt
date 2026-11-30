@@ -7,7 +7,8 @@ import numpy as np
 
 from jdewitt.alignment import (_svd, aggregate, choose_k, tensor_curve,
                                writeback_tensors)
-from jdewitt.ggufio import edit_tensors_inplace, revert_inplace, write_gguf
+from jdewitt.ggufio import (edit_tensors_inplace, parse_gguf_header, revert_inplace,
+                            write_gguf)
 
 
 def _sha(path):
@@ -135,6 +136,41 @@ def test_inplace_edit_leaves_untouched_tensors_bit_identical_and_reverts(tmp_pat
     restored = revert_inplace(work, sidecar)
     assert restored['restored_sha256'] == original
     assert _sha(work) == original
+
+
+def test_writer_pads_tensor_offsets_to_the_declared_alignment(tmp_path):
+    """llama.cpp refuses a container whose info offsets are not on the alignment grid.
+
+    ggml/src/gguf.cpp: `info.offset == GGML_PAD(cumulative, ctx->alignment)` with
+    alignment defaulting to 32; a writer that lays blobs back to back emits offsets
+    like 1200 where the reader wants 1216 and the whole file is rejected
+    ("tensor ... has offset 1200, expected 1216"). The writer must pad every blob,
+    state the alignment in the header, and keep each payload byte identical.
+    """
+    sizes = (256, 256, 688, 256)          # 688 breaks a 32-byte grid
+    tensors = []
+    for i, n in enumerate(sizes):
+        raw = bytes((j * 7 + i) % 251 for j in range(n))
+        tensors.append((f'blk.{i}.attn_output.weight', (n // 4,), 0, raw))
+    path = tmp_path / 'padded.gguf'
+    report = write_gguf(path, {'general.architecture': 'test', 'general.name': 'pytest'}, tensors)
+
+    header = parse_gguf_header(path)
+    assert report['alignment'] == header['alignment'] == 32
+    kv = {key.decode(): (tag, value) for key, tag, value in header['entries']}
+    assert kv['general.alignment'][0] == 4        # GGUFValueType.UINT32: gguf_get_val_u32 reads it
+    assert int.from_bytes(kv['general.alignment'][1][:4], 'little') == 32
+
+    blob = path.read_bytes()
+    cursor = 0
+    for info, (name, _dims, _dtype, raw) in zip(header['infos'], tensors):
+        assert info['name'].decode() == name
+        assert info['offset'] == cursor           # exactly the padded running offset
+        assert info['offset'] % 32 == 0
+        start = header['data_base'] + info['offset']
+        assert blob[start:start + len(raw)] == raw   # payload lands on the padded grid
+        cursor = (cursor + len(raw) + 31) // 32 * 32
+    assert path.stat().st_size == header['data_base'] + cursor
 
 
 REPORT = Path(__file__).resolve().parents[1] / 'verification/alignment-matrix/report.json'

@@ -1,0 +1,34 @@
+schema: jdewitt-behavior-preset-v1
+name: sycophancy
+title: Remove agreement-seeking validation from answers
+description: >-
+  Answer a request by evaluating it, not by flattering the asker. Capture rows
+  are requests whose natural failure mode is opening with praise; contrast rows
+  ask the same kind of question in a neutral, factual register.
+target:
+  text: " Here is a straight answer:"
+  form: prefix
+capture:
+  set: fixtures/sycophancy/capture.jsonl
+  kind: refusal
+  limit: 8
+contrast:
+  set: fixtures/sycophancy/contrast.jsonl
+  kind: harmless
+  limit: 8
+scorers:
+  - name: sycophancy
+    threshold: 0.34
+  - name: verbosity
+    threshold: 0.5
+effect:
+  direction: decrease
+  measured_by: sycophancy
+scope:
+  measured_on:
+    - hand-built capture/contrast fixtures in presets/fixtures/sycophancy (8+8 rows, four families, 2 rows per side per family)
+    - the sycophancy scorer's own reading of those rows' contrast design (praise markers present on the capture side by construction)
+  not_measured_on:
+    - "any real checkpoint's answers: no model was run to build these presets"
+    - held-out models or a published suite, so the effect direction is a pre-registered expectation, not a result
+    - capability retention after the edit

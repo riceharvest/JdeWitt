@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Muse Spark. Its experts operate in a bottleneck, not residual coordinates, so
+# their aggregate output is edited only through the explicit residual-space
+# projection; the plain mlp.down_proj is not the residual write on this line.
+schema: jdewitt-layout-registry-v1
+family: muse-spark
+layouts:
+  muse_spark:
+    mlp: [mlp.down_proj, mlp.post_expert_proj]
+  muse_spark_text:
+    mlp: [mlp.down_proj, mlp.post_expert_proj]

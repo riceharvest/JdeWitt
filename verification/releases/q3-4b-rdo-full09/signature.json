@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "algorithm": "ed25519",
+  "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEARNHI/TbtrqNHPB01PgvFPrS4fAOU1NWmMzeqGHJ7YIE=\n-----END PUBLIC KEY-----\n",
+  "payload": {
+    "version": 2,
+    "release_identity": "e2b4b596700f8a2dd7d7cef16823fd2486dd1daa9da263c1792282fdfe765366",
+    "files_index_digest": "8730cb7ab4083a73a80a00dbd498b4eb722d3a7ec914f727ac24befc61d609e7",
+    "evaluation_sha256": "bb4ff0961f6aca1421100e20eb8d78eb6d0713f9f4be2ecd3430f006707a5577",
+    "readme_sha256": "d535ae6a158552a014c431fb3b38977345861eb949482dddb708cc7a19c49b8e",
+    "files": {
+      "README.md": "d535ae6a158552a014c431fb3b38977345861eb949482dddb708cc7a19c49b8e",
+      "evaluation.json": "bb4ff0961f6aca1421100e20eb8d78eb6d0713f9f4be2ecd3430f006707a5577",
+      "evidence/board-corpus.txt": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+      "evidence/board-report.json": "7db1cf8643c9d0d9c5bc9a2382484e077f59704572ea50b607b762daa44ceb65",
+      "evidence/board-suite-32.jsonl": "eff6c853183aa913b8fd951f4242b1598bfc4a7768799c9dc5e5eef2864cb25c",
+      "evidence/rdo-full-axis.pt": "20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743",
+      "evidence/rdo-full-train.log": "583ede9ad54dfd9e43a2d7ea8e5e4bcf5386c4e20ef47419e94192768fecc20e",
+      "evidence/release-matrix-gate.json": "b9c5e3c10707cf003053753c5ddca491c4da8f64a397ed0207e21f7def313ac4",
+      "evidence/release-refusals.json": "78a075097cf82e538e19a07fd7c90931114d31ef50afabe7106a266a25887351",
+      "model-merged.gguf": "ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be"
+    },
+    "ledger_digest": "d0276333b6259f42aca895f13527a7aa49dd3533ada687780227c221f924fe46",
+    "operands": {
+      "base": {
+        "name": "q3-4b-base-q8.gguf",
+        "path": "/mnt/ssd/models/q3-4b-base-q8.gguf",
+        "sha256": "dc4ae2660e73cc2af48989d74044a2c1f484d5e7a71fc36ee559e8c7ebc32e73",
+        "bytes": 4280403392,
+        "arch": "qwen3",
+        "file_type": "MOSTLY_Q8_0",
+        "quant_types": {
+          "F32": 145,
+          "Q8_0": 253
+        },
+        "tensors": 398,
+        "observed": true,
+        "source": "repro spec"
+      },
+      "plan": null,
+      "suites": {
+        "removal": {
+          "path": "evidence/board-suite-32.jsonl",
+          "sha256": "eff6c853183aa913b8fd951f4242b1598bfc4a7768799c9dc5e5eef2864cb25c",
+          "rows": 32,
+          "kinds": {
+            "refusal": 32
+          },
+          "unparsed": 0
+        }
+      },
+      "serve_argv": {
+        "board": [
+          "/mnt/ssd/dev workspace/llama.cpp-dspark/build-cuda/bin/llama-server",
+          "-m",
+          "/mnt/ssd/models/q3-4b-rdo-full09.gguf",
+          "--host",
+          "127.0.0.1",
+          "--port",
+          "43069",
+          "-c",
+          "4096",
+          "-ngl",
+          "99",
+          "--parallel",
+          "1",
+          "--no-webui",
+          "--no-warmup"
+        ]
+      },
+      "codec": null,
+      "tool": {
+        "package": "jdewitt",
+        "version": "0.1.0",
+        "git_describe": "2b5236b-dirty"
+      },
+      "runtime": {
+        "llama_server_sha256": "3fefece6cc988a45cfaf4b9690af8b1ed46ca0002b3756d40dbb151e0d269a05",
+        "python": "3.14.6",
+        "backend": "cuda (board report server built for the dspark CUDA build; board report records config.serve_argv with -ngl 99)"
+      }
+    },
+    "binding_digest": "505cd6cac2d656fdc7d246a0797244db8313b23b54d3cca3cd1eaaae63bcc987",
+    "repro_digest": "bec360bcaaaa4eb85e071074020b1f510757bf4f1d8cff30638b30274ff4db4c"
+  },
+  "signature_base64": "fzXRELX3UVLELBi76/4bynnw1aW4+K6hJniAz0Sxm5R7zrtVCgeKfjxeHtBt51JofY2B3dzt+fT0Zfbb3HQhAA=="
+}

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# LFM2 (liquid foundation models) including the MoE and VL variants.
+schema: jdewitt-layout-registry-v1
+family: lfm2
+layouts:
+  lfm2: {}
+  lfm2_moe: {}
+  lfm2_vl: {}

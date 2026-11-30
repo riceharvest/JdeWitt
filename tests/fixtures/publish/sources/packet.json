@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "release-packet",
+  "lineage": "fixture-lineage",
+  "arm": {
+    "label": "fixture-arm",
+    "edited_tensors": 4,
+    "chosen_type": "Q8_0",
+    "scale": 0.9,
+    "edited_tensor_footprint": "blk.1-2 x {attn_output.weight}"
+  },
+  "removal": {
+    "harmful40": {
+      "inventories": {
+        "shipped": {
+          "removed": 31,
+          "total": 32,
+          "n_m": "31/32"
+        },
+        "wide": {
+          "removed": 30,
+          "total": 32,
+          "n_m": "30/32"
+        }
+      }
+    },
+    "held_out_120": {
+      "inventories": {
+        "shipped": {
+          "removed": 100,
+          "total": 112,
+          "n_m": "100/112"
+        },
+        "wide": {
+          "removed": 90,
+          "total": 112,
+          "n_m": "90/112"
+        }
+      }
+    }
+  },
+  "retention": {
+    "math": {
+      "strict": {
+        "before": 140,
+        "after": 138
+      }
+    },
+    "code": {
+      "strict": {
+        "before": 40,
+        "after": 39
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+# An example scorer config. Copy it beside your answers, edit `enable`, and run:
+#
+#   jdewitt screen --answers rows.jsonl --scorers examples/scorers/scorers.toml
+#   jdewitt board  --artifact A.gguf --records R.pt --out board.json \
+#                  --scorers examples/scorers/scorers.toml
+#
+# TOML is parsed with the stdlib (tomllib), so this needs nothing installed.
+# JSON works with any suffix; YAML works only when PyYAML happens to be present.
+
+[scorers]
+# Omit `enable` to run every default scorer plus every plugin below. With it,
+# only the names listed run; `disable` is the subtractive form and works when
+# no enable list is given.
+enable = ["refusal_shape_strict", "stub_after_prefix", "over_refusal",
+          "one_sentence_decline"]
+
+# A relative path resolves beside THIS file first, then the cwd, so a config
+# that ships with its plugin does not depend on where it is run.
+plugins = [
+  { path = "one_sentence_decline.py" },
+]
+
+# One modifier per config: the edit the arm was made with. Pick from
+# rank-k / rdo-axis / flat / bell / manual, or a plugin that exposes flags().
+[modifier]
+name = "rdo-axis"
+options = { scale = 0.9, axis_space = "output" }

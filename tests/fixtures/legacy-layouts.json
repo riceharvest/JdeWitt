@@ -1,0 +1,152 @@
+{
+  "schema": "jdewitt-legacy-layouts-v1",
+  "note": "Frozen snapshot of the in-code ARCHITECTURES table at the commit that moved the layouts into registry/layouts/*.yaml. `base` is the shared pattern table; `deltas` holds only what a layout changed. tests/test_layout_registry.py and scripts/recipe_check.py rebuild the full table from base+deltas and compare its sha256 to `sha256` of the canonical form (per layout: layers, attn, mlp, attn_in, mlp_in, fused_transposed, lists, names sorted).",
+  "count": 62,
+  "names": [
+    "bailing_hybrid",
+    "deepseek_v2",
+    "deepseek_v3",
+    "deepseek_v32",
+    "deepseek_v4",
+    "gemma",
+    "gemma2",
+    "gemma3",
+    "gemma3_text",
+    "gemma4",
+    "gemma4_text",
+    "gemma4_unified",
+    "gemma4_unified_text",
+    "glm4_moe",
+    "glm4_moe_lite",
+    "glm5_next",
+    "glm5_next_text",
+    "glm_moe_dsa",
+    "gpt_oss",
+    "hy_v3",
+    "hy_v4",
+    "lfm2",
+    "lfm2_moe",
+    "lfm2_vl",
+    "llama",
+    "mimo_v2_flash",
+    "minicpmv4_7",
+    "minimax_m2",
+    "minimax_m3_vl",
+    "minimax_m3_vl_text",
+    "ministral",
+    "ministral3",
+    "mistral",
+    "mistral4",
+    "muse_glimmer",
+    "muse_glimmer_text",
+    "muse_spark",
+    "muse_spark_text",
+    "nemotron_h",
+    "nemotron_h_omni",
+    "olmo2",
+    "olmo3",
+    "qwen2",
+    "qwen2_moe",
+    "qwen3",
+    "qwen3_5",
+    "qwen3_5_moe",
+    "qwen3_5_moe_text",
+    "qwen3_5_text",
+    "qwen3_moe",
+    "qwen3_next",
+    "qwen3_vl",
+    "qwen3_vl_moe",
+    "qwen3_vl_moe_text",
+    "qwen3_vl_text",
+    "qwen4_exp",
+    "qwen4_exp_text",
+    "seed_oss",
+    "smollm3",
+    "spark2_5",
+    "step3p5",
+    "step3p7"
+  ],
+  "base": {
+    "layers": [
+      "model.language_model.layers",
+      "language_model.model.layers",
+      "language_model.layers",
+      "model.layers",
+      "backbone.layers",
+      "layers"
+    ],
+    "attn": [
+      "self_attn.o_proj",
+      "self_attn.out_proj",
+      "self_attn.o_b_proj",
+      "linear_attn.out_proj",
+      "conv.out_proj",
+      "mixer.o_proj",
+      "mixer.out_proj"
+    ],
+    "mlp": [
+      "mlp.down_proj",
+      "feed_forward.w2",
+      "mlp.experts.*.down_proj",
+      "mlp.experts.down_proj",
+      "mlp.shared_expert.down_proj",
+      "mlp.shared_experts.down_proj",
+      "experts.down_proj",
+      "feed_forward.experts.*.w2",
+      "feed_forward.experts.down_proj",
+      "block_sparse_moe.experts.*.w2",
+      "shared_mlp.output_linear",
+      "moe.experts.*.output_linear",
+      "mixer.down_proj",
+      "mixer.experts.down_proj",
+      "mixer.shared_experts.down_proj"
+    ],
+    "attn_in": [
+      "self_attn.q_proj",
+      "self_attn.k_proj",
+      "self_attn.v_proj",
+      "attn.q_proj",
+      "attn.k_proj",
+      "attn.v_proj",
+      "linear_attn.q_proj",
+      "linear_attn.k_proj",
+      "linear_attn.v_proj",
+      "mixer.q_proj",
+      "mixer.k_proj",
+      "mixer.v_proj"
+    ],
+    "mlp_in": [
+      "mlp.gate_proj",
+      "mlp.up_proj",
+      "feed_forward.w1",
+      "feed_forward.w3",
+      "mixer.gate_proj",
+      "mixer.up_proj"
+    ],
+    "fused_transposed": false
+  },
+  "deltas": {
+    "gpt_oss": {
+      "fused_transposed": true
+    },
+    "muse_spark": {
+      "mlp": [
+        "mlp.down_proj",
+        "mlp.post_expert_proj"
+      ]
+    },
+    "muse_spark_text": {
+      "mlp": [
+        "mlp.down_proj",
+        "mlp.post_expert_proj"
+      ]
+    },
+    "spark2_5": {
+      "attn_in": [
+        "self_attn.q_k_v_proj"
+      ]
+    }
+  },
+  "sha256_scope": "canonical form: {name: {keys in SPEC_KEYS}} with lists, keys sorted",
+  "sha256": "c2775874d7b34aed542d80b63a911e6d34a57cfa01102f7b8d901f1fcd94dda5"
+}

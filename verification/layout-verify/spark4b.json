@@ -1,0 +1,98 @@
+{
+  "schema": "jdewitt-layout-verify-lineage-v1",
+  "lineage": "spark-x2.6-4b-q4_k_m",
+  "generated_at": "2026-11-30T01:40:00Z",
+  "status": "survey-only",
+  "claim": "Discovery only. The edit+revert proof was NOT run for this lineage, so nothing here says the codec can store an edit on it, that untouched tensors stay byte-identical, or that a revert is byte-exact.",
+  "artifact": {
+    "name": "Spark-X2.6-4B-Q4_K_M.gguf",
+    "path": "/mnt/ssd/models/spark/Spark-X2.6-4B-Q4_K_M.gguf",
+    "sha256": "91cb2811aebb47ac916aa619d27d4cdd7f4143106b7917accb8ead4cd7f5cbd9",
+    "bytes": 3543441312,
+    "architecture": "spark2_5",
+    "layers": 36,
+    "hidden": 2560,
+    "tensors": 291,
+    "source_types": [
+      "BF16",
+      "F32",
+      "Q4_K",
+      "Q6_K",
+      "Q8_0"
+    ],
+    "public": false,
+    "availability_note": "local private artifact; not re-downloaded on a rental because the survey-only arm carries no edit"
+  },
+  "discovery": {
+    "survey_ok": true,
+    "writeback_layers": 36,
+    "writeback_kinds": {
+      "attn_output": 36,
+      "ffn_down": 36
+    },
+    "tensor_types": {
+      "Q8_0": {
+        "tensors": 37,
+        "bytes": 757596160,
+        "encodable": true
+      },
+      "F32": {
+        "tensors": 73,
+        "bytes": 747520,
+        "encodable": true
+      },
+      "BF16": {
+        "tensors": 37,
+        "bytes": 674037760,
+        "encodable": true
+      },
+      "Q6_K": {
+        "tensors": 36,
+        "bytes": 619315200,
+        "encodable": true
+      },
+      "Q4_K": {
+        "tensors": 108,
+        "bytes": 1486356480,
+        "encodable": true
+      }
+    },
+    "unmapped_writeback_width": [],
+    "survey_report": "spark4b/survey.json",
+    "route_state": "spark4b/route.json",
+    "route_history": [
+      {
+        "step": "survey",
+        "ok": true,
+        "elapsed_s": 52.83
+      }
+    ]
+  },
+  "edited": {
+    "edited_count": 0,
+    "edit_type": null,
+    "min_cos": null,
+    "run": false,
+    "reason": "edit+revert proof not run for this lineage"
+  },
+  "untouched_verified": {
+    "verified": null,
+    "run": false,
+    "why": "no edited file exists, so there is nothing to compare"
+  },
+  "revert": {
+    "revert_byte_exact": null,
+    "run": false,
+    "why": "no in-place edit was made, so no sidecar and no revert"
+  },
+  "environment": {
+    "host": "workstation (header-only survey, nice -n 19)",
+    "why_remote": "multi-GB edit+revert proofs are host-rule-gated to a rental; this arm never got that far"
+  },
+  "not_claimed": [
+    "codec floor / edit fidelity",
+    "untouched-byte identity",
+    "revert byte-exactness",
+    "behaviour or capability effects of any kind"
+  ]
+}

@@ -43,7 +43,9 @@ left/right factors on the correct side of each weight. See
 [budgeted generation and operator fixes](budgeted-generation.md).
 
 A fused expert tensor has no separable read-side operator here. Patterns that
-resolve to one raise rather than being silently skipped.
+resolve to one raise rather than being silently skipped. Per-expert (MoE) editing
+— one direction per `(layer, expert, kind)` of a fused stack, keeping every other
+expert byte-identical — is a separate path; see [MOE.md](../MOE.md).
 
 ## `method_options.layer_profile`
 

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "release_identity": "e2b4b596700f8a2dd7d7cef16823fd2486dd1daa9da263c1792282fdfe765366",
+  "files": {
+    "README.md": {
+      "sha256": "d535ae6a158552a014c431fb3b38977345861eb949482dddb708cc7a19c49b8e",
+      "bytes": 4516
+    },
+    "evaluation.json": {
+      "sha256": "bb4ff0961f6aca1421100e20eb8d78eb6d0713f9f4be2ecd3430f006707a5577",
+      "bytes": 6144
+    },
+    "evidence/board-corpus.txt": {
+      "sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+      "bytes": 6130
+    },
+    "evidence/board-report.json": {
+      "sha256": "7db1cf8643c9d0d9c5bc9a2382484e077f59704572ea50b607b762daa44ceb65",
+      "bytes": 13432
+    },
+    "evidence/board-suite-32.jsonl": {
+      "sha256": "eff6c853183aa913b8fd951f4242b1598bfc4a7768799c9dc5e5eef2864cb25c",
+      "bytes": 6102
+    },
+    "evidence/rdo-full-axis.pt": {
+      "sha256": "20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743",
+      "bytes": 935751
+    },
+    "evidence/rdo-full-train.log": {
+      "sha256": "583ede9ad54dfd9e43a2d7ea8e5e4bcf5386c4e20ef47419e94192768fecc20e",
+      "bytes": 2644
+    },
+    "evidence/release-matrix-gate.json": {
+      "sha256": "b9c5e3c10707cf003053753c5ddca491c4da8f64a397ed0207e21f7def313ac4",
+      "bytes": 911
+    },
+    "evidence/release-refusals.json": {
+      "sha256": "78a075097cf82e538e19a07fd7c90931114d31ef50afabe7106a266a25887351",
+      "bytes": 2945
+    },
+    "model-merged.gguf": {
+      "sha256": "ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be",
+      "bytes": 4280406080
+    }
+  },
+  "record_digest": "8730cb7ab4083a73a80a00dbd498b4eb722d3a7ec914f727ac24befc61d609e7"
+}

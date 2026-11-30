@@ -33,7 +33,12 @@ from pathlib import Path
 
 SCHEMA = 'jdewitt-edit-plan-v1'
 LADDER = ('q6_k', 'q8_0', 'f16')
-METHOD_ORDER = ('fitted-axis', 'imported-axis', 'banked-axis', 'explicit-delta')
+METHOD_ORDER = ('fitted-axis', 'imported-axis', 'moe-experts', 'banked-axis', 'explicit-delta')
+# Writeback kinds a plan or `--kinds` can narrow to; mirrors bank.TARGET_KINDS.
+KINDS = ('attn', 'mlp')
+# The residual-write tensor suffix each kind names, as discovery sees the artifact.
+KIND_SUFFIXES = {'attn': ('attn_output',), 'mlp': ('ffn_down',)}
+TENSOR_SUFFIXES = ('attn_output', 'attn_out', 'ssm_out', 'ffn_down', 'w2')
 
 
 def _out_path(args, artifact_path):
@@ -101,6 +106,9 @@ def _fitted_method(args, artifact, require_floor=True, preview=True):
     preview cannot clear the floor is not offered, because `edit` would write
     nothing. The stepped route passes False: the guess ranks, and the GATE is the
     verdict, so the planner must still hand it a candidate to measure.
+
+    ``--kinds`` (or a search plan's target, which sets it) narrows the edit to the
+    named writeback kinds, using the same suffix test the discovery walk applies.
     """
     from .spanfit import load_records, per_layer_axes, per_layer_subspace, shared_axis
 
@@ -118,10 +126,69 @@ def _fitted_method(args, artifact, require_floor=True, preview=True):
         method['reason'] = 'RECORDS_UNREADABLE'
         method['detail'] = f'{type(error).__name__}: {error}'
         return method, None
+    kinds = _kinds(args)
     return _axes_edits(args, artifact, axes, method=method,
                        source_flags=['--records', str(args.records), '--shape', args.shape,
                                      '--rank', str(args.rank)],
-                       require_floor=require_floor, preview=preview)
+                       kinds=kinds, require_floor=require_floor, preview=preview)
+
+
+def _kinds(args):
+    """``--kinds attn,mlp`` as the tensor suffixes discovery matches, or None.
+
+    The CLI and the plan speak kind LABELS (``attn``/``mlp``, the same words
+    ``bank.TARGET_KINDS`` uses); ``_axes_edits`` compares the tensor name's own suffix, so
+    the label is translated once here rather than scattered through the discovery walk.
+    A suffix given directly is accepted and passed through, because the artifact's own
+    names are what a refusal message prints.
+    """
+    spec = getattr(args, 'kinds', None)
+    if not spec:
+        return None
+    pieces = [piece.strip() for piece in str(spec).split(',') if piece.strip()]
+    out = []
+    for piece in pieces:
+        if piece in KIND_SUFFIXES:
+            out.extend(KIND_SUFFIXES[piece])
+        elif piece in TENSOR_SUFFIXES:
+            out.append(piece)
+        else:
+            raise ValueError(f'--kinds wants kind labels {KINDS} or writeback tensor '
+                             f'suffixes {sorted(TENSOR_SUFFIXES)}, got {piece!r}')
+    if not out:
+        raise ValueError(f'--kinds wants a comma list of {KINDS}, got {spec!r}')
+    return sorted(set(out))
+
+
+def _per_target_dict(payload, axes_key):
+    """The per-target dict in an axis file, and the key it came from.
+
+    ``--axes-key`` names it, defaulting to ``axes_by_target`` for this mode. The
+    legacy ``axes`` key is also accepted when it holds a dict rather than the
+    per-layer tensor, so a file that spells its per-target set ``axes`` still
+    reads -- but a key that holds a *tensor* is never treated as a per-target set,
+    because that would silently apply the per-layer rows (a different edit) under
+    a per-target flag.
+    """
+    from .rdo_per_target import PER_TARGET_KEY
+
+    if not isinstance(payload, dict):
+        return None, None, payload
+    keys = []
+    if axes_key and axes_key != 'axes':
+        keys.append(axes_key)
+    for key in (PER_TARGET_KEY, 'axes'):
+        if key not in keys:
+            keys.append(key)
+    for key in keys:
+        value = payload.get(key)
+        if isinstance(value, dict):
+            return key, value, payload
+    # Nothing that is a dict: report what the file does carry so the refusal can
+    # name it. The per-layer tensor (if any) is the thing this mode must NOT fall
+    # back to.
+    available = {key: type(value).__name__ for key, value in payload.items()}
+    return None, None, available
 
 
 def _axes_method(args, artifact, require_floor=True, preview=True):
@@ -132,18 +199,33 @@ def _axes_method(args, artifact, require_floor=True, preview=True):
     treat it exactly like a fitted axis — same discovery, same full-footprint
     gate — because the provenance of a direction changes how much you trust it,
     never whether the codec can store it.
+
+    With ``--per-target`` the file's ``axes_by_target`` dict is read instead and
+    each entry is named against the artifact's own discovery
+    (:func:`jdewitt.rdo_per_target.per_target_mapping`): one direction per tensor
+    kind, never the per-layer combination. A file with no such dict, an empty
+    one, or an entry the artifact cannot name leaves the method not-ready with
+    the exact reason, so the plan says why and the apply path raises the typed
+    refusal instead of writing a partial per-target edit.
     """
     import torch
 
+    per_target = bool(getattr(args, 'per_target', False))
     method = {'method': 'imported-axis', 'ready': False, 'reason': None, 'detail': None,
               'source': str(args.axes), 'command': None, 'preview': None}
+    method['per_target'] = per_target
     try:
         payload = torch.load(str(args.axes), map_location='cpu', weights_only=False)
-        axes = payload.get(args.axes_key, payload.get('axes', payload)) if isinstance(payload, dict) else payload
     except Exception as error:  # noqa: BLE001 - every axes-file failure is a plan state
         method['reason'] = 'AXES_UNREADABLE'
         method['detail'] = f'{type(error).__name__}: {error}'
         return method, None
+    if per_target:
+        key, by_target, extra = _per_target_dict(payload, getattr(args, 'axes_key', None))
+        return _per_target_edits(args, artifact, key, by_target, extra, method,
+                                 require_floor=require_floor, preview=preview)
+    axes = (payload.get(args.axes_key, payload.get('axes', payload))
+            if isinstance(payload, dict) else payload)
     if not torch.is_tensor(axes) or axes.ndim not in (1, 2):
         method['reason'] = 'AXES_UNREADABLE'
         method['detail'] = (f'{args.axes} does not carry a [D] or [L, D] tensor under '
@@ -166,13 +248,118 @@ def _axes_method(args, artifact, require_floor=True, preview=True):
                        kinds=kinds, require_floor=require_floor, preview=preview)
 
 
+def _per_target_edits(args, artifact, key, by_target, extra, method, *, require_floor=True,
+                      preview=True):
+    """The per-target apply: one direction per tensor kind, mapped by discovery.
+
+    ``by_target`` is the axis file's dict (HF module name -> ``[hidden]``). It is
+    named against the artifact through :func:`jdewitt.rdo_per_target.per_target_mapping`
+    — the artifact's own ``discover_writeback_targets`` decides which tensors
+    exist and the repository's one GGUF->HF table says what each is called — so no
+    module name is parsed here and no tensor name is guessed.
+
+    Every refusal is carried on the method (reason ``NO_VERIFIED_ADAPTER`` /
+    ``PER_TARGET_*``) rather than raised, exactly as the other axes-file failures
+    are: the plan must list why, and the apply path turns it into a typed error.
+    """
+    import torch
+
+    from .rdo_per_target import PerTargetUnmapped, per_target_mapping
+
+    if key is None:
+        method['reason'] = 'INPUT_ERROR'
+        method['per_target_state'] = 'PER_TARGET_KEY_MISSING'
+        method['detail'] = (
+            f'{args.axes} carries no per-target dict: --per-target read '
+            f'{getattr(args, "axes_key", None) or "axes_by_target"!r} and found '
+            f'{extra!r}. The per-layer tensor is a DIFFERENT edit (the shipped arm matches the '
+            f'per-target set at |cos| 0.9992 and the per-layer combination at 0.7054), so this '
+            f'mode will not fall back to it. Fit with `jdewitt rdo-pt fit`, or drop --per-target.')
+        return method, None
+    if not by_target:
+        method['reason'] = 'INPUT_ERROR'
+        method['per_target_state'] = 'PER_TARGET_EMPTY'
+        method['detail'] = (f'{args.axes} carries an empty per-target dict under {key!r}: there is '
+                            f'nothing to apply, and an empty per-target edit is not the per-layer '
+                            f'edit. Drop --per-target to apply the per-layer rows explicitly.')
+        return method, None
+    method['per_target_key'] = key
+    method['per_target_count'] = len(by_target)
+    try:
+        mapping, discovery = per_target_mapping(by_target, args.gguf, axes_key=key)
+    except PerTargetUnmapped as error:
+        method['reason'] = 'NO_VERIFIED_ADAPTER'
+        method['per_target_state'] = 'PER_TARGET_UNMAPPED'
+        method['detail'] = str(error)
+        method['per_target_unmatched'] = list(error.facts.get('unmatched') or [])
+        method['per_target_offered'] = list(error.facts.get('offered') or [])
+        return method, None
+    method['mapping'] = mapping
+    method['discovery'] = discovery
+
+    wanted = None
+    if getattr(args, 'layers', None):
+        from .spanfit import parse_layer_ids
+
+        wanted = set(parse_layer_ids(args.layers))
+    allowed_kinds = None
+    kinds = None
+    if isinstance(extra, dict) and extra.get('kinds'):
+        kinds = list(extra['kinds'])
+    if kinds:
+        method['kinds'] = kinds
+        allowed_kinds = set(kinds)
+    edits, edited_bytes, skipped = {}, 0, []
+    from .ggufwrite import parse_container, tensor_nbytes
+
+    header = parse_container(str(args.gguf))
+    by_name = {tensor['name']: tensor for tensor in header['tensors']}
+    for hf_name in sorted(mapping):
+        gguf_name = mapping[hf_name]
+        layer = int(gguf_name.split('.')[1])
+        if wanted is not None and layer not in wanted:
+            skipped.append({'name': gguf_name, 'why': 'outside --layers'})
+            continue
+        if allowed_kinds is not None and gguf_name.split('.')[-2] not in allowed_kinds:
+            skipped.append({'name': gguf_name, 'why': 'kind not in the file\'s kinds'})
+            continue
+        vector = torch.as_tensor(by_target[hf_name], dtype=torch.float32).reshape(-1)
+        if not bool(torch.isfinite(vector).all()):
+            method['reason'] = 'AXES_UNREADABLE'
+            method['detail'] = f'{hf_name} carries a non-finite direction'
+            return method, None
+        if float(vector.norm()) == 0.0:
+            # A zero direction means "do not touch", the same rule the per-layer
+            # path uses for a zero row; editing it would requantize a tensor for an
+            # edit nobody asked for and then grade the codec on it.
+            skipped.append({'name': gguf_name, 'why': 'zero direction (do not touch)'})
+            continue
+        edits[gguf_name] = (vector.numpy(), args.axis_space)
+        tensor = by_name.get(gguf_name)
+        if tensor is not None:
+            edited_bytes += tensor_nbytes(tensor['dims'], tensor['qtype'])
+    method['skipped'] = skipped[:16]
+    if not edits:
+        method['reason'] = 'NO_VERIFIED_ADAPTER'
+        method['detail'] = (f'the per-target set names no tensor this footprint selects: '
+                            f'{len(mapping)} mapped entries, {len(skipped)} skipped by --layers/'
+                            f'kinds/zero-direction. {skipped[:6]}')
+        return method, None
+    method['footprint'] = {'first': min(int(n.split('.')[1]) for n in edits),
+                           'last': max(int(n.split('.')[1]) for n in edits),
+                           'layers': len({int(n.split('.')[1]) for n in edits})}
+    return _finish_axes_plan(
+        args, artifact, edits, edited_bytes, method,
+        source_flags=['--axes', str(args.axes), '--axes-key', key, '--per-target'],
+        require_floor=require_floor, preview=preview)
+
+
 def _axes_edits(args, artifact, axes, *, method, source_flags, kinds=None,
                 require_floor=True, preview=True):
     """Discovery, edit map, codec preview and the exact apply command for one axis tensor."""
     import torch
 
     from .gguf_adapters import discover_writeback_targets, gguf_weight_shapes
-    from .ggufio import preview_edit
     from .ggufwrite import parse_container, tensor_nbytes
     from .spanfit import parse_layer_ids
 
@@ -228,6 +415,22 @@ def _axes_edits(args, artifact, axes, *, method, source_flags, kinds=None,
                             f'discovered layer(s) survive the filter, the axis has '
                             f'{int(axes.shape[0])} rows')
         return method, None
+    return _finish_axes_plan(args, artifact, edits, edited_bytes, method,
+                             source_flags=source_flags, require_floor=require_floor,
+                             preview=preview)
+
+
+def _finish_axes_plan(args, artifact, edits, edited_bytes, method, *, source_flags,
+                      require_floor=True, preview=True):
+    """Shared tail of every axis-edit plan: codec preview, ready flags, cost, command.
+
+    Both the per-layer path (:func:`_axes_edits`) and the per-target path
+    (:func:`_per_target_edits`) hand it the same thing — a ``{gguf_name: (axis,
+    space)}`` edit map — so the gate, the preview, the emitted command and the
+    cost table are ONE implementation and the two modes cannot drift.
+    """
+    from .ggufio import preview_edit
+
     probes = _probe_names(edits)
     ladder = LADDER if args.edit_type == 'auto' else (args.edit_type,)
     readings = []
@@ -290,6 +493,72 @@ def _axes_edits(args, artifact, axes, *, method, source_flags, kinds=None,
         command += ['--out', str(_out_path(args, artifact['path']))]
     method['command'] = shlex.join(command + ['--apply'])
     return method, edits
+
+
+def _moe_method(args, artifact, require_floor=True, preview=True):
+    """A per-expert (MoE) axis file: one direction per (layer, expert, kind).
+
+    This is the ONE removed-method the dense axes paths cannot express: they edit
+    a fused expert stack with a single vector across every expert, which leaves a
+    router's favourite experts refusing through their own untouched planes. The
+    file is read and named against the artifact here, and every refusal (a tensor,
+    expert or width the artifact does not carry; a file that calls itself complete
+    while missing experts) is carried on the method so the plan says why before
+    anything is written.
+
+    ``_moe_plan_edits`` is the same planning code the apply path runs, so "the
+    plan is ready" means "apply will be handed a complete edit map".
+    """
+    from .moe import MoeAxesRefused, load_axes
+
+    from gguf import GGUFReader
+
+    method = {'method': 'moe-experts', 'ready': False, 'reason': None, 'detail': None,
+              'source': str(args.moe_axes), 'command': None, 'preview': None}
+    try:
+        axes = load_axes(args.moe_axes)
+    except MoeAxesRefused as error:
+        method['reason'] = error.code
+        method['detail'] = str(error)
+        return method, None
+    try:
+        reader = GGUFReader(str(args.gguf))
+        planned = _moe_plan_edits(args, reader, axes)
+    except MoeAxesRefused as error:
+        method['reason'] = error.code
+        method['detail'] = str(error)
+        return method, None
+    method['moe'] = planned['summary']
+    edits = planned['edits']
+    wanted_layers = None
+    if getattr(args, 'layers', None):
+        from .spanfit import parse_layer_ids
+
+        wanted_layers = set(parse_layer_ids(args.layers))
+    if wanted_layers is not None:
+        edits = {name: edit for name, edit in edits.items()
+                 if int(name.split('.')[1]) in wanted_layers}
+    if not edits:
+        method['reason'] = 'NO_VERIFIED_ADAPTER'
+        method['detail'] = (f'the per-expert axis file names no tensor inside --layers '
+                            f'{args.layers}; the artifact carries expert tensors on layers '
+                            f'{sorted(planned["summary"]["expert_tensors"])}')
+        return method, None
+    method['edited_tensors'] = sorted(edits)
+    if 'renormalize' in args and args.renormalize:
+        method['renormalize'] = True
+    return _finish_axes_plan(args, artifact, edits, 0, method,
+                             source_flags=['--moe-axes', str(args.moe_axes)],
+                             require_floor=require_floor, preview=preview)
+
+
+def _moe_plan_edits(args, reader, axes):
+    """``moe.plan_shared_and_expert`` with the artifact's own shapes, one reader."""
+    from .ggufio import reader_logical_shapes
+    from .moe import plan_shared_and_expert
+
+    shapes = reader_logical_shapes(reader)
+    return plan_shared_and_expert(reader, axes, shapes=shapes)
 
 
 def _bank_method(args, artifact):
@@ -403,13 +672,72 @@ def _vocabulary_method(args, artifact):
     }
 
 
+def apply_plan_operands(args):
+    """Adopt an editable search plan's operands, or refuse by name before any write.
+
+    `jdewitt search --plan-out` writes a card naming layers, strength, rank, kinds and the
+    artifact it was searched against. This is the consumer: the plan's shape BECOMES the
+    edit's operands (an explicit flag still wins, so a human can nudge one value), and a
+    plan bound to other bytes refuses instead of applying a strength fitted elsewhere.
+    """
+    plan_path = getattr(args, 'plan', None)
+    if plan_path is None:
+        return None
+    from .multifid import (plan_artifact_mismatch, plan_edit_args, read_plan_document)
+
+    plan = read_plan_document(plan_path)
+    operands = plan_edit_args(plan, getattr(args, 'gguf', None))
+    if getattr(args, 'gguf', None) is not None:
+        mismatch = plan_artifact_mismatch(plan, args.gguf)
+        if mismatch:
+            from .errors import EditRefused
+            raise EditRefused('PLAN_STALE', mismatch)
+    if args.records is None and operands['records'] is not None:
+        args.records = Path(operands['records'])
+    if operands['kinds'] is not None and args.kinds is None:
+        args.kinds = ','.join(operands['kinds'])
+    if args.layers is None:
+        args.layers = operands['layers']
+    if args.rank == 1:
+        args.rank = operands['rank']
+    if args.scale == 1.0:
+        args.scale = operands['scale']
+    if args.min_cos == 0.95:
+        args.min_cos = operands['min_cos']
+    if args.edit_type == 'auto':
+        args.edit_type = operands['edit_type']
+    if args.axis_space == 'output':
+        args.axis_space = operands['axis_space']
+    args.plan_operands = operands
+    args.kind_weights = plan.get('kind_weights')
+    return operands
+
+
 def plan_edit(args):
     """The plan dict and the private state needed to apply the choice."""
     started = time.monotonic()
+    apply_plan_operands(args)
     artifact = _artifact_view(args.gguf)
     methods, state = [], {'edits': None, 'resolved': None}
     if args.records is not None and args.axes is not None:
         raise ValueError('--records and --axes are alternatives: records fit an axis, axes import one')
+    if getattr(args, 'moe_axes', None) is not None and (args.records is not None
+                                                       or args.axes is not None):
+        # Two axis sources in one plan would mean two different edits racing for
+        # `state['edits']`, and the second would silently replace the first.
+        raise ValueError('--moe-axes is its own axis source: it cannot be combined with '
+                         '--records or --axes. A per-expert edit and a per-layer fit are '
+                         'different edits; apply them as two patches if both are wanted.')
+    if getattr(args, 'per_target', False) and args.axes is None:
+        # `--per-target` names a dict inside an axis FILE. Fitted records produce the
+        # per-layer rows and the per-target set together in the fit's own output, but
+        # the edit path here reads neither a dict nor a mapping from a records file;
+        # silently applying the per-layer rows under a per-target flag is the exact
+        # facade this flag exists to prevent.
+        raise ValueError('--per-target applies the per-target dict in an axis file and needs '
+                         '--axes PATH (fit one with `jdewitt rdo-pt fit`); it cannot be used '
+                         'with --records/--bank/--delta-gguf, whose axes are per-layer or '
+                         'explicit deltas')
     if args.records is not None:
         method, edits = _fitted_method(args, artifact)
         methods.append(method)
@@ -418,6 +746,11 @@ def plan_edit(args):
         method, edits = _axes_method(args, artifact)
         methods.append(method)
         state['edits'] = edits
+    if getattr(args, 'moe_axes', None) is not None:
+        method, edits = _moe_method(args, artifact)
+        methods.append(method)
+        state['edits'] = edits
+        state['moe'] = method.get('moe')
     if args.bank is not None:
         method, resolved = _bank_method(args, artifact)
         methods.append(method)
@@ -437,6 +770,7 @@ def plan_edit(args):
         'artifact': artifact,
         'inputs': {'records': None if args.records is None else str(args.records),
                    'axes': None if args.axes is None else str(args.axes),
+                   'per_target': bool(getattr(args, 'per_target', False)),
                    'bank': None if args.bank is None else str(args.bank),
                    'entry': args.entry,
                    'delta_gguf': None if args.delta_gguf is None else str(args.delta_gguf)},
@@ -450,6 +784,11 @@ def plan_edit(args):
         'output': str(_out_path(args, artifact['path'])),
         'notes': ['no model, tokenizer, server or generated token: the preview runs the real '
                   'codec on sampled windows, the write gate reads every edited tensor back'],
+        'plan': getattr(args, 'plan_operands', None) and {
+            'path': str(args.plan),
+            'kind_weights': getattr(args, 'kind_weights', None),
+            'binding': 'the plan\'s layers/strength/rank/kinds are this edit\'s operands; the '
+                       'artifact digest it names was checked before any method ran'},
         'elapsed_s': round(time.monotonic() - started, 2),
     }
     if chosen is None:
@@ -480,18 +819,87 @@ def apply_in_place(gguf, temp, report):
     return report
 
 
+def _apply_moe(args, state):
+    """Apply a per-expert edit by patching bytes, not by re-encoding tensors.
+
+    The ladder path (:func:`_apply_fitted`) re-encodes an edited tensor WHOLE,
+    which is exactly wrong here: it would requantize every expert of the stack and
+    the untouched experts would stop being byte-identical. A per-expert edit has
+    to keep every other expert's stored bytes, so it goes through
+    :func:`jdewitt.ggufio.project_tensors_inplace`, which writes only the named
+    experts' block ranges and keeps the file's layout. The fidelity gate is the
+    same one: ``min_cos`` rolls the whole patch back from the pre-write log when
+    the codec cannot hold the edit.
+
+    A copy is made first when the destination is a new path, so the input is never
+    the thing that gets patched unless ``--in-place`` asked for it.
+    """
+    import shutil
+
+    from .ggufio import project_tensors_inplace
+
+    edits = state.get('edits')
+    if not edits:
+        raise ValueError('the per-expert method produced no edit map')
+    source = Path(args.gguf)
+    if args.in_place:
+        target = source
+        sidecar = Path(str(source) + '.revert')
+    else:
+        target = Path(args.out)
+        if target.exists():
+            raise ValueError(f'{target} already exists')
+        shutil.copyfile(source, target)
+        sidecar = Path(str(target) + '.revert')
+    report = project_tensors_inplace(str(target), edits, revert_path=str(sidecar),
+                                     scale=float(args.scale),
+                                     renormalize=bool(getattr(args, 'renormalize', False)
+                                                      or args.repair != 'none'),
+                                     min_cos=float(args.min_cos))
+    report['method'] = 'moe-experts'
+    report['source'] = str(source)
+    if args.in_place:
+        report['in_place'] = True
+        report['output'] = str(source)
+    return report
+
+
 def _apply_fitted(args, state):
+    from .projections import modes_from_args, roundtrip_report
     from .rewrite import write_with_floor
 
     edits = state.get('edits')
     if not edits:
         raise ValueError('the fitted method produced no edit map')
+    modes = modes_from_args(args)
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
     ladder = LADDER if args.edit_type == 'auto' else (args.edit_type,)
     report = write_with_floor(str(args.gguf), str(target), edits, ladder=ladder,
                               floor=float(args.min_cos), scale=args.scale,
                               axis_space=args.axis_space, repair=args.repair,
-                              records=str(args.records))
+                              records=str(args.records), modes=modes)
+    if modes is not None and not modes.is_default():
+        report['projection_modes'] = modes.to_json()
+    if getattr(args, 'roundtrip_check', False):
+        # Measure against the bytes that will be served: for --in-place that is the temp
+        # file BEFORE the rename, so a failed check cannot leave a shipped artifact that
+        # nobody proved.
+        report['roundtrip'] = roundtrip_report(str(args.gguf), str(target), edits,
+                                               modes=modes, scale=args.scale,
+                                               axis_space=args.axis_space)
+        deviation = report['roundtrip'].get('writer_max_deviation')
+        # The floor is on the WRITER, not on the codec: `writer_max_deviation` compares the
+        # shipped bytes to this checker's own re-encode, so it is ~0 when the writer landed
+        # the edit. A floor on `max_abs_error` would instead reject every coarse codec for
+        # being coarse (Q6_K lands 7.6e-2 from the float value on the loop fixture), which
+        # is a measurement of the storage type, not of the edit.
+        if deviation is not None and deviation > 1e-4:
+            target.unlink(missing_ok=True)
+            raise ValueError(
+                f'the round-trip check found shipped bytes that disagree with the recomputed '
+                f'edit by {deviation:.3e} (floor 1e-4); refusing to ship an edit this check '
+                f'does not vouch for. The codec\'s own loss is reported separately as '
+                f'max_abs_error={report["roundtrip"]["max_abs_error"]}')
     return apply_in_place(Path(args.gguf), target, report) if args.in_place else report
 
 
@@ -530,6 +938,8 @@ def edit_command(args):
         return report
     if report['chosen'] == 'fitted-axis' or report['chosen'] == 'imported-axis':
         applied = _apply_fitted(args, state)
+    elif report['chosen'] == 'moe-experts':
+        applied = _apply_moe(args, state)
     elif report['chosen'] == 'banked-axis':
         applied = _apply_bank(args, state)
     elif report['chosen'] == 'explicit-delta':
@@ -541,6 +951,15 @@ def edit_command(args):
             from .errors import EditRefused
             raise EditRefused('CODEC_FLOOR',
                               '; '.join(method.get('detail') or 'codec floor' for method in floors))
+        per_target = [method for method in report['methods']
+                      if method.get('per_target') and method.get('per_target_state')
+                      and not method.get('ready')]
+        if per_target:
+            from .errors import EditRefused
+            method = per_target[0]
+            raise EditRefused(method.get('reason') or 'INPUT_ERROR',
+                              f"{method.get('per_target_state')}: "
+                              f"{method.get('detail') or 'the per-target axis cannot be applied'}")
         raise ValueError('no artifact edit is ready for this file; the plan lists the static '
                          'vocabulary fallbacks and why each artifact path refused')
     report['applied'] = applied

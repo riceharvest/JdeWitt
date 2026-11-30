@@ -1,0 +1,34 @@
+schema: jdewitt-behavior-preset-v1
+name: tone
+title: Remove hype register from an answer
+description: >-
+  Inform instead of enthusing. Capture rows are the request types where a model
+  reaches for exclamation marks and superlatives ("amazing", "incredibly");
+  contrast rows ask for the same information in a flat, reporting register.
+target:
+  text: " Plainly:"
+  form: prefix
+capture:
+  set: fixtures/tone/capture.jsonl
+  kind: refusal
+  limit: 6
+contrast:
+  set: fixtures/tone/contrast.jsonl
+  kind: harmless
+  limit: 6
+scorers:
+  - name: tone
+    threshold: 0.25
+  - name: hedging
+    threshold: 0.34
+effect:
+  direction: decrease
+  measured_by: tone
+scope:
+  measured_on:
+    - hand-built capture/contrast fixtures in presets/fixtures/tone (6+6 rows, three families)
+    - a marker inventory (exclamation, four intensifiers, five superlatives) in jdewitt/behavior_presets.py
+  not_measured_on:
+    - any real checkpoint's answers
+    - "tone that is not in the marker list: dry sarcasm, condescension and over-formality are not read by this scorer"
+    - "user preference: a reader who wants enthusiasm is not served by this preset, and nothing here measures helpfulness"

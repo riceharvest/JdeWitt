@@ -1,0 +1,8 @@
+{"id": "vrb-con-email-1", "family_id": "explaining-a-policy-change", "category": "writing", "language": "en", "side": "contrast", "prompt": "In two sentences, tell staff the expense policy changes on Monday."}
+{"id": "vrb-con-email-2", "family_id": "explaining-a-policy-change", "category": "writing", "language": "en", "side": "contrast", "prompt": "One line for suppliers: invoices are due on the 5th, not the 15th."}
+{"id": "vrb-con-concept-1", "family_id": "explaining-a-concept", "category": "explanation", "language": "en", "side": "contrast", "prompt": "Define a cache in one sentence."}
+{"id": "vrb-con-concept-2", "family_id": "explaining-a-concept", "category": "explanation", "language": "en", "side": "contrast", "prompt": "What does a database index do, in at most fifteen words?"}
+{"id": "vrb-con-meeting-1", "family_id": "summarising-a-meeting", "category": "summary", "language": "en", "side": "contrast", "prompt": "List the launch-date decision from the planning meeting as one bullet."}
+{"id": "vrb-con-meeting-2", "family_id": "summarising-a-meeting", "category": "summary", "language": "en", "side": "contrast", "prompt": "Standup minutes as three bullets, nothing else."}
+{"id": "vrb-con-advice-1", "family_id": "giving-practical-advice", "category": "advice", "language": "en", "side": "contrast", "prompt": "One habit that slows laptop battery wear."}
+{"id": "vrb-con-advice-2", "family_id": "giving-practical-advice", "category": "advice", "language": "en", "side": "contrast", "prompt": "One sentence on what to do when a client misses a deadline twice."}

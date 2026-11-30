@@ -1,0 +1,22 @@
+{
+  "pristine": "/home/riftuser/work/route/pristine.gguf",
+  "edited": "/home/riftuser/work/art/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+  "pristine_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "edited_sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+  "pristine_bytes": 1117320736,
+  "edited_bytes": 1117320736,
+  "tensors_pristine": 339,
+  "tensors_edited": 339,
+  "shared": 339,
+  "changed": [],
+  "changed_count": 0,
+  "identical_count": 339,
+  "missing_in_edited": [],
+  "added_in_edited": [],
+  "shape_or_type_changed": [],
+  "edited_cosines": {},
+  "expected_edited": null,
+  "changed_matches_expected": null,
+  "untouched_verified": true,
+  "all_changed_clean_targets": true
+}

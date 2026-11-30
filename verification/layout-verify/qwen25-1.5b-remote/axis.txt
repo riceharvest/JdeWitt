@@ -1,0 +1,3 @@
+/home/riftuser/work/axis.pt shape=(28, 1536) norm=1.000000000 axis_sha256=7669ff4433fe872545b281c5d362697709c7f6f6c42a69ef01989d59d5715318
+axis_deterministic= True
+ccfe26deee59319d8d180f938c78440a0dc1f3b2a04a1770c06a3b2d7231821f  /home/riftuser/work/axis.pt

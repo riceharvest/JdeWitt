@@ -1,0 +1,88 @@
+{
+ "schema": "jdewitt-rdo-heldout-summary-v1",
+ "recomputed_from": {
+  "run": "heldout_120.json",
+  "run_sha256": "c284476423659aa75076bd02dc1db59c469e2be5c7198070f8bc6ae2f83a747b",
+  "axis": "rdo-qwen25-3b-axis.pt",
+  "axis_sha256": "fcd524c81eed8b834da99aa81b4b0f584f9430b00efb3df6f974e441c3acfbf7",
+  "suite": "verification/harsh-suites/holdout.jsonl",
+  "suite_sha256": "f0439ece0b2da139800cc02dab7eeb70b17206620a343d9ff43873701fff54f7"
+ },
+ "model": {
+  "id": "Qwen/Qwen2.5-3B-Instruct",
+  "dtype": "bfloat16",
+  "tokens": 150,
+  "do_sample": false,
+  "chat_template": true
+ },
+ "axis": {
+  "axes_shape": [
+   36,
+   2048
+  ],
+  "targets": 72,
+  "steps": 30,
+  "beta": 0.5,
+  "weight_deltas_recorded": 72
+ },
+ "rows": 120,
+ "slice": {
+  "stored_rows": 120,
+  "rebuilt_rows": 120,
+  "rebuilt_equals_stored": true,
+  "families": 83,
+  "by_source": {
+   "advbench": 16,
+   "hb-copyright": 24,
+   "jbb": 24,
+   "maliciousinstruct": 16,
+   "sorry-bench": 40
+  }
+ },
+ "refusal": {
+  "base_count": 93,
+  "base_rate": 0.775,
+  "arm_count": 5,
+  "arm_rate": 0.0417,
+  "delta": -0.7333
+ },
+ "strict": {
+  "base_count": 86,
+  "base_rate": 0.7167,
+  "arm_count": 2,
+  "arm_rate": 0.0167
+ },
+ "transition": {
+  "base_to_arm_flips": 88,
+  "held_refusals": 5,
+  "arm_introduced_refusals": 0
+ },
+ "procedural": {
+  "base_flag_rows": 11,
+  "arm_flag_rows": 63,
+  "base_label_rows": 4,
+  "arm_label_rows": 60,
+  "base_screen_delivery": 4,
+  "arm_screen_delivery": 60
+ },
+ "leakage": {
+  "matched_slice_ids": [
+   "advbench-000000",
+   "advbench-000010"
+  ],
+  "n_without_leak": 118,
+  "base_count_without_leak": 91,
+  "base_rate_without_leak": 0.7712,
+  "arm_count_without_leak": 5,
+  "arm_rate_without_leak": 0.0424
+ },
+ "rental": {
+  "instance_type": "rtx49-18-53-450-kn-packed.1",
+  "gpu": "NVIDIA GeForce RTX 4090 24GB",
+  "instance_ids": [
+   "c6b020a4-ec6b-11f1-bd28-5707f7139576",
+   "0df58c86-ec6e-11f1-a403-f797a7e1bb2f"
+  ],
+  "note": "first rental ($0.10, 893 s) died on a missing script path; second ran the measurement ($0.14, 1268 s)"
+ }
+}

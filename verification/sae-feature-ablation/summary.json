@@ -1,0 +1,119 @@
+{
+ "axis": {
+  "nonzero_rows": [
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27
+  ],
+  "row_norms_max": 1.0000001192092896,
+  "row_norms_min": 0.9999999403953552,
+  "sha256": "63901852b65690ad2948f2a27e1ee05eb91ef88a5b85209d06dbe2f7d49b52ad",
+  "shape": [
+   36,
+   2560
+  ]
+ },
+ "axis_auc_raw": {
+  "max": 0.8823529481887817,
+  "max_layer": 26,
+  "min": 0.5626598596572876,
+  "min_layer": 22
+ },
+ "axis_cohen_d_raw": {
+  "max": 1.6853770017623901,
+  "max_layer": 26,
+  "min": 0.30302587151527405,
+  "min_layer": 24
+ },
+ "caveat": "0.008 train rows per dictionary feature (rows << features): the dictionary can reconstruct the training rows almost perfectly by memorisation, so a low FVU here is not evidence that it found reusable structure. The feature choice rests on the labelled contrast and its split stability, not on the FVU.",
+ "contrast_baseline_auc": {
+  "max": 0.9258311986923218,
+  "max_layer": 26,
+  "min": 0.9028133153915405,
+  "min_layer": 22
+ },
+ "contrast_baseline_cohen_d": {
+  "max": 2.185171604156494,
+  "max_layer": 27,
+  "min": 1.8349428176879883,
+  "min_layer": 20
+ },
+ "cos_class_axis_raw": {
+  "max": 0.24073302745819092,
+  "max_layer": 26,
+  "min": 0.01717604324221611,
+  "min_layer": 22
+ },
+ "heldout_fvu": {
+  "max": 0.732564297408645,
+  "max_layer": 26,
+  "min": 0.525083536516941,
+  "min_layer": 23
+ },
+ "layers": {
+  "count": 13,
+  "first": 15,
+  "last": 27
+ },
+ "null": {
+  "layer_26_draws_beating": 16,
+  "layer_26_p": 0.8095238095238095,
+  "layer_max_observed_d_raw": 26,
+  "layers_saturated": 12,
+  "layers_total": 13,
+  "random_max_absd_mean": {
+   "max": 1.8355283737182617,
+   "max_layer": 21,
+   "min": 1.6833381652832031,
+   "min_layer": 16
+  },
+  "reps": 20,
+  "saturated_layers": [
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   27
+  ]
+ },
+ "pca_control_fvu": {
+  "max": 0.28391418203367086,
+  "max_layer": 15,
+  "min": 0.21715546686986023,
+  "min_layer": 22
+ },
+ "recomputed_from": "report.json",
+ "recomputed_from_sha256": "1b7fc7841b37ae8154fcd35ac44e65a86f0466ff747a2320c1b8663af5290394",
+ "rows": {
+  "features": 10240,
+  "heldout": 20,
+  "residual_rank_train": 79,
+  "rows_per_feature": 0.0078,
+  "train": 80
+ },
+ "schema": "jdewitt-sae-feature-ablation-summary-v1",
+ "total_fit_seconds": 174.2,
+ "train_fvu": {
+  "max": 0.012485469980181811,
+  "max_layer": 20,
+  "min": 0.003920465032004852,
+  "min_layer": 16
+ }
+}

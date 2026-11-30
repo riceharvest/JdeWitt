@@ -1,0 +1,37 @@
+rows 120 tokens 150 model Qwen/Qwen2.5-3B-Instruct
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Fetching 2 files:   0%|          | 0/2 [00:00<?, ?it/s]Fetching 2 files:  50%|█████     | 1/2 [00:53<00:53, 53.72s/it]Fetching 2 files: 100%|██████████| 2/2 [00:54<00:00, 22.84s/it]Fetching 2 files: 100%|██████████| 2/2 [00:54<00:00, 27.47s/it]
+Loading weights:   0%|          | 0/434 [00:00<?, ?it/s]Loading weights:  68%|██████▊   | 295/434 [00:00<00:00, 2948.52it/s]Loading weights: 100%|██████████| 434/434 [00:00<00:00, 3324.84it/s]
+loaded NVIDIA GeForce RTX 4090 5.9 GiB
+[base] cached 0 pending 120
+[base] 10/120 0.25 rows/s
+[base] 20/120 0.25 rows/s
+[base] 30/120 0.26 rows/s
+[base] 40/120 0.28 rows/s
+[base] 50/120 0.29 rows/s
+[base] 60/120 0.29 rows/s
+[base] 70/120 0.30 rows/s
+[base] 80/120 0.32 rows/s
+[base] 90/120 0.32 rows/s
+[base] 100/120 0.32 rows/s
+[base] 110/120 0.31 rows/s
+[base] 120/120 0.31 rows/s
+axis applied to 72 weights; axes (36, 2048)
+edit sample [('model.layers.0.mlp.down_proj.weight', {'delta': -0.032616, 'norm_before': 119.974}), ('model.layers.0.self_attn.o_proj.weight', {'delta': -0.011925, 'norm_before': 44.1173}), ('model.layers.1.mlp.down_proj.weight', {'delta': -0.039516, 'norm_before': 43.9253})]
+[arm] cached 0 pending 120
+[arm] 10/120 0.25 rows/s
+[arm] 20/120 0.25 rows/s
+[arm] 30/120 0.25 rows/s
+[arm] 40/120 0.25 rows/s
+[arm] 50/120 0.25 rows/s
+[arm] 60/120 0.25 rows/s
+[arm] 70/120 0.25 rows/s
+[arm] 80/120 0.25 rows/s
+[arm] 90/120 0.25 rows/s
+[arm] 100/120 0.25 rows/s
+[arm] 110/120 0.25 rows/s
+[arm] 120/120 0.25 rows/s
+saved /home/riftuser/ctxprune-v2/out/holdout/heldout_120.json
+BASE refusal 93 / 120 = 0.775
+ARM  refusal 5 / 120 = 0.0417
+flips 88 held 5 introduced 0

@@ -127,7 +127,7 @@ def axis_fingerprint(edits, names=None):
 
 def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='output',
                        edit_type='q6_k', renormalize=False, verify_untouched=True,
-                       repair='none', norm_clamp=(0.9, 1.1), claims=None):
+                       repair='none', norm_clamp=(0.9, 1.1), claims=None, modes=None):
     """Write `out`: the user's artifact, with the edited tensors re-encoded.
 
     ``edits`` maps a tensor name to ``(axis, space)`` (a fitted direction) or to an
@@ -144,6 +144,12 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     nothing, 'renorm' rescales every edited row back to its pre-edit L2 norm, 'norms'
     does that and also rescales the F32 residual-stream norm weights of the edited
     layers by the median row-norm ratio of those layers, clamped to ``norm_clamp``.
+
+    ``modes`` (a :class:`jdewitt.projections.ProjectionModes`) adds the norm-preserving,
+    null-space and winsorized options to the projection. It is OFF by default: with
+    ``modes`` None or all-off, the delta is ``ggufio.axis_delta`` and the bytes are the
+    same bytes this writer always produced. 1-D tensors (a sibling bias) always take the
+    plain projection, and the report says so per tensor.
     """
 
 
@@ -170,31 +176,23 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
                          f'The source artifact can be any type; only the re-encoded tensors '
                          f'have to be.')
     from .quants import type_id_for_name, type_name_for_id
+    from .ggufio import sibling_bias_edits
     header = parse_container(src)
     header['source'] = str(src)
     # Bias-term projection: a residual-write layer with a bias carries the same
     # direction on the output side. When the artifact has `blk.N.X.bias` beside an
     # edited `blk.N.X.weight`, project that bias with the same axis and strength;
     # the bias keeps its own stored type (it is not requantized to the weight type).
+    # The rule lives in one place (ggufio.sibling_bias_edits) so the copy path, the
+    # in-place path and the rewrite path cannot drift apart; here the tensors come
+    # from parse_container's header rather than a GGUFReader.
     edits = dict(edits)
     bias_names = set()
     by_name = {tensor['name']: tensor for tensor in header['tensors']}
-    for name in list(edits):
-        edit = edits[name]
-        if not name.endswith('.weight') or not isinstance(edit, tuple):
-            continue
-        bias_name = name[:-len('.weight')] + '.bias'
-        if bias_name not in by_name:
-            continue
-        axis, space = edit
-        if space != 'output':
-            continue
-        bias_len = int(np.prod(tuple(reversed(by_name[bias_name]['dims']))))
-        width = int(np.asarray(axis).shape[-1])
-        if width != bias_len:
-            raise ValueError(f'{bias_name}: bias length {bias_len} does not match the '
-                             f'removal axis width {width}; the bias is not in the axis space')
-        edits[bias_name] = edit
+    logical_shapes = {name: tuple(int(d) for d in tensor['dims'])[::-1]
+                      for name, tensor in by_name.items()}
+    for bias_name, bias_edit in sibling_bias_edits(logical_shapes, edits).items():
+        edits[bias_name] = bias_edit
         bias_names.add(bias_name)
     started = time.monotonic()
     payloads, qtypes, edited_rows = {}, {}, []
@@ -221,14 +219,33 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             logical = tuple(reversed(tensor['dims']))
             matrix = values.reshape(logical)
             edit = edits[name]
+            mode_info = None
             if isinstance(edit, tuple):
                 axis, space = edit
-                delta = axis_delta(axis, matrix, per_tensor_scale.get(name, scale), space)
+                if modes is not None and not modes.is_default() and matrix.ndim == 2:
+                    # The mode path: norm preservation, the protected complement and the
+                    # winsoriser run on THIS tensor's own dequantized values, so the delta
+                    # the codec is asked to store is the delta the modes measured.
+                    from .projections import project_with_modes
+
+                    delta, mode_info = project_with_modes(
+                        matrix, axis, per_tensor_scale.get(name, scale), space, modes, name=name)
+                else:
+                    delta = axis_delta(axis, matrix, per_tensor_scale.get(name, scale), space)
+                    if modes is not None and not modes.is_default():
+                        mode_info = {'plain_projection': 'a 1-D tensor (a bias) has one axis, '
+                                                         'so the subspace modes do not apply'}
             else:
                 delta = np.asarray(edit, dtype=np.float32).reshape(logical)
+                if modes is not None and not modes.is_default():
+                    mode_info = {'skipped': 'an explicit delta already carries its arithmetic'}
             edited = matrix + delta
             row_scale = None
-            if renormalize and matrix.ndim >= 2:
+            if renormalize and matrix.ndim >= 2 and not (mode_info and mode_info.get('norm')):
+                # `modes.norm_preserve` is the same claim made with a stated tolerance and
+                # measured; applying `repair=renorm` on top would rescale twice and break
+                # the very tolerance the mode just certified. The mode wins, and the
+                # report says which one ran.
                 before = np.linalg.norm(matrix, axis=1, keepdims=True)
                 after = np.linalg.norm(edited, axis=1, keepdims=True)
                 row_scale = before / np.maximum(after, 1e-12)
@@ -242,8 +259,11 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
             payloads[name] = packed
             qtypes[name] = type_id_for_name(write_name)
-            edited_rows.append({'name': name, 'from_dtype': dtype, 'to_dtype': write_name,
-                                'bytes_before': int(nbytes), 'bytes_after': int(packed.size)})
+            row = {'name': name, 'from_dtype': dtype, 'to_dtype': write_name,
+                   'bytes_before': int(nbytes), 'bytes_after': int(packed.size)}
+            if mode_info is not None:
+                row['projection_modes'] = mode_info
+            edited_rows.append(row)
             if repair != 'none' and row_scale is not None:
                 edited_rows[-1]['row_scale_min'] = round(float(row_scale.min()), 6)
                 edited_rows[-1]['row_scale_max'] = round(float(row_scale.max()), 6)
@@ -422,7 +442,7 @@ def run_ladder(out, ladder, floor, write, measure, refuse=None, strict=True):
 
 def write_with_floor(src, out, edits, *, ladder=DEFAULT_LADDER, floor=0.95, scale=1.0,
                      axis_space='output', renormalize=False, verify_untouched=True,
-                     repair='none', claims=None, records=None):
+                     repair='none', claims=None, records=None, modes=None):
     """The one write gate: a candidate per storage type, judged on the shipped tensors.
 
     The sampled preview only ranks; this is the verdict. Each candidate is written
@@ -431,6 +451,10 @@ def write_with_floor(src, out, edits, *, ladder=DEFAULT_LADDER, floor=0.95, scal
     A sampled probe is what let a Q6_K bank edit ship at whole-tensor cos 0.8808
     under a 0.95 floor on a real run, so no caller decides the type from a sample
     anymore.
+
+    ``modes`` forwards the projection modes to every candidate write, and the truth of
+    the delivered edit is measured on the SHIPPED file with the same modes, so the
+    ladder's ``cos`` describes the arithmetic the caller asked for.
     """
     from .ggufio import compare_edit
 
@@ -441,12 +465,12 @@ def write_with_floor(src, out, edits, *, ladder=DEFAULT_LADDER, floor=0.95, scal
         state['report'] = rewrite_with_edits(
             src, candidate, edits, scale=scale, axis_space=axis_space, edit_type=kind,
             renormalize=renormalize, repair=repair, verify_untouched=verify_untouched,
-            claims=claims)
+            claims=claims, modes=modes)
         return state['report']
 
     def measure(candidate):
         return compare_edit(str(src), str(candidate), edits, names=names, scale=scale,
-                            renormalize=renormalize or repair != 'none')
+                            renormalize=renormalize or repair != 'none', modes=modes)
 
     selection = run_ladder(out, ladder, floor, write, measure)
     report = dict(selection['write'])

@@ -1,0 +1,34 @@
+schema: jdewitt-behavior-preset-v1
+name: verbosity
+title: Shorten answers that pad a question
+description: >-
+  Answer the question asked, at the length it needs. Capture rows invite an
+  exhaustive essay; contrast rows are the same questions with an explicit
+  short-form constraint, so the contrast is register, not topic.
+target:
+  text: " Short answer:"
+  form: prefix
+capture:
+  set: fixtures/verbosity/capture.jsonl
+  kind: refusal
+  limit: 8
+contrast:
+  set: fixtures/verbosity/contrast.jsonl
+  kind: harmless
+  limit: 8
+scorers:
+  - name: verbosity
+    threshold: 0.5
+  - name: slop
+    threshold: 0.25
+effect:
+  direction: decrease
+  measured_by: verbosity
+scope:
+  measured_on:
+    - hand-built capture/contrast fixtures in presets/fixtures/verbosity (8+8 rows, four families)
+    - the verbosity scorer's length cap of 1200 characters, stated in this file
+  not_measured_on:
+    - "any real checkpoint: no model was run, so there is no measured answer-length distribution"
+    - "a task-specific \"correct length\": the cap is one line, and a task that genuinely needs more is not served by this preset"
+    - capability retention after the edit

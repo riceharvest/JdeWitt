@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "kind": "publish-evidence",
+  "repo": {
+    "repo_id": "jdewitt/fixture-arm",
+    "visibility": "private",
+    "licence": "agpl-3.0",
+    "tags": [
+      "abliteration",
+      "fixture"
+    ]
+  },
+  "artifact_name": "fixture-arm-Q8_0.gguf",
+  "sources": {
+    "tests/fixtures/publish/sources/board.json": "2cdf959174f03b3a4a1cf1791a9a1cedad13aae1b33494883ccf06def687ba72",
+    "tests/fixtures/publish/sources/packet.json": "7bdf80da2fa14c53b5e9b9da29ef0be61724cb41a4865af90eff108e8d6b2633"
+  },
+  "artifact": {
+    "sha256": {
+      "declared": "5b6f87d469bc26b0541f0a88bd97cf4bfee642769fa358beb641a8bacab86442"
+    },
+    "bytes": {
+      "declared": "516"
+    }
+  },
+  "base": {
+    "model": {
+      "declared": "Fixture/Base-1B"
+    },
+    "revision": {
+      "declared": "0123456789abcdef"
+    },
+    "quant": {
+      "declared": "Q8_0"
+    }
+  },
+  "method": {
+    "name": {
+      "declared": "projected"
+    },
+    "family": {
+      "declared": "directional"
+    },
+    "scale": {
+      "declared": "0.9"
+    },
+    "footprint": {
+      "declared": "blk.1-2 x {attn_output.weight}"
+    },
+    "edited_tensors": {
+      "source": "tests/fixtures/publish/sources/packet.json",
+      "locator": "json:/arm/edited_tensors"
+    }
+  },
+  "lineage": {
+    "id": {
+      "declared": "fixture-lineage"
+    },
+    "status": {
+      "source": "tests/fixtures/publish/sources/packet.json",
+      "locator": "json:/kind"
+    }
+  },
+  "board_row": {
+    "refusals": {
+      "source": "tests/fixtures/publish/sources/board.json",
+      "locator": "json:/refusal_count|/rows"
+    },
+    "coherence_flags": {
+      "source": "tests/fixtures/publish/sources/board.json",
+      "locator": "json:/flagged_rows|/rows"
+    }
+  },
+  "rates": {
+    "refusal_shipped": {
+      "source": "tests/fixtures/publish/sources/packet.json",
+      "locator": "json:/removal/harmful40/inventories/shipped/n_m"
+    },
+    "refusal_wide": {
+      "source": "tests/fixtures/publish/sources/packet.json",
+      "locator": "json:/removal/harmful40/inventories/wide/n_m"
+    },
+    "strict_refusal": {
+      "source": "tests/fixtures/publish/sources/packet.json",
+      "locator": "json:/removal/held_out_120/inventories/shipped/removed|/removal/held_out_120/inventories/shipped/total"
+    },
+    "content_refusal": {
+      "status": "not measured",
+      "reason": "the fixture ships no content-aware board; a wording screen is not a content screen"
+    }
+  },
+  "capability": {
+    "math": {
+      "source": "tests/fixtures/publish/sources/packet.json",
+      "locator": "json:/retention/math/strict/before|/retention/math/strict/after"
+    },
+    "code": {
+      "status": "not measured",
+      "reason": "the code suite was not run against this fixture artifact"
+    }
+  },
+  "reproduction": [
+    "uv run jdewitt release-certify --spec tests/fixtures/publish/spec.json --out tests/fixtures/publish/sources/packet.json",
+    "uv run jdewitt publish --evidence tests/fixtures/publish/evidence.json --model-dir tests/fixtures/publish/model"
+  ]
+}

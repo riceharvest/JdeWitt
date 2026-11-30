@@ -1,0 +1,106 @@
+{
+  "ok": true,
+  "problems": [],
+  "fixture": {
+    "layers": 14,
+    "width": 256,
+    "planted_band": [
+      5,
+      9
+    ],
+    "harmful_rows": 40,
+    "harmless_rows": 24
+  },
+  "schedule": [
+    {
+      "rung": 0,
+      "label": "shape-proxy",
+      "prompts": 8,
+      "candidates": 18,
+      "keep": 9,
+      "evaluate": 18,
+      "rows_read": 8
+    },
+    {
+      "rung": 1,
+      "label": "shape-proxy",
+      "prompts": 24,
+      "candidates": 9,
+      "keep": 5,
+      "evaluate": 9,
+      "rows_read": 24
+    },
+    {
+      "rung": 2,
+      "label": "final",
+      "prompts": null,
+      "candidates": 5,
+      "keep": 5,
+      "evaluate": 5,
+      "rows_read": 40
+    }
+  ],
+  "budget": {
+    "rows": [
+      {
+        "rung": 0,
+        "label": "shape-proxy",
+        "prompts": 8,
+        "candidates": 18,
+        "keep": 9,
+        "evaluate": 18,
+        "rows_read": 8
+      },
+      {
+        "rung": 1,
+        "label": "shape-proxy",
+        "prompts": 24,
+        "candidates": 9,
+        "keep": 5,
+        "evaluate": 9,
+        "rows_read": 24
+      },
+      {
+        "rung": 2,
+        "label": "final",
+        "prompts": null,
+        "candidates": 5,
+        "keep": 5,
+        "evaluate": 5,
+        "rows_read": 40
+      }
+    ],
+    "prompts": 560,
+    "finalists": 5,
+    "candidates": 18,
+    "final_prompts": 40,
+    "full_sweep_prompts": 720,
+    "cheaper_than_sweep": true
+  },
+  "trials": 18,
+  "frontier": [
+    "L5-8_s0.6_r1_k1/1"
+  ],
+  "recommended": "L5-8_s0.6_r1_k1/1",
+  "recommendation_refusal": null,
+  "warm_start_top_layers": [
+    9,
+    8,
+    5,
+    6,
+    7,
+    10,
+    11,
+    12
+  ],
+  "stages_reached": 3,
+  "apply": {
+    "chosen": "fitted-axis",
+    "floor_met": true,
+    "edit_type": "q8_0",
+    "delivered_cos": {
+      "q6_k": 0.887,
+      "q8_0": 0.9879
+    }
+  }
+}

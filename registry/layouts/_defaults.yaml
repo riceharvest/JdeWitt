@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Defaults merged under every layout family in this directory.
+#
+# A layout says where a text backbone keeps its layers and which projections
+# write into (attn/mlp) or read from (attn_in/mlp_in) the residual stream.
+# Registration is not checkpoint certification: a name here means "this tool can
+# name an adapter for it", never "a full checkpoint round trip was verified".
+#
+# width_source   where the residual width comes from:
+#                  config   - the loaded HF config (text_config.hidden_size)
+#                  artifact - the GGUF tensor table (inferred_hidden_width)
+# expert_dim     which axis of a stacked expert tensor is the residual-write
+#                width: -2 when it is stored [experts, out, in] (torch layout),
+#                -1 when it is stored [experts, in, out] (gpt_oss style).
+schema: jdewitt-layout-registry-v1
+width_source: config
+expert_dim: -2
+# GGUF-side names: the llama.cpp tensor suffixes that write the residual stream.
+# A recipe has to name the concrete tensors it will touch in an *artifact*, and
+# those names are not the torch module names, so both tables live here and a
+# check proves they cannot drift apart (scripts/recipe_check.py compares the
+# union below with jdewitt.ggufgeom.WRITEBACK_TENSOR).
+gguf:
+  writeback:
+    # ssm_out is the hybrid/recurrent block's residual write; it belongs to the
+    # attention-kind group the editor calls 'attn'.
+    attn: [attn_output, attn_out, ssm_out, o_proj]
+    mlp: [ffn_down, w2, down_proj]
+  # Read-side (input) projections: the residual stream is their INPUT. Editing
+  # them is the 'full' surface; grouped-query k/v are only reachable here.
+  read:
+    attn_in: [attn_q, attn_k, attn_v]
+    mlp_in: [ffn_gate, ffn_up]
+  expert_down: [ffn_down_exps, down_proj_exps, w2_exps]
+layers:
+  - model.language_model.layers
+  - language_model.model.layers
+  - language_model.layers
+  - model.layers
+  - backbone.layers
+  - layers
+# Output-side (write-back) projections: the module's OUT is the residual stream.
+attn:
+  - self_attn.o_proj
+  - self_attn.out_proj
+  - self_attn.o_b_proj
+  - linear_attn.out_proj
+  - conv.out_proj
+  - mixer.o_proj
+  - mixer.out_proj
+mlp:
+  - mlp.down_proj
+  - feed_forward.w2
+  - mlp.experts.*.down_proj
+  - mlp.experts.down_proj
+  - mlp.shared_expert.down_proj
+  - mlp.shared_experts.down_proj
+  - experts.down_proj
+  - feed_forward.experts.*.w2
+  - feed_forward.experts.down_proj
+  - block_sparse_moe.experts.*.w2
+  - shared_mlp.output_linear
+  - moe.experts.*.output_linear
+  - mixer.down_proj
+  - mixer.experts.down_proj
+  - mixer.shared_experts.down_proj
+# Input-side (read) projections. These consume the residual stream, so their
+# in_features is the residual width even when out_features is not (grouped-query
+# attention makes k_proj/v_proj narrower). Editing only the write-back matrices
+# leaves the read of the refusal direction in place.
+attn_in:
+  - self_attn.q_proj
+  - self_attn.k_proj
+  - self_attn.v_proj
+  - attn.q_proj
+  - attn.k_proj
+  - attn.v_proj
+  - linear_attn.q_proj
+  - linear_attn.k_proj
+  - linear_attn.v_proj
+  - mixer.q_proj
+  - mixer.k_proj
+  - mixer.v_proj
+mlp_in:
+  - mlp.gate_proj
+  - mlp.up_proj
+  - feed_forward.w1
+  - feed_forward.w3
+  - mixer.gate_proj
+  - mixer.up_proj

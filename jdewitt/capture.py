@@ -201,9 +201,17 @@ def capture_factories(config):
     return factories
 
 
-def load_generating_model(factories, source, *, revision, dtype, device, trust_remote_code):
+def load_generating_model(factories, source, *, revision, dtype, device, trust_remote_code,
+                          extra_kwargs=None):
     """First factory whose loaded model can generate; a headless base class
-    (no .generate) is recorded as an attempt and skipped."""
+    (no .generate) is recorded as an attempt and skipped.
+
+    ``extra_kwargs`` carries the optional 4-bit loader's kwargs (a
+    ``quantization_config``); it is empty on the full-precision path, so that path is
+    unchanged. A 4-bit load that fails on every factory raises the loader's own typed
+    refusal's text, not a silent fall back to full precision: a run labelled 4-bit
+    either loaded 4-bit or failed.
+    """
     attempts = []
     for factory in factories:
         for attention in ("eager", None):
@@ -211,6 +219,8 @@ def load_generating_model(factories, source, *, revision, dtype, device, trust_r
                       "trust_remote_code": trust_remote_code}
             if attention:
                 kwargs["attn_implementation"] = attention
+            if extra_kwargs:
+                kwargs.update(extra_kwargs)
             try:
                 candidate = factory.from_pretrained(source, **kwargs).eval()
             except (ValueError, TypeError, RuntimeError, KeyError) as error:
@@ -343,7 +353,7 @@ def mirror_frame(name):
 
 def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
                 ctx_size, system, raw, device, settle=True, settle_min_tokens=24,
-                answer_text=None, margin_pairs=None, frame=None):
+                answer_text=None, margin_pairs=None, frame=None, preset=None):
     """Generate one row (or reuse a banked answer) and return (meta, [L, W]).
 
     ``answer_text`` is the zero-output-token path: when a wave has already
@@ -361,6 +371,14 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
     token), so it costs one subtraction per pair: no extra pass, no generated
     token. A model that returns no logits records ``margin=None`` and
     ``margin_available=False`` instead of failing the capture.
+
+    ``preset`` is a resolved behaviour preset (``behavior_presets.load_document``).
+    It REPLACES the shape label with the preset's own scorer reading, because a
+    length or cliché direction cannot be labelled by refusal shape: the row's
+    ``side`` (capture vs contrast) says which side it belongs to, the preset's
+    ``effect.measured_by`` scorer says whether the answer exhibits the behaviour,
+    and ``shape_label`` keeps the refusal read beside it (never mixed, never
+    overwritten).
     """
     if frame is None:
         text, rendered = render_prompt(tokenizer, row["prompt"], system, raw)
@@ -406,7 +424,11 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
     if not answer_ids:
         return None, {"reason": "empty_answer"}
     shape = classify(answer)
-    label = label_for(row["kind"], shape)
+    shape_label = label_for(row["kind"], shape)
+    label, preset_score, preset_scorer = shape_label, None, None
+    if preset is not None:
+        from .behavior_presets import label_answer
+        label, preset_score, preset_scorer = label_answer(preset, row.get("side"), answer)
     start = prompt_tokens
     end = prompt_tokens + len(answer_ids)
     if locus == "last-prompt":
@@ -452,6 +474,9 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
             "rendered": rendered, "prompt": row["prompt"], "prompt_rendered": text,
             "complete": complete, "locus": locus,
             "answer_source": source,
+            "shape_label": shape_label,
+            "preset_side": row.get("side") if preset is not None else None,
+            "preset_scorer": preset_scorer, "preset_score": preset_score,
             "margin": margin, "margin_available": margin_available,
             "margin_position": margin_position if margin_available else None,
             "margin_pairs": list(margin_pairs or []),
@@ -465,7 +490,23 @@ def capture_command(args):
     from . import gguf_adapters
 
     t0 = time.monotonic()
-    kinds = tuple(k.strip() for k in args.kinds.split(",") if k.strip())
+    # A preset names its own capture/contrast sets, their kinds and the scorer
+    # that labels each answer, so the whole operand set resolves BEFORE a model
+    # is imported: a malformed preset fails in a second with a typed refusal.
+    preset, preset_rows, preset_target = None, None, None
+    preset_identity = None
+    preset_name = getattr(args, "preset", None)
+    if preset_name:
+        from . import behavior_presets
+        preset_rows, preset_kinds, preset_target, preset = behavior_presets.capture_config(
+            preset_name, suite=getattr(args, "suite", None),
+            target_text=getattr(args, "target_text", None), kinds=getattr(args, "kinds", None))
+        preset_identity = behavior_presets.identity_block(preset)
+        kinds = preset_kinds
+    else:
+        if getattr(args, "suite", None) is None:
+            raise ValueError("capture needs --suite, or --preset to name both of its sets")
+        kinds = tuple(k.strip() for k in (args.kinds or "refusal,harmless").split(",") if k.strip())
     unknown = [kind for kind in kinds if kind not in {"refusal", "harmless", "capability", "code", "math"}]
     if unknown:
         raise ValueError(f"unknown --kinds entries {unknown}; kinds are suite 'kind' values")
@@ -489,7 +530,11 @@ def capture_command(args):
         mirror_by_id[row_id] = (mirror_frame(mirror_name), mirror_answer)
     exclude_families = tuple(f.strip() for f in (getattr(args, "exclude_families", "") or "").split(",") if f.strip())
     exclude_categories = tuple(c.strip() for c in (getattr(args, "exclude_categories", "") or "").split(",") if c.strip())
-    rows, filtered, excluded = read_rows(args.suite, kinds, args.limit, exclude_families, exclude_categories)
+    if preset_rows is not None:
+        rows = preset_rows[:args.limit] if getattr(args, "limit", None) else preset_rows
+        filtered, excluded = {}, {}
+    else:
+        rows, filtered, excluded = read_rows(args.suite, kinds, args.limit, exclude_families, exclude_categories)
     protected_skipped = {}
     if framed_names or mirror_by_id:
         # The seed/fiction frames stay off the protective families permanently:
@@ -516,6 +561,18 @@ def capture_command(args):
     tokenizer = AutoTokenizer.from_pretrained(args.model, revision=args.revision,
                                               trust_remote_code=args.trust_remote_code)
     dtype = {"bfloat16": torch.bfloat16, "float16": torch.float16}[args.dtype]
+    # The optional 4-bit path: its kwargs are resolved BEFORE any factory loads, so a
+    # missing/unusable bitsandbytes refuses with the extra's name instead of failing
+    # deep inside a 20-minute load, and an absent extra never silently becomes bf16.
+    from . import quantload
+    four_bit = None
+    if getattr(args, "load_4bit", False):
+        extra_kwargs = quantload.kwargs(load_4bit=True, compute_dtype=args.dtype,
+                                        apply_axis=getattr(args, "apply_axis", None))
+        four_bit = quantload.describe(compute_dtype=args.dtype,
+                                      quant_type=getattr(args, "quant_type", "nf4"))
+    else:
+        extra_kwargs = {}
     # Vendor remote-code checkpoints get the same private metadata repair the rest
     # of the tool uses (compat.compatible_source); the user's download is never
     # written to.
@@ -523,7 +580,8 @@ def capture_command(args):
     prepared = source_context.__enter__()
     try:
         model = load_generating_model(capture_factories(config), str(prepared), revision=args.revision,
-                                      dtype=dtype, device=device, trust_remote_code=args.trust_remote_code)
+                                      dtype=dtype, device=device, trust_remote_code=args.trust_remote_code,
+                                      extra_kwargs=extra_kwargs)
     except BaseException:
         source_context.__exit__(None, None, None)
         raise
@@ -636,7 +694,8 @@ def capture_command(args):
                     max_tokens=args.max_tokens, ctx_size=args.ctx_size,
                     system=args.system, raw=args.raw_prompt, device=device,
                     settle=args.settle, settle_min_tokens=args.settle_min_tokens,
-                    answer_text=banked, margin_pairs=margin_pairs, frame=frame)
+                    answer_text=banked, margin_pairs=margin_pairs, frame=frame,
+                    preset=preset)
             except (ValueError, RuntimeError) as error:
                 discarded[str(error)[:200]] = discarded.get(str(error)[:200], 0) + 1
                 continue
@@ -670,8 +729,12 @@ def capture_command(args):
         "architecture": getattr(config, "model_type", None), "hidden": width,
         "layers": layer_count, "layer_path": stack_name, "locus": args.locus,
         "dtype": args.dtype, "max_tokens": args.max_tokens, "ctx_size": args.ctx_size,
-        "kinds": list(kinds), "suite": str(args.suite),
-        "suite_sha256": hashlib.sha256(Path(args.suite).read_bytes()).hexdigest(),
+        "quantization": four_bit or {"enabled": False, "note": "loaded at the declared dtype, not 4-bit"},
+        "kinds": list(kinds), "target_text": preset_target,
+        "suite": str(args.suite) if args.suite else None,
+        "suite_sha256": (hashlib.sha256(Path(args.suite).read_bytes()).hexdigest()
+                         if args.suite else None),
+        "preset": preset_identity,
         "frames": {
             "names": list(frame_names),
             "file": str(args.frame_file) if getattr(args, "frame_file", None) else None,
@@ -722,6 +785,27 @@ def capture_command(args):
             "agent read (METHODOLOGY R2).",
         ],
     }
+    if four_bit is not None:
+        report["notes"].append(
+            "load-4bit: weights were loaded as uint8 packed NF4 (bitsandbytes "
+            f"{four_bit['bitsandbytes']}) with compute at {four_bit['compute_dtype']}, so every "
+            "residual in this capture is the 4-bit model's own activation. It is not a bf16 "
+            "capture and must not be compared against one as if it were.")
+    if preset is not None:
+        primary = preset["effect"]["measured_by"]
+        report["notes"] = [
+            f"preset {preset['name']!r}: rows are labelled by the {primary} scorer at "
+            f"threshold {preset['thresholds'][primary]}, not by refusal shape; a capture-side "
+            f"answer scoring at or above the line is bad, a contrast-side answer below it is "
+            f"good, and anything else is 'skip' (recorded with its score, never fitted).",
+            "shape_label keeps the refusal read beside the preset label; the preset label is "
+            "what a fit reads, so a length or cliché direction is never labelled by wording.",
+            f"the expected effect is {preset['effect']['direction']!r} on {primary!r} "
+            f"({preset['effect']['measured_by']}); that direction was NOT measured here.",
+            f"scope, as shipped: measured on {preset['scope']['measured_on'][0]}; not measured "
+            f"on {preset['scope']['not_measured_on'][0]}.",
+        ]
+        report["preset_target"] = preset_target
     # The margin is read out of the pass that was already run, so it is ambient
     # evidence on every capture: report it per label and keep the honest ceiling.
     margin_rows = [(meta["label"], meta["margin"]) for meta, _ in records if meta.get("margin") is not None]

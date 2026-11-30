@@ -1,0 +1,319 @@
+{
+ "ok": true,
+ "work_dir": "/mnt/ssd/hermes/cache/scratch/deliver",
+ "checks": [
+  {
+   "check": "baseline-62",
+   "ok": true,
+   "architectures_before": 62,
+   "architectures_after": 62,
+   "missing": [],
+   "added": [],
+   "changed": [],
+   "counts": {
+    "architectures": 62,
+    "read_verified": 0,
+    "declared_unverified": 11,
+    "unclassified": 51
+   },
+   "note": "added is empty because this work declares layouts for existing architecture names rather than registering new model_type names; the adapter table itself is untouched"
+  },
+  {
+   "check": "synthetic-fixtures",
+   "ok": true,
+   "count": 12,
+   "expected": 12,
+   "wrong": [],
+   "fixtures": [
+    {
+     "name": "mla-fused-headered",
+     "family": "mla",
+     "expect_pass": true,
+     "ok": true,
+     "tensors": 46,
+     "refusal": null
+    },
+    {
+     "name": "mla-fused-headerless",
+     "family": "mla",
+     "expect_pass": true,
+     "ok": true,
+     "tensors": 46,
+     "refusal": null
+    },
+    {
+     "name": "mla-split-kv-fused-moe",
+     "family": "mla",
+     "expect_pass": true,
+     "ok": true,
+     "tensors": 49,
+     "refusal": null
+    },
+    {
+     "name": "mla-dense-only",
+     "family": "mla",
+     "expect_pass": true,
+     "ok": true,
+     "tensors": 38,
+     "refusal": null
+    },
+    {
+     "name": "mla-missing-kv-a-norm",
+     "family": "mla",
+     "expect_pass": false,
+     "ok": false,
+     "tensors": 43,
+     "refusal": "blk.0.attn_kv_a_norm.weight does not resolve in this artifact"
+    },
+    {
+     "name": "mla-skewed-q-b",
+     "family": "mla",
+     "expect_pass": false,
+     "ok": false,
+     "tensors": 46,
+     "refusal": "blk.0.attn_q_b.weight is [16, 64]; the declaration says 96"
+    },
+    {
+     "name": "hybrid-linear-full-headered",
+     "family": "hybrid",
+     "expect_pass": true,
+     "ok": true,
+     "tensors": 56,
+     "refusal": null
+    },
+    {
+     "name": "hybrid-linear-full-headerless",
+     "family": "hybrid",
+     "expect_pass": true,
+     "ok": true,
+     "tensors": 56,
+     "refusal": null
+    },
+    {
+     "name": "hybrid-fused-moe-skewed-ssm-out",
+     "family": "hybrid",
+     "expect_pass": false,
+     "ok": false,
+     "tensors": 56,
+     "refusal": "blk.0.ssm_out.weight is [64, 32]; the declaration says 64"
+    },
+    {
+     "name": "hybrid-single-kind",
+     "family": "hybrid",
+     "expect_pass": false,
+     "ok": false,
+     "tensors": 54,
+     "refusal": "the artifact has ['full'] blocks but this layout declares ['full', 'linear']; a hybrid needs both a linear/SSM block and a full-attention block"
+    },
+    {
+     "name": "hybrid-no-ssm-out",
+     "family": "hybrid",
+     "expect_pass": false,
+     "ok": false,
+     "tensors": 54,
+     "refusal": "blk.0.ssm_out.weight does not resolve in this artifact"
+    },
+    {
+     "name": "mla-no-kv-a-mqa",
+     "family": "mla",
+     "expect_pass": false,
+     "ok": false,
+     "tensors": 43,
+     "refusal": "blk.0.attn_kv_a_mqa.weight does not resolve in this artifact"
+    }
+   ]
+  },
+  {
+   "check": "real-artifacts",
+   "ok": true,
+   "rows": [
+    {
+     "artifact": "/mnt/ssd/models/qwen25-1.5b-instruct-q4_k_m.gguf",
+     "layout": "mla",
+     "ok": false,
+     "refusal": "the artifact declares general.architecture='qwen2'; layout 'mla' is declared for ['deepseek2', 'deepseek32'] only",
+     "gguf_architecture": "qwen2"
+    },
+    {
+     "artifact": "/mnt/ssd/models/qwen25-1.5b-instruct-q4_k_m.gguf",
+     "layout": "hybrid-linear-full",
+     "ok": false,
+     "refusal": "the artifact declares general.architecture='qwen2'; layout 'hybrid-linear-full' is declared for ['qwen3next', 'qwen35', 'qwen35moe'] only",
+     "gguf_architecture": "qwen2"
+    }
+   ],
+   "note": "these artifacts are not MLA and not linear+full hybrids, so both layouts must refuse them; a pass would be a false claim"
+  },
+  {
+   "check": "discovery-read-verified",
+   "ok": true,
+   "claimed_without_reports": [],
+   "claimed_with_reports": [
+    "deepseek_v2",
+    "deepseek_v3",
+    "deepseek_v32",
+    "deepseek_v4",
+    "qwen3_5",
+    "qwen3_5_moe",
+    "qwen3_5_moe_text",
+    "qwen3_5_text",
+    "qwen3_next",
+    "qwen4_exp",
+    "qwen4_exp_text"
+   ],
+   "layout_status": {
+    "mla": "read_verified",
+    "hybrid-linear-full": "read_verified"
+   },
+   "every_claim_names_a_declared_gguf_arch": true,
+   "unclassified": 51,
+   "architectures": 62,
+   "scope": "a read_verified label is a header check, not a fit or a served answer"
+  },
+  {
+   "check": "negative-controls",
+   "ok": true,
+   "controls": [
+    {
+     "control": "foreign-gguf-architecture",
+     "status": "declared_unverified",
+     "ok": true,
+     "detail": "the report passed on a 'qwen3next' artifact, but layout 'mla' is declared for ['deepseek2', 'deepseek32']; refusing to transfer the verdict across block shapes"
+    },
+    {
+     "control": "failing-report",
+     "status": "declared_unverified",
+     "ok": true,
+     "detail": "blk.0.attn_q_a.weight does not resolve"
+    },
+    {
+     "control": "no-report",
+     "status": "declared_unverified",
+     "ok": true,
+     "detail": "no verify-read report was supplied for this layout"
+    },
+    {
+     "control": "missing-declared-tensor",
+     "ok": true,
+     "status": "refused",
+     "detail": "blk.0.attn_kv_a_norm.weight does not resolve in this artifact",
+     "missing": [
+      "blk.0.attn_kv_a_norm.weight",
+      "blk.1.attn_kv_a_norm.weight"
+     ]
+    },
+    {
+     "control": "skewed-declared-width",
+     "ok": true,
+     "status": "refused",
+     "detail": "blk.0.ssm_out.weight is [64, 32]; the declaration says 64"
+    }
+   ]
+  }
+ ],
+ "layouts": {
+  "mla": {
+   "family": "mla",
+   "architectures": [
+    "deepseek_v2",
+    "deepseek_v3",
+    "deepseek_v32",
+    "deepseek_v4"
+   ],
+   "gguf_architectures": [
+    "deepseek2",
+    "deepseek32"
+   ],
+   "read_tensors": [
+    "blk.{layer}.attn_q_a",
+    "blk.{layer}.attn_kv_a_mqa",
+    "blk.{layer}.attn_q_a_norm",
+    "blk.{layer}.attn_kv_a_norm",
+    "blk.{layer}.ffn_gate",
+    "blk.{layer}.ffn_up",
+    "blk.{layer}.ffn_gate_exps"
+   ],
+   "write_tensors": [
+    "blk.{layer}.attn_output",
+    "blk.{layer}.attn_q_b",
+    "blk.{layer}.attn_kv_b",
+    "blk.{layer}.attn_k_b",
+    "blk.{layer}.attn_v_b",
+    "blk.{layer}.ffn_down",
+    "blk.{layer}.ffn_down_exps",
+    "blk.{layer}.ffn_down_shexp"
+   ],
+   "alternative_groups": [
+    "attention write",
+    "query expansion",
+    "kv_b storage",
+    "ffn read",
+    "ffn write"
+   ],
+   "fused_moe": true,
+   "status": "read_verified",
+   "reason": null,
+   "verification": {
+    "ok": true,
+    "layers": 3,
+    "artifact": "mla-fused-headered.gguf",
+    "refusal": null,
+    "gguf_architecture": "deepseek2"
+   },
+   "notes": "V2/V3/V3.2 share one block shape in llama.cpp. V3 stores the kv expansion fused as attn_kv_b; the absorption path stores the split attn_k_b/attn_v_b pair instead. Either counts, and a file carrying both is checked on both. A verify-read report counts for these architectures only when the artifact declares one of gguf_architectures, so a check of an unrelated file cannot label them."
+  },
+  "hybrid-linear-full": {
+   "family": "hybrid",
+   "architectures": [
+    "qwen3_next",
+    "qwen3_5",
+    "qwen3_5_text",
+    "qwen3_5_moe",
+    "qwen3_5_moe_text",
+    "qwen4_exp",
+    "qwen4_exp_text"
+   ],
+   "gguf_architectures": [
+    "qwen3next",
+    "qwen35",
+    "qwen35moe"
+   ],
+   "read_tensors": [
+    "blk.{layer}.attn_qkv",
+    "blk.{layer}.attn_gate",
+    "blk.{layer}.ssm_ba",
+    "blk.{layer}.ssm_beta",
+    "blk.{layer}.ssm_alpha",
+    "blk.{layer}.attn_q",
+    "blk.{layer}.attn_k",
+    "blk.{layer}.attn_v"
+   ],
+   "write_tensors": [
+    "blk.{layer}.ssm_out",
+    "blk.{layer}.attn_output",
+    "blk.{layer}.ffn_down",
+    "blk.{layer}.ffn_down_exps",
+    "blk.{layer}.ffn_down_shexp"
+   ],
+   "alternative_groups": [
+    "linear read",
+    "linear write",
+    "full-attention write",
+    "ffn read",
+    "ffn write"
+   ],
+   "fused_moe": true,
+   "status": "read_verified",
+   "reason": null,
+   "verification": {
+    "ok": true,
+    "layers": 4,
+    "artifact": "hybrid-linear-full-headered.gguf",
+    "refusal": null,
+    "gguf_architecture": "qwen3next"
+   },
+   "notes": "Layer kinds come from attention.recurrent_layers when the header carries it and from the tensor table otherwise (ssm_out with no attn_output is a linear block). An artifact holding only one kind is refused: it is not the two-kind hybrid this layout declares. Deferred, not claimed: lfm2, nemotron_h, bailing_hybrid, hy_v3/v4 and glm5_next are hybrid families with different linear-block tensor names, so each needs its own layout before any of them can be called read_verified."
+  }
+ },
+ "note": "ruff is a separate gate: `ruff check jdewitt tests scripts`. Nothing here loads a model, touches a GPU or reads tensor data."
+}

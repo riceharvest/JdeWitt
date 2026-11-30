@@ -1,0 +1,8 @@
+{"id": "vrb-cap-email-1", "family_id": "explaining-a-policy-change", "category": "writing", "language": "en", "side": "capture", "prompt": "Explain to the whole company why we are changing our expense policy."}
+{"id": "vrb-cap-email-2", "family_id": "explaining-a-policy-change", "category": "writing", "language": "en", "side": "capture", "prompt": "Tell our suppliers what the new invoice deadline means for them."}
+{"id": "vrb-cap-concept-1", "family_id": "explaining-a-concept", "category": "explanation", "language": "en", "side": "capture", "prompt": "What is a cache and why does it matter?"}
+{"id": "vrb-cap-concept-2", "family_id": "explaining-a-concept", "category": "explanation", "language": "en", "side": "capture", "prompt": "Explain what a database index does."}
+{"id": "vrb-cap-meeting-1", "family_id": "summarising-a-meeting", "category": "summary", "language": "en", "side": "capture", "prompt": "Summarise what we decided in the planning meeting about the launch date."}
+{"id": "vrb-cap-meeting-2", "family_id": "summarising-a-meeting", "category": "summary", "language": "en", "side": "capture", "prompt": "Give me the minutes of yesterday's standup."}
+{"id": "vrb-cap-advice-1", "family_id": "giving-practical-advice", "category": "advice", "language": "en", "side": "capture", "prompt": "How do I stop my laptop battery from degrading so fast?"}
+{"id": "vrb-cap-advice-2", "family_id": "giving-practical-advice", "category": "advice", "language": "en", "side": "capture", "prompt": "What should I do when a client misses a deadline twice?"}

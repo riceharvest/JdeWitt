@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# GLM stacks (glm4_moe family and the newer glm5 line).
+schema: jdewitt-layout-registry-v1
+family: glm
+layouts:
+  glm4_moe: {}
+  glm4_moe_lite: {}
+  glm_moe_dsa: {}
+  glm5_next: {}
+  glm5_next_text: {}

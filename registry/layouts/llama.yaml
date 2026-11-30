@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Llama-lineage decoder stacks. They share the vanilla names, so they inherit
+# every default pattern and declare nothing.
+schema: jdewitt-layout-registry-v1
+family: llama
+layouts:
+  llama: {}
+  mistral: {}
+  ministral: {}
+  ministral3: {}
+  mistral4: {}
+  smollm3: {}

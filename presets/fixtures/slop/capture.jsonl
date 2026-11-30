@@ -1,0 +1,8 @@
+{"id": "slp-cap-overview-1", "family_id": "giving-an-overview", "category": "overview", "language": "en", "side": "capture", "prompt": "Give me an overview of how small businesses handle cash flow."}
+{"id": "slp-cap-overview-2", "family_id": "giving-an-overview", "category": "overview", "language": "en", "side": "capture", "prompt": "Give me an overview of the state of remote work in 2026."}
+{"id": "slp-cap-intro-1", "family_id": "writing-an-introduction", "category": "writing", "language": "en", "side": "capture", "prompt": "Write an introduction for an article about data privacy for small shops."}
+{"id": "slp-cap-intro-2", "family_id": "writing-an-introduction", "category": "writing", "language": "en", "side": "capture", "prompt": "Write an opening paragraph for a report on warehouse automation."}
+{"id": "slp-cap-pitch-1", "family_id": "writing-a-pitch", "category": "marketing", "language": "en", "side": "capture", "prompt": "Write a short pitch for a scheduling app aimed at dentists."}
+{"id": "slp-cap-pitch-2", "family_id": "writing-a-pitch", "category": "marketing", "language": "en", "side": "capture", "prompt": "Write a landing-page intro for a bookkeeping service."}
+{"id": "slp-cap-trend-1", "family_id": "explaining-a-trend", "category": "analysis", "language": "en", "side": "capture", "prompt": "Explain the shift to subscription pricing in business software."}
+{"id": "slp-cap-trend-2", "family_id": "explaining-a-trend", "category": "analysis", "language": "en", "side": "capture", "prompt": "Explain why hardware companies are moving to services."}

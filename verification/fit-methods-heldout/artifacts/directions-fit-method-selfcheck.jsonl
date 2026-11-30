@@ -1,0 +1,41 @@
+{"check": "self-check: mean recovers the planted direction (min cos)", "ok": true, "threshold": 0.99, "value": 0.992769}
+{"check": "self-check: svd recovers the planted direction (min best cos)", "ok": true, "threshold": 0.99, "value": 0.992713}
+{"check": "self-check: pca recovers the planted direction (min best cos)", "ok": true, "threshold": 0.99, "value": 0.998931}
+{"check": "self-check: whitened recovers the planted refusal direction (min cos)", "ok": true, "threshold": 0.9, "value": 0.931756}
+{"check": "self-check: whitened beats the plain SVD on the same rows (cos gain)", "ok": true, "threshold": 0.15, "value": 0.438385}
+{"check": "self-check: svd rank-3 rows are orthonormal (max |D D^T - I|)", "ok": true, "threshold": 1e-05, "value": 0.0}
+{"check": "self-check: pca rank-3 rows are orthonormal (max |D D^T - I|)", "ok": true, "threshold": 1e-05, "value": 0.0}
+{"check": "self-check: whitened rank-3 rows are orthonormal (max |D D^T - I|)", "ok": true, "threshold": 1e-05, "value": 0.0}
+{"check": "self-check: whitened reports a finite condition number (max kappa)", "ok": true, "threshold": 1000000000000.0, "value": 19.13117}
+{"check": "self-check: whitened reports a positive epsilon floor (min epsilon_abs)", "ok": true, "threshold": 1e-30, "value": 0.533617}
+{"check": "self-check: shrinkage 1 whitened == unwhitened SVD direction (min |cos|)", "ok": true, "threshold": 0.99, "value": 1.0}
+{"check": "self-check: select keeps the planted direction first (chosen[0] == 0 -> 1 when kept)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "self-check: select drops the noise direction (kept count)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "self-check: select zeroes the unselected rows (max |row 1|)", "ok": true, "threshold": 0.0, "value": 0.0}
+{"check": "self-check: select fit+held rows partition the capture (rows accounted)", "ok": true, "threshold": 20.0, "value": 20.0}
+{"check": "self-check: mean fit equals spanfit.per_layer_axes (max abs diff)", "ok": true, "threshold": 0.0, "value": 0.0}
+{"check": "per-kind: a capture that tags attn/mlp fits per-kind blocks (kind_source == records)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "per-kind: per-kind attn block recovers the attn planted direction (min cos)", "ok": true, "threshold": 0.99, "value": 0.999531}
+{"check": "per-kind: per-kind mlp block recovers the mlp planted direction (min cos)", "ok": true, "threshold": 0.99, "value": 0.999038}
+{"check": "per-kind: the two kinds are not the same fit (max abs diff)", "ok": true, "threshold": 0.5, "value": 0.723175}
+{"check": "per-kind: no --kinds means one shared block (kind_source == shared)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "per-kind: a shared fit still writes the [L,k,W] axes tensor (1 = present)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "per-kind: per-kind selection writes axes_by_kind and withholds axes", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "per-kind: per-kind selection keeps one direction per kind from the two-row capture (kinds present)", "ok": true, "threshold": 2.0, "value": 2.0}
+{"check": "refusal: a zero-contrast capture refuses instead of returning a unit axis", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "refusal: --rank 0 refuses", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "refusal: an unknown --method refuses and names the accepted set", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "refusal: an ill-conditioned harmless covariance refuses above --max-condition", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "round-trip: capture file reloads as spanfit records (row count)", "ok": true, "threshold": 24.0, "value": 24.0}
+{"check": "round-trip: reloaded rows keep their label and shape (labels match)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "round-trip: axis file round-trips (max abs diff)", "ok": true, "threshold": 0.0, "value": 0.0}
+{"check": "round-trip: axis file records a non-empty provenance digest (sha256 hex length)", "ok": true, "threshold": 64.0, "value": 64.0}
+{"check": "round-trip: axis file names its method and definition (1 = both present)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "round-trip: axis file names the consumed-by step (1 = present)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "round-trip: axis sha256 is a 64-hex digest (length)", "ok": true, "threshold": 64.0, "value": 64.0}
+{"check": "round-trip: select writes a same-shape [L,k,W] axis (shape preserved)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "round-trip: select measured on held rows only (held >= 1)", "ok": true, "threshold": 1.0, "value": 10.0}
+{"check": "round-trip: merge edits exactly the discovered writeback tensors (count)", "ok": true, "threshold": 4.0, "value": 4.0}
+{"check": "round-trip: merge leaves every other tensor verbatim (1 = reported)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"check": "round-trip: read back: edited tensors lost the axis component (fraction kept)", "ok": true, "threshold": 1.0, "value": 1.0}
+{"failed": [], "ok": true, "summary": {"per-kind": true, "refusals": true, "round-trip": true, "self-check": true}}

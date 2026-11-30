@@ -60,8 +60,9 @@ def method_catalog():
             'not_verified': ['that any of this removes refusals on a real checkpoint',
                              'that the read side is more effective than the write-back side, or by how much',
                              'that the discriminative profile beats a searched shape on a real model',
-                             'expert-granular router profiling/suppression and independently learned expert directions; '
-                             'basic shared-direction projection across fused experts is already implemented']}
+                             'expert-granular router profiling/suppression; independently learned expert directions '
+                             'are implemented as the per-expert (MoE) edit path (`--moe-axes`, see MOE.md), but '
+                             'that path itself is not measured for refusal removal on a real checkpoint']}
 
 
 def finite_option(options, name, low=0., high=float('inf'), integer=False):

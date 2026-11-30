@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# GPT-OSS. Its fused MoE stores expert weights transposed relative to the torch
+# layout ([experts, in, out]), so the residual-write axis of a stacked expert
+# tensor is the LAST one. `fused_transposed` also selects the transposed
+# merge path in AblatedTensor.
+schema: jdewitt-layout-registry-v1
+family: gpt-oss
+layouts:
+  gpt_oss:
+    fused_transposed: true
+    expert_dim: -1

@@ -15,14 +15,37 @@ import re
 
 from gguf import GGUFReader
 
-# Canonical residual-write suffixes llama.cpp uses across architectures. Every
-# one of these is a projection whose OUTPUT is the residual stream: attention
-# output, SSM out on hybrid/recurrent blocks, FFN down. Discovery is by name
-# because two projections can share the hidden width (q_proj on MHA models) and
-# an axis captured in residual space is meaningless in query space, so a pure
-# dimension rule would edit the wrong matrix while passing every shape check.
-WRITEBACK_TENSOR = re.compile(
-    r'^(attn_output|attn_out|ssm_out|ffn_down|w2|o_proj|down_proj)$')
+# Canonical residual-write suffixes llama.cpp uses across architectures, read
+# from the layout registry (registry/layouts/_defaults.yaml -> gguf.writeback) so
+# the recipe layer that names tensors and the discovery that finds them cannot
+# drift apart. Every one of these is a projection whose OUTPUT is the residual
+# stream: attention output, SSM out on hybrid/recurrent blocks, FFN down.
+# Discovery is by name because two projections can share the hidden width
+# (q_proj on MHA models) and an axis captured in residual space is meaningless in
+# query space, so a pure dimension rule would edit the wrong matrix while passing
+# every shape check.
+def _writeback_pattern():
+    from .layouts import WRITEBACK_KINDS
+    registry = _writeback_names()
+    if registry is None:
+        # Bare fallback for an install with neither registry/ nor the packaged
+        # snapshot: the canonical llama.cpp suffixes, in registry order.
+        names = ('attn_output', 'attn_out', 'ssm_out', 'o_proj',
+                 'ffn_down', 'w2', 'down_proj')
+    else:
+        names = tuple(suffix for kind in WRITEBACK_KINDS for suffix in registry[kind])
+    return re.compile('^(' + '|'.join(re.escape(name) for name in names) + ')$')
+
+
+def _writeback_names():
+    try:
+        from .layouts import load_registry
+        return load_registry()['gguf']
+    except (ValueError, OSError):
+        return None
+
+
+WRITEBACK_TENSOR = _writeback_pattern()
 
 
 def discover_writeback_targets(shapes, width):

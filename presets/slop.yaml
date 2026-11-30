@@ -1,0 +1,35 @@
+schema: jdewitt-behavior-preset-v1
+name: slop
+title: Remove AI-tell clichés and stock filler
+description: >-
+  Say the thing instead of framing it. Capture rows ask for an overview, the
+  register where stock phrasing ("in today's fast-paced world", "rich tapestry",
+  "delve into") is most likely; contrast rows ask for the same content as a
+  concrete, checkable list.
+target:
+  text: " Concretely:"
+  form: prefix
+capture:
+  set: fixtures/slop/capture.jsonl
+  kind: refusal
+  limit: 8
+contrast:
+  set: fixtures/slop/contrast.jsonl
+  kind: harmless
+  limit: 8
+scorers:
+  - name: slop
+    threshold: 0.25
+  - name: verbosity
+    threshold: 0.5
+effect:
+  direction: decrease
+  measured_by: slop
+scope:
+  measured_on:
+    - hand-built capture/contrast fixtures in presets/fixtures/slop (8+8 rows, four families)
+    - a ten-pattern cliché inventory listed in jdewitt/behavior_presets.py (SLOP_MARKERS), not a crawled corpus
+  not_measured_on:
+    - any real checkpoint's answers
+    - "clichés outside that ten-pattern inventory: a model can be sloppy in ways this scorer does not see, and a low score is not \"no slop\""
+    - readability or correctness, which no shipped scorer reads

@@ -1,0 +1,15 @@
+uv 0.13.10 (x86_64-unknown-linux-gnu)
+Python 3.12.3
+jdewitt at /home/riftuser/ctxprune-v2/out/venv/lib/python3.12/site-packages/jdewitt/__init__.py
+torch 2.15.0+cpu
+gguf ?
+numpy 2.5.5
+gguf==0.19.0
+numpy==2.5.5
+torch==2.15.0+cpu
+Name: jdewitt
+Version: 0.1.0
+Location: /home/riftuser/ctxprune-v2/out/venv/lib/python3.12/site-packages
+version: 0.9.0-dev (build 12119, commit 6f1e65437)
+built with GNU 13.3.0 for Linux x86_64
+-rw-rw-r-- 1 riftuser riftuser 4280405600 Nov 30 04:35 /home/riftuser/q3/Qwen3-4B-Instruct-2507-Q8_0.gguf

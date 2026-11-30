@@ -1,0 +1,3 @@
+20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743  /home/riftuser/ctxprune-v2/inputs/ax/rdo-full-axis.pt
+0947c78d6f780586453f2c7132fa384c35750a0bb5e79ec10c6c0e14cf785466  /home/riftuser/ctxprune-v2/inputs/shape/refusal_shape.py
+classifier sha must be 0947c78d... (the driver recomputes it in-process and exits 5 on a mismatch)

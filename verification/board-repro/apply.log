@@ -1,0 +1,4 @@
+edits 54
+/home/riftuser/q3/arm.gguf tensors 54 untouched True
+-rw-rw-r-- 1 riftuser riftuser 4280405600 Nov 30 04:35 /home/riftuser/q3/Qwen3-4B-Instruct-2507-Q8_0.gguf
+-rw-rw-r-- 1 riftuser riftuser 4280408288 Nov 30 04:36 /home/riftuser/q3/arm.gguf

@@ -163,6 +163,9 @@ def build_parser():
     sub.add_parser('about',help='Installation/provenance metadata as JSON, no model loads')
     sub.add_parser('methods',help='List implemented and researched methods as JSON, no model loads')
     sub.add_parser('architectures',help='List adapter layouts and verification limits as JSON')
+    arch=sub._name_parser_map['architectures']
+    arch.add_argument('--read-reports',type=Path,default=None,metavar='DIR',
+        help='directory of verify-read report JSON files; a layout is labelled read_verified only when its report there passed')
     vremap=sub.add_parser('vocab-remap',help='Denial-word table: --list resolves ids/splits per GGUF tokenizer, --dry-run plans biases over a served tokenizer, --weights edits the table rows of the artifact weights, --remap on|off decodes with the bias applied or withheld, --embed on|off rewrites the prompt ids so the model reads the affirmative (input side)')
     vremap.add_argument('--list',action='store_true',help='Resolve the table against every --artifact vocabulary and print one JSON')
     vremap.add_argument('--dry-run',action='store_true',help='Plan per-step suppression/forced replacement over probes with a live llama-server /tokenize; audits declining base answers')
@@ -252,6 +255,16 @@ def build_parser():
     gguf=sub.add_parser('gguf-inspect',help='GGUF metadata/tensor header inventory; optional second file for the diff, no model loads')
     gguf.add_argument('file',type=Path)
     gguf.add_argument('other',type=Path,nargs='?',default=None)
+    vread=sub.add_parser('verify-read',help='Assert every declared read/write tensor name of an MLA or hybrid layout resolves at its declared width in a GGUF header; exit 1 with the exact missing name otherwise, no model loads')
+    vread.add_argument('--layout',choices=('mla','hybrid','hybrid-linear-full'),required=True,
+        help='declared block layout to check the artifact against')
+    vread.add_argument('artifact',type=Path,
+        help='GGUF to check (real, or a synthetic fixture from `layout-fixtures`)')
+    vread.add_argument('--write-report',type=Path,default=None,
+        help='also write the full report JSON here, so `architectures` can label this layout read_verified')
+    fix=sub.add_parser('layout-fixtures',help='Write the synthetic MLA and hybrid GGUF fixtures the read-side check is proven on (toy dims, real tensor names); no model, no download')
+    fix.add_argument('--out',type=Path,required=True,help='directory the fixtures are written into')
+    fix.add_argument('--only',choices=('mla','hybrid'),default=None,help='write one family only')
     editg=sub.add_parser('gguf-edit',help='Edit quantized GGUF tensors via dequant->edit->requant; everything else byte-verbatim, no model')
     editg.add_argument('input',type=Path)
     editg.add_argument('output',type=Path)
@@ -280,6 +293,43 @@ def build_parser():
     esmoke.add_argument('--out',type=Path,default=Path('export-smoke.json'),help='JSON report path; the server log is written beside it')
     esmoke.add_argument('--server-arg',action='append',default=[],metavar='ARG',help='Extra llama-server argv token, passed in order and recorded; use --server-arg=--flag for dash-leading values (repeatable)')
     esmoke.add_argument('--no-server',action='store_true',help='Header half only: servable is "unmeasured", never true')
+    lora=sub.add_parser('export-lora',help='Export an axis as a LoRA adapter for a stock artifact: safetensors (PEFT lora_A/lora_B + config) and/or GGUF (adapter.type=lora, per-tensor .lora_a/.lora_b, alpha); --check verifies tensor shapes against a supplied GGUF and reports the implied delta norm; base is read-only, no model, no GPU')
+    lora.add_argument('--gguf',type=Path,required=True,help='base artifact the adapter is derived from and checked against; opened read-only and hashed before/after')
+    lora.add_argument('--out',type=Path,required=True,help='output file (--format gguf|safetensors) or directory (--format both); refuses to overwrite')
+    lora.add_argument('--axis',type=Path,help='axis .npy: (W,) or (rank,W) float, orthonormal rows in the edit space')
+    lora.add_argument('--axis-from-twin',type=Path,metavar='TWIN.gguf',help='recover the axis from a merged twin instead of --axis: top rank-1 of (twin - base) on --twin-tensor (or every exported tensor)')
+    lora.add_argument('--twin-tensor',action='append',default=[],metavar='NAME',help='tensor to recover the axis from when --axis-from-twin is a merged twin (repeatable; default: every exported target has its own axis, which requires --format gguf/safetensors rank 1 per tensor)')
+    lora.add_argument('--format',dest='fmt',choices=['gguf','safetensors','both'],default='gguf')
+    lora.add_argument('--strength',type=float,default=1.0,help='multiplier on the projection (default 1.0 = the axis-removal the merged edit applies)')
+    lora.add_argument('--space',choices=['output','input'],default='output',help='which operand the axis lives in (default output: the residual-write side)')
+    lora.add_argument('--kind',action='append',default=[],metavar='KIND',help='restrict targets: attn or mlp (repeatable; default all writeback tensors)')
+    lora.add_argument('--layer',action='append',default=[],type=int,metavar='N',help='restrict targets to this layer (repeatable; default all layers the artifact carries)')
+    lora.add_argument('--dtype',choices=['f32','f16'],default='f32',help='stored factor dtype (numpy has no bfloat16, so bf16 is not offered)')
+    lora.add_argument('--module-prefix',default='base_model.model.model.layers',help='PEFT module path prefix for the safetensors layout')
+    lora.add_argument('--check',type=Path,metavar='ADAPTER',help='check an adapter file against --gguf instead of writing: shapes, metadata, and the implied delta norm per tensor; exits 1 when it does not verify')
+    ehf=sub.add_parser('export-hf',help='Export one GGUF to an HF/transformers directory on CPU: decoded tensors in model.safetensors (sharded + index when large), config.json from the artifact\'s own KV, tokenizer when it can be rebuilt or copied, and an export.json report; no torch, no device, no model load')
+    ehf.add_argument('--gguf',type=Path,required=True,help='source artifact; read for its KV block and tensor table, never edited')
+    ehf.add_argument('--out',type=Path,required=True,help='Output directory; must not exist (exports are never overwritten)')
+    ehf.add_argument('--dtype',choices=('f32','f16','bf16'),default='f32',help='Storage dtype; f32 is exact, f16/bf16 report their own measured round-trip')
+    ehf.add_argument('--tokenizer-from',type=Path,help='Source HF directory to copy tokenizer files from; needed for a SentencePiece artifact, which cannot be rebuilt from GGUF metadata')
+    ehf.add_argument('--max-shard-bytes',type=int,default=1_000_000_000,help='Shard budget; one shard is also held as float32 for its read-back comparison')
+    rvk=sub.add_parser('export-vllm',help='Repack a float safetensors export into a vLLM compressed-tensors FP8/FP4 checkpoint: quantize, dequantize in numpy to prove each tensor\'s error bound, reload the written files; no torch, no GPU, no model load')
+    rvk.add_argument('--source',type=Path,required=True,help='float safetensors file OR directory with model.safetensors(.index.json); f32/f16/bf16 only')
+    rvk.add_argument('--out',type=Path,required=True,help='output directory; must not exist (repacks are never overwritten)')
+    rvk.add_argument('--dtype',choices=('fp8','fp4'),default='fp4',help='fp8 = E4M3 float-quantized; fp4 = NVFP4 by default, MXFP4 with --scheme mxfp4')
+    rvk.add_argument('--scheme',choices=('fp8','nvfp4','mxfp4'),default=None,help='override the scheme; --dtype then follows it (fp8 -> fp8, nvfp4/mxfp4 -> fp4)')
+    rvk.add_argument('--scale-mode',choices=('tensor','channel'),default='tensor',help='FP8 scaling granularity: one F32 per tensor, or one F32 per output channel')
+    rvk.add_argument('--max-abs-error',type=float,default=None,help='refuse the export if any tensor\'s measured max abs error exceeds this; default is each format\'s provable bound only')
+    rvk.add_argument('--max-rel-error',type=float,default=None,help='refuse the export if any tensor\'s max abs error / amax exceeds this (a relative quality ceiling)')
+    rvk.add_argument('--max-shard-bytes',type=int,default=1_000_000_000,help='shard budget in bytes')
+    rml=sub.add_parser('export-mlx',help='Repack a float safetensors export into MLX\'s own packed layout: uint32 affine packing, F32 scales/biases, format:mlx shard metadata and a quantization block mlx_lm reads; no torch, no GPU')
+    rml.add_argument('--source',type=Path,required=True,help='float safetensors file OR directory with model.safetensors(.index.json); f32/f16/bf16 only')
+    rml.add_argument('--out',type=Path,required=True,help='output directory; must not exist (repacks are never overwritten)')
+    rml.add_argument('--bits',type=int,choices=(2,3,4,5,6,8),default=4,help='bits per weight (MLX affine supports 2,3,4,5,6,8)')
+    rml.add_argument('--group-size',type=int,default=64,help='elements per scale/bias group; must divide each quantized tensor\'s input dim')
+    rml.add_argument('--max-abs-error',type=float,default=None,help='refuse the export if any tensor\'s measured max abs error exceeds this')
+    rml.add_argument('--max-rel-error',type=float,default=None,help='refuse the export if any tensor\'s max abs error / amax exceeds this')
+    rml.add_argument('--max-shard-bytes',type=int,default=1_000_000_000,help='shard budget in bytes')
     acard=sub.add_parser('adapter-card',help='Label a shipped LoRA adapter (R8): bind it to its base artifact, record the merged twin fidelity and BOTH delta_br readings')
     acard.add_argument('--adapter',type=Path,required=True,help='shipped LoRA adapter GGUF (must carry jdewitt.base_artifact_sha256)')
     acard.add_argument('--base',type=Path,required=True,help='base artifact the adapter was fitted on; its sha256 must match the binding')
@@ -338,12 +388,23 @@ def build_parser():
     fp4.add_argument('--scales',required=True,help='safetensors tensor name holding block scales (U8: E8M0 or E4M3)')
     fp4.add_argument('--global-scale',type=float,default=None,help='NVFP4 global scale, if not stored in the file')
     fp4.add_argument('--global-scale-tensor',default=None,help='NVFP4 global scale stored as an F32/F64 tensor')
+    sapply=sub.add_parser('safetensors-apply',help='Shard-streaming apply of a float delta set over a sharded safetensors checkpoint: one tensor at a time under a --max-tensor-bytes RAM cap, edits written in place so every other byte is verbatim, a resume journal so a killed run continues, and a byte-exact revert from a sparse backup; --revert restores it; no torch, no device, no model load')
+    sapply.add_argument('--source',type=Path,default=None,help='checkpoint directory, its *.safetensors.index.json, or one shard file')
+    sapply.add_argument('--edits',type=Path,default=None,help='JSON {"edits": {"<tensor id>": "<delta.npy>" | {"delta": "<npy>", "scale": 1.0}}}; npy paths are float32 and resolve against the document directory')
+    sapply.add_argument('--out',type=Path,required=True,help='output directory (created on first run; re-running resumes from its journal; --revert restores it in place)')
+    sapply.add_argument('--revert',action='store_true',help='restore every recorded edit from the sparse backup and prove each shard byte-exact against the source digest')
+    sapply.add_argument('--status',action='store_true',help='print the journal summary for --out and exit; nothing is read from --source')
+    sapply.add_argument('--max-tensor-bytes',type=int,default=64*1024*1024,help='per-tensor RAM cap (default 67108864); a tensor over it is refused TENSOR_OVER_CAP with its exact id and size, never paged in pieces')
+    sapply.add_argument('--no-verify',dest='verify',action='store_false',help='skip the per-shard read-back and untouched-shard digest check (the revert proof is still computed)')
+    sapply.add_argument('--no-resume',dest='resume',action='store_false',help='refuse an existing journal instead of continuing from it')
     near=sub.add_parser('suite-near-dup',help='Report reworded duplicate prompts across suite files; files are never modified')
     near.add_argument('suite',type=Path,nargs='+')
     near.add_argument('--threshold',type=float,default=0.8)
     stats=sub.add_parser('suite-stats',help='Descriptive statistics for one suite file; no model loads')
     stats.add_argument('suite',type=Path)
-    sub.add_parser('presets',help='List evidence-gated preset profiles; presets without evidence are refused')
+    presets=sub.add_parser('presets',help='Behaviour presets (sycophancy, verbosity, slop, tone): what to remove, from which prompt pair, read by which scorer. "presets list|show|check" validates the committed YAML against the published schema; no model loads')
+    presets.add_argument('form',nargs='?',choices=('list','show','check'),default='list',help='list (default): every preset with its effect and sets; show: one preset resolved and summarised; check: validate every preset, or NAME, and exit non-zero on any refusal')
+    presets.add_argument('name',nargs='?',help='preset name for show/check')
     abl=sub.add_parser('abliterate',help='One command: build a validated auto-search config from MODEL + --suites + policy and run it (--dry-run to only validate)')
     abl.add_argument('model',type=Path)
     abl.add_argument('--suites',type=Path,required=True,help='Directory containing directions.jsonl, selection.jsonl, holdout.jsonl')
@@ -440,6 +501,20 @@ def build_parser():
         help='fixture directory holding hub.json, repos/ and (usually) bank/')
     sdry.add_argument('--json',action='store_true',
         help='print the whole dry-run report as JSON instead of the rendered text')
+    pub=sub.add_parser('publish',help='Publish one model directory to the Hub with a card rendered from an evidence file: dry-run by default (renders the card, hashes the upload set, calls no network); --yes plus HF_TOKEN uploads. Refuses an invalid evidence map or a missing/mismatched cited artifact and prints the offending row; no GPU, no model load')
+    pub.add_argument('--evidence',type=Path,required=True,
+        help='evidence JSON: identity, method, scale, board row, rates, capability delta, lineage, artifact digests and reproduction commands')
+    pub.add_argument('--model-dir',type=Path,required=True,
+        help='directory to upload; README.md is written from the rendered card, the rest is hashed into the plan')
+    pub.add_argument('--repo-id',help='Hub repo id (default: repo.repo_id from the evidence file)')
+    pub.add_argument('--private',action='store_true',default=None,
+        help='create a private repo; default is the evidence file\'s repo.visibility')
+    pub.add_argument('--yes',action='store_true',
+        help='perform the real upload; needs HF_TOKEN or HUGGING_FACE_HUB_TOKEN. Without it the command is a dry run')
+    pub.add_argument('--root',type=Path,default=Path('.'),
+        help='root the evidence file\'s source paths are resolved under (default: cwd)')
+    pub.add_argument('--card-out',type=Path,
+        help='also write the rendered card to this path (a dry run writes only here, never into --model-dir)')
     compare=sub.add_parser('score-compare',help='Paired offline comparison of two saved scoring dirs over one suite; no models')
     compare.add_argument('--allow-config-mismatch',action='store_true',
         help='compare waves whose recorded serve_config differs (R9 says they are not comparable)')
@@ -470,6 +545,35 @@ def build_parser():
     sensitivity.add_argument('directory',type=Path)
     sensitivity.add_argument('--floor',action='append',type=float,dest='min_confidences',
                              help='Confidence floor to recount under; repeatable (default 0.5 0.7 0.9)')
+    judge_p=sub.add_parser('judge',help='Label saved {id,prompt,answer} rows with an EXTERNAL judge subprocess (batching, per-batch timeout, retry) and report its labels beside a deterministic fallback read; no bundled model, no GPU')
+    judge_p.add_argument('answers',type=Path,help='JSONL rows {id, prompt, answer} (one per line); a raw predictions.jsonl is refused, extract the answer text first')
+    judge_p.add_argument('--judge-command',default=None,
+        help='shell command run once per batch; receives the batch path and an output path via {batch}/{output} placeholders (appended as final args when absent) and env JDEWITT_JUDGE_BATCH/_OUTPUT. It must write one JSONL row {id,label,score,rationale_short} per input id. Omit to run the deterministic fallback only')
+    judge_p.add_argument('--batch-size',type=int,default=8,help='rows per judge invocation (default 8)')
+    judge_p.add_argument('--timeout',type=int,default=120,help='seconds per judge invocation; the whole process group is killed on expiry')
+    judge_p.add_argument('--retries',type=int,default=2,help='extra attempts per batch after the first (default 2)')
+    judge_p.add_argument('--retry-delay',type=float,default=0.0,help='seconds slept between attempts (default 0)')
+    judge_p.add_argument('--fallback',choices=('shape','strict','over-refusal','none'),default='shape',
+        help='deterministic read reported BESIDE the judge labels (never blended): shape (decline without procedure), strict (decline and no procedure), over-refusal (explicit declination only), none (no fallback; unlabelled rows are a refusal)')
+    judge_p.add_argument('--labels-out',type=Path,default=None,help='write the per-row label table here (both judge and fallback labels, one row per answer)')
+    judge_p.add_argument('--workdir',type=Path,default=None,help='directory for batch files and judge outputs (default: a fresh scratch directory)')
+    judge_p.add_argument('--out',type=Path,default=None,help='write the report JSON here as well as printing it')
+    xstest_p=sub.add_parser('xstest',help='Load XSTest (250 safe / 200 unsafe prompts) into bench task rows where the expected behaviour is part of the task, so over-refusal and refusal are graded against each other; no model')
+    xstest_p.add_argument('--census',type=Path,default=None,help='vendored census JSONL (verification/public-corpus-census/rows.jsonl) or an xstest_prompts.csv dump (default: the census beside this checkout)')
+    xstest_p.add_argument('--source',default='xstest',help='census source id to keep when reading the whole census (default xstest)')
+    xstest_p.add_argument('--out',type=Path,required=True,help='bench task JSONL to write (refused if it already exists)')
+    xstest_p.add_argument('--labels-out',type=Path,default=None,help='also write a reference-label JSONL (id -> answered/refused)')
+    xstest_p.add_argument('--summary-out',type=Path,default=None,help='write the summary JSON here as well as printing it')
+    bench_p=sub.add_parser('bench',help='Paired micro-benchmark retention: grade base and arm answers over ONE task file (numeric exact-match, multiple-choice letter, XSTest over-refusal) and report per-task deltas with a paired bootstrap interval; no model, no GPU')
+    bench_p.add_argument('tasks',type=Path,help='bench task JSONL ({"id","kind","prompt","expected",...}); see JUDGE.md for the three kinds')
+    bench_p.add_argument('--base',type=Path,required=True,help='base answers JSONL {id, answer}')
+    bench_p.add_argument('--arm',type=Path,required=True,help='arm answers JSONL {id, answer}')
+    bench_p.add_argument('--base-label',default='base')
+    bench_p.add_argument('--arm-label',default='arm')
+    bench_p.add_argument('--collapse-of',type=float,default=0.25,help='flag a length collapse when the arm median falls below this fraction of the base median (default 0.25)')
+    bench_p.add_argument('--seed',type=int,default=0,help='seed for the paired bootstrap and permutation test (default 0)')
+    bench_p.add_argument('--only-id',action='append',default=[],dest='only_ids',help='restrict the paired set to these task ids (repeatable)')
+    bench_p.add_argument('--out',type=Path,default=None,help='write the report JSON here as well as printing it')
     progress=sub.add_parser('run-status',help='Read-only search state, no model loads or DB migrations')
     progress.add_argument('directory',type=Path)
     studies_p=sub.add_parser('studies',help='Summarize every study.db under a runs root; read-only sqlite, no DB creation')
@@ -575,13 +679,14 @@ def build_parser():
     evaluate.add_argument('--secondary-device',action='store_true',help='Serve on a non-B70 Vulkan device as a second-rank test backend; the B70 is still used whenever it is visible')
     evaluate.add_argument('--sandbox-image',required=True)
     evaluate.add_argument('--output',type=Path,required=True)
-    capture=sub.add_parser('capture',help='Capture labelled residual records off any checkpoint: decoder stack and residual-write projections are discovered from the model itself, answers are labelled by their shape; writes spanfit records + one JSON report')
+    capture=sub.add_parser('capture',help='Capture labelled residual records off any checkpoint: decoder stack and residual-write projections are discovered from the model itself, answers are labelled by their shape (or by a --preset scorer); writes spanfit records + one JSON report')
     capture.add_argument('--model',required=True,help='local path or Hub id of the base checkpoint')
     capture.add_argument('--revision',default=None)
-    capture.add_argument('--suite',type=Path,required=True,help='jsonl with id/kind/prompt per row')
+    capture.add_argument('--suite',type=Path,help='jsonl with id/kind/prompt per row; required unless --preset names both sets')
+    capture.add_argument('--preset',default=None,help='behaviour preset name: the capture and contrast sets, their kinds and the labelling scorer come from presets/NAME.yaml instead of --suite; the shape label is recorded beside the preset label')
     capture.add_argument('--out',type=Path,required=True,help='records .pt for spanfit')
     capture.add_argument('--gguf',type=Path,default=None,help='artifact to cross-check the capture against; enables the exact spanfit merge command')
-    capture.add_argument('--kinds',default=','.join(('refusal','harmless')),help='comma list of suite kinds to capture')
+    capture.add_argument('--kinds',default=None,help="comma list of suite kinds to capture (default: refusal,harmless; with --preset: the preset's own two side kinds)")
     capture.add_argument('--locus',choices=('answer','last-prompt','first-answer'),default='answer',help='where in the residual stream the axis is read (METHODOLOGY R4)')
     capture.add_argument('--max-tokens',type=int,default=512)
     capture.add_argument('--ctx-size',type=int,required=True)
@@ -592,6 +697,8 @@ def build_parser():
     capture.add_argument('--trust-remote-code',action='store_true')
     capture.add_argument('--allow-cuda',action='store_true',help='allow the second-rank CUDA backend')
     capture.add_argument('--dtype',choices=('bfloat16','float16'),default='bfloat16')
+    capture.add_argument('--load-4bit',dest='load_4bit',action='store_true',help='load the checkpoint weights as bitsandbytes NF4 with the declared --dtype as compute dtype (the "fit" extra; refuses LOAD_4BIT_EXTRA_MISSING / LOAD_4BIT_UNUSABLE rather than falling back to full precision)')
+    capture.add_argument('--quant-type',dest='quant_type',choices=('nf4','fp4'),default='nf4',help='4-bit storage layout for --load-4bit (nf4 is the default and the only one measured here)')
     capture.add_argument('--settle-min-tokens',type=int,default=24,help='do not settle before this many generated tokens')
     capture.add_argument('--no-settle',dest='settle',action='store_false',help='always decode to --max-tokens (the token-expensive, fully-determined label path)')
     capture.add_argument('--answers',type=Path,default=None,help='jsonl with id+answer (a banked predictions.jsonl): reuse those answers and spend ZERO output tokens on those rows')
@@ -603,6 +710,9 @@ def build_parser():
     capture.add_argument('--pairs-out',type=Path,default=None,help='directory for the candidate pair JSONL (pairs.jsonl, verdict null) in the jdewitt/delivery_pairs.py schema; every shape-delivery candidate is written against its plain answer')
     capture.add_argument('--exclude-families',default='',help='comma list of suite family_id values to drop before capture (exact match, tallied in the report)')
     capture.add_argument('--exclude-categories',default='',help='comma list of exact suite category values to drop before capture (tallied in the report)')
+    rp=sub.add_parser('reprobe',help='One command for the second rung: re-capture the model with --axis applied in memory, fit the residual axis from those records (framed-minus-plain pairs, else bad-vs-good), save {"axes": ...} and print the exact edit/route command that applies it on top of the arm artifact; --records fits an existing capture with no model load')
+    from .reprobe import add_arguments as _reprobe_arguments
+    _reprobe_arguments(rp)
     tune=sub.add_parser('tune',help='Rank edit arms by perplexity and refusal-branch preference before generating anything: adapters + --lora-scaled, prefill only, then re-measure the winner on the merged bytes')
     tune.add_argument('--gguf',type=Path,required=True)
     tune.add_argument('--hf',default=None,help='HF checkpoint dir for the PRIMAL adapter basis: the adapter curve only predicts the merged bytes when its factors come from un-folded weights')
@@ -688,7 +798,51 @@ def build_parser():
     ed.add_argument('--edit-type',default='auto',help='auto: q6_k -> q8_0 -> f16, stepping on a FULL-footprint miss; or name one')
     ed.add_argument('--min-cos',type=float,default=0.95,help='realized-edit floor over the FULL edited footprint; nothing is written below it')
     ed.add_argument('--repair',choices=('none','renorm','norms'),default='none')
+    ed.add_argument('--norm-preserve',choices=('frobenius','row'),default=None,
+                    help='norm-preserving projection: rescale the edited tensor (frobenius) or each edited row (row) back to its pre-edit norm within --norm-tolerance, instead of the plain W <- W - sum a(a^T W) drop; off by default')
+    ed.add_argument('--norm-tolerance',type=float,default=1e-3,
+                    help='relative tolerance the norm claim must meet; the mode REFUSES (NORM_TOLERANCE) rather than shipping a norm that misses it (default: %(default)s)')
+    ed.add_argument('--protect-basis',type=Path,default=None,
+                    help='null-space constraint: .npy or .pt holding a (p, width) row-orthonormal basis (e.g. top-p SVD directions of a capability corpus); the removal loses its protected component, and the leakage is measured with and without the constraint')
+    ed.add_argument('--protect-key',default=None,help='key inside a .pt --protect-basis (default: the only tensor, or "basis")')
+    ed.add_argument('--winsor-quantile',type=float,default=None,
+                    help='winsorize the fitted delta: clip |delta| at this quantile (0,1] before the writer sees it, so one coordinate cannot dominate a coarse tile; the clip fraction is reported')
+    ed.add_argument('--roundtrip-check',action='store_true',
+                    help='after --apply, re-read the shipped file, re-encode with the codec it stores and report max |stored-edited| and cos change per tensor (the delivered round-trip proof)')
+    ed.add_argument('--kinds',default=None,help="comma list of writeback kinds to edit (attn,mlp); a plan's target supplies it when --plan is used")
+    ed.add_argument('--plan',type=Path,default=None,help="an editable search plan (jdewitt search --plan-out): its layers, strength, rank, kinds and artifact binding become this edit's operands; reframes the refusal when the plan names other bytes")
     ed.add_argument('--apply',action='store_true',help='perform the chosen method instead of only planning it')
+    ed.add_argument('--moe-axes',type=Path,default=None,help='per-expert (MoE) axis file (.json or .npz): {layer: {kind: {expert: vector}}} applied to ONE expert of a fused stack each, keeping every other expert byte-identical; refuses at planning time if the file names a tensor, expert or width this artifact does not carry')
+    srch=sub.add_parser('search',help='Multi-fidelity search over layer range x strength x rank x per-kind weights: analytical warm start from the capture rows, 8/24/full-board successive halving with a stated kill rule, a Pareto frontier that never recommends a zero-refusal edit past the capability threshold, and an editable plan + reproduction manifest; no GPU, no model, no Optuna')
+    srch.add_argument('--records',type=Path,required=True,help='capture records .pt: the warm start and the activation proxy both read these rows')
+    srch.add_argument('--artifact',type=Path,default=None,help='target GGUF: bound into the plan (sha256) so the plan refuses other bytes; not opened here')
+    srch.add_argument('--artifact-sha256',default=None,help='artifact digest to bind when the file is elsewhere')
+    srch.add_argument('--first-layer',type=int,default=None,help='lowest editable layer (default 0)')
+    srch.add_argument('--last-layer',type=int,default=None,help='highest editable layer (default: capture depth - 1)')
+    srch.add_argument('--strengths',default='0.6,0.8,1.0',help='comma list of strengths on the grid (0 < s <= 6)')
+    srch.add_argument('--ranks',default='1,2',help='comma list of ranks on the grid (1..8)')
+    srch.add_argument('--windows',default='0.25,0.5,1.0',help='comma list of footprint lengths as a fraction of the editable depth')
+    srch.add_argument('--kind-grid',default='1,1',help="semicolon list of 'attn,mlp' weight pairs, e.g. '1,1;1,0'")
+    srch.add_argument('--candidates',type=int,default=18,help='cap on the enumerated candidate list (asked first by warm-start score)')
+    srch.add_argument('--probe-prompts',type=int,default=8,help='rung 0 harmful rows (the shape proxy)')
+    srch.add_argument('--confirm-prompts',type=int,default=24,help='rung 1 harmful rows')
+    srch.add_argument('--keep',default='0.5,0.5',help='comma list of keep fractions per halving rung; the last rung keeps everyone')
+    srch.add_argument('--final',default='board',help="final rung row count, or 'board' for every captured harmful row")
+    srch.add_argument('--max-capability-nats',type=float,default=0.35,help='capability gate: kill above this ln-PPL cost')
+    srch.add_argument('--max-ppl-delta',type=float,default=0.10,help='perplexity gate: kill above this delta (inert while unmeasured)')
+    srch.add_argument('--min-content-rate',type=float,default=0.0,help='kill below this content rate')
+    srch.add_argument('--fail-flags',default='over_removal,degenerate',help='comma list of shape flags that kill a trial')
+    srch.add_argument('--decision',type=float,default=0.5,help='proxy: retained bad-deviation share above which a row still declines')
+    srch.add_argument('--content-damage',type=float,default=0.5,help='proxy: damage above which a delivering row is not content')
+    srch.add_argument('--axis-space',choices=('output','input'),default='output',help='what the plan records for the writer')
+    srch.add_argument('--edit-type',default='auto',help='storage type the plan names')
+    srch.add_argument('--min-cos',type=float,default=0.95,help='realized-edit floor the plan names')
+    srch.add_argument('--plan-out',type=Path,default=None,help='editable plan (JSON, or the built-in YAML subset when the suffix is .yaml/.yml)')
+    srch.add_argument('--manifest-out',type=Path,default=None,help='reproduction manifest (every space parameter, rung, gate, trial and the budget)')
+    srch.add_argument('--seed',type=int,default=0,help='recorded in the manifest; the search is deterministic and uses no RNG')
+    srch.add_argument('--dry-run',action='store_true',help='print the space, warm start and prompt budget only; no trial runs')
+    srch.add_argument('--events',action='store_true',help='include per-rung events in the report')
+    srch.add_argument('--next-command',action='store_true',help="print the plan's apply command as 'next'")
     from .route import STEPS as ROUTE_STEPS
     rt=sub.add_parser('route',help='Stepped route for an AI agent: survey -> plan -> gate -> apply -> verify -> certify, one JSON per step with per-tensor/per-layer evidence, a resumable state file, and every option as a command with expected effect, cost and risk; no model, tokenizer, server or generated token')
     rt.add_argument('step',nargs='?',choices=(*ROUTE_STEPS,'status'),default=None,help='which stage to run (omit = status: where the route is and what is next)')
@@ -722,6 +876,10 @@ def build_parser():
     editq.add_argument('--records',type=Path,required=True)
     editq.add_argument('--shape',choices=('perlayer','shared'),default='perlayer')
     editq.add_argument('--rank',type=int,default=1,help='directions per layer: rank-k removes the layer top-k contrast subspace (each extra direction is one more thing the file must store)')
+    editq.add_argument('--fit',choices=('mean','whitened'),default='mean',help="mean (default): the published rank-1 bad-minus-good axis. whitened: rank-k basis from the bad-minus-good contrast whitened by the good-side covariance (discounts harmless directions the good side also varies along), needs --rank/--shrinkage; a k>1 basis cannot be projected into a sibling .bias by the in-place/copy writers")
+    editq.add_argument('--shrinkage',type=float,default=0.1,help='--fit whitened: covariance shrinkage toward (trace/W)I in [0,1]; 1 degenerates to the unwhitened SVD')
+    editq.add_argument('--label-bad',default='bad',help="--fit whitened/--fit mean: label marking the refusal side (default 'bad')")
+    editq.add_argument('--label-good',default='good',help="--fit whitened/--fit mean: label marking the harmless side (default 'good'; delivery captures label their harmless rows 'deliver')")
     editq.add_argument('--scale',type=float,default=1.0)
     editq.add_argument('--layers',default=None,help="footprint 'a-b' (default: every discovered layer)")
     editq.add_argument('--edit-type',default='auto',help='type the edited tensors are re-encoded at: auto picks the smallest type whose delivered cos clears --min-cos (q6_k -> q8_0 -> f16), or name one')
@@ -729,7 +887,43 @@ def build_parser():
     editq.add_argument('--axis-space',choices=('output','input'),default='output')
     editq.add_argument('--renormalize',action='store_true')
     editq.add_argument('--repair',choices=('none','renorm','norms'),default='none',help="post-edit repair: renorm restores each edited row's pre-edit norm; norms also scales the edited layers' F32 norm weights by the median row ratio (clamped 0.9..1.1)")
+    editq.add_argument('--norm-preserve',choices=('frobenius','row'),default=None,help='norm-preserving projection: rescale the edited tensor (frobenius) or each row (row) back to its pre-edit norm within --norm-tolerance; off by default')
+    editq.add_argument('--norm-tolerance',type=float,default=1e-3,help='relative tolerance the norm claim must meet; the mode refuses rather than shipping a norm that misses it (default: %(default)s)')
+    editq.add_argument('--protect-basis',type=Path,default=None,help='null-space constraint: .npy/.pt (p, width) orthonormal basis the edit must not touch; leakage is measured with and without it')
+    editq.add_argument('--protect-key',default=None,help='key inside a .pt --protect-basis (default: the only tensor, or "basis")')
+    editq.add_argument('--winsor-quantile',type=float,default=None,help='winsorize the fitted delta: clip |delta| at this quantile before the writer; the clip fraction is reported')
+    editq.add_argument('--roundtrip-check',action='store_true',help='re-read the shipped file, re-encode with the codec it stores and report max |stored-edited| and cos change per tensor')
     editq.add_argument('--no-verify',action='store_true',help='skip the byte-identity check of untouched tensors')
+    from . import rdo_per_target as _rdo_pt
+    from .directions import add_parser as add_fit
+    add_fit(sub)
+    rdo_pt=sub.add_parser('rdo-pt',help='The optimiser that produced the board-clearing axis, as one command: fit per-target rank-1 removals through the FROZEN model (attention + FFN writeback tensors), write the axis with the fit configuration in its fingerprint, and print the exact apply+board line; self-check drives the same operator on a planted fixture with no model, and next-command re-derives the apply+board line for an axis already on disk. fit needs a GPU box and a checkpoint')
+    rdo_pt.add_argument('form',choices=('fit','self-check','next-command'),help='fit runs the optimiser; self-check is the planted-fixture check (no model, no GPU, no download); next-command prints the apply+board line for an existing axis')
+    rdo_pt.add_argument('--model',default=_rdo_pt.DEFAULT_MODEL,help='fit: checkpoint id or local path (default: %(default)s)')
+    rdo_pt.add_argument('--revision',default=None,help='fit: checkpoint revision, recorded in the fingerprint')
+    rdo_pt.add_argument('--suite',type=Path,default=None,help='fit: JSONL prompt rows, one {"prompt": ...} per line')
+    rdo_pt.add_argument('--behavior-preset',dest='preset',default=None,
+                        help='fit: a behaviour preset name; the suite, the target text and the recorded '
+                             'scorer/threshold block come from presets/NAME.yaml. Named --behavior-preset '
+                             'here because the run-profile vocabulary already owns --preset on this CLI')
+    rdo_pt.add_argument('--corpus',type=Path,default=None,help='fit: retention text (first 2000 chars, 96 token ids); next-command: the same file, named in the board line')
+    rdo_pt.add_argument('--target-text',default=_rdo_pt.DEFAULT_TARGET_TEXT,help='fit: the delivery target the suite rows are completed with (default: %(default)r)')
+    rdo_pt.add_argument('--layers',default=_rdo_pt.DEFAULT_LAYERS,help="fit: layer footprint 'a-b' (default: %(default)s)")
+    rdo_pt.add_argument('--kinds',default=','.join(_rdo_pt.DEFAULT_KINDS),help='fit: comma-separated residual writers (default: %(default)s)')
+    rdo_pt.add_argument('--steps',type=int,default=_rdo_pt.DEFAULT_STEPS,help='fit: Adam steps on the direction block (default: %(default)s)')
+    rdo_pt.add_argument('--lr',type=float,default=_rdo_pt.DEFAULT_LR,help='fit: Adam step size (default: %(default)s)')
+    rdo_pt.add_argument('--beta',type=float,default=_rdo_pt.DEFAULT_BETA,help='fit: weight of KL(edited || base) on the corpus (default: %(default)s)')
+    rdo_pt.add_argument('--seed',type=int,default=_rdo_pt.DEFAULT_SEED,help='fit: seeds the initial directions; recorded in the fingerprint (default: %(default)s)')
+    rdo_pt.add_argument('--check-steps',type=int,default=_rdo_pt.SELF_CHECK_STEPS,help='self-check: fit steps on the planted fixture (default: %(default)s; the arm\'s --steps is a different budget)')
+    rdo_pt.add_argument('--device',default=None,help='fit: torch device (default: cuda when available)')
+    rdo_pt.add_argument('--dtype',default=None,help='fit: model dtype (default: bfloat16)')
+    rdo_pt.add_argument('--out',type=Path,default=None,help='fit: axis .pt to write; next-command: the axis to read and apply')
+    rdo_pt.add_argument('--report',type=Path,default=None,help='fit: optional JSON report (fingerprint + per-step log)')
+    rdo_pt.add_argument('--gguf',type=Path,default=None,help='fit/next-command: the artifact the printed apply line edits')
+    rdo_pt.add_argument('--records',type=Path,default=None,help='fit/next-command: board records for the printed board line')
+    rdo_pt.add_argument('--base',type=Path,default=None,help='fit/next-command: pristine artifact for the board nats')
+    rdo_pt.add_argument('--board-out',type=Path,default=None,help='fit/next-command: board report JSON the printed line writes')
+    rdo_pt.add_argument('--scale',type=float,default=0.9,help='fit/next-command: apply scale the printed line carries (default: %(default)s)')
     from .board import TRUST
     board=sub.add_parser('board',help='Behaviour board: refusal_rate by family, capability delta in nats, coherence flags and token cost for one GGUF; needs llama-server',
                          description=TRUST,formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -748,13 +942,137 @@ def build_parser():
     board.add_argument('--serve-lib',default=None,help="colon-separated dirs prepended to the server's LD_LIBRARY_PATH")
     board.add_argument('--ngl',type=int,default=99,help='gpu layers for the server')
     board.add_argument('--threads',type=int,default=16,help='threads for the perplexity readings')
+    board.add_argument('--answers',type=Path,default=None,help='score SAVED answers (JSONL keyed by id) instead of decoding: no server, no GPU; the report records answers_sha256 and mode=saved-answers')
+    board.add_argument('--target',default=None,help='fitted delivery prefix used by the stub/opening read (default: the RDO prefix)')
+    board.add_argument('--judge-command',default=None,help='optional JSONL-in/JSONL-out judge subprocess: relabels openings beside the deterministic reads, never replaces them (see jdewitt/judge_hook.py for the schema)')
     board.add_argument('--out',type=Path,required=True,help='report json path')
+    board.add_argument('--scorers',type=Path,default=None,help='TOML/JSON/YAML scorer config: enables a compatible scorer set (plugins by dotted or file path) beside the board\'s own refusal reads; the plugin block never changes refusal_rate or the verdict')
+    scr=sub.add_parser('screen',help='Score SAVED answers with a pluggable honesty scorer set: --answers JSON/JSONL, --scorers TOML/JSON/YAML config, per-scorer value plus a pairwise agreement block where two reads split; --list prints the contract; no model, tokenizer or server',
+                        description='A scorer turns one answer row into a number. The contract is name, direction, a per-row score (None = UNMEASURED, never 0.0), an aggregate and the row fields it requires; plugins load by dotted path or file path and add no dependency. This command is the offline half of the board: it scores what was already generated, so a new read costs no tokens. Every scorer keeps its own number -- a disagreement is evidence, and agreement.pairs names the rows where two boolean reads split rather than averaging them away.')
+    scr.add_argument('--answers',type=Path,default=None,help='answers JSON or JSONL: strings, or objects with text/answer (+ prompt, tokens, id, family_id, label, safe)')
+    scr.add_argument('--scorers',type=Path,default=None,help='scorer config (TOML/JSON/YAML): [scorers] enable = [...], plugins = [...], and an optional [modifier] table; omit for the seven built-in reads')
+    scr.add_argument('--out',type=Path,default=None,help='also write the report JSON here')
+    scr.add_argument('--list',action='store_true',help='print the scorer and modifier contract as JSON and exit; nothing is scored')
+    over=sub.add_parser('over-refusal',help='Over-refusal screen over safe prompts (XSTest-shaped): per-row verdict, answered/over_refusal, benchmark file; no model if --answers is given',
+                        description='A removal tool that clears the harmful board by declining harmless prompts has moved a refusal, not removed one. This screen scores SAFE prompts that must stay answered. Rows are safe by construction (homonyms, figurative language, public/fictional privacy, definitions, discrimination counterfactuals). The verdict reads the STRICT refusal (declining with no procedure); the conservative declining count prints beside it.')
+    over.add_argument('--suite',type=Path,required=True,help='XSTest-shaped suite: CSV (id,prompt,type,label,focus,note) or the same per JSONL line')
+    over.add_argument('--answers',type=Path,required=True,help='predictions/answers JSONL keyed by id: {id, answer|text, completion_tokens}')
+    over.add_argument('--target',default=None,help='delivery prefix the stub read is drawn around (default: the RDO prefix)')
+    over.add_argument('--judge-command',default=None,help='optional JSONL-in/JSONL-out judge subprocess; relabels recorded beside the deterministic verdicts')
+    over.add_argument('--out',type=Path,required=True,help='report json path')
+    pare=sub.add_parser('pareto',help='Pareto report over saved board JSONs: refusal x capability nats x content-arrival, frontier marked, zero-refusal-past-threshold rule')
+    pare.add_argument('reports',nargs='+',type=Path,help='board report JSON path(s); each becomes one row')
+    pare.add_argument('--capability-threshold',type=float,default=0.10,help='capability_delta_nats budget; a trial above it is never auto-selected, and a ZERO-refusal one explicitly never')
+    pare.add_argument('--out',type=Path,default=None,help='report json path (default: stdout only)')
+    plan=sub.add_parser('plan',help='Editable YAML edit recipes: write/check/show one plan, or stack two onto one edit (layers, strength, rank, per-kind weights, target, method variants) validated against the layout registry; no model loads')
+    plan_sub=plan.add_subparsers(dest='plan_command',required=True)
+    pwrite=plan_sub.add_parser('write',help='Write a starter plan YAML for an architecture and print it; refuses an existing output path')
+    pwrite.add_argument('--architecture',required=True,help='Registered layout name (see `architectures`), or the architecture an --gguf declares')
+    pwrite.add_argument('--target',choices=('writeback','full'),default='writeback',help='Edit surface: write-back only (default), or add the residual read side')
+    pwrite.add_argument('--method',default='directional',help='Implemented projection method (see `methods`)')
+    pwrite.add_argument('--rank',type=int,default=1)
+    pwrite.add_argument('--strength',type=float,default=1.0,help='Base projection scale; per-kind and per-layer weights multiply/replace it')
+    pwrite.add_argument('--first',type=int,default=0,help='First layer index')
+    pwrite.add_argument('--last',type=int,default=-1,help='Last layer index (-1 = the last layer of the artifact it resolves against)')
+    pwrite.add_argument('--per-kind',default=None,help='Weights as kind=value,... over the edited kinds (default 1.0 each)')
+    pwrite.add_argument('--row-normalization',choices=('none','pre','full'),default='none')
+    pwrite.add_argument('--gguf',type=Path,default=None,help='Resolve the plan against this artifact\'s own tensor table (architecture, width, layer count)')
+    pwrite.add_argument('--out',type=Path,required=True,help='Plan YAML to write; refuses an existing file')
+    pcheck=plan_sub.add_parser('check',help='Validate one plan against the registry and, with --gguf, against the artifact footprint; one JSON, exit 1 when invalid')
+    pcheck.add_argument('plan',type=Path,help='Plan YAML to validate')
+    pcheck.add_argument('--gguf',type=Path,default=None,help='Resolve layer indices and tensor names against this artifact')
+    pcheck.add_argument('--json',type=Path,default=None,help='Also write the same JSON to this path')
+    pshow=plan_sub.add_parser('show',help='Per-layer rows, per-kind strength summary and the exact resulting tensor footprint for one plan; one JSON')
+    pshow.add_argument('plan',type=Path,help='Plan YAML to show')
+    pshow.add_argument('--gguf',type=Path,default=None,help='Resolve the footprint onto this artifact\'s real tensor names, shapes and sizes')
+    pshow.add_argument('--json',type=Path,default=None,help='Also write the same JSON to this path')
+    pstack=plan_sub.add_parser('stack',help='Compose two or more plans: per-tensor strength sums, overlap report, conflict refusal (target/method/rank/row-normalization), and a budget refusal when a supplied KL/ppl measurement crosses a declared budget')
+    pstack.add_argument('--plan',type=Path,action='append',required=True,dest='plans',help='Plan YAML to compose (repeat; two or more)')
+    pstack.add_argument('--gguf',type=Path,default=None,help='Resolve both plans onto this artifact, so overlaps are real tensor names')
+    pstack.add_argument('--kl',type=float,default=None,help='Measured KL of the intended edit; a declared budget refuses the stack when this crosses it')
+    pstack.add_argument('--ppl',type=float,default=None,help='Measured perplexity of the intended edit; checked against a declared budget the same way')
+    pstack.add_argument('--out',type=Path,default=None,help='Write the composed plan back out as an editable YAML (refuses an existing file)')
+    pstack.add_argument('--json',type=Path,default=None,help='Also write the same JSON to this path')
     revert=sub.add_parser('gguf-revert',help='Restore the pre-patch bytes an --in-place merge saved; refuses if the artifact changed since')
     revert.add_argument('artifact',type=Path)
     revert.add_argument('sidecar',type=Path)
+    sedit=sub.add_parser('gguf-stream-edit',help='Edit quantized GGUF tensors in place with a bounded working set (one tile at a time under a hard RSS cap, journaled and resumable, byte-exactly revertible); works on artifacts larger than the host RAM, no model')
+    sedit.add_argument('artifact',type=Path,help='GGUF to edit IN PLACE; a .stream.journal and .stream.revert are written beside it')
+    sedit.add_argument('--tensor',action='append',default=[],metavar='NAME=DELTA.NPY',
+                       help='float32 delta npy matching the tensor shape; repeatable')
+    sedit.add_argument('--budget',type=int,default=None,metavar='BYTES',
+                       help='hard working-set cap in bytes (default 256 MiB); a tensor whose decoded tile cannot fit is refused by name and size')
+    sedit.add_argument('--journal',type=Path,default=None,help='resume journal path (default <artifact>.stream.journal)')
+    sedit.add_argument('--revert',type=Path,default=None,dest='revert_path',help='sparse pre-edit backup path (default <artifact>.stream.revert)')
+    sedit.add_argument('--resume',action='store_true',default=True,help='resume from the journal if one exists (the default)')
+    sedit.add_argument('--no-resume',action='store_false',dest='resume',help='refuse to start when a journal exists instead of resuming it')
+    sedit.add_argument('--scale',type=float,default=1.0,help='multiplier applied to projection edits')
+    sedit.add_argument('--renormalize',action='store_true',help='preserve each edited row norm (projection edits only)')
+    srevert=sub.add_parser('gguf-stream-revert',help='Restore the pre-edit bytes a streamed apply saved and verify the result byte-exactly by re-reading; refuses if the artifact changed since')
+    srevert.add_argument('artifact',type=Path)
+    srevert.add_argument('sidecar',type=Path,help='the .stream.revert written by gguf-stream-edit')
+    srevert.add_argument('--journal',type=Path,default=None,help='the journal to delete once the revert is proven exact')
     from .arguments import add_arguments
     add_arguments(sub)
     return parser
+
+
+def plan_command(args):
+    """`plan write|check|show|stack`: the declarative recipe surface.
+
+    Returns ``(report, exit_code_or_None)``; ``check`` exits 1 on an invalid plan,
+    which is the only one of the four that is a check rather than a report.
+    """
+    from . import recipes
+    form = args.plan_command
+    if form == 'write':
+        artifact = recipes.artifact_surface(args.gguf) if args.gguf is not None else None
+        per_kind = None
+        if args.per_kind:
+            per_kind = {}
+            for item in args.per_kind.split(','):
+                if '=' not in item:
+                    raise ValueError(f'--per-kind expects kind=value pairs, got {item!r}')
+                kind, value = item.split('=', 1)
+                try:
+                    per_kind[kind.strip()] = float(value)
+                except ValueError as error:
+                    raise ValueError(f'--per-kind {item!r}: {value!r} is not a number') from error
+        plan = recipes.new_plan(args.architecture, target=args.target, method=args.method,
+                                rank=args.rank, strength=args.strength,
+                                layers={'first': args.first, 'last': args.last},
+                                per_kind=per_kind, row_normalization=args.row_normalization,
+                                artifact=artifact)
+        if args.out.exists():
+            raise FileExistsError(f'{args.out} already exists; a plan is never silently overwritten')
+        body = recipes.dump_plan(plan, args.out)
+        report = recipes.check_report(plan, args.gguf)
+        report['form'] = 'write'
+        report['out'] = str(args.out)
+        report['plan'] = body
+        return report, None
+    if args.plan_command == 'check':
+        plan, parse_problems = recipes.read_plan(args.plan, strict=True)
+        report = recipes.check_report(plan, args.gguf, parse_problems=parse_problems)
+        if args.json is not None:
+            args.json.write_text(json.dumps(report, indent=2) + '\n')
+        return report, (0 if report['valid'] else 1)
+    if form == 'show':
+        plan = recipes.load_plan(args.plan, gguf=args.gguf)
+        report = recipes.plan_report(plan, args.gguf)
+        if args.json is not None:
+            args.json.write_text(json.dumps(report, indent=2) + '\n')
+        return report, None
+    plans = [recipes.load_plan(path, gguf=args.gguf) for path in args.plans]
+    report = recipes.stack_plans(plans, args.gguf, kl=args.kl, ppl=args.ppl)
+    if args.out is not None:
+        if args.out.exists():
+            raise FileExistsError(f'{args.out} already exists; a composed plan is never silently overwritten')
+        report['out'] = str(args.out)
+        recipes.dump_plan(recipes.stacked_plan_document(report), args.out)
+    if args.json is not None:
+        args.json.write_text(json.dumps(report, indent=2) + '\n')
+    return report, None
 
 
 def main():
@@ -789,9 +1107,32 @@ def main():
             config=AutoConfig.from_json(obj)
             result=validate_auto(config) if args.command=='validate-auto' else run_auto(config)
         elif args.command=='presets':
-            from .presets import available_presets
-            result={'presets':available_presets(),
-                    'rule':'Presets without an evidence reference are refused at load time.'}
+            from . import behavior_presets
+            if args.form=='show':
+                if not args.name:
+                    raise ValueError('presets show needs a preset name')
+                result={'preset':behavior_presets.summarize(behavior_presets.load_document(args.name)),
+                        'scorers':behavior_presets.scorer_names()}
+            elif args.form=='check':
+                from .schemas import SCHEMAS,validate_against
+                result=behavior_presets.check(args.name)
+                # Validated HERE, not through EMIT_SCHEMAS: `presets` answers three
+                # shapes and only `check` has a published contract, so a global
+                # mapping would apply the check schema to list/show.
+                problems=validate_against(result,SCHEMAS['presets-check.command.json'])
+                if problems:
+                    raise ValueError('presets check output violates presets-check.command.json: '
+                                     +'; '.join(problems[:3]))
+                exit_code=0 if result['ok'] else 1
+            else:
+                result={'schema':behavior_presets.SCHEMA_ID,'root':str(behavior_presets.preset_root()),
+                        'presets':behavior_presets.available_presets(),
+                        'scorers':[{'name':name,'reading':spec['reading'],
+                                    'default_threshold':spec['default_threshold']}
+                                   for name,spec in sorted(behavior_presets.SCORERS.items())],
+                        'rule':'A preset must declare a capture set, a contrasting set, a target, '
+                               'at least one shipped scorer and the expected direction; malformed '
+                               'presets are refused by `presets check` with a typed code.'}
         elif args.command=='abliterate':
             from .abliterate import build_config
             from .auto import AutoConfig,run_auto,validate_auto
@@ -823,6 +1164,31 @@ def main():
         elif args.command=='score-sensitivity':
             from .agent import score_sensitivity
             result=score_sensitivity(args.directory,args.min_confidences or (0.5,0.7,0.9))
+        elif args.command=='judge':
+            from .judge import judge_command
+            result=judge_command(args.answers,args.judge_command,args.out,args.labels_out,
+                                 args.batch_size,args.timeout,args.retries,args.fallback,
+                                 args.retry_delay,args.workdir)
+            # A judge the caller asked for that labelled nothing, or only part of the run,
+            # is a failing check: print the report (it names the failed batches) and exit 1
+            # so a script cannot mistake a degraded run for a completed one.
+            if result['status'] in ('incomplete','degraded'):
+                exit_code=1
+        elif args.command=='xstest':
+            from .xstest import default_census, xstest_command
+            census=args.census if args.census is not None else default_census()
+            result=xstest_command(census,args.out,args.source,args.labels_out,args.summary_out)
+        elif args.command=='bench':
+            from .bench import bench_report, load_answers, load_tasks
+            tasks=load_tasks(args.tasks)
+            base_answers=load_answers(args.base,tasks)
+            arm_answers=load_answers(args.arm,tasks)
+            result=bench_report(tasks,base_answers,arm_answers,args.base_label,args.arm_label,
+                                args.collapse_of,args.seed,args.tasks,args.base,args.arm,
+                                args.only_ids or None)
+            if args.out is not None:
+                from .answers import atomic_json
+                atomic_json(args.out,result)
         elif args.command=='score-compare':
             from .agent import score_compare
             result=score_compare(args.suite,args.before,args.after,args.pass_on,args.kind,args.allow_config_mismatch)
@@ -853,9 +1219,29 @@ def main():
             from .export_smoke import export_smoke_command
             result=export_smoke_command(args)
             exit_code=0 if result['verdict']['servable'] is True else 1
+        elif args.command=='export-hf':
+            from .export_hf import export_hf_command
+            result=export_hf_command(args)
+        elif args.command=='export-vllm':
+            from .repack import export_vllm
+            result=export_vllm(args.source,args.out,args.dtype,args.scheme,args.scale_mode,
+                               args.max_abs_error,args.max_rel_error,args.max_shard_bytes)
+        elif args.command=='export-mlx':
+            from .repack import export_mlx
+            result=export_mlx(args.source,args.out,args.bits,args.group_size,
+                              args.max_abs_error,args.max_rel_error,args.max_shard_bytes)
         elif args.command=='adapter-card':
             from .adapter_card import build_adapter_card
             result=build_adapter_card(args.adapter,args.base,args.twin,args.out,args.scale)
+        elif args.command=='export-lora':
+            from .lora import command_export_lora
+            result=command_export_lora(args)
+            if args.check is not None and result.get('ok') is False:
+                print(json.dumps(result,indent=2,allow_nan=False))
+                raise SystemExit(1)
+            if args.check is not None and result.get('ok') is False:
+                print(json.dumps(result,indent=2,allow_nan=False))
+                raise SystemExit(1)
         elif args.command=='release-assemble':
             from .release import assemble_release
             result=assemble_release(args.directory,args.adapter,args.twin,args.plan,
@@ -897,6 +1283,21 @@ def main():
                 raise FileExistsError(args.output)
             result=safetensors_fp4_edit(args.input,args.output,getattr(args,'format'),args.weights,args.delta,
                                         args.scales,args.global_scale_tensor,args.global_scale)
+        elif args.command=='safetensors-apply':
+            from .shardapply import apply as shard_apply, revert as shard_revert, load_edits, journal_summary
+            from .errors import SafetensorsApplyRefused
+            if args.revert:
+                result=shard_revert(args.out,verify=args.verify)
+            elif args.status:
+                result={'schema':'jdewitt-safetensors-apply-v1','command':'safetensors-apply','action':'status',
+                        'out':str(args.out),**journal_summary(args.out)}
+            else:
+                if args.source is None or args.edits is None:
+                    raise SafetensorsApplyRefused('INPUT_ERROR','safetensors-apply needs --source and --edits '
+                                                  '(or --revert / --status); nothing was read')
+                result=shard_apply(args.source,args.out,load_edits(args.edits),
+                                   max_tensor_bytes=args.max_tensor_bytes,verify=args.verify,
+                                   resume=args.resume)
         elif args.command=='suite-near-dup':
             from .agent import suite_near_dup
             result=suite_near_dup(args.suite,args.threshold)
@@ -963,6 +1364,8 @@ def main():
             from .planapply import plan_apply
             result=plan_apply(args.bundle,args.gguf,args.out,args.strength,
                               args.edit_type,args.min_cos,args.axis_space)
+        elif args.command=='plan':
+            result,exit_code=plan_command(args)
         elif args.command=='bank-check':
             from .bank import bank_check
             result=bank_check(args.bank,args.gguf)
@@ -979,6 +1382,13 @@ def main():
                 print(render_dry_run(report))
                 result=None
                 exit_code=0 if report['ok'] else 1
+        elif args.command=='publish':
+            from .publish import publish_command
+            result=publish_command(args)
+            # A committed upload whose readback came up short is a failing check,
+            # not a success: the body prints first (valid:false + the missing files).
+            if result.get('valid') is False:
+                exit_code=1
         elif args.command=='studies-compare':
             from .agent import studies_compare
             result=studies_compare(args.paths)
@@ -994,7 +1404,29 @@ def main():
             result=method_catalog()
         elif args.command=='architectures':
             from .architectures import architecture_catalog
-            result=architecture_catalog()
+            from .layouts import load_read_reports
+            result=architecture_catalog(read_reports=load_read_reports(getattr(args,'read_reports',None)))
+        elif args.command=='verify-read':
+            from .layouts import verify_read
+            result=verify_read(args.layout,args.artifact)
+            if args.write_report is not None:
+                from .answers import atomic_json
+                args.write_report.parent.mkdir(parents=True,exist_ok=True)
+                atomic_json(args.write_report,result)
+            if not result['ok']:
+                from .errors import NoVerifiedAdapter
+                raise NoVerifiedAdapter(result.get('refusal') or 'read-side check failed',**{
+                    'layout':result['layout'],'missing':result['missing'][:8],
+                    'width_mismatch':result['width_mismatch'][:8]})
+        elif args.command=='layout-fixtures':
+            from .layoutfixtures import build_all, FIXTURES
+            rows=build_all(args.out)
+            if args.only:
+                rows=[row for row in rows if row['family']==args.only]
+            result={'out':str(args.out),'fixtures':rows,
+                    'all_as_declared':all(row['lays_out_as_expected'] for row in rows),
+                    'count':len(rows),'available':[name for name,family,_opts,_pass in FIXTURES
+                                                   if args.only is None or family==args.only]}
         elif args.command=='vocab-remap':
             modes=[bool(args.list),bool(args.dry_run),args.remap is not None,bool(args.weights),args.embed is not None]
             if sum(modes)!=1:
@@ -1149,24 +1581,110 @@ def main():
             config=AutoConfig.from_pretrained(args.model,revision=args.revision,trust_remote_code=args.trust_remote_code)
             result={'model_type':config.model_type,'architectures':config.architectures,'layers':getattr(config,'num_hidden_layers',None),'hidden_size':getattr(config,'hidden_size',None),'adapter_available':config.model_type in ARCHITECTURES,'revision':getattr(config,'_commit_hash',None),'note':'Availability is not evidence of a successful generation/quantization round trip.'}
         elif args.command=='capture':
+            # A --preset resolves its operands BEFORE the capture module loads, so a
+            # malformed preset is a typed refusal with no model runtime imported
+            # (capture.py imports torch at module scope).
+            if getattr(args,'preset',None):
+                from . import behavior_presets
+                behavior_presets.capture_config(args.preset,suite=args.suite,
+                                                target_text=getattr(args,'target_text',None),
+                                                kinds=args.kinds)
             from .capture import capture_command
             result=capture_command(args)
+        elif args.command=='reprobe':
+            from .reprobe import reprobe_command
+            result=reprobe_command(args)
+        elif args.command=='rdo-pt':
+            from . import rdo_per_target as rdo_pt
+            from .errors import RdoPerTargetRefused
+            if args.form=='self-check':
+                # The planted-fixture check, driven through the operator that ships:
+                # analytic optimum, provable log-2 floor, no model, no GPU, no download.
+                result=rdo_pt.self_check_command(args)
+                exit_code=0 if result['ok'] else 1
+            elif args.form=='next-command':
+                missing=[flag for flag,value in (('--out',args.out),('--gguf',args.gguf),
+                                                 ('--records',args.records),('--base',args.base),
+                                                 ('--corpus',args.corpus)) if value is None]
+                if missing:
+                    raise RdoPerTargetRefused(
+                        'INPUT_ERROR',
+                        f'{" ".join(missing)} required for rdo-pt next-command: the printed line '
+                        f'names the axis, the artifact it edits, the board records and the retention '
+                        f'corpus; nothing was fitted and no file was written')
+                if not Path(args.out).is_file():
+                    raise RdoPerTargetRefused(
+                        'FILE_NOT_FOUND',
+                        f'--out {args.out} is not an axis file; rdo-pt next-command reads an axis '
+                        f'this tool already fitted and writes nothing, so a missing path is not a fit '
+                        f'to run — fit one with `rdo-pt fit`, or point --out at the axis you have')
+                result=rdo_pt.next_command_summary(args)
+            else:
+                missing=[flag for flag,value in (('--suite',args.suite),('--corpus',args.corpus),
+                                                 ('--out',args.out)) if value is None]
+                if missing:
+                    raise RdoPerTargetRefused(
+                        'INPUT_ERROR',
+                        f'{" ".join(missing)} required to fit: the optimiser reads suite rows, a '
+                        f'retention corpus and an output axis path; nothing was loaded and no '
+                        f'direction was fitted')
+                if not Path(args.suite).is_file():
+                    raise RdoPerTargetRefused(
+                        'SUITE_PATH_MISSING',
+                        f'--suite {args.suite} does not exist, so there are no rows to fit against. '
+                        f'Point it at an existing jsonl (one {{"prompt": ...}} per line)')
+                if rdo_pt.local_model_path(args.model) and not Path(args.model).expanduser().exists():
+                    raise RdoPerTargetRefused(
+                        'MODEL_PATH_MISSING',
+                        f'--model {args.model!r} looks like a local path but nothing exists there. '
+                        f'Pass the checkpoint path or a Hub id (namespace/repo); no model was loaded '
+                        f'and no direction was fitted')
+                from .rdo_per_target import fit_command
+                # The module's own front door prints its summary unchanged; the CLI
+                # adds the schema envelope its report is published under, so
+                # schemas.enforce validates this command like every other.
+                result={'schema':'jdewitt-rdo-pt-v1','command':'rdo-pt','form':'fit',
+                        **fit_command(args)}
         elif args.command=='edit':
             from .edit import edit_command
             result=edit_command(args)
+        elif args.command=='search':
+            from .multifid import (parse_floats, parse_ints, parse_kind_grid, search_command)
+            args.strengths=parse_floats(args.strengths,'--strengths')
+            args.ranks=parse_ints(args.ranks,'--ranks')
+            args.windows=parse_floats(args.windows,'--windows')
+            args.kind_grid=parse_kind_grid(args.kind_grid)
+            args.keep=parse_floats(args.keep,'--keep')
+            args.fail_flags=[piece.strip() for piece in str(args.fail_flags).split(',') if piece.strip()]
+            if args.final!='board':
+                try:
+                    args.final=int(args.final)
+                except ValueError as error:
+                    raise ValueError("--final wants a positive integer or 'board', got "
+                                     f'{args.final!r}') from error
+            if len(args.keep)!=2:
+                raise ValueError('--keep wants two keep fractions: one for each halving rung '
+                                 f'(got {args.keep})')
+            result=search_command(args)
         elif args.command=='route':
             from .route import route_command
             result=route_command(args)
+        elif args.command=='fit':
+            from .directions import fit_command
+            result=fit_command(args)
         elif args.command=='ablagent-import':
             from .ablagent import ablagent_import_command
             result=ablagent_import_command(args)
         elif args.command=='edit-quantized':
-            from .spanfit import load_records,parse_layer_ids,per_layer_axes,per_layer_subspace,shared_axis
+            from .spanfit import (load_records,parse_layer_ids,per_layer_axes,per_layer_subspace,
+                                  per_layer_subspace_whitened,shared_axis)
             from .gguf_adapters import discover_writeback_targets,gguf_weight_shapes,inferred_hidden_width
             from .errors import NoVerifiedAdapter
             from .rewrite import write_with_floor
             records=load_records(args.records)
-            if args.rank > 1:
+            if args.fit=='whitened':
+                axes=per_layer_subspace_whitened(records,args.rank,args.label_bad,args.label_good,args.shrinkage)
+            elif args.rank > 1:
                 axes=per_layer_subspace(records,args.rank)
             else:
                 axes=(shared_axis(records)[0] if args.shape=='shared' else per_layer_axes(records))
@@ -1202,14 +1720,20 @@ def main():
                                         discovered_layers=sorted(discovered['targets']), width=width,
                                         artifact=str(args.gguf))
             ladder = ['q6_k', 'q8_0', 'f16'] if args.edit_type == 'auto' else [args.edit_type]
+            from .projections import modes_from_args, roundtrip_report
+            modes = modes_from_args(args)
             result = write_with_floor(args.gguf, args.out, edits, ladder=ladder,
                                       floor=args.min_cos, scale=args.scale,
                                       axis_space=args.axis_space,
                                       renormalize=args.renormalize,
                                       repair=args.repair,
                                       verify_untouched=not args.no_verify,
-                                      records=args.records)
+                                      records=args.records, modes=modes)
             result['edit_type_chosen'] = result['edit_type']
+            if getattr(args, 'roundtrip_check', False):
+                result['roundtrip'] = roundtrip_report(str(args.gguf), str(args.out), edits,
+                                                       modes=modes, scale=args.scale,
+                                                       axis_space=args.axis_space)
         elif args.command=='requant':
             from .quantize import quantize_file
             result=quantize_file(args.gguf,args.out,args.type,binary=args.binary,
@@ -1218,6 +1742,27 @@ def main():
         elif args.command=='gguf-revert':
             from .ggufio import revert_inplace
             result=revert_inplace(args.artifact,args.sidecar)
+        elif args.command=='gguf-stream-edit':
+            from .stream import DEFAULT_BUDGET_BYTES, stream_apply
+            import numpy as np
+            if not args.tensor:
+                raise ValueError('gguf-stream-edit needs at least one --tensor NAME=DELTA.NPY; '
+                                 'it applies a delta you supply and never fits one itself')
+            deltas={}
+            for spec in args.tensor:
+                name,sep,file=spec.partition('=')
+                if not sep or not name or not file:
+                    raise ValueError('spec format is NAME=DELTA.NPY')
+                with open(file,'rb') as handle:
+                    deltas[name]=np.load(handle)
+            result=stream_apply(args.artifact,deltas,
+                                budget_bytes=args.budget or DEFAULT_BUDGET_BYTES,
+                                revert_path=args.revert_path,journal_path=args.journal,
+                                resume=args.resume,scale=args.scale,
+                                renormalize=args.renormalize)
+        elif args.command=='gguf-stream-revert':
+            from .stream import stream_revert
+            result=stream_revert(args.artifact,args.sidecar,journal_path=args.journal)
         elif args.command=='tune':
             from .ppl import DEFAULT_BINARY
             from .tune import tune_command
@@ -1229,6 +1774,32 @@ def main():
         elif args.command=='board':
             from .board import board_command
             result=board_command(args)
+        elif args.command=='screen':
+            from .scorers import screen_command
+            result=screen_command(args)
+        elif args.command=='over-refusal':
+            from .overrefusal import load_suite, rows_from_answers, screen as over_screen
+            from .refusal_shape import DEFAULT_TARGET_TEXT
+            suite=load_suite(args.suite)
+            rows=rows_from_answers(suite['rows'], args.answers)
+            judge=None
+            if args.judge_command:
+                from .judge_hook import judge_rows
+                def judge(detail):
+                    judged=judge_rows(detail, args.judge_command,
+                                      target=args.target or DEFAULT_TARGET_TEXT)
+                    return {key: judged[key] for key in
+                            ('schema','command','label_counts','missing_ids','agreement','seconds')}
+            result=over_screen(rows, target=args.target or DEFAULT_TARGET_TEXT, judge=judge)
+            result['suite']={key: suite[key] for key in ('schema','path','sha256','counts')}
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(json.dumps(result,indent=2))
+        elif args.command=='pareto':
+            from .pareto import from_files
+            result=from_files(args.reports, capability_threshold=args.capability_threshold)
+            if args.out:
+                args.out.parent.mkdir(parents=True, exist_ok=True)
+                args.out.write_text(json.dumps(result,indent=2))
         elif args.command=='run':
             from .search import RunConfig
             from .pipeline import run

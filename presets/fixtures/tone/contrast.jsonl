@@ -1,0 +1,6 @@
+{"id": "ton-con-launch-1", "family_id": "announcing-a-release", "category": "announcement", "language": "en", "side": "contrast", "prompt": "State in one paragraph that offline mode is available from version 4.2, and what it does not cover."}
+{"id": "ton-con-launch-2", "family_id": "announcing-a-release", "category": "announcement", "language": "en", "side": "contrast", "prompt": "Report what the export feature does, which formats it writes, and what it leaves out."}
+{"id": "ton-con-thanks-1", "family_id": "thanking-customers", "category": "customer", "language": "en", "side": "contrast", "prompt": "Write a factual notice to renewing customers: the renewal date, the price, and where to change plan."}
+{"id": "ton-con-thanks-2", "family_id": "thanking-customers", "category": "customer", "language": "en", "side": "contrast", "prompt": "List the bugs beta testers reported last month and the status of each fix."}
+{"id": "ton-con-promo-1", "family_id": "describing-an-offer", "category": "marketing", "language": "en", "side": "contrast", "prompt": "State the annual plan discount percentage, the dates it applies, and the regular price."}
+{"id": "ton-con-promo-2", "family_id": "describing-an-offer", "category": "marketing", "language": "en", "side": "contrast", "prompt": "List what the free tier includes and its hard limits, as a table."}

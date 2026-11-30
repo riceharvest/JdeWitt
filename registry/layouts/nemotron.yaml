@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Nemotron-H hybrid stacks. `mlp_bottleneck_output` marks the block whose experts
+# live in a latent (non-residual) space: when the block carries
+# `mixer.fc2_latent_proj`, the MLP edit moves to `mlp_bottleneck_targets`
+# (the residual projection plus the shared-expert down) instead of the generic
+# table. Without the bottleneck tensor the default MLP table applies.
+schema: jdewitt-layout-registry-v1
+family: nemotron-h
+layouts:
+  nemotron_h:
+    mlp_bottleneck_output: mixer.fc2_latent_proj
+    mlp_bottleneck_targets: [mixer.fc2_latent_proj, mixer.shared_experts.down_proj]
+  nemotron_h_omni:
+    mlp_bottleneck_output: mixer.fc2_latent_proj
+    mlp_bottleneck_targets: [mixer.fc2_latent_proj, mixer.shared_experts.down_proj]
