@@ -151,3 +151,41 @@ def test_targets_from_document_accepts_a_plain_list_and_refuses_empties() -> Non
     for bad in ({}, {'selected': []}, [''], [{'name': None}]):
         with pytest.raises(ValueError):
             targets_from_document(bad)
+
+
+class _FakeModule:
+    def __init__(self, out_features):
+        self.out_features = out_features
+
+
+class _FakeModel:
+    def __init__(self, modules):
+        self._modules = modules
+
+    def named_modules(self):
+        return list(self._modules)
+
+
+def test_discovery_finds_a_differently_named_attention_writer() -> None:
+    from jdewitt.rdo_per_target import discover_writeback_names
+
+    model = _FakeModel([
+        ('model.layers.9.self_attn.o_proj', _FakeModule(5120)),
+        ('model.layers.9.linear_attn.out_proj', _FakeModule(5120)),
+        ('model.layers.9.mlp.down_proj', _FakeModule(5120)),
+        ('model.layers.9.mlp.gate_proj', _FakeModule(17408)),
+        ('model.layers.40.mlp.down_proj', _FakeModule(5120)),
+    ])
+    found = discover_writeback_names(model, [9], ['attn_output', 'ffn_down'], 5120)
+    assert found == ['model.layers.9.linear_attn.out_proj.weight',
+                     'model.layers.9.mlp.down_proj.weight',
+                     'model.layers.9.self_attn.o_proj.weight']
+
+
+def test_discovery_respects_the_kind_filter() -> None:
+    from jdewitt.rdo_per_target import discover_writeback_names
+
+    model = _FakeModel([('model.layers.9.self_attn.o_proj', _FakeModule(5120)),
+                        ('model.layers.9.mlp.down_proj', _FakeModule(5120))])
+    assert discover_writeback_names(model, [9], ['ffn_down'], 5120) == [
+        'model.layers.9.mlp.down_proj.weight']

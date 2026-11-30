@@ -240,6 +240,33 @@ def fit_fits_in(total_bytes, device_bytes):
     return device_bytes is None or int(total_bytes) <= int(device_bytes)
 
 
+def discover_writeback_names(model, layers, kinds, hidden):
+    """Every module whose output width is the residual width, inside the layer range.
+
+    The suffix table knows two names. A model can write the residual through a
+    differently named projection — linear attention, a fused output, a custom
+    block — and a name table silently fits a fraction of the layers (a 27B fit
+    resolved 7 attention writers out of 27 layers for exactly this reason). The
+    width is the structural fact: a module with ``out_features == hidden`` inside
+    a decoder layer writes the residual, whatever it is called.
+    """
+    hidden = int(hidden)
+    layer_set = {int(layer) for layer in layers}
+    ffn_markers = ('.mlp.', '.ffn.', '.feed_forward.', '.feedforward.')
+    wanted = set()
+    for name, module in model.named_modules():
+        if getattr(module, 'out_features', None) != hidden:
+            continue
+        match = re.search(r'\.(?:layers|h|blocks?|encoder_layers)\.(\d+)\.', name)
+        if match is None or int(match.group(1)) not in layer_set:
+            continue
+        kind = 'ffn_down' if any(marker in name for marker in ffn_markers) else 'attn_output'
+        if kind not in kinds:
+            continue
+        wanted.add(f'{name}.weight')
+    return sorted(wanted)
+
+
 def layer_index_of(name):
     """The decoder-layer index in a parameter name, for arbitrary explicit targets.
 
@@ -427,12 +454,23 @@ class TargetModel:
     stack_prefix = 'model.layers.'
 
     def names(self, layers, kinds):
-        """Sorted HF parameter names that exist, for the requested layers/kinds."""
+        """Sorted HF parameter names that exist, for the requested layers/kinds.
+
+        The suffix table is the fast path; width-based discovery adds any other
+        module inside the layer range whose output is residual-wide, so a lineage
+        with differently named attention outputs is fitted completely instead of
+        partially.
+        """
         wanted = []
         for layer in layers:
             for kind in kinds:
                 name = f'{self.stack_prefix}{layer}.{KIND_SUFFIX[kind]}'
                 if self.has(name):
+                    wanted.append(name)
+        live_model = getattr(self, 'model', None)
+        if live_model is not None:
+            for name in discover_writeback_names(live_model, layers, kinds, self.hidden):
+                if name not in wanted and self.has(name):
                     wanted.append(name)
         return sorted(wanted)
 
@@ -583,7 +621,8 @@ class HuggingFaceTarget(TargetModel):
         self.num_layers = geometry_value(model.config, 'num_hidden_layers')
         parameter_names = [name for name, _param in model.named_parameters()]
         self.stack_prefix = stack_prefix(parameter_names)
-        self._index = {name for name in parameter_names if STACK_LAYER.search(name)}
+        self._index = {name for name in parameter_names
+                       if re.search(r'\.(?:layers|h|blocks?|encoder_layers)\.\d+\.', name)}
         # Writeback modules are densified lazily, on the first `weight()` read, so
         # the extra float footprint is exactly the fitted footprint -- an nf4 model
         # of the same size loads at 4 bits everywhere else.
