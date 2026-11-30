@@ -95,6 +95,7 @@ jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours
 | `search` | multi-fidelity search: analytical warm start, 8/24/full-board halving, Pareto plan and reproduction manifest |
 | `axis-combine` | stack two fitted axes; refuses near-parallel per-target directions instead of doubling a removal |
 | `screen`, `board`, `pareto` | score saved answers, board a served artifact, select under explicit budgets |
+| `vocab-onset-orth`, `vocab-repair` | Onset-Orth head-row surgery and exit-row repair, each writing only the named rows with a byte-exact revert sidecar |
 | `verify`, `verify-release`, `gguf-revert` | recompute an edit fingerprint, verify a signed release, restore the pristine file |
 | `export-hf`, `export-vllm`, `export-mlx`, `export-lora` | transformers directory, vLLM FP8/FP4 checkpoint, MLX layout, LoRA adapter |
 | `over-refusal`, `presets`, `pareto`, `doctor` | XSTest-shaped over-refusal screen, behaviour presets, Pareto selection, XPU kernel sanity |
