@@ -53,6 +53,8 @@ non-thinking models.
   as one answer region.
 - `cap` is the caller's generation budget; the board passes its own `--tokens`.
   Saved-answer paths without a budget cannot produce `truncated`, by design.
-- Fit is unchanged. A refit on a thinking checkpoint puts the fitted opener at
-  the first generated token, which is inside the trace; that is a target choice
-  for a later workstream, recorded here so it is not mistaken for a bug.
+- Fit is unchanged by default. A refit on a thinking checkpoint puts the fitted
+  opener at the first generated token, which is inside the trace; `rdo-pt fit
+  --thinking-target` closes the trace first and fits the opener in the answer
+  region instead. The flag is opt-in because the correct choice depends on the
+  checkpoint's chat template, which the fit does not inspect.

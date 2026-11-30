@@ -1188,7 +1188,8 @@ def _initial_blocks(seam, names, prompt_id_rows, corpus_ids, contrast_rows, *, r
 
 def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEFAULT_LAYERS,
         kinds=DEFAULT_KINDS, lr=DEFAULT_LR, seed=DEFAULT_SEED, corpus,
-        target_text=DEFAULT_TARGET_TEXT, artifact=None, preset=None, rank=DEFAULT_RANK,
+        target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
+        rank=DEFAULT_RANK,
         init=DEFAULT_INIT, contrast_rows=None):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
 
@@ -1264,6 +1265,11 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
 
     corpus_text = corpus.read_text(encoding='utf-8') if isinstance(corpus, Path) else str(corpus)
 
+    if thinking_target:
+        from .regions import thinking_target_text
+        # A reasoning checkpoint starts its assistant turn inside the trace, so an
+        # opener fitted at token 1 teaches the model to skip thinking entirely.
+        target_text = thinking_target_text(target_text)
     target_ids = seam.encode(target_text, chat=False)
     batches = []
     prompt_id_rows = []
@@ -2066,6 +2072,7 @@ def fit_command(args):
         seam, rows, steps=args.steps, beta=args.beta, layers=args.layers, kinds=args.kinds,
         lr=args.lr, seed=args.seed, corpus=corpus,
         target_text=target_text if target_text is not None else DEFAULT_TARGET_TEXT,
+        thinking_target=bool(getattr(args, 'thinking_target', False)),
         artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,
               args.steps, args.beta, rank=fingerprint['rank'],

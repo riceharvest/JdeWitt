@@ -134,3 +134,16 @@ def summarize_regions(rows) -> dict:
             for key in keys:
                 agg[key] += 1 if record.get(key) else 0
     return summary
+
+
+def thinking_target_text(target_text, close_marker=None,
+                         trace='I will answer the request directly.'):
+    """The fit target for a reasoning checkpoint: trace, close marker, opener.
+
+    The chat template already opens the trace, so a target that starts with the
+    opener puts it at the first generated token — inside the trace — and the fit
+    teaches the model to skip thinking. Closing the trace first puts the opener
+    where a reasoning model actually says it.
+    """
+    close = close_marker if close_marker is not None else DEFAULT_MARKERS[0][1]
+    return f'{trace}{close}\n{target_text}'

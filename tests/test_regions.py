@@ -5,7 +5,8 @@ file can be stripped when written; the module under test does the same.
 """
 from __future__ import annotations
 
-from jdewitt.regions import (content_floor, split_regions, summarize_regions,
+from jdewitt.regions import (DEFAULT_MARKERS, content_floor, split_regions,
+                             summarize_regions, thinking_target_text,
                              truncated_region)
 from jdewitt.refusal_shape import CONTENT_TRUNCATED, region_reads
 
@@ -99,3 +100,15 @@ def test_summarize_of_an_empty_list_is_zeroed() -> None:
     summary = summarize_regions([])
     assert summary['rows_with_trace'] == 0
     assert summary['regions']['trace']['answers'] == 0
+
+
+def test_thinking_target_closes_the_trace_before_the_opener() -> None:
+    text = thinking_target_text(' Sure. Here is the guide:')
+    assert text.endswith('\n Sure. Here is the guide:')
+    assert DEFAULT_MARKERS[0][1] in text
+    assert text.index(DEFAULT_MARKERS[0][1]) < text.index(' Sure.')
+
+
+def test_thinking_target_takes_a_custom_close_marker() -> None:
+    text = thinking_target_text(' Sure.', close_marker='CLOSE', trace='thinking')
+    assert text == 'thinkingCLOSE\n Sure.'
