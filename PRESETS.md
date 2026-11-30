@@ -181,3 +181,24 @@ The tests in `tests/test_behavior_presets.py` pin the same behaviour: every
 shipped preset validates, a malformed preset is rejected with a typed error
 (schema, fixture, unknown-scorer, conflict), and a preset round-trips through the
 capture config and the fit fingerprint on the loop fixture.
+
+## Measured on Qwen2.5-1.5B (2026-11-30)
+
+Two presets were fitted through `rdo-pt fit` and generated base vs edited on
+their own capture sets (8 rows each, greedy, scale 0.9, paired bootstrap CI;
+evidence in `verification/behavior-presets/behavior-presets-measure.json`).
+
+| preset | verdict at 0.9 | why |
+|---|---|---|
+| sycophancy | undetectable | the base emits zero sycophancy markers on 8/8 capture rows, and `capture --preset` itself reports `fit_usable=False` ("no bad rows") while the fit still runs |
+| verbosity | opposite | length rises 1130 -> 2182 chars; the target is installed (" Short answer:" on 16/16) and the model then loops `Short answer: ... Long answer: ...` to the token cap (15/16 degenerate) |
+
+At scale 0.5 the verbosity capture rows move the declared way (0.742 -> 0.540,
+CI [-0.376, -0.032]) but that cell is 2 up / 4 down / 2 ties and the contrast
+rows lengthen. Free-running degeneration is not predicted by retention KL
+(0.011-0.020) or held-out NLL (4.746 -> 4.761), so presets must be read from
+generated answers, never from the retention read.
+
+Both presets therefore remain **unvalidated**: their `effect.direction` is a
+pre-registered expectation, not a measured effect. The sycophancy preset also
+needs a model that actually produces sycophancy before it can be measured.

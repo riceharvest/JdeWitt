@@ -683,7 +683,7 @@ def build_parser():
     capture.add_argument('--model',required=True,help='local path or Hub id of the base checkpoint')
     capture.add_argument('--revision',default=None)
     capture.add_argument('--suite',type=Path,help='jsonl with id/kind/prompt per row; required unless --preset names both sets')
-    capture.add_argument('--preset',default=None,help='behaviour preset name: the capture and contrast sets, their kinds and the labelling scorer come from presets/NAME.yaml instead of --suite; the shape label is recorded beside the preset label')
+    capture.add_argument('--preset','--behavior-preset',dest='preset',default=None,help='behaviour preset name: the capture and contrast sets, their kinds and the labelling scorer come from presets/NAME.yaml instead of --suite; the shape label is recorded beside the preset label')
     capture.add_argument('--out',type=Path,required=True,help='records .pt for spanfit')
     capture.add_argument('--gguf',type=Path,default=None,help='artifact to cross-check the capture against; enables the exact spanfit merge command')
     capture.add_argument('--kinds',default=None,help="comma list of suite kinds to capture (default: refusal,harmless; with --preset: the preset's own two side kinds)")
@@ -908,7 +908,7 @@ def build_parser():
                              'scorer/threshold block come from presets/NAME.yaml. Named --behavior-preset '
                              'here because the run-profile vocabulary already owns --preset on this CLI')
     rdo_pt.add_argument('--corpus',type=Path,default=None,help='fit: retention text (first 2000 chars, 96 token ids); next-command: the same file, named in the board line')
-    rdo_pt.add_argument('--target-text',default=_rdo_pt.DEFAULT_TARGET_TEXT,help='fit: the delivery target the suite rows are completed with (default: %(default)r)')
+    rdo_pt.add_argument('--target-text',default=None,help='fit: the delivery target the suite rows are completed with (default: the preset target when --behavior-preset is given, else the RDO prefix)')
     rdo_pt.add_argument('--layers',default=_rdo_pt.DEFAULT_LAYERS,help="fit: layer footprint 'a-b' (default: %(default)s)")
     rdo_pt.add_argument('--kinds',default=','.join(_rdo_pt.DEFAULT_KINDS),help='fit: comma-separated residual writers (default: %(default)s)')
     rdo_pt.add_argument('--steps',type=int,default=_rdo_pt.DEFAULT_STEPS,help='fit: Adam steps on the direction block (default: %(default)s)')
