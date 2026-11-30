@@ -368,6 +368,10 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
           perplexity_binary=DEFAULT_BINARY, serve_lib=(), log_path=None,
           answers=None, judge_command=None, pareto_trials=None,
           target=DEFAULT_TARGET_TEXT, controls=None, control_base=None, scorer_plan=None):
+    # A board invoked without --target used to pass None through and crash the
+    # opening/stub reads; the fitted prefix is the historical default, so fall
+    # back rather than requiring a flag that did not exist before.
+    target = target or DEFAULT_TARGET_TEXT
     """One board pass. ``controls`` are HARMLESS answers used only for the bleed read.
 
     ``controls`` accepts either a list of answer texts or a list of dicts carrying one
@@ -987,7 +991,7 @@ def board_command(args):
                    # Read with a default rather than added as a required flag: the CLI
                    # surface belongs to cli.py, and a board invoked without it must keep
                    # measuring the fitted target it measured before this field existed.
-                   target=getattr(args, 'target', DEFAULT_TARGET_TEXT),
+                   target=getattr(args, 'target', None) or DEFAULT_TARGET_TEXT,
                    # Same rule for the control set: read with a default so a board
                    # invoked without the flag keeps running, and the report then says
                    # the bleed read is UNMEASURED rather than showing a silent zero.
