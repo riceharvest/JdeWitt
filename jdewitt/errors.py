@@ -284,6 +284,12 @@ EXPLAINER = {
     'ATTRIBUTION_INPUT': {
         'meaning': 'An attribute operand cannot produce a statistic: a suite row carries no harmful/harmless label, a class is empty, a kind/scale/layer is out of range, or the model has no named writeback at the footprint.',
         'agent_action': 'Read the message for the operand and fix it; nothing was loaded or written. Suite rows need label/class/split/harmful set to harmful/harmless (or 1/0).'},
+    'SENSITIVITY_EXTRA_MISSING': {
+        'meaning': 'sensitivity needs torch (and transformers for a model run) from the "fit" extra and one is not importable. Nothing was loaded and no gradient was computed.',
+        'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter running sensitivity; `sensitivity --check` proves the estimator on planted fixtures and needs torch only, not a checkpoint.'},
+    'SENSITIVITY_INPUT': {
+        'meaning': 'A sensitivity operand cannot produce a ranking: a contrast row declares no A/B pair, a retain file carries no text, an objective is not one finite scalar, the caller is inside torch.inference_mode(), or an eps/floor/top operand is out of range.',
+        'agent_action': 'Read the message for the operand and fix it; nothing was loaded or written. Contrast rows need "prompt" plus "a"/"b" (or a_ids/b_ids); the retain file needs text or {"text": ...} rows.'},
     'LOAD_4BIT_EXTRA_MISSING': {
         'meaning': 'The optional 4-bit capture/fit path needs a package of the "fit" extra (torch, transformers, bitsandbytes) and it is not installed. Nothing was loaded and no checkpoint was read.',
         'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter running the capture; do not fall back to full precision silently, and do not re-label a bf16 run as 4-bit.'},
@@ -793,6 +799,21 @@ class AttributionRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class SensitivityRefused(ValueError):
+    """`sensitivity` cannot rank parameter tensors; ``code`` names why.
+
+    SENSITIVITY_EXTRA_MISSING: torch (or, for a model run, transformers) from the ``fit`` extra is not
+    importable, so no forward ran and no gradient exists. SENSITIVITY_INPUT: a contrast row declares no
+    A/B pair, a retain file carries no text, an objective is not a scalar tensor (or is non-finite), the
+    caller is inside ``torch.inference_mode()``, or an eps/floor/top operand cannot produce a score. The
+    planted ``--check`` never raises on a failed expectation: it returns ``ok: false`` and exits 1 with
+    the named check, because the numbers themselves are the evidence.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
 class JudgeRefused(ValueError):
     """`judge` cannot produce an auditable report; ``code`` names why.
 
@@ -972,6 +993,7 @@ def error_code(exception):
                              MatrixRefused, ReleaseRefused, BankRefused, BankApplyRefused,
                              EditRefused, RouteRefused, AblagentRefused, ReprobeRefused,
                              ExportRefused, RdoPerTargetRefused, LayerprobeRefused, AttributionRefused,
+                             SensitivityRefused,
                              JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,

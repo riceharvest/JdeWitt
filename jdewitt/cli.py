@@ -991,6 +991,9 @@ def build_parser():
     from . import attribution as _attribution
     attrib=sub.add_parser('attribute',help="Rank (layer, kind) writeback sites by ONE forward and ONE backward instead of one forward per site: the first-order causal score is (dm/dh_i) . (h_i^edited - h_i^base), evaluated with the same rank-1 removal and the same harmful-minus-harmless direction as layerprobe. Signed scores are kept; --check runs the planted fixture (no model, no download) and reports disagreement: true where a measured hook pass flips the first-order sign instead of hiding it. A model run needs the 'fit' extra (torch, transformers) and a labelled suite")
     _attribution.add_arguments(attrib)
+    from . import sensitivity as _sensitivity
+    sens=sub.add_parser('sensitivity',help="Rank EVERY parameter tensor by S_beh/(S_keep+eps) — the ratio of its behaviour-objective gradient norm to its retention-objective gradient norm — with no residual-writer assumption at all: one zeroed-grad backward per objective over model.named_parameters(), so a tensor the behaviour contrast moves and the retention texts do not is the top candidate whatever it is called, and a tensor in neither loss scores exactly 0. --check runs the planted fixtures (no model, no download, CPU, seconds): a planted circuit must rank first, a retention-only tensor with the largest gradient in the model must be filtered by --floor, an unused tensor must score 0, and a circuit split over two tensors must report both. --objective scorer takes a supplied callable instead of the shipped token-set margin. Needs the 'fit' extra and a checkpoint for a run; generates no token and writes no weight")
+    _sensitivity.add_arguments(sens)
     rdo_pt=sub.add_parser('rdo-pt',help='The optimiser that produced the board-clearing axis, as one command: fit per-target rank-1 removals through the FROZEN model (attention + FFN writeback tensors), write the axis with the fit configuration in its fingerprint, and print the exact apply+board line; self-check drives the same operator on a planted fixture with no model, and next-command re-derives the apply+board line for an axis already on disk. fit needs a GPU box and a checkpoint')
     axc=sub.add_parser('axis-combine',help='Stack two fitted axis files: per-target directions are added and renormalised, rank-k blocks concatenated and re-orthonormalised; targets whose directions are near-parallel at or above --threshold are refused unless --allow-overlap, so a double removal cannot happen silently. Writes the combined .pt plus a report with per-target cosines; no model, no GPU')
     axc.add_argument('--a',type=Path,required=True,help='first axis .pt (needs axes_by_target)')
@@ -1737,6 +1740,11 @@ def main():
         elif args.command=='attribute':
             from .attribution import attribute_command
             result=attribute_command(args)
+            if args.check:
+                exit_code=0 if result['ok'] else 1
+        elif args.command=='sensitivity':
+            from .sensitivity import sensitivity_command
+            result=sensitivity_command(args)
             if args.check:
                 exit_code=0 if result['ok'] else 1
         elif args.command=='axis-combine':

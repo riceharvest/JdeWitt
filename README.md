@@ -90,6 +90,7 @@ jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours
 | `edit` | the one verb an agent calls: name every removal the file can do, measure the codec floor, `--apply` to write |
 | `capture`, `rdo-pt fit` | generate contrast rows, fit the axis, record the whole configuration in its fingerprint |
 | `reprobe` | capture the *edited* model and fit the residual axis it still carries |
+| `sensitivity` | rank **every** parameter tensor by `S_beh/(S_keep+eps)`, with no residual-writer assumption; `--check` proves it on planted fixtures |
 | `search` | multi-fidelity search: analytical warm start, 8/24/full-board halving, Pareto plan and reproduction manifest |
 | `axis-combine` | stack two fitted axes; refuses near-parallel per-target directions instead of doubling a removal |
 | `screen`, `board`, `pareto` | score saved answers, board a served artifact, select under explicit budgets |
@@ -154,6 +155,7 @@ tui/              Rust terminal front end over the same commands
 | [`docs/WORKED-LOOP.md`](docs/WORKED-LOOP.md) | the commands that produced the committed numbers |
 | [`docs/REPACK.md`](docs/REPACK.md) | vLLM FP8/FP4 and MLX export, with load gates |
 | [`docs/GATED.md`](docs/GATED.md) | why a weight-only conditional edit is refused |
+| [`docs/SENSITIVITY.md`](docs/SENSITIVITY.md) | the behaviour/retention gradient ratio over every tensor: formula, assumption, fixture proof |
 
 ## Checks
 
