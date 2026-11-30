@@ -189,3 +189,9 @@ def test_discovery_respects_the_kind_filter() -> None:
                         ('model.layers.9.mlp.down_proj', _FakeModule(5120))])
     assert discover_writeback_names(model, [9], ['ffn_down'], 5120) == [
         'model.layers.9.mlp.down_proj.weight']
+
+
+def test_the_ssm_writer_maps_to_the_linear_attention_projection() -> None:
+    from jdewitt.export_hf import LAYER_TENSORS
+
+    assert LAYER_TENSORS['ssm_out'] == 'linear_attn.out_proj'

@@ -90,6 +90,7 @@ LAYER_TENSORS = {
     'attn_k': 'self_attn.k_proj',
     'attn_v': 'self_attn.v_proj',
     'attn_output': 'self_attn.o_proj',
+    'ssm_out': 'linear_attn.out_proj',
     'ffn_gate': 'mlp.gate_proj',
     'ffn_up': 'mlp.up_proj',
     'ffn_down': 'mlp.down_proj',
