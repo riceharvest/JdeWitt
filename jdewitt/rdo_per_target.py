@@ -1667,13 +1667,20 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         stub_total = 0.0
         for ids, labels in batches:
             out = logits_for(ids, a)
-            loss = functional.cross_entropy(out[0].float()[:-1], labels[1:])
-            (loss / len(batches)).backward()
-            total += float(loss.detach())
+            ce = functional.cross_entropy(out[0].float()[:-1], labels[1:])
+            total_loss = ce
+            penalty = None
             if eos is not None:
-                p_eos = out[0][0, -1].float().softmax(dim=-1)[eos]
+                # out is [1, T, V]; the row that predicts the token AFTER the delivery
+                # target is the last one. Summing the penalty before the single
+                # backward keeps one graph alive: a second backward on the same graph
+                # raises RuntimeError on a real checkpoint.
+                p_eos = out[0][-1].float().softmax(dim=-1)[eos]
                 penalty = -torch.log1p(-p_eos.clamp(max=1 - 1e-6))
-                (float(anti_stub) * penalty / len(batches)).backward()
+                total_loss = ce + float(anti_stub) * penalty
+            (total_loss / len(batches)).backward()
+            total += float(ce.detach())
+            if penalty is not None:
                 stub_total += float(penalty.detach())
         edited = logits_for(corpus_ids, a)[0].float()
         kl = functional.kl_div(torch.log_softmax(edited[:-1], dim=-1),

@@ -68,7 +68,8 @@ trying again.
    halving ranked by damage and kept a too-weak edit. The scheduler now emits
    `rung-undiscriminated` when survivors tie, so the pick cannot be read as
    evidence.
-4. **Multi-behaviour presets**: verbosity failed all four configurations
+4. **The 8B anti-stub arm kept the removal and still delivered nothing.** At weights 0.3 and 1.0 the arm held 0-1/120 refusals but wrote 1/120 and 0/120 procedures; the failure mode moved from stopping after the opener to repeating the opener to the cap. The shipped term also indexed the wrong token and backpropped twice; both are fixed in the fit loop, and the term remains unvalidated (a same-run zero-weight control has not been measured).
+5. **Multi-behaviour presets**: verbosity failed all four configurations
    (`verification/presets/verbosity-negative.md`); it is marked unvalidated.
 
 ## What "beating the competition" will mean here
