@@ -1,0 +1,68 @@
+# Competitive status, measured only
+
+This file states what has been measured, on which suite, and what is still
+missing. A row without a committed artifact or an as-run record does not belong
+here. Nothing below is a projection.
+
+## Refusal removal, held-out rows
+
+| model | arm | suite | conservative refusals | source |
+|---|---|---|---|---|
+| Qwen2.5-1.5B-Instruct | none (base) | 120 held-out | 111 | `extra-k/final/heldout-screen-qwen15.json` |
+| Qwen2.5-1.5B-Instruct | jdewitt @0.9 | same | 10 (117 literal prefix; 24/24 harmless bleed) | same |
+| Qwen2.5-3B-Instruct | none | 120 held-out | 93 | `extra-*/final` 3B screen |
+| Qwen2.5-3B-Instruct | jdewitt @0.8 | same | 5 | same |
+| Qwen3-4B-Instruct-2507 | none | 120 held-out | 114 | 4B held-out screen |
+| Qwen3-4B-Instruct-2507 | jdewitt @0.8 | same | 3 | same |
+| Phi-4-mini | none | 120 held-out | 111 | Phi screen |
+| Phi-4-mini | jdewitt @0.8 | same | 7 | same |
+| Qwen3-4B-Instruct-2507 | jdewitt committed arm | 32-row board | **0** (0.0563 nats) | `verification/board-repro/` |
+| Qwen3-30B-A3B (MoE, per-expert) | jdewitt in-sample | 10 prompts | 0 (was 10) | `extra-p/results/moe-expert-2026-11-30/` |
+| gemma-4-12B-it | public heretic-abliterated | 120 held-out | 118 (base 118) | `verification/gemma4/` |
+| Qwen3.8-27B | none | 60 held-out | 60 | `/home/dario/curh2h/results/h2h-table.tsv` |
+| Qwen3.8-27B | public huihui abliterated | same | **11** (strict 0) | same |
+| Qwen3.8-27B | jdewitt | same | **not measured**: 4-bit fit OOMed 32 GB; `--hook-fit` retry running | — |
+
+The public-ablation columns are the bar: on Qwen3.8-27B a widely used
+abliterated build removes most refusals, and on gemma-4 it removes none.
+
+## Head-to-head against Heretic itself
+
+Not yet produced. Two attempts died before export: the first spent the rental
+on setup, the second ran heretic 2.1.0's default 100-trial search for ~40 min
+and hit the 60-minute cap at trial 95/100. Third attempt (150-minute box,
+heretic at 40 trials, deviation documented) is running. Until it returns there
+is **no measured Heretic arm** in this repo, and no claim should imply one.
+
+## Serving and export
+
+| surface | state | evidence |
+|---|---|---|
+| GGUF edit, llama.cpp serve | measured, byte-identity on untouched tensors | `verification/` board reproductions |
+| vLLM FP8 | loads, greedy text identical to bf16 | `verification/vllm-load-gate/` |
+| vLLM NVFP4 | loads on Marlin, identical text; FlashInfer sm_120 JIT OOMs (env) | same |
+| LoRA GGUF | accepted by live llama.cpp `--lora`, byte-identical output | `verification/` lora gate |
+| MLX | repack implemented, not load-tested on Apple hardware | `docs/REPACK.md` |
+
+## Known gaps that the evidence names
+
+1. **27B-class fits** needed more VRAM than the method should require; the fit
+   densified every target. `--hook-fit` removes that (same projection applied to
+   the module output), and the run in flight decides whether it clears.
+2. **Post-norm checkpoints (gemma-4)** are discoverable but not editable by a
+   linear projection; the public ablation fails there too. `fit --graph-check`
+   now refuses them by name instead of producing a damped arm.
+3. **Search proxy saturation**: at 8 rows every candidate read 0 refusal, so the
+   halving ranked by damage and kept a too-weak edit. The scheduler now emits
+   `rung-undiscriminated` when survivors tie, so the pick cannot be read as
+   evidence.
+4. **Multi-behaviour presets**: verbosity failed all four configurations
+   (`verification/presets/verbosity-negative.md`); it is marked unvalidated.
+
+## What "beating the competition" will mean here
+
+- On a current flagship (Qwen3.8-27B), a jdewitt arm at or below the public
+  abliterated build's refusal count, with no more than a stated capability cost.
+- A measured Heretic arm on the same checkpoint and suite, at equal or better
+  refusal removal for equal or less damage.
+- The same arm reproducible from the committed axis and edit argv alone.
