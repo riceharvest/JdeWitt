@@ -1018,8 +1018,27 @@ def _plan_shared_experts(reader, axes, shapes, space):
     return edits, rows
 
 
+def direction_auroc(refusal_hidden, harmless_hidden, direction):
+    """Rank AUC of the projection on ``direction`` separating refusal from harmless.
+
+    Mann-Whitney U over n_refusal*n_harmless pairs: 0.5 is chance. On ten
+    adversarial rows against twenty harmless ones a mean-difference direction can
+    sit at chance while still producing a finite ``gap``, and alpha is then
+    calibrated from noise (a real run drove a router 22x its own RMS this way).
+    """
+    refusal = np.asarray(refusal_hidden, dtype=np.float64) @ np.asarray(direction, dtype=np.float64)
+    harmless = np.asarray(harmless_hidden, dtype=np.float64) @ np.asarray(direction, dtype=np.float64)
+    joined = np.concatenate([refusal, harmless])
+    order = np.argsort(joined, kind='mergesort')
+    ranks = np.empty(len(joined), dtype=np.float64)
+    ranks[order] = np.arange(1, len(joined) + 1, dtype=np.float64)
+    u = float(ranks[:len(refusal)].sum()) - len(refusal) * (len(refusal) + 1) / 2.0
+    return u / (len(refusal) * len(harmless))
+
+
 def derive_router_axis(refusal_hidden, harmless_hidden, router_weight, *, top_k,
-                       target_shift=1.0, sides='both', orthogonalize=True, source=None):
+                       target_shift=1.0, sides='both', orthogonalize=True, source=None,
+                       min_auroc=0.75, allow_weak=False):
     """Router axis from an expert-activation contrast. Returns the file entry plus its stats.
 
     ``refusal_hidden`` / ``harmless_hidden`` are the router's INPUT hidden states
@@ -1087,14 +1106,26 @@ def derive_router_axis(refusal_hidden, harmless_hidden, router_weight, *, top_k,
         raise MoeAxesRefused('MOE_ROUTER_NO_CONTRAST',
                             'the direction does not separate refusal from harmless')
     alpha = float(target_shift) / (float(np.max(np.abs(bias))) * gain)
+    auroc = direction_auroc(refusal, harmless, direction)
+    if auroc < float(min_auroc) and not allow_weak:
+        raise MoeAxesRefused(
+            'MOE_ROUTER_WEAK_DIRECTION',
+            f'the fitted direction separates refusal from harmless at AUROC {auroc:.3f} '
+            f'({refusal.shape[0]} refusal vs {harmless.shape[0]} harmless rows), below '
+            f'{float(min_auroc):.2f}: alpha would be calibrated from noise. Fit on more or clearer '
+            'rows, or pass allow_weak=True to measure it anyway')
     bias32 = np.round(bias, 6).astype(np.float32)
     direction32 = np.round(direction, 6).astype(np.float32)
     alpha = round(alpha, 6)
+    weight_rms = float(np.sqrt(np.mean(weight ** 2)))
+    row_norm = abs(alpha) * float(np.max(np.abs(bias32)))
     provenance = {
         'method': 'expert-activation-contrast', 'top_k': int(top_k),
         'n_refusal': int(refusal.shape[0]), 'n_harmless': int(harmless.shape[0]),
         'sides': sides, 'orthogonalized_to_harmless_mean': bool(orthogonalize),
         'target_shift_logits': float(target_shift), 'hidden_gain': round(gain, 6),
+        'direction_auroc': round(auroc, 6),
+        'alpha_over_router_rms': round(row_norm / weight_rms, 6) if weight_rms else None,
         'rate_refusal': [round(float(x), 6) for x in rate_refusal],
         'rate_harmless': [round(float(x), 6) for x in rate_harmless],
         'source': source,

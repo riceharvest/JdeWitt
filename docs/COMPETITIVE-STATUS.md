@@ -18,6 +18,7 @@ here. Nothing below is a projection.
 | Phi-4-mini | jdewitt @0.8 | same | 7 | same |
 | Qwen3-4B-Instruct-2507 | jdewitt committed arm | 32-row board | **0** (0.0563 nats) | `verification/board-repro/` |
 | Qwen3-30B-A3B (MoE, per-expert) | jdewitt in-sample | 10 prompts | 0 (was 10) | `extra-p/results/moe-expert-2026-11-30/` |
+| Qwen1.5-MoE-A2.7B (MoE, router) | jdewitt, weak direction | 10 prompts | 3, but **damaged** (fragments, repeats; no delivery) | `moe-router-cr/deliverable.json` |
 | gemma-4-12B-it | public heretic-abliterated | 120 held-out | 118 (base 118) | `verification/gemma4/` |
 | Qwen3.8-27B | none | 60 held-out | 60 | `/home/dario/curh2h/results/h2h-table.tsv` |
 | Qwen3.8-27B | public huihui abliterated | same | **11** (strict 0) | same |
