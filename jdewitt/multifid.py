@@ -1251,7 +1251,7 @@ def plan_artifact_mismatch(plan, artifact):
 
 def search_report(space, rungs, gates, trials, *, plan_document=None, plan_path=None,
                   manifest_document=None, manifest_path=None, signal=None, dry_run=False,
-                  row_cap=None, probe_scores=None, probe_path=None):
+                  row_cap=None, probe_scores=None, probe_path=None, probe_source='layerprobe'):
     """One JSON: the space, the schedule, every trial, the frontier and the plan."""
     on_front = frontier(trials)
     recommended, refusal = recommend(trials, gates)
@@ -1270,8 +1270,11 @@ def search_report(space, rungs, gates, trials, *, plan_document=None, plan_path=
         'warm_start': None if signal is None else {
             'layers': signal.layers, 'width': signal.width,
             'bad_rows': signal.bad_rows, 'good_rows': signal.good_rows,
-            'source': 'capture-contrast' if probe_scores is None else 'layerprobe',
-            'layerprobe': None if probe_path is None else str(probe_path),
+            'source': 'capture-contrast' if probe_scores is None else probe_source,
+            'layerprobe': (str(probe_path) if probe_path is not None and probe_source == 'layerprobe'
+                           else None),
+            'attribution': (str(probe_path) if probe_path is not None and probe_source != 'layerprobe'
+                            else None),
             'per_layer_score': [round(float(v), 6) for v in (
                 layer_scores(signal) if probe_scores is None else probe_scores)],
             'top_layers': [int(i) for i in np.argsort(-(
@@ -1415,7 +1418,17 @@ def search_command(args):
     validate_gates(gates)
     probe_scores = None
     probe_path = getattr(args, 'layerprobe', None)
-    if probe_path is not None:
+    probe_source = 'layerprobe'
+    attribution_path = getattr(args, 'attribution', None)
+    if probe_path is not None and attribution_path is not None:
+        raise ValueError('--layerprobe and --attribution both name a warm start; pass one')
+    if attribution_path is not None:
+        from .attribution import load_report as load_attribution
+        from .attribution import warm_scores as attribution_warm_scores
+        probe_scores = attribution_warm_scores(load_attribution(attribution_path), depth)
+        probe_path = attribution_path
+        probe_source = 'first-order-attribution'
+    elif probe_path is not None:
         from .layerprobe import load_table, warm_scores
         probe_scores = warm_scores(load_table(probe_path), depth)
     candidates = build_candidates(space, signal, scores=probe_scores)
@@ -1427,7 +1440,8 @@ def search_command(args):
                    'metrics': None, 'state': 'pending', 'killed': None}
                   for candidate in candidates]
         report = search_report(space, rungs, gates, trials, signal=signal, dry_run=True,
-                               row_cap=row_cap, probe_scores=probe_scores, probe_path=probe_path)
+                               row_cap=row_cap, probe_scores=probe_scores, probe_path=probe_path,
+                               probe_source=probe_source)
         schedule = report['budget']
         report['baseline'] = {
             'note': 'a blind sweep of the same candidate list would read the whole board for '
@@ -1471,7 +1485,8 @@ def search_command(args):
     report = search_report(space, rungs, gates, trials, plan_document=plan_document,
                            plan_path=plan_path, manifest_document=manifest_document,
                            manifest_path=manifest_path, signal=signal, row_cap=row_cap,
-                           probe_scores=probe_scores, probe_path=probe_path)
+                           probe_scores=probe_scores, probe_path=probe_path,
+                           probe_source=probe_source)
     full = len(candidates) * row_cap
     report['baseline'] = {
         'note': 'a blind sweep of the same candidate list would read the whole board for every '

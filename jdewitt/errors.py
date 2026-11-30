@@ -278,6 +278,12 @@ EXPLAINER = {
     'LAYERPROBE_TABLE': {
         'meaning': 'A table given to `search --layerprobe` is not a jdewitt-layerprobe-v1 document, covers a different layer count than the capture, has scores outside [0,1], or does not record an unchanged weight digest.',
         'agent_action': 'Re-run `jdewitt layerprobe` on the same model the capture came from and pass its --out file; do not edit the scores by hand.'},
+    'ATTRIBUTION_EXTRA_MISSING': {
+        'meaning': 'attribute needs torch (and transformers for a model run) from the "fit" extra and one is not importable. Nothing was loaded and no score was computed.',
+        'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter running attribute; `attribute --check` proves the estimator on a planted fixture and needs torch only, not a checkpoint.'},
+    'ATTRIBUTION_INPUT': {
+        'meaning': 'An attribute operand cannot produce a statistic: a suite row carries no harmful/harmless label, a class is empty, a kind/scale/layer is out of range, or the model has no named writeback at the footprint.',
+        'agent_action': 'Read the message for the operand and fix it; nothing was loaded or written. Suite rows need label/class/split/harmful set to harmful/harmless (or 1/0).'},
     'LOAD_4BIT_EXTRA_MISSING': {
         'meaning': 'The optional 4-bit capture/fit path needs a package of the "fit" extra (torch, transformers, bitsandbytes) and it is not installed. Nothing was loaded and no checkpoint was read.',
         'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter running the capture; do not fall back to full precision silently, and do not re-label a bf16 run as 4-bit.'},
@@ -772,6 +778,21 @@ class LayerprobeRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class AttributionRefused(ValueError):
+    """`attribute` cannot compute a first-order score; ``code`` names why.
+
+    ATTRIBUTION_EXTRA_MISSING: torch (or, for a model run, transformers) from the ``fit`` extra is
+    not importable, so no forward ran and no score exists. ATTRIBUTION_INPUT: a suite row carries no
+    usable class label, a class is empty, the model layout has no named writeback at the footprint,
+    or a kind/scale/layer operand cannot produce a statistic. The planted ``--check`` never raises
+    on a failed expectation: it returns ``ok: false`` and exits 1 with the named check, because the
+    numbers themselves are the evidence.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
 class JudgeRefused(ValueError):
     """`judge` cannot produce an auditable report; ``code`` names why.
 
@@ -950,7 +971,8 @@ def error_code(exception):
     if isinstance(exception, (AdapterCardRefused, ForeignArtifactRefused, CertifyRefused,
                              MatrixRefused, ReleaseRefused, BankRefused, BankApplyRefused,
                              EditRefused, RouteRefused, AblagentRefused, ReprobeRefused,
-                             ExportRefused, RdoPerTargetRefused, LayerprobeRefused, JudgeRefused, XSTestRefused,
+                             ExportRefused, RdoPerTargetRefused, LayerprobeRefused, AttributionRefused,
+                             JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
                              RepackRefused, RecipeRefused, GraphTraceRefused,

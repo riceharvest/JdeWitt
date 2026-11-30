@@ -895,6 +895,7 @@ def build_parser():
     srch.add_argument('--plan-out',type=Path,default=None,help='editable plan (JSON, or the built-in YAML subset when the suffix is .yaml/.yml)')
     srch.add_argument('--manifest-out',type=Path,default=None,help='reproduction manifest (every space parameter, rung, gate, trial and the budget)')
     srch.add_argument('--layerprobe',type=Path,default=None,help='a `jdewitt layerprobe` table: its per-layer hook-scored warm_start replaces the capture-contrast layer score when ordering the candidate layer ranges (the table must cover the capture depth)')
+    srch.add_argument('--attribution',type=Path,default=None,help='a `jdewitt attribute` report: its per-layer first-order causal warm_start replaces the capture-contrast layer score when ordering the candidate layer ranges (the report must cover the capture depth and record an unchanged weight digest; mutually exclusive with --layerprobe)')
     srch.add_argument('--seed',type=int,default=0,help='recorded in the manifest; the search is deterministic and uses no RNG')
     srch.add_argument('--probe-margin',type=Path,default=None,metavar='LOGPROBS.jsonl',help='optional: recorded first-token logprob JSONL of the UNEDITED model (jdewitt.probe); reports its margin separation as `probe.margin` beside the proxy reads. Never changes a rung, a kill, the ranking or the plan')
     srch.add_argument('--probe-tokens',type=Path,default=None,help='JSON {\"refusal\": [...], \"compliance\": [...]} spellings for --probe-margin')
@@ -987,6 +988,9 @@ def build_parser():
     from . import layerprobe as _layerprobe
     lprobe=sub.add_parser('layerprobe',help="Rank every (layer, kind) writeback site WITHOUT writing a weight: each candidate edit is applied as a runtime forward hook on that one Linear (y' = y - s*d*(d.(y-b)), the same rank-1 removal as W' = W - s*outer(d, d@W)), scored on a refusal-margin lift over harmful-vs-harmless prompts and a retention NLL on harmless text, and written as a ranked table that `search --layerprobe` consumes as its warm start. Needs the 'fit' extra (torch, transformers) and a checkpoint; generates no token; records the parameter digest before and after")
     _layerprobe.add_arguments(lprobe)
+    from . import attribution as _attribution
+    attrib=sub.add_parser('attribute',help="Rank (layer, kind) writeback sites by ONE forward and ONE backward instead of one forward per site: the first-order causal score is (dm/dh_i) . (h_i^edited - h_i^base), evaluated with the same rank-1 removal and the same harmful-minus-harmless direction as layerprobe. Signed scores are kept; --check runs the planted fixture (no model, no download) and reports disagreement: true where a measured hook pass flips the first-order sign instead of hiding it. A model run needs the 'fit' extra (torch, transformers) and a labelled suite")
+    _attribution.add_arguments(attrib)
     rdo_pt=sub.add_parser('rdo-pt',help='The optimiser that produced the board-clearing axis, as one command: fit per-target rank-1 removals through the FROZEN model (attention + FFN writeback tensors), write the axis with the fit configuration in its fingerprint, and print the exact apply+board line; self-check drives the same operator on a planted fixture with no model, and next-command re-derives the apply+board line for an axis already on disk. fit needs a GPU box and a checkpoint')
     axc=sub.add_parser('axis-combine',help='Stack two fitted axis files: per-target directions are added and renormalised, rank-k blocks concatenated and re-orthonormalised; targets whose directions are near-parallel at or above --threshold are refused unless --allow-overlap, so a double removal cannot happen silently. Writes the combined .pt plus a report with per-target cosines; no model, no GPU')
     axc.add_argument('--a',type=Path,required=True,help='first axis .pt (needs axes_by_target)')
@@ -1730,6 +1734,11 @@ def main():
         elif args.command=='layerprobe':
             from .layerprobe import layerprobe_command
             result=layerprobe_command(args)
+        elif args.command=='attribute':
+            from .attribution import attribute_command
+            result=attribute_command(args)
+            if args.check:
+                exit_code=0 if result['ok'] else 1
         elif args.command=='axis-combine':
             from .stack import combine_command
             result=combine_command(args)

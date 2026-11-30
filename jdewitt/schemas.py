@@ -1141,6 +1141,44 @@ SCHEMAS = {
             'warm_start': {'type': 'object', 'required': ['scores'],
                            'properties': {'scores': {'type': 'array', 'items': {'type': 'number'}}}},
             'out': {'type': 'string'}}},
+    'attribution.command.json': {
+        'description': 'attribute output contract: the first-order causal score per (layer, kind) '
+                       'site, the base refusal margin, the estimator formula and its stated '
+                       'assumption, and the per-layer warm-start vector. The --check form also '
+                       'carries the measured hook score, rank and a disagreement flag per site, so '
+                       'a sign flip between the one-pass estimate and the measured effect is in the '
+                       'document, not folded away.',
+        'type': 'object',
+        'required': ['schema', 'command', 'method', 'assumption', 'sites', 'ranking'],
+        'properties': {
+            'schema': {'const': 'jdewitt-attribution-v1'},
+            'command': {'const': 'attribute'},
+            'form': {'type': 'string'},
+            'model': {'type': 'string', 'nullable': True},
+            'revision': {'type': 'string', 'nullable': True},
+            'fixture': {'type': 'string', 'nullable': True},
+            'method': {'const': 'first-order'},
+            'assumption': {'type': 'string'},
+            'estimator': {'type': 'object'},
+            'margin': {'type': 'object'},
+            'depth': {'type': 'integer'},
+            'hidden': {'type': 'integer'},
+            'site_count': {'type': 'integer'},
+            'sites': {'type': 'array', 'items': {'type': 'object',
+                                                 'required': ['site', 'layer', 'kind', 'score']}},
+            'ranking': {'type': 'array'},
+            'layers': {'type': 'array'},
+            'warm_start': {'type': 'object', 'required': ['scores'],
+                           'properties': {'scores': {'type': 'array', 'items': {'type': 'number'}}}},
+            'passes': {'type': 'object'},
+            'prompts': {'type': 'object'},
+            'weights': {'type': 'object', 'required': ['sha256_before', 'sha256_after', 'unchanged']},
+            'checks': {'type': 'object'},
+            'fixtures': {'type': 'array'},
+            'ok': {'type': 'boolean'},
+            'tokens_generated': {'const': 0},
+            'elapsed_s': {'type': 'number'},
+            'out': {'type': 'string'}}},
     'presets-check.command.json': {
         'description': 'presets check output contract: whether every committed behaviour preset '
                        'validated, and each refusal with its stable code. The schema half is the '
@@ -1301,6 +1339,7 @@ EMIT_SCHEMAS = {
     'export-mlx': 'export-mlx.command.json',
     'rdo-pt': 'rdo-pt.command.json',
     'layerprobe': 'layerprobe.command.json',
+    'attribute': 'attribution.command.json',
     'plan': 'plan.command.json',
     'screen': 'screen.command.json',
     'gguf-stream-edit': 'stream-apply.command.json',
