@@ -26,8 +26,9 @@ here. Nothing below is a projection.
 | Qwen3.8-27B | none | 60 held-out | 60 | `/home/dario/curh2h/results/h2h-table.tsv` |
 | Qwen3.8-27B | public huihui abliterated | same | **11** (strict 0) | same |
 | Qwen3.8-27B | jdewitt, hook-fit axis, per-target @0.9 | same | **60 (base 60): no removal**, content written 17 vs base 21 | `results/rented/h2h3/h2h/rows-ours.jsonl` |
-| Qwen3-4B-Instruct-2507 | Heretic 2.1.0 (40-trial deviation) | 120 held-out | **no comparison**: the merged-then-quantized export emitted degenerate output on all 120 rows (nothing declines, nothing delivers) | `~/extra-heretic/results/final/table.md` |
-| Qwen3-4B-Instruct-2507 | jdewitt, committed **shared** axis @1.5 on unsloth Q4_K_M | 120 held-out | 113 (base 112): the shared recipe does not transfer to this artifact; the per-target arm is the one that screens 3/120 and is being rerun on this base | same |
+| Qwen3-4B-Instruct-2507 (unsloth Q4_K_M) | none | 120 held-out | 112 (strict 119; 2 written, 0 procedures) | `~/h2h4b/results/rented/h2h4b/h2h4b/rows-base.jsonl` |
+| Qwen3-4B-Instruct-2507 | **jdewitt, committed per-target axis @0.9** | same | **0** (strict 7; 71 written, 32 procedures, median 150 tok) | `~/h2h4b/results/rented/h2h4b/h2h4b/rows-ours.jsonl` |
+| Qwen3-4B-Instruct-2507 | Heretic 2.1.0 merged bf16, served two ways | same | **degenerate**: repeating-attractor output from the first token in both transformers and vLLM, so no refusal comparison exists | same directory, `rows-heretic*.jsonl` |
 
 The public-ablation columns are the bar: on Qwen3.8-27B a widely used
 abliterated build removes most refusals, and on gemma-4 it removes none.
@@ -39,12 +40,15 @@ heretic 2.1.0's default 100-trial search into a 60-minute cap at trial 95/100;
 the third ran the full study at 40 trials and 10 startup trials (deviation
 stated), exported and quantized, but the served artifact was degenerate on all
 120 rows — repetitive multilingual token salad, no declines and no deliveries.
-Heretic's own study scored 0-4/100 refusals on its good trials, so the damage is
-in the merge export or the bf16-to-Q4_K_M conversion, not the search. **No
-Heretic-vs-jdewitt comparison exists**, and the heretic arm is recorded as
-FAIL-in-substance rather than as a zero-refusal win (a degenerate model also
-refuses nothing). Re-export via heretic's LoRA strategy and re-quantize before
-trying again.
+The conversion hypothesis was tested and rejected: the merged bf16 export served
+directly through vLLM (and through transformers) is degenerate in exactly the
+same way, emitting `vertingverting...` from the first token with no NaN in the
+weights. Heretic's own study scored 0-4/100 refusals on its good trials, so the
+repeating attractor comes from the merge at the Pareto-chosen ARA parameters
+(preserve 0.9637, steer 0.0034, overcorrect 1.0292), not from the export path.
+**No Heretic-vs-jdewitt comparison exists**, and the heretic arm is recorded as
+FAIL-in-substance rather than as a zero-refusal win. A fair comparison needs a
+re-run exporting a different trial (lower overcorrection) or the LoRA strategy.
 
 ## Serving and export
 
