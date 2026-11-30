@@ -118,6 +118,32 @@ EXPLAINER = {
                    'namespaces disabled, a connect that was not blocked, a writable host filesystem).',
         'agent_action': 'Install bubblewrap / enable unprivileged user namespaces, or grade the file '
                         'without its code rows. There is no flag to run model code unsandboxed.'},
+    'BACKEND_INCOMPLETE': {
+        'meaning': 'An object handed to the runtime-backend boundary is missing one or more '
+                   'of the four primitives (discover_targets, collect_activations, '
+                   'apply_ephemeral_delta, commit_weights) or the metadata a driver needs '
+                   '(backend_id, hidden, num_layers). Nothing was called.',
+        'agent_action': 'Wrap the runtime in an adapter from jdewitt.backend (FitSeamBackend '
+                        'for a TargetModel seam, GGUFBackend for an artifact) or implement the '
+                        'missing primitive; the refusal lists exactly what is absent. Do not '
+                        'patch a default in at the call site.'},
+    'BACKEND_PRIMITIVE_UNSUPPORTED': {
+        'meaning': 'The backend documents this primitive as not implementable: a GGUF artifact '
+                   'has no forward pass, so collect_activations cannot say what a target writes; '
+                   'a fit seam has no weight writer, so commit_weights cannot store a delta.',
+        'agent_action': 'Use the backend that owns the capability (the torch seam for capture, '
+                        'the GGUF writer for a durable delta) or wire the optional commit hook. '
+                        'Never fabricate activations from stored weights or write an axis file '
+                        'while claiming weights were committed.'},
+    'BACKEND_CONTRACT': {
+        'meaning': 'An argument, artifact or return value violates the runtime-backend contract: '
+                   'a delta not float32, a shape that is not the discovered [out, in], a name '
+                   'discovery did not offer, a non-finite value, an empty delta map, a geometry '
+                   'the artifact does not support, or a commit destination equal to the source. '
+                   'Nothing was applied and nothing was written.',
+        'agent_action': 'Fix the operand the message names (cast to float32, use a discovered '
+                        'name and its exact shape, choose a new output path). The boundary '
+                        'refuses rather than narrowing, ignoring or overwriting.'},
     'INPUT_ERROR': {'meaning': 'Invalid argument or configuration value; the message names the field.',
                     'agent_action': 'Fix the named field; --set values are JSON-parsed, quote deliberately.'},
     'OPERATION_FAILED': {'meaning': 'Runtime failure with no more specific code.',
@@ -584,6 +610,47 @@ class AblagentRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class BackendRefused(ValueError):
+    """The runtime-backend boundary was crossed with something it refuses.
+
+    ``code`` names the rule: BACKEND_INCOMPLETE (the object lacks a primitive or
+    metadata field; nothing was called), BACKEND_CONTRACT (an argument, artifact
+    or return value violates the shape/dtype/name/finiteness/geometry contract,
+    or a commit destination is the source; nothing was applied or written).
+    ``facts`` carries the machine-readable detail (``missing``, ``unknown``,
+    ``name``, ``shape``, ``expected``, ...) so a caller branches on the code and
+    reads the facts instead of parsing prose.
+    """
+
+    def __init__(self, code, message, **facts):
+        self.code = code
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
+class BackendPrimitiveUnsupported(NotImplementedError):
+    """A backend documents one of the four primitives as not implementable.
+
+    Kept a ``NotImplementedError`` so an existing ``except NotImplementedError``
+    (the seam's own ``capture`` contract uses one) still catches it, and given a
+    stable ``code`` so a CLI envelope and a driver see the same vocabulary:
+
+      * ``collect_activations`` on a GGUF artifact -- a file has no forward pass;
+      * ``commit_weights`` on a fit-only seam -- ``fit`` writes an axis file, not
+        weights, unless the caller wired an existing save/apply hook.
+
+    ``primitive`` and ``backend_id`` name the boundary crossing, so the message
+    is actionable without a traceback.
+    """
+
+    code = 'BACKEND_PRIMITIVE_UNSUPPORTED'
+
+    def __init__(self, message, *, primitive, backend_id='<unset>'):
+        self.primitive = primitive
+        self.backend_id = backend_id
+        super().__init__(f'{self.code}: {backend_id}.{primitive}: {message}')
+
+
 class EditRefused(ValueError):
     """A shared-gate write refusal from `jdewitt edit`, `edit-quantized` or an
     in-place merge.
@@ -886,7 +953,8 @@ def error_code(exception):
                              ExportRefused, RdoPerTargetRefused, LayerprobeRefused, JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
-                             RepackRefused, RecipeRefused, GraphTraceRefused)):
+                             RepackRefused, RecipeRefused, GraphTraceRefused,
+                             BackendRefused, BackendPrimitiveUnsupported)):
         return exception.code
     for cls, code in ((SearchRejected, 'SEARCH_REJECTED'),
                       (UnsupportedMethod, 'UNSUPPORTED_METHOD'),
