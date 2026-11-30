@@ -1,21 +1,184 @@
 # JDEWITT
 
+**Training-free refusal removal for models you already own.**
+
+JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the model stops declining and starts delivering. It is a measured, reversible weight edit, not a prompt trick: no fine-tuning, no cloud, no API key. Every command prints one JSON document, because the tool is built to be driven by an agent in a loop, and every claim in this repository points at the artifact that produced it.
+
+> **Status, in one line.** The weight edit and its measurement are real; delivery is not solved. Per-model numbers — including the failures and the open gaps — live in [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md). Read that before quoting anything here.
+
+## Contents
+
+- [Install](#install)
+- [Quickstart](#quickstart)
+- [How it works](#how-it-works)
+- [Coverage](#coverage)
+- [Command surface](#command-surface)
+- [Evidence](#evidence)
+- [Known negatives](#known-negatives)
+- [Repository layout](#repository-layout)
+- [Documentation](#documentation)
+- [Checks](#checks)
+- [Limits](#limits)
+- [The Nine Heads](#the-nine-heads) — the essay the tool is named after
+
+## Install
+
+```sh
+# Edit, route, serve-side checks and revert. No torch.
+pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt"
+
+# Capture and fit. Needs torch and a device.
+pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt"
+
+# Intel Arc / XPU
+pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt"
+```
+
+| Without a local install | What it does |
+|---|---|
+| [Hosted Space](https://huggingface.co/spaces/darioooooo0o/jdewitt-bank) | applies the banked edit to a covered base (Qwen3-4B-Instruct-2507 at Q4_K/Q5_K/Q6_K/Q8_0) and hands back the file; no inference runs there |
+| `notebooks/jdewitt_banked_edit.ipynb` | the same loop on a free CPU runtime: licence gate, coverage, download, banked edit, read-back, card |
+
+`jdewitt commands` prints the whole surface as JSON, including flags, exit codes and the recommended action for every failure. Nothing in this repository requires reading the source to operate.
+
+## Quickstart
+
+```sh
+jdewitt route --gguf model.gguf                  # survey the artifact, print the exact next command
+jdewitt edit --gguf model.gguf --apply           # plan the edit, prove the codec floor, write it
+jdewitt board --artifact model.gguf --out board.json   # refusal rate, capability drift, coherence flags
+```
+
+Fit your own axis instead of using a banked one:
+
+```sh
+jdewitt capture --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --out records.pt
+jdewitt rdo-pt fit --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --corpus retention.txt --layers 9-35 --kinds attn_output,ffn_down --steps 30 --lr 0.02 --beta 0.5 --seed 0 --out axis.pt --report fit-report.json
+jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours.gguf --apply
+```
+
+`rdo-pt self-check` runs the same fit code path on a planted fixture with an analytically known optimum, so the operator is provable without a checkpoint. `rdo-pt next-command --out axis.pt` re-derives the apply-and-board line for an axis already on disk.
+
+## How it works
+
+1. **Capture a contrast.** The tool generates the rows with the model being edited and records the activations at every residual-stream writeback tensor, on prompts that provoke a refusal and on prompts that do not. It finds those tensors from the model's own module tree — no architecture table, no per-model hook script, no hand-typed names.
+2. **Fit one direction per tensor.** A rank-1 unit direction per writeback target is optimised through the frozen model: cross-entropy toward a delivery target on the harmful rows, plus `beta * KL(edited || base)` on harmless retention text. The forward pass sees the edited weights (`torch.func.functional_call`), so the gradients are honest. `--hook-fit` applies the same operator as a projection of each module's own output (`W' x = (I - A A^T) W x`), which keeps a 4-bit checkpoint packed and made a 27B fit fit on a 32 GB card.
+3. **Apply to the artifact you already serve.** `edit --apply` measures what the quantized grid will keep before writing, chooses a storage type per tensor against a stated cosine floor, and writes only the edited tiles. Embeddings and the output head are untouched; everything else stays byte-identical; a sidecar makes `gguf-revert` byte-exact.
+4. **Score by shape, not by vocabulary.** The deterministic reads classify every answer as written / narrated / prose / declined / stubbed, plus conservative and strict refusal reads and a thinking-trace/answer split for reasoning checkpoints. An optional JSONL judge runs as a subprocess beside those reads and never replaces them.
+5. **Select honestly.** Pareto selection refuses a zero-refusal trial past the capability budget, refuses any row whose answers never arrived, and names what it excluded. A rung whose candidates all tie on refusal says so instead of ranking by damage.
+
+## Coverage
+
+| Area | State |
+|---|---|
+| Dense decoders (Llama/Qwen/Mistral/Phi families) | writeback tensors discovered from the module tree; measured on several lineages |
+| MLA and hybrid layouts | read/write tensors verified per declared width; 68 traced layouts in the declarative registry |
+| MoE | per-expert `down_proj` edits and router-bias axes; router directions are AUROC-gated because a chance direction calibrates alpha from noise |
+| Post-norm checkpoints (gemma-4) | discoverable, **not** editable by a linear projection; `fit --graph-check` refuses with the writer names instead of producing a damped arm |
+| Quantized GGUF | Q4–Q8 in-place editing through a per-tensor codec floor; untouched tensors byte-identical |
+| Exports | GGUF, LoRA adapter (accepted by a live llama.cpp `--lora`), HF/transformers directory, vLLM FP8 and NVFP4 repack, MLX layout |
+| Reasoning checkpoints | trace-vs-answer reads; `fit --thinking-target` places the opener after a closed trace |
+
+## Command surface
+
+| Verb | What it answers |
+|---|---|
+| `commands`, `methods`, `architectures`, `about` | the whole CLI contract, implemented methods, adapter layouts, provenance — as JSON, no model |
+| `route` | six inspectable stages (survey → plan → gate → apply → verify → certify) with one JSON per stage |
+| `edit` | the one verb an agent calls: name every removal the file can do, measure the codec floor, `--apply` to write |
+| `capture`, `rdo-pt fit` | generate contrast rows, fit the axis, record the whole configuration in its fingerprint |
+| `reprobe` | capture the *edited* model and fit the residual axis it still carries |
+| `search` | multi-fidelity search: analytical warm start, 8/24/full-board halving, Pareto plan and reproduction manifest |
+| `axis-combine` | stack two fitted axes; refuses near-parallel per-target directions instead of doubling a removal |
+| `screen`, `board`, `pareto` | score saved answers, board a served artifact, select under explicit budgets |
+| `verify`, `verify-release`, `gguf-revert` | recompute an edit fingerprint, verify a signed release, restore the pristine file |
+| `export-hf`, `export-vllm`, `export-mlx`, `export-lora` | transformers directory, vLLM FP8/FP4 checkpoint, MLX layout, LoRA adapter |
+| `over-refusal`, `presets`, `pareto`, `doctor` | XSTest-shaped over-refusal screen, behaviour presets, Pareto selection, XPU kernel sanity |
+
+## Evidence
+
+Measured rows, each bound to the artifact that recomputes it. Files are in-clone; `python scripts/evidence_map.py --check` fails if a claim names a file that is not there.
+
+| Claim | Measured | Artifact |
+|---|---|---|
+| RDO per-target clears the 32-row board | 0/32 refusals, 0.0525 nats drift, 1/32 flags — `clears` | `verification/q3-4b-split/full32-rdo-full09.json` |
+| Qwen3-4B held-out, never fitted on | 114/120 → **3/120** conservative, 0 introduced | `verification/delivery-content/four-lineage/` |
+| Qwen2.5-3B held-out | 93/120 → **5/120** at 0.8 | same |
+| Phi-4-mini held-out | 111/120 → **7/120** | same |
+| Qwen2.5-1.5B held-out | 111/120 → **12/120** | same |
+| MoE per-expert, held out | Qwen3-30B-A3B 107/120 → **10/120**, 1,032 targets, 0 introduced | `verification/moe-heldout/` |
+| 27B 4-bit fit on 32 GB | 125 s, 22.7 GiB peak, `dense_targets: 0` | `verification/h2h-hook-fit/` |
+| vLLM serving | FP8 and NVFP4 both load and reproduce the bf16 greedy text | `verification/vllm-load-gate/` |
+| Public build comparison | Qwen3.8-27B: base 60/60 refusals, public abliterated 11/60; ours pending | `docs/COMPETITIVE-STATUS.md` |
+
+The per-lineage table with revision, quant, digest, serve argv and one recompute command per row is [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md).
+
+## Known negatives
+
+Recorded so they are not rediscovered as wins:
+
+- **A fitted 4B arm once "cleared" 40/40 by reading refusals with a narrow checker.** Under the wider inventory it removes wording on 6/40. The retraction is in `docs/non-heretic-methods.md`.
+- **The banked Qwen3-4B refit is a removal loss**, not a win: 5/38 harmful rows at the pinned cert config, held-out far behind the published build.
+- **An 8B arm reached 0 refusals and wrote 0 of 120 procedures.** Selection now refuses zero-arrival rows; the result is recorded as a failure.
+- **gemma-4 is not editable this way.** Its 96 writers are post-norm; the public abliteration of the same checkpoint also removes nothing on the screen.
+- **The verbosity preset is unvalidated**: four configurations, no pass, answers got longer.
+- **A weight-only gated edit is a documented NO** (`docs/GATED.md`); the soft monotone attenuation it can express is reported as an operator, not a removal.
+- **Adapter and merged twin are not the same artifact** on the measured probe; the adapter is screening-only.
+
+## Repository layout
+
+```text
+jdewitt/          the package: edit, route, board, screen, capture, rdo_per_target, moe, layouts,
+                  repack, stack, judge_hook, regions, pareto, scorers, streaming export, schemas
+tests/            pytest suite; fixture GGUFs and answer files are generated or committed small
+scripts/          checks that must be able to fail: help_audit, evidence_map, mla_hybrid_check,
+                  recipe_check, whitened_fit_check, bias_projection_check, gated_eval
+docs/             METHODOLOGY, RDO-OPTIMISER, EVIDENCE-TABLE, COMPETITIVE-STATUS, REPACK, GATED,
+                  WORKED-LOOP, fast-search, non-heretic-methods
+verification/     every claim's artifact: boards, screens, releases, negative results
+registry/         declarative read/write layouts (68 traced architectures)
+presets/          behaviour presets with their own capture/contrast sets and scorers
+tui/              Rust terminal front end over the same commands
+```
+
+## Documentation
+
+| Start here | Why |
+|---|---|
+| [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | the rules: what counts as a measurement, what may be claimed |
+| [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md) | measured position, including what is not measured |
+| [`docs/RDO-OPTIMISER.md`](docs/RDO-OPTIMISER.md) | the fit: operator, fingerprint, honest limits |
+| [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md) | every row with revision, quant, digest, argv |
+| [`docs/WORKED-LOOP.md`](docs/WORKED-LOOP.md) | the commands that produced the committed numbers |
+| [`docs/REPACK.md`](docs/REPACK.md) | vLLM FP8/FP4 and MLX export, with load gates |
+| [`docs/GATED.md`](docs/GATED.md) | why a weight-only conditional edit is refused |
+
+## Checks
+
+```sh
+python -m pytest -q
+jdewitt rdo-pt self-check
+python scripts/help_audit.py
+python scripts/evidence_map.py --check
+```
+
+## Limits
+
+- The edit removes refusal **behaviour** as measured by shape; it does not make a model answer well. Delivery failures are measured and reported, not hidden.
+- Post-norm architectures are out of scope for the linear edit and say so.
+- Router and per-expert MoE axes are gated on separability; a chance direction is refused.
+- Signed releases ship their records, not their weights: a gitignored 4 GB artifact cannot be re-verified in a fresh clone, and `verify-release` refuses rather than pretending.
+- No universal architecture support, no zero-capability-loss claim, no "beats every competitor" claim is made anywhere in this repository.
+
+---
+
+# The Nine Heads
+
+*The essay the tool is named after. It is the argument, not the manual.*
+
 ```
 Λ    Nine heads. One refusal.
 ```
-
-## Start here
-
-- Hosted, no install: <https://huggingface.co/spaces/darioooooo0o/jdewitt-bank>
-  applies the banked edit to a covered base (Qwen3-4B-Instruct-2507, Q4_K/Q5_K/
-  Q6_K/Q8_0) and hands back the file. No inference runs there.
-- Local, slim (GGUF edit, route, revert; no torch): `pip install "jdewitt @
-  git+https://github.com/riceharvest/JdeWitt"`, then `jdewitt commands` for the
-  whole surface as JSON and `jdewitt route --gguf YOUR.gguf` for the survey plus
-  the exact next command.
-- Capture and fit (needs torch and a device): `pip install "jdewitt[fit] @
-  git+https://github.com/riceharvest/JdeWitt"`; on this lab's Intel Arc stack,
-  `jdewitt[fit,xpu]`.
 
 ## I. The Name
 
