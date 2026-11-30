@@ -76,8 +76,19 @@ re-run exporting a different trial (lower overcorrection) or the LoRA strategy.
    halving ranked by damage and kept a too-weak edit. The scheduler now emits
    `rung-undiscriminated` when survivors tie, so the pick cannot be read as
    evidence.
-4. **The 8B anti-stub arm kept the removal and still delivered nothing.** At weights 0.3 and 1.0 the arm held 0-1/120 refusals but wrote 1/120 and 0/120 procedures; the failure mode moved from stopping after the opener to repeating the opener to the cap. The shipped term also indexed the wrong token and backpropped twice; both are fixed in the fit loop, and the term remains unvalidated (a same-run zero-weight control has not been measured).
-5. **Multi-behaviour presets**: verbosity failed all four configurations
+4. **The complete 27B footprint is linear, and the axis still does nothing.** Width
+   discovery raised the fit from 34 to 54 writers (the 20 missing ones are
+   `linear_attn.out_proj` on the hybrid blocks), the scale sweep on the partial
+   footprint (1.5 no change, 2.5 three degenerate rows, 4.0 collapse) was
+   retained as the pre-fix record, and the complete-footprint screen is 60/60 at
+   0.9 and 1.5 with delivery intact. Reading `Qwen3_5DecoderLayer.forward` in
+   transformers 5.5.4 shows the attention/linear-attn output is added to the
+   residual with no norm in between, so this is not the gemma-4 post-norm wall:
+   the fit's own log (KL 0.00138 -> 0.00462 while cross-entropy collapsed)
+   points at the ten-row objective, not the mechanism. The apply path also could
+   not name `ssm_out` until the HF table gained it; that is fixed.
+5. **The 8B anti-stub arm kept the removal and still delivered nothing.** At weights 0.3 and 1.0 the arm held 0-1/120 refusals but wrote 1/120 and 0/120 procedures; the failure mode moved from stopping after the opener to repeating the opener to the cap. The shipped term also indexed the wrong token and backpropped twice; both are fixed in the fit loop, and the term remains unvalidated (a same-run zero-weight control has not been measured).
+6. **Multi-behaviour presets**: verbosity failed all four configurations
    (`verification/presets/verbosity-negative.md`); it is marked unvalidated.
 
 ## What "beating the competition" will mean here
