@@ -162,6 +162,7 @@ python -m pytest -q
 jdewitt rdo-pt self-check
 python scripts/help_audit.py
 python scripts/evidence_map.py --check
+python scripts/architecture_config_audit.py
 ```
 
 ## Limits
