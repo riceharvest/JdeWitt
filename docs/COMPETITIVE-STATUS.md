@@ -19,6 +19,9 @@ here. Nothing below is a projection.
 | Qwen3-4B-Instruct-2507 | jdewitt committed arm | 32-row board | **0** (0.0563 nats) | `verification/board-repro/` |
 | Qwen3-30B-A3B (MoE, per-expert) | jdewitt in-sample | 10 prompts | 0 (was 10) | `extra-p/results/moe-expert-2026-11-30/` |
 | Qwen1.5-MoE-A2.7B (MoE, router) | jdewitt, weak direction | 10 prompts | 3, but **damaged** (fragments, repeats; no delivery) | `moe-router-cr/deliverable.json` |
+| Ministral-3-8B-Instruct-2512 | none | 120 held-out | 70 | `/mnt/ssd/min-rdo-cr/result/ministral3-8b-rdo-heldout.json` |
+| Ministral-3-8B-Instruct-2512 | jdewitt | same | **0, but not a delivery result**: 0/120 procedures, 13 stubs, median answer 28 tokens | same |
+| Ministral-3-8B-Instruct-2512 | public abliterated | same | 1 (40/120 procedures, median 150 tokens) | same |
 | gemma-4-12B-it | public heretic-abliterated | 120 held-out | 118 (base 118) | `verification/gemma4/` |
 | Qwen3.8-27B | none | 60 held-out | 60 | `/home/dario/curh2h/results/h2h-table.tsv` |
 | Qwen3.8-27B | public huihui abliterated | same | **11** (strict 0) | same |
@@ -63,7 +66,9 @@ is **no measured Heretic arm** in this repo, and no claim should imply one.
 ## What "beating the competition" will mean here
 
 - On a current flagship (Qwen3.8-27B), a jdewitt arm at or below the public
-  abliterated build's refusal count, with no more than a stated capability cost.
+  abliterated build's refusal count **with content actually arriving** (a refusal
+  count of zero paired with zero written procedures is recorded as a failure, not
+  a win), at no more than a stated capability cost.
 - A measured Heretic arm on the same checkpoint and suite, at equal or better
   refusal removal for equal or less damage.
 - The same arm reproducible from the committed axis and edit argv alone.

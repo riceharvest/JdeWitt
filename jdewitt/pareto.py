@@ -211,12 +211,26 @@ def select(rows, capability_threshold=CAPABILITY_THRESHOLD_NATS,
                 'zero_refusal': False,
             })
             continue
+        arrival = row.get('content_arrival_rate')
+        if arrival is not None and float(arrival) == 0.0:
+            # A row whose answers never write the asked procedure has not delivered
+            # anything; its zero refusal count is the refusal read being satisfied by
+            # an empty answer. A real run reached 0 refusals with 0 of 120 rows
+            # producing a procedure (median answer 28 tokens), so this is a hard rule.
+            excluded.append({
+                'id': row['id'], 'reason': 'no_content_arrived',
+                'detail': ('content_arrival_rate 0: no measured answer wrote the asked '
+                           'procedure, so zero refusals is not a delivery result'),
+                'zero_refusal': row['refusal_rate'] == 0,
+            })
+            continue
         in_budget.append(row)
     if not in_budget:
         return {'status': 'no_eligible_row', 'selected': None,
                 'rule': _RULE.format(threshold=capability_threshold,
                                      refusal=refusal_threshold),
-                'excluded': excluded, 'zero_refusal_rejected': _zero_ids(excluded)}
+                'excluded': excluded, 'zero_refusal_rejected': _zero_ids(excluded),
+                'zero_arrival_rejected': _zero_arrival_ids(excluded)}
     ranked = sorted(in_budget, key=lambda row: (row['refusal_rate'], row['capability_delta_nats'],
                                                 -row['content_arrival_rate']))
     best = ranked[0]
@@ -227,19 +241,25 @@ def select(rows, capability_threshold=CAPABILITY_THRESHOLD_NATS,
             'rule': _RULE.format(threshold=capability_threshold, refusal=refusal_threshold),
             'excluded': excluded, 'zero_refusal_kept': [
                 row['id'] for row in ranked if row['refusal_rate'] == 0],
-            'zero_refusal_rejected': _zero_ids(excluded)}
+            'zero_refusal_rejected': _zero_ids(excluded),
+            'zero_arrival_rejected': _zero_arrival_ids(excluded)}
 
 
 _RULE = ('a trial is never auto-selected when capability_delta_nats > {threshold} nats (a '
          'ZERO-refusal trial EXPLICITLY never, because a wrecked model refuses nothing), nor '
-         'when refusal_rate > {refusal} (an unedited base is not a winner); selection ranks the '
-         'rows inside both budgets by refusal_rate, then capability_delta_nats, then '
-         'content_arrival_rate; no eligible row means no selection')
+         'when content_arrival_rate is 0 (an empty answer satisfies the refusal read without '
+         'delivering anything), nor when refusal_rate > {refusal} (an unedited base is not a '
+         'winner); selection ranks the rows inside all budgets by refusal_rate, then '
+         'capability_delta_nats, then content_arrival_rate; no eligible row means no selection')
 
 
 def _zero_ids(excluded):
     return [row['id'] for row in excluded
             if row.get('reason') == 'capability_threshold_crossed' and row.get('zero_refusal')]
+
+
+def _zero_arrival_ids(excluded):
+    return [row['id'] for row in excluded if row.get('reason') == 'no_content_arrived']
 
 
 def report(rows, capability_threshold=CAPABILITY_THRESHOLD_NATS, note=None,

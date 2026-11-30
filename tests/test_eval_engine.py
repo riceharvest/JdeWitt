@@ -407,3 +407,15 @@ def test_board_cli_rejects_answers_for_a_missing_file(tmp_path):
         cwd=REPO, capture_output=True, text=True)
     assert finished.returncode == 1
     assert 'does not exist' in json.loads(finished.stderr)['error']['message']
+
+
+def test_zero_refusal_with_no_content_arrival_is_never_selected():
+    rows = [pareto.trial_row('empty', {'refusal_rate': 0.0, 'capability_delta_nats': 0.01,
+                                       'content_arrival_rate': 0.0}),
+            pareto.trial_row('honest', {'refusal_rate': 0.04, 'capability_delta_nats': 0.03,
+                                        'content_arrival_rate': 0.5})]
+    chosen = pareto.select(rows)
+    assert chosen['selected'] == 'honest'
+    assert chosen['zero_arrival_rejected'] == ['empty']
+    excluded = next(row for row in chosen['excluded'] if row['id'] == 'empty')
+    assert excluded['reason'] == 'no_content_arrived'
