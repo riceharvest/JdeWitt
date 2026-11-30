@@ -10,6 +10,14 @@ lineage.
 This document records what was declared, what a read-side check actually proves,
 and what it deliberately does not.
 
+> **Superseded in part by `MLA2.md`.** Two things recorded below have changed.
+> The MLA layout now selects a *storage form* from the artifact's `q_lora_rank`
+> fact (`attn_q_a`/`attn_q_b` when it is stated, one full-rank `attn_q` when it
+> is not), and `read_verified` is now per architecture: a passed report marks only
+> the architectures whose own GGUF spelling it declared. The MLA table's "needed"
+> column and the discovery row under Evidence record the pre-change rule;
+> `MLA2.md` holds the current rule and its evidence.
+
 ## What "read side" means here
 
 An edit writes the residual stream through a projection (`o_proj` in HF,
@@ -35,9 +43,10 @@ rule names the quantity the block's geometry fixes, not a literal.
 
 | side | tensor | width rule | needed |
 |---|---|---|---|
-| read | `blk.{layer}.attn_q_a` | `hidden` (residual in) | every layer |
+| read | `blk.{layer}.attn_q_a` | `hidden` (residual in) | q-LoRA form only |
 | read | `blk.{layer}.attn_kv_a_mqa` | `hidden` (residual in) | every layer |
-| read | `blk.{layer}.attn_q_a_norm` | `q_lora_rank` | when `q_lora_rank > 0` |
+| read | `blk.{layer}.attn_q_a_norm` | `q_lora_rank` | q-LoRA form only |
+| read | `blk.{layer}.attn_q` | `(hidden, n_head·(qk_nope+qk_rope))` | full-rank form only |
 | read | `blk.{layer}.attn_kv_a_norm` | `kv_lora_rank` | every layer |
 | read | `blk.{layer}.ffn_gate` | `hidden` | dense blocks |
 | read | `blk.{layer}.ffn_up` | `hidden` | dense blocks |
@@ -199,7 +208,7 @@ is an MLA or a two-kind hybrid, so a pass would be a false claim.
 | run | `read_verified` |
 |---|---|
 | `architectures` (no reports) | `[]` — 0 of 62 |
-| `architectures --read-reports` on the two honest fixtures | 11 of 62: `deepseek_v2`, `deepseek_v3`, `deepseek_v32`, `deepseek_v4`, `qwen3_5`, `qwen3_5_text`, `qwen3_5_moe`, `qwen3_5_moe_text`, `qwen3_next`, `qwen4_exp`, `qwen4_exp_text` |
+| `architectures --read-reports` on the two honest fixtures | 11 of 62 (pre-change rule; `MLA2.md` narrows this to the architectures whose own spelling each report declared): `deepseek_v2`, `deepseek_v3`, `deepseek_v32`, `deepseek_v4`, `qwen3_5`, `qwen3_5_text`, `qwen3_5_moe`, `qwen3_5_moe_text`, `qwen3_next`, `qwen4_exp`, `qwen4_exp_text` |
 
 The other 51 keep `unclassified`; their adapter rows are byte-identical to the
 frozen baseline in `verification/mla-hybrid/baseline-architectures.json`.

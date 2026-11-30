@@ -1,0 +1,59 @@
+{
+ "artifact": "granitemoe.gguf",
+ "declared": {
+  "read": [
+   "blk.{layer}.attn_q",
+   "blk.{layer}.attn_k",
+   "blk.{layer}.attn_v",
+   "blk.{layer}.ffn_gate_exps",
+   "blk.{layer}.ffn_up_exps"
+  ],
+  "write": [
+   "blk.{layer}.attn_output",
+   "blk.{layer}.ffn_down_exps"
+  ]
+ },
+ "fact_source": {
+  "hidden": "header",
+  "qkv_out": "hidden + 2 * head_count_kv * key_length"
+ },
+ "family": "granitemoe",
+ "gguf_architecture": "granitemoe",
+ "groups": [
+  {
+   "group": "required on full blocks",
+   "layers_checked": 2,
+   "members": [
+    "blk.{layer}.attn_output",
+    "blk.{layer}.ffn_down_exps"
+   ],
+   "ok": true,
+   "unresolved": []
+  }
+ ],
+ "layer_kinds": {
+  "0": "full",
+  "1": "full"
+ },
+ "layers": 2,
+ "layout": "granitemoe",
+ "missing": [],
+ "missing_facts": [],
+ "not_applicable": [],
+ "ok": true,
+ "optional_absent": [],
+ "resolved": {
+  "read": [
+   "blk.{layer}.attn_q",
+   "blk.{layer}.attn_k",
+   "blk.{layer}.attn_v",
+   "blk.{layer}.ffn_gate_exps",
+   "blk.{layer}.ffn_up_exps"
+  ],
+  "write": [
+   "blk.{layer}.attn_output",
+   "blk.{layer}.ffn_down_exps"
+  ]
+ },
+ "width_mismatch": []
+}

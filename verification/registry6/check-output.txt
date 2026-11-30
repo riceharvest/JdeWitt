@@ -1,0 +1,41 @@
+$ ruff check jdewitt tests scripts verification/registry6
+All checks passed!
+
+$ PYTHONPATH=. python3 -m pytest tests/test_registry6.py -q -n 0
+...........................................                              [100%]
+43 passed in 0.52s
+
+$ PYTHONPATH=. /home/dario/trace-venv/bin/python -m pytest tests/test_registry6_targets.py -q -n 0
+................                                                         [100%]
+16 passed in 4.27s
+
+$ PYTHONPATH=. python3 -m pytest tests/test_layout_registry.py tests/test_mla_hybrid_layouts.py tests/test_recipes.py tests/test_registry6.py -q -n 0
+.....................................................                    [100%]
+125 passed in 7.51s
+
+$ PYTHONPATH=. python3 scripts/recipe_check.py
+exit=0
+{'passed': 16, 'failed': 0, 'ok': True}
+
+$ PYTHONPATH=. python3 scripts/mla_hybrid_check.py
+exit=0
+True ['baseline-62', 'synthetic-fixtures', 'real-artifacts', 'discovery-read-verified', 'negative-controls']
+
+$ PYTHONPATH=. python3 verification/registry6/verify_read.py
+exit=0
+True [('gpt2', True), ('gpt_neox', True), ('cohere', True), ('mixtral', True), ('olmoe', True), ('granitemoe', True)]
+
+$ PYTHONPATH=. /home/dario/trace-venv/bin/python -m pytest -q -n 4 -m "not xpu"   # this tree (098e4db + batch)
+52 failed, 1607 passed, 4 skipped, 1 warning, 15 errors in 41.94s
+$ PYTHONPATH=. /home/dario/trace-venv/bin/python -m pytest -q -n 4 -m "not xpu"   # pristine 098e4db, same venv
+52 failed, 1548 passed, 4 skipped, 1 warning, 15 errors in 37.22s
+failing node ids identical (comm -13 and comm -23 both empty); +59 passed = 43 (test_registry6) + 16 (test_registry6_targets)
+the 52 failures and 15 collection errors are pre-existing in the base tree in this venv (missing optional deps), none in registry/layout code
+
+$ trace reconciliation re-run against this registry (verification/registry6/dump_trace.py)
+mixtral     matched 4  registry_only 0  graph_only 0  kind_disagreements 0
+olmoe       matched 4  registry_only 0  graph_only 0  kind_disagreements 0
+granitemoe  matched 4  registry_only 0  graph_only 0  kind_disagreements 0
+gpt2        matched 4  registry_only 0  graph_only 0  kind_disagreements 0
+gpt_neox    matched 4  registry_only 0  graph_only 0  kind_disagreements 0
+cohere      matched 4  registry_only 0  graph_only 0  kind_disagreements 0

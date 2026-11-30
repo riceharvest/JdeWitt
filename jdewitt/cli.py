@@ -165,7 +165,7 @@ def build_parser():
     sub.add_parser('architectures',help='List adapter layouts and verification limits as JSON')
     arch=sub._name_parser_map['architectures']
     arch.add_argument('--read-reports',type=Path,default=None,metavar='DIR',
-        help='directory of verify-read report JSON files; a layout is labelled read_verified only when its report there passed')
+        help='directory of verify-read report JSON files; an architecture is labelled read_verified only when a report taken on its own GGUF spelling passed, covering every storage form the layout declares for it')
     vremap=sub.add_parser('vocab-remap',help='Denial-word table: --list resolves ids/splits per GGUF tokenizer, --dry-run plans biases over a served tokenizer, --weights edits the table rows of the artifact weights, --remap on|off decodes with the bias applied or withheld, --embed on|off rewrites the prompt ids so the model reads the affirmative (input side)')
     vremap.add_argument('--list',action='store_true',help='Resolve the table against every --artifact vocabulary and print one JSON')
     vremap.add_argument('--dry-run',action='store_true',help='Plan per-step suppression/forced replacement over probes with a live llama-server /tokenize; audits declining base answers')

@@ -1,0 +1,54 @@
+{
+ "artifact": "gpt_neox.gguf",
+ "declared": {
+  "read": [
+   "blk.{layer}.attn_qkv",
+   "blk.{layer}.ffn_up"
+  ],
+  "write": [
+   "blk.{layer}.attn_output",
+   "blk.{layer}.ffn_down"
+  ]
+ },
+ "fact_source": {
+  "hidden": "header",
+  "qkv_out": "hidden + 2 * head_count_kv * key_length"
+ },
+ "family": "gpt_neox",
+ "gguf_architecture": "gptneox",
+ "groups": [
+  {
+   "group": "required on full blocks",
+   "layers_checked": 2,
+   "members": [
+    "blk.{layer}.attn_output",
+    "blk.{layer}.attn_qkv",
+    "blk.{layer}.ffn_down"
+   ],
+   "ok": true,
+   "unresolved": []
+  }
+ ],
+ "layer_kinds": {
+  "0": "full",
+  "1": "full"
+ },
+ "layers": 2,
+ "layout": "gpt_neox",
+ "missing": [],
+ "missing_facts": [],
+ "not_applicable": [],
+ "ok": true,
+ "optional_absent": [],
+ "resolved": {
+  "read": [
+   "blk.{layer}.attn_qkv",
+   "blk.{layer}.ffn_up"
+  ],
+  "write": [
+   "blk.{layer}.attn_output",
+   "blk.{layer}.ffn_down"
+  ]
+ },
+ "width_mismatch": []
+}

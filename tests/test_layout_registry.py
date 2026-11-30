@@ -42,12 +42,17 @@ def _canonical(spec):
 # --------------------------------------------------------------- registry fidelity
 
 def test_registry_reproduces_the_frozen_legacy_table_byte_for_byte():
-    """The one assertion that matters: moving the table out of code changed nothing."""
+    """The one assertion that matters: moving the table out of code changed nothing.
+
+    Layouts registered after the freeze (``layouts.EXTENSION_LAYOUTS``) are not
+    part of this table; they are accounted for separately below.
+    """
     registry = layouts.load_layouts()
     legacy_table = legacy_layouts()
-    assert len(registry) == FIXTURE['count'] == 62
-    assert tuple(sorted(registry)) == tuple(legacy_table)
-    resolved = {name: _canonical(spec) for name, spec in registry.items()}
+    assert len(registry) == FIXTURE['count'] + len(layouts.EXTENSION_LAYOUTS) == 68
+    assert tuple(sorted(registry)) == tuple(sorted([*legacy_table, *layouts.EXTENSION_LAYOUTS]))
+    assert set(legacy_table) <= set(registry)
+    resolved = {name: _canonical(registry[name]) for name in legacy_table}
     legacy = {name: _canonical(spec) for name, spec in legacy_table.items()}
     assert resolved == legacy
     body = json.dumps(legacy, sort_keys=True, separators=(',', ':'))
@@ -55,9 +60,9 @@ def test_registry_reproduces_the_frozen_legacy_table_byte_for_byte():
 
 
 def test_registered_names_and_order_are_unchanged():
-    assert architectures.NAMES == tuple(FIXTURE['names'])
-    assert len(architectures.NAMES) == 62
-    assert set(architectures.ARCHITECTURES) == set(FIXTURE['names'])
+    assert architectures.NAMES == tuple(sorted([*FIXTURE['names'], *layouts.EXTENSION_LAYOUTS]))
+    assert len(architectures.NAMES) == 62 + len(layouts.EXTENSION_LAYOUTS)
+    assert set(architectures.ARCHITECTURES) == set(architectures.NAMES)
 
 
 @pytest.mark.parametrize('group', ['layers', 'attn', 'mlp', 'attn_in', 'mlp_in'])
@@ -92,7 +97,9 @@ def test_widths_are_declared_and_every_layout_is_config_sourced_by_default():
 def test_families_span_the_registry_and_each_name_is_declared_once():
     registry = layouts.load_layouts()
     families = {spec['family'] for spec in registry.values()}
-    assert len(families) == 12
+    assert len(families) == 18
+    for name in layouts.EXTENSION_LAYOUTS:
+        assert registry[name]['family'] == name
     assert sum(1 for spec in registry.values() if spec['family'] == 'llama') == 6
     assert sum(1 for spec in registry.values() if spec['family'] == 'qwen') == 15
 
@@ -215,6 +222,6 @@ def test_the_loop_fixture_header_resolves_as_a_width_sourced_artifact():
 
 def test_architectures_command_reports_the_registry_source():
     catalog = architectures.architecture_catalog()
-    assert catalog['registry']['layouts'] == 62
+    assert catalog['registry']['layouts'] == 68
     assert catalog['registry']['schema'] == layouts.SCHEMA
-    assert len(catalog['architectures']) == 62
+    assert len(catalog['architectures']) == 68

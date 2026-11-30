@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# GPT-2 decoder blocks (model_type `gpt2`).
+#
+# Trace at 8239a6e: `transformer.h.{i}.attn.c_proj` and `transformer.h.{i}.mlp.c_proj`
+# per layer, nothing else. The layer path is `transformer.h`, not `model.layers`,
+# and both writers are Conv1D modules, not Linear.
+#
+# Caveats this file exists to state:
+#   * the tied lm_head. GPT-2 ties the output head to `wte`: lm_head.weight IS the
+#     embedding matrix. It is not a residual writer (the trace lists wte/lm_head
+#     as non-writers), so it never appears on the write side.
+#   * the fused attention input. `attn.c_attn` is one Conv1D producing q, k and v
+#     (weight [hidden, 3 * hidden]): it READS the residual stream, but its output
+#     is three times the residual width, so it can never be a residual write. It is
+#     declared on attn_in only, never on attn.
+#   * Conv1D storage is transposed ([in, out]); the source-side editor accepts
+#     nn.Linear only, so `discover_targets` refuses gpt2 with
+#     "Unsupported output weight layout" today (pinned by a test). Registration is
+#     a name declaration: the GGUF-side discovery and read-side check resolve, the
+#     source-side writeback edit does not run until the adapter accepts Conv1D.
+#
+# GGUF: llama.cpp stores blk.N.attn_qkv (fused, 3 * hidden wide), attn_output,
+# ffn_up (c_fc) and ffn_down (c_proj).
+schema: jdewitt-layout-registry-v1
+family: gpt2
+layouts:
+  gpt2:
+    layers: [transformer.h]
+    attn: [attn.c_proj]
+    mlp: [mlp.c_proj]
+    attn_in: [attn.c_attn]
+    mlp_in: [mlp.c_fc]
+    notes: >-
+      Conv1D blocks under transformer.h. attn.c_attn is the fused q/k/v read
+      (3 * hidden output), never a residual write; lm_head is tied to wte and is
+      not a residual writer either. The editor's source-side adapter accepts
+      Linear only and refuses these Conv1D weights; GGUF-side discovery and the
+      read-side check do resolve them.

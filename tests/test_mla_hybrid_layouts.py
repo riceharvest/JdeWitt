@@ -10,35 +10,62 @@ import json
 from jdewitt.architectures import ARCHITECTURES, architecture_catalog
 from jdewitt.layoutfixtures import (FIXTURES, MLA, build_all, write_hybrid,
                                     write_mla)
-from jdewitt.layouts import (ARCHITECTURE_LAYOUT, LAYOUTS, artifact_facts,
-                             discovery_status, layout_catalog, load_read_reports,
-                             verify_read)
+from jdewitt.layouts import (ARCHITECTURE_LAYOUT, LAYOUTS, VARIANT_SELECTORS,
+                             artifact_facts, discovery_status, layout_catalog,
+                             load_read_reports, verify_read)
+
+
+def _all_rows(spec):
+    """Base rows plus every variant's rows: the whole table the layout names."""
+    return list(spec['tensors']) + [row for body in (spec.get('variants') or {}).values()
+                                    for row in body['tensors']]
 
 
 def test_both_families_are_declared_with_read_and_write_sides():
-    assert set(LAYOUTS) == {'mla', 'hybrid-linear-full'}
+    assert set(LAYOUTS) == {'mla', 'hybrid-linear-full', 'gpt2', 'gpt_neox', 'cohere',
+                            'mixtral', 'olmoe', 'granitemoe'}
     for name, spec in LAYOUTS.items():
-        roles = {row[0] for row in spec['tensors']}
+        roles = {row[0] for row in _all_rows(spec)}
         assert roles == {'read', 'write'}, name
         # Every layout has to name a residual-write path on both sides, or an
         # edit could be planned against a side the block does not have.
-        read = [row[1] for row in spec['tensors'] if row[0] == 'read']
-        write = [row[1] for row in spec['tensors'] if row[0] == 'write']
+        read = [row[1] for row in _all_rows(spec) if row[0] == 'read']
+        write = [row[1] for row in _all_rows(spec) if row[0] == 'write']
         assert any('q_a' in row or 'attn_qkv' in row or 'attn_q' in row for row in read)
         assert any('attn_output' in row or 'ssm_out' in row for row in write)
 
 
 def test_mla_declares_the_deepseek_names_verbatim():
     """The five HF names and their llama.cpp tensor spellings both appear."""
-    declared = {row[1] for row in LAYOUTS['mla']['tensors']}
+    declared = set(LAYOUTS['mla']['templates'])
     for gguf_name in ('blk.{layer}.attn_q_a', 'blk.{layer}.attn_q_b',
                       'blk.{layer}.attn_kv_a_mqa', 'blk.{layer}.attn_kv_b',
                       'blk.{layer}.attn_output'):
         assert gguf_name in declared
     assert {'blk.{layer}.attn_k_b', 'blk.{layer}.attn_v_b'} <= declared
+    # The full-rank query is the other storage form of the same read.
+    assert 'blk.{layer}.attn_q' in declared
     # The writeback the edit path uses, and the MoE down projection, are named.
     assert 'blk.{layer}.ffn_down_exps' in declared
     assert 'blk.{layer}.ffn_down_shexp' in declared
+
+
+def test_mla_variants_split_the_query_by_the_header_fact():
+    """q_lora_rank present -> q_a/q_b; absent -> one full-rank attn_q."""
+    variants = LAYOUTS['mla']['variants']
+    assert set(variants) == {'q-lora', 'full-rank-query'}
+    assert variants['q-lora']['selects'] == 'q_lora_rank'
+    assert variants['full-rank-query']['selects'] == 'no_q_lora_rank'
+    lora = {row[1] for row in variants['q-lora']['tensors']}
+    full = {row[1] for row in variants['full-rank-query']['tensors']}
+    assert {'blk.{layer}.attn_q_a', 'blk.{layer}.attn_q_a_norm',
+            'blk.{layer}.attn_q_b'} == lora
+    assert full == {'blk.{layer}.attn_q'}
+    # Neither table silently covers the other's storage.
+    assert not lora & full
+    # Every selector state has exactly one variant, or a file would be checked
+    # against a table describing the other storage form.
+    assert sorted(body['selects'] for body in variants.values()) == sorted(VARIANT_SELECTORS)
 
 
 def test_every_mla_architecture_in_the_adapter_table_is_declared():
@@ -158,9 +185,9 @@ def test_a_failing_report_never_labels_a_layout(tmp_path):
     assert layout_catalog({'mla': failed})['mla']['status'] == 'declared_unverified'
 
 
-def test_the_62_existing_layouts_keep_their_status_without_reports():
+def test_the_existing_layouts_keep_their_status_without_reports():
     catalog = architecture_catalog()
-    assert len(catalog['architectures']) == 62
+    assert len(catalog['architectures']) == 68
     assert catalog['read_verified_architectures'] == []
     for name, row in catalog['architectures'].items():
         assert row['adapter'] is True
@@ -222,3 +249,150 @@ def test_every_layout_declares_a_required_name_per_block_kind():
         assert set(required) == set(spec['layer_kinds']), name
         for kind, names in required.items():
             assert names, f'{name}/{kind} declares no required name'
+        # Every variant must add a required name of its own: a variant that only
+        # adds optional rows is a table a file with none of them would satisfy.
+        for variant, body in (spec.get('variants') or {}).items():
+            assert body['required_by_kind'], f'{name}/{variant} requires nothing'
+
+
+# --- MLA full-rank query path ------------------------------------------------
+
+def test_full_rank_query_is_selected_by_the_absent_q_lora_rank(tmp_path):
+    """The V2-Lite storage form: no q latent, one attn_q at its own plane pair."""
+    path = tmp_path / 'full-rank.gguf'
+    write_mla(path, full_rank_query=True)
+    report = verify_read('mla', path)
+    assert report['ok'] is True, report.get('refusal')
+    assert report['variant'] == 'full-rank-query'
+    assert report['variant_selector'] == 'no_q_lora_rank'
+    assert report['q_lora_rank'] is None
+    # The names the real DeepSeek-V2-Lite GGUF carries, resolved on every layer.
+    assert 'blk.{layer}.attn_q' in report['resolved']['read']
+    assert {'blk.{layer}.attn_kv_a_mqa', 'blk.{layer}.attn_kv_a_norm'} <= set(report['resolved']['read'])
+    assert {'blk.{layer}.attn_kv_b', 'blk.{layer}.attn_output'} <= set(report['resolved']['write'])
+    # The q-LoRA names are not part of this table at all, so they are neither
+    # declared nor reported missing.
+    declared = set(report['declared']['read']) | set(report['declared']['write'])
+    assert not any('attn_q_a' in template or 'attn_q_b' in template for template in declared)
+    # The declared width is the tensor's own (out, in) pair, resolved from the
+    # artifact's stated head geometry rather than from attn_q itself.
+    assert report['fact_source']['q_full'] == 'ne = (hidden, n_head * (qk_nope + qk_rope))'
+
+
+def test_full_rank_query_width_is_checked_on_both_planes(tmp_path):
+    """A full-rank attn_q at the wrong out width must fail with both numbers."""
+    path = tmp_path / 'full-rank-skewed.gguf'
+    write_mla(path, full_rank_query=True,
+              skew=('blk.{layer}.attn_q', (MLA['hidden'], MLA['n_head'] * 8)))
+    report = verify_read('mla', path)
+    assert report['ok'] is False
+    mismatch = report['width_mismatch'][0]
+    assert mismatch['name'].endswith('attn_q.weight')
+    assert mismatch['declared'] == (MLA['hidden'], MLA['n_head'] * (MLA['qk_nope'] + MLA['qk_rope']))
+    assert mismatch['actual_axis'] == [MLA['hidden'], MLA['n_head'] * 8]
+
+
+def test_a_full_rank_file_without_attn_q_refuses_by_name(tmp_path):
+    path = tmp_path / 'full-rank-no-q.gguf'
+    write_mla(path, full_rank_query=True, drop='blk.{layer}.attn_q')
+    report = verify_read('mla', path)
+    assert report['ok'] is False
+    assert report['variant'] == 'full-rank-query'
+    assert report['refusal'] == 'blk.0.attn_q.weight does not resolve in this artifact'
+
+
+def test_a_q_lora_file_that_lost_q_a_is_not_reread_as_full_rank(tmp_path):
+    """Selection is the header fact, never "which tensor happens to be here"."""
+    path = tmp_path / 'q-lora-no-qa.gguf'
+    write_mla(path, drop='blk.{layer}.attn_q_a')
+    report = verify_read('mla', path)
+    assert report['variant'] == 'q-lora'
+    assert report['ok'] is False
+    assert report['refusal'].startswith('blk.0.attn_q_a.weight')
+    # attn_q overlaps nothing: the full-rank table was not silently substituted.
+    assert 'blk.{layer}.attn_q' not in report['declared']['read']
+
+
+def test_an_explicit_q_lora_rank_of_zero_is_the_absent_form(tmp_path):
+    """llama.cpp spells the same absence as 0; the selector must read it so."""
+    path = tmp_path / 'zero-rank.gguf'
+    write_mla(path, full_rank_query=True,
+              header_extra={'deepseek2.attention.q_lora_rank': 0})
+    report = verify_read('mla', path)
+    assert report['ok'] is True, report.get('refusal')
+    assert report['variant'] == 'full-rank-query'
+    assert report['q_lora_rank'] is None
+    assert 'header states 0' in report['fact_source']['q_lora_rank']
+
+
+# --- per-architecture read_verified -----------------------------------------
+
+def test_a_pass_labels_only_the_architecture_spelling_it_was_taken_on(tmp_path):
+    """The recorded defect: one qwen35 pass used to label seven architectures."""
+    path = tmp_path / 'hybrid.gguf'
+    write_hybrid(path)
+    passed = verify_read('hybrid', path)
+    assert passed['ok'] is True
+    # The same report, re-declared as a Qwen3.5 text backbone artifact.
+    qwen35 = dict(passed, gguf_architecture='qwen35')
+    reports = {'hybrid-linear-full': qwen35}
+
+    assert discovery_status('qwen3_5', reports)['status'] == 'read_verified'
+    assert discovery_status('qwen3_5_text', reports)['status'] == 'read_verified'
+    for sibling in ('qwen3_5_moe', 'qwen3_5_moe_text', 'qwen3_next', 'qwen4_exp',
+                    'qwen4_exp_text'):
+        status = discovery_status(sibling, reports)
+        assert status['status'] == 'declared_unverified', sibling
+        assert status['detail']
+    # qwen4_exp is not even bound to a spelling: nothing can label it today.
+    assert discovery_status('qwen4_exp', reports)['spellings'] == []
+
+    # And a qwen3next report labels only qwen3_next.
+    qwen3next = dict(passed, gguf_architecture='qwen3next')
+    assert discovery_status('qwen3_next', {'hybrid-linear-full': qwen3next})['status'] \
+        == 'read_verified'
+    assert discovery_status('qwen3_5', {'hybrid-linear-full': qwen3next})['status'] \
+        == 'declared_unverified'
+
+
+def test_deepseek_v2_needs_both_storage_forms_but_v3_needs_only_q_lora(tmp_path):
+    lora_path = tmp_path / 'lora.gguf'
+    full_path = tmp_path / 'full.gguf'
+    write_mla(lora_path)
+    write_mla(full_path, full_rank_query=True)
+    lora = verify_read('mla', lora_path)
+    full = verify_read('mla', full_path)
+    assert lora['ok'] is True and full['ok'] is True
+
+    both = {'mla:q-lora': lora, 'mla:full-rank-query': full}
+    assert discovery_status('deepseek_v2', both)['status'] == 'read_verified'
+    assert discovery_status('deepseek_v3', both)['status'] == 'read_verified'
+    # deepseek32 is a different spelling: a deepseek2 artifact cannot stand for it.
+    assert discovery_status('deepseek_v32', both)['status'] == 'declared_unverified'
+    assert discovery_status('deepseek_v32', both)['spellings'] == ['deepseek32']
+    # deepseek_v4 has no declared spelling at all.
+    assert discovery_status('deepseek_v4', both)['status'] == 'declared_unverified'
+    assert discovery_status('deepseek_v4', both)['spellings'] == []
+
+    # One storage form is not both: V2 is declared in each, so it stays unverified.
+    only_lora = {'mla:q-lora': lora}
+    status = discovery_status('deepseek_v2', only_lora)
+    assert status['status'] == 'declared_unverified'
+    assert 'full-rank-query' in status['detail']
+    # V3 never uses the full-rank form, so its q-LoRA pass is complete.
+    assert discovery_status('deepseek_v3', only_lora)['status'] == 'read_verified'
+
+
+def test_two_storage_forms_of_one_layout_are_kept_apart_in_a_report_dir(tmp_path):
+    lora_path = tmp_path / 'lora.gguf'
+    full_path = tmp_path / 'full.gguf'
+    write_mla(lora_path)
+    write_mla(full_path, full_rank_query=True)
+    reports = tmp_path / 'reports'
+    reports.mkdir()
+    for name, report in (('lora', verify_read('mla', lora_path)),
+                         ('full', verify_read('mla', full_path))):
+        (reports / f'{name}.json').write_text(json.dumps(report))
+    loaded = load_read_reports(reports)
+    assert set(loaded) == {'mla:q-lora', 'mla:full-rank-query'}
+    assert discovery_status('deepseek_v2', loaded)['status'] == 'read_verified'

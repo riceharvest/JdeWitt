@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Mixtral sparse-MoE decoder stacks (model_type `mixtral`).
+#
+# Discovered by the computation-graph trace, not by name: two probe layers gave
+# exactly four residual writers, `self_attn.o_proj` and `mlp.experts` per layer,
+# with `mlp.gate` (a top-k router) reported as a gate and never as a writer.
+# `mlp.experts` is the owning module of the fused `down_proj` parameter, which is
+# what the trace sees and what the registry declares here.
+#
+# expert_dim: -2  the fused expert stack is stored [experts, out, in], so the
+#                 residual-write axis is -2 (the torch layout), not -1.
+#
+# Read side: `mlp.experts.gate_up_proj` is one fused parameter [experts, 2*ff,
+# hidden]. The editor's `full` surface only edits a dense Linear input, so a
+# `full` plan refuses this family rather than editing a fused tensor wrongly;
+# `writeback` (attn + expert down) resolves. No fused tensor is claimed to be a
+# dense read.
+#
+# GGUF: Mixtral conversions declare general.architecture "llama" with the expert
+# tensors (ffn_gate_exps/ffn_up_exps/ffn_down_exps); that is the storage form the
+# read-side declaration for this layout names, and a dense llama-arch file fails
+# the check by missing those names rather than passing.
+schema: jdewitt-layout-registry-v1
+family: mixtral
+layouts:
+  mixtral:
+    layers: [model.layers]
+    attn: [self_attn.o_proj]
+    mlp: [mlp.experts.down_proj]
+    attn_in: [self_attn.q_proj, self_attn.k_proj, self_attn.v_proj]
+    mlp_in: [mlp.experts.gate_up_proj]
+    expert_dim: -2
+    notes: >-
+      Fused expert tensors on one module. down_proj is a parameter of
+      MixtralExperts, so the write is reported at the owning module
+      (layers.N.mlp.experts); the router (layers.N.mlp.gate) is a gate, never a
+      writer. The expert stack is [experts, out, in] (expert_dim -2). The fused
+      read (gate_up_proj) is declared but is not editable as a dense Linear, so
+      only the writeback surface resolves.

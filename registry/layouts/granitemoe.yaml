@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Granite-MoE decoder stacks (model_type `granitemoe`).
+#
+# Trace at 8239a6e: the experts live under `block_sparse_moe`, and the writers
+# are `self_attn.o_proj` and `block_sparse_moe.experts` per layer. The router is
+# `block_sparse_moe.router` (a top-k router: a gate, never a writer), which is
+# why the mlp pattern here is not the Mixtral `mlp.experts` one.
+#
+# expert_dim: -2  the fused expert stack on GraniteMoeExperts is [experts, out,
+#                 in], same torch layout as Mixtral/OLMoE.
+#
+# Read side: `block_sparse_moe.experts.gate_up_proj` is fused, so only the
+# writeback surface resolves; `full` refuses a fused input edit.
+schema: jdewitt-layout-registry-v1
+family: granitemoe
+layouts:
+  granitemoe:
+    layers: [model.layers]
+    attn: [self_attn.o_proj]
+    mlp: [block_sparse_moe.experts.down_proj]
+    attn_in: [self_attn.q_proj, self_attn.k_proj, self_attn.v_proj]
+    mlp_in: [block_sparse_moe.experts.gate_up_proj]
+    expert_dim: -2
+    notes: >-
+      Granite-MoE names its expert block block_sparse_moe, not mlp; the router
+      there is a gate. Fused expert stack [experts, out, in] (expert_dim -2).
+      The fused read is declared, not editable as a dense Linear.

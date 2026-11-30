@@ -5,11 +5,12 @@
 One JSON report, exit 0 only when every check passes. This is the script a
 reviewer runs instead of reading the diff, and it is designed to be hard to fool:
 
-  registry_fidelity   the 62 resolved layouts equal the frozen legacy table
-                      (count, names, every pattern group, fused flag) and its digest
+  registry_fidelity   the 62 legacy resolved layouts still equal the frozen legacy
+                      table (count, names, every pattern group, fused flag) and its
+                      digest, and exactly the six extension layouts were added
+  registered_names    every registered name still resolves a spec
   discovery           the loop fixture artifact resolves to its own write-back
                       tensors from its header alone (no per-model entry for it)
-  registered_names    every registered name still resolves a spec
   snapshot            the packaged assets/layouts.json equals the YAML registry
   gguf_table          the registry's write-back suffix table is the regex discovery
                       matches on, and its read table is disjoint from it
@@ -81,16 +82,26 @@ def main():
     # ------------------------------------------------------------ registry fidelity
     registry = layouts.load_layouts()
     legacy_table = legacy_layouts()
-    resolved = {name: canonical(spec) for name, spec in registry.items()}
+    legacy_names = set(legacy_table)
+    extensions = sorted(set(registry) - legacy_names)
+    resolved = {name: canonical(registry[name]) for name in legacy_names}
     legacy = {name: canonical(spec) for name, spec in legacy_table.items()}
     digest = hashlib.sha256(json.dumps(legacy, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
     check('registry_fidelity',
-          len(registry) == 62 and resolved == legacy and digest == FIXTURE['sha256'],
-          {'count': len(registry), 'sha256': digest})
+          len(legacy_names) == 62 and resolved == legacy and digest == FIXTURE['sha256'],
+          {'legacy_count': len(legacy_names), 'sha256': digest})
     check('registered_names',
           all(architectures.layout_spec(name)['attn'] for name in architectures.NAMES)
-          and len(architectures.NAMES) == 62,
+          and len(architectures.NAMES) == 62 + len(layouts.EXTENSION_LAYOUTS),
           {'names': len(architectures.NAMES)})
+    check('registry_extensions',
+          tuple(extensions) == layouts.EXTENSION_LAYOUTS
+          and len(registry) == 62 + len(layouts.EXTENSION_LAYOUTS)
+          and all(registry[name]['attn'] and registry[name]['mlp']
+                  and set(registry[name]['attn']).isdisjoint(registry[name]['attn_in'])
+                  and set(registry[name]['mlp']).isdisjoint(registry[name]['mlp_in'])
+                  for name in extensions),
+          {'extensions': extensions, 'count': len(registry)})
 
     # ------------------------------------------------------------------- snapshot
     packaged = json.loads((ROOT / 'jdewitt' / 'assets' / 'layouts.json').read_text())

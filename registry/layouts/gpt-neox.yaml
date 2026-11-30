@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# GPT-NeoX decoder blocks (model_type `gpt_neox`).
+#
+# Trace at 8239a6e: `gpt_neox.layers.{i}.attention.dense` and
+# `gpt_neox.layers.{i}.mlp.dense_4h_to_h` per layer. GPT-NeoX uses a PARALLEL
+# residual block: attention and MLP are both added to the same block input, which
+# is why the trace reports two independent writes per layer with no wrapper
+# between them. The layer path is `gpt_neox.layers`.
+#
+# `attention.query_key_value` is one fused q/k/v Linear: it reads the residual
+# stream (in_features hidden) and its output is 3 * hidden, so it is declared on
+# attn_in only. `mlp.dense_h_to_4h` is the FFN read.
+schema: jdewitt-layout-registry-v1
+family: gpt_neox
+layouts:
+  gpt_neox:
+    layers: [gpt_neox.layers]
+    attn: [attention.dense]
+    mlp: [mlp.dense_4h_to_h]
+    attn_in: [attention.query_key_value]
+    mlp_in: [mlp.dense_h_to_4h]
+    notes: >-
+      Parallel residual: attention.dense and mlp.dense_4h_to_h are both added to
+      the block input. The fused query_key_value is a read (output 3 * hidden),
+      never a residual write.

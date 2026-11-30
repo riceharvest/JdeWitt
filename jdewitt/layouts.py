@@ -38,9 +38,15 @@ kind must carry. This module validates and resolves them, and supplies the check
 
   * :func:`verify_read` asserts every declared name resolves at the declared
     width on a real or synthetic GGUF, per layer for every layer the artifact
-    declares, and fails with the exact missing name.
+    declares, and fails with the exact missing name. A layout holding more than
+    one *storage form* (MLA's q-LoRA pair vs the full-rank query of
+    DeepSeek-V2-Lite) declares each form as a variant selected by one fact the
+    artifact states, and the report names the variant it read.
   * :func:`discovery_status` is the only producer of the string
-    ``read_verified``, and it produces it only from a passed ``verify_read``.
+    ``read_verified``, and it produces it only from a passed ``verify_read``
+    taken on that architecture's own GGUF spelling, covering every storage form
+    the declaration gives it. A sibling architecture of the same layout is never
+    labelled by it.
 
 Three properties are load-bearing and tested:
 
@@ -70,6 +76,12 @@ from gguf import GGUFReader
 
 SCHEMA = 'jdewitt-layout-registry-v1'
 READ_SIDE_SCHEMA = 'jdewitt-read-side-v1'
+# The frozen table of 62 layouts that moving the table out of code had to
+# reproduce byte-for-byte (``tests/fixtures/legacy-layouts.json``). Layouts
+# discovered later are additions: they are not part of that freeze, and a
+# registry check asserts the 62 are unchanged while exactly these names appear.
+LEGACY_LAYOUT_COUNT = 62
+EXTENSION_LAYOUTS = ('cohere', 'gpt2', 'gpt_neox', 'granitemoe', 'mixtral', 'olmoe')
 LAYOUT_KEYS = ('layers', 'attn', 'mlp', 'attn_in', 'mlp_in', 'fused_transposed',
                'mlp_bottleneck_output', 'mlp_bottleneck_targets', 'width_source',
                'expert_dim', 'notes')
@@ -98,15 +110,27 @@ W_Q_A_OUT = 'q_lora_rank'
 W_KV_A_RANK = 'kv_lora_rank'
 W_K_B = 'k_b'                # llama.cpp wk_b ne = (qk_nope, kv_lora_rank, n_head)
 W_V_B = 'v_b'                # llama.cpp wv_b ne = (kv_lora_rank, v_head, n_head)
+W_Q_FULL = 'q_full'          # full-rank query ne = (hidden, n_head * (qk_nope + qk_rope))
 W_SSM_VALUE = 'ssm_value'    # value_dim = state_size * time_step_rank
+# A fused query/key/value projection (GPT-2, GPT-NeoX): its OUTPUT is not the
+# residual width, so it is a read-side name only. The width is stated by the head
+# geometry, never assumed to be 3*hidden: hidden + 2 * head_count_kv * head_dim,
+# which reduces to 3*hidden only on a model without grouped-query attention.
+W_QKV_OUT = 'qkv_out'
 
 WIDTH_RULES = (W_HIDDEN, W_Q_OUT, W_KVA_OUT, W_KVB_OUT, W_Q_A_OUT, W_KV_A_RANK,
-               W_K_B, W_V_B, W_SSM_VALUE)
+               W_K_B, W_V_B, W_Q_FULL, W_SSM_VALUE, W_QKV_OUT)
 TENSOR_ROLES = ('read', 'write')
 READ_SIDE_LAYOUT_KEYS = ('family', 'families', 'architectures', 'gguf_architectures',
-                         'layer_kinds', 'notes', 'tensors', 'groups', 'required_by_kind')
+                         'layer_kinds', 'notes', 'tensors', 'groups', 'required_by_kind',
+                         'variants', 'architecture_by_gguf', 'variants_by_architecture')
 TENSOR_ROW_KEYS = ('role', 'template', 'rule', 'optional', 'note')
 GROUP_KEYS = ('label', 'members')
+# The facts a variant may select on. Each names the artifact state, not a model
+# family: a layout that wanted another selector would have to add it here and to
+# _variant_selected, so a typo cannot silently select nothing.
+VARIANT_SELECTORS = ('q_lora_rank', 'no_q_lora_rank')
+VARIANT_KEYS = ('selects', 'notes', 'tensors', 'groups', 'required_by_kind')
 
 
 class LayoutRegistryError(ValueError):
@@ -418,6 +442,133 @@ def _read_side_groups(path, where, document):
     return tuple(groups)
 
 
+def _required_by_kind(path, where, document, layer_kinds, declared, what):
+    """The names a block of each kind must carry, validated against the rows.
+
+    ``declared`` is the set of bare templates the same scope declares, so a
+    requirement that names a tensor no row declares is refused instead of being
+    enforced against nothing.
+    """
+    if not isinstance(document, dict) or not document:
+        raise LayoutRegistryError(f'{path}: {where} required_by_kind must be a non-empty mapping')
+    unknown = sorted(set(document) - set(layer_kinds))
+    if unknown:
+        raise LayoutRegistryError(f'{path}: {where} requires names for kind(s) outside its '
+                                  f'layer_kinds ({", ".join(layer_kinds)}): {", ".join(unknown)}')
+    absent = sorted(set(layer_kinds) - set(document))
+    if absent:
+        # A kind with no required name is the vacuous pass this declaration
+        # exists to prevent: a file carrying none of that kind would verify.
+        raise LayoutRegistryError(f'{path}: {where} declares kind(s) {", ".join(absent)} with no '
+                                  f'required name; every kind needs at least one')
+    required = {kind: _string_list(path, f'{where} required_by_kind.{kind}', names)
+                for kind, names in document.items()}
+    for kind, names in required.items():
+        bare = {tensor.removesuffix('.weight').removesuffix('.bias') for tensor in names}
+        undeclared = sorted(bare - declared)
+        if undeclared:
+            raise LayoutRegistryError(f'{path}: {where} requires {", ".join(undeclared)} on {kind} '
+                                      f'blocks ({what}) but never declares it as a tensor row')
+    return required
+
+
+def _read_side_variants(path, where, document, layer_kinds, base_declared):
+    """Storage-form variants, each selected by one fact the artifact states."""
+    if document is None:
+        return {}
+    if not isinstance(document, dict):
+        raise LayoutRegistryError(f'{path}: {where} variants must be a mapping')
+    if not document:
+        return {}
+    variants = {}
+    for name, body in document.items():
+        if not isinstance(name, str) or not name:
+            raise LayoutRegistryError(f'{path}: {where} variant names must be non-empty strings')
+        where_variant = f'{where} variant {name!r}'
+        if not isinstance(body, dict):
+            raise LayoutRegistryError(f'{path}: {where_variant} must be a mapping')
+        _check_keys(path, body, VARIANT_KEYS, where_variant)
+        selects = body.get('selects')
+        if selects not in VARIANT_SELECTORS:
+            raise LayoutRegistryError(f'{path}: {where_variant} selects must be one of '
+                                      f'{list(VARIANT_SELECTORS)}')
+        notes = body.get('notes', '')
+        if not isinstance(notes, str):
+            raise LayoutRegistryError(f'{path}: {where_variant} notes must be a string')
+        if 'tensors' not in body:
+            raise LayoutRegistryError(f'{path}: {where_variant} is missing tensors')
+        tensors = _read_side_tensors(path, where_variant, body['tensors'])
+        declared = {row[1] for row in tensors}
+        shared = sorted(declared & base_declared)
+        if shared:
+            raise LayoutRegistryError(f'{path}: {where_variant} re-declares {", ".join(shared)}, '
+                                      'which the base table already declares')
+        required = _required_by_kind(path, where_variant, body.get('required_by_kind'),
+                                     layer_kinds, declared | base_declared,
+                                     'base table + this variant')
+        variants[name] = {'selects': selects, 'notes': notes, 'tensors': tensors,
+                          'groups': _read_side_groups(path, where_variant, body.get('groups')),
+                          'required_by_kind': required}
+    selectors = sorted(spec['selects'] for spec in variants.values())
+    if selectors != sorted(VARIANT_SELECTORS):
+        # Every state of the selector fact must have exactly one variant, or an
+        # artifact of one storage form would be checked against a table that
+        # describes the other (or against none at all).
+        raise LayoutRegistryError(f'{path}: {where} variants select {selectors}; they must cover '
+                                  f'{sorted(VARIANT_SELECTORS)} exactly once each')
+    return variants
+
+
+def _read_side_architecture_map(path, where, document, architectures, gguf_architectures):
+    """GGUF spelling -> the architecture names that spelling is."""
+    layers = sorted(architectures)
+    if not isinstance(document, dict) or not document:
+        raise LayoutRegistryError(f'{path}: {where} architecture_by_gguf must be a non-empty mapping '
+                                  'of GGUF spelling -> architecture names')
+    unknown = sorted(set(document) - set(gguf_architectures))
+    if unknown:
+        raise LayoutRegistryError(f'{path}: {where} maps spelling(s) {", ".join(unknown)} that '
+                                  'gguf_architectures does not declare')
+    missing = sorted(set(gguf_architectures) - set(document))
+    if missing:
+        raise LayoutRegistryError(f'{path}: {where} declares gguf_architectures {", ".join(missing)} '
+                                  'but binds no architecture to them; a check of that spelling could '
+                                  'never label anything')
+    out = {}
+    for spelling, names in document.items():
+        names = _string_list(path, f'{where} architecture_by_gguf.{spelling}', names)
+        undeclared = sorted(set(names) - set(layers))
+        if undeclared:
+            raise LayoutRegistryError(f'{path}: {where} binds spelling {spelling!r} to '
+                                      f'{", ".join(undeclared)}, which it does not declare in '
+                                      'architectures')
+        out[spelling] = names
+    return out
+
+
+def _read_side_variants_by_architecture(path, where, document, architectures, variants):
+    if document is None:
+        return {}
+    if not isinstance(document, dict):
+        raise LayoutRegistryError(f'{path}: {where} variants_by_architecture must be a mapping')
+    if not document:
+        return {}
+    if not variants:
+        raise LayoutRegistryError(f'{path}: {where} declares variants_by_architecture but no variants')
+    out = {}
+    for architecture, names in document.items():
+        if architecture not in architectures:
+            raise LayoutRegistryError(f'{path}: {where} variants_by_architecture names '
+                                      f'{architecture!r}, which it does not declare in architectures')
+        names = _string_list(path, f'{where} variants_by_architecture.{architecture}', names)
+        unknown = sorted(set(names) - set(variants))
+        if unknown:
+            raise LayoutRegistryError(f'{path}: {where} binds {architecture!r} to unknown variant(s) '
+                                      f'{", ".join(unknown)}')
+        out[architecture] = names
+    return out
+
+
 def _read_side_layout(path, name, document):
     where = f'layout {name!r}'
     if not isinstance(document, dict):
@@ -441,35 +592,33 @@ def _read_side_layout(path, name, document):
     if not isinstance(notes, str) or not notes:
         raise LayoutRegistryError(f'{path}: {where} notes must be a non-empty string')
     tensors = _read_side_tensors(path, where, document['tensors'])
-
-    required = document['required_by_kind']
-    if not isinstance(required, dict) or not required:
-        raise LayoutRegistryError(f'{path}: {where} required_by_kind must be a non-empty mapping')
-    unknown = sorted(set(required) - set(layer_kinds))
-    if unknown:
-        raise LayoutRegistryError(f'{path}: {where} requires names for kind(s) outside its '
-                                  f'layer_kinds ({", ".join(layer_kinds)}): {", ".join(unknown)}')
-    absent = sorted(set(layer_kinds) - set(required))
-    if absent:
-        # A kind with no required name is the vacuous pass this declaration
-        # exists to prevent: a file carrying none of that kind would verify.
-        raise LayoutRegistryError(f'{path}: {where} declares kind(s) {", ".join(absent)} with no '
-                                  f'required name; every kind needs at least one')
-    required_by_kind = {kind: _string_list(path, f'{where} required_by_kind.{kind}', names)
-                        for kind, names in required.items()}
     declared = {row[1] for row in tensors}
-    for kind, names in required_by_kind.items():
-        bare = {tensor.removesuffix('.weight').removesuffix('.bias') for tensor in names}
-        undeclared = sorted(bare - declared)
-        if undeclared:
-            raise LayoutRegistryError(f'{path}: {where} requires {", ".join(undeclared)} on {kind} '
-                                      f'blocks but never declares it as a tensor row')
-
+    required_by_kind = _required_by_kind(path, where, document['required_by_kind'],
+                                         layer_kinds, declared, 'base table')
+    variants = _read_side_variants(path, where, document.get('variants'), layer_kinds, declared)
+    architecture_by_gguf = _read_side_architecture_map(path, where,
+                                                       document.get('architecture_by_gguf'),
+                                                       architectures, gguf_architectures)
+    variants_by_architecture = _read_side_variants_by_architecture(
+        path, where, document.get('variants_by_architecture'), architectures, variants)
+    unbound = sorted(set(architectures) - {arch for names in architecture_by_gguf.values()
+                                          for arch in names})
     spec = {'family': family, 'families': families, 'architectures': architectures,
             'gguf_architectures': gguf_architectures, 'layer_kinds': layer_kinds,
             'notes': notes, 'tensors': tensors,
             'groups': _read_side_groups(path, where, document.get('groups')),
-            'required_by_kind': required_by_kind}
+            'required_by_kind': required_by_kind, 'variants': variants,
+            'architecture_by_gguf': architecture_by_gguf,
+            'variants_by_architecture': variants_by_architecture,
+            # Declared but bound to no GGUF spelling: no artifact has been shown
+            # to declare it, so it can only ever be reported unverified.
+            'architectures_without_spelling': tuple(unbound),
+            # Every template the layout names, base and variants, for the
+            # catalog and for a caller that wants the union without resolving
+            # a variant.
+            'templates': tuple(dict.fromkeys(
+                [row[1] for row in tensors]
+                + [row[1] for body in variants.values() for row in body['tensors']]))}
     _check_read_side_disjoint(path, where, spec)
     return spec
 
@@ -477,7 +626,9 @@ def _read_side_layout(path, name, document):
 def _check_read_side_disjoint(path, where, spec):
     """A template cannot be declared on both the read and the write side."""
     sides = {}
-    for role, template, *_rest in spec['tensors']:
+    rows = list(spec['tensors']) + [row for body in spec.get('variants', {}).values()
+                                    for row in body['tensors']]
+    for role, template, *_rest in rows:
         sides.setdefault(template, set()).add(role)
     shared = sorted(template for template, roles in sides.items() if len(roles) > 1)
     if shared:
@@ -530,6 +681,11 @@ def read_side_document(override=None):
     path = root / 'read-side.yaml'
     document = _read_document(path)
     layouts = _read_side_from_document(path, document)
+
+    def rows(tensors):
+        return [{'role': row[0], 'template': row[1], 'rule': row[2],
+                 'optional': row[3], 'note': row[4]} for row in tensors]
+
     return {'schema': READ_SIDE_SCHEMA,
             'layouts': {name: {'family': spec['family'],
                                'families': list(spec['families']),
@@ -537,13 +693,25 @@ def read_side_document(override=None):
                                'gguf_architectures': list(spec['gguf_architectures']),
                                'layer_kinds': list(spec['layer_kinds']),
                                'notes': spec['notes'],
-                               'tensors': [{'role': row[0], 'template': row[1], 'rule': row[2],
-                                            'optional': row[3], 'note': row[4]}
-                                           for row in spec['tensors']],
+                               'tensors': rows(spec['tensors']),
                                'groups': [{'label': label, 'members': list(members)}
                                           for label, members in spec['groups']],
                                'required_by_kind': {kind: list(names)
-                                                    for kind, names in spec['required_by_kind'].items()}}
+                                                    for kind, names in spec['required_by_kind'].items()},
+                               'variants': {variant: {
+                                   'selects': body['selects'], 'notes': body['notes'],
+                                   'tensors': rows(body['tensors']),
+                                   'groups': [{'label': label, 'members': list(members)}
+                                              for label, members in body['groups']],
+                                   'required_by_kind': {kind: list(names)
+                                                        for kind, names in body['required_by_kind'].items()}}
+                                   for variant, body in spec['variants'].items()},
+                               'architecture_by_gguf': {spelling: list(names)
+                                                        for spelling, names
+                                                        in spec['architecture_by_gguf'].items()},
+                               'variants_by_architecture': {arch: list(names)
+                                                            for arch, names
+                                                            in spec['variants_by_architecture'].items()}}
                         for name, spec in layouts.items()}}
 
 
@@ -610,6 +778,9 @@ _READ_SIDE = load_read_side()
 LAYOUTS = _READ_SIDE
 # The names a block of each kind must carry, per layout, taken from the same
 # declarations: a required list cannot exist without a layer kind to gate it.
+# A layout with storage-form variants adds its own requirements per variant;
+# verify_read merges base + selected variant, so this table alone is not the
+# whole requirement of such a layout.
 REQUIRED_BY_KIND = {name: spec['required_by_kind'] for name, spec in LAYOUTS.items()}
 
 # The GGUF architecture string each declared layout may legitimately be checked
@@ -709,6 +880,12 @@ def artifact_facts(reader, shapes=None):
             source['hidden'] = 'modal writeback output width'
 
     q_lora = meta('attention.q_lora_rank')
+    if q_lora == 0:
+        # llama.cpp writes 0 for "this file has no q LoRA". A rank of zero is an
+        # absence, not a one-wide plane, and the variant selector must read it as
+        # absent or a full-rank artifact would be checked against the q_a table.
+        q_lora = None
+        source['q_lora_rank'] = 'header states 0 (no q LoRA)'
     kv_lora = meta('attention.kv_lora_rank')
     n_head = meta('attention.head_count')
     n_head_kv = meta('attention.head_count_kv')
@@ -793,6 +970,22 @@ def artifact_facts(reader, shapes=None):
                 source['head_count'] = 'fused MLA widths (attn_output/attn_kv_b/attn_q_b)'
                 source['mla_head_sizes'] = 'fused MLA widths'
 
+    # 3c. fused qkv width: a read-side name only, derived from the head geometry.
+    #     head_count_kv is absent on a model without grouped-query attention, where
+    #     the kv heads are the query heads; head_dim is attention.key_length, or
+    #     hidden / head_count when the converter did not state it.
+    qkv_out = None
+    if hidden is not None and n_head:
+        head_dim = key_len
+        if head_dim is None and int(hidden) % int(n_head) == 0:
+            head_dim = int(hidden) // int(n_head)
+        kv_heads = n_head if n_head_kv is None else n_head_kv
+        if head_dim:
+            qkv_out = int(hidden) + 2 * int(kv_heads) * int(head_dim)
+            source['qkv_out'] = ('hidden + 2 * head_count_kv * key_length'
+                                 if key_len is not None else
+                                 'hidden + 2 * head_count_kv * (hidden / head_count)')
+
     # 4. hybrid SSM widths.
     ssm_out = shapes.get('blk.0.ssm_out.weight')
     if ssm_inner is None and ssm_out and len(ssm_out) == 2:
@@ -800,7 +993,7 @@ def artifact_facts(reader, shapes=None):
         source['ssm_value'] = 'blk.0.ssm_out in'
 
     facts = {'hidden': hidden, 'q_lora_rank': q_lora, 'kv_lora_rank': kv_lora,
-             'ssm_value': ssm_inner}
+             'ssm_value': ssm_inner, 'qkv_out': qkv_out}
     if n_head is not None and key_len_mla is not None and rope_dim is not None:
         qk_nope = max(int(key_len_mla) - int(rope_dim), 0)
         qk_rope = int(rope_dim)
@@ -813,13 +1006,19 @@ def artifact_facts(reader, shapes=None):
                         if kv_lora is not None else None)
         facts['v_b'] = ((int(kv_lora), v_head, int(n_head))
                         if kv_lora is not None else None)
+        # The full-rank query's own plane pair: it reads the residual at hidden
+        # and expands to the same q_out the q_b path writes. Both numbers come
+        # from the header/tensor table, never from attn_q itself, so a file
+        # carrying a wrong-width attn_q fails instead of defining its own truth.
+        facts['q_full'] = ((int(hidden), facts['q_out']) if hidden is not None else None)
         source.setdefault('q_out', 'n_head * (qk_nope + qk_rope)')
         source.setdefault('kv_a_out', 'kv_lora_rank + qk_rope')
         source.setdefault('kv_b_out', 'n_head * (qk_nope + v_head)')
         source.setdefault('k_b', 'llama.cpp wk_b ne = (qk_nope, kv_lora_rank, n_head)')
         source.setdefault('v_b', 'llama.cpp wv_b ne = (kv_lora_rank, v_head, n_head)')
+        source.setdefault('q_full', 'ne = (hidden, n_head * (qk_nope + qk_rope))')
     else:
-        for key in ('q_out', 'kv_a_out', 'kv_b_out', 'k_b', 'v_b'):
+        for key in ('q_out', 'kv_a_out', 'kv_b_out', 'k_b', 'v_b', 'q_full'):
             facts[key] = None
     return {'facts': facts, 'source': source,
             'missing': sorted(key for key, value in facts.items() if value is None),
@@ -843,7 +1042,7 @@ def _axis(rule, role, dims):
       are asserted here rather than assumed to be the last axis.
     * The 3-D MLA splits are constrained on the whole tuple.
     """
-    if rule in (W_K_B, W_V_B):
+    if rule in (W_K_B, W_V_B, W_Q_FULL):
         return 'ne'
     stacked = len(dims) == 3
     if rule == W_HIDDEN:
@@ -893,14 +1092,21 @@ def _kind(reader, prefix, shapes, layer):
     return None
 
 
-def _applies(template, kind):
+def _applies(template, kind, dense_blocks=False):
     """Is this tensor part of a block of this kind at all?
 
     Absence on a block that does not have the sub-module is a shape fact, not a
     missing tensor; deciding it from the block kind (not from the file) is what
     keeps "not applicable" out of "missing".
+
+    ``attn_qkv`` is the one name two block families share: on the linear/SSM half
+    of a hybrid it is the linear-attention projection, while on a dense
+    full-attention block (GPT-2, GPT-NeoX) it is the fused q/k/v read. The
+    layout's declared ``layer_kinds`` decides which, so the same name is never
+    silently skipped on the family that really stores it.
     """
-    ssm_row = '.ssm_' in template or '.attn_qkv' in template or '.attn_gate' in template
+    ssm_row = ('.ssm_' in template or '.attn_gate' in template
+               or ('.attn_qkv' in template and not dense_blocks))
     full_row = any(token in template for token in
                    ('.attn_q.', '.attn_k.', '.attn_v.', '.attn_output'))
     if kind == 'linear':
@@ -908,6 +1114,26 @@ def _applies(template, kind):
     if kind == 'full':
         return not ssm_row
     return True
+
+
+def _select_variant(spec, facts):
+    """(variant, refusal): the storage form this artifact's own facts state.
+
+    The selector is the header fact ``q_lora_rank`` (0 and absent both mean no q
+    LoRA), with the tensor table standing in when a headerless artifact carries
+    the q latent's norm or its q_a plane. No fact, no variant: nothing is
+    claimed, because either table would describe a file we cannot show this is.
+    """
+    variants = spec.get('variants') or {}
+    if not variants:
+        return None, None
+    state = 'q_lora_rank' if facts.get('q_lora_rank') is not None else 'no_q_lora_rank'
+    for name, body in variants.items():
+        if body['selects'] == state:
+            return name, None
+    return None, (f'the artifact states no selector this layout resolves '
+                  f'(q_lora_rank is {facts.get("q_lora_rank")!r}); its variants are '
+                  f'{sorted(variants)}')
 
 
 def verify_read(layout, artifact):
@@ -918,6 +1144,10 @@ def verify_read(layout, artifact):
     report's ``ok`` is True only when every applicable name resolved at the
     declared width, every ``groups`` member resolved on every applicable layer,
     and no width fact was missing. Failures are carried as exact names.
+
+    A layout with storage-form variants is checked against the one variant the
+    artifact states; the report names it, so a pass on the q-LoRA table can never
+    be read as a pass on the full-rank one.
     """
     spec = layout_for(layout)
     reader = artifact if isinstance(artifact, GGUFReader) else GGUFReader(str(artifact))
@@ -934,11 +1164,28 @@ def verify_read(layout, artifact):
               'optional_absent': [], 'not_applicable': [], 'missing': [],
               'width_mismatch': [], 'groups': [], 'missing_facts': [],
               'fact_source': facts_report['source'], 'ok': False}
+    # The one storage form this artifact states, and the rows it adds: the base
+    # table is shared, the variant's own rows are checked only when selected.
+    variant, variant_refusal = _select_variant(spec, facts)
+    report['variant'] = variant
+    report['variant_selector'] = ('none' if not spec.get('variants')
+                                  else ('q_lora_rank' if facts.get('q_lora_rank') is not None
+                                        else 'no_q_lora_rank'))
+    report['q_lora_rank'] = facts.get('q_lora_rank')
+    extra = spec['variants'][variant] if variant is not None else None
+    rows = tuple(spec['tensors']) + (tuple(extra['tensors']) if extra else ())
+    groups = tuple(spec.get('groups', ())) + (tuple(extra['groups']) if extra else ())
+    required = dict(spec['required_by_kind'])
+    for kind, names in (extra['required_by_kind'] if extra else {}).items():
+        required[kind] = tuple(required.get(kind, ())) + tuple(names)
     # Only the widths this layout's own rows assert count as "missing facts": an
     # MLA check must not fail because a hybrid width (ssm_value) is absent.
-    needed = sorted({row[2] for row in spec['tensors']})
+    needed = sorted({row[2] for row in rows})
     report['missing_facts'] = [f'{rule} ({facts_report["source"].get(rule, "not stated")})'
                                for rule in needed if facts.get(rule) is None]
+    if variant_refusal:
+        report['refusal'] = variant_refusal
+        return report
 
     layers = _int(_field(reader, f'{prefix}.block_count'))
     if not layers:
@@ -979,13 +1226,16 @@ def verify_read(layout, artifact):
                              'linear/SSM block and a full-attention block')
         return report
     report['layer_kinds'] = {str(layer): kind for layer, kind in kinds.items()}
+    # A layout whose only declared kind is 'full' stores a fused attn_qkv as a
+    # dense q/k/v read (GPT-2/GPT-NeoX), not as a linear-attention projection.
+    dense_blocks = list(spec['layer_kinds']) == ['full']
 
     for role in ('read', 'write'):
         report['declared'][role] = []
         report['resolved'][role] = []
-    for role, template, rule, optional, _note in spec['tensors']:
+    for role, template, rule, optional, _note in rows:
         report['declared'][role].append(template)
-        layers_here = [layer for layer in range(layers) if _applies(template, kinds[layer])]
+        layers_here = [layer for layer in range(layers) if _applies(template, kinds[layer], dense_blocks)]
         if not layers_here:
             report['not_applicable'].append({'role': role, 'template': template,
                                              'why': 'no block of this kind'})
@@ -1018,9 +1268,9 @@ def verify_read(layout, artifact):
 
     # Alternative-storage groups: on every applicable layer, at least one member
     # has to resolve at its declared width.
-    for label, members in spec.get('groups', ()):
+    for label, members in groups:
         applies = [layer for layer in range(layers)
-                   if any(_applies(member, kinds[layer]) for member in members)]
+                   if any(_applies(member, kinds[layer], dense_blocks) for member in members)]
         short = []
         for layer in applies:
             if not any(tensor_name(member, layer) in shapes for member in members):
@@ -1036,7 +1286,7 @@ def verify_read(layout, artifact):
     # would verify. Only checked for kinds the artifact actually contains, which
     # the both-kinds gate already established.
     layout_name = report['layout']
-    for kind, names in (REQUIRED_BY_KIND.get(layout_name) or {}).items():
+    for kind, names in (required.items() if layout_name else ()):
         layers_here = [layer for layer in range(layers) if kinds[layer] == kind]
         if not layers_here:
             continue
@@ -1079,24 +1329,43 @@ def _refusal(report):
     return 'the read-side check did not pass'
 
 
+def _report_key(body):
+    """The key that keeps two storage forms of one layout apart in a report map."""
+    layout = body.get('layout')
+    variant = body.get('variant')
+    return f'{layout}:{variant}' if variant else layout
+
+
 def _reports_for(reports, layout):
+    """Every report belonging to ``layout``, failing ones first.
+
+    ``reports`` may be a single report, ``{layout[:variant]: report}`` as
+    :func:`load_read_reports` returns it, or ``{layout: report}`` as a test or a
+    caller assembling one passes it.
+    """
     if reports is None:
-        return None
+        return []
     if isinstance(reports, dict) and 'ok' in reports:
-        return reports
-    if isinstance(reports, dict):
-        return reports.get(layout)
-    return None
+        return [reports] if reports.get('layout') in (None, layout) else []
+    if not isinstance(reports, dict):
+        return []
+    found = [body for key, body in reports.items()
+             if isinstance(body, dict) and 'ok' in body
+             and str(key).split(':', 1)[0] == layout]
+    found.sort(key=lambda body: body.get('ok') is True)
+    return found
 
 
 def load_read_reports(directory):
-    """Every verify-read report under ``directory``, keyed by layout.
+    """Every verify-read report under ``directory``, keyed by layout (and variant).
 
     A report is any ``*.json`` whose body carries the report shape this module
     writes (``layout``, ``ok``, ``resolved``). Unknown files are skipped rather
     than parsed into a claim: a directory of unrelated JSON must not be able to
-    label a layout verified by accident. When two reports name the same layout
-    the *failing* one wins, so a stale pass cannot outvote a fresh refusal.
+    label a layout verified by accident. A report that names the variant it read
+    is keyed ``'<layout>:<variant>'``, so the two storage forms of one layout are
+    kept apart instead of one overwriting the other. When two reports share a
+    key the *failing* one wins, so a stale pass cannot outvote a fresh refusal.
     """
     if directory is None:
         return {}
@@ -1115,59 +1384,118 @@ def load_read_reports(directory):
         if layout not in LAYOUTS:
             continue
         body.setdefault('artifact', str(file))
-        previous = out.get(layout)
+        key = _report_key(body)
+        previous = out.get(key)
         if previous is not None and previous.get('ok') is False and body.get('ok'):
             continue
-        out[layout] = body
+        out[key] = body
     return out
 
 
-def _verdict(reports, layout) -> tuple[bool, dict | None, str | None]:
-    """(verified, report, reason) for one layout: the single gating decision.
+def _spellings(spec, architecture):
+    """The GGUF architecture strings the declaration binds to one architecture."""
+    return tuple(spelling for spelling, names in spec['architecture_by_gguf'].items()
+                 if architecture in names)
+
+
+def _required_variants(spec, architecture):
+    """The storage forms one architecture is declared to take."""
+    variants = tuple(spec.get('variants') or ())
+    if not variants:
+        return ()
+    declared = (spec.get('variants_by_architecture') or {}).get(architecture)
+    return tuple(declared) if declared is not None else variants
+
+
+def _verdict(reports, layout, architecture=None) -> tuple[bool, dict | None, str | None]:
+    """(verified, report, reason) for a layout, or for one architecture of it.
 
     Both :func:`discovery_status` and :func:`layout_catalog` read the verdict from
     here, so a report can never mark one surface verified and another not.
+
+    A verdict attaches to a *claim*: the whole layout when ``architecture`` is
+    None (every storage form has a qualified pass), or one architecture when it
+    is named. In the second case the pass must have been taken on that
+    architecture's own GGUF spelling — another spelling the same layout is
+    declared for is a different block, however many tensor names collide — and it
+    must cover every storage form the declaration gives that architecture.
     """
-    report = _reports_for(reports, layout)
-    if report is None:
-        return False, None, 'no verify-read report was supplied for this layout'
-    if not report.get('ok'):
-        return False, report, report.get('refusal') or 'verify-read did not pass'
-    allowed = LAYOUT_GGUF_ARCH.get(layout, ())
-    declared = report.get('gguf_architecture')
-    if allowed and declared not in allowed:
-        return False, report, (f'the report passed on a {declared!r} artifact, but layout '
-                              f'{layout!r} is declared for {list(allowed)}; refusing to '
-                              'transfer the verdict across block shapes')
-    return True, report, None
+    spec = LAYOUTS.get(layout)
+    if spec is None:
+        return False, None, f'layout {layout!r} is not declared'
+    available = _reports_for(reports, layout)
+    if architecture is None:
+        spellings = tuple(spec['gguf_architectures'])
+        needed = tuple(spec.get('variants') or ()) or (None,)
+        who = f'layout {layout!r}'
+    else:
+        spellings = _spellings(spec, architecture)
+        needed = _required_variants(spec, architecture) or (None,)
+        who = f'architecture {architecture!r} of layout {layout!r}'
+        if not spellings:
+            return False, (available[0] if available else None), (
+                f'{architecture!r} is declared for layout {layout!r} but bound to no GGUF '
+                'architecture spelling, so no artifact can stand as its evidence; nothing is claimed')
+    passed_variants = []
+    reasons = []
+    chosen = None
+    for variant in needed:
+        label = f'variant {variant!r} of ' if variant else ''
+        pool = [body for body in available if body.get('variant') == variant]
+        passed = [body for body in pool
+                  if body.get('ok') and body.get('gguf_architecture') in spellings]
+        if passed:
+            passed_variants.append(variant)
+            chosen = chosen or passed[0]
+            continue
+        passing_elsewhere = [body for body in pool if body.get('ok')]
+        if not pool:
+            reasons.append(f'no verify-read report was supplied for {label}{who}')
+        elif passing_elsewhere:
+            reasons.append(
+                f'a report passed on a {passing_elsewhere[0].get("gguf_architecture")!r} artifact, '
+                f'but {label}{who} is declared for {list(spellings)}; refusing to transfer the '
+                'verdict across block shapes')
+        else:
+            reasons.append(pool[0].get('refusal') or 'verify-read did not pass')
+    if len(passed_variants) == len(needed):
+        return True, chosen, None
+    report = chosen or (available[0] if available else None)
+    return False, report, '; '.join(reasons)
 
 
 def discovery_status(architecture, verification_reports=None):
     """``read_verified`` for one architecture, and only from a passed check.
 
-    ``verification_reports`` is ``{layout: verify_read report}`` or a single
-    report. A passed report only verifies a layout when it names the GGUF
-    architecture that layout is declared for: a header check of a file of another
-    shape proves nothing about this block. An architecture whose layout has no
-    qualifying passed report keeps the explicit ``declared_unverified`` status and
-    carries the reason. This function is the only place that emits
-    ``read_verified``.
+    ``verification_reports`` is ``{layout[:variant]: verify_read report}`` or a
+    single report. A passed report verifies an architecture only when the
+    artifact declared one of *that architecture's own* GGUF spellings and the
+    report covered every storage form the declaration gives it. The layout's
+    other architectures — including ones spelled differently and checked never —
+    keep the explicit ``declared_unverified`` status and carry the reason. This
+    function is the only place that emits ``read_verified``.
     """
     layout = ARCHITECTURE_LAYOUT.get(architecture)
     if layout is None:
         return {'architecture': architecture, 'layout': None,
                 'status': 'unclassified',
                 'detail': 'no MLA/hybrid layout declares this architecture'}
-    verified, report, reason = _verdict(verification_reports, layout)
+    spec = LAYOUTS[layout]
+    verified, report, reason = _verdict(verification_reports, layout, architecture)
+    spellings = list(_spellings(spec, architecture))
+    variants = list(_required_variants(spec, architecture))
     if verified and report is not None:
         return {'architecture': architecture, 'layout': layout,
                 'status': 'read_verified', 'layers': report.get('layers'),
                 'tensors': {role: len(report['resolved'].get(role, []))
                             for role in ('read', 'write')},
                 'artifact': report.get('artifact'),
-                'gguf_architecture': report.get('gguf_architecture')}
+                'gguf_architecture': report.get('gguf_architecture'),
+                'spellings': spellings, 'variants': variants,
+                'variant': report.get('variant')}
     return {'architecture': architecture, 'layout': layout,
-            'status': 'declared_unverified', 'detail': reason}
+            'status': 'declared_unverified', 'detail': reason,
+            'spellings': spellings, 'variants': variants}
 
 
 def layout_catalog(verification_reports=None):
@@ -1175,30 +1503,50 @@ def layout_catalog(verification_reports=None):
     rows = {}
     for name, spec in LAYOUTS.items():
         verified, report, reason = _verdict(verification_reports, name)
+        every = list(spec['tensors']) + [row for body in (spec.get('variants') or {}).values()
+                                         for row in body['tensors']]
+        architectures = {arch: discovery_status(arch, verification_reports)
+                         for arch in spec['architectures']}
         rows[name] = {
             'family': spec['family'],
             'architectures': list(spec['architectures']),
             'gguf_architectures': list(spec['gguf_architectures']),
-            'read_tensors': [row[1] for row in spec['tensors'] if row[0] == 'read'],
-            'write_tensors': [row[1] for row in spec['tensors'] if row[0] == 'write'],
+            'read_tensors': list(dict.fromkeys(row[1] for row in every if row[0] == 'read')),
+            'write_tensors': list(dict.fromkeys(row[1] for row in every if row[0] == 'write')),
+            'variants': {variant: {
+                'selects': body['selects'],
+                'read_tensors': [row[1] for row in body['tensors'] if row[0] == 'read'],
+                'write_tensors': [row[1] for row in body['tensors'] if row[0] == 'write'],
+                'required_by_kind': {kind: list(names)
+                                     for kind, names in body['required_by_kind'].items()}}
+                for variant, body in (spec.get('variants') or {}).items()},
+            'architecture_by_gguf': {spelling: list(names)
+                                    for spelling, names in spec['architecture_by_gguf'].items()},
+            'architectures_read_verified': sorted(arch for arch, row in architectures.items()
+                                                  if row['status'] == 'read_verified'),
+            'architectures_unverified': sorted(arch for arch, row in architectures.items()
+                                               if row['status'] != 'read_verified'),
             'alternative_groups': [label for label, _members in spec.get('groups', ())],
-            'fused_moe': any('exps' in row[1] for row in spec['tensors']),
+            'fused_moe': any('exps' in row[1] for row in every),
             'status': 'read_verified' if verified else 'declared_unverified',
             'reason': reason,
             'verification': None if report is None else {
                 'ok': report.get('ok'), 'layers': report.get('layers'),
                 'artifact': report.get('artifact'), 'refusal': report.get('refusal'),
-                'gguf_architecture': report.get('gguf_architecture')},
+                'gguf_architecture': report.get('gguf_architecture'),
+                'variant': report.get('variant')},
+            'architectures_detail': architectures,
             'notes': spec['notes'],
         }
     return rows
 
 
-__all__ = ['SCHEMA', 'READ_SIDE_SCHEMA', 'LAYOUT_KEYS', 'PATTERN_KEYS', 'WIDTH_SOURCES',
-           'EXPERT_DIMS', 'WRITEBACK_KINDS', 'WIDTH_RULES', 'LayoutRegistryError',
-           'LayoutRefused', 'registry_root', 'load_registry', 'load_layouts',
-           'load_layouts_from', 'load_defaults', 'load_read_side', 'read_side_document',
-           'export_snapshot', 'export_layouts', 'LAYOUTS', 'REQUIRED_BY_KIND',
-           'LAYOUT_GGUF_ARCH', 'ARCHITECTURE_LAYOUT', 'FAMILY_LAYOUT', 'layout_for',
-           'tensor_name', 'artifact_facts', 'verify_read', 'load_read_reports',
-           'discovery_status', 'layout_catalog']
+__all__ = ['SCHEMA', 'READ_SIDE_SCHEMA', 'LEGACY_LAYOUT_COUNT', 'EXTENSION_LAYOUTS',
+           'LAYOUT_KEYS', 'PATTERN_KEYS', 'WIDTH_SOURCES',
+           'EXPERT_DIMS', 'WRITEBACK_KINDS', 'WIDTH_RULES', 'VARIANT_SELECTORS',
+           'LayoutRegistryError', 'LayoutRefused', 'registry_root', 'load_registry',
+           'load_layouts', 'load_layouts_from', 'load_defaults', 'load_read_side',
+           'read_side_document', 'export_snapshot', 'export_layouts', 'LAYOUTS',
+           'REQUIRED_BY_KIND', 'LAYOUT_GGUF_ARCH', 'ARCHITECTURE_LAYOUT', 'FAMILY_LAYOUT',
+           'layout_for', 'tensor_name', 'artifact_facts', 'verify_read',
+           'load_read_reports', 'discovery_status', 'layout_catalog']

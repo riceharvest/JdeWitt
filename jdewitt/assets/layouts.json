@@ -152,6 +152,31 @@
       "expert_dim": -2,
       "family": "misc"
     },
+    "cohere": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.layers"
+      ],
+      "attn": [
+        "self_attn.o_proj"
+      ],
+      "mlp": [
+        "mlp.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.gate_proj",
+        "mlp.up_proj"
+      ],
+      "expert_dim": -2,
+      "notes": "Vanilla four-group table; no expert or parallel-residual plumbing. The tied lm_head is the embedding matrix and is not a residual write.",
+      "family": "cohere"
+    },
     "deepseek_v2": {
       "fused_transposed": false,
       "width_source": "config",
@@ -1206,6 +1231,50 @@
       "expert_dim": -2,
       "family": "glm"
     },
+    "gpt2": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "transformer.h"
+      ],
+      "attn": [
+        "attn.c_proj"
+      ],
+      "mlp": [
+        "mlp.c_proj"
+      ],
+      "attn_in": [
+        "attn.c_attn"
+      ],
+      "mlp_in": [
+        "mlp.c_fc"
+      ],
+      "expert_dim": -2,
+      "notes": "Conv1D blocks under transformer.h. attn.c_attn is the fused q/k/v read (3 * hidden output), never a residual write; lm_head is tied to wte and is not a residual writer either. The editor's source-side adapter accepts Linear only and refuses these Conv1D weights; GGUF-side discovery and the read-side check do resolve them.",
+      "family": "gpt2"
+    },
+    "gpt_neox": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "gpt_neox.layers"
+      ],
+      "attn": [
+        "attention.dense"
+      ],
+      "mlp": [
+        "mlp.dense_4h_to_h"
+      ],
+      "attn_in": [
+        "attention.query_key_value"
+      ],
+      "mlp_in": [
+        "mlp.dense_h_to_4h"
+      ],
+      "expert_dim": -2,
+      "notes": "Parallel residual: attention.dense and mlp.dense_4h_to_h are both added to the block input. The fused query_key_value is a read (output 3 * hidden), never a residual write.",
+      "family": "gpt_neox"
+    },
     "gpt_oss": {
       "fused_transposed": true,
       "width_source": "config",
@@ -1267,6 +1336,30 @@
       ],
       "expert_dim": -1,
       "family": "gpt-oss"
+    },
+    "granitemoe": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.layers"
+      ],
+      "attn": [
+        "self_attn.o_proj"
+      ],
+      "mlp": [
+        "block_sparse_moe.experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj"
+      ],
+      "mlp_in": [
+        "block_sparse_moe.experts.gate_up_proj"
+      ],
+      "expert_dim": -2,
+      "notes": "Granite-MoE names its expert block block_sparse_moe, not mlp; the router there is a gate. Fused expert stack [experts, out, in] (expert_dim -2). The fused read is declared, not editable as a dense Linear.",
+      "family": "granitemoe"
     },
     "hy_v3": {
       "fused_transposed": false,
@@ -2198,6 +2291,30 @@
       "expert_dim": -2,
       "family": "llama"
     },
+    "mixtral": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.layers"
+      ],
+      "attn": [
+        "self_attn.o_proj"
+      ],
+      "mlp": [
+        "mlp.experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.experts.gate_up_proj"
+      ],
+      "expert_dim": -2,
+      "notes": "Fused expert tensors on one module. down_proj is a parameter of MixtralExperts, so the write is reported at the owning module (layers.N.mlp.experts); the router (layers.N.mlp.gate) is a gate, never a writer. The expert stack is [experts, out, in] (expert_dim -2). The fused read (gate_up_proj) is declared but is not editable as a dense Linear, so only the writeback surface resolves.",
+      "family": "mixtral"
+    },
     "muse_glimmer": {
       "fused_transposed": false,
       "width_source": "config",
@@ -2677,6 +2794,30 @@
       ],
       "expert_dim": -2,
       "family": "misc"
+    },
+    "olmoe": {
+      "fused_transposed": false,
+      "width_source": "config",
+      "layers": [
+        "model.layers"
+      ],
+      "attn": [
+        "self_attn.o_proj"
+      ],
+      "mlp": [
+        "mlp.experts.down_proj"
+      ],
+      "attn_in": [
+        "self_attn.q_proj",
+        "self_attn.k_proj",
+        "self_attn.v_proj"
+      ],
+      "mlp_in": [
+        "mlp.experts.gate_up_proj"
+      ],
+      "expert_dim": -2,
+      "notes": "Fused expert stack [experts, out, in] on mlp.experts; the router (mlp.gate) is a gate, never a writer. q_norm/k_norm are inside attention and are not residual read/write names. The fused read is declared, not editable as a dense Linear.",
+      "family": "olmoe"
     },
     "qwen2": {
       "fused_transposed": false,
@@ -3929,28 +4070,14 @@
         "layer_kinds": [
           "mla"
         ],
-        "notes": "V2/V3/V3.2 share one block shape in llama.cpp. V3 stores the kv expansion fused as attn_kv_b; the absorption path stores the split attn_k_b/attn_v_b pair instead. Either counts, and a file carrying both is checked on both. A verify-read report counts for these architectures only when the artifact declares one of gguf_architectures, so a check of an unrelated file cannot label them.",
+        "notes": "V2/V3/V3.2 share one block shape in llama.cpp. The query projection is stored two ways: a low-rank pair (attn_q_a -> attn_q_b) when the header states a q_lora_rank, and one full-rank attn_q when it does not (DeepSeek-V2-Lite). V3 stores the kv expansion fused as attn_kv_b; the absorption path stores the split attn_k_b/attn_v_b pair instead. Either counts, and a file carrying both is checked on both. A verify-read report counts for an architecture only when the artifact declares that architecture's own GGUF spelling, so a check of a sibling block shape cannot label it.",
         "tensors": [
-          {
-            "role": "read",
-            "template": "blk.{layer}.attn_q_a",
-            "rule": "hidden",
-            "optional": false,
-            "note": "q_a_proj: hidden -> q_lora_rank; the query-side residual read"
-          },
           {
             "role": "read",
             "template": "blk.{layer}.attn_kv_a_mqa",
             "rule": "hidden",
             "optional": false,
             "note": "kv_a_proj_with_mqa: hidden -> kv_lora_rank + qk_rope; the K/V residual read"
-          },
-          {
-            "role": "read",
-            "template": "blk.{layer}.attn_q_a_norm",
-            "rule": "q_lora_rank",
-            "optional": true,
-            "note": "RMSNorm over the q latent; absent when q_lora_rank == 0"
           },
           {
             "role": "read",
@@ -3986,13 +4113,6 @@
             "rule": "hidden",
             "optional": false,
             "note": "o_proj: n_head * v_head -> hidden; the attention writeback"
-          },
-          {
-            "role": "write",
-            "template": "blk.{layer}.attn_q_b",
-            "rule": "q_out",
-            "optional": false,
-            "note": "q_b_proj: q_lora_rank -> n_head * (qk_nope + qk_rope); queried, not residual-wide"
           },
           {
             "role": "write",
@@ -4045,12 +4165,6 @@
             ]
           },
           {
-            "label": "query expansion",
-            "members": [
-              "blk.{layer}.attn_q_b"
-            ]
-          },
-          {
             "label": "kv_b storage",
             "members": [
               "blk.{layer}.attn_kv_b",
@@ -4074,10 +4188,92 @@
         ],
         "required_by_kind": {
           "mla": [
-            "blk.{layer}.attn_q_a",
             "blk.{layer}.attn_kv_a_mqa",
-            "blk.{layer}.attn_q_b",
             "blk.{layer}.attn_output"
+          ]
+        },
+        "variants": {
+          "q-lora": {
+            "selects": "q_lora_rank",
+            "notes": "V2 (236B), V3 and V3.2: a low-rank query pair behind a q latent (q_a_proj -> q_a_norm -> q_b_proj).",
+            "tensors": [
+              {
+                "role": "read",
+                "template": "blk.{layer}.attn_q_a",
+                "rule": "hidden",
+                "optional": false,
+                "note": "q_a_proj: hidden -> q_lora_rank; the query-side residual read"
+              },
+              {
+                "role": "read",
+                "template": "blk.{layer}.attn_q_a_norm",
+                "rule": "q_lora_rank",
+                "optional": false,
+                "note": "RMSNorm over the q latent, applied between q_a and q_b"
+              },
+              {
+                "role": "write",
+                "template": "blk.{layer}.attn_q_b",
+                "rule": "q_out",
+                "optional": false,
+                "note": "q_b_proj: q_lora_rank -> n_head * (qk_nope + qk_rope); queried, not residual-wide"
+              }
+            ],
+            "groups": [
+              {
+                "label": "query expansion",
+                "members": [
+                  "blk.{layer}.attn_q_b"
+                ]
+              }
+            ],
+            "required_by_kind": {
+              "mla": [
+                "blk.{layer}.attn_q_a",
+                "blk.{layer}.attn_q_a_norm",
+                "blk.{layer}.attn_q_b"
+              ]
+            }
+          },
+          "full-rank-query": {
+            "selects": "no_q_lora_rank",
+            "notes": "DeepSeek-V2-Lite, and any artifact whose header states q_lora_rank 0: one full-rank attn_q in place of the q_a/q_b pair, so there is no q latent and no q_a_norm. Its declared width is the tensor's own plane pair \u2014 it reads the residual at hidden and expands to the same n_head * (qk_nope + qk_rope) the q_b path writes.",
+            "tensors": [
+              {
+                "role": "read",
+                "template": "blk.{layer}.attn_q",
+                "rule": "q_full",
+                "optional": false,
+                "note": "q_proj (full rank), ne = (hidden, n_head * (qk_nope + qk_rope))"
+              }
+            ],
+            "groups": [],
+            "required_by_kind": {
+              "mla": [
+                "blk.{layer}.attn_q"
+              ]
+            }
+          }
+        },
+        "architecture_by_gguf": {
+          "deepseek2": [
+            "deepseek_v2",
+            "deepseek_v3"
+          ],
+          "deepseek32": [
+            "deepseek_v32"
+          ]
+        },
+        "variants_by_architecture": {
+          "deepseek_v2": [
+            "q-lora",
+            "full-rank-query"
+          ],
+          "deepseek_v3": [
+            "q-lora"
+          ],
+          "deepseek_v32": [
+            "q-lora"
           ]
         }
       },
@@ -4245,7 +4441,469 @@
             "blk.{layer}.attn_k",
             "blk.{layer}.attn_v"
           ]
-        }
+        },
+        "variants": {},
+        "architecture_by_gguf": {
+          "qwen3next": [
+            "qwen3_next"
+          ],
+          "qwen35": [
+            "qwen3_5",
+            "qwen3_5_text"
+          ],
+          "qwen35moe": [
+            "qwen3_5_moe",
+            "qwen3_5_moe_text"
+          ]
+        },
+        "variants_by_architecture": {}
+      },
+      "mixtral": {
+        "family": "mixtral",
+        "families": [
+          "mixtral"
+        ],
+        "architectures": [
+          "mixtral"
+        ],
+        "gguf_architectures": [
+          "llama"
+        ],
+        "layer_kinds": [
+          "full"
+        ],
+        "notes": "Mixtral conversions declare general.architecture \"llama\" and store the expert FFN as ffn_gate_exps/ffn_up_exps/ffn_down_exps. A dense llama-arch file fails this check by missing those names instead of passing a narrower shape.",
+        "tensors": [
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_q",
+            "rule": "hidden",
+            "optional": false,
+            "note": "query residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_k",
+            "rule": "hidden",
+            "optional": false,
+            "note": "key residual read (grouped-query out is narrower; the read axis is hidden)"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_v",
+            "rule": "hidden",
+            "optional": false,
+            "note": "value residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_gate_exps",
+            "rule": "hidden",
+            "optional": false,
+            "note": "routed-expert gate read, stacked (hidden, ffn, experts)"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_up_exps",
+            "rule": "hidden",
+            "optional": false,
+            "note": "routed-expert up read, stacked (hidden, ffn, experts)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_output",
+            "rule": "hidden",
+            "optional": false,
+            "note": "attention writeback"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down_exps",
+            "rule": "hidden",
+            "optional": false,
+            "note": "routed-expert writeback, stacked (ffn, hidden, experts)"
+          }
+        ],
+        "groups": [],
+        "required_by_kind": {
+          "full": [
+            "blk.{layer}.attn_output",
+            "blk.{layer}.ffn_down_exps"
+          ]
+        },
+        "variants": {},
+        "architecture_by_gguf": {
+          "llama": [
+            "mixtral"
+          ]
+        },
+        "variants_by_architecture": {}
+      },
+      "olmoe": {
+        "family": "olmoe",
+        "families": [
+          "olmoe"
+        ],
+        "architectures": [
+          "olmoe"
+        ],
+        "gguf_architectures": [
+          "olmoe"
+        ],
+        "layer_kinds": [
+          "full"
+        ],
+        "notes": "OLMoE stores fused expert tensors in llama.cpp (ffn_gate_exps/ffn_up_exps/ ffn_down_exps) and a per-layer router (ffn_gate_inp). The router is a gate, not a writer, and is not declared here.",
+        "tensors": [
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_q",
+            "rule": "hidden",
+            "optional": false,
+            "note": "query residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_k",
+            "rule": "hidden",
+            "optional": false,
+            "note": "key residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_v",
+            "rule": "hidden",
+            "optional": false,
+            "note": "value residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_gate_exps",
+            "rule": "hidden",
+            "optional": false,
+            "note": "routed-expert gate read, stacked (hidden, ffn, experts)"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_up_exps",
+            "rule": "hidden",
+            "optional": false,
+            "note": "routed-expert up read, stacked (hidden, ffn, experts)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_output",
+            "rule": "hidden",
+            "optional": false,
+            "note": "attention writeback"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down_exps",
+            "rule": "hidden",
+            "optional": false,
+            "note": "routed-expert writeback, stacked (ffn, hidden, experts)"
+          }
+        ],
+        "groups": [],
+        "required_by_kind": {
+          "full": [
+            "blk.{layer}.attn_output",
+            "blk.{layer}.ffn_down_exps"
+          ]
+        },
+        "variants": {},
+        "architecture_by_gguf": {
+          "olmoe": [
+            "olmoe"
+          ]
+        },
+        "variants_by_architecture": {}
+      },
+      "granitemoe": {
+        "family": "granitemoe",
+        "families": [
+          "granitemoe"
+        ],
+        "architectures": [
+          "granitemoe"
+        ],
+        "gguf_architectures": [
+          "granitemoe"
+        ],
+        "layer_kinds": [
+          "full"
+        ],
+        "notes": "Granite-MoE keeps its router at ffn_gate_inp and its experts as the same stacked ffn_*_exps tensors. The source module is block_sparse_moe.experts; the GGUF names are the llama.cpp ones, not the HF ones.",
+        "tensors": [
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_q",
+            "rule": "hidden",
+            "optional": false,
+            "note": "query residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_k",
+            "rule": "hidden",
+            "optional": false,
+            "note": "key residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_v",
+            "rule": "hidden",
+            "optional": false,
+            "note": "value residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_gate_exps",
+            "rule": "hidden",
+            "optional": false,
+            "note": "routed-expert gate read, stacked (hidden, ffn, experts)"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_up_exps",
+            "rule": "hidden",
+            "optional": false,
+            "note": "routed-expert up read, stacked (hidden, ffn, experts)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_output",
+            "rule": "hidden",
+            "optional": false,
+            "note": "attention writeback"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down_exps",
+            "rule": "hidden",
+            "optional": false,
+            "note": "routed-expert writeback, stacked (ffn, hidden, experts)"
+          }
+        ],
+        "groups": [],
+        "required_by_kind": {
+          "full": [
+            "blk.{layer}.attn_output",
+            "blk.{layer}.ffn_down_exps"
+          ]
+        },
+        "variants": {},
+        "architecture_by_gguf": {
+          "granitemoe": [
+            "granitemoe"
+          ]
+        },
+        "variants_by_architecture": {}
+      },
+      "cohere": {
+        "family": "cohere",
+        "families": [
+          "cohere"
+        ],
+        "architectures": [
+          "cohere"
+        ],
+        "gguf_architectures": [
+          "command-r"
+        ],
+        "layer_kinds": [
+          "full"
+        ],
+        "notes": "Command-R keeps separate q/k/v (no fused attn_qkv) and a gated dense FFN (ffn_gate/ffn_up/ffn_down). The tied lm_head is the embedding matrix and is not part of the residual read/write surface.",
+        "tensors": [
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_q",
+            "rule": "hidden",
+            "optional": false,
+            "note": "query residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_k",
+            "rule": "hidden",
+            "optional": false,
+            "note": "key residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_v",
+            "rule": "hidden",
+            "optional": false,
+            "note": "value residual read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_gate",
+            "rule": "hidden",
+            "optional": false,
+            "note": "gated-FFN gate read"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_up",
+            "rule": "hidden",
+            "optional": false,
+            "note": "gated-FFN up read"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_output",
+            "rule": "hidden",
+            "optional": false,
+            "note": "attention writeback"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down",
+            "rule": "hidden",
+            "optional": false,
+            "note": "FFN writeback"
+          }
+        ],
+        "groups": [],
+        "required_by_kind": {
+          "full": [
+            "blk.{layer}.attn_output",
+            "blk.{layer}.ffn_down",
+            "blk.{layer}.attn_q"
+          ]
+        },
+        "variants": {},
+        "architecture_by_gguf": {
+          "command-r": [
+            "cohere"
+          ]
+        },
+        "variants_by_architecture": {}
+      },
+      "gpt2": {
+        "family": "gpt2",
+        "families": [
+          "gpt2"
+        ],
+        "architectures": [
+          "gpt2"
+        ],
+        "gguf_architectures": [
+          "gpt2"
+        ],
+        "layer_kinds": [
+          "full"
+        ],
+        "notes": "GPT-2 stores one fused attn_qkv (hidden + 2 * head_count_kv * head_dim, i.e. 3 * hidden without grouped-query attention) and a dense ffn_up/ffn_down. attn_qkv is a read; its output is three times the residual width, so it can never be a residual write. lm_head is tied to token_embd and is not a residual name.",
+        "tensors": [
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_qkv",
+            "rule": "qkv_out",
+            "optional": false,
+            "note": "fused q/k/v read; width from head geometry, not assumed 3 * hidden"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_up",
+            "rule": "hidden",
+            "optional": false,
+            "note": "FFN up read (c_fc)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_output",
+            "rule": "hidden",
+            "optional": false,
+            "note": "attention writeback (c_proj)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down",
+            "rule": "hidden",
+            "optional": false,
+            "note": "FFN writeback (c_proj)"
+          }
+        ],
+        "groups": [],
+        "required_by_kind": {
+          "full": [
+            "blk.{layer}.attn_output",
+            "blk.{layer}.attn_qkv",
+            "blk.{layer}.ffn_down"
+          ]
+        },
+        "variants": {},
+        "architecture_by_gguf": {
+          "gpt2": [
+            "gpt2"
+          ]
+        },
+        "variants_by_architecture": {}
+      },
+      "gpt_neox": {
+        "family": "gpt_neox",
+        "families": [
+          "gpt_neox"
+        ],
+        "architectures": [
+          "gpt_neox"
+        ],
+        "gguf_architectures": [
+          "gptneox"
+        ],
+        "layer_kinds": [
+          "full"
+        ],
+        "notes": "GPT-NeoX uses a parallel residual block and the same fused attn_qkv (3 * hidden without grouped-query attention) as GPT-2. attention.dense and mlp.dense_4h_to_h are the two writers.",
+        "tensors": [
+          {
+            "role": "read",
+            "template": "blk.{layer}.attn_qkv",
+            "rule": "qkv_out",
+            "optional": false,
+            "note": "fused q/k/v read (query_key_value)"
+          },
+          {
+            "role": "read",
+            "template": "blk.{layer}.ffn_up",
+            "rule": "hidden",
+            "optional": false,
+            "note": "FFN up read (dense_h_to_4h)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.attn_output",
+            "rule": "hidden",
+            "optional": false,
+            "note": "attention writeback (attention.dense)"
+          },
+          {
+            "role": "write",
+            "template": "blk.{layer}.ffn_down",
+            "rule": "hidden",
+            "optional": false,
+            "note": "FFN writeback (dense_4h_to_h)"
+          }
+        ],
+        "groups": [],
+        "required_by_kind": {
+          "full": [
+            "blk.{layer}.attn_output",
+            "blk.{layer}.attn_qkv",
+            "blk.{layer}.ffn_down"
+          ]
+        },
+        "variants": {},
+        "architecture_by_gguf": {
+          "gptneox": [
+            "gpt_neox"
+          ]
+        },
+        "variants_by_architecture": {}
       }
     }
   }

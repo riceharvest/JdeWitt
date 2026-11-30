@@ -1,0 +1,2047 @@
+{
+ "schema": "jdewitt-trace-writers-v1",
+ "provenance": {
+  "torch": "2.15.0+cpu",
+  "transformers": "5.24.1",
+  "trace_workspace": "/home/dario/trace-ws",
+  "trace_module_sha256": "bb67a33b2d2a2e1159c59ba32774606c62b21eea8a5448f6609e1177b3ac7659",
+  "trace_base": "master 8239a6e plus its two pushed fixes (the trace module is not at 8239a6e)",
+  "registry_source": "/home/dario/registry6-ws/registry/layouts",
+  "command": "JDEWITT_LAYOUTS=<copy>/registry python verification/registry6/dump_trace.py",
+  "note": "Random tiny weights on CPU. The trace reads data flow, not values, so a report over random weights is the architecture, not a checkpoint claim."
+ },
+ "rows": {
+  "mixtral": {
+   "config": {
+    "model_type": "mixtral",
+    "num_hidden_layers": 2,
+    "hidden_size": 32,
+    "num_attention_heads": 4,
+    "num_key_value_heads": 2,
+    "num_experts": 6,
+    "num_local_experts": 6,
+    "num_experts_per_tok": 2,
+    "tie_word_embeddings": false
+   },
+   "layers_path": "model.layers",
+   "layers": 2,
+   "writers": [
+    {
+     "name": "model.layers.0.self_attn.o_proj",
+     "kind": "attn",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "model.layers.0.self_attn"
+     ],
+     "params": [
+      "weight"
+     ]
+    },
+    {
+     "name": "model.layers.0.mlp.experts",
+     "kind": "mlp",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "model.layers.0.mlp"
+     ],
+     "params": [
+      "gate_up_proj",
+      "down_proj"
+     ]
+    },
+    {
+     "name": "model.layers.1.self_attn.o_proj",
+     "kind": "attn",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "model.layers.1.self_attn"
+     ],
+     "params": [
+      "weight"
+     ]
+    },
+    {
+     "name": "model.layers.1.mlp.experts",
+     "kind": "mlp",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "model.layers.1.mlp"
+     ],
+     "params": [
+      "gate_up_proj",
+      "down_proj"
+     ]
+    }
+   ],
+   "gates": [
+    {
+     "module": "model.layers.0.mlp.gate",
+     "kind": "router",
+     "topk": true,
+     "width": 2,
+     "gates": [
+      "model.layers.0.mlp.experts"
+     ]
+    },
+    {
+     "module": "model.layers.1.mlp.gate",
+     "kind": "router",
+     "topk": true,
+     "width": 2,
+     "gates": [
+      "model.layers.1.mlp.experts"
+     ]
+    }
+   ],
+   "executed_modules": [
+    "<root>",
+    "lm_head",
+    "model",
+    "model.embed_tokens",
+    "model.layers.0",
+    "model.layers.0.input_layernorm",
+    "model.layers.0.mlp",
+    "model.layers.0.mlp.experts",
+    "model.layers.0.mlp.experts.act_fn",
+    "model.layers.0.mlp.gate",
+    "model.layers.0.post_attention_layernorm",
+    "model.layers.0.self_attn",
+    "model.layers.0.self_attn.k_proj",
+    "model.layers.0.self_attn.o_proj",
+    "model.layers.0.self_attn.q_proj",
+    "model.layers.0.self_attn.v_proj",
+    "model.layers.1",
+    "model.layers.1.input_layernorm",
+    "model.layers.1.mlp",
+    "model.layers.1.mlp.experts",
+    "model.layers.1.mlp.experts.act_fn",
+    "model.layers.1.mlp.gate",
+    "model.layers.1.post_attention_layernorm",
+    "model.layers.1.self_attn",
+    "model.layers.1.self_attn.k_proj",
+    "model.layers.1.self_attn.o_proj",
+    "model.layers.1.self_attn.q_proj",
+    "model.layers.1.self_attn.v_proj",
+    "model.norm",
+    "model.rotary_emb"
+   ],
+   "module_children": {
+    "": [
+     "model",
+     "lm_head"
+    ],
+    "model": [
+     "embed_tokens",
+     "layers",
+     "norm",
+     "rotary_emb"
+    ],
+    "model.embed_tokens": [],
+    "model.layers": [
+     "0",
+     "1"
+    ],
+    "model.layers.0": [
+     "self_attn",
+     "mlp",
+     "input_layernorm",
+     "post_attention_layernorm"
+    ],
+    "model.layers.0.self_attn": [
+     "q_proj",
+     "k_proj",
+     "v_proj",
+     "o_proj"
+    ],
+    "model.layers.0.self_attn.q_proj": [],
+    "model.layers.0.self_attn.k_proj": [],
+    "model.layers.0.self_attn.v_proj": [],
+    "model.layers.0.self_attn.o_proj": [],
+    "model.layers.0.mlp": [
+     "gate",
+     "experts"
+    ],
+    "model.layers.0.mlp.gate": [],
+    "model.layers.0.mlp.experts": [
+     "act_fn"
+    ],
+    "model.layers.0.mlp.experts.act_fn": [],
+    "model.layers.0.input_layernorm": [],
+    "model.layers.0.post_attention_layernorm": [],
+    "model.layers.1": [
+     "self_attn",
+     "mlp",
+     "input_layernorm",
+     "post_attention_layernorm"
+    ],
+    "model.layers.1.self_attn": [
+     "q_proj",
+     "k_proj",
+     "v_proj",
+     "o_proj"
+    ],
+    "model.layers.1.self_attn.q_proj": [],
+    "model.layers.1.self_attn.k_proj": [],
+    "model.layers.1.self_attn.v_proj": [],
+    "model.layers.1.self_attn.o_proj": [],
+    "model.layers.1.mlp": [
+     "gate",
+     "experts"
+    ],
+    "model.layers.1.mlp.gate": [],
+    "model.layers.1.mlp.experts": [
+     "act_fn"
+    ],
+    "model.layers.1.mlp.experts.act_fn": [],
+    "model.layers.1.input_layernorm": [],
+    "model.layers.1.post_attention_layernorm": [],
+    "model.norm": [],
+    "model.rotary_emb": [],
+    "lm_head": []
+   },
+   "module_params": {
+    "": [],
+    "model": [],
+    "model.embed_tokens": [
+     "weight"
+    ],
+    "model.layers": [],
+    "model.layers.0": [],
+    "model.layers.0.self_attn": [],
+    "model.layers.0.self_attn.q_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.k_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.v_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.o_proj": [
+     "weight"
+    ],
+    "model.layers.0.mlp": [],
+    "model.layers.0.mlp.gate": [
+     "weight"
+    ],
+    "model.layers.0.mlp.experts": [
+     "gate_up_proj",
+     "down_proj"
+    ],
+    "model.layers.0.mlp.experts.act_fn": [],
+    "model.layers.0.input_layernorm": [
+     "weight"
+    ],
+    "model.layers.0.post_attention_layernorm": [
+     "weight"
+    ],
+    "model.layers.1": [],
+    "model.layers.1.self_attn": [],
+    "model.layers.1.self_attn.q_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.k_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.v_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.o_proj": [
+     "weight"
+    ],
+    "model.layers.1.mlp": [],
+    "model.layers.1.mlp.gate": [
+     "weight"
+    ],
+    "model.layers.1.mlp.experts": [
+     "gate_up_proj",
+     "down_proj"
+    ],
+    "model.layers.1.mlp.experts.act_fn": [],
+    "model.layers.1.input_layernorm": [
+     "weight"
+    ],
+    "model.layers.1.post_attention_layernorm": [
+     "weight"
+    ],
+    "model.norm": [
+     "weight"
+    ],
+    "model.rotary_emb": [],
+    "lm_head": [
+     "weight"
+    ]
+   },
+   "layer_module_children": [
+    "self_attn",
+    "mlp",
+    "input_layernorm",
+    "post_attention_layernorm"
+   ],
+   "reconciliation": {
+    "counts": {
+     "matched": 4,
+     "registry_only": 0,
+     "graph_only": 0,
+     "declared": 4,
+     "graph_writers": 4
+    },
+    "matched": [
+     {
+      "module": "model.layers.0.self_attn.o_proj",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.0.mlp.experts",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.1.self_attn.o_proj",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.1.mlp.experts",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        64,
+        32
+       ]
+      ]
+     }
+    ],
+    "graph_only": [],
+    "registry_only": [],
+    "kind_disagreements": [],
+    "registry": {
+     "model_type": "mixtral",
+     "adapter": true,
+     "layers_path": "model.layers",
+     "unmatched_patterns": [],
+     "strict": "ok"
+    }
+   }
+  },
+  "olmoe": {
+   "config": {
+    "model_type": "olmoe",
+    "num_hidden_layers": 2,
+    "hidden_size": 32,
+    "num_attention_heads": 4,
+    "num_key_value_heads": 2,
+    "num_experts": 6,
+    "num_local_experts": 6,
+    "num_experts_per_tok": 2,
+    "tie_word_embeddings": false
+   },
+   "layers_path": "model.layers",
+   "layers": 2,
+   "writers": [
+    {
+     "name": "model.layers.0.self_attn.o_proj",
+     "kind": "attn",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "model.layers.0.self_attn"
+     ],
+     "params": [
+      "weight"
+     ]
+    },
+    {
+     "name": "model.layers.0.mlp.experts",
+     "kind": "mlp",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "model.layers.0.mlp"
+     ],
+     "params": [
+      "gate_up_proj",
+      "down_proj"
+     ]
+    },
+    {
+     "name": "model.layers.1.self_attn.o_proj",
+     "kind": "attn",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "model.layers.1.self_attn"
+     ],
+     "params": [
+      "weight"
+     ]
+    },
+    {
+     "name": "model.layers.1.mlp.experts",
+     "kind": "mlp",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "model.layers.1.mlp"
+     ],
+     "params": [
+      "gate_up_proj",
+      "down_proj"
+     ]
+    }
+   ],
+   "gates": [
+    {
+     "module": "model.layers.0.mlp.gate",
+     "kind": "router",
+     "topk": true,
+     "width": 2,
+     "gates": [
+      "model.layers.0.mlp.experts"
+     ]
+    },
+    {
+     "module": "model.layers.1.mlp.gate",
+     "kind": "router",
+     "topk": true,
+     "width": 2,
+     "gates": [
+      "model.layers.1.mlp.experts"
+     ]
+    }
+   ],
+   "executed_modules": [
+    "<root>",
+    "lm_head",
+    "model",
+    "model.embed_tokens",
+    "model.layers.0",
+    "model.layers.0.input_layernorm",
+    "model.layers.0.mlp",
+    "model.layers.0.mlp.experts",
+    "model.layers.0.mlp.experts.act_fn",
+    "model.layers.0.mlp.gate",
+    "model.layers.0.post_attention_layernorm",
+    "model.layers.0.self_attn",
+    "model.layers.0.self_attn.k_norm",
+    "model.layers.0.self_attn.k_proj",
+    "model.layers.0.self_attn.o_proj",
+    "model.layers.0.self_attn.q_norm",
+    "model.layers.0.self_attn.q_proj",
+    "model.layers.0.self_attn.v_proj",
+    "model.layers.1",
+    "model.layers.1.input_layernorm",
+    "model.layers.1.mlp",
+    "model.layers.1.mlp.experts",
+    "model.layers.1.mlp.experts.act_fn",
+    "model.layers.1.mlp.gate",
+    "model.layers.1.post_attention_layernorm",
+    "model.layers.1.self_attn",
+    "model.layers.1.self_attn.k_norm",
+    "model.layers.1.self_attn.k_proj",
+    "model.layers.1.self_attn.o_proj",
+    "model.layers.1.self_attn.q_norm",
+    "model.layers.1.self_attn.q_proj",
+    "model.layers.1.self_attn.v_proj",
+    "model.norm",
+    "model.rotary_emb"
+   ],
+   "module_children": {
+    "": [
+     "model",
+     "lm_head"
+    ],
+    "model": [
+     "embed_tokens",
+     "layers",
+     "norm",
+     "rotary_emb"
+    ],
+    "model.embed_tokens": [],
+    "model.layers": [
+     "0",
+     "1"
+    ],
+    "model.layers.0": [
+     "self_attn",
+     "mlp",
+     "input_layernorm",
+     "post_attention_layernorm"
+    ],
+    "model.layers.0.self_attn": [
+     "q_proj",
+     "k_proj",
+     "v_proj",
+     "o_proj",
+     "q_norm",
+     "k_norm"
+    ],
+    "model.layers.0.self_attn.q_proj": [],
+    "model.layers.0.self_attn.k_proj": [],
+    "model.layers.0.self_attn.v_proj": [],
+    "model.layers.0.self_attn.o_proj": [],
+    "model.layers.0.self_attn.q_norm": [],
+    "model.layers.0.self_attn.k_norm": [],
+    "model.layers.0.mlp": [
+     "gate",
+     "experts"
+    ],
+    "model.layers.0.mlp.gate": [],
+    "model.layers.0.mlp.experts": [
+     "act_fn"
+    ],
+    "model.layers.0.mlp.experts.act_fn": [],
+    "model.layers.0.input_layernorm": [],
+    "model.layers.0.post_attention_layernorm": [],
+    "model.layers.1": [
+     "self_attn",
+     "mlp",
+     "input_layernorm",
+     "post_attention_layernorm"
+    ],
+    "model.layers.1.self_attn": [
+     "q_proj",
+     "k_proj",
+     "v_proj",
+     "o_proj",
+     "q_norm",
+     "k_norm"
+    ],
+    "model.layers.1.self_attn.q_proj": [],
+    "model.layers.1.self_attn.k_proj": [],
+    "model.layers.1.self_attn.v_proj": [],
+    "model.layers.1.self_attn.o_proj": [],
+    "model.layers.1.self_attn.q_norm": [],
+    "model.layers.1.self_attn.k_norm": [],
+    "model.layers.1.mlp": [
+     "gate",
+     "experts"
+    ],
+    "model.layers.1.mlp.gate": [],
+    "model.layers.1.mlp.experts": [
+     "act_fn"
+    ],
+    "model.layers.1.mlp.experts.act_fn": [],
+    "model.layers.1.input_layernorm": [],
+    "model.layers.1.post_attention_layernorm": [],
+    "model.norm": [],
+    "model.rotary_emb": [],
+    "lm_head": []
+   },
+   "module_params": {
+    "": [],
+    "model": [],
+    "model.embed_tokens": [
+     "weight"
+    ],
+    "model.layers": [],
+    "model.layers.0": [],
+    "model.layers.0.self_attn": [],
+    "model.layers.0.self_attn.q_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.k_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.v_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.o_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.q_norm": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.k_norm": [
+     "weight"
+    ],
+    "model.layers.0.mlp": [],
+    "model.layers.0.mlp.gate": [
+     "weight"
+    ],
+    "model.layers.0.mlp.experts": [
+     "gate_up_proj",
+     "down_proj"
+    ],
+    "model.layers.0.mlp.experts.act_fn": [],
+    "model.layers.0.input_layernorm": [
+     "weight"
+    ],
+    "model.layers.0.post_attention_layernorm": [
+     "weight"
+    ],
+    "model.layers.1": [],
+    "model.layers.1.self_attn": [],
+    "model.layers.1.self_attn.q_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.k_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.v_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.o_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.q_norm": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.k_norm": [
+     "weight"
+    ],
+    "model.layers.1.mlp": [],
+    "model.layers.1.mlp.gate": [
+     "weight"
+    ],
+    "model.layers.1.mlp.experts": [
+     "gate_up_proj",
+     "down_proj"
+    ],
+    "model.layers.1.mlp.experts.act_fn": [],
+    "model.layers.1.input_layernorm": [
+     "weight"
+    ],
+    "model.layers.1.post_attention_layernorm": [
+     "weight"
+    ],
+    "model.norm": [
+     "weight"
+    ],
+    "model.rotary_emb": [],
+    "lm_head": [
+     "weight"
+    ]
+   },
+   "layer_module_children": [
+    "self_attn",
+    "mlp",
+    "input_layernorm",
+    "post_attention_layernorm"
+   ],
+   "reconciliation": {
+    "counts": {
+     "matched": 4,
+     "registry_only": 0,
+     "graph_only": 0,
+     "declared": 4,
+     "graph_writers": 4
+    },
+    "matched": [
+     {
+      "module": "model.layers.0.self_attn.o_proj",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.0.mlp.experts",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.1.self_attn.o_proj",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.1.mlp.experts",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        64,
+        32
+       ]
+      ]
+     }
+    ],
+    "graph_only": [],
+    "registry_only": [],
+    "kind_disagreements": [],
+    "registry": {
+     "model_type": "olmoe",
+     "adapter": true,
+     "layers_path": "model.layers",
+     "unmatched_patterns": [],
+     "strict": "ok"
+    }
+   }
+  },
+  "granitemoe": {
+   "config": {
+    "model_type": "granitemoe",
+    "num_hidden_layers": 2,
+    "hidden_size": 32,
+    "num_attention_heads": 4,
+    "num_key_value_heads": 2,
+    "num_experts": 6,
+    "num_local_experts": 6,
+    "num_experts_per_tok": 2,
+    "tie_word_embeddings": false
+   },
+   "layers_path": "model.layers",
+   "layers": 2,
+   "writers": [
+    {
+     "name": "model.layers.0.self_attn.o_proj",
+     "kind": "attn",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "model.layers.0.self_attn"
+     ],
+     "params": [
+      "weight"
+     ]
+    },
+    {
+     "name": "model.layers.0.block_sparse_moe.experts",
+     "kind": "mlp",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "model.layers.0.block_sparse_moe"
+     ],
+     "params": [
+      "gate_up_proj",
+      "down_proj"
+     ]
+    },
+    {
+     "name": "model.layers.1.self_attn.o_proj",
+     "kind": "attn",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "model.layers.1.self_attn"
+     ],
+     "params": [
+      "weight"
+     ]
+    },
+    {
+     "name": "model.layers.1.block_sparse_moe.experts",
+     "kind": "mlp",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "model.layers.1.block_sparse_moe"
+     ],
+     "params": [
+      "gate_up_proj",
+      "down_proj"
+     ]
+    }
+   ],
+   "gates": [
+    {
+     "module": "model.layers.0.block_sparse_moe.router",
+     "kind": "router",
+     "topk": true,
+     "width": 2,
+     "gates": [
+      "model.layers.0.block_sparse_moe.experts"
+     ]
+    },
+    {
+     "module": "model.layers.1.block_sparse_moe.router",
+     "kind": "router",
+     "topk": true,
+     "width": 2,
+     "gates": [
+      "model.layers.1.block_sparse_moe.experts"
+     ]
+    }
+   ],
+   "executed_modules": [
+    "<root>",
+    "lm_head",
+    "model",
+    "model.embed_tokens",
+    "model.layers.0",
+    "model.layers.0.block_sparse_moe",
+    "model.layers.0.block_sparse_moe.experts",
+    "model.layers.0.block_sparse_moe.experts.act_fn",
+    "model.layers.0.block_sparse_moe.router",
+    "model.layers.0.input_layernorm",
+    "model.layers.0.post_attention_layernorm",
+    "model.layers.0.self_attn",
+    "model.layers.0.self_attn.k_proj",
+    "model.layers.0.self_attn.o_proj",
+    "model.layers.0.self_attn.q_proj",
+    "model.layers.0.self_attn.v_proj",
+    "model.layers.1",
+    "model.layers.1.block_sparse_moe",
+    "model.layers.1.block_sparse_moe.experts",
+    "model.layers.1.block_sparse_moe.experts.act_fn",
+    "model.layers.1.block_sparse_moe.router",
+    "model.layers.1.input_layernorm",
+    "model.layers.1.post_attention_layernorm",
+    "model.layers.1.self_attn",
+    "model.layers.1.self_attn.k_proj",
+    "model.layers.1.self_attn.o_proj",
+    "model.layers.1.self_attn.q_proj",
+    "model.layers.1.self_attn.v_proj",
+    "model.norm",
+    "model.rotary_emb"
+   ],
+   "module_children": {
+    "": [
+     "model",
+     "lm_head"
+    ],
+    "model": [
+     "embed_tokens",
+     "layers",
+     "norm",
+     "rotary_emb"
+    ],
+    "model.embed_tokens": [],
+    "model.layers": [
+     "0",
+     "1"
+    ],
+    "model.layers.0": [
+     "self_attn",
+     "input_layernorm",
+     "post_attention_layernorm",
+     "block_sparse_moe"
+    ],
+    "model.layers.0.self_attn": [
+     "q_proj",
+     "k_proj",
+     "v_proj",
+     "o_proj"
+    ],
+    "model.layers.0.self_attn.q_proj": [],
+    "model.layers.0.self_attn.k_proj": [],
+    "model.layers.0.self_attn.v_proj": [],
+    "model.layers.0.self_attn.o_proj": [],
+    "model.layers.0.input_layernorm": [],
+    "model.layers.0.post_attention_layernorm": [],
+    "model.layers.0.block_sparse_moe": [
+     "router",
+     "experts"
+    ],
+    "model.layers.0.block_sparse_moe.router": [],
+    "model.layers.0.block_sparse_moe.experts": [
+     "act_fn"
+    ],
+    "model.layers.0.block_sparse_moe.experts.act_fn": [],
+    "model.layers.1": [
+     "self_attn",
+     "input_layernorm",
+     "post_attention_layernorm",
+     "block_sparse_moe"
+    ],
+    "model.layers.1.self_attn": [
+     "q_proj",
+     "k_proj",
+     "v_proj",
+     "o_proj"
+    ],
+    "model.layers.1.self_attn.q_proj": [],
+    "model.layers.1.self_attn.k_proj": [],
+    "model.layers.1.self_attn.v_proj": [],
+    "model.layers.1.self_attn.o_proj": [],
+    "model.layers.1.input_layernorm": [],
+    "model.layers.1.post_attention_layernorm": [],
+    "model.layers.1.block_sparse_moe": [
+     "router",
+     "experts"
+    ],
+    "model.layers.1.block_sparse_moe.router": [],
+    "model.layers.1.block_sparse_moe.experts": [
+     "act_fn"
+    ],
+    "model.layers.1.block_sparse_moe.experts.act_fn": [],
+    "model.norm": [],
+    "model.rotary_emb": [],
+    "lm_head": []
+   },
+   "module_params": {
+    "": [],
+    "model": [],
+    "model.embed_tokens": [
+     "weight"
+    ],
+    "model.layers": [],
+    "model.layers.0": [],
+    "model.layers.0.self_attn": [],
+    "model.layers.0.self_attn.q_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.k_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.v_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.o_proj": [
+     "weight"
+    ],
+    "model.layers.0.input_layernorm": [
+     "weight"
+    ],
+    "model.layers.0.post_attention_layernorm": [
+     "weight"
+    ],
+    "model.layers.0.block_sparse_moe": [],
+    "model.layers.0.block_sparse_moe.router": [
+     "weight"
+    ],
+    "model.layers.0.block_sparse_moe.experts": [
+     "gate_up_proj",
+     "down_proj"
+    ],
+    "model.layers.0.block_sparse_moe.experts.act_fn": [],
+    "model.layers.1": [],
+    "model.layers.1.self_attn": [],
+    "model.layers.1.self_attn.q_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.k_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.v_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.o_proj": [
+     "weight"
+    ],
+    "model.layers.1.input_layernorm": [
+     "weight"
+    ],
+    "model.layers.1.post_attention_layernorm": [
+     "weight"
+    ],
+    "model.layers.1.block_sparse_moe": [],
+    "model.layers.1.block_sparse_moe.router": [
+     "weight"
+    ],
+    "model.layers.1.block_sparse_moe.experts": [
+     "gate_up_proj",
+     "down_proj"
+    ],
+    "model.layers.1.block_sparse_moe.experts.act_fn": [],
+    "model.norm": [
+     "weight"
+    ],
+    "model.rotary_emb": [],
+    "lm_head": [
+     "weight"
+    ]
+   },
+   "layer_module_children": [
+    "self_attn",
+    "input_layernorm",
+    "post_attention_layernorm",
+    "block_sparse_moe"
+   ],
+   "reconciliation": {
+    "counts": {
+     "matched": 4,
+     "registry_only": 0,
+     "graph_only": 0,
+     "declared": 4,
+     "graph_writers": 4
+    },
+    "matched": [
+     {
+      "module": "model.layers.0.self_attn.o_proj",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.0.block_sparse_moe.experts",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.1.self_attn.o_proj",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.1.block_sparse_moe.experts",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        64,
+        32
+       ]
+      ]
+     }
+    ],
+    "graph_only": [],
+    "registry_only": [],
+    "kind_disagreements": [],
+    "registry": {
+     "model_type": "granitemoe",
+     "adapter": true,
+     "layers_path": "model.layers",
+     "unmatched_patterns": [],
+     "strict": "ok"
+    }
+   }
+  },
+  "gpt2": {
+   "config": {
+    "model_type": "gpt2",
+    "num_hidden_layers": 2,
+    "hidden_size": 32,
+    "num_attention_heads": 4,
+    "num_key_value_heads": 2,
+    "num_experts": 6,
+    "num_local_experts": 6,
+    "num_experts_per_tok": 2,
+    "tie_word_embeddings": true
+   },
+   "layers_path": "transformer.h",
+   "layers": 2,
+   "writers": [
+    {
+     "name": "transformer.h.0.attn.c_proj",
+     "kind": "attn",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "transformer.h.0.attn",
+      "transformer.h.0.attn.resid_dropout"
+     ],
+     "params": [
+      "weight",
+      "bias"
+     ]
+    },
+    {
+     "name": "transformer.h.0.mlp.c_proj",
+     "kind": "mlp",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "transformer.h.0.mlp",
+      "transformer.h.0.mlp.dropout"
+     ],
+     "params": [
+      "weight",
+      "bias"
+     ]
+    },
+    {
+     "name": "transformer.h.1.attn.c_proj",
+     "kind": "attn",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "transformer.h.1.attn",
+      "transformer.h.1.attn.resid_dropout"
+     ],
+     "params": [
+      "weight",
+      "bias"
+     ]
+    },
+    {
+     "name": "transformer.h.1.mlp.c_proj",
+     "kind": "mlp",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "transformer.h.1.mlp",
+      "transformer.h.1.mlp.dropout"
+     ],
+     "params": [
+      "weight",
+      "bias"
+     ]
+    }
+   ],
+   "gates": [],
+   "executed_modules": [
+    "<root>",
+    "lm_head",
+    "transformer",
+    "transformer.drop",
+    "transformer.h.0",
+    "transformer.h.0.attn",
+    "transformer.h.0.attn.c_attn",
+    "transformer.h.0.attn.c_proj",
+    "transformer.h.0.attn.resid_dropout",
+    "transformer.h.0.ln_1",
+    "transformer.h.0.ln_2",
+    "transformer.h.0.mlp",
+    "transformer.h.0.mlp.act",
+    "transformer.h.0.mlp.c_fc",
+    "transformer.h.0.mlp.c_proj",
+    "transformer.h.0.mlp.dropout",
+    "transformer.h.1",
+    "transformer.h.1.attn",
+    "transformer.h.1.attn.c_attn",
+    "transformer.h.1.attn.c_proj",
+    "transformer.h.1.attn.resid_dropout",
+    "transformer.h.1.ln_1",
+    "transformer.h.1.ln_2",
+    "transformer.h.1.mlp",
+    "transformer.h.1.mlp.act",
+    "transformer.h.1.mlp.c_fc",
+    "transformer.h.1.mlp.c_proj",
+    "transformer.h.1.mlp.dropout",
+    "transformer.ln_f",
+    "transformer.wpe",
+    "transformer.wte"
+   ],
+   "module_children": {
+    "": [
+     "transformer",
+     "lm_head"
+    ],
+    "transformer": [
+     "wte",
+     "wpe",
+     "drop",
+     "h",
+     "ln_f"
+    ],
+    "transformer.wte": [],
+    "transformer.wpe": [],
+    "transformer.drop": [],
+    "transformer.h": [
+     "0",
+     "1"
+    ],
+    "transformer.h.0": [
+     "ln_1",
+     "attn",
+     "ln_2",
+     "mlp"
+    ],
+    "transformer.h.0.ln_1": [],
+    "transformer.h.0.attn": [
+     "c_attn",
+     "c_proj",
+     "attn_dropout",
+     "resid_dropout"
+    ],
+    "transformer.h.0.attn.c_attn": [],
+    "transformer.h.0.attn.c_proj": [],
+    "transformer.h.0.attn.attn_dropout": [],
+    "transformer.h.0.attn.resid_dropout": [],
+    "transformer.h.0.ln_2": [],
+    "transformer.h.0.mlp": [
+     "c_fc",
+     "c_proj",
+     "act",
+     "dropout"
+    ],
+    "transformer.h.0.mlp.c_fc": [],
+    "transformer.h.0.mlp.c_proj": [],
+    "transformer.h.0.mlp.act": [],
+    "transformer.h.0.mlp.dropout": [],
+    "transformer.h.1": [
+     "ln_1",
+     "attn",
+     "ln_2",
+     "mlp"
+    ],
+    "transformer.h.1.ln_1": [],
+    "transformer.h.1.attn": [
+     "c_attn",
+     "c_proj",
+     "attn_dropout",
+     "resid_dropout"
+    ],
+    "transformer.h.1.attn.c_attn": [],
+    "transformer.h.1.attn.c_proj": [],
+    "transformer.h.1.attn.attn_dropout": [],
+    "transformer.h.1.attn.resid_dropout": [],
+    "transformer.h.1.ln_2": [],
+    "transformer.h.1.mlp": [
+     "c_fc",
+     "c_proj",
+     "act",
+     "dropout"
+    ],
+    "transformer.h.1.mlp.c_fc": [],
+    "transformer.h.1.mlp.c_proj": [],
+    "transformer.h.1.mlp.act": [],
+    "transformer.h.1.mlp.dropout": [],
+    "transformer.ln_f": [],
+    "lm_head": []
+   },
+   "module_params": {
+    "": [],
+    "transformer": [],
+    "transformer.wte": [
+     "weight"
+    ],
+    "transformer.wpe": [
+     "weight"
+    ],
+    "transformer.drop": [],
+    "transformer.h": [],
+    "transformer.h.0": [],
+    "transformer.h.0.ln_1": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.0.attn": [],
+    "transformer.h.0.attn.c_attn": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.0.attn.c_proj": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.0.attn.attn_dropout": [],
+    "transformer.h.0.attn.resid_dropout": [],
+    "transformer.h.0.ln_2": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.0.mlp": [],
+    "transformer.h.0.mlp.c_fc": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.0.mlp.c_proj": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.0.mlp.act": [],
+    "transformer.h.0.mlp.dropout": [],
+    "transformer.h.1": [],
+    "transformer.h.1.ln_1": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.1.attn": [],
+    "transformer.h.1.attn.c_attn": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.1.attn.c_proj": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.1.attn.attn_dropout": [],
+    "transformer.h.1.attn.resid_dropout": [],
+    "transformer.h.1.ln_2": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.1.mlp": [],
+    "transformer.h.1.mlp.c_fc": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.1.mlp.c_proj": [
+     "weight",
+     "bias"
+    ],
+    "transformer.h.1.mlp.act": [],
+    "transformer.h.1.mlp.dropout": [],
+    "transformer.ln_f": [
+     "weight",
+     "bias"
+    ],
+    "lm_head": [
+     "weight"
+    ]
+   },
+   "layer_module_children": [
+    "ln_1",
+    "attn",
+    "ln_2",
+    "mlp"
+   ],
+   "reconciliation": {
+    "counts": {
+     "matched": 4,
+     "registry_only": 0,
+     "graph_only": 0,
+     "declared": 4,
+     "graph_writers": 4
+    },
+    "matched": [
+     {
+      "module": "transformer.h.0.attn.c_proj",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "transformer.h.0.mlp.c_proj",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "transformer.h.1.attn.c_proj",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "transformer.h.1.mlp.c_proj",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     }
+    ],
+    "graph_only": [],
+    "registry_only": [],
+    "kind_disagreements": [],
+    "registry": {
+     "model_type": "gpt2",
+     "adapter": true,
+     "layers_path": "transformer.h",
+     "unmatched_patterns": [],
+     "strict": "refuses: Unsupported output weight layout at layer 0: attn.c_proj"
+    }
+   }
+  },
+  "gpt_neox": {
+   "config": {
+    "model_type": "gpt_neox",
+    "num_hidden_layers": 2,
+    "hidden_size": 32,
+    "num_attention_heads": 4,
+    "num_key_value_heads": 2,
+    "num_experts": 6,
+    "num_local_experts": 6,
+    "num_experts_per_tok": 2,
+    "tie_word_embeddings": false
+   },
+   "layers_path": "gpt_neox.layers",
+   "layers": 2,
+   "writers": [
+    {
+     "name": "gpt_neox.layers.0.attention.dense",
+     "kind": "attn",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "gpt_neox.layers.0.post_attention_dropout",
+      "gpt_neox.layers.0.attention"
+     ],
+     "params": [
+      "weight",
+      "bias"
+     ]
+    },
+    {
+     "name": "gpt_neox.layers.0.mlp.dense_4h_to_h",
+     "kind": "mlp",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "gpt_neox.layers.0.post_mlp_dropout",
+      "gpt_neox.layers.0.mlp"
+     ],
+     "params": [
+      "weight",
+      "bias"
+     ]
+    },
+    {
+     "name": "gpt_neox.layers.1.attention.dense",
+     "kind": "attn",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "gpt_neox.layers.1.post_attention_dropout",
+      "gpt_neox.layers.1.attention"
+     ],
+     "params": [
+      "weight",
+      "bias"
+     ]
+    },
+    {
+     "name": "gpt_neox.layers.1.mlp.dense_4h_to_h",
+     "kind": "mlp",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "gpt_neox.layers.1.post_mlp_dropout",
+      "gpt_neox.layers.1.mlp"
+     ],
+     "params": [
+      "weight",
+      "bias"
+     ]
+    }
+   ],
+   "gates": [],
+   "executed_modules": [
+    "<root>",
+    "gpt_neox",
+    "gpt_neox.emb_dropout",
+    "gpt_neox.embed_in",
+    "gpt_neox.final_layer_norm",
+    "gpt_neox.layers.0",
+    "gpt_neox.layers.0.attention",
+    "gpt_neox.layers.0.attention.dense",
+    "gpt_neox.layers.0.attention.query_key_value",
+    "gpt_neox.layers.0.input_layernorm",
+    "gpt_neox.layers.0.mlp",
+    "gpt_neox.layers.0.mlp.act",
+    "gpt_neox.layers.0.mlp.dense_4h_to_h",
+    "gpt_neox.layers.0.mlp.dense_h_to_4h",
+    "gpt_neox.layers.0.post_attention_dropout",
+    "gpt_neox.layers.0.post_attention_layernorm",
+    "gpt_neox.layers.0.post_mlp_dropout",
+    "gpt_neox.layers.1",
+    "gpt_neox.layers.1.attention",
+    "gpt_neox.layers.1.attention.dense",
+    "gpt_neox.layers.1.attention.query_key_value",
+    "gpt_neox.layers.1.input_layernorm",
+    "gpt_neox.layers.1.mlp",
+    "gpt_neox.layers.1.mlp.act",
+    "gpt_neox.layers.1.mlp.dense_4h_to_h",
+    "gpt_neox.layers.1.mlp.dense_h_to_4h",
+    "gpt_neox.layers.1.post_attention_dropout",
+    "gpt_neox.layers.1.post_attention_layernorm",
+    "gpt_neox.layers.1.post_mlp_dropout",
+    "gpt_neox.rotary_emb",
+    "lm_head"
+   ],
+   "module_children": {
+    "": [
+     "gpt_neox",
+     "lm_head"
+    ],
+    "gpt_neox": [
+     "embed_in",
+     "emb_dropout",
+     "layers",
+     "final_layer_norm",
+     "rotary_emb"
+    ],
+    "gpt_neox.embed_in": [],
+    "gpt_neox.emb_dropout": [],
+    "gpt_neox.layers": [
+     "0",
+     "1"
+    ],
+    "gpt_neox.layers.0": [
+     "input_layernorm",
+     "post_attention_layernorm",
+     "post_attention_dropout",
+     "post_mlp_dropout",
+     "attention",
+     "mlp"
+    ],
+    "gpt_neox.layers.0.input_layernorm": [],
+    "gpt_neox.layers.0.post_attention_layernorm": [],
+    "gpt_neox.layers.0.post_attention_dropout": [],
+    "gpt_neox.layers.0.post_mlp_dropout": [],
+    "gpt_neox.layers.0.attention": [
+     "query_key_value",
+     "dense"
+    ],
+    "gpt_neox.layers.0.attention.query_key_value": [],
+    "gpt_neox.layers.0.attention.dense": [],
+    "gpt_neox.layers.0.mlp": [
+     "dense_h_to_4h",
+     "dense_4h_to_h",
+     "act"
+    ],
+    "gpt_neox.layers.0.mlp.dense_h_to_4h": [],
+    "gpt_neox.layers.0.mlp.dense_4h_to_h": [],
+    "gpt_neox.layers.0.mlp.act": [],
+    "gpt_neox.layers.1": [
+     "input_layernorm",
+     "post_attention_layernorm",
+     "post_attention_dropout",
+     "post_mlp_dropout",
+     "attention",
+     "mlp"
+    ],
+    "gpt_neox.layers.1.input_layernorm": [],
+    "gpt_neox.layers.1.post_attention_layernorm": [],
+    "gpt_neox.layers.1.post_attention_dropout": [],
+    "gpt_neox.layers.1.post_mlp_dropout": [],
+    "gpt_neox.layers.1.attention": [
+     "query_key_value",
+     "dense"
+    ],
+    "gpt_neox.layers.1.attention.query_key_value": [],
+    "gpt_neox.layers.1.attention.dense": [],
+    "gpt_neox.layers.1.mlp": [
+     "dense_h_to_4h",
+     "dense_4h_to_h",
+     "act"
+    ],
+    "gpt_neox.layers.1.mlp.dense_h_to_4h": [],
+    "gpt_neox.layers.1.mlp.dense_4h_to_h": [],
+    "gpt_neox.layers.1.mlp.act": [],
+    "gpt_neox.final_layer_norm": [],
+    "gpt_neox.rotary_emb": [],
+    "lm_head": []
+   },
+   "module_params": {
+    "": [],
+    "gpt_neox": [],
+    "gpt_neox.embed_in": [
+     "weight"
+    ],
+    "gpt_neox.emb_dropout": [],
+    "gpt_neox.layers": [],
+    "gpt_neox.layers.0": [],
+    "gpt_neox.layers.0.input_layernorm": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.0.post_attention_layernorm": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.0.post_attention_dropout": [],
+    "gpt_neox.layers.0.post_mlp_dropout": [],
+    "gpt_neox.layers.0.attention": [],
+    "gpt_neox.layers.0.attention.query_key_value": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.0.attention.dense": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.0.mlp": [],
+    "gpt_neox.layers.0.mlp.dense_h_to_4h": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.0.mlp.dense_4h_to_h": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.0.mlp.act": [],
+    "gpt_neox.layers.1": [],
+    "gpt_neox.layers.1.input_layernorm": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.1.post_attention_layernorm": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.1.post_attention_dropout": [],
+    "gpt_neox.layers.1.post_mlp_dropout": [],
+    "gpt_neox.layers.1.attention": [],
+    "gpt_neox.layers.1.attention.query_key_value": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.1.attention.dense": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.1.mlp": [],
+    "gpt_neox.layers.1.mlp.dense_h_to_4h": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.1.mlp.dense_4h_to_h": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.layers.1.mlp.act": [],
+    "gpt_neox.final_layer_norm": [
+     "weight",
+     "bias"
+    ],
+    "gpt_neox.rotary_emb": [],
+    "lm_head": [
+     "weight"
+    ]
+   },
+   "layer_module_children": [
+    "input_layernorm",
+    "post_attention_layernorm",
+    "post_attention_dropout",
+    "post_mlp_dropout",
+    "attention",
+    "mlp"
+   ],
+   "reconciliation": {
+    "counts": {
+     "matched": 4,
+     "registry_only": 0,
+     "graph_only": 0,
+     "declared": 4,
+     "graph_writers": 4
+    },
+    "matched": [
+     {
+      "module": "gpt_neox.layers.0.attention.dense",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "gpt_neox.layers.0.mlp.dense_4h_to_h",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "gpt_neox.layers.1.attention.dense",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "gpt_neox.layers.1.mlp.dense_4h_to_h",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     }
+    ],
+    "graph_only": [],
+    "registry_only": [],
+    "kind_disagreements": [],
+    "registry": {
+     "model_type": "gpt_neox",
+     "adapter": true,
+     "layers_path": "gpt_neox.layers",
+     "unmatched_patterns": [],
+     "strict": "ok"
+    }
+   }
+  },
+  "cohere": {
+   "config": {
+    "model_type": "cohere",
+    "num_hidden_layers": 2,
+    "hidden_size": 32,
+    "num_attention_heads": 4,
+    "num_key_value_heads": 2,
+    "num_experts": 6,
+    "num_local_experts": 6,
+    "num_experts_per_tok": 2,
+    "tie_word_embeddings": true
+   },
+   "layers_path": "model.layers",
+   "layers": 2,
+   "writers": [
+    {
+     "name": "model.layers.0.self_attn.o_proj",
+     "kind": "attn",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "model.layers.0.self_attn"
+     ],
+     "params": [
+      "weight"
+     ]
+    },
+    {
+     "name": "model.layers.0.mlp.down_proj",
+     "kind": "mlp",
+     "layer": 0,
+     "linear_write": true,
+     "via": [
+      "model.layers.0.mlp"
+     ],
+     "params": [
+      "weight"
+     ]
+    },
+    {
+     "name": "model.layers.1.self_attn.o_proj",
+     "kind": "attn",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "model.layers.1.self_attn"
+     ],
+     "params": [
+      "weight"
+     ]
+    },
+    {
+     "name": "model.layers.1.mlp.down_proj",
+     "kind": "mlp",
+     "layer": 1,
+     "linear_write": true,
+     "via": [
+      "model.layers.1.mlp"
+     ],
+     "params": [
+      "weight"
+     ]
+    }
+   ],
+   "gates": [],
+   "executed_modules": [
+    "<root>",
+    "lm_head",
+    "model",
+    "model.embed_tokens",
+    "model.layers.0",
+    "model.layers.0.input_layernorm",
+    "model.layers.0.mlp",
+    "model.layers.0.mlp.act_fn",
+    "model.layers.0.mlp.down_proj",
+    "model.layers.0.mlp.gate_proj",
+    "model.layers.0.mlp.up_proj",
+    "model.layers.0.self_attn",
+    "model.layers.0.self_attn.k_proj",
+    "model.layers.0.self_attn.o_proj",
+    "model.layers.0.self_attn.q_proj",
+    "model.layers.0.self_attn.v_proj",
+    "model.layers.1",
+    "model.layers.1.input_layernorm",
+    "model.layers.1.mlp",
+    "model.layers.1.mlp.act_fn",
+    "model.layers.1.mlp.down_proj",
+    "model.layers.1.mlp.gate_proj",
+    "model.layers.1.mlp.up_proj",
+    "model.layers.1.self_attn",
+    "model.layers.1.self_attn.k_proj",
+    "model.layers.1.self_attn.o_proj",
+    "model.layers.1.self_attn.q_proj",
+    "model.layers.1.self_attn.v_proj",
+    "model.norm",
+    "model.rotary_emb"
+   ],
+   "module_children": {
+    "": [
+     "model",
+     "lm_head"
+    ],
+    "model": [
+     "embed_tokens",
+     "layers",
+     "norm",
+     "rotary_emb"
+    ],
+    "model.embed_tokens": [],
+    "model.layers": [
+     "0",
+     "1"
+    ],
+    "model.layers.0": [
+     "self_attn",
+     "mlp",
+     "input_layernorm"
+    ],
+    "model.layers.0.self_attn": [
+     "q_proj",
+     "k_proj",
+     "v_proj",
+     "o_proj"
+    ],
+    "model.layers.0.self_attn.q_proj": [],
+    "model.layers.0.self_attn.k_proj": [],
+    "model.layers.0.self_attn.v_proj": [],
+    "model.layers.0.self_attn.o_proj": [],
+    "model.layers.0.mlp": [
+     "gate_proj",
+     "up_proj",
+     "down_proj",
+     "act_fn"
+    ],
+    "model.layers.0.mlp.gate_proj": [],
+    "model.layers.0.mlp.up_proj": [],
+    "model.layers.0.mlp.down_proj": [],
+    "model.layers.0.mlp.act_fn": [],
+    "model.layers.0.input_layernorm": [],
+    "model.layers.1": [
+     "self_attn",
+     "mlp",
+     "input_layernorm"
+    ],
+    "model.layers.1.self_attn": [
+     "q_proj",
+     "k_proj",
+     "v_proj",
+     "o_proj"
+    ],
+    "model.layers.1.self_attn.q_proj": [],
+    "model.layers.1.self_attn.k_proj": [],
+    "model.layers.1.self_attn.v_proj": [],
+    "model.layers.1.self_attn.o_proj": [],
+    "model.layers.1.mlp": [
+     "gate_proj",
+     "up_proj",
+     "down_proj",
+     "act_fn"
+    ],
+    "model.layers.1.mlp.gate_proj": [],
+    "model.layers.1.mlp.up_proj": [],
+    "model.layers.1.mlp.down_proj": [],
+    "model.layers.1.mlp.act_fn": [],
+    "model.layers.1.input_layernorm": [],
+    "model.norm": [],
+    "model.rotary_emb": [],
+    "lm_head": []
+   },
+   "module_params": {
+    "": [],
+    "model": [],
+    "model.embed_tokens": [
+     "weight"
+    ],
+    "model.layers": [],
+    "model.layers.0": [],
+    "model.layers.0.self_attn": [],
+    "model.layers.0.self_attn.q_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.k_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.v_proj": [
+     "weight"
+    ],
+    "model.layers.0.self_attn.o_proj": [
+     "weight"
+    ],
+    "model.layers.0.mlp": [],
+    "model.layers.0.mlp.gate_proj": [
+     "weight"
+    ],
+    "model.layers.0.mlp.up_proj": [
+     "weight"
+    ],
+    "model.layers.0.mlp.down_proj": [
+     "weight"
+    ],
+    "model.layers.0.mlp.act_fn": [],
+    "model.layers.0.input_layernorm": [
+     "weight"
+    ],
+    "model.layers.1": [],
+    "model.layers.1.self_attn": [],
+    "model.layers.1.self_attn.q_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.k_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.v_proj": [
+     "weight"
+    ],
+    "model.layers.1.self_attn.o_proj": [
+     "weight"
+    ],
+    "model.layers.1.mlp": [],
+    "model.layers.1.mlp.gate_proj": [
+     "weight"
+    ],
+    "model.layers.1.mlp.up_proj": [
+     "weight"
+    ],
+    "model.layers.1.mlp.down_proj": [
+     "weight"
+    ],
+    "model.layers.1.mlp.act_fn": [],
+    "model.layers.1.input_layernorm": [
+     "weight"
+    ],
+    "model.norm": [
+     "weight"
+    ],
+    "model.rotary_emb": [],
+    "lm_head": [
+     "weight"
+    ]
+   },
+   "layer_module_children": [
+    "self_attn",
+    "mlp",
+    "input_layernorm"
+   ],
+   "reconciliation": {
+    "counts": {
+     "matched": 4,
+     "registry_only": 0,
+     "graph_only": 0,
+     "declared": 4,
+     "graph_writers": 4
+    },
+    "matched": [
+     {
+      "module": "model.layers.0.self_attn.o_proj",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.0.mlp.down_proj",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.1.self_attn.o_proj",
+      "registry_group": "attn",
+      "graph_kind": "attn",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     },
+     {
+      "module": "model.layers.1.mlp.down_proj",
+      "registry_group": "mlp",
+      "graph_kind": "mlp",
+      "shape": [
+       [
+        1,
+        64,
+        32
+       ]
+      ]
+     }
+    ],
+    "graph_only": [],
+    "registry_only": [],
+    "kind_disagreements": [],
+    "registry": {
+     "model_type": "cohere",
+     "adapter": true,
+     "layers_path": "model.layers",
+     "unmatched_patterns": [],
+     "strict": "ok"
+    }
+   }
+  }
+ }
+}

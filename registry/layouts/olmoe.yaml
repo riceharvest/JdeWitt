@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# OLMoE sparse-MoE decoder stacks (model_type `olmoe`).
+#
+# Trace at 8239a6e: four writers on two probe layers, `self_attn.o_proj` and
+# `mlp.experts`; `mlp.gate` is a top-k router and is listed as a gate only. OLMoE
+# stores its experts as fused tensors on one OlmoeExperts module in this
+# transformers version, so the same ownership rule as Mixtral applies.
+#
+# expert_dim: -2  fused expert stack [experts, out, in].
+#
+# OLMoE's attention also carries q_norm/k_norm RMSNorm weights. They are not
+# residual read or write names (they normalise the per-head query/key inside
+# attention), so they are deliberately not declared here.
+#
+# Read side: the fused gate_up_proj is declared but not editable as a dense
+# Linear; `full` refuses, `writeback` resolves.
+schema: jdewitt-layout-registry-v1
+family: olmoe
+layouts:
+  olmoe:
+    layers: [model.layers]
+    attn: [self_attn.o_proj]
+    mlp: [mlp.experts.down_proj]
+    attn_in: [self_attn.q_proj, self_attn.k_proj, self_attn.v_proj]
+    mlp_in: [mlp.experts.gate_up_proj]
+    expert_dim: -2
+    notes: >-
+      Fused expert stack [experts, out, in] on mlp.experts; the router
+      (mlp.gate) is a gate, never a writer. q_norm/k_norm are inside attention
+      and are not residual read/write names. The fused read is declared, not
+      editable as a dense Linear.

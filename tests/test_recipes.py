@@ -188,7 +188,7 @@ def test_check_reports_valid_and_exit_shape(surface):
     body = recipes.check_report(_plan(surface), LOOP_GGUF)
     assert body['valid'] is True and body['problems'] == []
     assert body['footprint_count'] == 4
-    assert body['registry']['layouts'] == 62
+    assert body['registry']['layouts'] == 68
 
 
 # ------------------------------------------------------------------ composition

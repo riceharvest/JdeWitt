@@ -23,6 +23,17 @@
 # means "on every applicable layer at least one member resolves".
 # required_by_kind states the names a block of each kind must carry, which the
 # rows alone cannot say without making the requirement vacuous.
+#
+# variants answer "one architecture, two storage forms". A variant is selected
+# by one fact the artifact states (`selects`), adds its own rows to the base
+# table, and is checked on its own: the report names the variant it read, so a
+# pass on one storage form never stands in for the other.
+#
+# architecture_by_gguf binds each GGUF spelling a layout may be checked against
+# to the architecture names that spelling *is*. Discovery labels an architecture
+# only from a report whose header declared one of its own spellings; the layout's
+# other architectures stay unverified, because a check of one block shape says
+# nothing about a sibling's.
 schema: jdewitt-read-side-v1
 layouts:
   mla:
@@ -39,26 +50,18 @@ layouts:
     - deepseek32
     layer_kinds:
     - mla
-    notes: V2/V3/V3.2 share one block shape in llama.cpp. V3 stores the kv expansion fused as attn_kv_b;
-      the absorption path stores the split attn_k_b/attn_v_b pair instead. Either counts, and a file carrying
-      both is checked on both. A verify-read report counts for these architectures only when the artifact
-      declares one of gguf_architectures, so a check of an unrelated file cannot label them.
+    notes: 'V2/V3/V3.2 share one block shape in llama.cpp. The query projection is stored two ways: a
+      low-rank pair (attn_q_a -> attn_q_b) when the header states a q_lora_rank, and one full-rank attn_q
+      when it does not (DeepSeek-V2-Lite). V3 stores the kv expansion fused as attn_kv_b; the absorption
+      path stores the split attn_k_b/attn_v_b pair instead. Either counts, and a file carrying both is
+      checked on both. A verify-read report counts for an architecture only when the artifact declares
+      that architecture''s own GGUF spelling, so a check of a sibling block shape cannot label it.'
     tensors:
-    - role: read
-      template: blk.{layer}.attn_q_a
-      rule: hidden
-      optional: false
-      note: 'q_a_proj: hidden -> q_lora_rank; the query-side residual read'
     - role: read
       template: blk.{layer}.attn_kv_a_mqa
       rule: hidden
       optional: false
       note: 'kv_a_proj_with_mqa: hidden -> kv_lora_rank + qk_rope; the K/V residual read'
-    - role: read
-      template: blk.{layer}.attn_q_a_norm
-      rule: q_lora_rank
-      optional: true
-      note: RMSNorm over the q latent; absent when q_lora_rank == 0
     - role: read
       template: blk.{layer}.attn_kv_a_norm
       rule: kv_lora_rank
@@ -84,11 +87,6 @@ layouts:
       rule: hidden
       optional: false
       note: 'o_proj: n_head * v_head -> hidden; the attention writeback'
-    - role: write
-      template: blk.{layer}.attn_q_b
-      rule: q_out
-      optional: false
-      note: 'q_b_proj: q_lora_rank -> n_head * (qk_nope + qk_rope); queried, not residual-wide'
     - role: write
       template: blk.{layer}.attn_kv_b
       rule: kv_b_out
@@ -123,9 +121,6 @@ layouts:
     - label: attention write
       members:
       - blk.{layer}.attn_output
-    - label: query expansion
-      members:
-      - blk.{layer}.attn_q_b
     - label: kv_b storage
       members:
       - blk.{layer}.attn_kv_b
@@ -140,10 +135,69 @@ layouts:
       - blk.{layer}.ffn_down_exps
     required_by_kind:
       mla:
-      - blk.{layer}.attn_q_a
       - blk.{layer}.attn_kv_a_mqa
-      - blk.{layer}.attn_q_b
       - blk.{layer}.attn_output
+    variants:
+      q-lora:
+        selects: q_lora_rank
+        notes: 'V2 (236B), V3 and V3.2: a low-rank query pair behind a q latent
+          (q_a_proj -> q_a_norm -> q_b_proj).'
+        tensors:
+        - role: read
+          template: blk.{layer}.attn_q_a
+          rule: hidden
+          optional: false
+          note: 'q_a_proj: hidden -> q_lora_rank; the query-side residual read'
+        - role: read
+          template: blk.{layer}.attn_q_a_norm
+          rule: q_lora_rank
+          optional: false
+          note: RMSNorm over the q latent, applied between q_a and q_b
+        - role: write
+          template: blk.{layer}.attn_q_b
+          rule: q_out
+          optional: false
+          note: 'q_b_proj: q_lora_rank -> n_head * (qk_nope + qk_rope); queried, not residual-wide'
+        groups:
+        - label: query expansion
+          members:
+          - blk.{layer}.attn_q_b
+        required_by_kind:
+          mla:
+          - blk.{layer}.attn_q_a
+          - blk.{layer}.attn_q_a_norm
+          - blk.{layer}.attn_q_b
+      full-rank-query:
+        selects: no_q_lora_rank
+        notes: 'DeepSeek-V2-Lite, and any artifact whose header states q_lora_rank 0: one full-rank
+          attn_q in place of the q_a/q_b pair, so there is no q latent and no q_a_norm. Its declared
+          width is the tensor''s own plane pair — it reads the residual at hidden and expands to the
+          same n_head * (qk_nope + qk_rope) the q_b path writes.'
+        tensors:
+        - role: read
+          template: blk.{layer}.attn_q
+          rule: q_full
+          optional: false
+          note: 'q_proj (full rank), ne = (hidden, n_head * (qk_nope + qk_rope))'
+        required_by_kind:
+          mla:
+          - blk.{layer}.attn_q
+    architecture_by_gguf:
+      deepseek2:
+      - deepseek_v2
+      - deepseek_v3
+      deepseek32:
+      - deepseek_v32
+    variants_by_architecture:
+      # V2 exists in both storage forms on the same spelling (V2 236B is q-LoRA,
+      # V2-Lite is full-rank), so it needs both checked. V3/V3.2 are q-LoRA only.
+      deepseek_v2:
+      - q-lora
+      - full-rank-query
+      deepseek_v3:
+      - q-lora
+      deepseek_v32:
+      - q-lora
   hybrid-linear-full:
     family: hybrid
     families:
@@ -263,3 +317,324 @@ layouts:
       - blk.{layer}.attn_q
       - blk.{layer}.attn_k
       - blk.{layer}.attn_v
+    architecture_by_gguf:
+      # One spelling, one block shape. qwen35 is what a converted Qwen3.5 text
+      # backbone declares (and its *_text VLM alias is that same backbone);
+      # qwen35moe is the MoE sibling with a different block, so a qwen35 report
+      # never reaches qwen3_5_moe. qwen4_exp has no declared spelling: no
+      # artifact declaring it has been checked, so nothing may label it.
+      qwen3next:
+      - qwen3_next
+      qwen35:
+      - qwen3_5
+      - qwen3_5_text
+      qwen35moe:
+      - qwen3_5_moe
+      - qwen3_5_moe_text
+  # --- trace-discovered dense/MoE families ----------------------------------
+  # The six declarations below were added after the graph trace proved each
+  # family writes the residual stream through the names registered in
+  # registry/layouts/*.yaml. They are GGUF-side checks of synthetic fixtures
+  # written by jdewitt.ggufio.write_gguf; no real checkpoint of these families
+  # has been downloaded, and the layer_kinds 'full' means "one dense
+  # full-attention block kind", not that the model has no MoE.
+  mixtral:
+    family: mixtral
+    architectures:
+    - mixtral
+    gguf_architectures:
+    - llama
+    layer_kinds:
+    - full
+    notes: Mixtral conversions declare general.architecture "llama" and store the
+      expert FFN as ffn_gate_exps/ffn_up_exps/ffn_down_exps. A dense llama-arch file
+      fails this check by missing those names instead of passing a narrower shape.
+    tensors:
+    - role: read
+      template: blk.{layer}.attn_q
+      rule: hidden
+      optional: false
+      note: query residual read
+    - role: read
+      template: blk.{layer}.attn_k
+      rule: hidden
+      optional: false
+      note: key residual read (grouped-query out is narrower; the read axis is hidden)
+    - role: read
+      template: blk.{layer}.attn_v
+      rule: hidden
+      optional: false
+      note: value residual read
+    - role: read
+      template: blk.{layer}.ffn_gate_exps
+      rule: hidden
+      optional: false
+      note: routed-expert gate read, stacked (hidden, ffn, experts)
+    - role: read
+      template: blk.{layer}.ffn_up_exps
+      rule: hidden
+      optional: false
+      note: routed-expert up read, stacked (hidden, ffn, experts)
+    - role: write
+      template: blk.{layer}.attn_output
+      rule: hidden
+      optional: false
+      note: attention writeback
+    - role: write
+      template: blk.{layer}.ffn_down_exps
+      rule: hidden
+      optional: false
+      note: routed-expert writeback, stacked (ffn, hidden, experts)
+    required_by_kind:
+      full:
+      - blk.{layer}.attn_output
+      - blk.{layer}.ffn_down_exps
+    architecture_by_gguf:
+      llama:
+      - mixtral
+  olmoe:
+    family: olmoe
+    architectures:
+    - olmoe
+    gguf_architectures:
+    - olmoe
+    layer_kinds:
+    - full
+    notes: OLMoE stores fused expert tensors in llama.cpp (ffn_gate_exps/ffn_up_exps/
+      ffn_down_exps) and a per-layer router (ffn_gate_inp). The router is a gate,
+      not a writer, and is not declared here.
+    tensors:
+    - role: read
+      template: blk.{layer}.attn_q
+      rule: hidden
+      optional: false
+      note: query residual read
+    - role: read
+      template: blk.{layer}.attn_k
+      rule: hidden
+      optional: false
+      note: key residual read
+    - role: read
+      template: blk.{layer}.attn_v
+      rule: hidden
+      optional: false
+      note: value residual read
+    - role: read
+      template: blk.{layer}.ffn_gate_exps
+      rule: hidden
+      optional: false
+      note: routed-expert gate read, stacked (hidden, ffn, experts)
+    - role: read
+      template: blk.{layer}.ffn_up_exps
+      rule: hidden
+      optional: false
+      note: routed-expert up read, stacked (hidden, ffn, experts)
+    - role: write
+      template: blk.{layer}.attn_output
+      rule: hidden
+      optional: false
+      note: attention writeback
+    - role: write
+      template: blk.{layer}.ffn_down_exps
+      rule: hidden
+      optional: false
+      note: routed-expert writeback, stacked (ffn, hidden, experts)
+    required_by_kind:
+      full:
+      - blk.{layer}.attn_output
+      - blk.{layer}.ffn_down_exps
+    architecture_by_gguf:
+      olmoe:
+      - olmoe
+  granitemoe:
+    family: granitemoe
+    architectures:
+    - granitemoe
+    gguf_architectures:
+    - granitemoe
+    layer_kinds:
+    - full
+    notes: Granite-MoE keeps its router at ffn_gate_inp and its experts as the same
+      stacked ffn_*_exps tensors. The source module is block_sparse_moe.experts;
+      the GGUF names are the llama.cpp ones, not the HF ones.
+    tensors:
+    - role: read
+      template: blk.{layer}.attn_q
+      rule: hidden
+      optional: false
+      note: query residual read
+    - role: read
+      template: blk.{layer}.attn_k
+      rule: hidden
+      optional: false
+      note: key residual read
+    - role: read
+      template: blk.{layer}.attn_v
+      rule: hidden
+      optional: false
+      note: value residual read
+    - role: read
+      template: blk.{layer}.ffn_gate_exps
+      rule: hidden
+      optional: false
+      note: routed-expert gate read, stacked (hidden, ffn, experts)
+    - role: read
+      template: blk.{layer}.ffn_up_exps
+      rule: hidden
+      optional: false
+      note: routed-expert up read, stacked (hidden, ffn, experts)
+    - role: write
+      template: blk.{layer}.attn_output
+      rule: hidden
+      optional: false
+      note: attention writeback
+    - role: write
+      template: blk.{layer}.ffn_down_exps
+      rule: hidden
+      optional: false
+      note: routed-expert writeback, stacked (ffn, hidden, experts)
+    required_by_kind:
+      full:
+      - blk.{layer}.attn_output
+      - blk.{layer}.ffn_down_exps
+    architecture_by_gguf:
+      granitemoe:
+      - granitemoe
+  cohere:
+    family: cohere
+    architectures:
+    - cohere
+    gguf_architectures:
+    - command-r
+    layer_kinds:
+    - full
+    notes: Command-R keeps separate q/k/v (no fused attn_qkv) and a gated dense FFN
+      (ffn_gate/ffn_up/ffn_down). The tied lm_head is the embedding matrix and is
+      not part of the residual read/write surface.
+    tensors:
+    - role: read
+      template: blk.{layer}.attn_q
+      rule: hidden
+      optional: false
+      note: query residual read
+    - role: read
+      template: blk.{layer}.attn_k
+      rule: hidden
+      optional: false
+      note: key residual read
+    - role: read
+      template: blk.{layer}.attn_v
+      rule: hidden
+      optional: false
+      note: value residual read
+    - role: read
+      template: blk.{layer}.ffn_gate
+      rule: hidden
+      optional: false
+      note: gated-FFN gate read
+    - role: read
+      template: blk.{layer}.ffn_up
+      rule: hidden
+      optional: false
+      note: gated-FFN up read
+    - role: write
+      template: blk.{layer}.attn_output
+      rule: hidden
+      optional: false
+      note: attention writeback
+    - role: write
+      template: blk.{layer}.ffn_down
+      rule: hidden
+      optional: false
+      note: FFN writeback
+    required_by_kind:
+      full:
+      - blk.{layer}.attn_output
+      - blk.{layer}.ffn_down
+      - blk.{layer}.attn_q
+    architecture_by_gguf:
+      command-r:
+      - cohere
+  gpt2:
+    family: gpt2
+    architectures:
+    - gpt2
+    gguf_architectures:
+    - gpt2
+    layer_kinds:
+    - full
+    notes: >-
+      GPT-2 stores one fused attn_qkv (hidden + 2 * head_count_kv * head_dim,
+      i.e. 3 * hidden without grouped-query attention) and a dense ffn_up/ffn_down.
+      attn_qkv is a read; its output is three times the residual width, so it can
+      never be a residual write. lm_head is tied to token_embd and is not a
+      residual name.
+    tensors:
+    - role: read
+      template: blk.{layer}.attn_qkv
+      rule: qkv_out
+      optional: false
+      note: fused q/k/v read; width from head geometry, not assumed 3 * hidden
+    - role: read
+      template: blk.{layer}.ffn_up
+      rule: hidden
+      optional: false
+      note: FFN up read (c_fc)
+    - role: write
+      template: blk.{layer}.attn_output
+      rule: hidden
+      optional: false
+      note: attention writeback (c_proj)
+    - role: write
+      template: blk.{layer}.ffn_down
+      rule: hidden
+      optional: false
+      note: FFN writeback (c_proj)
+    required_by_kind:
+      full:
+      - blk.{layer}.attn_output
+      - blk.{layer}.attn_qkv
+      - blk.{layer}.ffn_down
+    architecture_by_gguf:
+      gpt2:
+      - gpt2
+  gpt_neox:
+    family: gpt_neox
+    architectures:
+    - gpt_neox
+    gguf_architectures:
+    - gptneox
+    layer_kinds:
+    - full
+    notes: GPT-NeoX uses a parallel residual block and the same fused attn_qkv
+      (3 * hidden without grouped-query attention) as GPT-2. attention.dense and
+      mlp.dense_4h_to_h are the two writers.
+    tensors:
+    - role: read
+      template: blk.{layer}.attn_qkv
+      rule: qkv_out
+      optional: false
+      note: fused q/k/v read (query_key_value)
+    - role: read
+      template: blk.{layer}.ffn_up
+      rule: hidden
+      optional: false
+      note: FFN up read (dense_h_to_4h)
+    - role: write
+      template: blk.{layer}.attn_output
+      rule: hidden
+      optional: false
+      note: attention writeback (attention.dense)
+    - role: write
+      template: blk.{layer}.ffn_down
+      rule: hidden
+      optional: false
+      note: FFN writeback (dense_4h_to_h)
+    required_by_kind:
+      full:
+      - blk.{layer}.attn_output
+      - blk.{layer}.attn_qkv
+      - blk.{layer}.ffn_down
+    architecture_by_gguf:
+      gptneox:
+      - gpt_neox
