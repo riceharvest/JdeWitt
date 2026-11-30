@@ -287,14 +287,23 @@ def layer_index_of(name):
 def targets_from_document(payload):
     """Explicit fit targets from a sensitivity report (or a plain name list).
 
-    Accepts ``{"selected": [{"tensor": name}, ...]}`` and bare lists of strings or
-    ``{"name"|"parameter": ...}`` dicts. Names are validated as non-empty strings,
-    de-duplicated and kept in the order given, so a fit reproduces the ranking it
-    was handed instead of re-deriving one.
+    Accepts the report's own shapes: ``{"selection": {"names": [...]}}`` (what
+    ``jdewitt sensitivity`` writes), ``{"selected": [{"tensor": name}, ...]}``,
+    ``{"ranked"|"rows"|"targets": [...]}``, and bare lists of strings or
+    ``{"name"|"tensor"|"parameter": ...}`` dicts. Names are validated as
+    non-empty strings, de-duplicated and kept in the order given, so a fit
+    reproduces the ranking it was handed instead of re-deriving one.
     """
-    entries = payload.get('selected') if isinstance(payload, dict) else payload
+    entries = payload
+    if isinstance(payload, dict):
+        for key in ('selected', 'selection', 'targets', 'ranked', 'rows'):
+            if key in payload:
+                entries = payload[key]
+                break
+    if isinstance(entries, dict):
+        entries = entries.get('names') or entries.get('tensors')
     if not isinstance(entries, list) or not entries:
-        raise ValueError('targets-from needs a non-empty "selected" list (or a list of names)')
+        raise ValueError('targets-from needs a non-empty "selected"/"selection" list (or a list of names)')
     names = []
     for index, item in enumerate(entries):
         if isinstance(item, dict):

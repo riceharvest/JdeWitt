@@ -195,3 +195,21 @@ def test_the_ssm_writer_maps_to_the_linear_attention_projection() -> None:
     from jdewitt.export_hf import LAYER_TENSORS
 
     assert LAYER_TENSORS['ssm_out'] == 'linear_attn.out_proj'
+
+
+def test_targets_from_document_reads_the_sensitivity_selection_shape() -> None:
+    from jdewitt.rdo_per_target import targets_from_document
+
+    report = {'selection': {'count': 2,
+                            'names': ['model.layers.1.mlp.down_proj.weight',
+                                      'model.layers.2.self_attn.o_proj.weight']}}
+    assert targets_from_document(report) == [
+        'model.layers.1.mlp.down_proj.weight',
+        'model.layers.2.self_attn.o_proj.weight']
+
+
+def test_targets_from_document_reads_ranked_rows() -> None:
+    from jdewitt.rdo_per_target import targets_from_document
+
+    report = {'rows': [{'name': 'model.layers.0.mlp.down_proj.weight', 'score': 9.1}]}
+    assert targets_from_document(report) == ['model.layers.0.mlp.down_proj.weight']
