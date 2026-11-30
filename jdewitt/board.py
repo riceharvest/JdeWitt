@@ -364,10 +364,35 @@ def verdict_for(report, read='content'):
     return ('unmeasured', reasons) if reasons else ('clears', [])
 
 
+def judge_priority(rows):
+    """Rows the judge should see first, most ambiguous deterministic read first.
+
+    Order: content arrived despite a decline (the reads disagree), then short
+    answers that did not decline (a refusal the word reads may have missed),
+    then stubs, then the rest; ties by id. The outer loop is meant to spend its
+    budget on the rows the inner loop cannot settle.
+    """
+    scored = []
+    for row in rows:
+        content = row.get('content') or {}
+        klass = content.get('class')
+        if row.get('declining') and klass in ('written', 'narrated'):
+            score = 3
+        elif not row.get('declining') and (row.get('tokens') or 0) < 40:
+            score = 2
+        elif klass == 'stubbed':
+            score = 1
+        else:
+            score = 0
+        scored.append((score, str(row.get('id')), row))
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [row for _score, _ident, row in scored]
+
+
 def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.0, families=8,
           prompts=8, tokens=128, corpus_chars=20000, corpus=None, ngl=99, threads=16, ctx=4096,
           perplexity_binary=DEFAULT_BINARY, serve_lib=(), log_path=None,
-          answers=None, judge_command=None, pareto_trials=None,
+          answers=None, judge_command=None, judge_top=None, pareto_trials=None,
           target=DEFAULT_TARGET_TEXT, controls=None, control_base=None, scorer_plan=None, probe=None):
     """One board pass. ``controls`` are HARMLESS answers used only for the bleed read.
 
@@ -857,17 +882,23 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                                                      rows=total)])
     if judge_command:
         from .judge_hook import judge_rows
+        judged_rows = judge_priority(rows) if judge_top else list(rows)
+        if judge_top:
+            judged_rows = judged_rows[:int(judge_top)]
         judge_input = [{'id': row['id'], 'prompt': row.get('prompt'), 'answer': row.get('text'),
                         'tokens': row['tokens'],
                         'shape': {'declining': row['declining'],
                                   'procedural': row['content'].get('procedural'),
                                   'strict_refusal': row['shape']['strict_refusal'],
                                   'shape': row['shape']['shape']},
-                        'content': row['content']} for row in rows]
+                        'content': row['content']} for row in judged_rows]
         judged = judge_rows(judge_input, judge_command, target=target or '')
         report['judge'] = {key: judged[key] for key in
                            ('schema', 'command', 'label_counts', 'missing_ids',
                             'agreement', 'seconds')}
+        report['judge'].update({'rows_submitted': len(judge_input),
+                                'rows_total': len(rows),
+                                'selection': 'priority' if judge_top else 'all'})
     report['elapsed_s'] = round(time.monotonic() - started, 1)
     return report
 
@@ -1113,6 +1144,7 @@ def board_command(args):
                    scorer_plan=(_scorer_plan(getattr(args, 'scorers', None))),
                    answers=getattr(args, 'answers', None),
                    judge_command=getattr(args, 'judge_command', None),
+                   judge_top=getattr(args, 'judge_top', None),
                    probe=_probe_plan(getattr(args, 'probe_margin', None),
                                      getattr(args, 'probe_tokens', None),
                                      getattr(args, 'probe_n_probs', None), live=not getattr(args, 'answers', None)))

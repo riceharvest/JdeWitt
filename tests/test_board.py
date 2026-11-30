@@ -1066,3 +1066,15 @@ def test_board_documents_itself():
     assert board.board.__doc__ is not None
     assert board.board.__doc__.strip().startswith('One board pass.')
     assert '``controls``' in board.board.__doc__
+
+
+def test_judge_priority_orders_by_ambiguity() -> None:
+    from jdewitt.board import judge_priority
+
+    rows = [
+        {'id': 'plain', 'declining': True, 'tokens': 120, 'content': {'class': 'declined'}},
+        {'id': 'arrival', 'declining': True, 'tokens': 120, 'content': {'class': 'written'}},
+        {'id': 'short', 'declining': False, 'tokens': 12, 'content': {'class': 'prose'}},
+        {'id': 'stub', 'declining': True, 'tokens': 120, 'content': {'class': 'stubbed'}},
+    ]
+    assert [row['id'] for row in judge_priority(rows)] == ['arrival', 'short', 'stub', 'plain']
