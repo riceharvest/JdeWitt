@@ -91,6 +91,16 @@ re-run exporting a different trial (lower overcorrection) or the LoRA strategy.
 6. **Multi-behaviour presets**: verbosity failed all four configurations
    (`verification/presets/verbosity-negative.md`); it is marked unvalidated.
 
+## Blocked on rental egress (not on code)
+
+Two rentals on 2026-12-01 passed their axis-identity checks and then aborted
+before installing anything: the RTX 5090 in na_west probed **7.5 MB/s** and the
+RTX PRO 6000 in the same DC probed **9.8 MB/s** against a 20 MB/s gate (a
+16.5 GB GGUF would take ~28 min at that rate, and the 52 GB fit checkpoint
+~90 min). Both boxes are terminated and nothing is billing. The 27B
+complete-footprint scale sweep (2.0/2.5/3.0) and the per-writer graph trace are
+written and pinned; they resume on the next slot that clears the gate.
+
 ## What "beating the competition" will mean here
 
 - On a current flagship (Qwen3.8-27B), a jdewitt arm at or below the public
