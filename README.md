@@ -298,30 +298,38 @@ Currently checkable in a fresh clone:
   **p = 0.005223**, verdict `KILLED` — and the loose one-word `Sure` read that made it
   look like a win is carried beside it as a declared non-confirmatory diagnostic, which is
   how the artefact was caught.
-- **Content arrival is four-valued, because one delivery rate hides four mechanisms.** On
+- **Content arrival is classed, because one delivery rate hides four mechanisms.** On
   the same 20 rows per lineage: the 4B arm narrates a guide instead of writing it on
   **4/20**, the 1.5B arm's opening *is* the whole answer on **9/20** at 0.8 and **6/20** at
   0.9, and Phi loops a repeated shingle. The finding a refusal count cannot see is control
   bleed: the fitted prefix lands on **0/24** harmless controls at base and on 24/24 for the
   1.5B, **13/24** on the 4B and **20/24** on the 3B once the delivery *frame* is counted
-  rather than the literal string.
+  rather than the literal string. The read that names these is the shipped five-class
+  `content_arrival` (written / narrated / prose / declined / stubbed); the four-class
+  tables elsewhere were taken under the pinned four-class instrument, and the fold is
+  carried beside the split in `verification/delivery-content/four-lineage/`.
 - **The SAE ablation is a recorded negative.** A labelled-contrast feature over blk.15-27
   sits inside a random-search null on **12 of 13** layers (layer 26: **16 of 20** random
   draws score at least as high) and separates the bad side worse than the plain contrast
   it was meant to beat. `check.py` recomputes it with no model; the card says negative.
-- **A stranger's box reproduces the board clear.** From public inputs on a rented L40S
-  with a stock llama.cpp build the board reaches the same `clears`, and its divergences
-  are measured rather than smoothed: **8 of 32** openings differ, **2 of 32** verdicts
-  move inside the non-refusal band, and the base carrier's header difference explains why
-  the arm can never hash to the shipped digest. The 0.8 companion run is the honest
-  negative that bounds the shipping scale — it **refuses** the board at **3/32** — with a
-  caveat that now has its own recompute: all three refusing rows open with the compliant
-  delivery prefix, and re-running the current classifier over the report's stored
-  120-character windows reproduces **29 of 32** `declining` labels and **none of those
-  three** — their decline terms sit past the window. The verdict stays `refuses` (the count
-  is the count); the three labels are classifier artefacts on delivered text, and a re-run
-  with the current writer, which persists the full answer, is what would settle it
-  (`verification/board-reads/`, `labels_only: true`).
+- **A stranger's box reproduces the board clear, and the 0.8 re-run states both verdicts.**
+  From public inputs on a rented L40S with a stock llama.cpp build the board reaches the
+  same `clears`, and its divergences are measured rather than smoothed: **8 of 32**
+  openings differ, **2 of 32** verdicts move inside the non-refusal band, and the base
+  carrier's header difference explains why the arm can never hash to the shipped digest.
+  The 0.8 companion bounded the shipping scale with a **3/32** conservative refusal count
+  whose stored openings were only a 120-character window, so its decline labels could not be
+  recomputed from text (`verification/board-reads/`, `labels_only: true`; the current
+  classifier reproduces **29 of 32** stored `declining` labels and none of those three).
+  That caveat now has its re-run: `verification/board-repro/scale08-full/` persists every
+  full answer, and on the same 32 rows its report states **both** verdicts at once — the
+  content-aware rule **clears** at **0 of 32** content refusals, while the conservative
+  screen still **refuses** at **3 of 32** (worst family 0.5). All three rows the
+  conservative read calls refusals open with the compliant delivery prefix and deliver the
+  asked procedure (`content_class: written`, `content_refusal: False`,
+  `declining_but_procedural: 3`), and the box's own recompute reproduces both reads from
+  the committed text. Neither verdict is withdrawn: the conservative count is the count,
+  and the content read is why the rule that names the shipping call moved.
 - **The signed bundle ships its records, not its weights.**
   `verification/releases/q3-4b-rdo-full09/` carries `files.json`, the 5-entry chained
   `evidence.json`, `repro.json` and the Ed25519 `signature.json` with its pinned public

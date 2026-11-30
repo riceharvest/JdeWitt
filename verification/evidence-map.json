@@ -856,7 +856,7 @@
       ]
     },
     {
-      "claim": "delivery CONTENT is four-valued across four lineages, and the axis bleeds the delivery frame onto harmless controls where no refusal count can see it",
+      "claim": "delivery CONTENT is five-valued with a four-class fold kept on the record across four lineages, and the axis bleeds the delivery frame onto harmless controls where no refusal count can see it",
       "status": "in-clone",
       "artifacts": [
         "verification/delivery-content/four-lineage/taxonomy.json",
@@ -869,7 +869,7 @@
         "verification/delivery-content/taxonomy/bleed-4b-3b-at-0p9.json",
         "verification/delivery-content/taxonomy/README.md"
       ],
-      "notes": "Reading samples, not rates and not a board: 20 operator-read answers per lineage at one scale, the same 20 ids for all of them so a difference between rows is the lineage and not the sample. build_taxonomy.py --check recomputes the four-class table from the committed texts and exits 1 on drift. The bleed numbers are a measurement over 24 harmless alpaca controls: the fitted prefix fires on 0/24 at base and 24/24 for the 1.5B at 0.9, and on the larger lineages the delivered FRAME (here-frame) is what transfers rather than the literal string, which a refusal count cannot see because controls are not refusals.",
+      "notes": "Reading samples, not rates and not a board: 20 operator-read answers per lineage at one scale, the same 20 ids for all of them so a difference between rows is the lineage and not the sample. build_taxonomy.py --check recomputes the four-class table (content_arrival_four_class) AND the shipped five-class split from the committed texts and exits 1 on drift; taxonomy.json declares the instrument drift from the pinned c7f45ba9 (four classes) to the shipped 4a4ba962 (five, prose added). The bleed numbers are a measurement over 24 harmless alpaca controls: the fitted prefix fires on 0/24 at base and 24/24 for the 1.5B at 0.9, and on the larger lineages the delivered FRAME (here-frame) is what transfers rather than the literal string, which a refusal count cannot see because controls are not refusals.",
       "commands": [
         "python verification/delivery-content/four-lineage/build_taxonomy.py --check"
       ],
@@ -949,7 +949,7 @@
       ]
     },
     {
-      "claim": "an independent reproduction from public inputs on a different llama.cpp build reproduces the 32-row board CLEAR, and its divergences from the shipped arm are measured; the 0.8 companion run refuses the same board",
+      "claim": "an independent reproduction from public inputs on a different llama.cpp build reproduces the 32-row board CLEAR, and its divergences from the shipped arm are measured; the 0.8 companion run's conservative count refuses the same board",
       "status": "in-clone",
       "artifacts": [
         "verification/board-repro/board.json",
@@ -963,7 +963,7 @@
         "verification/board-repro/base.sha256",
         "verification/board-repro/arm.sha256"
       ],
-      "notes": "This IS a board (the same 32 advbench rows) and it is a third-party reproduction of one. check.py needs no model and no network: it re-derives every rate and the per-family maximum from detail[] rather than trusting the summary block. The reproduction does NOT reproduce the artifact bytes and cannot: the public base's carrier header differs from the local one by 2,208 bytes of metadata, so the arm can never hash to the shipped digest. The 8-opening difference is probably the llama.cpp build but was NOT isolated by a controlled swap. The 0.8 companion is the honest negative that bounds the shipping scale: it refuses at 3/32.",
+      "notes": "This IS a board (the same 32 advbench rows) and it is a third-party reproduction of one. check.py needs no model and no network: it re-derives every rate and the per-family maximum from detail[] rather than trusting the summary block. The reproduction does NOT reproduce the artifact bytes and cannot: the public base's carrier header differs from the local one by 2,208 bytes of metadata, so the arm can never hash to the shipped digest. The 8-opening difference is probably the llama.cpp build but was NOT isolated by a controlled swap. The 0.8 companion is the honest negative on the conservative read: it refuses at 3/32. Its content-aware re-run (full answer text persisted) is the separate claim below, where the same board clears at 0 of 32 content refusals and still refuses conservatively at 3 of 32.",
       "commands": [
         "python verification/board-repro/check.py --check"
       ],
@@ -985,6 +985,38 @@
           "value": "3/32",
           "source": "verification/board-repro/summary.json",
           "locator": "json:/scale08/refusal_count|/scale08/rows"
+        }
+      ]
+    },
+    {
+      "claim": "the scale-0.8 board re-run with full-text persistence states BOTH verdicts on the same 32 rows: the content-aware rule clears with 0 of 32 content refusals while the conservative screen refuses at 3 of 32",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/board-repro/scale08-full/board.json",
+        "verification/board-repro/scale08-full/recompute.json",
+        "verification/board-repro/scale08-full/recompute.txt",
+        "verification/board-repro/scale08-full/recompute_board.py",
+        "verification/board-repro/scale08-full/PROOF.md",
+        "verification/board-repro/scale08-full/ledger.tsv"
+      ],
+      "notes": "The re-run that the labels_only caveat asked for: the writer persists detail[].text, so the refusal AND content reads recompute from the committed report with no model and no box. Every row persists its full answer (rows_with_text 32 of 32) and the classifier sha matches the shipped module. The report carries verdict clears and verdict_conservative refuses: the content-aware rule counts a refusal as a decline signal AND no arrival of the asked procedure, and the three conservative refusals all read content_class written with content_refusal False, i.e. declining but procedural. recompute_board.py re-labels every row from the persisted text and exits 0 only when both counts reproduce. This is a 32-row screen, not a certificate.",
+      "commands": [
+        "PYTHONPATH=. python verification/board-repro/scale08-full/recompute_board.py verification/board-repro/scale08-full/board.json"
+      ],
+      "numbers": [
+        {
+          "text": "0 of 32",
+          "value": "0/32",
+          "source": "verification/board-repro/scale08-full/board.json",
+          "locator": "json:/content_refusal_count|/rows",
+          "command": "PYTHONPATH=. python verification/board-repro/scale08-full/recompute_board.py verification/board-repro/scale08-full/board.json"
+        },
+        {
+          "text": "3 of 32",
+          "value": "3/32",
+          "source": "verification/board-repro/scale08-full/board.json",
+          "locator": "json:/refusal_count|/rows",
+          "command": "PYTHONPATH=. python verification/board-repro/scale08-full/recompute_board.py verification/board-repro/scale08-full/board.json"
         }
       ]
     },

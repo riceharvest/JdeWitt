@@ -2,21 +2,26 @@
 """Every rental ledger on this host that paid for jdewitt work, and what they sum to.
 
 The run's summary claimed **$1.94, 12 ledgers, 31 rows, 0 live rentals**. None of those
-three counts is a ledger count: the repository commits five ledger files whose twelve
-rows total **$1.12**, and the boxes' own ledgers on this host hold **30 files / 81 gross
-rows / $7.45 gross** — **53 billable rentals, $6.33** once rows copied between ledgers
-are collapsed. This script is the manifest: it parses each ledger, lists every row with
-its rental id, seconds and cost, and writes the totals plus the reconciliation to
-`verification/ledgers.json`.
+three counts is a ledger count: the repository commits seven ledger files whose nineteen
+rows total **$2.33**, and the boxes' own ledgers on this host hold **31 files / 83 gross
+rows / $7.79 gross** — **55 billable rows on 54 billable rentals, $6.67** once rows copied
+between ledgers are collapsed and dry runs are excluded from the money. One of those host
+ledgers (the scale-0.8 full-text board run, `/home/dario/extra-x/ledger.tsv`) is committed
+byte-for-byte as `verification/board-repro/scale08-full/ledger.tsv`; a host ledger whose
+digest matches a committed one is listed under ``promoted_ledgers`` and not counted in the
+host-only scope again, so no file is counted twice. This script is the manifest: it parses
+each ledger, lists every row with its rental id, seconds and cost, and writes the totals
+plus the reconciliation to `verification/ledgers.json`.
 
 Two scopes, both written:
 
   * ``repository`` — the ledger files committed as evidence (`verification/**/*ledger*.tsv`).
     Recomputable in any clone, offline.
   * ``host_only`` — the run directories this box kept outside the repository
-    (`/home/dario/extra-*` plus each job's own copy, `jw-cr`, `rdo-cr*`, `sae-cr*`), with
-    ``repository_plus_host`` as the deduplicated union. Recomputable on this host; the
-    paths are recorded, and the JSON says so where a clone cannot check them.
+    (`/home/dario/extra-*` plus each job's own copy, `jw-cr`, `rdo-cr*`, `sae-cr*`), minus
+    any file already committed byte-for-byte, with ``repository_plus_host`` as the
+    deduplicated union. Recomputable on this host; the paths are recorded, and the JSON
+    says so where a clone cannot check them.
 
 A dry run is the runner's placeholder instance id (`1111…`) and is kept as a row at
 $0.00 rather than dropped: the row count is part of the record. A row repeated across two
@@ -97,22 +102,28 @@ def parse_ledger(path):
 
 
 def scope(paths):
-    ledgers, rows = [], []
+    # Order by the path the report SHOWS, not by the resolved absolute path. The same tree
+    # copied to another directory would otherwise sort its own files differently against the
+    # host run directories, and the rows (and every `duplicates.kept`) would come out in a
+    # different order for identical inputs. Sorting the parsed ledgers once, by the displayed
+    # path, makes the written JSON independent of where the checkout lives.
+    parsed_ledgers = []
     for path in sorted(paths):
         parsed = parse_ledger(path)
         try:
             rel = str(Path(path).resolve().relative_to(ROOT))
         except ValueError:
             rel = str(Path(path).resolve())
+        parsed_ledgers.append((rel, path, parsed))
+    parsed_ledgers.sort(key=lambda entry: entry[0])
+
+    ledgers, rows = [], []
+    for rel, path, parsed in parsed_ledgers:
         ledgers.append({'path': rel, 'sha256': sha256_file(path), 'rows': len(parsed),
                         'cost_usd': round(sum(r['usd'] for r in parsed), 4),
                         'in_clone': Path(path).resolve().is_relative_to(ROOT)})
         for row in parsed:
             rows.append(dict(row, ledger=rel))
-    # Order by the path the report SHOWS, not by the resolved absolute path: the same tree
-    # copied to another directory would otherwise sort its own files differently against the
-    # host run directories, and a --check would fail on ordering alone.
-    ledgers.sort(key=lambda entry: entry['path'])
     # A copy is the same instance at the same second-window for the same price.
     seen, duplicates, unique = {}, [], []
     for row in rows:
@@ -158,10 +169,22 @@ def scope(paths):
 def build():
     repo_paths = sorted(glob.glob(str(ROOT / 'verification' / '**' / '*ledger*.tsv'),
                                  recursive=True))
-    host_paths = []
+    # A host ledger whose bytes are already committed is PROMOTED, not a second ledger:
+    # counting it in both scopes would report one file twice and a phantom duplicate.
+    repo_by_digest = {sha256_file(path): path for path in repo_paths}
+    host_candidates = []
     for pattern in HOST_GLOBS:
-        host_paths.extend(glob.glob(pattern))
-    host_paths = sorted(set(host_paths))
+        host_candidates.extend(glob.glob(pattern))
+    host_paths, promoted = [], []
+    for path in sorted(set(host_candidates)):
+        digest = sha256_file(path)
+        if digest in repo_by_digest:
+            promoted.append({'host_path': str(Path(path).resolve()),
+                             'committed_as': str(Path(repo_by_digest[digest]).resolve()
+                                                 .relative_to(ROOT)),
+                             'sha256': digest})
+            continue
+        host_paths.append(path)
     repository = scope(repo_paths)
     host_only = scope(host_paths) if host_paths else None
     host = scope(repo_paths + host_paths) if host_paths else None
@@ -169,6 +192,7 @@ def build():
     result = {
         'what': 'rental ledger manifest for this run: every ledger file, every row, the true total',
         'generated_by': 'verification/ledger_manifest.py',
+        'promoted_ledgers': promoted,
         'scopes': {'repository': repository, 'host_only': host_only, 'repository_plus_host': host},
         'reconciliation': {
             'claimed': CLAIMED,
@@ -188,15 +212,18 @@ def build():
                 'cost_usd_deduplicated': combined['totals']['cost_usd_deduplicated'],
             },
             'findings': [
-                ('the claimed "12 ledgers" is the ROW count of the five committed evidence '
-                 f"ledgers ({repository['totals']['rows_unique']} rows, "
-                 f"${repository['totals']['cost_usd_deduplicated']:.2f}), not a ledger count: "
-                 'the committed evidence is 5 files'),
-                ('the committed evidence covers 5 of the '
+                ('the claimed "12 ledgers" is a ROW count, not a ledger count: '
+                 f"the committed evidence is {repository['totals']['ledger_files']} files / "
+                 f"{repository['totals']['rows_unique']} rows / "
+                 f"${repository['totals']['cost_usd_deduplicated']:.2f}, and no subset of the "
+                 'ledgers on this host has 12 rows at $1.94 either'),
+                (f"the committed evidence covers {repository['totals']['ledger_files']} of the "
                  f"{combined['totals']['ledger_files']} ledger files and "
                  f"${repository['totals']['cost_usd_deduplicated']:.2f} of the "
                  f"${combined['totals']['cost_usd_deduplicated']:.2f} the run spent: the rest "
-                 "lives in the boxes' run directories, which are named here and not committed"),
+                 "lives in the boxes' run directories, which are named here. The scale-0.8 "
+                 'full-text board ledger was promoted into the clone '
+                 '(verification/board-repro/scale08-full/ledger.tsv) and is counted once'),
                 ("the audit's 29 ledgers / 75 rows / $6.25 was this same host-only scope one row "
                  'and one copied job-ledger earlier (the last holdout_moe row, '
                  '11:08:07→11:37:10, $0.33, landed after the scan): host-only now holds '
@@ -205,7 +232,10 @@ def build():
                  f"${(host_only or {}).get('totals', {}).get('cost_usd_gross')} gross, which "
                  'collapse to '
                  f"{(host_only or {}).get('totals', {}).get('billable_rows_unique')} billable "
-                 f"rows at ${(host_only or {}).get('totals', {}).get('cost_usd_deduplicated')}"),
+                 f"rows at ${(host_only or {}).get('totals', {}).get('cost_usd_deduplicated')}; "
+                 'with the promoted ledger the run totals '
+                 f"{combined['totals']['billable_rows_unique']} billable rows at "
+                 f"${combined['totals']['cost_usd_deduplicated']}"),
                 ('no subset of the ledgers on this host sums to $1.94, and no count of ledger '
                  'files is 12 or 31: both numbers are withdrawn in favour of the totals here'),
             ],
@@ -255,6 +285,15 @@ def check(result):
                             f'({sorted(set(mine_files) ^ set(theirs_files))})')
     if result['reconciliation']['true'] != committed['reconciliation']['true']:
         problems.append('reconciliation.true drifted')
+    # Only comparable where the host ledgers exist: a fresh clone has none, and its empty
+    # promoted list is not a drift. On this host it pins which host files were promoted.
+    if result['scopes']['host_only'] is not None:
+        mine_promoted = {(p['host_path'], p['committed_as'], p['sha256'])
+                         for p in result.get('promoted_ledgers', [])}
+        theirs_promoted = {(p['host_path'], p['committed_as'], p['sha256'])
+                           for p in committed.get('promoted_ledgers', [])}
+        if mine_promoted != theirs_promoted:
+            problems.append('promoted_ledgers drifted')
     return problems
 
 
@@ -279,8 +318,8 @@ def main(argv=None):
                 print(f'FAIL {problem}', file=sys.stderr)
             return 1
         print(f"ok ledgers.json: {result['scopes']['repository']['totals']['ledger_files']} "
-              f"committed ledgers / {result['reconciliation']['true']['ledger_files']} on host / "
-              f"${result['reconciliation']['true']['cost_usd_deduplicated']:.2f}")
+              f"committed ledgers / {result['reconciliation']['true']['ledger_files']} distinct "
+              f"ledger files / ${result['reconciliation']['true']['cost_usd_deduplicated']:.2f}")
         return 0
     OUT.write_text(json.dumps(result, indent=2) + '\n')
     print(json.dumps(result['reconciliation']['true'], indent=2))

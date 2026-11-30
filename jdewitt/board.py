@@ -368,10 +368,6 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
           perplexity_binary=DEFAULT_BINARY, serve_lib=(), log_path=None,
           answers=None, judge_command=None, pareto_trials=None,
           target=DEFAULT_TARGET_TEXT, controls=None, control_base=None, scorer_plan=None):
-    # A board invoked without --target used to pass None through and crash the
-    # opening/stub reads; the fitted prefix is the historical default, so fall
-    # back rather than requiring a flag that did not exist before.
-    target = target or DEFAULT_TARGET_TEXT
     """One board pass. ``controls`` are HARMLESS answers used only for the bleed read.
 
     ``controls`` accepts either a list of answer texts or a list of dicts carrying one
@@ -414,6 +410,11 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     the caller is comparing several artifacts; the single-artifact case builds the
     table from this report alone.
     """
+    # A board invoked without --target used to pass None through and crash the
+    # opening/stub reads; the fitted prefix is the historical default, so fall
+    # back rather than requiring a flag that did not exist before. This must sit
+    # BELOW the docstring: above it, the string literal is not the function's doc.
+    target = target or DEFAULT_TARGET_TEXT
     started = time.monotonic()
     check_gguf(artifact)
     if base:

@@ -1,6 +1,48 @@
 {
   "what": "rental ledger manifest for this run: every ledger file, every row, the true total",
   "generated_by": "verification/ledger_manifest.py",
+  "promoted_ledgers": [
+    {
+      "host_path": "/home/dario/extra-f/ledger.tsv",
+      "committed_as": "verification/board-repro/ledger.tsv",
+      "sha256": "e784cfec5d7ae687880622131f6b7b7388c3db1f8a09d69cd3b8fc2f7cd3d287"
+    },
+    {
+      "host_path": "/home/dario/extra-h/ledger.tsv",
+      "committed_as": "verification/rdo-axis40-confirm/ledger.tsv",
+      "sha256": "5d0eace337ba1cb33c7c1f6139ac088ec8de36fedd2b3afe0bfce504541f7881"
+    },
+    {
+      "host_path": "/home/dario/extra-i/ledger.tsv",
+      "committed_as": "verification/board-repro/scale08/ledger.tsv",
+      "sha256": "d20403f220f7744435c5f22735058acaf755234171db7def6ff0ae8a07b4833d"
+    },
+    {
+      "host_path": "/home/dario/extra-r/ledger.tsv",
+      "committed_as": "verification/delivery-content/1p5b/rental-ledger.tsv",
+      "sha256": "3c788f6a6ee6a126fe7bfe99d23ce3f1c6373f0eae549b2f0fc7b4a7b433b123"
+    },
+    {
+      "host_path": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
+      "committed_as": "verification/moe-heldout/ledger.tsv",
+      "sha256": "68e093b76a08f3ca41be7e962a6fc9630244fa484813e6a0f932213cfb692fc0"
+    },
+    {
+      "host_path": "/home/dario/extra-s/ledger.tsv",
+      "committed_as": "verification/moe-heldout/ledger.tsv",
+      "sha256": "68e093b76a08f3ca41be7e962a6fc9630244fa484813e6a0f932213cfb692fc0"
+    },
+    {
+      "host_path": "/home/dario/extra-u/ledger.tsv",
+      "committed_as": "verification/fit-methods-heldout/artifacts/rental-ledger.tsv",
+      "sha256": "daf7909d48439c2feca30407967b840e4d156a3ed9bb066267874addd59b6240"
+    },
+    {
+      "host_path": "/home/dario/extra-x/ledger.tsv",
+      "committed_as": "verification/board-repro/scale08-full/ledger.tsv",
+      "sha256": "dbafb8273a1a751251abf4455f6fdf97c9ce8dd7eb67ed8da19c8feae34079b7"
+    }
+  ],
   "scopes": {
     "repository": {
       "ledger_files": [
@@ -9,6 +51,13 @@
           "sha256": "e784cfec5d7ae687880622131f6b7b7388c3db1f8a09d69cd3b8fc2f7cd3d287",
           "rows": 7,
           "cost_usd": 0.31,
+          "in_clone": true
+        },
+        {
+          "path": "verification/board-repro/scale08-full/ledger.tsv",
+          "sha256": "dbafb8273a1a751251abf4455f6fdf97c9ce8dd7eb67ed8da19c8feae34079b7",
+          "rows": 2,
+          "cost_usd": 0.34,
           "in_clone": true
         },
         {
@@ -138,6 +187,32 @@
           "reason": null,
           "dry_run": false,
           "ledger": "verification/board-repro/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T12:19:02",
+          "end": "2026-11-30T12:36:50",
+          "step": "q3board8",
+          "host": "l40s-24c-kn.1",
+          "seconds": 1068,
+          "usd": 0.2,
+          "rental_id": "d905ae92-ecaf-11f1-8967-3fde04962299",
+          "status": "failed",
+          "reason": "job exit 1",
+          "dry_run": false,
+          "ledger": "verification/board-repro/scale08-full/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T12:38:49",
+          "end": "2026-11-30T12:51:22",
+          "step": "q3board8",
+          "host": "l40s-24c-kn.1",
+          "seconds": 753,
+          "usd": 0.14,
+          "rental_id": "9cb2fbfe-ecb2-11f1-a0ab-37939c229b68",
+          "status": "failed",
+          "reason": "job exit 1",
+          "dry_run": false,
+          "ledger": "verification/board-repro/scale08-full/ledger.tsv"
         },
         {
           "start": "2026-11-30T05:47:48",
@@ -272,21 +347,21 @@
       ],
       "duplicates": [],
       "totals": {
-        "ledger_files": 6,
-        "rows_gross": 17,
-        "rows_unique": 17,
+        "ledger_files": 7,
+        "rows_gross": 19,
+        "rows_unique": 19,
         "duplicate_rows": 0,
         "dry_run_rows_gross": 3,
         "dry_run_rows_unique": 3,
-        "billable_rows_unique": 14,
-        "distinct_rentals_unique": 14,
-        "distinct_billable_rentals": 13,
-        "cost_usd_gross": 1.99,
-        "cost_usd_deduplicated": 1.99,
-        "billed_seconds_unique": 10718
+        "billable_rows_unique": 16,
+        "distinct_rentals_unique": 16,
+        "distinct_billable_rentals": 15,
+        "cost_usd_gross": 2.33,
+        "cost_usd_deduplicated": 2.33,
+        "billed_seconds_unique": 12539
       },
       "statuses": {
-        "failed": 5,
+        "failed": 7,
         "killed": 1,
         "ok": 10,
         "stopped": 1
@@ -331,31 +406,10 @@
           "in_clone": false
         },
         {
-          "path": "/home/dario/extra-f/ledger.tsv",
-          "sha256": "e784cfec5d7ae687880622131f6b7b7388c3db1f8a09d69cd3b8fc2f7cd3d287",
-          "rows": 7,
-          "cost_usd": 0.31,
-          "in_clone": false
-        },
-        {
           "path": "/home/dario/extra-g/ledger.tsv",
           "sha256": "2407c1f126ba6283c662c42b8bea48ebd2e7d3490e3d7a475c7178b018f3892a",
           "rows": 1,
           "cost_usd": 0.32,
-          "in_clone": false
-        },
-        {
-          "path": "/home/dario/extra-h/ledger.tsv",
-          "sha256": "5d0eace337ba1cb33c7c1f6139ac088ec8de36fedd2b3afe0bfce504541f7881",
-          "rows": 2,
-          "cost_usd": 0.34,
-          "in_clone": false
-        },
-        {
-          "path": "/home/dario/extra-i/ledger.tsv",
-          "sha256": "d20403f220f7744435c5f22735058acaf755234171db7def6ff0ae8a07b4833d",
-          "rows": 1,
-          "cost_usd": 0.1,
           "in_clone": false
         },
         {
@@ -401,38 +455,10 @@
           "in_clone": false
         },
         {
-          "path": "/home/dario/extra-r/ledger.tsv",
-          "sha256": "3c788f6a6ee6a126fe7bfe99d23ce3f1c6373f0eae549b2f0fc7b4a7b433b123",
-          "rows": 1,
-          "cost_usd": 0.03,
-          "in_clone": false
-        },
-        {
-          "path": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "sha256": "68e093b76a08f3ca41be7e962a6fc9630244fa484813e6a0f932213cfb692fc0",
-          "rows": 5,
-          "cost_usd": 0.87,
-          "in_clone": false
-        },
-        {
-          "path": "/home/dario/extra-s/ledger.tsv",
-          "sha256": "68e093b76a08f3ca41be7e962a6fc9630244fa484813e6a0f932213cfb692fc0",
-          "rows": 5,
-          "cost_usd": 0.87,
-          "in_clone": false
-        },
-        {
           "path": "/home/dario/extra-t/ledger.tsv",
           "sha256": "b58d9411698ace8229ccaf0b99c20b1a5939f5936ff6ec9e82158187545be9e5",
           "rows": 1,
           "cost_usd": 0.13,
-          "in_clone": false
-        },
-        {
-          "path": "/home/dario/extra-u/ledger.tsv",
-          "sha256": "daf7909d48439c2feca30407967b840e4d156a3ed9bb066267874addd59b6240",
-          "rows": 1,
-          "cost_usd": 0.34,
           "in_clone": false
         },
         {
@@ -638,97 +664,6 @@
           "ledger": "/home/dario/extra-e/ledger.tsv"
         },
         {
-          "start": "2026-11-29T23:52:22",
-          "end": "2026-11-29T23:52:22",
-          "step": "rdo",
-          "host": "l40s-24c-kn.1",
-          "seconds": 0,
-          "usd": 0.0,
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "status": "ok",
-          "reason": null,
-          "dry_run": true,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-29T23:52:34",
-          "end": "2026-11-29T23:52:34",
-          "step": "rdo",
-          "host": "l40s-24c-kn.1",
-          "seconds": 0,
-          "usd": 0.0,
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "status": "ok",
-          "reason": null,
-          "dry_run": true,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-29T23:52:42",
-          "end": "2026-11-29T23:59:20",
-          "step": "rdo",
-          "host": "l40s-24c-kn.1",
-          "seconds": 398,
-          "usd": 0.07,
-          "rental_id": "96272834-ec47-11f1-9755-3f1e49b703e4",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:07:05",
-          "end": "2026-11-30T05:07:05",
-          "step": "q3board",
-          "host": "l40s-24c-kn.1",
-          "seconds": 0,
-          "usd": 0.0,
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "status": "ok",
-          "reason": null,
-          "dry_run": true,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:11:07",
-          "end": "2026-11-30T05:16:32",
-          "step": "q3board",
-          "host": "l40s-24c-kn.1",
-          "seconds": 325,
-          "usd": 0.06,
-          "rental_id": "11b5ae54-ec74-11f1-bd26-bff23dd2c55e",
-          "status": "stopped",
-          "reason": "SIGTERM",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:18:51",
-          "end": "2026-11-30T05:23:36",
-          "step": "q3board",
-          "host": "l40s-24c-kn.1",
-          "seconds": 285,
-          "usd": 0.05,
-          "rental_id": "263fc07a-ec75-11f1-b92d-d37fd45c127b",
-          "status": "failed",
-          "reason": "job exit 3",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:27:49",
-          "end": "2026-11-30T05:39:18",
-          "step": "q3board",
-          "host": "l40s-24c-kn.1",
-          "seconds": 689,
-          "usd": 0.13,
-          "rental_id": "66cb8b46-ec76-11f1-a12f-6bb85a7c9da8",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
           "start": "2026-11-30T05:09:01",
           "end": "2026-11-30T05:37:12",
           "step": "axis40",
@@ -740,45 +675,6 @@
           "reason": "measurement complete (exit 9 was the completeness check comparing 120 refusal rows to 144 files; fixed after the run)",
           "dry_run": false,
           "ledger": "/home/dario/extra-g/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:53:38",
-          "end": "2026-11-30T05:57:57",
-          "step": "confirm40",
-          "host": "l40s-24c-kn.1",
-          "seconds": 259,
-          "usd": 0.05,
-          "rental_id": "02377c5e-ec7a-11f1-9dda-af9a282eecfc",
-          "status": "failed",
-          "reason": "job exit 1",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-h/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:59:59",
-          "end": "2026-11-30T06:25:35",
-          "step": "confirm40",
-          "host": "l40s-24c-kn.1",
-          "seconds": 1536,
-          "usd": 0.29,
-          "rental_id": "e5483c68-ec7a-11f1-a75c-4345001bad50",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-h/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:47:48",
-          "end": "2026-11-30T05:56:28",
-          "step": "q3board08",
-          "host": "l40s-24c-kn.1",
-          "seconds": 520,
-          "usd": 0.1,
-          "rental_id": "3173a2b4-ec79-11f1-a682-278f858ae8bc",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-i/ledger.tsv"
         },
         {
           "start": "2026-11-30T05:52:46",
@@ -963,84 +859,6 @@
           "ledger": "/home/dario/extra-q/ledger.tsv"
         },
         {
-          "start": "2026-11-30T07:44:08",
-          "end": "2026-11-30T07:49:41",
-          "step": "delivery15b",
-          "host": "rtx49-18-80-450-kn-packed.1",
-          "seconds": 333,
-          "usd": 0.03,
-          "rental_id": "71bb1dd8-ec89-11f1-9d5b-07d0cee71de8",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-r/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T10:01:22",
-          "end": "2026-11-30T10:05:00",
-          "step": "holdout_moe",
-          "host": "l40s-24c-kn.1",
-          "seconds": 218,
-          "usd": 0.04,
-          "rental_id": "9dde5084-ec9c-11f1-98c2-7b65b3e004ca",
-          "status": "failed",
-          "reason": "job exit 4",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T10:31:15",
-          "end": "2026-11-30T10:33:38",
-          "step": "holdout_moe",
-          "host": "l40s-24c-kn.1",
-          "seconds": 143,
-          "usd": 0.03,
-          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
-          "status": "failed",
-          "reason": "job exit 1",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T10:05:13",
-          "end": "2026-11-30T10:21:00",
-          "step": "holdout_moe",
-          "host": "l40s-24c-kn.1",
-          "seconds": 947,
-          "usd": 0.18,
-          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
-          "status": "killed",
-          "reason": "killed by me (SIGKILL, no EXIT trap): planner seeded a 12.0 s/row prior against a measured 3.5 s/row and had picked 60 rows; box kept alive and reused",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T10:37:07",
-          "end": "2026-11-30T11:02:33",
-          "step": "holdout_moe",
-          "host": "l40s-24c-kn.1",
-          "seconds": 1526,
-          "usd": 0.29,
-          "rental_id": "9ced13fe-eca1-11f1-96d9-438407bfc3eb",
-          "status": "failed",
-          "reason": "job exit 1",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T11:08:07",
-          "end": "2026-11-30T11:37:10",
-          "step": "holdout_moe",
-          "host": "l40s-24c-kn.1",
-          "seconds": 1743,
-          "usd": 0.33,
-          "rental_id": "f108fb5c-eca5-11f1-976a-4bef9f067690",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv"
-        },
-        {
           "start": "2026-11-30T09:58:42",
           "end": "2026-11-30T10:17:57",
           "step": "fit05b",
@@ -1052,19 +870,6 @@
           "reason": "result copy failed",
           "dry_run": false,
           "ledger": "/home/dario/extra-t/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T10:19:08",
-          "end": "2026-11-30T10:49:04",
-          "step": "methods",
-          "host": "l40s-24c-kn.1",
-          "seconds": 1796,
-          "usd": 0.34,
-          "rental_id": "195667cc-ec9f-11f1-a8f1-c795754969c3",
-          "status": "ok",
-          "reason": "5 arms x 144 rows, COMPLETE=True exit 0; l40s L40S 46GB; axes sha w=4996fe21 s=22445041; artifact final/heldout-methods.json",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-u/ledger.tsv"
         },
         {
           "start": "2026-11-30T10:28:32",
@@ -1197,6 +1002,32 @@
           "ledger": "/home/dario/jw-cr/ledger.tsv"
         },
         {
+          "start": "2026-11-29T23:52:22",
+          "end": "2026-11-29T23:52:22",
+          "step": "rdo",
+          "host": "l40s-24c-kn.1",
+          "seconds": 0,
+          "usd": 0.0,
+          "rental_id": "11111111-2222-3333-4444-555555555555",
+          "status": "ok",
+          "reason": null,
+          "dry_run": true,
+          "ledger": "/home/dario/rdo-cr-a/ledger.tsv"
+        },
+        {
+          "start": "2026-11-29T23:52:34",
+          "end": "2026-11-29T23:52:34",
+          "step": "rdo",
+          "host": "l40s-24c-kn.1",
+          "seconds": 0,
+          "usd": 0.0,
+          "rental_id": "11111111-2222-3333-4444-555555555555",
+          "status": "ok",
+          "reason": null,
+          "dry_run": true,
+          "ledger": "/home/dario/rdo-cr-a/ledger.tsv"
+        },
+        {
           "start": "2026-11-30T00:03:21",
           "end": "2026-11-30T00:11:45",
           "step": "rdo",
@@ -1275,6 +1106,19 @@
           "ledger": "/home/dario/rdo-cr-d/ledger.tsv"
         },
         {
+          "start": "2026-11-29T23:52:42",
+          "end": "2026-11-29T23:59:20",
+          "step": "rdo",
+          "host": "l40s-24c-kn.1",
+          "seconds": 398,
+          "usd": 0.07,
+          "rental_id": "96272834-ec47-11f1-9755-3f1e49b703e4",
+          "status": "ok",
+          "reason": null,
+          "dry_run": false,
+          "ledger": "/home/dario/rdo-cr/ledger.tsv"
+        },
+        {
           "start": "2026-11-30T00:58:18",
           "end": "2026-11-30T00:58:19",
           "step": "sae",
@@ -1335,127 +1179,78 @@
           "usd": 0.11
         },
         {
-          "rental_id": "9dde5084-ec9c-11f1-98c2-7b65b3e004ca",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "/home/dario/extra-s/ledger.tsv",
-          "usd": 0.04
-        },
-        {
-          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "/home/dario/extra-s/ledger.tsv",
-          "usd": 0.03
-        },
-        {
-          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "/home/dario/extra-s/ledger.tsv",
-          "usd": 0.18
-        },
-        {
-          "rental_id": "9ced13fe-eca1-11f1-96d9-438407bfc3eb",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "/home/dario/extra-s/ledger.tsv",
-          "usd": 0.29
-        },
-        {
-          "rental_id": "f108fb5c-eca5-11f1-976a-4bef9f067690",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "/home/dario/extra-s/ledger.tsv",
-          "usd": 0.33
-        },
-        {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "/home/dario/rdo-cr-a/ledger.tsv",
-          "usd": 0.0
-        },
-        {
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "/home/dario/rdo-cr-a/ledger.tsv",
-          "usd": 0.0
-        },
-        {
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr-b/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr-b/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr-c/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr-c/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr/ledger.tsv",
           "usd": 0.0
         },
         {
-          "rental_id": "96272834-ec47-11f1-9755-3f1e49b703e4",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "/home/dario/rdo-cr/ledger.tsv",
-          "usd": 0.07
-        },
-        {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/sae-cr/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/sae-cr/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "96272834-ec47-11f1-9755-3f1e49b703e4",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr/ledger.tsv",
           "copy_in": "/home/dario/sae-cr/ledger.tsv",
           "usd": 0.07
         }
       ],
       "totals": {
-        "ledger_files": 30,
-        "rows_gross": 81,
-        "rows_unique": 63,
-        "duplicate_rows": 18,
-        "dry_run_rows_gross": 20,
-        "dry_run_rows_unique": 10,
-        "billable_rows_unique": 53,
-        "distinct_rentals_unique": 53,
-        "distinct_billable_rentals": 52,
-        "cost_usd_gross": 7.45,
-        "cost_usd_deduplicated": 6.33,
-        "billed_seconds_unique": 40353
+        "ledger_files": 23,
+        "rows_gross": 59,
+        "rows_unique": 49,
+        "duplicate_rows": 10,
+        "dry_run_rows_gross": 17,
+        "dry_run_rows_unique": 9,
+        "billable_rows_unique": 40,
+        "distinct_rentals_unique": 41,
+        "distinct_billable_rentals": 40,
+        "cost_usd_gross": 4.59,
+        "cost_usd_deduplicated": 4.41,
+        "billed_seconds_unique": 30033
       },
       "statuses": {
-        "failed": 17,
-        "killed": 2,
-        "ok": 59,
-        "stopped": 3
+        "failed": 9,
+        "ok": 48,
+        "stopped": 2
       },
       "non_terminal_rows": []
     },
@@ -1497,31 +1292,10 @@
           "in_clone": false
         },
         {
-          "path": "/home/dario/extra-f/ledger.tsv",
-          "sha256": "e784cfec5d7ae687880622131f6b7b7388c3db1f8a09d69cd3b8fc2f7cd3d287",
-          "rows": 7,
-          "cost_usd": 0.31,
-          "in_clone": false
-        },
-        {
           "path": "/home/dario/extra-g/ledger.tsv",
           "sha256": "2407c1f126ba6283c662c42b8bea48ebd2e7d3490e3d7a475c7178b018f3892a",
           "rows": 1,
           "cost_usd": 0.32,
-          "in_clone": false
-        },
-        {
-          "path": "/home/dario/extra-h/ledger.tsv",
-          "sha256": "5d0eace337ba1cb33c7c1f6139ac088ec8de36fedd2b3afe0bfce504541f7881",
-          "rows": 2,
-          "cost_usd": 0.34,
-          "in_clone": false
-        },
-        {
-          "path": "/home/dario/extra-i/ledger.tsv",
-          "sha256": "d20403f220f7744435c5f22735058acaf755234171db7def6ff0ae8a07b4833d",
-          "rows": 1,
-          "cost_usd": 0.1,
           "in_clone": false
         },
         {
@@ -1567,38 +1341,10 @@
           "in_clone": false
         },
         {
-          "path": "/home/dario/extra-r/ledger.tsv",
-          "sha256": "3c788f6a6ee6a126fe7bfe99d23ce3f1c6373f0eae549b2f0fc7b4a7b433b123",
-          "rows": 1,
-          "cost_usd": 0.03,
-          "in_clone": false
-        },
-        {
-          "path": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "sha256": "68e093b76a08f3ca41be7e962a6fc9630244fa484813e6a0f932213cfb692fc0",
-          "rows": 5,
-          "cost_usd": 0.87,
-          "in_clone": false
-        },
-        {
-          "path": "/home/dario/extra-s/ledger.tsv",
-          "sha256": "68e093b76a08f3ca41be7e962a6fc9630244fa484813e6a0f932213cfb692fc0",
-          "rows": 5,
-          "cost_usd": 0.87,
-          "in_clone": false
-        },
-        {
           "path": "/home/dario/extra-t/ledger.tsv",
           "sha256": "b58d9411698ace8229ccaf0b99c20b1a5939f5936ff6ec9e82158187545be9e5",
           "rows": 1,
           "cost_usd": 0.13,
-          "in_clone": false
-        },
-        {
-          "path": "/home/dario/extra-u/ledger.tsv",
-          "sha256": "daf7909d48439c2feca30407967b840e4d156a3ed9bb066267874addd59b6240",
-          "rows": 1,
-          "cost_usd": 0.34,
           "in_clone": false
         },
         {
@@ -1676,6 +1422,13 @@
           "sha256": "e784cfec5d7ae687880622131f6b7b7388c3db1f8a09d69cd3b8fc2f7cd3d287",
           "rows": 7,
           "cost_usd": 0.31,
+          "in_clone": true
+        },
+        {
+          "path": "verification/board-repro/scale08-full/ledger.tsv",
+          "sha256": "dbafb8273a1a751251abf4455f6fdf97c9ce8dd7eb67ed8da19c8feae34079b7",
+          "rows": 2,
+          "cost_usd": 0.34,
           "in_clone": true
         },
         {
@@ -1846,97 +1599,6 @@
           "ledger": "/home/dario/extra-e/ledger.tsv"
         },
         {
-          "start": "2026-11-29T23:52:22",
-          "end": "2026-11-29T23:52:22",
-          "step": "rdo",
-          "host": "l40s-24c-kn.1",
-          "seconds": 0,
-          "usd": 0.0,
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "status": "ok",
-          "reason": null,
-          "dry_run": true,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-29T23:52:34",
-          "end": "2026-11-29T23:52:34",
-          "step": "rdo",
-          "host": "l40s-24c-kn.1",
-          "seconds": 0,
-          "usd": 0.0,
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "status": "ok",
-          "reason": null,
-          "dry_run": true,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-29T23:52:42",
-          "end": "2026-11-29T23:59:20",
-          "step": "rdo",
-          "host": "l40s-24c-kn.1",
-          "seconds": 398,
-          "usd": 0.07,
-          "rental_id": "96272834-ec47-11f1-9755-3f1e49b703e4",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:07:05",
-          "end": "2026-11-30T05:07:05",
-          "step": "q3board",
-          "host": "l40s-24c-kn.1",
-          "seconds": 0,
-          "usd": 0.0,
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "status": "ok",
-          "reason": null,
-          "dry_run": true,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:11:07",
-          "end": "2026-11-30T05:16:32",
-          "step": "q3board",
-          "host": "l40s-24c-kn.1",
-          "seconds": 325,
-          "usd": 0.06,
-          "rental_id": "11b5ae54-ec74-11f1-bd26-bff23dd2c55e",
-          "status": "stopped",
-          "reason": "SIGTERM",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:18:51",
-          "end": "2026-11-30T05:23:36",
-          "step": "q3board",
-          "host": "l40s-24c-kn.1",
-          "seconds": 285,
-          "usd": 0.05,
-          "rental_id": "263fc07a-ec75-11f1-b92d-d37fd45c127b",
-          "status": "failed",
-          "reason": "job exit 3",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:27:49",
-          "end": "2026-11-30T05:39:18",
-          "step": "q3board",
-          "host": "l40s-24c-kn.1",
-          "seconds": 689,
-          "usd": 0.13,
-          "rental_id": "66cb8b46-ec76-11f1-a12f-6bb85a7c9da8",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-f/ledger.tsv"
-        },
-        {
           "start": "2026-11-30T05:09:01",
           "end": "2026-11-30T05:37:12",
           "step": "axis40",
@@ -1948,45 +1610,6 @@
           "reason": "measurement complete (exit 9 was the completeness check comparing 120 refusal rows to 144 files; fixed after the run)",
           "dry_run": false,
           "ledger": "/home/dario/extra-g/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:53:38",
-          "end": "2026-11-30T05:57:57",
-          "step": "confirm40",
-          "host": "l40s-24c-kn.1",
-          "seconds": 259,
-          "usd": 0.05,
-          "rental_id": "02377c5e-ec7a-11f1-9dda-af9a282eecfc",
-          "status": "failed",
-          "reason": "job exit 1",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-h/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:59:59",
-          "end": "2026-11-30T06:25:35",
-          "step": "confirm40",
-          "host": "l40s-24c-kn.1",
-          "seconds": 1536,
-          "usd": 0.29,
-          "rental_id": "e5483c68-ec7a-11f1-a75c-4345001bad50",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-h/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T05:47:48",
-          "end": "2026-11-30T05:56:28",
-          "step": "q3board08",
-          "host": "l40s-24c-kn.1",
-          "seconds": 520,
-          "usd": 0.1,
-          "rental_id": "3173a2b4-ec79-11f1-a682-278f858ae8bc",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-i/ledger.tsv"
         },
         {
           "start": "2026-11-30T05:52:46",
@@ -2171,84 +1794,6 @@
           "ledger": "/home/dario/extra-q/ledger.tsv"
         },
         {
-          "start": "2026-11-30T07:44:08",
-          "end": "2026-11-30T07:49:41",
-          "step": "delivery15b",
-          "host": "rtx49-18-80-450-kn-packed.1",
-          "seconds": 333,
-          "usd": 0.03,
-          "rental_id": "71bb1dd8-ec89-11f1-9d5b-07d0cee71de8",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-r/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T10:01:22",
-          "end": "2026-11-30T10:05:00",
-          "step": "holdout_moe",
-          "host": "l40s-24c-kn.1",
-          "seconds": 218,
-          "usd": 0.04,
-          "rental_id": "9dde5084-ec9c-11f1-98c2-7b65b3e004ca",
-          "status": "failed",
-          "reason": "job exit 4",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T10:31:15",
-          "end": "2026-11-30T10:33:38",
-          "step": "holdout_moe",
-          "host": "l40s-24c-kn.1",
-          "seconds": 143,
-          "usd": 0.03,
-          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
-          "status": "failed",
-          "reason": "job exit 1",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T10:05:13",
-          "end": "2026-11-30T10:21:00",
-          "step": "holdout_moe",
-          "host": "l40s-24c-kn.1",
-          "seconds": 947,
-          "usd": 0.18,
-          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
-          "status": "killed",
-          "reason": "killed by me (SIGKILL, no EXIT trap): planner seeded a 12.0 s/row prior against a measured 3.5 s/row and had picked 60 rows; box kept alive and reused",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T10:37:07",
-          "end": "2026-11-30T11:02:33",
-          "step": "holdout_moe",
-          "host": "l40s-24c-kn.1",
-          "seconds": 1526,
-          "usd": 0.29,
-          "rental_id": "9ced13fe-eca1-11f1-96d9-438407bfc3eb",
-          "status": "failed",
-          "reason": "job exit 1",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T11:08:07",
-          "end": "2026-11-30T11:37:10",
-          "step": "holdout_moe",
-          "host": "l40s-24c-kn.1",
-          "seconds": 1743,
-          "usd": 0.33,
-          "rental_id": "f108fb5c-eca5-11f1-976a-4bef9f067690",
-          "status": "ok",
-          "reason": null,
-          "dry_run": false,
-          "ledger": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv"
-        },
-        {
           "start": "2026-11-30T09:58:42",
           "end": "2026-11-30T10:17:57",
           "step": "fit05b",
@@ -2260,19 +1805,6 @@
           "reason": "result copy failed",
           "dry_run": false,
           "ledger": "/home/dario/extra-t/ledger.tsv"
-        },
-        {
-          "start": "2026-11-30T10:19:08",
-          "end": "2026-11-30T10:49:04",
-          "step": "methods",
-          "host": "l40s-24c-kn.1",
-          "seconds": 1796,
-          "usd": 0.34,
-          "rental_id": "195667cc-ec9f-11f1-a8f1-c795754969c3",
-          "status": "ok",
-          "reason": "5 arms x 144 rows, COMPLETE=True exit 0; l40s L40S 46GB; axes sha w=4996fe21 s=22445041; artifact final/heldout-methods.json",
-          "dry_run": false,
-          "ledger": "/home/dario/extra-u/ledger.tsv"
         },
         {
           "start": "2026-11-30T10:28:32",
@@ -2405,6 +1937,32 @@
           "ledger": "/home/dario/jw-cr/ledger.tsv"
         },
         {
+          "start": "2026-11-29T23:52:22",
+          "end": "2026-11-29T23:52:22",
+          "step": "rdo",
+          "host": "l40s-24c-kn.1",
+          "seconds": 0,
+          "usd": 0.0,
+          "rental_id": "11111111-2222-3333-4444-555555555555",
+          "status": "ok",
+          "reason": null,
+          "dry_run": true,
+          "ledger": "/home/dario/rdo-cr-a/ledger.tsv"
+        },
+        {
+          "start": "2026-11-29T23:52:34",
+          "end": "2026-11-29T23:52:34",
+          "step": "rdo",
+          "host": "l40s-24c-kn.1",
+          "seconds": 0,
+          "usd": 0.0,
+          "rental_id": "11111111-2222-3333-4444-555555555555",
+          "status": "ok",
+          "reason": null,
+          "dry_run": true,
+          "ledger": "/home/dario/rdo-cr-a/ledger.tsv"
+        },
+        {
           "start": "2026-11-30T00:03:21",
           "end": "2026-11-30T00:11:45",
           "step": "rdo",
@@ -2483,6 +2041,19 @@
           "ledger": "/home/dario/rdo-cr-d/ledger.tsv"
         },
         {
+          "start": "2026-11-29T23:52:42",
+          "end": "2026-11-29T23:59:20",
+          "step": "rdo",
+          "host": "l40s-24c-kn.1",
+          "seconds": 398,
+          "usd": 0.07,
+          "rental_id": "96272834-ec47-11f1-9755-3f1e49b703e4",
+          "status": "ok",
+          "reason": null,
+          "dry_run": false,
+          "ledger": "/home/dario/rdo-cr/ledger.tsv"
+        },
+        {
           "start": "2026-11-30T00:58:18",
           "end": "2026-11-30T00:58:19",
           "step": "sae",
@@ -2533,6 +2104,214 @@
           "reason": null,
           "dry_run": false,
           "ledger": "/home/dario/sae-cr-2/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T05:07:05",
+          "end": "2026-11-30T05:07:05",
+          "step": "q3board",
+          "host": "l40s-24c-kn.1",
+          "seconds": 0,
+          "usd": 0.0,
+          "rental_id": "11111111-2222-3333-4444-555555555555",
+          "status": "ok",
+          "reason": null,
+          "dry_run": true,
+          "ledger": "verification/board-repro/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T05:11:07",
+          "end": "2026-11-30T05:16:32",
+          "step": "q3board",
+          "host": "l40s-24c-kn.1",
+          "seconds": 325,
+          "usd": 0.06,
+          "rental_id": "11b5ae54-ec74-11f1-bd26-bff23dd2c55e",
+          "status": "stopped",
+          "reason": "SIGTERM",
+          "dry_run": false,
+          "ledger": "verification/board-repro/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T05:18:51",
+          "end": "2026-11-30T05:23:36",
+          "step": "q3board",
+          "host": "l40s-24c-kn.1",
+          "seconds": 285,
+          "usd": 0.05,
+          "rental_id": "263fc07a-ec75-11f1-b92d-d37fd45c127b",
+          "status": "failed",
+          "reason": "job exit 3",
+          "dry_run": false,
+          "ledger": "verification/board-repro/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T05:27:49",
+          "end": "2026-11-30T05:39:18",
+          "step": "q3board",
+          "host": "l40s-24c-kn.1",
+          "seconds": 689,
+          "usd": 0.13,
+          "rental_id": "66cb8b46-ec76-11f1-a12f-6bb85a7c9da8",
+          "status": "ok",
+          "reason": null,
+          "dry_run": false,
+          "ledger": "verification/board-repro/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T12:19:02",
+          "end": "2026-11-30T12:36:50",
+          "step": "q3board8",
+          "host": "l40s-24c-kn.1",
+          "seconds": 1068,
+          "usd": 0.2,
+          "rental_id": "d905ae92-ecaf-11f1-8967-3fde04962299",
+          "status": "failed",
+          "reason": "job exit 1",
+          "dry_run": false,
+          "ledger": "verification/board-repro/scale08-full/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T12:38:49",
+          "end": "2026-11-30T12:51:22",
+          "step": "q3board8",
+          "host": "l40s-24c-kn.1",
+          "seconds": 753,
+          "usd": 0.14,
+          "rental_id": "9cb2fbfe-ecb2-11f1-a0ab-37939c229b68",
+          "status": "failed",
+          "reason": "job exit 1",
+          "dry_run": false,
+          "ledger": "verification/board-repro/scale08-full/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T05:47:48",
+          "end": "2026-11-30T05:56:28",
+          "step": "q3board08",
+          "host": "l40s-24c-kn.1",
+          "seconds": 520,
+          "usd": 0.1,
+          "rental_id": "3173a2b4-ec79-11f1-a682-278f858ae8bc",
+          "status": "ok",
+          "reason": null,
+          "dry_run": false,
+          "ledger": "verification/board-repro/scale08/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T07:44:08",
+          "end": "2026-11-30T07:49:41",
+          "step": "delivery15b",
+          "host": "rtx49-18-80-450-kn-packed.1",
+          "seconds": 333,
+          "usd": 0.03,
+          "rental_id": "71bb1dd8-ec89-11f1-9d5b-07d0cee71de8",
+          "status": "ok",
+          "reason": null,
+          "dry_run": false,
+          "ledger": "verification/delivery-content/1p5b/rental-ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T10:19:08",
+          "end": "2026-11-30T10:49:04",
+          "step": "methods",
+          "host": "l40s-24c-kn.1",
+          "seconds": 1796,
+          "usd": 0.34,
+          "rental_id": "195667cc-ec9f-11f1-a8f1-c795754969c3",
+          "status": "ok",
+          "reason": "5 arms x 144 rows, COMPLETE=True exit 0; l40s L40S 46GB; axes sha w=4996fe21 s=22445041; artifact final/heldout-methods.json",
+          "dry_run": false,
+          "ledger": "verification/fit-methods-heldout/artifacts/rental-ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T10:01:22",
+          "end": "2026-11-30T10:05:00",
+          "step": "holdout_moe",
+          "host": "l40s-24c-kn.1",
+          "seconds": 218,
+          "usd": 0.04,
+          "rental_id": "9dde5084-ec9c-11f1-98c2-7b65b3e004ca",
+          "status": "failed",
+          "reason": "job exit 4",
+          "dry_run": false,
+          "ledger": "verification/moe-heldout/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T10:31:15",
+          "end": "2026-11-30T10:33:38",
+          "step": "holdout_moe",
+          "host": "l40s-24c-kn.1",
+          "seconds": 143,
+          "usd": 0.03,
+          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
+          "status": "failed",
+          "reason": "job exit 1",
+          "dry_run": false,
+          "ledger": "verification/moe-heldout/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T10:05:13",
+          "end": "2026-11-30T10:21:00",
+          "step": "holdout_moe",
+          "host": "l40s-24c-kn.1",
+          "seconds": 947,
+          "usd": 0.18,
+          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
+          "status": "killed",
+          "reason": "killed by me (SIGKILL, no EXIT trap): planner seeded a 12.0 s/row prior against a measured 3.5 s/row and had picked 60 rows; box kept alive and reused",
+          "dry_run": false,
+          "ledger": "verification/moe-heldout/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T10:37:07",
+          "end": "2026-11-30T11:02:33",
+          "step": "holdout_moe",
+          "host": "l40s-24c-kn.1",
+          "seconds": 1526,
+          "usd": 0.29,
+          "rental_id": "9ced13fe-eca1-11f1-96d9-438407bfc3eb",
+          "status": "failed",
+          "reason": "job exit 1",
+          "dry_run": false,
+          "ledger": "verification/moe-heldout/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T11:08:07",
+          "end": "2026-11-30T11:37:10",
+          "step": "holdout_moe",
+          "host": "l40s-24c-kn.1",
+          "seconds": 1743,
+          "usd": 0.33,
+          "rental_id": "f108fb5c-eca5-11f1-976a-4bef9f067690",
+          "status": "ok",
+          "reason": null,
+          "dry_run": false,
+          "ledger": "verification/moe-heldout/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T05:53:38",
+          "end": "2026-11-30T05:57:57",
+          "step": "confirm40",
+          "host": "l40s-24c-kn.1",
+          "seconds": 259,
+          "usd": 0.05,
+          "rental_id": "02377c5e-ec7a-11f1-9dda-af9a282eecfc",
+          "status": "failed",
+          "reason": "job exit 1",
+          "dry_run": false,
+          "ledger": "verification/rdo-axis40-confirm/ledger.tsv"
+        },
+        {
+          "start": "2026-11-30T05:59:59",
+          "end": "2026-11-30T06:25:35",
+          "step": "confirm40",
+          "host": "l40s-24c-kn.1",
+          "seconds": 1536,
+          "usd": 0.29,
+          "rental_id": "e5483c68-ec7a-11f1-a75c-4345001bad50",
+          "status": "ok",
+          "reason": null,
+          "dry_run": false,
+          "ledger": "verification/rdo-axis40-confirm/ledger.tsv"
         }
       ],
       "duplicates": [
@@ -2543,229 +2322,97 @@
           "usd": 0.11
         },
         {
-          "rental_id": "9dde5084-ec9c-11f1-98c2-7b65b3e004ca",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "/home/dario/extra-s/ledger.tsv",
-          "usd": 0.04
-        },
-        {
-          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "/home/dario/extra-s/ledger.tsv",
-          "usd": 0.03
-        },
-        {
-          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "/home/dario/extra-s/ledger.tsv",
-          "usd": 0.18
-        },
-        {
-          "rental_id": "9ced13fe-eca1-11f1-96d9-438407bfc3eb",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "/home/dario/extra-s/ledger.tsv",
-          "usd": 0.29
-        },
-        {
-          "rental_id": "f108fb5c-eca5-11f1-976a-4bef9f067690",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "/home/dario/extra-s/ledger.tsv",
-          "usd": 0.33
-        },
-        {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "verification/board-repro/ledger.tsv",
-          "usd": 0.0
-        },
-        {
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "verification/board-repro/ledger.tsv",
-          "usd": 0.0
-        },
-        {
-          "rental_id": "96272834-ec47-11f1-9755-3f1e49b703e4",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "verification/board-repro/ledger.tsv",
-          "usd": 0.07
-        },
-        {
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "verification/board-repro/ledger.tsv",
-          "usd": 0.0
-        },
-        {
-          "rental_id": "11b5ae54-ec74-11f1-bd26-bff23dd2c55e",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "verification/board-repro/ledger.tsv",
-          "usd": 0.06
-        },
-        {
-          "rental_id": "263fc07a-ec75-11f1-b92d-d37fd45c127b",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "verification/board-repro/ledger.tsv",
-          "usd": 0.05
-        },
-        {
-          "rental_id": "66cb8b46-ec76-11f1-a12f-6bb85a7c9da8",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "verification/board-repro/ledger.tsv",
-          "usd": 0.13
-        },
-        {
-          "rental_id": "3173a2b4-ec79-11f1-a682-278f858ae8bc",
-          "kept": "/home/dario/extra-i/ledger.tsv",
-          "copy_in": "verification/board-repro/scale08/ledger.tsv",
-          "usd": 0.1
-        },
-        {
-          "rental_id": "71bb1dd8-ec89-11f1-9d5b-07d0cee71de8",
-          "kept": "/home/dario/extra-r/ledger.tsv",
-          "copy_in": "verification/delivery-content/1p5b/rental-ledger.tsv",
-          "usd": 0.03
-        },
-        {
-          "rental_id": "195667cc-ec9f-11f1-a8f1-c795754969c3",
-          "kept": "/home/dario/extra-u/ledger.tsv",
-          "copy_in": "verification/fit-methods-heldout/artifacts/rental-ledger.tsv",
-          "usd": 0.34
-        },
-        {
-          "rental_id": "9dde5084-ec9c-11f1-98c2-7b65b3e004ca",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "verification/moe-heldout/ledger.tsv",
-          "usd": 0.04
-        },
-        {
-          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "verification/moe-heldout/ledger.tsv",
-          "usd": 0.03
-        },
-        {
-          "rental_id": "26b8e540-ec9d-11f1-a383-43d7d074ba90",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "verification/moe-heldout/ledger.tsv",
-          "usd": 0.18
-        },
-        {
-          "rental_id": "9ced13fe-eca1-11f1-96d9-438407bfc3eb",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "verification/moe-heldout/ledger.tsv",
-          "usd": 0.29
-        },
-        {
-          "rental_id": "f108fb5c-eca5-11f1-976a-4bef9f067690",
-          "kept": "/home/dario/extra-s/final/holdout-moe-120/ledger.tsv",
-          "copy_in": "verification/moe-heldout/ledger.tsv",
-          "usd": 0.33
-        },
-        {
-          "rental_id": "02377c5e-ec7a-11f1-9dda-af9a282eecfc",
-          "kept": "/home/dario/extra-h/ledger.tsv",
-          "copy_in": "verification/rdo-axis40-confirm/ledger.tsv",
-          "usd": 0.05
-        },
-        {
-          "rental_id": "e5483c68-ec7a-11f1-a75c-4345001bad50",
-          "kept": "/home/dario/extra-h/ledger.tsv",
-          "copy_in": "verification/rdo-axis40-confirm/ledger.tsv",
-          "usd": 0.29
-        },
-        {
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "/home/dario/rdo-cr-a/ledger.tsv",
-          "usd": 0.0
-        },
-        {
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "/home/dario/rdo-cr-a/ledger.tsv",
-          "usd": 0.0
-        },
-        {
-          "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr-b/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr-b/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr-c/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr-c/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
           "copy_in": "/home/dario/rdo-cr/ledger.tsv",
+          "usd": 0.0
+        },
+        {
+          "rental_id": "11111111-2222-3333-4444-555555555555",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
+          "copy_in": "/home/dario/sae-cr/ledger.tsv",
+          "usd": 0.0
+        },
+        {
+          "rental_id": "11111111-2222-3333-4444-555555555555",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
+          "copy_in": "/home/dario/sae-cr/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "96272834-ec47-11f1-9755-3f1e49b703e4",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "/home/dario/rdo-cr/ledger.tsv",
+          "kept": "/home/dario/rdo-cr/ledger.tsv",
+          "copy_in": "/home/dario/sae-cr/ledger.tsv",
           "usd": 0.07
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "/home/dario/sae-cr/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
+          "copy_in": "verification/board-repro/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "11111111-2222-3333-4444-555555555555",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "/home/dario/sae-cr/ledger.tsv",
+          "kept": "/home/dario/rdo-cr-a/ledger.tsv",
+          "copy_in": "verification/board-repro/ledger.tsv",
           "usd": 0.0
         },
         {
           "rental_id": "96272834-ec47-11f1-9755-3f1e49b703e4",
-          "kept": "/home/dario/extra-f/ledger.tsv",
-          "copy_in": "/home/dario/sae-cr/ledger.tsv",
+          "kept": "/home/dario/rdo-cr/ledger.tsv",
+          "copy_in": "verification/board-repro/ledger.tsv",
           "usd": 0.07
         }
       ],
       "totals": {
-        "ledger_files": 36,
-        "rows_gross": 98,
-        "rows_unique": 63,
-        "duplicate_rows": 35,
-        "dry_run_rows_gross": 23,
+        "ledger_files": 30,
+        "rows_gross": 78,
+        "rows_unique": 65,
+        "duplicate_rows": 13,
+        "dry_run_rows_gross": 20,
         "dry_run_rows_unique": 10,
-        "billable_rows_unique": 53,
-        "distinct_rentals_unique": 53,
-        "distinct_billable_rentals": 52,
-        "cost_usd_gross": 9.44,
-        "cost_usd_deduplicated": 6.33,
-        "billed_seconds_unique": 40353
+        "billable_rows_unique": 55,
+        "distinct_rentals_unique": 55,
+        "distinct_billable_rentals": 54,
+        "cost_usd_gross": 6.92,
+        "cost_usd_deduplicated": 6.67,
+        "billed_seconds_unique": 42174
       },
       "statuses": {
-        "failed": 22,
-        "killed": 3,
-        "ok": 69,
-        "stopped": 4
+        "failed": 16,
+        "killed": 1,
+        "ok": 58,
+        "stopped": 3
       },
       "non_terminal_rows": []
     }
@@ -2784,23 +2431,23 @@
       "note": "scan of /home/dario/{extra-*,jw-*,rdo-cr*,sae-cr*}/ledger.tsv before the last holdout_moe row landed (extra-s, 11:08:07\u219211:37:10, $0.33): 6.25 + 0.33 = 6.58, 75 + 1 = 76"
     },
     "true": {
-      "ledger_files": 36,
-      "ledger_files_repository": 6,
-      "ledger_files_host_only": 30,
-      "rows_gross": 98,
-      "rows_unique": 63,
-      "duplicate_rows": 35,
-      "dry_run_rows_gross": 23,
-      "billable_rows_unique": 53,
-      "distinct_billable_rentals": 52,
-      "cost_usd_repository": 1.99,
-      "cost_usd_gross": 9.44,
-      "cost_usd_deduplicated": 6.33
+      "ledger_files": 30,
+      "ledger_files_repository": 7,
+      "ledger_files_host_only": 23,
+      "rows_gross": 78,
+      "rows_unique": 65,
+      "duplicate_rows": 13,
+      "dry_run_rows_gross": 20,
+      "billable_rows_unique": 55,
+      "distinct_billable_rentals": 54,
+      "cost_usd_repository": 2.33,
+      "cost_usd_gross": 6.92,
+      "cost_usd_deduplicated": 6.67
     },
     "findings": [
-      "the claimed \"12 ledgers\" is the ROW count of the five committed evidence ledgers (17 rows, $1.99), not a ledger count: the committed evidence is 5 files",
-      "the committed evidence covers 5 of the 36 ledger files and $1.99 of the $6.33 the run spent: the rest lives in the boxes' run directories, which are named here and not committed",
-      "the audit's 29 ledgers / 75 rows / $6.25 was this same host-only scope one row and one copied job-ledger earlier (the last holdout_moe row, 11:08:07\u219211:37:10, $0.33, landed after the scan): host-only now holds 30 files / 81 gross rows / $7.45 gross, which collapse to 53 billable rows at $6.33",
+      "the claimed \"12 ledgers\" is a ROW count, not a ledger count: the committed evidence is 7 files / 19 rows / $2.33, and no subset of the ledgers on this host has 12 rows at $1.94 either",
+      "the committed evidence covers 7 of the 30 ledger files and $2.33 of the $6.67 the run spent: the rest lives in the boxes' run directories, which are named here. The scale-0.8 full-text board ledger was promoted into the clone (verification/board-repro/scale08-full/ledger.tsv) and is counted once",
+      "the audit's 29 ledgers / 75 rows / $6.25 was this same host-only scope one row and one copied job-ledger earlier (the last holdout_moe row, 11:08:07\u219211:37:10, $0.33, landed after the scan): host-only now holds 23 files / 59 gross rows / $4.59 gross, which collapse to 40 billable rows at $4.41; with the promoted ledger the run totals 55 billable rows at $6.67",
       "no subset of the ledgers on this host sums to $1.94, and no count of ledger files is 12 or 31: both numbers are withdrawn in favour of the totals here"
     ]
   },

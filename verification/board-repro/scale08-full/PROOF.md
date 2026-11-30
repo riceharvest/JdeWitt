@@ -90,3 +90,12 @@ three and a count of **0/32** over old-window text, while the full stored text g
 | 9cb2fbfe-ecb2-11f1-a0ab-37939c229b68 | 12:38:49–12:51:22 | 753 | $0.14 | board exit 0 + recompute (script bug, job exit 1) |
 
 Total $0.34. Both instances verified `Inactive` via `instances/list` `ById` after termination.
+
+## The ledger rows are committed
+
+`ledger.tsv` here is the runner's own ledger for these two rentals, copied byte-for-byte
+from the run directory (`/home/dario/extra-x/ledger.tsv`, sha256
+`dbafb8273a1a751251abf4455f6fdf97c9ce8dd7eb67ed8da19c8feae34079b7` — recompute with
+`sha256sum`; `verification/ledger_manifest.py` records it under `promoted_ledgers`). The
+board above was produced by the second rental; the first is the `--target` crash listed
+under Failures. Neither row is dropped: the cost is part of the reproduction record.

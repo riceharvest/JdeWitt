@@ -1057,3 +1057,12 @@ def test_the_stub_class_fires_with_no_token_count_when_a_caller_has_only_text():
     assert text_only['tokens_after_opening'] is None
     assert with_count['tokens_after_opening'] is not None
     assert text_only['chars_after_opening'] == with_count['chars_after_opening']
+
+
+def test_board_documents_itself():
+    """The target fallback was inserted ABOVE the docstring, so ``board.__doc__`` read
+    None and every help surface printed nothing. The fallback now sits below the
+    docstring; this pins the doc so a later edit cannot bury it again."""
+    assert board.board.__doc__ is not None
+    assert board.board.__doc__.strip().startswith('One board pass.')
+    assert '``controls``' in board.board.__doc__
