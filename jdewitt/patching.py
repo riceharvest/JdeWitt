@@ -1176,3 +1176,38 @@ def main(argv=None):
 
 if __name__ == '__main__':
     main()
+
+
+def load_report(path):
+    """Read a patching report JSON (the document ``patching_report`` returns)."""
+    return json.loads(Path(path).read_text(encoding='utf-8'))
+
+
+def warm_scores(report, depth=None):
+    """Per-layer warm start from a patching report: summed |delta| over measured cells.
+
+    Each cell names a module; the layer index is read from that name (``layers``,
+    ``h``, ``blocks``) and sites without one are skipped rather than folded into
+    layer 0. Scores are normalised to the strongest layer so they share the shape
+    the search's other warm starts return. ``depth`` is accepted for signature
+    parity with the layerprobe/attribution warm starts.
+    """
+    import re
+
+    rows = (report or {}).get('ranking') or []
+    scores = {}
+    for row in rows:
+        if row.get('measured') is False:
+            continue
+        match = re.search(r'\.(?:layers|h|blocks?)\.(\d+)\.', str(row.get('site') or ''))
+        if match is None:
+            continue
+        value = abs(float(row.get('delta') or 0.0)) or float(row.get('score') or 0.0)
+        if value <= 0.0:
+            continue
+        layer = int(match.group(1))
+        scores[layer] = scores.get(layer, 0.0) + value
+    if not scores:
+        raise ValueError('patching report carries no measured site with a layer index')
+    top = max(scores.values())
+    return {layer: value / top for layer, value in scores.items()}

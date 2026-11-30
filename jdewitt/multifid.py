@@ -1273,8 +1273,10 @@ def search_report(space, rungs, gates, trials, *, plan_document=None, plan_path=
             'source': 'capture-contrast' if probe_scores is None else probe_source,
             'layerprobe': (str(probe_path) if probe_path is not None and probe_source == 'layerprobe'
                            else None),
-            'attribution': (str(probe_path) if probe_path is not None and probe_source != 'layerprobe'
-                            else None),
+            'attribution': (str(probe_path) if probe_path is not None
+                            and probe_source == 'first-order-attribution' else None),
+            'patching': (str(probe_path) if probe_path is not None
+                         and probe_source == 'activation-patching' else None),
             'per_layer_score': [round(float(v), 6) for v in (
                 layer_scores(signal) if probe_scores is None else probe_scores)],
             'top_layers': [int(i) for i in np.argsort(-(
@@ -1428,6 +1430,15 @@ def search_command(args):
         probe_scores = attribution_warm_scores(load_attribution(attribution_path), depth)
         probe_path = attribution_path
         probe_source = 'first-order-attribution'
+    patching_path = getattr(args, 'patching', None)
+    if patching_path is not None:
+        if probe_path is not None:
+            raise ValueError('--patching names a warm start and another is already set; pass one')
+        from .patching import load_report as load_patching
+        from .patching import warm_scores as patching_warm_scores
+        probe_scores = patching_warm_scores(load_patching(patching_path), depth)
+        probe_path = patching_path
+        probe_source = 'activation-patching'
     elif probe_path is not None:
         from .layerprobe import load_table, warm_scores
         probe_scores = warm_scores(load_table(probe_path), depth)
