@@ -2528,6 +2528,18 @@ def build_parser():
     run.add_argument('--records', type=Path, default=None, help='board records for the printed next command')
     run.add_argument('--base', type=Path, default=None, help='pristine artifact for the board nats')
     run.add_argument('--board-out', type=Path, default=None, help='board report JSON for the next command')
+    run.add_argument('--thinking-target', dest='thinking_target', action='store_true',
+                     help='fit the opener AFTER a closed thinking trace for reasoning checkpoints')
+    run.add_argument('--graph-check', dest='graph_check', action='store_true',
+                     help='trace one forward and refuse when a target writes the residual through a norm')
+    run.add_argument('--allow-post-norm', dest='allow_post_norm', action='store_true',
+                     help='with --graph-check, fit post-norm writers anyway (a damped effect, not an ablation)')
+    run.add_argument('--hook-fit', dest='hook_fit', action='store_true',
+                     help='apply the removal as a forward-hook projection; keeps a 4-bit checkpoint packed')
+    run.add_argument('--anti-stub', dest='anti_stub', type=float, default=0.0, metavar='WEIGHT',
+                     help='penalty on EOS right after the delivery target (unvalidated; see the fit loop)')
+    run.add_argument('--targets-from', dest='targets_from', type=Path, default=None,
+                     help='take the target tensors from a sensitivity report instead of --layers/--kinds')
     run.add_argument('--scale', type=float, default=SHIPPING_SCALE,
                      help="apply scale the next command carries (default: %(default)s = "
                           "SHIPPING_SCALE, the board-clearing arm's measured scale; the held-out "
