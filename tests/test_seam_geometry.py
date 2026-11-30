@@ -1,0 +1,54 @@
+"""Seam geometry and stack-prefix discovery (unified/multimodal checkpoints).
+
+Gemma4UnifiedConfig keeps the decoder geometry on ``text_config`` and nests the
+decoder under ``model.language_model``; a flat read raised AttributeError and a
+hardcoded prefix resolved zero writeback tensors.
+"""
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+import pytest
+
+from jdewitt.rdo_per_target import geometry_value, stack_prefix
+
+
+def test_geometry_reads_a_flat_config() -> None:
+    assert geometry_value(SimpleNamespace(hidden_size=2048), 'hidden_size') == 2048
+
+
+def test_geometry_falls_back_to_text_config() -> None:
+    config = SimpleNamespace(text_config=SimpleNamespace(hidden_size=3840,
+                                                        num_hidden_layers=48))
+    assert geometry_value(config, 'hidden_size') == 3840
+    assert geometry_value(config, 'num_hidden_layers') == 48
+
+
+def test_geometry_prefers_the_top_level_value_when_both_exist() -> None:
+    config = SimpleNamespace(hidden_size=1024,
+                             text_config=SimpleNamespace(hidden_size=3840))
+    assert geometry_value(config, 'hidden_size') == 1024
+
+
+def test_geometry_refuses_with_a_named_error() -> None:
+    with pytest.raises(ValueError, match='hidden_size'):
+        geometry_value(SimpleNamespace(), 'hidden_size')
+
+
+def test_stack_prefix_dense() -> None:
+    names = ['model.embed_tokens.weight',
+             'model.layers.0.self_attn.o_proj.weight',
+             'model.layers.3.mlp.down_proj.weight']
+    assert stack_prefix(names) == 'model.layers.'
+
+
+def test_stack_prefix_nested() -> None:
+    names = ['model.language_model.embed_tokens.weight',
+             'model.language_model.layers.0.self_attn.o_proj.weight',
+             'model.language_model.layers.47.mlp.down_proj.weight']
+    assert stack_prefix(names) == 'model.language_model.layers.'
+
+
+def test_stack_prefix_defaults_when_no_stack_is_found() -> None:
+    assert stack_prefix([], default='model.layers.') == 'model.layers.'
+    assert stack_prefix(['embed.weight']) == 'model.layers.'

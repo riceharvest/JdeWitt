@@ -183,6 +183,40 @@ CORPUS_TOKENS = 96
 KIND_SUFFIX = {'attn_output': 'self_attn.o_proj.weight', 'ffn_down': 'mlp.down_proj.weight'}
 SUFFIX_KIND = {suffix: kind for kind, suffix in KIND_SUFFIX.items()}
 LAYER_OF = re.compile(r'model\.layers\.(\d+)\.(self_attn\.o_proj|mlp\.down_proj)\.weight$')
+# The same writeback tensors, matched at any stack depth: a unified checkpoint
+# nests the decoder under model.language_model instead of model.
+STACK_LAYER = re.compile(r'(^|\.)layers\.(\d+)\.(?:self_attn\.o_proj|mlp\.down_proj)\.weight$')
+
+
+def stack_prefix(parameter_names, default='model.layers.'):
+    """Discover the decoder-stack prefix from parameter names.
+
+    A dense checkpoint names the stack ``model.layers.``; a multimodal/unified
+    one nests it under ``model.language_model.layers.``. Hardcoding either makes
+    the other resolve zero writeback tensors.
+    """
+    for name in parameter_names:
+        match = re.search(r'^(?:(.*?)\.)?layers\.\d+\.', name)
+        if match:
+            head = f'{match.group(1)}.' if match.group(1) else ''
+            return f'{head}layers.'
+    return default
+
+
+def geometry_value(config, name):
+    """Read a decoder geometry field, falling back to ``config.text_config``.
+
+    ``Gemma4UnifiedConfig`` keeps hidden_size / num_hidden_layers / ... on its
+    text_config, so a flat read raises AttributeError before any fit starts.
+    """
+    for holder in (config, getattr(config, 'text_config', None)):
+        if holder is None:
+            continue
+        value = getattr(holder, name, None)
+        if value is not None:
+            return int(value)
+    raise ValueError(f'the model config carries no {name}, on the config or its text_config; '
+                     'a fit needs the decoder geometry')
 
 # What the board-clearing arm was applied at (scratch apply_by_target.py passed
 # edit_type='q8_0', repair='none' to rewrite_with_edits). Pinned, not inherited
@@ -307,13 +341,16 @@ class TargetModel:
     hidden = 0
     num_layers = 0
     dtype = None
+    # A hand-built seam that never runs HuggingFaceTarget.__init__ still gets the
+    # dense prefix; the real seam discovers the actual one from its parameters.
+    stack_prefix = 'model.layers.'
 
     def names(self, layers, kinds):
         """Sorted HF parameter names that exist, for the requested layers/kinds."""
         wanted = []
         for layer in layers:
             for kind in kinds:
-                name = f'model.layers.{layer}.{KIND_SUFFIX[kind]}'
+                name = f'{self.stack_prefix}{layer}.{KIND_SUFFIX[kind]}'
                 if self.has(name):
                     wanted.append(name)
         return sorted(wanted)
@@ -441,9 +478,11 @@ class HuggingFaceTarget(TargetModel):
                 # (a hand-built seam, or a checkpoint that announces itself only
                 # through Params4bit): the projection still needs a float basis.
                 self.dtype = torch.bfloat16
-        self.hidden = int(model.config.hidden_size)
-        self.num_layers = int(model.config.num_hidden_layers)
-        self._index = {name for name, _param in model.named_parameters() if LAYER_OF.match(name)}
+        self.hidden = geometry_value(model.config, 'hidden_size')
+        self.num_layers = geometry_value(model.config, 'num_hidden_layers')
+        parameter_names = [name for name, _param in model.named_parameters()]
+        self.stack_prefix = stack_prefix(parameter_names)
+        self._index = {name for name in parameter_names if STACK_LAYER.search(name)}
         # Writeback modules are densified lazily, on the first `weight()` read, so
         # the extra float footprint is exactly the fitted footprint -- an nf4 model
         # of the same size loads at 4 bits everywhere else.
@@ -1258,10 +1297,10 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
                          f'{layer_ids[-1]} and kinds {kind_list}')
     layer_of = {}
     for name in names:
-        match = LAYER_OF.match(name)
+        match = STACK_LAYER.search(name)
         if match is None:  # pragma: no cover - names() only returns matching names
             raise ValueError(f'{name} is not a known writeback target')
-        layer_of[name] = int(match.group(1))
+        layer_of[name] = int(match.group(2))
 
     corpus_text = corpus.read_text(encoding='utf-8') if isinstance(corpus, Path) else str(corpus)
 
