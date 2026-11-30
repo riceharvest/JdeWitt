@@ -99,3 +99,25 @@ def test_fit_option_block_records_the_operator() -> None:
     hook = fit_option_block(hook_mode=True, thinking_target=True)
     assert hook['operator_applied_via'] == 'forward-hook module-output projection'
     assert hook['thinking_target'] is True
+
+
+def test_stub_penalty_is_zero_at_zero_probability_and_finite_at_one() -> None:
+    from jdewitt.rdo_per_target import stub_penalty_from_probability
+
+    assert stub_penalty_from_probability(0.0) == 0.0
+    assert abs(stub_penalty_from_probability(0.5) - 0.693147) < 1e-5
+    assert stub_penalty_from_probability(1.0) < 1e5
+
+
+def test_eos_token_id_reads_the_tokenizer_then_the_config() -> None:
+    from types import SimpleNamespace
+
+    from jdewitt.rdo_per_target import eos_token_id
+
+    assert eos_token_id(SimpleNamespace(tokenizer=SimpleNamespace(eos_token_id=2))) == 2
+    listed = SimpleNamespace(tokenizer=SimpleNamespace(eos_token_id=[None, 7]))
+    assert eos_token_id(listed) == 7
+    bare = SimpleNamespace(tokenizer=None,
+                           model=SimpleNamespace(config=SimpleNamespace(eos_token_id=9)))
+    assert eos_token_id(bare) == 9
+    assert eos_token_id(SimpleNamespace(tokenizer=None, model=None)) is None

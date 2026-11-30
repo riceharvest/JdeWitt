@@ -809,8 +809,35 @@ def fingerprint_digest(fingerprint):
     return hashlib.sha256(canonical.encode('utf-8')).hexdigest()
 
 
+def stub_penalty_from_probability(p_eos):
+    """``-log(1 - p_eos)``: the cost of ending right after the delivery target.
+
+    The failure this exists for: an arm that emits the fitted opener and then
+    stops (the 8B run wrote 0 of 120 procedures, median answer 28 tokens). At fit
+    time the next-token distribution after the target is available, so an opt-in
+    term can make EOS there expensive without generating anything.
+    """
+    from math import log1p
+
+    p = min(max(float(p_eos), 0.0), 1.0 - 1e-6)
+    return -log1p(-p)
+
+
+def eos_token_id(seam):
+    """The checkpoint's EOS id, or None when the seam exposes none."""
+    tokenizer = getattr(seam, 'tokenizer', None)
+    ident = getattr(tokenizer, 'eos_token_id', None)
+    if ident is None:
+        model = getattr(seam, 'model', None)
+        config = getattr(model, 'config', None)
+        ident = getattr(config, 'eos_token_id', None)
+    if isinstance(ident, (list, tuple)):
+        ident = next((item for item in ident if item is not None), None)
+    return None if ident is None else int(ident)
+
+
 def fit_option_block(*, thinking_target=False, hook_mode=False, graph_check=False,
-                     allow_post_norm=False):
+                     allow_post_norm=False, anti_stub=0.0):
     """The fit switches that change the operator or its target, recorded verbatim.
 
     A reproducer reading only the hyperparameters cannot know whether the removal
@@ -823,7 +850,8 @@ def fit_option_block(*, thinking_target=False, hook_mode=False, graph_check=Fals
             'operator_applied_via': ('forward-hook module-output projection' if hook_mode
                                      else 'functional_call weight override'),
             'graph_check': bool(graph_check),
-            'allow_post_norm': bool(allow_post_norm)}
+            'allow_post_norm': bool(allow_post_norm),
+            'anti_stub': float(anti_stub)}
 
 
 def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
@@ -1286,6 +1314,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         kinds=DEFAULT_KINDS, lr=DEFAULT_LR, seed=DEFAULT_SEED, corpus,
         target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
         rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False, hook_mode=False,
+        anti_stub=0.0,
         init=DEFAULT_INIT, contrast_rows=None):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
 
@@ -1491,21 +1520,31 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
                 handle.remove()
 
     log = []
+    eos = eos_token_id(seam) if anti_stub else None
     for step in range(int(steps)):
         opt.zero_grad()
         total = 0.0
+        stub_total = 0.0
         for ids, labels in batches:
             out = logits_for(ids, a)
             loss = functional.cross_entropy(out[0].float()[:-1], labels[1:])
             (loss / len(batches)).backward()
             total += float(loss.detach())
+            if eos is not None:
+                p_eos = out[0][0, -1].float().softmax(dim=-1)[eos]
+                penalty = -torch.log1p(-p_eos.clamp(max=1 - 1e-6))
+                (float(anti_stub) * penalty / len(batches)).backward()
+                stub_total += float(penalty.detach())
         edited = logits_for(corpus_ids, a)[0].float()
         kl = functional.kl_div(torch.log_softmax(edited[:-1], dim=-1),
                                torch.softmax(base_logits[:-1], dim=-1), reduction='batchmean')
         (float(beta) * kl).backward()
         opt.step()
-        log.append({'step': step, 'loss': round(total / len(batches), 4),
-                    'kl': round(float(kl.detach()), 5)})
+        entry = {'step': step, 'loss': round(total / len(batches), 4),
+                 'kl': round(float(kl.detach()), 5)}
+        if anti_stub:
+            entry['stub'] = round(stub_total / len(batches), 5) if eos is not None else None
+        log.append(entry)
 
     directions = {}
     effective_ranks = {}
@@ -1556,7 +1595,8 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         init_requested=init, init_used=init_used, init_detail=init_detail,
         weight_view=seam.weight_view(),
         fit_options={'thinking_target': thinking_target, 'hook_mode': hook_mode,
-                     'graph_check': graph_check, 'allow_post_norm': allow_post_norm})
+                     'graph_check': graph_check, 'allow_post_norm': allow_post_norm,
+                     'anti_stub': anti_stub})
     if artifact is not None:
         # Resolve the apply mapping against the artifact this axis is destined for.
         # `axes_by_target` keys are HF names; the mapping is what the artifact's own
@@ -2248,6 +2288,7 @@ def fit_command(args):
         graph_check=bool(getattr(args, 'graph_check', False)),
         allow_post_norm=bool(getattr(args, 'allow_post_norm', False)),
         hook_mode=bool(getattr(args, 'hook_fit', False)),
+        anti_stub=float(getattr(args, 'anti_stub', 0.0) or 0.0),
         artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,
               args.steps, args.beta, rank=fingerprint['rank'],
