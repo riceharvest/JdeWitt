@@ -217,6 +217,30 @@ def build_parser():
     cent.add_argument('--out',type=Path,help='New GGUF to write with --apply (plus <out>.revert.npz); refused if it exists')
     cent.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
     cent.add_argument('--json',type=Path,help='Also write the same JSON to this path')
+    onset=sub.add_parser('vocab-onset-orth',help='Onset-Orth (Lexotomy Alg. 2): rewrite each named refusal-token row of output.weight as W[r] <- W[r] - beta*(W[r] @ Uk) @ Uk^T, with Uk the rank-k refusal subspace of the post-final-norm onset states after the epistemic subspace Ue is projected out. Only the named head rows move; a sidecar reverts byte-exactly. No model loads')
+    onset.add_argument('--gguf',type=Path,required=True,help='Untied GGUF whose output.weight rows are edited (read for tokenizer and header; never edited in place)')
+    onset.add_argument('--states',type=Path,help='npz carrying the onset states: refusal/ (H_ref) and epistemic/ (H_epi), each [n_states, hidden]')
+    onset.add_argument('--tokens',action='append',default=[],metavar='IDS|NAMES',help='Comma-separated token ids or token surfaces; repeatable. Each names one output.weight row to rewrite')
+    onset.add_argument('--k-refusal',type=int,dest='k_refusal',default=1,help='k_u: refusal directions kept from the projected refusal states (default 1)')
+    onset.add_argument('--k-epistemic',type=int,dest='k_epistemic',default=1,help='k_e: epistemic directions projected out of the refusal states (default 1)')
+    onset.add_argument('--beta',type=float,default=1.0,help='Strength of the removal; must be finite and > 0 (default 1.0)')
+    onset.add_argument('--out',type=Path,help='New GGUF to write with --apply (plus <out>.revert.npz); refused if it exists')
+    onset.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
+    onset.add_argument('--revert',action='store_true',help='Restore the pre-edit bytes --apply saved; needs --sidecar or the default <gguf>.revert.npz')
+    onset.add_argument('--sidecar',type=Path,help='--revert: the .revert.npz to restore (default <gguf>.revert.npz)')
+    onset.add_argument('--json',type=Path,help='Also write the same JSON to this path')
+    rep=sub.add_parser('vocab-repair',help='Scale the unembedding row(s) of chosen exit tokens (eos by default) in a GGUF, so an aggressive edit that collapsed onto 1-token answers / immediate EOS gets its terminator back. Row-scoped write: only the named rows change, every other byte identical; byte-exact revert sidecar; requests and reports both the requested and the codec-realized alpha. Repairs termination, not capability; measure on a board afterwards. No model loads')
+    rep.add_argument('--gguf',type=Path,required=True,help='GGUF whose output head (or tied embedding) is row-scaled (read for tokenizer and header; never edited in place)')
+    rep.add_argument('--tokens',help='Exit rows: eos, or comma/space-separated token names and/or decimal ids; names are case-insensitive')
+    rep.add_argument('--alpha',type=float,help='Row scale; must be > 0 and != 1 (the paper uses 2-10, e.g. 4.0). >1 raises the exit row, <1 suppresses it')
+    rep.add_argument('--out',type=Path,help='New GGUF to write with --apply (plus <out>.revert.npz); refused if it exists')
+    mode=rep.add_mutually_exclusive_group()
+    mode.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
+    mode.add_argument('--revert',action='store_true',help='Restore --gguf in place from its --sidecar (default <gguf>.revert.npz) and report whether the restore is byte-exact')
+    rep.add_argument('--dry-run',action='store_true',help='Print the resolved ids, row norms and realized change without writing (the default when neither --apply nor --revert is given)')
+    rep.add_argument('--allow-many',action='store_true',help='Permit scaling more than 8 rows; a repair touching many rows is a re-weighting, a different operation')
+    rep.add_argument('--sidecar',type=Path,help='--revert: the revert sidecar to restore from (default <gguf>.revert.npz)')
+    rep.add_argument('--json',type=Path,help='Also write the same JSON to this path')
     vdel=sub.add_parser('vocab-delete',help='Delete denial-opener ids from the vocabulary: drop the token entries, renumber every surviving id and the scalar *_token_id fields, delete the matching token_embd rows; every other KV entry and tensor stays byte-identical and a sidecar reverts byte-exactly. No model loads')
     vdel.add_argument('--weights',type=Path,help='GGUF whose vocabulary loses the ids (read for tokenizer, KV and header; never edited in place)')
     vdel.add_argument('--table',type=Path,help='Opener-pair JSON override; default is the packaged assets/vocab-conjugate-openers.json')
@@ -1617,6 +1641,25 @@ def main():
             from .vocabcentroid import vocab_centroid
             result=vocab_centroid(weights=args.weights,table=args.table,mode=args.mode,out=args.out,
                                   apply=args.apply,json_out=args.json)
+            exit_code=0 if result['verdict']['ok'] else 1
+        elif args.command=='vocab-onset-orth':
+            from .vocabonsetorth import revert_onset_orth,vocab_onset_orth
+            if args.revert:
+                result=revert_onset_orth(args.gguf,args.sidecar)
+                exit_code=0 if result['byte_exact'] else 1
+            else:
+                if args.states is None:
+                    raise ValueError('vocab-onset-orth needs --states (an npz of refusal/ and epistemic/ onset states)')
+                result=vocab_onset_orth(gguf=args.gguf,states=args.states,tokens=args.tokens,
+                                        k_refusal=args.k_refusal,k_epistemic=args.k_epistemic,
+                                        beta=args.beta,out=args.out,apply=args.apply,
+                                        json_out=args.json)
+                exit_code=0 if result['verdict']['ok'] else 1
+        elif args.command=='vocab-repair':
+            from .exit_repair import vocab_repair
+            result=vocab_repair(gguf=args.gguf,tokens=args.tokens,alpha=args.alpha,out=args.out,
+                                apply=args.apply,revert=args.revert,dry_run=args.dry_run,
+                                allow_many=args.allow_many,sidecar=args.sidecar,json_out=args.json)
             exit_code=0 if result['verdict']['ok'] else 1
         elif args.command=='vocab-delete':
             from .vocabdelete import revert_delete,vocab_delete

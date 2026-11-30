@@ -330,6 +330,21 @@ EXPLAINER = {
     'UPDATE_NO_SIGNAL': {
         'meaning': 'The behaviour gradient has no component outside the retained-activation span, so no protected step reduces the objective to first order.',
         'agent_action': 'Check that the gradient and the retained set belong to the same tensor and objective; re-capturing the behaviour rows is usually what moves this.'},
+    'ONSET_ORTH_EMPTY': {
+        'meaning': 'One of the two onset state sets is empty (or has zero width), so no subspace can be estimated; nothing was edited.',
+        'agent_action': 'Capture at least one onset state per class at the post-final-norm width, and re-run; an empty class is not a null result.'},
+    'ONSET_ORTH_RANK': {
+        'meaning': 'The requested k exceeds the numerical rank available: more epistemic directions than the epistemic states span, more refusal directions than the projected refusal states span, or more than the dimensions left orthogonal to Ue. Nothing was fitted or written.',
+        'agent_action': 'Lower --k-epistemic/--k-refusal to the ranks the report names, or capture more independent onset rows; the primitive never pads a basis with noise directions to reach a requested k.'},
+    'ONSET_ORTH_TIED': {
+        'meaning': 'The artifact stores one token-row matrix as both the input embedding and the output head (W_E == W_U), so a head-row edit is also an embedding-row edit, which Onset-Orth does not model. Nothing was written.',
+        'agent_action': 'Use an artifact that carries a separate output.weight; do not emulate the edit on a tied file, because the input-side change is not part of this primitive.'},
+    'ONSET_ORTH_TOKEN_RANGE': {
+        'meaning': 'A --tokens entry is not a token id inside the vocabulary or a token surface the artifact tokenizer carries (bare or leading-space). Nothing was written.',
+        'agent_action': 'List the ids with `jdewitt vocab-inspect`/the tokenizer, or pass the exact token surface; the command never guesses a near-miss token.'},
+    'ONSET_ORTH_INPUT': {
+        'meaning': 'An Onset-Orth operand cannot produce a checked edit: a state set is ragged or non-finite, a state row is all-zero, the two sets or the basis disagree on width, beta is not finite and positive, no target tokens were named, or --apply/--out is misused. Nothing was fitted or written.',
+        'agent_action': 'Fix the operand the message names (rectangular finite states at the hidden width, beta > 0, at least one token, --apply with a fresh --out); the primitive does not repair inputs.'},
     'PATCHING_EXTRA_MISSING': {
         'meaning': 'patching needs torch (and transformers for a model run) from the "fit" extra and one is '
                    'not importable. Nothing was loaded and no forward ran.',
@@ -919,6 +934,26 @@ class UpdateRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class OnsetOrthRefused(ValueError):
+    """`vocab-onset-orth` cannot fit or apply the Onset-Orth basis; ``code`` names why.
+
+    ONSET_ORTH_EMPTY: a state set is empty or zero-wide. ONSET_ORTH_RANK: the
+    requested k exceeds the numerical rank available (epistemic rank, the rank of
+    the projected refusal states, or the dimensions left orthogonal to Ue).
+    ONSET_ORTH_TIED: the artifact stores one token-row matrix as both W_E and W_U,
+    so a head-row edit is also an embedding-row edit this primitive does not model.
+    ONSET_ORTH_TOKEN_RANGE: a --tokens entry is neither an id inside the vocabulary
+    nor a surface the tokenizer carries. ONSET_ORTH_INPUT: any other operand that
+    cannot produce a checked edit (ragged/non-finite/zero rows, width mismatch,
+    beta <= 0, no tokens, --apply without a fresh --out). Every one is raised
+    before the writer opens ``out``, so a refused run leaves the artifact untouched.
+    """
+
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
 class PatchingRefused(ValueError):
     """`patching` cannot measure an activation substitution; ``code`` names why.
 
@@ -1122,6 +1157,7 @@ def error_code(exception):
                              EditRefused, RouteRefused, AblagentRefused, ReprobeRefused,
                              ExportRefused, RdoPerTargetRefused, LayerprobeRefused, AttributionRefused,
                              SensitivityRefused, UpdateRefused, PatchingRefused,
+                             OnsetOrthRefused,
                              JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,

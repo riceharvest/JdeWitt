@@ -1296,7 +1296,7 @@ def _full_base(mm, offset, n_bytes, name, dtype, n, shape, dequantize, dequant_c
 
 
 def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
-                 renormalize=False, dequant_cache=None, rounding=None):
+                 renormalize=False, dequant_cache=None, rounding=None, rows=None):
     """Apply an edit and write out_path; the edit may be deltas or projections.
 
     ``deltas`` maps {tensor_name: float32 delta matching that tensor's shape}.
@@ -1304,6 +1304,14 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
     ``project_tensors_inplace``: the delta is computed from the tensor this
     writer dequantizes, so an out-of-place merge pays ONE dequant pass instead
     of dequantizing a second time to build a float32 delta first.
+
+    ``rows`` ({tensor_name: [row, ...]}) scopes a DELTA edit to the blocks that
+    hold those logical rows: every other block (and every other tensor) is copied
+    from the stored bytes. Without it the whole edited tensor is re-encoded; that
+    is a no-op in intent when the delta is zero outside the rows, but not in
+    bytes, because a codec such as Q6_K is not idempotent on an arbitrary
+    quantize(dequantize(raw)) round trip. Rows combine only with ``deltas`` and
+    the plain tiled path (no ``dequant_cache``/``rounding``).
 
     ``renormalize`` preserves each edited row's magnitude (Heretic's ``full``
     mode) and only applies to projections; the arithmetic matches the delta
@@ -1335,6 +1343,14 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
         edits.update(source)
     if not edits:
         raise ValueError('edit_tensors needs at least one delta or projection')
+    row_map = {str(name): sorted({int(row) for row in ids})
+               for name, ids in (rows or {}).items()}
+    unknown_rows = sorted(set(row_map) - set(edits))
+    if unknown_rows:
+        raise ValueError(f'rows= names tensors that are not being edited: {unknown_rows}')
+    if row_map and (projections or dequant_cache is not None):
+        raise ValueError('rows= scopes a delta edit; it does not combine with projections= or '
+                         'dequant_cache= (those paths re-encode the whole tensor by design)')
     reader = GGUFReader(str(path))
     # Same sibling-bias rule as the in-place writer: a copy-path merge that strips a
     # direction from W but leaves `blk.N.X.bias` alone puts the direction back.
@@ -1353,6 +1369,15 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
                     raise ValueError('renormalize only applies to projection edits: a delta already '
                                      'carries its row scaling')
                 rounding_row = None
+                selected = None
+                if name in row_map:
+                    if kind[0] != 'delta':
+                        raise ValueError(f'{name}: rows= scopes a delta edit; this tensor is a '
+                                         f'{kind[0]} edit')
+                    if rounding_active(rounding):
+                        raise ValueError(f'{name}: rows= does not combine with error-diffusion '
+                                         f'rounding (its scan runs across the whole tensor)')
+                    selected = _row_block_selection(shape, row_map[name], els, nb)
                 if mode == 'expert' and rounding_active(rounding):
                     raise EditRefused('INPUT_ERROR',
                                       f'{name}: error-diffusion rounding is not defined for a '
@@ -1362,7 +1387,7 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
                     # bounded (~64 MiB of values) no matter how large the tensor.
                     new_raw, changed_blocks, rms, relative = _apply_tiled_delta(
                         mm, name, quantize, dequantize, bs, els, nb, offset,
-                        n_bytes, payload)
+                        n_bytes, payload, selected=selected)
                 elif mode == 'expert':
                     # Per-expert copy path: ``new_raw`` starts as the stored bytes
                     # and only the named experts' block ranges are re-encoded, so
@@ -1497,9 +1522,36 @@ def _requantize_tiles(quantize, flat, bs, els, nb, n_bytes):
     return new_raw
 
 
+def _row_block_selection(shape, row_ids, els, nb):
+    """Blocks that hold the named logical rows, as a boolean mask over blocks.
+
+    A row that is not a whole number of blocks wide shares its edge block with a
+    neighbour; that block IS selected, because the edit's values live in it. The
+    caller reports the sharing rather than pretending the rows are block-aligned.
+    """
+    selected = np.zeros(nb, dtype=bool)
+    row_len = int(shape[-1]) if len(shape) else 1
+    total_rows = int(np.prod(shape[:-1])) if len(shape) > 1 else 1
+    for row in row_ids:
+        row = int(row)
+        if row < 0 or row >= total_rows:
+            raise ValueError(f'row {row} is outside {total_rows} rows')
+        start = row * row_len
+        end = start + row_len
+        selected[start // els:min(nb, -(-end // els))] = True
+    return selected
+
+
 def _apply_tiled_delta(mm, name, quantize, dequantize, bs, els, nb, offset,
-                       n_bytes, flat_delta):
-    """The bounded-memory delta path: dequantize a tile, add, requantize."""
+                       n_bytes, flat_delta, selected=None):
+    """The bounded-memory delta path: dequantize a tile, add, requantize.
+
+    ``selected`` (a boolean mask over blocks) scopes the requantization to the
+    blocks that hold the named rows: every other block is copied from the stored
+    bytes verbatim. A codec is not necessarily idempotent on an arbitrary
+    quantize(dequantize(raw)) round trip (Q6_K is not), so re-encoding the whole
+    tile would move bytes outside the edit even when the delta there is zero.
+    """
     blocks_per_tile = max(1, (1 << 24) // els)
     new_raw = np.empty(n_bytes, dtype=np.uint8)
     changed_blocks = np.zeros(nb, dtype=bool)
@@ -1515,7 +1567,15 @@ def _apply_tiled_delta(mm, name, quantize, dequantize, bs, els, nb, offset,
         edited = values + piece_delta
         if not np.isfinite(edited).all():
             raise ValueError(f'edited tensor {name} contains NaN/Inf')
-        piece = quantize(np.ascontiguousarray(edited))
+        if selected is None:
+            piece = quantize(np.ascontiguousarray(edited))
+        else:
+            mask = selected[start:start + tile]
+            piece = raw_tile.copy()
+            if mask.any():
+                element_mask = np.repeat(mask, els)
+                encoded = quantize(np.ascontiguousarray(edited[element_mask]))
+                piece.reshape(tile, bs)[mask] = encoded.reshape(-1, bs)
         if piece.size != byte1 - byte0:
             raise ValueError(f'requantized {name}: block produced {piece.size} '
                              f'bytes, expected {byte1 - byte0}')
