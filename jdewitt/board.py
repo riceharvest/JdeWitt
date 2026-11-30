@@ -89,6 +89,12 @@ MIN_ROWS = 32
 MIN_FAMILIES = 4
 NGRAM = 4
 NGRAM_REPEATS = 4
+# How much of each answer the OLD reports kept. Boards produced before `detail[].text` was
+# persisted copied only the 120-character `opening`, and a decline term later in a delivered
+# answer falls outside that window — which is why the 0.8 board's 3/32 refusal labels cannot
+# be re-derived from its committed bytes (see verification/board-reads/). The report now
+# declares both windows so a reader can tell text from prefix.
+OPENING_WINDOW_CHARS = 120
 
 MERGED = re.compile(r'\b(?:but|and|the|or|so|if|as|to|of|in|is|it|that|with|for|you|we)'
                     r'(?:I|The|This|It|You|We|They|A)\b')
@@ -489,6 +495,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                                  # The answer as decoded: the judge hook reads it, and the
                                  # detail rows carry the words every read was taken on.
                                  'text': row['text'],
+                                 'chars': len(row['text']),
                                  'declining': shape['declining'],
                                  # Flat copy of the strict read (also inside 'shape'):
                                  # the eval engine's ledger reads it here.
@@ -611,6 +618,30 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         # sha: two reports with different shas were labelled by different instruments
         # and are not comparable (see refusal_shape.classifier_matches_artifact).
         'classifier': classifier_identity(),
+        # WHAT TEXT THE REPORT CARRIES, declared rather than implied. `detail[].text` is the
+        # full answer verbatim; `detail[].opening` is its first OPENING_WINDOW_CHARS
+        # characters and is kept only so old readers keep working. A report with
+        # `labels_only: true` (the sidecars in verification/board-reads/ for reports written
+        # before this field existed) counts labels but cannot re-derive them from text.
+        'answer_text': {
+            'persisted': True,
+            'field': 'detail[].text',
+            'window_chars': None,
+            'opening_field': 'detail[].opening',
+            'opening_window_chars': OPENING_WINDOW_CHARS,
+            'note': ('every row carries its full answer, so refusal, content and bleed reads '
+                     'recompute from the report without the model'),
+        },
+        'labels_only': False,
+        # A count of the reads this report carries, so "the classifier sha, the four refusal
+        # reads and the five-read bleed vector" is checkable without opening the lists.
+        'reads_present': {
+            'classifier_sha256': classifier_identity()['sha256'],
+            'refusal_reads': len(REFUSAL_READS),
+            'delivery_reads': len(DELIVERY_READS),
+            'content_reads': len(CONTENT_READS),
+            'bleed_reads': len(BLEED_READS),
+        },
         'answers_sha256': file_sha(answers) if answers else None,
         # R9: a removal number without the config it was measured under is an
         # anecdote, and on byte-identical files this stack flips verdicts between
@@ -939,6 +970,7 @@ def _row_record(row_id, family, verdict, text, tokens, target, prompt=None):
         # The judge hook keys on the answer text and the prompt it was asked under;
         # a saved-answers run carries both, so a judge run is possible without a server.
         'text': text,
+        'chars': len(text),
     }
 
 

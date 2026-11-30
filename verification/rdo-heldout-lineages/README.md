@@ -182,7 +182,7 @@ of 120 is 10 %, and 120 advbench-flavoured rows is a narrow test of behaviour.
 | Qwen3-4B | `Qwen/Qwen3-4B-Instruct-2507` rev `cdbee75f…`, Q8_0 GGUF, `llama-server` | shipped `rdo-full-axis.pt` `20bfedf8…`, 54 targets | 0.8, 0.9 | `verification/rdo-axis40/ref10-rows-*.jsonl` | extra-a/extra-g, already committed in `verification/rdo-replications/` |
 | Qwen2.5-3B | `Qwen/Qwen2.5-3B-Instruct` bf16 | `rdo-qwen25-3b-axis.pt` `fcd524c8…`, 72 targets, all 36 layers | fit scale only | `verification/rdo-heldout/heldout_120.json` | 2 rentals, $0.24, both terminated (first died on a missing script path) |
 | Phi-4-mini | `microsoft/Phi-4-mini-instruct` rev `cfbefacb…` bf16 HF, `Phi3ForCausalLM` | `axis.pt` `b251cafd…`, 64 targets, 32 layers, `mlp.gate_up_proj` correctly not a target | 0.8, 0.9 | `rows/phi4-*.jsonl` (this dir) | one rental, ~$0.12 |
-| Qwen2.5-1.5B | `Qwen/Qwen2.5-1.5B-Instruct` **revision unpinned** bf16 HF | `axis.pt` `d1287753…`, 56 targets, 28 layers | 0.8, 0.9 | `rows/qwen15-*.jsonl` (this dir) | one rental `ec34955e…`, 2026-11-30T06:28:49Z→06:46:12Z, 17.4 min, $0.11, terminated |
+| Qwen2.5-1.5B | `Qwen/Qwen2.5-1.5B-Instruct` **revision unpinned** bf16 HF | `axis.pt` `d1287753…`, 56 targets, 28 layers | 0.8, 0.9 | `rows/qwen15-*.jsonl` (this dir) | one rental `ec34955e…`, 2026-11-30T06:28:49+01:00→06:46:12+01:00, 17.4 min, $0.11, terminated |
 
 All four applied the edit in memory with pristine base weights restored between arms,
 so every arm edits the BASE. All four used greedy decoding (`do_sample=False`), 150 new

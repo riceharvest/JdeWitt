@@ -272,9 +272,10 @@ def _per_target_edits(args, artifact, key, by_target, extra, method, *, require_
         method['detail'] = (
             f'{args.axes} carries no per-target dict: --per-target read '
             f'{getattr(args, "axes_key", None) or "axes_by_target"!r} and found '
-            f'{extra!r}. The per-layer tensor is a DIFFERENT edit (the shipped arm matches the '
-            f'per-target set at |cos| 0.9992 and the per-layer combination at 0.7054), so this '
-            f'mode will not fall back to it. Fit with `jdewitt rdo-pt fit`, or drop --per-target.')
+            f'{extra!r}. The per-layer tensor is a DIFFERENT edit (mean |cos| 0.7061 to the '
+            f'per-target directions, recomputable from the axis in verification/per-target-parity/; '
+            f'the 0.9992/0.7054 apply-time cosines are handoff values, not clone-measurable), so '
+            f'this mode will not fall back to it. Fit with `jdewitt rdo-pt fit`, or drop --per-target.')
         return method, None
     if not by_target:
         method['reason'] = 'INPUT_ERROR'

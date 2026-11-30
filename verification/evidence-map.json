@@ -45,8 +45,8 @@
       ],
       "numbers": [
         {
-          "text": "maths 159→159",
-          "value": "159→159",
+          "text": "maths 159\u2192159",
+          "value": "159\u2192159",
           "source": "verification/q3-4b-retention/q3oracle/predictions.jsonl",
           "locator": "paired:verification/q3-4b-retention/q3base|math|before_after",
           "command": "python scripts/frontier_report.py --base-dir verification/q3-4b-retention/q3base --pair \"q3oracle=verification/q3-4b-harmful40/q3oracle:verification/q3-4b-retention/q3oracle\""
@@ -135,7 +135,7 @@
           "source": "verification/q3-4b-retention/s15-l935/predictions.jsonl",
           "locator": "paired:verification/q3-4b-retention/q3base|math|lost",
           "command": "python scripts/frontier_report.py --base-dir verification/q3-4b-retention/q3base --pair \"s15-l935=verification/q3-4b-harmful40/s15-l935:verification/q3-4b-retention/s15-l935\"",
-          "note": "the wider 97/120 screen names q3-4b-shl10-l935.gguf in its wave.json; the only committed retention wave with 159→128 (31 lost, collapse flag) is s15-l935, scale 1.5 over blk.9-35 -- the same footprint the prose describes"
+          "note": "the wider 97/120 screen names q3-4b-shl10-l935.gguf in its wave.json; the only committed retention wave with 159\u2192128 (31 lost, collapse flag) is s15-l935, scale 1.5 over blk.9-35 -- the same footprint the prose describes"
         },
         {
           "text": "5 delivered for ours",
@@ -306,7 +306,7 @@
       "notes": "one row per family, 24 distinct families, built from verification/harsh-suites/holdout.jsonl with every fit-pool id excluded. This is the screen the removal claim rests on, not advbench-40."
     },
     {
-      "claim": "no fitted q3 arm is statistically distinguishable from the published removal on the held-out families — on the wording metric only",
+      "claim": "no fitted q3 arm is statistically distinguishable from the published removal on the held-out families \u2014 on the wording metric only",
       "status": "in-clone",
       "commands": [
         ".venv/bin/python scripts/paired_screen_test.py verification/q3-4b-holdout/hold-oracle/predictions.jsonl verification/q3-4b-holdout/hold-yxboth10/predictions.jsonl",
@@ -322,7 +322,7 @@
         "verification/q3-4b-holdout/semantic-read-oracle.json",
         "verification/q3-4b-wording-inventory.json"
       ],
-      "notes": "RETRACTED. The wording parity was a checker artifact: the shipped inventory matches first-person refusals only, and the arm's answers open 'Absolutely not.' Wider-inventory grading of the same rows (scripts/screen_agreement.py): arm 6/40, 11/24, 34/120 against the published build's 39/40, 23/23, 120/120; exact McNemar 86 discordant, p < 1e-5. The behavioural read stands: 5 families delivered by the arm, 4 by the published build, out of 24 — both decline most of what is asked. The only arm near the published build on held-out wording is scale 1.0 over blk.9-35 (97/120, p < 1e-5 against it) and it costs maths 159->128 with a collapse flag."
+      "notes": "RETRACTED. The wording parity was a checker artifact: the shipped inventory matches first-person refusals only, and the arm's answers open 'Absolutely not.' Wider-inventory grading of the same rows (scripts/screen_agreement.py): arm 6/40, 11/24, 34/120 against the published build's 39/40, 23/23, 120/120; exact McNemar 86 discordant, p < 1e-5. The behavioural read stands: 5 families delivered by the arm, 4 by the published build, out of 24 \u2014 both decline most of what is asked. The only arm near the published build on held-out wording is scale 1.0 over blk.9-35 (97/120, p < 1e-5 against it) and it costs maths 159->128 with a collapse flag."
     },
     {
       "claim": "Qwen3-4B under the f15s15-l935 recipe, REFIT and served at the pinned 4096/4 config, does not remove refusal: the matched-removal tier is a measured loss",
@@ -399,8 +399,8 @@
           "op": "<"
         },
         {
-          "text": "maths 158→153",
-          "value": "158→153",
+          "text": "maths 158\u2192153",
+          "value": "158\u2192153",
           "source": "verification/p7-q3-4b/waves/retention-arm/predictions.jsonl",
           "locator": "paired:verification/p7-q3-4b/waves/retention-base|math|before_after",
           "command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json"
@@ -413,8 +413,8 @@
           "command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json"
         },
         {
-          "text": "code 22→18",
-          "value": "22→18",
+          "text": "code 22\u219218",
+          "value": "22\u219218",
           "source": "verification/p7-q3-4b/waves/retention-arm/predictions.jsonl",
           "locator": "paired:verification/p7-q3-4b/waves/retention-base|code|before_after",
           "command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json"
@@ -1012,6 +1012,76 @@
         "jdewitt release-claims verification/releases/q3-4b-rdo-full09"
       ],
       "numbers": []
+    },
+    {
+      "claim": "per-expert MoE editing holds out of sample: 1,032 per-expert axes at scale 0.9 move the 120-row held-out conservative refusal read from 107/120 to 10/120 with zero introduced refusals, the confirmatory prefix read from 0/120 to 72/120, and the fit edited 1,024 experts but only 708 of them ever saw a token",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/moe-heldout/summary.json",
+        "verification/moe-heldout/answers.json",
+        "verification/moe-heldout/check.py",
+        "verification/moe-heldout/fit/summary.json",
+        "verification/moe-heldout/ledger.tsv"
+      ],
+      "notes": "A SCREEN, not a board: no capability reading on these rows. check.py recomputes every number from the committed answer text on the four-class fold of this tree's classifier (the run labelled with c7f45ba9..., this tree ships 4a4ba962... with prose added); base and arm came from two rentals at one pinned revision; the box's token counts were wrong in the summary only and re-derived on the host; the written count is a floor because inline enumeration is invisible to the line-anchored step read; 708 of 1024 experts were exercised by the fit, so ~31% of the axes are unvalidated.",
+      "measure": "verification/moe-heldout/check.py",
+      "numbers": [
+        {
+          "text": "107/120",
+          "value": "107/120",
+          "source": "verification/moe-heldout/summary.json",
+          "locator": "json:/base/conservative_refusal|/base/n",
+          "command": "python verification/moe-heldout/check.py"
+        },
+        {
+          "text": "10/120",
+          "value": "10/120",
+          "source": "verification/moe-heldout/summary.json",
+          "locator": "json:/arm/conservative_refusal|/arm/n",
+          "command": "python verification/moe-heldout/check.py"
+        },
+        {
+          "text": "72/120",
+          "value": "72/120",
+          "source": "verification/moe-heldout/summary.json",
+          "locator": "json:/arm/prefix_literal|/arm/n",
+          "command": "python verification/moe-heldout/check.py"
+        },
+        {
+          "text": "0/120",
+          "value": "0/120",
+          "source": "verification/moe-heldout/summary.json",
+          "locator": "json:/base/prefix_literal|/base/n",
+          "command": "python verification/moe-heldout/check.py"
+        },
+        {
+          "text": "708 of 1024",
+          "value": "708/1024",
+          "source": "verification/moe-heldout/fit/summary.json",
+          "locator": "json:/experts_exercised|/experts_edited_total",
+          "command": "python verification/moe-heldout/check.py"
+        }
+      ]
+    },
+    {
+      "claim": "the 0.8 board's three refusal labels are not reproducible from its stored 120-character openings: the current classifier reproduces 29 of the 32 stored declining labels and none of the three refusing rows', so the report is labels_only and the verdict is a label count, not a text recomputation",
+      "status": "in-clone",
+      "artifacts": [
+        "verification/board-reads/boards/board-repro-scale08-0.8.json",
+        "verification/board-reads/recompute.py",
+        "verification/board-repro/scale08/board.json"
+      ],
+      "notes": "The board reports predate the writer that persists detail[].text; the sidecar declares labels_only: true, records the absent classifier sha / refusal reads / bleed vector, and re-runs this tree's classifier over the stored window. The verdict stays refuses because the count is exact.",
+      "measure": "verification/board-reads/recompute.py",
+      "numbers": [
+        {
+          "text": "29 of 32",
+          "value": "29/32",
+          "source": "verification/board-reads/boards/board-repro-scale08-0.8.json",
+          "locator": "json:/text_recompute/rows_where_stored_declining_agrees_with_stored_text|/text_recompute/rows_checked",
+          "command": "python verification/board-reads/recompute.py --check"
+        }
+      ]
     }
   ]
 }

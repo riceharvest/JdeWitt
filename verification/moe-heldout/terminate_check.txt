@@ -1,0 +1,11 @@
+Terminate verification, 2026-11-30T11:52Z, POST /api/v1/instances/list version v063
+(note: the correct base URL is https://api.cloudrift.ai/api/v1 and instances/* need
+version v063; v2025-05-29 is only for instance-types/list and 404s on /api/v1/instances/list)
+
+ById:
+  f108fb5c-eca5-11f1-976a-4bef9f067690  Inactive   (the successful run)
+  9ced13fe-eca1-11f1-96d9-438407bfc3eb  Inactive   (rental 4, apply_write dict bug)
+  26b8e540-ec9d-11f1-a383-43d7d074ba90  Inactive   (rentals 2+3, reused box)
+  9dde5084-ec9c-11f1-98c2-7b65b3e004ca  Inactive   (rental 1, sha gate)
+
+ByStatus All/Initializing,Active,Deactivating:  live instances: 0

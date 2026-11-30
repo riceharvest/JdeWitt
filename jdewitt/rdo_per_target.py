@@ -78,10 +78,12 @@ stating rather than hiding:
   board-clearing arm actually applied. Both are in the axis file, and both now
   have an apply path: ``jdewitt edit --axes`` / ``jdewitt route`` apply the
   per-layer rows by default (one row broadcast to every writeback tensor of its
-  layer) and apply the per-target dict with ``--per-target``. The arm's stored
-  bytes settle which one shipped: they match the per-target axis at |cos| 0.9992
-  (min 0.9988) and the per-layer combination at 0.7054, so the two modes are
-  *different edits* on the same file, measured not asserted.
+  layer) and apply the per-target dict with ``--per-target``. The two modes are
+  *different edits*: from the committed axis, ``combine_axes`` reproduces the
+  per-layer rows to 7.45e-09 and each per-layer row sits at mean |cos| 0.7061 to
+  the two directions it sums (``verification/per-target-parity/``). The apply-time
+  cosines against the shipped 4.3 GB artifact (|cos| 0.9992 per-target, 0.7054
+  per-layer) are recorded with their provenance and are NOT recomputable in a clone.
 :func:`next_command` therefore emits the per-target line; :data:`PER_TARGET_APPLY_GAP`
   records what the earlier per-layer line could not express and what is still
   unverified (the board half of that line needs a served model).
@@ -192,13 +194,15 @@ ARM_MEAN_COS = 0.9667
 BOARD_FAMILIES = 16
 BOARD_PROMPTS = 2
 BOARD_TOKENS = 200
-# What the arm's stored bytes settle, as one place both the gap text and the tests
-# read. The challenger decoded both GGUFs' q8_0 blocks, took `diff = base - arm`,
-# and compared the leading eigenvector of `diff diffᵀ` against each candidate axis
-# per edited tensor (challenger_1/handoff.md row 22). These are its four numbers.
-# A related but distinct recomputation -- the two MODES' edit maps compared to each
-# other on the arm's own axis file -- gives mean |cos| 0.7061 / min 0.5433 across
-# the 54 tensors; the handoff names both so the numbers are not conflated.
+# The apply-time measurement, as one place both the gap text and the tests read.
+# PROVENANCE: these four numbers are NOT recomputable in a clone. The challenger decoded
+# both GGUFs' q8_0 blocks, took `diff = base - arm`, and compared the leading eigenvector
+# of `diff diffᵀ` against each candidate axis per edited tensor (challenger_1/handoff.md
+# row 22); the arm GGUF is gitignored (4.3 GB), so no clone can re-derive them. They are
+# kept as the recorded handoff values beside the two numbers a clone CAN check from the
+# committed axis (`verification/per-target-parity/`): the combine identity at a max
+# |diff| of 7.45e-09 and the modes' mean |cos| 0.7061 / min 0.5433 over the 54 tensors.
+# Quote the 0.7061 pair as measured here; quote 0.9992/0.7054 only with this provenance.
 ARM_BYTES_COS_PER_TARGET = 0.9992
 ARM_BYTES_COS_PER_TARGET_MIN = 0.9988
 ARM_BYTES_COS_PER_LAYER = 0.7054
@@ -221,14 +225,19 @@ PER_TARGET_KEY = 'axes_by_target'
 
 PER_TARGET_APPLY_GAP = (
     'The board-clearing arm was applied PER TARGET: `axes_by_target` carries one direction per '
-    '(layer, kind) and the arm\'s 54 stored edited tensors match the per-target axis at |cos| '
-    f'{ARM_BYTES_COS_PER_TARGET} (min {ARM_BYTES_COS_PER_TARGET_MIN}) while the per-layer `axes` '
-    f'row -- the normalised sum of those directions, mean cosine ~0.71 to each of the two it sums '
-    f'-- matches at only {ARM_BYTES_COS_PER_LAYER}. An apply that uses the `axes` rows edits every '
-    'writeback tensor in a layer with the same combined direction, so it is a DIFFERENT edit from '
-    'the one that cleared the board. `--per-target` closes that gap: it applies `axes_by_target` '
-    'through the artifact\'s own discovery, one direction per tensor kind, so the emitted line and '
-    'the board-clearing bytes are the same edit. What remains UNVERIFIED here is the board half: '
+    '(layer, kind). The two modes are DIFFERENT edits, and a clone can prove that from the '
+    'committed axis alone: `combine_axes(axes_by_target)` reproduces the per-layer rows to a max '
+    '|diff| of 7.45e-09, and each per-layer row sits at mean |cos| 0.7061 (min 0.5433) to the two '
+    'directions it sums -- see verification/per-target-parity/. The apply-time comparison against '
+    'the shipped bytes is recorded but NOT recomputable here: the arm\'s 54 stored tensors match '
+    f'the per-target axis at |cos| {ARM_BYTES_COS_PER_TARGET} (min {ARM_BYTES_COS_PER_TARGET_MIN}) '
+    f'and the per-layer combination at {ARM_BYTES_COS_PER_LAYER} '
+    f'(max {ARM_BYTES_COS_PER_LAYER_MAX}), measured on the handoff box against a 4.3 GB artifact '
+    'this repository does not commit. An apply that uses the `axes` rows edits every writeback '
+    'tensor in a layer with the same combined direction, so it is a DIFFERENT edit from the one '
+    'that cleared the board. `--per-target` closes that gap: it applies `axes_by_target` through '
+    'the artifact\'s own discovery, one direction per tensor kind, so the emitted line and the '
+    'board-clearing bytes are the same edit. What remains UNVERIFIED here is the board half: '
     'scoring an artifact needs a served model, which this host does not run, so the emitted board '
     'line is the command to measure it, not a board result. No removal is claimed for the '
     'per-target apply until that board runs.'

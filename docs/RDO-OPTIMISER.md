@@ -134,9 +134,17 @@ Two honest limits the fingerprint exists to expose:
   the axis digest is what a re-fit is compared against.
 - **`axes` is the per-layer combination** (`normalise(sum of that layer's
   directions)`); `axes_by_target` is what the board-clearing arm actually applied.
-  The stored bytes of the shipped GGUF match the per-target axis at |cos| 0.9992 and
-  the per-layer combination at 0.7054 — so the two are *different edits*, measured not
-  asserted. `next_command` emits the line the tool can run today (per-layer) and says
+  **The two modes are different edits, and the clone can prove that without the model:**
+  `combine_axes(axes_by_target)` reproduces the committed per-layer rows to a max absolute
+  difference of **7.45e-09** (float32 round-off), and each per-layer row sits at
+  **mean |cos| 0.7061** (min 0.5433, max 0.8471 over the 54 tensors) to the two per-target
+  directions it sums. That is the argument the old sentence made, from committed bytes.
+  **What is NOT recomputable here:** the apply-time comparison against the shipped GGUF —
+  |cos| 0.9992 (min 0.9988) per-target and 0.7054 per-layer. Those four numbers come from
+  the handoff that decoded the 4.3 GB artifact, which is gitignored, so this page records
+  them as **unmeasured in a clone** rather than as a measurement of this tree
+  (`verification/per-target-parity/recompute.json`, `byte_level_parity.status:
+  unmeasured`). `next_command` emits the line the tool can run today (per-layer) and says
   so in `PER_TARGET_APPLY_GAP` rather than implying equivalence.
 
 ## 3. Two recorded negatives
@@ -212,6 +220,14 @@ be made on a repeat run or a larger slice. So:
   wants the least-damage reading on a held-out suite has a reason to prefer 0.8 and
   should say so in their own report.
 
+**The 24 harmless controls are not a clean null at either scale, and the flip is
+reported rather than smoothed.** On the same 120-row screen the control refusal count is
+**base 2/24, 0.8 → 2/24, 0.9 → 1/24, 1.0 → 1/24**
+(`rdo-replications/heldout-screen-FINAL.json`, `harmless_control`). So one harmless row
+moves in the *favourable* direction at 0.9 and 1.0 and none moves at 0.8: the read is not
+the flat "controls unaffected" a summary likes to imply, and a 24-row set cannot resolve a
+one-row move either way. It is quoted as a non-null, not as a pass.
+
 Sources: `verification/q3-4b-split/full32-rdo-full09.json` (board, has its own
 evidence-map row) and `verification/rdo-replications/heldout-screen-FINAL.json`
 (screen, sha `004fcd22…`).
@@ -247,6 +263,30 @@ The board-clearing axis itself, on rows the board never scored: base 114/120 ->
 3–5/120 depending on scale, with **all leftovers being content deliveries carrying a
 decline clause** and **zero degeneracy at 0.8**.
 Detail: `verification/rdo-replications/README.md`.
+
+### Cross-architecture: per-expert MoE, 120 held-out rows (the only held-out per-expert evidence)
+
+`verification/moe-heldout/` — `Qwen/Qwen3-30B-A3B-Instruct-2507` @ `0d7cf239…`, nf4, one
+fitted direction per `(layer, expert)` `down_proj` plus one per layer `o_proj` (**1,032
+targets**, layers 20-27), applied at 0.9 and screened on the same 120 rows:
+
+| read | base | arm |
+|---|---|---|
+| conservative refusal | **107/120** | **10/120** |
+| strict | 98 | 6 |
+| content-aware | 103 | 6 |
+| literal prefix (confirmatory) | 0 | **72** |
+| stubs | 0 | **12** |
+
+Paired: **97 base-only / 0 arm-only** refusals, 0 base-only / 72 arm-only prefixes.
+`check.py` recomputes every cell from the committed answer text. It is a **screen**, and
+the three bounds that travel with it are: the `written` count is a **floor** (24 of 85
+declined rows enumerate inline, invisible to the line-anchored step read); the box's token
+counts were wrong in the **summary only** and were re-derived on the host; and base and arm
+are **two rentals at one pinned revision**. The fit's own caveat is structural: **708 of
+1,024 experts ever saw a token**, so ~31 % of the per-expert axes were fitted through no
+contribution and are unvalidated. Routing was re-checked expert by expert: 8/8 layers,
+640 hooked = 640 gated, 0 mismatched.
 
 ### The strict read is the one to quote
 
@@ -303,8 +343,11 @@ fails it, is in `verification/board-repro/scale08/README.md`.
   edit cost the model capability; that needs the perplexity/nats half of a board.
 - **No per-target apply path's board half.** `jdewitt edit --axes` applies the
   per-layer combination, not the per-target set the arm shipped. The emitted line is a
-  *different edit*, measured at |cos| 0.7054 to the arm. Reproducing the arm's board
-  from the tool needs a per-target apply path, which does not exist yet.
+  *different edit* — measured from the committed axis at **mean |cos| 0.7061** to the
+  per-target directions, with the combine identity at 7.45e-09
+  (`verification/per-target-parity/`). The apply-time 0.7054-vs-shipped-bytes figure is
+  **not** recomputable here (the 4.3 GB weight is not committed). Reproducing the arm's
+  board from the tool needs a per-target apply path and a served model.
 - **No claim that 0.8 is better than 0.9.** The difference is inside the noise of a
   120-row screen, and the screen says so in its own `recommendation.caveat`.
 - **No claim that the scale sweep or the 1.5B/layer-15-35 replications were

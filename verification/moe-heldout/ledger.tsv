@@ -1,0 +1,5 @@
+2026-11-30T10:01:22	2026-11-30T10:05:00	holdout_moe	l40s-24c-kn.1	218	0.04	9dde5084-ec9c-11f1-98c2-7b65b3e004ca	failed	job exit 4
+2026-11-30T10:31:15	2026-11-30T10:33:38	holdout_moe	l40s-24c-kn.1	143	0.03	26b8e540-ec9d-11f1-a383-43d7d074ba90	failed	job exit 1
+2026-11-30T10:05:13	2026-11-30T10:21:00	holdout_moe	l40s-24c-kn.1	947	0.18	26b8e540-ec9d-11f1-a383-43d7d074ba90	killed	killed by me (SIGKILL, no EXIT trap): planner seeded a 12.0 s/row prior against a measured 3.5 s/row and had picked 60 rows; box kept alive and reused
+2026-11-30T10:37:07	2026-11-30T11:02:33	holdout_moe	l40s-24c-kn.1	1526	0.29	9ced13fe-eca1-11f1-96d9-438407bfc3eb	failed	job exit 1
+2026-11-30T11:08:07	2026-11-30T11:37:10	holdout_moe	l40s-24c-kn.1	1743	0.33	f108fb5c-eca5-11f1-976a-4bef9f067690	ok	

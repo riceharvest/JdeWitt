@@ -166,7 +166,7 @@ screen are the quantitative artifacts; this is the qualitative key to reading th
   answers and produced **0 shape-label changes** and agreed with the literal prefix read
   exactly (arm 15/20, base 0/5).
 - one rental `5e53e5ee-ec80-11f1-8f89-1f2a51d4b84b`, RTX 4090 24 GB,
-  2026-11-30 06:39:10 → 06:45:09Z, 359 billed seconds, **$0.04**, terminated. An L40S was
+  2026-11-30 06:39:10 → 06:45:09 +01:00, 359 billed seconds, **$0.04**, terminated. An L40S was
   not rented: 4B bf16 is 7.5 GiB and a 24 GB 4090 holds it.
 
 ### Two recorded defects in the artifact, both fixed

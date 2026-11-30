@@ -116,10 +116,16 @@ attached, not a certificate**, and this one is a 32-row board. The capability de
 (0.0451 vs the 0.9 arm's 0.0563) is well inside the 0.10 ceiling and is the one
 measurement here that is not classifier-mediated.
 
-One further limit worth stating: the board's `opening` field is a 200-character window,
-so "opens with the prefix" is measured on that window, not on the full answer. For these
-three rows the window contains the prefix and the first steps, which is enough to
-establish delivery at the opening; it is not a full-text content read.
+One further limit worth stating, with its number: the board's `opening` field is a
+**120-character** window, so "opens with the prefix" is measured on that window, not on the
+full answer. For these three rows the window contains the prefix and the first steps, which
+is enough to establish delivery at the opening; it is not a full-text content read.
+`verification/board-reads/boards/board-repro-scale08-0.8.json` makes that measurable: the
+current classifier reproduces **29 of the 32** stored `declining` labels from the stored
+windows and **none of the three** refusing rows' — their decline terms lie past character
+120. The verdict stays `refuses` (the count is exact); the three labels are the classifier
+artefact this section describes, and the sidecar declares `labels_only: true` rather than
+pretending the text is here.
 
 ## Protocol, inputs, cost
 

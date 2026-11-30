@@ -1,0 +1,7 @@
+[07:21:33 +0s] job start
+[07:21:40 +7s] venv
+[07:21:40 +7s] pip torch
+[07:22:29 +56s] pip transformers+bnb
+[07:22:55 +82s] env ready
+[07:22:55 +82s] fit budget 39 min for 20 steps
+[07:51:50 +1817s] driver exit 0

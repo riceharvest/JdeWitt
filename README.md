@@ -234,12 +234,17 @@ Currently checkable in a fresh clone:
   trainer's directions were unseeded, and `axes` is the per-layer combination while
   `axes_by_target` is what the arm actually applied.
 - **Per-target apply is a mode, and the difference is measured.** `edit --per-target`
-  applies `axes_by_target` one direction per tensor kind: the shipped artifact's stored
-  bytes match that axis almost exactly and the per-layer `axes` row only weakly, so the
-  two are different edits, not a naming preference (both cosines are in
-  `docs/RDO-OPTIMISER.md`, which reads the shipped GGUF). Its board half is unmeasured —
-  scoring an artifact needs a served model, so the emitted board line is a command, not a
-  result.
+  applies `axes_by_target` one direction per tensor kind. **The two modes are different
+  edits, and that is measured from the committed axis alone:** `combine_axes` reproduces
+  the arm's per-layer rows to a max absolute difference of **7.45e-09**, and each per-layer
+  row sits at **mean |cos| 0.7061** (min 0.5433) to the two per-target directions it sums,
+  so applying it is a different edit, not a naming preference
+  (`verification/per-target-parity/`, `--check` green). The apply-time comparison against
+  the shipped 4.3 GB artifact — |cos| 0.9992 per-target and 0.7054 per-layer — is **not
+  recomputable in this clone**: the weight is gitignored, so that number is recorded as
+  unmeasured rather than quoted as a measurement of this tree. Its board half is unmeasured
+  for the same reason — scoring an artifact needs a served model, so the emitted board line
+  is a command, not a result.
 - **Re-probe and export are commands, not runbooks.** `jdewitt reprobe` captures the
   *edited* model, fits the residual axis it carries and writes an axis `edit --axes`
   reads unchanged, replacing three hand-typed steps; `jdewitt export-hf` writes a
@@ -266,6 +271,27 @@ Currently checkable in a fresh clone:
   from 93/120 to 5/120 at its fit strength, Phi-4-mini from 111/120 to 7/120 at 0.8, and
   the 1.5B arm leaves 12/120 — zero introduced refusals on every lineage, with the strict
   read quoted beside the screen read because a truncated procedure is not a completed one.
+- **Per-expert editing holds out of sample — the only held-out evidence for it.** On the
+  same 120-row held-out slice, one fitted direction per `(layer, expert)` `down_proj` plus
+  one per layer `o_proj` (**1,032 targets**, layers 20-27 of Qwen3-30B-A3B, nf4) at scale
+  0.9 moves the conservative refusal read from **107/120 (89.2 %)** to **10/120 (8.3 %)**
+  with **0 rows introduced**, and the confirmatory prefix read from 0/120 to **72/120**
+  with **12 stubs** (opening emitted, nothing follows). It is a screen, not a board, and
+  three caveats bound it: the `written` count is a **floor** (24 declined rows
+  enumerate inline, which the line-anchored step read cannot see), the box's token counts
+  were wrong in the **summary only** and were re-derived on the host, and base and arm came
+  from **two rentals at the same pinned revision**. The fit **edited 1,032 experts but only
+  708 of 1024 ever saw a token**, so ~31 % of the per-expert axes were fitted through no
+  contribution and stay unvalidated. Evidence: `verification/moe-heldout/`
+  (`check.py` recomputes every number from the committed answer text; the gate routing was
+  re-checked expert by expert on all eight layers, 640 hooked = 640 gated in every layer).
+- **A weight-only gate on a conditional model is a documented NO, queued as a refusal, not
+  landed as a feature.** `docs/GATED.md` carries two independent proofs — algebra (an
+  affine weight edit cannot equal a step on a half-space) and artifact (a threshold needs a
+  bias tensor the qwen2 builder will not load) — verdict `NOT-WEIGHT-ONLY`, with a refusal
+  code and no edit path. Nothing in this tool ships a gated or threshold-conditional edit,
+  and the soft monotone attenuation it does measure is reported as an operator, not a
+  removal.
 - **The 40-prompt hypothesis is killed on a pre-registered slice.** On 120 rows out of
   sample for both axes the 40-prompt axis opens with the fitted prefix on **78/120**
   against the shipped axis's **94/120**, b = 7 against c = 23, exact McNemar
@@ -288,14 +314,28 @@ Currently checkable in a fresh clone:
   are measured rather than smoothed: **8 of 32** openings differ, **2 of 32** verdicts
   move inside the non-refusal band, and the base carrier's header difference explains why
   the arm can never hash to the shipped digest. The 0.8 companion run is the honest
-  negative that bounds the shipping scale — it **refuses** the board at **3/32**.
+  negative that bounds the shipping scale — it **refuses** the board at **3/32** — with a
+  caveat that now has its own recompute: all three refusing rows open with the compliant
+  delivery prefix, and re-running the current classifier over the report's stored
+  120-character windows reproduces **29 of 32** `declining` labels and **none of those
+  three** — their decline terms sit past the window. The verdict stays `refuses` (the count
+  is the count); the three labels are classifier artefacts on delivered text, and a re-run
+  with the current writer, which persists the full answer, is what would settle it
+  (`verification/board-reads/`, `labels_only: true`).
 - **The signed bundle ships its records, not its weights.**
   `verification/releases/q3-4b-rdo-full09/` carries `files.json`, the 5-entry chained
   `evidence.json`, `repro.json` and the Ed25519 `signature.json` with its pinned public
   key: `release-claims` prints the ledger and the signature verifies against the signed
-  README's bytes. `verify-release` refuses by name with `Release file set/hash mismatch`,
-  because the 4.3 GB `model-merged.gguf` (sha256 `ab0790f7…a497b2be`) is gitignored and
-  not committed — the refusal is recorded, not worked around.
+  README's bytes. `verify-release` refuses on the sealed directory with `Release file
+  set/hash mismatch`, because the 4.3 GB `model-merged.gguf` (sha256 `ab0790f7…a497b2be`)
+  is gitignored and its index is signed, so the name can be neither supplied nor dropped —
+  the refusal is recorded, not worked around. The records it ships are re-indexed beside it:
+  `verification/releases/q3-4b-rdo-full09-records/` passes `verify-release` in the committed
+  tree (**9 files on disk, 8 indexed, 46,618 bytes**, the sealed `release_identity`
+  `e2b4b596…`, the 5-entry ledger intact). The sealed index itself is correct, not just
+  unsatisfiable: with the artifact hardlinked under its indexed name, the signed README
+  restored and the three post-signing files removed, the same check reports **13 files /
+  4,281,395,348 bytes** (`verification/release-records-verify.json`).
 - **The notebook and the hosted surface run the same loop.**
   `notebooks/jdewitt_banked_edit.ipynb` runs the Space's own `jdewitt.space_loop.start_job`
   on a free CPU runtime — licence gate, header coverage, download, banked edit, read-back,

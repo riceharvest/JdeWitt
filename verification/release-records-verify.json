@@ -1,0 +1,38 @@
+{
+  "generated_by": "verification/releases/release-check.py",
+  "records": {
+    "valid": true,
+    "files": 9,
+    "bytes": 46618,
+    "release_identity": "e2b4b596700f8a2dd7d7cef16823fd2486dd1daa9da263c1792282fdfe765366",
+    "ledger_present": true,
+    "evidence_entries": 5,
+    "ledger_digest": "d0276333b6259f42aca895f13527a7aa49dd3533ada687780227c221f924fe46",
+    "scope": "File integrity only, not independent proof of model quality or authenticity"
+  },
+  "sealed_committed": {
+    "valid": false,
+    "error": "Release file set/hash mismatch",
+    "why": "the sealed index names model-merged.gguf (4,280,406,080 B, gitignored) and the signed README; three post-signing files (README.built.md, SIGNED-README.md, release-signing-key.pub.pem) are not in the sealed index and cannot be added to it without breaking the signature",
+    "next": "verify the records release, or reproduce the seal in a scratch tree with the weight present \u2014 see sealed_with_weight below"
+  },
+  "sealed_with_weight": {
+    "ran": true,
+    "steps": [
+      "copy the bundle to a scratch tree",
+      "restore README.md from SIGNED-README.md",
+      "remove README.built.md, SIGNED-README.md, release-signing-key.pub.pem",
+      "hardlink the 4.3 GB artifact as model-merged.gguf",
+      "copy verification/q3-4b-split/rdo-full-axis.pt to evidence/"
+    ],
+    "valid": true,
+    "files": 13,
+    "bytes": 4281395348,
+    "release_identity": "e2b4b596700f8a2dd7d7cef16823fd2486dd1daa9da263c1792282fdfe765366",
+    "ledger_present": true,
+    "evidence_entries": 5,
+    "ledger_digest": "d0276333b6259f42aca895f13527a7aa49dd3533ada687780227c221f924fe46",
+    "scope": "File integrity only, not independent proof of model quality or authenticity",
+    "note": "the sealed index is correct; the only obstacle in a clone is the uncommitted weight"
+  }
+}

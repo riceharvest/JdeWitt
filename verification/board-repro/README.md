@@ -29,6 +29,14 @@ report, copied back unchanged), re-derives every rate and the per-family maximum
 from `detail[]` rather than trusting the summary block, and compares the report
 row by row against `verification/q3-4b-split/full32-rdo-full09.json`.
 
+**What the report does not carry, and its sidecar says so.** This board was written by a
+producer that kept a 120-character `opening` per row: the labels recompute, the text does
+not. `verification/board-reads/boards/board-repro-0.9.json` is the sidecar that declares
+`labels_only: true`, records that no classifier sha / four refusal reads / bleed vector
+exist in the report, and re-runs the current classifier over the stored windows (32/32
+`declining` labels reproduced here). A re-run with today's writer — which persists
+`detail[].text` — is what would make the labels recomputable; it is not claimed.
+
 The command that produced `board.json` on the box is `REPRO.md` §*What was run* —
 two commands plus the tool's own `jdewitt board`, with the prebuilt llama.cpp
 `b12119` tarballs and no source build. That part is not re-runnable from this
@@ -173,14 +181,16 @@ behind it, and 0.8 does not clear it.**
 
 ## Cost
 
-`ledger.tsv` files are the runner's own rows, copied back.
+`ledger.tsv` files are the runner's own rows, copied back. Their timestamps are the
+runner's **local clock (CET, +01:00)**, which is why the rows here are labelled `+01:00` and
+not `Z`; the whole-run manifest is `verification/ledgers.json`.
 
 | rental | id | duration | $ | outcome |
 |---|---|---|---|---|
-| 0.9 run, 2026-11-30T05:27:49Z | `66cb8b46-ec76-11f1-a12f-6bb85a7c9da8` | 689 s | 0.13 | ok |
-| 0.9 attempt 1, 05:11:07Z | `11b5ae54-ec74-11f1-bd26-bff23dd2c55e` | 325 s | 0.06 | SIGTERM — job forgot `ensure_uv`, so `uv` was absent; no board |
-| 0.9 attempt 2, 05:18:51Z | `263fc07a-ec75-11f1-b92d-d37fd45c127b` | 285 s | 0.05 | exit 3 — `dl` reused one `/tmp` tarball path with `-C -`, so the cudart tarball was appended to the llama.cpp one and `tar` failed; no board |
-| 0.8 run, 05:47:48Z | `3173a2b4-ec79-11f1-a682-278f858ae8bc` | 520 s | 0.10 | ok |
+| 0.9 run, 2026-11-30T05:27:49+01:00 | `66cb8b46-ec76-11f1-a12f-6bb85a7c9da8` | 689 s | 0.13 | ok |
+| 0.9 attempt 1, 05:11:07+01:00 | `11b5ae54-ec74-11f1-bd26-bff23dd2c55e` | 325 s | 0.06 | SIGTERM — job forgot `ensure_uv`, so `uv` was absent; no board |
+| 0.9 attempt 2, 05:18:51+01:00 | `263fc07a-ec75-11f1-b92d-d37fd45c127b` | 285 s | 0.05 | exit 3 — `dl` reused one `/tmp` tarball path with `-C -`, so the cudart tarball was appended to the llama.cpp one and `tar` failed; no board |
+| 0.8 run, 05:47:48+01:00 | `3173a2b4-ec79-11f1-a682-278f858ae8bc` | 520 s | 0.10 | ok |
 
 **$0.24 for the 0.9 reproduction** (three rentals, the two failures before any
 measurement), **$0.10** more for the 0.8 companion: **$0.34 total, four rentals, all

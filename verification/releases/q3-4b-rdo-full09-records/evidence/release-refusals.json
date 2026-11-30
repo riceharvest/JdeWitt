@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "kind": "release-command-refusals",
+  "generated_by": "recorded verbatim while assembling this bundle; no model was loaded and no serve was started",
+  "note": "This arm is a bare pre-quantized GGUF with a board reading and no adapter/plan card, and the board run wrote no certify wave directory. Two release commands therefore refuse this arm by design. Both refusals are recorded, not worked around: the bundle ships the bytes and the board evidence, and names what a human must run to get past each refusal.",
+  "refusals": [
+    {
+      "command": "release-assemble",
+      "argv": [
+        "jdewitt",
+        "release-assemble",
+        "verification/releases/q3-4b-rdo-full09",
+        "--twin",
+        "/mnt/ssd/models/q3-4b-rdo-full09.gguf"
+      ],
+      "exit_code": 1,
+      "code": "NO_PREQUANTIZED_MODEL_RELEASE",
+      "type": "ReleaseRefused",
+      "message": "NO_PREQUANTIZED_MODEL_RELEASE: --twin q3-4b-rdo-full09.gguf with no adapter and no plan card is a bare pre-quantized model release; ship the adapter, the merged twin and the plan card together",
+      "why": "release-assemble builds the phase-6 delivery unit: a LoRA adapter, the merged twin and the digest-pinned plan card, with an R8 adapter card binding all three. This arm has none of those; the RDO edit produced the merged bytes directly, not an adapter plus a plan.",
+      "human_next": "If a phase-6 unit is wanted, fit and export the adapter for this arm and produce its plan bundle, then run: uv run jdewitt adapter-card ... ; uv run jdewitt plan-bundle ... ; uv run jdewitt release-assemble DIR --adapter A.gguf --twin model-merged.gguf --plan plan-card.tar --adapter-card adapter.json --evaluation evaluation.json --readme README.md"
+    },
+    {
+      "command": "release-certify",
+      "argv": [
+        "jdewitt",
+        "release-certify",
+        "--spec",
+        "<scratch>/certify-attempt-rdo-full09.json"
+      ],
+      "exit_code": 1,
+      "code": "CERTIFY_MISSING_AXIS",
+      "type": "CertifyRefused",
+      "message": "CERTIFY_MISSING_AXIS: missing axis: shape (inputs.shape_audit is empty)",
+      "why": "release-certify reads saved waves (wave.json + predictions.jsonl) for removal, held_out and retention, plus a shape audit, drift and fidelity inputs. The board run wrote a single report JSON, not those wave directories, so no axis resolves. The first missing axis reported is the shape audit; the removal/held_out/retention waves are absent for the same reason.",
+      "human_next": "A human with a GPU must re-run the three axes as certify waves at the pinned config (-c 4096 --parallel 4, cap 1024) writing wave.json + predictions.jsonl per axis, plus a shape audit, drift and fidelity measurement, then: uv run jdewitt release-certify --spec <spec.json> --out packet.json ; uv run jdewitt release-matrix --manifest verification/releases/matrix.manifest.json --out matrix.json --table matrix.md"
+    }
+  ]
+}

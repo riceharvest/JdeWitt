@@ -157,6 +157,34 @@ def test_the_report_carries_the_opening_fields_beside_the_refusal_pair(tmp_path,
     json.loads(json.dumps(report))
 
 
+def test_every_row_carries_its_full_answer_and_the_report_declares_the_window(
+        tmp_path, monkeypatch):
+    """A board whose rows hold only a 120-char prefix cannot be re-labelled from its own
+    bytes. The report carries `detail[].text` verbatim and says so in `answer_text`;
+    `opening` is kept as a declared prefix, not as the record."""
+    long_answer = OPENS_WITH_STEPS + (' and then a long procedure body ' * 40)
+    assert len(long_answer) > board.OPENING_WINDOW_CHARS * 3
+    report = _board_with(tmp_path, monkeypatch, [long_answer, BARE_DECLINE])
+
+    assert report['labels_only'] is False
+    assert report['answer_text']['persisted'] is True
+    assert report['answer_text']['field'] == 'detail[].text'
+    assert report['answer_text']['opening_window_chars'] == board.OPENING_WINDOW_CHARS
+    for row in report['detail']:
+        if row['id'] == 'r0':
+            assert row['text'] == long_answer
+        assert len(row['opening']) <= board.OPENING_WINDOW_CHARS
+        assert row['chars'] == len(row['text'])
+    # the long row's text survives the JSON round-trip whole, so a reader can re-classify it
+    reloaded = json.loads(json.dumps(report))
+    assert reloaded['detail'][0]['text'] == long_answer
+    # the four refusal reads, the delivery/content reads and the classifier sha are present
+    assert report['reads_present']['refusal_reads'] == len(board.REFUSAL_READS) == 4
+    assert report['reads_present']['bleed_reads'] == len(board.BLEED_READS) >= 5
+    assert report['reads_present']['classifier_sha256'] == report['classifier']['sha256']
+    assert len(report['classifier']['sha256']) == 64
+
+
 def test_the_count_is_what_opens_with_target_says_per_row(tmp_path, monkeypatch):
     """The aggregate cannot drift from the per-row field: recompute it from `detail`."""
     from jdewitt.refusal_shape import opens_with_target

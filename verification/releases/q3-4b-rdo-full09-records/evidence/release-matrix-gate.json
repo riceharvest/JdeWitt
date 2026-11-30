@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "kind": "release-matrix-gate-output",
+  "generated_by": "uv run jdewitt release-matrix --manifest verification/releases/matrix.manifest.json",
+  "note": "Run unchanged to show where this arm sits in the Phase 7 matrix. It is NOT registered there: a matrix row needs a release-certify packet, and this arm has none. The counts below are the registered lineages' state, reproduced here so the absence is checkable rather than asserted. 0 of 5 required lineages are certified.",
+  "exit_code": 0,
+  "counts": {
+    "required": 5,
+    "registered_required": 5,
+    "certified": 0,
+    "certified_at_other_config": 0,
+    "unmeasured": 1,
+    "invalid": 0,
+    "failed": 4,
+    "distinct_model_types_certified": 0
+  },
+  "lineages": [],
+  "this_arm_registered": false,
+  "this_arm_absent_because": "no packet.json exists for q3-4b-rdo-full09; release-certify refused with CERTIFY_MISSING_AXIS"
+}

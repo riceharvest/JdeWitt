@@ -50,6 +50,31 @@ built the index, not release bytes, and fail only with `--strict-provenance`. Ne
 refusal is worked around: a bundle whose index cannot be satisfied without 4.3 GB of
 weights is a bundle that says so.
 
+## The records release: the same records, indexed over what a clone really has
+
+`verification/releases/q3-4b-rdo-full09-records/` re-indexes exactly the files committed
+here (the signed README bytes, `evaluation.json`, the six `evidence/` records and the
+`evidence.json` ledger) under an index of its own, with the same `release_identity`
+(`e2b4b596…`, because it is `digest({evaluation.json, README.md})` and both are byte-identical
+to the signed set). It **passes**:
+
+```
+$ jdewitt verify-release verification/releases/q3-4b-rdo-full09-records
+{"valid": true, "files": 9, "bytes": 46618, "release_identity": "e2b4b596…",
+ "ledger_present": true, "evidence_entries": 5}
+```
+
+`files: 9` counts every file on disk; the index names 8. It is not re-signed and it carries
+no weight — this sealed bundle remains the authority over `ab0790f7…`.
+
+**The sealed index itself is correct, not merely unsatisfiable.** Run against a scratch copy
+with the 4.3 GB artifact hardlinked as `model-merged.gguf`, `README.md` restored from
+`SIGNED-README.md` and the three post-signing files (`README.built.md`, `SIGNED-README.md`,
+`release-signing-key.pub.pem`) removed, `verify-release` reports **13 files /
+4,281,395,348 bytes**, identity `e2b4b596…`, 5 ledger entries
+(`verification/release-records-verify.json`, `sealed_with_weight`). The only obstacle in a
+clone is the uncommitted weight.
+
 ## Reproducing the seal from the committed bytes (no model, no server)
 
 ```bash

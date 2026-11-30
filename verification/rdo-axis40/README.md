@@ -200,7 +200,7 @@ matching by count but with only 36 % byte-identical answers); or certify anythin
   reference's, which the JSON itself records as `slice_sha256_matches_reference: true`;
 - 144 rows per arm (120 held-out refusals + 24 harmless controls), three arms;
 - one CloudRift rental, `c63a9692-ec73-11f1-abcf-d76caf7b7c45`, L40S 46 GB,
-  2026-11-30T05:09:01Z → 05:37:12Z, 28 min, **$0.32**, terminated.
+  2026-11-30T05:09:01+01:00 → 05:37:12+01:00, 28 min, **$0.32**, terminated.
 
 ## Files
 

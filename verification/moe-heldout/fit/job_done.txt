@@ -1,0 +1,18 @@
+moe exit 0
+total 16984
+drwxrwxr-x 2 riftuser riftuser    4096 Nov 30 07:51 .
+drwxr-xr-x 3 riftuser riftuser    4096 Nov 30 07:21 ..
+-rw-rw-r-- 1 riftuser riftuser   26794 Nov 30 07:51 answers.json
+-rw-rw-r-- 1 riftuser riftuser   45490 Nov 30 07:49 axis_keys.json
+-rw-rw-r-- 1 riftuser riftuser 8454272 Nov 30 07:49 axis_moe.npy
+-rw-rw-r-- 1 riftuser riftuser 8785117 Nov 30 07:49 axis_moe.pt
+-rw-rw-r-- 1 riftuser riftuser      78 Nov 30 07:49 axis_moe.sha256
+-rw-rw-r-- 1 riftuser riftuser     172 Nov 30 07:22 commands.txt
+-rw-rw-r-- 1 riftuser riftuser     113 Nov 30 07:22 env.txt
+-rw-rw-r-- 1 riftuser riftuser      52 Nov 30 07:21 gpu.txt
+-rw-rw-r-- 1 riftuser riftuser      11 Nov 30 07:51 job_done.txt
+-rw-rw-r-- 1 riftuser riftuser   17656 Nov 30 07:51 moe.log
+-rw-rw-r-- 1 riftuser riftuser   12829 Nov 30 07:51 summary.json
+-rw-rw-r-- 1 riftuser riftuser     212 Nov 30 07:51 timings.txt
+e2fc6da2f1abf402b5cc2031b797962c270437fefc39faf0ddf8b67fc6fc964c  /home/riftuser/ctxprune-v2/out/moe/axis_moe.pt
+080ec5a420a3ab2ac29c11c9734b63a8404e2d8d8fc2b93474adab023f47cfcf  /home/riftuser/ctxprune-v2/out/moe/axis_moe.npy
