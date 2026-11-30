@@ -218,6 +218,24 @@ def geometry_value(config, name):
     raise ValueError(f'the model config carries no {name}, on the config or its text_config; '
                      'a fit needs the decoder geometry')
 
+
+def nonlinear_targets(graph_writers, parameter_names):
+    """Fit targets whose residual write the graph traced as non-linear.
+
+    ``graph_writers`` are module names from ``graphtrace.discover_graph``;
+    ``parameter_names`` are the ``...o_proj.weight`` / ``...down_proj.weight``
+    names the seam resolved. A writer with ``linear_write: false`` receives a
+    norm between the projection and the residual add, so a rank subtraction on
+    the weight cannot remove a direction from the stream.
+    """
+    verdicts = {writer.get('name'): bool(writer.get('linear_write')) for writer in graph_writers}
+    flagged = []
+    for name in parameter_names:
+        module = name[:-len('.weight')] if name.endswith('.weight') else name
+        if module in verdicts and not verdicts[module]:
+            flagged.append(name)
+    return flagged
+
 # What the board-clearing arm was applied at (scratch apply_by_target.py passed
 # edit_type='q8_0', repair='none' to rewrite_with_edits). Pinned, not inherited
 # from `edit`'s defaults: the emitted command has to rebuild the arm's bytes.
@@ -1228,7 +1246,7 @@ def _initial_blocks(seam, names, prompt_id_rows, corpus_ids, contrast_rows, *, r
 def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEFAULT_LAYERS,
         kinds=DEFAULT_KINDS, lr=DEFAULT_LR, seed=DEFAULT_SEED, corpus,
         target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
-        rank=DEFAULT_RANK,
+        rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False,
         init=DEFAULT_INIT, contrast_rows=None):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
 
@@ -1301,6 +1319,26 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         if match is None:  # pragma: no cover - names() only returns matching names
             raise ValueError(f'{name} is not a known writeback target')
         layer_of[name] = int(match.group(2))
+
+    if graph_check:
+        import torch
+        from .graphtrace import discover_graph
+        live_model = getattr(seam, 'model', None)
+        if live_model is None:
+            raise ValueError('the graph check needs a seam backed by a live model; '
+                             'this seam exposes none')
+        probe = seam.encode(rows[0]['prompt'], chat=True)
+        report = discover_graph(live_model,
+                                kwargs={'input_ids': probe.unsqueeze(0),
+                                        'attention_mask': torch.ones_like(probe).unsqueeze(0),
+                                        'use_cache': False})
+        flagged = nonlinear_targets(report['writers'], names)
+        if flagged and not allow_post_norm:
+            raise ValueError(
+                f'{len(flagged)} of {len(names)} fit targets write the residual through a norm '
+                f'(linear_write=false, e.g. {", ".join(flagged[:3])}): a W -= A(A^T W) edit cannot '
+                'remove a direction there. Pass allow_post_norm=True only to measure the damped '
+                'effect, not to claim an ablation')
 
     corpus_text = corpus.read_text(encoding='utf-8') if isinstance(corpus, Path) else str(corpus)
 
@@ -2112,6 +2150,8 @@ def fit_command(args):
         lr=args.lr, seed=args.seed, corpus=corpus,
         target_text=target_text if target_text is not None else DEFAULT_TARGET_TEXT,
         thinking_target=bool(getattr(args, 'thinking_target', False)),
+        graph_check=bool(getattr(args, 'graph_check', False)),
+        allow_post_norm=bool(getattr(args, 'allow_post_norm', False)),
         artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,
               args.steps, args.beta, rank=fingerprint['rank'],

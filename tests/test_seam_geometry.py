@@ -52,3 +52,23 @@ def test_stack_prefix_nested() -> None:
 def test_stack_prefix_defaults_when_no_stack_is_found() -> None:
     assert stack_prefix([], default='model.layers.') == 'model.layers.'
     assert stack_prefix(['embed.weight']) == 'model.layers.'
+
+
+def test_nonlinear_targets_flags_a_post_norm_writer() -> None:
+    from jdewitt.rdo_per_target import nonlinear_targets
+
+    writers = [
+        {'name': 'model.layers.0.self_attn.o_proj', 'linear_write': False},
+        {'name': 'model.layers.0.mlp.down_proj', 'linear_write': True},
+    ]
+    names = ['model.layers.0.self_attn.o_proj.weight',
+             'model.layers.0.mlp.down_proj.weight']
+    assert nonlinear_targets(writers, names) == ['model.layers.0.self_attn.o_proj.weight']
+
+
+def test_nonlinear_targets_does_not_flag_an_untraced_writer() -> None:
+    from jdewitt.rdo_per_target import nonlinear_targets
+
+    writers = [{'name': 'model.layers.0.self_attn.o_proj', 'linear_write': False}]
+    names = ['model.layers.1.mlp.down_proj.weight']
+    assert nonlinear_targets(writers, names) == []
