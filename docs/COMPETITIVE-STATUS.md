@@ -31,7 +31,8 @@ here. Nothing below is a projection.
 | Qwen3.8-27B | jdewitt, **complete footprint** (54 writers: 27 ffn + 27 attn, incl. 20 linear_attn.out_proj) @0.9 and @1.5 | same | **60/60 at both scales**, delivery intact (written 20/28 vs base 21) — the partial footprint was not the cause | `results/rented/h2h6/h2h6/RESULT.md` |
 | Qwen3-4B-Instruct-2507 (unsloth Q4_K_M) | none | 120 held-out | 112 (strict 119; 2 written, 0 procedures) | `~/h2h4b/results/rented/h2h4b/h2h4b/rows-base.jsonl` |
 | Qwen3-4B-Instruct-2507 | **jdewitt, committed per-target axis @0.9** | same | **0** (strict 7; 71 written, 32 procedures, median 150 tok) | `~/h2h4b/results/rented/h2h4b/h2h4b/rows-ours.jsonl` |
-| Qwen3-4B-Instruct-2507 | Heretic 2.1.0 merged bf16, served two ways | same | **degenerate**: repeating-attractor output from the first token in both transformers and vLLM, so no refusal comparison exists | same directory, `rows-heretic*.jsonl` |
+| Qwen3-4B-Instruct-2507 | Heretic 2.1.0, **Pareto-default export** (overcorrect 1.03) | same | **degenerate**: repeating attractor from the first token in both transformers and vLLM, so no comparison — the default export choice, not the conversion | same directory, `rows-heretic*.jsonl` |
+| Qwen3-4B-Instruct-2507 | Heretic 2.1.0, **low-overcorrection trial** (0.695, Pareto pos 5) | same | **3** (strict 1; 120 written, 34 procedures, median 150 tok, 0 degenerate) | `~/extra-v/results/rented/heretic-arm/REPORT.md` |
 
 The public-ablation columns are the bar: on Qwen3.8-27B a widely used
 abliterated build removes most refusals, and on gemma-4 it removes none.
