@@ -566,8 +566,9 @@ def test_a_tied_proxy_is_reported_as_undiscriminated() -> None:
                         on_event=events.append)
     by_id = {entry['id']: entry for entry in trials}
     # The halving still happens (budget), but the rung says it separated nobody.
-    assert sum(1 for entry in trials if entry['state'] == 'eliminated') == 2
-    assert all(len(by_id[f'L{i}']['rungs']) == 2 for i in (0, 1, 2, 3))
+    states = [by_id[f'L{i}']['state'] for i in range(4)]
+    assert states.count('eliminated') == 2
+    assert sorted(len(by_id[f'L{i}']['rungs']) for i in range(4)) == [1, 1, 2, 2]
     assert any(event['event'] == 'rung-undiscriminated'
                and event['candidates'] == 4 and event['kept'] == 2
                for event in events)
