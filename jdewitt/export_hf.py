@@ -56,7 +56,6 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import numpy as np
-from safetensors import TensorSpec, deserialize, safe_open, serialize_file
 
 from .answers import atomic_json
 from .errors import ExportRefused
@@ -369,6 +368,9 @@ def _encode(values, dtype, name):
 
 def _write_shard(path, arrays, spec_dtypes, metadata):
     """Serialize one shard from raw buffers, keeping every buffer alive to the call."""
+    # Lazy: the slim core install (numpy+gguf) must be able to import this
+    # module for LAYER_TENSORS; only the writers need safetensors.
+    from safetensors import TensorSpec, serialize_file
     held, specs = [], {}
     for name, array in arrays.items():
         buffer = np.ascontiguousarray(array)
@@ -387,6 +389,7 @@ def _read_shard(path):
     raises for ``BF16`` (numpy has no bfloat16); each dtype is decoded from the bytes
     actually on disk.
     """
+    from safetensors import deserialize, safe_open
     info = {}
     with safe_open(str(path), framework='numpy') as handle:
         for key in handle.keys():
