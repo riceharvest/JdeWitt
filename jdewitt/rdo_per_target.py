@@ -1348,10 +1348,11 @@ def fit_command(args):
         'kl_last': fingerprint['kl_last'],
         'fingerprint_sha256': fingerprint['fingerprint_sha256'],
         'fingerprint': str(args.out),
-        'scale': {'value': float(args.scale), 'calibration': list(SHIPPING_SCALE_SOURCES)},
+        'scale': float(args.scale),
+        'scale_calibration': {'calibration': list(SHIPPING_SCALE_SOURCES)},
     }
     if not is_shipping_scale(args.scale):
-        summary['scale']['note'] = (f'{args.scale} is not the calibrated shipping scale '
+        summary['scale_calibration']['note'] = (f'{args.scale} is not the calibrated shipping scale '
                                     f'{SHIPPING_SCALE}; it is carried through to the emitted line '
                                     f'as given and the line is NOT the arm\'s')
     if args.gguf is not None and args.records is not None and args.base is not None:

@@ -1098,6 +1098,7 @@ SCHEMAS = {
             'log': {'type': 'array'},
             'axis': {'type': 'string'},
             'scale': {'type': 'number'},
+            'scale_calibration': {'type': 'object'},
             'next_command': {'type': 'string'},
             'next_command_gap': {'type': 'string'}}},
     'presets-check.command.json': {
