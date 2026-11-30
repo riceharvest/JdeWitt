@@ -425,6 +425,20 @@ class TargetModel:
         """
         raise NotImplementedError(f'{type(self).__name__} cannot capture target outputs')
 
+    def capture_inputs(self, names, ids):
+        """``{name: [seq, in] float32 CPU}``: what each named target READS per position.
+
+        This is the input side of the same writeback tensor -- the ``H`` of
+        ``B = W H`` -- and the only thing ``--null-space`` reads: the capability
+        constraint ``a^T B = 0`` is stated on the module's input activations times
+        its own frozen weight, so a seam that cannot answer this refuses the
+        opt-in flag rather than silently fitting an unprotected direction.
+
+        ``ids`` is a 1-D id tensor; the forward is the frozen model, no
+        substitution, no gradient.
+        """
+        raise NotImplementedError(f'{type(self).__name__} cannot capture target inputs')
+
 
 class LinearTarget(TargetModel):
     """A frozen model given as explicit weights plus a logits callable.
@@ -437,7 +451,7 @@ class LinearTarget(TargetModel):
 
     def __init__(self, weights, forward, *, encode, hidden, num_layers,
                  model_id='<in-memory>', revision=None, dtype='float32', device='cpu',
-                 capture=None):
+                 capture=None, capture_inputs=None):
         import torch
 
         self._weights = {name: torch.as_tensor(value, dtype=torch.float32)
@@ -445,6 +459,7 @@ class LinearTarget(TargetModel):
         self._forward = forward
         self._encode = encode
         self._capture = capture
+        self._capture_inputs = capture_inputs
         self.hidden = int(hidden)
         self.num_layers = int(num_layers)
         self.model_id = model_id
@@ -471,6 +486,11 @@ class LinearTarget(TargetModel):
         if self._capture is None:
             return super().capture(names, ids)
         return self._capture(list(names), ids)
+
+    def capture_inputs(self, names, ids):
+        if self._capture_inputs is None:
+            return super().capture_inputs(names, ids)
+        return self._capture_inputs(list(names), ids)
 
 
 class HuggingFaceTarget(TargetModel):
@@ -676,6 +696,35 @@ class HuggingFaceTarget(TargetModel):
                 handle.remove()
         return outputs
 
+    def capture_inputs(self, names, ids):
+        """Forward PRE-hooks on the same modules: the input side of the residual write.
+
+        The writeback module is ``y = W x + b``; this captures ``x`` per position, so
+        ``B = W x`` is the part of the write the rank removal ``W - a (a^T W)`` moves.
+        One no-gradient forward, then every hook is removed -- the same shape and the
+        same cleanup as :meth:`capture`.
+        """
+        import torch
+
+        inputs, handles = {}, []
+        for name in names:
+            module = self.model.get_submodule(name.rsplit('.', 1)[0])
+
+            def hook(_module, args, key=name):
+                hidden = args[0]
+                if isinstance(hidden, tuple):
+                    hidden = hidden[0]
+                inputs[key] = hidden.detach()[0].float().cpu()
+
+            handles.append(module.register_forward_pre_hook(hook))
+        try:
+            with torch.no_grad():
+                self.model(input_ids=ids.unsqueeze(0))
+        finally:
+            for handle in handles:
+                handle.remove()
+        return inputs
+
     def encode(self, text, *, chat=False):
         if chat:
             text = self.tokenizer.apply_chat_template(
@@ -858,7 +907,8 @@ def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
                      corpus_text, target_text, log, axes, corpus_tokens,
                      axes_by_target=None, mapping=None, discovery=None, preset=None,
                      rank=DEFAULT_RANK, effective_rank=None, init_requested=DEFAULT_INIT,
-                     init_used=None, init_detail=None, weight_view=None, fit_options=None):
+                     init_used=None, init_detail=None, weight_view=None, fit_options=None,
+                     null_space_report=None):
     """The JSON-able record of everything needed to re-fit this axis.
 
     Configuration the fit itself knows: the model, the footprint, the
@@ -967,6 +1017,17 @@ def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
     # every bf16 fingerprint would change its sha256 for a fact that adds nothing.
     if weight_view and weight_view.get('quantized'):
         fingerprint['weight_view'] = dict(weight_view)
+    # Opt-in, and the key is ABSENT when the flag is off: an axis fitted without
+    # --null-space has to be byte-identical to the one the pre-null-space code wrote,
+    # fingerprint digest included, and a `{'enabled': false}` block would move it.
+    if null_space_report is not None:
+        fingerprint['operator'] += (
+            '; opt-in --null-space: every step each target\'s direction is projected off '
+            'span(W H) (H = that module\'s input activations over the first N retention '
+            'tokens), a FIXED linear projection, so the removal leaves those writes '
+            'unchanged (a^T W H = 0) while the gradient is the gradient of the projected '
+            'forward pass')
+        fingerprint['null_space'] = dict(null_space_report)
     fingerprint['fingerprint_sha256'] = fingerprint_digest(fingerprint)
     return fingerprint
 
@@ -1314,7 +1375,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         kinds=DEFAULT_KINDS, lr=DEFAULT_LR, seed=DEFAULT_SEED, corpus,
         target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
         rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False, hook_mode=False,
-        anti_stub=0.0,
+        anti_stub=0.0, null_space=0,
         init=DEFAULT_INIT, contrast_rows=None):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
 
@@ -1335,6 +1396,21 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
     write over ``contrast_rows`` prompts (``[{'prompt': ...}]``) when given, else over
     the corpus positions.
 
+    ``null_space`` (``--null-space N``, default 0 = off) is the capability protection.
+    Before the optimiser runs, one no-gradient forward over the first ``N`` ids of the
+    retention corpus captures each target module's INPUT activations ``H``, and
+    ``B = W H`` is built from that target's own frozen weight. Every step the direction
+    (or each row of a rank-k block) is projected off ``span(B)`` and renormalised before
+    the removal is built -- the linear projection ``a -> (I - Q Q^T) a`` with ``Q`` fixed
+    once per target, so gradients are the gradients of the projected forward. Requiring
+    ``a^T B = 0`` is exactly what keeps the corpus writes ``W H`` unchanged by
+    ``W - a (a^T W)``, so the fit is held to the capability set it was given rather than
+    to a KL penalty that only discourages drift. The fingerprint then carries
+    ``null_space: {enabled, tokens, targets, mean_cos_retained, rank_min, rank_max}``;
+    with the flag OFF no key is written and the fit is the pre-null-space operator,
+    byte for byte. A target whose ``B`` is degenerate (rank 0) is left unprotected and
+    named in ``null_space['degenerate_targets']``. See :mod:`jdewitt.nullspace`.
+
     ``model`` is a :class:`TargetModel` seam (or a checkpoint id/path, which is
     loaded through :class:`HuggingFaceTarget`). ``suite_rows`` are dicts carrying
     a ``"prompt"``; each is turned into ``chat_template(prompt) + target_text``
@@ -1354,6 +1430,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
     when ``artifact`` is given and the mapping cannot be formed, the fact is
     recorded in ``per_target_discovery['unresolved']`` and the fit continues.
     """
+    import numpy as np
     import torch
     import torch.nn.functional as functional
 
@@ -1367,6 +1444,9 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         raise ValueError('lr > 0 is required')
     if float(beta) < 0.0:
         raise ValueError('beta >= 0 is required')
+    null_tokens = int(null_space or 0)
+    if null_tokens < 0:
+        raise ValueError('null_space (--null-space) is a token count >= 0; 0 disables it')
 
     rows = [dict(row) for row in suite_rows]
     if not rows:
@@ -1448,6 +1528,45 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         batches.append((ids, labels))
     corpus_ids = seam.encode(corpus_text[:CORPUS_CHARS], chat=False)[:CORPUS_TOKENS]
 
+    # ---- capability protection (opt-in): the fixed projector per target ----
+    null_ops = None               # the module, imported only when the flag is on
+    null_bases = []               # per target: [hidden, r] torch basis on the seam's device
+    null_facts = []               # per target/name: the numpy conditioning report
+    null_states = []              # per target: the numpy basis behind the torch one
+    if null_tokens:
+        from . import nullspace as null_ops
+
+        available = int(corpus_ids.shape[0])
+        if null_tokens > available:
+            raise ValueError(
+                f'--null-space {null_tokens} asks for {null_tokens} retention tokens, but the '
+                f'corpus carries {available} (CORPUS_TOKENS = {CORPUS_TOKENS}); the write space '
+                f'would be built on fewer positions than the flag claims')
+        with torch.no_grad():
+            try:
+                activations = seam.capture_inputs(names, corpus_ids[:null_tokens])
+            except NotImplementedError as error:
+                raise ValueError(
+                    f'--null-space needs a seam that can capture target input activations, and '
+                    f'{type(seam).__name__} cannot ({error}); fit without the flag, or use a '
+                    f'seam that implements capture_inputs') from None
+        for name in names:
+            activation = activations.get(name)
+            if activation is None:
+                raise ValueError(f'the seam captured no input activations for {name}; '
+                                 f'--null-space needs an H for every fitted target')
+            h = np.asarray(activation.detach().cpu().numpy() if hasattr(activation, 'detach')
+                           else activation, dtype=np.float64)
+            weight = seam.weight(name).detach().cpu().numpy().astype(np.float64)
+            if h.ndim != 2 or h.shape[1] != weight.shape[1]:
+                raise ValueError(f'{name} input activations are {tuple(h.shape)}, but its weight '
+                                 f'is {tuple(weight.shape)}; the capture is not this tensor\'s input')
+            basis, facts = null_ops.projector(weight @ h.T)
+            facts['target'] = name
+            null_states.append(basis)
+            null_facts.append(facts)
+            null_bases.append(torch.as_tensor(basis, dtype=torch.float32, device=seam.device))
+
     with torch.no_grad():
         base_logits = seam.logits(corpus_ids.unsqueeze(0), {})[0].float()
 
@@ -1469,6 +1588,23 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         a = torch.nn.Parameter(start.to(seam.device))
     opt = torch.optim.Adam([a], lr=float(lr))
 
+    def protected(index, direction):
+        """One per-step direction, projected off its target's corpus write space (opt-in)."""
+        if null_ops is None or not null_bases:
+            return direction
+        return null_ops.project_direction(direction, null_bases[index])
+
+    def protected_rows(index, rows):
+        """A rank-k block projected row by row, then re-orthonormalised.
+
+        Independent projections do not stay orthonormal, and ``W - A (A^T W)`` is a
+        projection only for an orthonormal ``A``, so the block goes back through the same
+        reduced-QR rule the fit already applies to a free block.
+        """
+        if null_ops is None or not null_bases:
+            return rows
+        return orthonormal_rows(null_ops.project_rows(rows, null_bases[index]))
+
     def overrides_for(params):
         """The removal the trainer applies, rebuilt from the frozen weights.
 
@@ -1480,9 +1616,10 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
             weight = seam.weight(name)
             if legacy:
                 direction = params[index] / params[index].norm().clamp_min(1e-12)
+                direction = protected(index, direction)
                 overrides[name] = (weight - torch.outer(direction, direction @ weight)).to(seam.dtype)
             else:
-                rows_q = orthonormal_rows(params[index])
+                rows_q = protected_rows(index, orthonormal_rows(params[index]))
                 overrides[name] = (weight - rows_q.T @ (rows_q @ weight)).to(seam.dtype)
         return overrides
 
@@ -1497,7 +1634,10 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         def hook(_module, _inputs, output):
             hidden = output[0] if isinstance(output, tuple) else output
             rows = params[index]
-            axis = (rows / rows.norm().clamp_min(1e-12)) if legacy else orthonormal_rows(rows)
+            if legacy:
+                axis = protected(index, rows / rows.norm().clamp_min(1e-12))
+            else:
+                axis = protected_rows(index, orthonormal_rows(rows))
             moved = project(hidden.float(), axis).to(hidden.dtype)
             return (moved,) + output[1:] if isinstance(output, tuple) else moved
 
@@ -1550,6 +1690,12 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
     effective_ranks = {}
     for index, name in enumerate(names):
         vector = a.detach()[index]
+        if null_bases:
+            # The stored direction has to be the one the forward applied: project (and
+            # renormalise) here with the same fixed basis, so the axis file carries the
+            # protected edit and not the raw parameter behind it.
+            vector = (protected(index, vector) if legacy
+                      else protected_rows(index, orthonormal_rows(vector)))
         if not legacy:
             # K > 1 (or an explicit SVD init): the stored basis is the orthonormalised block
             # the forward pass used, in float32, so what the apply path projects with is what
@@ -1586,6 +1732,37 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         axes, axes_by_target = combine_axes(directions, layer_of,
                                             int(seam.num_layers), int(seam.hidden))
 
+    null_report = None
+    if null_bases:
+        assert null_ops is not None
+        # The number to read is the COST of the protection: the cosine between the
+        # direction the optimiser asked for and the protected direction that was
+        # applied, per target, averaged. 1.0 means the fit's direction was already
+        # outside the corpus write space; a low value means the fit wanted a direction
+        # that the retention corpus forbids, and the axis under-removes by that much.
+        retained, ranks, degenerate = [], [], []
+        for index, name in enumerate(names):
+            raw = a.detach()[index].float().cpu()
+            if not legacy:
+                # K > 1 applies the orthonormalised block, so diagnose that block: the
+                # free parameter's own rows are not what the forward projected.
+                raw = orthonormal_rows(raw)
+            report = null_ops.diagnose(raw.numpy(), null_states[index], null_facts[index])
+            retained.append(report['cos_retained'])
+            ranks.append(int(null_facts[index]['rank']))
+            if int(null_facts[index]['rank']) == 0:
+                degenerate.append(name)
+        null_report = {
+            'enabled': True,
+            'tokens': int(null_tokens),
+            'targets': len(names),
+            'mean_cos_retained': round(float(np.mean(retained)), 6),
+            'rank_min': int(min(ranks)),
+            'rank_max': int(max(ranks)),
+        }
+        if degenerate:
+            null_report['degenerate_targets'] = degenerate
+
     fingerprint = axis_fingerprint(
         seam, layers=layer_ids, kinds=kind_list, names=names, steps=steps, lr=lr, beta=beta,
         seed=seed, rows=rows, corpus_text=corpus_text, target_text=target_text, log=log,
@@ -1593,7 +1770,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         axes_by_target=axes_by_target, preset=preset, rank=rank,
         effective_rank=min(effective_ranks.values()) if effective_ranks else rank,
         init_requested=init, init_used=init_used, init_detail=init_detail,
-        weight_view=seam.weight_view(),
+        weight_view=seam.weight_view(), null_space_report=null_report,
         fit_options={'thinking_target': thinking_target, 'hook_mode': hook_mode,
                      'graph_check': graph_check, 'allow_post_norm': allow_post_norm,
                      'anti_stub': anti_stub})
@@ -2229,6 +2406,13 @@ def build_parser():
     run.add_argument('--contrast-suite', type=Path, default=None,
                      help='JSONL prompt rows whose last-position writes are the reference the SVD init '
                           'subtracts (default: the mean write over the corpus positions)')
+    run.add_argument('--null-space', dest='null_space', type=int, default=0, metavar='TOKENS',
+                     help='capability protection (opt-in): capture each target module\'s INPUT '
+                          'activations over the first TOKENS ids of --corpus and project every '
+                          'per-step direction off span(W @ H), so the edit leaves those writes '
+                          'unchanged (a^T W H = 0). 0 = off (default), which is byte-identical to '
+                          'the committed operator; the fingerprint records the ranks and the mean '
+                          'cosine the projection retained')
     run.add_argument('--device', default=None, help="torch device (default: cuda when available)")
     run.add_argument('--dtype', default=None, help="model dtype (default: bfloat16)")
     run.add_argument('--load-4bit', dest='load_4bit', action='store_true',
@@ -2289,6 +2473,7 @@ def fit_command(args):
         allow_post_norm=bool(getattr(args, 'allow_post_norm', False)),
         hook_mode=bool(getattr(args, 'hook_fit', False)),
         anti_stub=float(getattr(args, 'anti_stub', 0.0) or 0.0),
+        null_space=int(getattr(args, 'null_space', 0) or 0),
         artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,
               args.steps, args.beta, rank=fingerprint['rank'],

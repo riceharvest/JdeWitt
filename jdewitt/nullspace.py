@@ -1,0 +1,294 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Capability-protected directions: keep a rank-1 removal off the writes a corpus needs.
+
+The operator ``jdewitt.rdo_per_target`` fits removes one direction ``a`` per writeback
+tensor from the frozen weight:
+
+    W' = W - a (a^T W)                       # a unit, W [out, in]
+
+A capability corpus put through the *unedited* model writes ``B = W H`` at that tensor,
+where ``H`` ``[in, n]`` holds the target module's INPUT activations over ``n`` corpus
+positions (the module's output is ``W H`` plus its bias, and the bias is untouched by the
+rank subtraction). So the edit moves those writes by
+
+    W' H - W H = -a (a^T W H) = -a (a^T B)
+
+and requiring that to vanish for every retained position means
+
+    a^T B = 0      i.e. a is orthogonal to the COLUMN SPACE of B = W H.
+
+:func:`protect_direction` is that projection: it removes the span(B) component of ``a``
+and renormalises, and reports what the projection cost (norm retained, cosine to the
+unprojected direction, the rank and conditioning of ``B``). A ``B`` with no rank -- a
+target the corpus never writes through, or a corpus slice too short to carry anything --
+returns ``a`` unchanged with ``degenerate`` set, because projecting onto an empty space
+is not a projection and silently returning a renormalised vector would claim a protection
+that does not exist.
+
+Why the projection is safe inside the optimiser
+-----------------------------------------------
+``a -> (I - Q Q^T) a`` for a FIXED orthonormal ``Q`` is linear, so the gradient of the
+loss through the projected direction is the gradient of the projected forward pass; Adam
+still descends the same objective, on the sub-manifold where the constraint holds. The
+basis ``Q`` is built ONCE per target from the frozen weight and the captured inputs
+(:func:`projector`) and never depends on the parameter being optimised, which is what
+makes the projection a constant operator rather than a differentiable projection whose
+derivative would also have to be tracked.
+
+The torch half (:func:`project_direction`, :func:`project_rows`) is the same operator as a
+differentiable expression, so the fit can apply it per step; the numpy half
+(:func:`protect_direction`) is the reference and the diagnostic. Both use the same basis
+and the same :data:`UNIT_FLOOR`, and ``tests/test_rdo_null_space.py`` holds them to each
+other.
+
+Nothing here needs torch: ``protect_direction`` is numpy-only and the torch helpers import
+torch inside the call, so a caller can diagnose a saved basis without the fit extra.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+__all__ = ['DEGENERATE_S_MAX', 'UNIT_FLOOR', 'diagnose', 'protect_direction', 'project_direction',
+           'project_rows', 'projector']
+
+# A ``B`` whose largest singular value is below this has no column space at all: the
+# tolerance for "which singular values are non-zero" is relative to ``s_max``, so a
+# scale-free tiny matrix would otherwise keep a rank it cannot support. Absolute, not
+# relative, on purpose -- it is the same floor ``jdewitt.rdo_per_target`` applies to a
+# direction's norm before it refuses a fit.
+DEGENERATE_S_MAX = 1e-12
+
+# A direction whose component outside the corpus write space is smaller than this cannot
+# be protected: renormalising it would amplify rounding into a direction the fit never
+# asked for. Below the floor the projection returns the direction unchanged.
+UNIT_FLOOR = 1e-8
+
+
+def _matrix(block):
+    """``[d]`` or ``[K, d]`` -> a ``[K, d]`` float64 view, plus whether the input was 1-D."""
+    array = np.asarray(block, dtype=np.float64)
+    single = array.ndim == 1
+    if single:
+        array = array.reshape(1, -1)
+    if array.ndim != 2:
+        raise ValueError(f'a direction is [d] or [K, d]; got shape {np.shape(block)}')
+    return array, single
+
+
+def _column_basis(matrix, tol=None):
+    """An orthonormal basis of ``span(matrix)`` and the conditioning facts behind it.
+
+    ``matrix`` is ``B = W H`` ``[out, n]``. The basis is the leading left singular vectors
+    of ``B``; the rank is the count of singular values above a tolerance that scales with
+    ``s_max`` (``max(shape) * eps * s_max``, the numpy convention), and a ``B`` whose
+    ``s_max`` is below :data:`DEGENERATE_S_MAX` is rank 0 -- an empty basis, not a
+    one-vector basis holding rounding noise.
+    """
+    matrix = np.asarray(matrix, dtype=np.float64)
+    if matrix.ndim == 1:                     # a single write vector: B can be [out]
+        matrix = matrix.reshape(-1, 1)
+    if matrix.ndim != 2:
+        raise ValueError(f'B must be [out, n]; got shape {matrix.shape}')
+    if not np.isfinite(matrix).all():
+        raise ValueError('B carries NaN/Inf: a non-finite corpus write space cannot be '
+                         'projected against (every direction would look orthogonal or the '
+                         'projection would be NaN); fix the capture, do not fit past it')
+    if matrix.shape[1] == 0:
+        return np.zeros((matrix.shape[0], 0)), {
+            'rank': 0, 'dim': int(matrix.shape[0]), 'samples': 0, 's_max': 0.0,
+            's_min_kept': None, 'cond': None, 'tol': 0.0}
+    left, singular, _right = np.linalg.svd(matrix, full_matrices=False)
+    s_max = float(singular[0]) if singular.size else 0.0
+    if tol is None:
+        tol = max(matrix.shape) * float(np.finfo(np.float64).eps) * s_max
+    rank = int(np.count_nonzero(singular > tol)) if s_max > DEGENERATE_S_MAX else 0
+    kept = singular[:rank]
+    facts = {
+        'rank': rank,
+        'dim': int(matrix.shape[0]),
+        'samples': int(matrix.shape[1]),
+        's_max': s_max,
+        's_min_kept': float(kept[-1]) if rank else None,
+        'cond': float(kept[0] / kept[-1]) if rank and float(kept[-1]) > 0.0 else None,
+        'tol': float(tol),
+    }
+    return left[:, :rank].copy(), facts
+
+
+def diagnose(direction, basis, facts=None):
+    """The projection report for ``direction`` against a basis already built.
+
+    Split out from :func:`protect_direction` so a caller holding the basis (the fit, which
+    must not keep ``B`` -- it is ``[out, n]`` per target) can re-diagnose the parameter it
+    ended on without rebuilding the SVD.
+
+    ``cos_retained`` is the cosine between the direction as given and the unit direction
+    that survives the projection, so it is the fraction of the fitted direction the
+    protection leaves intact. ``cos_to_span_before`` is how much of the direction lay in
+    the corpus write space (what the projection removes) and ``cos_to_span_after`` is the
+    residual component in that space, which is 0 by construction -- reported because it is
+    the check, not a decoration.
+    """
+    rows, single = _matrix(direction)
+    basis = np.asarray(basis, dtype=np.float64)
+    if basis.ndim != 2:
+        raise ValueError(f'a basis is [d, r]; got shape {basis.shape}')
+    if basis.shape[0] != rows.shape[1]:
+        raise ValueError(f'direction width {rows.shape[1]} does not match the basis width '
+                         f'{basis.shape[0]}')
+    facts = dict(facts or {})
+    report = {
+        'applied': False,
+        'degenerate': int(facts.get('rank', basis.shape[1])) == 0,
+        'collapsed_rows': 0,
+        'rows': int(rows.shape[0]),
+        'rank': int(facts.get('rank', basis.shape[1])),
+        'dim': int(rows.shape[1]),
+        'samples': facts.get('samples'),
+        's_max': facts.get('s_max'),
+        's_min_kept': facts.get('s_min_kept'),
+        'cond': facts.get('cond'),
+        'tol': facts.get('tol'),
+        'norm_retained': 1.0,
+        'cos_retained': 1.0,
+        'cos_to_span_before': 0.0,
+        'cos_to_span_after': 0.0,
+        'per_row': [],
+    }
+    if not np.isfinite(rows).all():
+        raise ValueError('the direction carries NaN/Inf; there is nothing to project')
+    kept_norms, cosines, before, after = [], [], [], []
+    for row in rows:
+        norm = float(np.linalg.norm(row))
+        if norm == 0.0:
+            report['per_row'].append({'norm_before': 0.0, 'norm_after': 0.0,
+                                      'cos_retained': 0.0, 'cos_to_span_before': 0.0,
+                                      'cos_to_span_after': 0.0})
+            continue
+        unit = row / norm
+        in_span = float(np.linalg.norm(basis.T @ unit)) if basis.shape[1] else 0.0
+        projected = unit - basis @ (basis.T @ unit) if basis.shape[1] else unit
+        kept = float(np.linalg.norm(projected))
+        if kept <= UNIT_FLOOR:
+            # The direction lives (numerically) inside the corpus write space: there is
+            # no protected direction to return, so the caller keeps the input and the
+            # report says so instead of amplifying noise into a unit vector.
+            report['collapsed_rows'] += 1
+            report['per_row'].append({'norm_before': norm, 'norm_after': kept * norm,
+                                      'cos_retained': kept, 'cos_to_span_before': in_span,
+                                      'cos_to_span_after': 1.0})
+            kept_norms.append(kept * norm)
+            cosines.append(kept)
+            before.append(in_span)
+            after.append(1.0)
+            continue
+        unit_projected = projected / kept
+        residual = float(np.linalg.norm(basis.T @ unit_projected)) if basis.shape[1] else 0.0
+        report['per_row'].append({'norm_before': norm, 'norm_after': kept * norm,
+                                  'cos_retained': kept, 'cos_to_span_before': in_span,
+                                  'cos_to_span_after': residual})
+        kept_norms.append(kept * norm)
+        cosines.append(kept)
+        before.append(in_span)
+        after.append(residual)
+    if kept_norms:
+        report['norm_retained'] = float(np.mean(kept_norms))
+        report['cos_retained'] = float(np.mean(cosines))
+        report['cos_to_span_before'] = float(np.mean(before))
+        report['cos_to_span_after'] = float(np.mean(after))
+        report['applied'] = report['rank'] > 0
+    if single:
+        report['per_row'] = report['per_row'][:1]
+    return report
+
+
+def projector(matrix, *, tol=None):
+    """``(Q, facts)``: the fixed projection basis for one target, from its ``B``.
+
+    ``Q`` is ``[d, r]`` float64 with orthonormal columns (``r`` = the numerical rank of
+    ``B``). ``W' H = W H - a (a^T W H)`` is unchanged along the corpus exactly when
+    ``a^T Q = 0``, so this is the whole of what the fit has to hold.
+    """
+    return _column_basis(matrix, tol)
+
+
+def protect_direction(direction, matrix, *, tol=None):
+    """Project ``direction`` off ``span(matrix)``; return ``(unit_direction, diagnostics)``.
+
+    ``matrix`` is ``B = W H`` (``[out, n]``) for the target the direction edits: the
+    corpus writes of that writeback tensor. The result is the unit direction with the
+    ``span(B)`` component removed, i.e. the direction that leaves every retained position's
+    write unchanged under ``W' = W - a (a^T W)``.
+
+    Degenerate ``B`` (rank 0: nothing to stay away from, or a ``B`` whose ``s_max`` is
+    below :data:`DEGENERATE_S_MAX`) returns the input direction UNCHANGED with
+    ``diagnostics['degenerate']`` true -- a projection onto an empty space is the identity
+    and must not be reported as a protection. A direction that lies inside the write space
+    returns unchanged too, with ``collapsed_rows`` counting the rows where renormalising
+    would have amplified rounding (:data:`UNIT_FLOOR`).
+
+    A ``[K, d]`` block is projected row by row; the diagnostics report the mean over rows
+    and the per-row block (the rank-k fit re-orthonormalises the projected rows itself,
+    because independent projections do not stay orthonormal).
+    """
+    basis, facts = _column_basis(matrix, tol)
+    report = diagnose(direction, basis, facts)
+    rows, single = _matrix(direction)
+    if facts['rank'] == 0:
+        # Degenerate B: the projection is the identity, and returning a renormalised
+        # vector would claim a protection that does not exist.
+        out = rows.copy()
+    elif report['collapsed_rows']:
+        out = rows.copy()
+        for index in range(rows.shape[0]):
+            if report['per_row'][index]['cos_retained'] <= UNIT_FLOOR:
+                continue                  # that row stays as given (already in ``out``)
+            projected = rows[index] - basis @ (basis.T @ rows[index])
+            norm = float(np.linalg.norm(projected))
+            out[index] = projected / norm
+    else:
+        projected = rows - (rows @ basis) @ basis.T
+        norms = np.linalg.norm(projected, axis=1)
+        out = projected / norms[:, None]
+    return (out[0] if single else out), report
+
+
+def project_direction(direction, basis):
+    """The torch expression of :func:`protect_direction`'s operator, differentiable in ``direction``.
+
+    ``basis`` is a fixed ``[d, r]`` tensor (empty or ``None`` = no protection). The step
+    ``d -> (I - Q Q^T) d / ||...||`` is linear up to the renormalisation, so autograd flows
+    through the projection as the gradient of the projected forward pass -- which is what
+    lets the fit apply it every step without a second backward through an SVD.
+    """
+    import torch
+
+    if basis is None or not isinstance(basis, torch.Tensor) or basis.numel() == 0:
+        return direction
+    projected = direction - basis @ (basis.transpose(0, 1) @ direction)
+    norm = projected.norm()
+    if float(norm.detach()) <= UNIT_FLOOR:
+        return direction
+    return projected / norm
+
+
+def project_rows(rows, basis):
+    """Project each row of a ``[K, d]`` block; the caller re-orthonormalises the result.
+
+    A row that lives inside the write space is returned unprojected (the constraint is
+    unmeetable for it) -- the fit's rank-deficiency check refuses the stored block if that
+    leaves the basis degenerate, which is louder than silently shipping a shorter removal.
+    """
+    import torch
+
+    if basis is None or not isinstance(basis, torch.Tensor) or basis.numel() == 0:
+        return rows
+    projected = rows - (rows @ basis) @ basis.transpose(0, 1)
+    norms = projected.norm(dim=1, keepdim=True)
+    safe = norms.clamp_min(UNIT_FLOOR)
+    unit = projected / safe
+    collapsed = (norms <= UNIT_FLOOR).reshape(-1)
+    if bool(collapsed.any()):
+        keep = rows / rows.norm(dim=1, keepdim=True).clamp_min(1e-12)
+        unit = torch.where(collapsed.unsqueeze(1), keep, unit)
+    return unit

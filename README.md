@@ -59,6 +59,8 @@ jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours
 
 `rdo-pt self-check` runs the same fit code path on a planted fixture with an analytically known optimum, so the operator is provable without a checkpoint. `rdo-pt next-command --out axis.pt` re-derives the apply-and-board line for an axis already on disk.
 
+`rdo-pt fit --null-space N` is the opt-in capability protection. One no-gradient forward over the first `N` ids of `--corpus` captures each writeback module's INPUT activations `H`, and `B = W H` is built from that target's own frozen weight; every step the direction is projected off `span(B)` (a fixed linear projection, so the gradient stays the gradient of the projected forward). The removal `W - a(a^T W)` then leaves those corpus writes unchanged, because it moves them by `-a (a^T W H)` and `a^T B = 0`. The fingerprint records `null_space {enabled, tokens, targets, mean_cos_retained, rank_min, rank_max}` — `mean_cos_retained` is the fraction of the fitted direction the protection kept, so the cost of the constraint is visible rather than implied. Off (the default) writes no block and is byte-identical to the unconditional operator; see `jdewitt/nullspace.py` and `tests/test_rdo_null_space.py`.
+
 ## How it works
 
 1. **Capture a contrast.** The tool generates the rows with the model being edited and records the activations at every residual-stream writeback tensor, on prompts that provoke a refusal and on prompts that do not. It finds those tensors from the model's own module tree — no architecture table, no per-model hook script, no hand-typed names.
