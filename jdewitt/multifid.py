@@ -703,6 +703,15 @@ def run_search(candidates, evaluator, rungs, gates, on_event=None):
             break
         ranked = rank_trials([trials[key] for key in survivors])
         keep = max(1, math.ceil(len(survivors) * rung.keep))
+        primary = {trials[key]['metrics'].get('refusal_rate')
+                   for key in survivors if trials[key]['metrics']}
+        if len(primary) == 1 and len(survivors) > keep and on_event is not None:
+            # The proxy cannot separate these candidates, so this rung's ranking
+            # is driven by damage and strength, not by refusal. The halving still
+            # buys budget, but the report must not read the pick as evidence.
+            on_event({'event': 'rung-undiscriminated', 'rung': rung.index,
+                      'candidates': len(survivors),
+                      'refusal_rate': next(iter(primary)), 'kept': keep})
         kept = [trial['id'] for trial in ranked[:keep]]
         for key in survivors:
             if key not in kept:
@@ -810,6 +819,19 @@ def _file_sha(path):
         for chunk in iter(lambda: stream.read(1 << 20), b''):
             hasher.update(chunk)
     return hasher.hexdigest()
+
+
+def _bound_artifact_sha(args):
+    """The artifact digest bound into both the plan and the reproduction manifest.
+
+    A run that named the artifact but not its digest must bind the digest it
+    read; otherwise the manifest says ``artifact_sha256: null`` while the plan
+    it accompanies pins the same file, and the manifest cannot be replayed.
+    """
+    sha = getattr(args, 'artifact_sha256', None)
+    if sha is None and getattr(args, 'artifact', None) is not None:
+        sha = _file_sha(args.artifact)
+    return sha
 
 
 def plan_from_trial(trial, *, artifact=None, artifact_sha256=None, records=None,
@@ -1422,12 +1444,12 @@ def search_command(args):
                         on_event=events.append if args.events else None)
     plan_document = None
     plan_path = None
+    # Resolve the bound digest once: the plan and the reproduction manifest must
+    # carry the same value, or the manifest cannot be replayed against an artifact.
+    artifact_sha = _bound_artifact_sha(args)
     recommended, refusal = recommend(trials, gates)
     if recommended is not None:
         winner = next(trial for trial in trials if trial['id'] == recommended)
-        artifact_sha = args.artifact_sha256
-        if args.artifact is not None and artifact_sha is None:
-            artifact_sha = _file_sha(args.artifact)
         plan_document = plan_from_trial(
             winner, artifact=args.artifact, artifact_sha256=artifact_sha, records=args.records,
             axis_space=args.axis_space, edit_type=args.edit_type, min_cos=args.min_cos)
@@ -1440,7 +1462,7 @@ def search_command(args):
         plan_sha = _file_sha(plan_path) if plan_path is not None else None
         manifest_document = manifest(
             space, rungs, gates, trials, evaluator_basis=evaluator.basis,
-            records_sha256=_file_sha(args.records), artifact_sha256=args.artifact_sha256,
+            records_sha256=_file_sha(args.records), artifact_sha256=artifact_sha,
             plan_sha256=plan_sha, seed=args.seed, row_cap=row_cap,
             notes=[f'run digest {digest({"records": _file_sha(args.records), "space": space.as_dict()})}'])
         manifest_path = Path(args.manifest_out)

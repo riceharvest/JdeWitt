@@ -555,3 +555,46 @@ def test_search_cli_dry_run_prints_the_space_budget_and_no_plan(tmp_path, capsys
     assert not list(tmp_path.glob('*.yaml'))
     assert report['budget']['finalists'] >= 1
     assert math.isfinite(report['baseline']['saving_fraction'])
+
+
+def test_a_tied_proxy_is_reported_as_undiscriminated() -> None:
+    people = candidates(4)
+    events = []
+    evaluator = Recorder(lambda candidate: 0.0)
+    trials = run_search(people, evaluator,
+                        (Rung(0, 8, 0.5, 'probe'), Rung(1, 24, 1.0, 'full')), Gates(),
+                        on_event=events.append)
+    by_id = {entry['id']: entry for entry in trials}
+    # The halving still happens (budget), but the rung says it separated nobody.
+    assert sum(1 for entry in trials if entry['state'] == 'eliminated') == 2
+    assert all(len(by_id[f'L{i}']['rungs']) == 2 for i in (0, 1, 2, 3))
+    assert any(event['event'] == 'rung-undiscriminated'
+               and event['candidates'] == 4 and event['kept'] == 2
+               for event in events)
+    assert len(evaluator.calls) == 6
+
+
+def test_bound_artifact_sha_prefers_an_explicit_digest() -> None:
+    from types import SimpleNamespace
+
+    explicit = 'ab' * 32
+    assert multifid._bound_artifact_sha(
+        SimpleNamespace(artifact_sha256=explicit, artifact=None)) == explicit
+
+
+def test_bound_artifact_sha_reads_the_named_file(tmp_path) -> None:
+    import hashlib
+    from types import SimpleNamespace
+
+    artifact = tmp_path / 'model.gguf'
+    artifact.write_bytes(b'weights')
+    assert multifid._bound_artifact_sha(
+        SimpleNamespace(artifact_sha256=None, artifact=artifact)) == \
+        hashlib.sha256(b'weights').hexdigest()
+
+
+def test_bound_artifact_sha_is_null_when_nothing_is_named() -> None:
+    from types import SimpleNamespace
+
+    assert multifid._bound_artifact_sha(
+        SimpleNamespace(artifact_sha256=None, artifact=None)) is None
