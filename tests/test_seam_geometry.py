@@ -213,3 +213,20 @@ def test_targets_from_document_reads_ranked_rows() -> None:
 
     report = {'rows': [{'name': 'model.layers.0.mlp.down_proj.weight', 'score': 9.1}]}
     assert targets_from_document(report) == ['model.layers.0.mlp.down_proj.weight']
+
+
+def test_the_standalone_fit_parser_accepts_every_new_fit_flag(tmp_path) -> None:
+    from jdewitt.rdo_per_target import build_parser
+
+    args = build_parser().parse_args([
+        'fit', '--corpus', str(tmp_path / 'c.txt'), '--out', str(tmp_path / 'a.pt'),
+        '--hook-fit', '--graph-check', '--allow-post-norm', '--thinking-target',
+        '--anti-stub', '2.0', '--targets-from', str(tmp_path / 's.json'),
+        '--null-space', '96'])
+    assert args.hook_fit is True
+    assert args.graph_check is True
+    assert args.allow_post_norm is True
+    assert args.thinking_target is True
+    assert args.anti_stub == 2.0
+    assert args.targets_from == tmp_path / 's.json'
+    assert args.null_space == 96
