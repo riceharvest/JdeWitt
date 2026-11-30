@@ -284,19 +284,22 @@ and ran first.
 | `--dtype fp8`, synthetic untied `lm_head` | **PASS** | identical to the control |
 | `--dtype fp4 --scheme nvfp4`, before the shared-global-scale fix | loads, **incoherent** | `The "Rice is a "Rice" is a "Rice" is a ...` |
 | NVFP4 with the old `U8` `weight_scale` (diagnostic) | loads, **garbage** | multilingual token noise; vLLM: `Attempted to load weight ...weight_scale with dtype torch.uint8 into parameter with dtype torch.float8_e4m3fn` x48 |
-| NVFP4 after the shared-global-scale fix | **not run**: see below | |
+| NVFP4 after the shared-global-scale fix, `marlin` backend | **PASS** | identical to the control, both prompts (RTX 5090, vLLM 0.34.0) |
+| NVFP4 fixed export, default (FlashInfer) backend | engine init failed: env, not export | `flashinfer.jit` builds `fp4_gemm_cutlass_sm120` with ~18 parallel nvcc and is OOM-killed (exit 137) on a 48 GB slot *after* `Loading weights took 0.08 seconds` |
 
 FP8 loaded with `Loading weights took 0.21 seconds` / `Model loading took 0.59 GiB`, no
-dtype warnings, and reproduced the bf16 text exactly. NVFP4 loaded (`Using
-MarlinNvFp4LinearKernel for NVFP4 GEMM`; Marlin runs FP4 weights on sm89) and printed
-`In NVFP4 linear, the weight global scale is different for parallel layers (e.g. q_proj,
-k_proj, v_proj). This will likely result in reduced accuracy.` That warning is the
-shared-global-scale defect described above; the fix is in `quantize_nvfp4(global_amax=)`
-and is covered by a unit test, but **no vLLM run of the fixed NVFP4 export exists**: two
-re-rentals could not install vLLM (about 9 GB of wheels) from the rental network inside the
-time cap (probe 1.3 MB/s, then 2.4 MB/s sustained). Treat NVFP4 as unverified until it is
-re-run. It may still be degraded: this is a W4A4 round-to-nearest quantization of a 0.5B
-model with dynamic FP4 activations.
+dtype warnings, and reproduced the bf16 text exactly. The fixed NVFP4 export loads on
+Marlin (`Using MarlinNvFp4LinearKernel for NVFP4 GEMM`), answers with the same bytes as
+bf16 and fp8, and prints **zero** parallel-layer global-scale warnings (the file that
+emits that warning is on the path in this version, so the absence is real, not a quiet
+log). Export audit: `weight_scale` `F8_E4M3` on 168/168 tensors, 168
+`weight_global_scale` tensors, fused-group globals shared 48/48 (q/k/v and gate/up
+byte-identical within each layer), no scale params on ignored modules. Export sha
+`49081bc0e33e4479e37918995372e4088369fa1ba4f4048ba625e843df8101d1`, regenerated
+deterministically from the fixed writer, and the gate record is
+`verification/vllm-load-gate/nvfp4-load-gate.json`. The default FlashInfer backend's
+sm_120 JIT build is an environment limit on that slot; the same weights on Marlin (the
+path L40S also uses in vLLM 0.34) answer correctly.
 
 ## Refusals (all asserted in `tests/test_repack.py`)
 

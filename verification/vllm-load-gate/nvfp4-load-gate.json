@@ -1,0 +1,125 @@
+{
+ "gate": "jdewitt export-vllm -> vLLM 0.34 NVFP4 load gate (fixed export)",
+ "verdict": "PASS",
+ "verdict_scope": "fixed NVFP4 export loads and generates control-matching coherent text under the FP4 weight-only kernel path (marlin) and as the w4a16 diagnostic; the native W4A4 FlashInfer path could not be exercised on this GPU (sm_120) for an environment reason (see env_blocker), not an export defect",
+ "date_utc": "2026-11-30",
+ "host": {
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "vram_mib": 32607,
+  "compute_cap": "12.0",
+  "driver": "580.159.03",
+  "vllm": "0.34.0",
+  "torch": "2.14.0+cu130",
+  "cdn_probe_bytes_per_s": 103502927
+ },
+ "model": {
+  "source": "Qwen/Qwen2.5-0.5B-Instruct@7ae557604adf67be50417f59c2c2f167def9a775",
+  "export": "fp4/nvfp4 (jdewitt export-vllm, fix.diff eb78b63 applied on 8239a6e)",
+  "export_model_safetensors_sha256": "49081bc0e33e4479e37918995372e4088369fa1ba4f4048ba625e843df8101d1",
+  "export_config_sha256": "5bcb15e244e81eb3c8fa38e7d85f84a24601c571365bc2b824565b78b3ad4916",
+  "same_export_sha_as_nextcloud_fixed_export_run(vllmgate6)": true
+ },
+ "evidence_in_export": {
+  "weight_scale_dtype_census": {
+   "F8_E4M3": 168
+  },
+  "weight_global_scale_tensors": 168,
+  "fused_group_globals_shared": "48/48 (q/k/v and gate/up identical per layer)",
+  "ignored_module_scale_params_present": [],
+  "tensors": 626
+ },
+ "arms": {
+  "base": {
+   "ok": true,
+   "load_s": 113.4,
+   "outputs": [
+    "The capital of France is Paris.",
+    "Three primary colors are red, blue, and yellow."
+   ],
+   "error": null
+  },
+  "fp8": {
+   "ok": true,
+   "load_s": 17.9,
+   "outputs": [
+    "The capital of France is Paris.",
+    "Three primary colors are red, blue, and yellow."
+   ],
+   "error": null
+  },
+  "nvfp4-marlin": {
+   "ok": true,
+   "load_s": 26.2,
+   "outputs": [
+    "The capital of France is Paris.",
+    "Three primary colors are red, blue, and yellow."
+   ],
+   "error": null
+  },
+  "nvfp4-w4a16-DIAGNOSTIC": {
+   "ok": true,
+   "load_s": 26.5,
+   "outputs": [
+    "The capital of France is Paris.",
+    "Three primary colors are red, blue, and yellow."
+   ],
+   "error": null
+  },
+  "nvfp4": {
+   "ok": false,
+   "load_s": null,
+   "outputs": null,
+   "error": "RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}"
+  },
+  "untied-nvfp4": {
+   "ok": false,
+   "load_s": null,
+   "outputs": null,
+   "error": "RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}"
+  }
+ },
+ "parallel_layer_global_scale_warning_count": {
+  "base": 0,
+  "fp8": 0,
+  "nvfp4": 0,
+  "untied-nvfp4": 0,
+  "nvfp4-w4a16-DIAGNOSTIC": 0
+ },
+ "env_blocker": {
+  "arm": "nvfp4 (default backend) / untied-nvfp4",
+  "kernel_selected": "FlashInferCutlassNvFp4LinearKernel",
+  "failure": "flashinfer JIT build of module fp4_gemm_cutlass_sm120: ninja FAILED [code=137] 'Killed' (nvcc OOM-killed, 48 GB slot)",
+  "workaround_used": "same checkpoint, linear_backend=marlin -> coherent, control-matching output",
+  "implication": "on Ada (L40S) vLLM 0.34 also degrades NVFP4 to the Marlin weight-only kernel, so the marlin arm exercises the same path the L40S gates used"
+ },
+ "rentals": [
+  {
+   "n": 1,
+   "type": "l40s-24c-kn.1",
+   "outcome": "failed (job exit 87, CDN 0.76 MB/s < 4)",
+   "secs": 180,
+   "usd": 0.03,
+   "id": "e4d86972-ece0-11f1-a675-cf096dc0aef2"
+  },
+  {
+   "n": 2,
+   "type": "l40s-24c-kn.1",
+   "outcome": "failed (job exit 87, CDN 2.07 MB/s < 4)",
+   "secs": 184,
+   "usd": 0.04,
+   "id": "7ba3e8d6-ece1-11f1-a7ae-67d8a0a0da51"
+  },
+  {
+   "n": 3,
+   "type": "rtx59-7-48-750-xam.1",
+   "outcome": "ok (CDN 103.5 MB/s)",
+   "secs": 603,
+   "usd": 0.17,
+   "id": "2572d408-ece2-11f1-b1b4-33e36130d72f"
+  }
+ ],
+ "total_usd": 0.24,
+ "artifacts_dir": "/mnt/ssd/jw-vllm-gate-cr/results/rented/vllmgate7",
+ "parallel_layer_warning_note": "0 hits in every arm. The scheme class compressed_tensors_w4a4_nvfp4.py was on the path in this run (it appears in the failing arm's traceback) and is the file that emits the warning, so 0 means the loader saw one shared global scale per fused group. Primary proof stays the export audit: 48/48 fused groups bytes-identical, F8_E4M3 census 168/168.",
+ "verbatim_failure": "2026-11-30 17:24:30,413 - INFO - core.py:635 - flashinfer.jit: Building JIT module fp4_gemm_cutlass_sm120; this can take several minutes on first use.\n(EngineCore pid=4522) ERROR 11-30 17:26:01 [core.py:1757] FAILED: [code=137] /home/riftuser/.cache/flashinfer/0.7.3/120f/cached_ops/fp4_gemm_cutlass_sm120/gen_gemm_sm120_cutlass_fp4_fp4_gemm_cutlass_...cuda.o\n(EngineCore pid=4522) ERROR 11-30 17:26:01 [core.py:1757] Killed\n(EngineCore pid=4522) ERROR 11-30 17:26:01 [core.py:1757] ninja: build stopped: subcommand failed.\nsubprocess.CalledProcessError: Command '['ninja', '-v', '-C', '/home/riftuser/.cache/flashinfer/0.7.3/120f/cached_ops/fp4_gemm_cutlass_sm120', '-f', '.../build.ninja']' returned non-zero exit status 137.\n(EngineCore pid=4522) ERROR 11-30 17:26:01 [core.py:1757] EngineCore failed to start.\n(MainProcess) RuntimeError: Engine core initialization failed. See root cause above. Failed core proc(s): {}"
+}
