@@ -1267,7 +1267,7 @@ def _initial_blocks(seam, names, prompt_id_rows, corpus_ids, contrast_rows, *, r
 def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEFAULT_LAYERS,
         kinds=DEFAULT_KINDS, lr=DEFAULT_LR, seed=DEFAULT_SEED, corpus,
         target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
-        rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False,
+        rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False, hook_mode=False,
         init=DEFAULT_INIT, contrast_rows=None):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
 
@@ -1343,7 +1343,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
 
     quantization = getattr(seam, 'quantization', None)
     live_model = getattr(seam, 'model', None)
-    if quantization and live_model is not None:
+    if quantization and live_model is not None and not hook_mode:
         import torch
         target_numels = [live_model.get_parameter(name).numel() for name in names]
         model_bytes = sum(parameter.numel() * parameter.element_size()
@@ -1439,16 +1439,49 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
                 overrides[name] = (weight - rows_q.T @ (rows_q @ weight)).to(seam.dtype)
         return overrides
 
+    def _hook_for(index, params):
+        """Project the module's own output: y - A (A^T y) == (W - A A^T W) x.
+
+        The identity means the fit never needs a dense copy of the weight: the
+        packed 4-bit module stays as loaded, and the only extra state is A.
+        """
+        from .margin import project
+
+        def hook(_module, _inputs, output):
+            hidden = output[0] if isinstance(output, tuple) else output
+            rows = params[index]
+            axis = (rows / rows.norm().clamp_min(1e-12)) if legacy else orthonormal_rows(rows)
+            moved = project(hidden.float(), axis).to(hidden.dtype)
+            return (moved,) + output[1:] if isinstance(output, tuple) else moved
+
+        return hook
+
+    def logits_for(ids, params):
+        """Logits with the removal the trainer applies, dense or hook-based."""
+        if not hook_mode:
+            return seam.logits(ids.unsqueeze(0), overrides_for(params))
+        if live_model is None:
+            raise ValueError('--hook-fit needs a seam backed by a live model')
+        handles = []
+        try:
+            for index, name in enumerate(names):
+                module = live_model.get_submodule(name.rsplit('.', 1)[0])
+                handles.append(module.register_forward_hook(_hook_for(index, params)))
+            return live_model(input_ids=ids.unsqueeze(0), use_cache=False).logits
+        finally:
+            for handle in handles:
+                handle.remove()
+
     log = []
     for step in range(int(steps)):
         opt.zero_grad()
         total = 0.0
         for ids, labels in batches:
-            out = seam.logits(ids.unsqueeze(0), overrides_for(a))
+            out = logits_for(ids, a)
             loss = functional.cross_entropy(out[0].float()[:-1], labels[1:])
             (loss / len(batches)).backward()
             total += float(loss.detach())
-        edited = seam.logits(corpus_ids.unsqueeze(0), overrides_for(a))[0].float()
+        edited = logits_for(corpus_ids, a)[0].float()
         kl = functional.kl_div(torch.log_softmax(edited[:-1], dim=-1),
                                torch.softmax(base_logits[:-1], dim=-1), reduction='batchmean')
         (float(beta) * kl).backward()
@@ -2194,6 +2227,7 @@ def fit_command(args):
         thinking_target=bool(getattr(args, 'thinking_target', False)),
         graph_check=bool(getattr(args, 'graph_check', False)),
         allow_post_norm=bool(getattr(args, 'allow_post_norm', False)),
+        hook_mode=bool(getattr(args, 'hook_fit', False)),
         artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,
               args.steps, args.beta, rank=fingerprint['rank'],

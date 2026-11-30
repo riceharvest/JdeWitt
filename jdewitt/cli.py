@@ -987,6 +987,7 @@ def build_parser():
     rdo_pt.add_argument('--thinking-target',action='store_true',help='fit: fit the opener AFTER a closed thinking trace, for reasoning checkpoints whose assistant turn starts inside the trace (default: the opener is fitted at the first generated token)')
     rdo_pt.add_argument('--graph-check',action='store_true',help='fit: trace one forward and refuse when a target writes the residual through a norm (linear_write=false), where a rank subtraction cannot remove a direction; opt-in because the trace costs a forward pass')
     rdo_pt.add_argument('--allow-post-norm',action='store_true',help='fit: with --graph-check, fit anyway on post-norm writers (measures a damped effect; never report it as an ablation)')
+    rdo_pt.add_argument('--hook-fit',action='store_true',help='fit: apply the removal as a forward-hook projection of each target module output instead of building dense weight copies and per-step overrides; same math, keeps a 4-bit checkpoint packed so a large model fits in far less VRAM')
     rdo_pt.add_argument('--target-text',default=None,help='fit: the delivery target the suite rows are completed with (default: the preset target when --behavior-preset is given, else the RDO prefix)')
     rdo_pt.add_argument('--layers',default=_rdo_pt.DEFAULT_LAYERS,help="fit: layer footprint 'a-b' (default: %(default)s)")
     rdo_pt.add_argument('--kinds',default=','.join(_rdo_pt.DEFAULT_KINDS),help='fit: comma-separated residual writers (default: %(default)s)')
