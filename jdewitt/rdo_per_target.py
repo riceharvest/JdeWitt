@@ -1465,7 +1465,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         kinds=DEFAULT_KINDS, lr=DEFAULT_LR, seed=DEFAULT_SEED, corpus,
         target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
         rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False, hook_mode=False,
-        anti_stub=0.0, targets=None, null_space=0,
+        anti_stub=0.0, targets=None, graph_out=None, null_space=0,
         init=DEFAULT_INIT, contrast_rows=None):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
 
@@ -1596,12 +1596,22 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
                                         'attention_mask': torch.ones_like(probe).unsqueeze(0),
                                         'use_cache': False})
         flagged = nonlinear_targets(report['writers'], names)
+        if graph_out is not None:
+            rendered = dict(report)
+            rendered['fit_targets'] = list(names)
+            rendered['nonlinear_targets'] = list(flagged)
+            graph_path = Path(graph_out)
+            graph_path.parent.mkdir(parents=True, exist_ok=True)
+            graph_path.write_text(json.dumps(rendered, indent=1, default=str) + '\n',
+                                  encoding='utf-8')
         if flagged and not allow_post_norm:
+            where = (f' Full per-writer verdicts: {graph_out}.' if graph_out is not None else
+                     ' Pass --report to write the full per-writer verdicts.')
             raise ValueError(
                 f'{len(flagged)} of {len(names)} fit targets write the residual through a norm '
                 f'(linear_write=false, e.g. {", ".join(flagged[:3])}): a W -= A(A^T W) edit cannot '
                 'remove a direction there. Pass allow_post_norm=True only to measure the damped '
-                'effect, not to claim an ablation')
+                'effect, not to claim an ablation.' + where)
 
     corpus_text = corpus.read_text(encoding='utf-8') if isinstance(corpus, Path) else str(corpus)
 
@@ -2591,6 +2601,7 @@ def fit_command(args):
         hook_mode=bool(getattr(args, 'hook_fit', False)),
         anti_stub=float(getattr(args, 'anti_stub', 0.0) or 0.0),
         targets=targets,
+        graph_out=(Path(args.report).with_suffix('.graph.json') if args.report is not None else None),
         null_space=int(getattr(args, 'null_space', 0) or 0),
         artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,
