@@ -78,6 +78,10 @@ Two forms beside `fit`:
   refused unless `--allow-overlap`, because adding near-parallel removals doubles that
   subtraction; the report carries every cosine and the stack refuses a shared-only axis
   with `AXIS_NO_TARGETS`.
+- `--holdout PATH` reports target cross-entropy on prompts that were never fitted, before and
+  after the edit, in a `holdout_eval` block. It exists because a training-loss curve cannot
+  tell an opener that generalises from one memorised on ten rows; the block is absent when the
+  flag is not given, so default axes stay byte-identical.
 - The fingerprint's `fit_options` block records whether the removal ran through
   functional_call weight overrides or the forward-hook projection, whether the opener
   was fitted after a closed trace, and whether the graph check ran and was overridden —
