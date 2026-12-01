@@ -2715,6 +2715,19 @@ def self_check_rank(*, rank=2, steps=SELF_CHECK_STEPS, lr=0.1, seed=0, init='ran
     return report, axes, axes_by_target, fingerprint
 
 
+def _require_torch(feature):
+    """A typed refusal for the one dependency every rdo-pt form needs."""
+    try:
+        import torch  # noqa: F401
+    except ImportError as error:
+        from .errors import RdoPerTargetRefused
+        raise RdoPerTargetRefused(
+            'RDO_PT_EXTRA_MISSING',
+            f'{feature} needs torch from the "fit" extra and this interpreter cannot import '
+            f'it: {error}. Install it with `pip install "jdewitt[fit]"` (or '
+            f'`uv pip install ".[fit]"` in a checkout); nothing was loaded or fitted') from error
+
+
 def self_check_command(args):
     """``rdo-pt self-check``: run the planted check, save the axis it fitted.
 
@@ -2722,6 +2735,7 @@ def self_check_command(args):
     run), so ``--out`` cannot describe a fit that did not happen. Without ``--out``
     the check still runs and reports; without ``--gguf`` no apply line is printed.
     """
+    _require_torch('rdo-pt self-check')
     rank = resolve_rank(getattr(args, 'rank', DEFAULT_RANK))
     steps = getattr(args, 'check_steps', None) or SELF_CHECK_STEPS
     if rank > 1:
@@ -2870,6 +2884,7 @@ def fit_command(args):
     schema enforcement and error envelope instead of re-orchestrating the same
     six calls. One implementation of the command, two front doors.
     """
+    _require_torch('rdo-pt fit')
     suite_path, target_text, preset = args.suite, args.target_text, None
     if getattr(args, 'preset', None):
         from . import behavior_presets

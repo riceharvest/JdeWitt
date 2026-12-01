@@ -10,6 +10,7 @@ llama.cpp with no flags. No model, no device — numpy only.
 import shutil
 import mmap
 import math
+import json
 import os
 import time
 import hashlib
@@ -2092,15 +2093,20 @@ def save_whole_file_revert(pristine, edited, sidecar):
     original_sha256 = _sha256(pristine)
     patched_sha256 = _sha256(edited)
     data = np.fromfile(pristine, dtype=np.uint8)
+    from .verify import fingerprint_claim
+
+    claim = fingerprint_claim(pristine, edited)
     np.savez(sidecar,
              offsets=np.array([0], dtype=np.int64),
              lengths=np.array([int(data.size)], dtype=np.int64),
              data=data,
              sha256=np.array(patched_sha256),
              original_sha256=np.array(original_sha256),
-             truncate_to=np.array(int(data.size), dtype=np.int64))
+             truncate_to=np.array(int(data.size), dtype=np.int64),
+             fingerprint=np.array(json.dumps(claim, sort_keys=True)))
     return {'sidecar': str(sidecar), 'original_sha256': original_sha256,
             'patched_sha256': patched_sha256, 'truncate_to': int(data.size),
+            'fingerprint': claim,
             'bytes': int(Path(sidecar).stat().st_size)}
 
 

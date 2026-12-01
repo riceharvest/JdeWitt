@@ -1014,7 +1014,21 @@ def _summary(payload: dict, path: Path, digest: str, args) -> dict:
 
 def fit_command(args) -> dict:
     """Dispatch `fit` / `fit select`; returns the JSON body the CLI prints."""
+    from .errors import FitRefused
+
+    def require_torch(feature):
+        try:
+            import torch  # noqa: F401 - the check is the point
+        except ImportError as error:
+            raise FitRefused(
+                'FIT_EXTRA_MISSING',
+                f'{feature} needs torch from the "fit" extra and this interpreter cannot '
+                f'import it: {error}. Install it with `pip install "jdewitt[fit]"` (or '
+                f'`uv pip install ".[fit]"` in a checkout); nothing was loaded or fitted'
+            ) from error
+
     if getattr(args, "self_check", False):
+        require_torch('fit --self-check')
         started = time.monotonic()
         checks = self_check()
         return {"schema": SCHEMA, "command": "fit", "form": "self-check",
@@ -1024,6 +1038,7 @@ def fit_command(args) -> dict:
     if not args.records:
         raise ValueError("fit needs --records PATH (a spanfit capture) or --self-check: the "
                          "fit reads rows already on disk, it does not run a model")
+    require_torch('fit')
     records = torch.load(str(args.records), map_location="cpu", weights_only=False)
     rows = records["records"] if isinstance(records, dict) and "records" in records else records
     if getattr(args, "fit_command", None) == "select":

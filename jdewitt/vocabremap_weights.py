@@ -268,12 +268,17 @@ def _diff_runs(source, out, edited_ranges, chunk=8 * 1024 * 1024):
 
 
 def _write_revert_sidecar(source, out, sidecar, runs, schema=REVERT_SCHEMA):
-    """Pre-edit bytes of every differing range, plus both digests.
+    """Pre-edit bytes of every differing range, plus both digests and the claim.
 
     ``revert_inplace`` refuses a file that changed since the patch, writes these
     bytes back and reports whether the file is the exact pre-edit artifact. The
     ranges are measured, not assumed: what the writer changed is what is saved.
     ``schema`` is a label only: the npz layout is the one ``gguf-revert`` reads.
+
+    The ``fingerprint`` array is the claim ``verify --sidecar`` checks. This
+    writer patches bytes in a copied file and therefore cannot append a GGUF
+    metadata key (that moves every tensor offset and invalidates these ranges),
+    so the sidecar — which already travels with the artifact — carries it.
     """
     arrays, offsets, lengths = [], [], []
     with open(source, 'rb') as handle:
@@ -285,14 +290,41 @@ def _write_revert_sidecar(source, out, sidecar, runs, schema=REVERT_SCHEMA):
     data = (np.concatenate(arrays).astype(np.uint8) if arrays else np.empty(0, dtype=np.uint8))
     patched = _sha256_file(out)
     original = _sha256_file(source)
+    from .verify import fingerprint_claim
+
+    claim = fingerprint_claim(source, out)
     np.savez(sidecar, offsets=np.array(offsets, dtype=np.int64),
              lengths=np.array(lengths, dtype=np.int64), data=data,
-             sha256=np.array(patched), original_sha256=np.array(original))
+             sha256=np.array(patched), original_sha256=np.array(original),
+             fingerprint=np.array(json.dumps(claim, sort_keys=True)))
     return {'schema': schema, 'path': _portable_path(sidecar),
             'bytes': int(Path(sidecar).stat().st_size), 'ranges': len(runs),
             'original_sha256': original, 'patched_sha256': patched,
-            'restores_bytes': int(sum(lengths)), 'format': 'npz: offsets, lengths, pre-edit data, '
-                                                       'patched sha256, original sha256'}
+            'restores_bytes': int(sum(lengths)), 'fingerprint': claim,
+            'format': 'npz: offsets, lengths, pre-edit data, patched sha256, original sha256, '
+                      'fingerprint JSON'}
+
+
+def next_commands(weights, out_path):
+    """The commands that read this writer's output, sidecar named on both.
+
+    ``gguf-revert`` needs its sidecar; printing it with one argument was a
+    command that could only exit 2. ``verify`` reads the sidecar's fingerprint
+    (this range-patching writer cannot append GGUF metadata without moving every
+    tensor offset), so it can exit 0 without ``--claim``.
+    """
+    from .nextsteps import cli_line
+
+    if out_path is None:
+        return [cli_line('gguf-inspect', weights),
+                'jdewitt gguf-tensor-diff <source> <out>',
+                'jdewitt verify --pristine <source> --edited <out> --sidecar <out>.revert.npz',
+                'jdewitt gguf-revert <out> <out>.revert.npz']
+    sidecar = f'{out_path}.revert.npz'
+    return [cli_line('gguf-inspect', out_path),
+            cli_line('gguf-tensor-diff', weights, out_path),
+            cli_line('verify', '--pristine', weights, '--edited', out_path, '--sidecar', sidecar),
+            cli_line('gguf-revert', out_path, sidecar)]
 
 
 def _tensor_payload(record, layout):
@@ -455,6 +487,10 @@ def vocab_remap_weights(weights, table=None, out=None, apply=False, strength=1.0
                                     if out_path is not None else None)},
         'verdict': {'ok': not problems, 'cos_floor': COS_FLOOR,
                     'problems': problems, 'notes': notes},
+        'next': {'commands': next_commands(weights, out_path),
+                 'note': ('the diff names the edited tensors; verify reads the fingerprint this '
+                          'writer records in the revert sidecar. A behavioural reading needs a '
+                          'serve and stays gated.')},
     }
 
     if not apply:

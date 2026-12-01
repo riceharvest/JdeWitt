@@ -1098,10 +1098,10 @@ def _apply(workdir, artifact, settings, args, state, started):
     options = [_option('verify', 'recompute the edit fingerprint and untouched-byte identity',
                        _cmd(workdir, 'verify'),
                        'the write is not the proof; verify reads both files')]
-    if args.in_place:
+    if args.in_place and report.get('revert_sidecar'):
         options.append(_option(
             'revert', 'restore the pre-apply bytes from the sidecar',
-            cli_line('gguf-revert', artifact, report.get('revert_sidecar')),
+            cli_line('gguf-revert', artifact, report['revert_sidecar']),
             'the original bytes were saved before the rename'))
     options.append(_option('certify', 'emit the certification packet', _cmd(workdir, 'certify'),
                            'certify states what is measured and what still needs a serve'))

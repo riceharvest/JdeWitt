@@ -685,7 +685,7 @@ SCHEMAS = {
                                           'ready': {'type': 'boolean'},
                                           'reason': {'type': 'string', 'nullable': True},
                                           'detail': {'type': 'string', 'nullable': True}}}},
-                       'chosen': {'type': 'string'},
+                       'chosen': {'type': 'string', 'nullable': True},
                        'cost': {'type': 'object', 'nullable': True},
                        'output': {'type': 'string'},
                        'notes': {'type': 'array'},

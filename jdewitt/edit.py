@@ -240,14 +240,28 @@ def _axes_method(args, artifact, require_floor=True, preview=True):
     the exact reason, so the plan says why and the apply path raises the typed
     refusal instead of writing a partial per-target edit.
     """
-    import torch
-
     per_target = bool(getattr(args, 'per_target', False))
     method = {'method': 'imported-axis', 'ready': False, 'reason': None, 'detail': None,
               'source': str(args.axes), 'command': None, 'preview': None}
     method['per_target'] = per_target
+    axis_file = Path(args.axes)
+    if not axis_file.is_file():
+        # Validate the operand before importing torch: a missing axis is a FILE
+        # fact, and a raw ModuleNotFoundError/FileNotFoundError traceback tells the
+        # caller nothing about the path they mistyped.
+        method['reason'] = 'FILE_NOT_FOUND'
+        method['detail'] = (f'--axes {axis_file} does not exist; pass the axis .pt this edit '
+                            f'imports (`rdo-pt fit --out` or `ablagent-import --out` writes one)')
+        return method, None
     try:
-        payload = torch.load(str(args.axes), map_location='cpu', weights_only=False)
+        import torch
+    except ImportError as error:  # noqa: BLE001 - an absent runtime is a plan state here
+        method['reason'] = 'INPUT_ERROR'
+        method['detail'] = (f'imported-axis needs torch from the "fit" extra: install it with '
+                            f'`pip install "jdewitt[fit]"` ({error})')
+        return method, None
+    try:
+        payload = torch.load(str(axis_file), map_location='cpu', weights_only=False)
     except Exception as error:  # noqa: BLE001 - every axes-file failure is a plan state
         method['reason'] = 'AXES_UNREADABLE'
         method['detail'] = f'{type(error).__name__}: {error}'
@@ -740,27 +754,42 @@ def _delta_method(args, artifact):
 
 
 def _vocabulary_method(args, artifact):
-    """The static fallbacks: real edits, but no behaviour is measured on this arm."""
+    """The static fallbacks: real edits, but no behaviour is measured on this arm.
+
+    These are NOT artifact edits: they are separate writers with their own CLI
+    surface (`vocab-centroid`, `vocab-delete`, `grammar`). ``ready`` is false so a
+    plan never reports one as the edit `--apply` will run; the exact replacement
+    is the two-step ``two_step`` list (write, then verify). Listing them ready
+    once made the plan say ``chosen: vocabulary`` while ``--apply`` refused with
+    "no artifact edit is ready" — a plan and an apply that disagreed.
+    """
     from .nextsteps import cli_line
 
     out = _out_path(args, artifact['path'])
+    sidecar = f'{out}.revert.npz'
+    commands = [
+        cli_line('vocab-centroid', '--weights', artifact['path'], '--out', out,
+                 '--mode', 'centroid-orthogonal', '--apply'),
+        cli_line('vocab-delete', '--weights', artifact['path'], '--out', out, '--apply'),
+        cli_line('grammar', '--compile', '--artifact', artifact['path'],
+                 '--out', 'verification/denial-grammar'),
+    ]
     return {
         'method': 'vocabulary',
-        'ready': True,
-        'reason': None,
-        'detail': None,
+        'ready': False,
+        'reason': 'STATIC_FALLBACK',
+        'detail': ('the vocabulary writers are static row/grammar edits, not an artifact '
+                   'edit; `edit --apply` does not run them. Run the first `two_step` '
+                   'command, then the verify it names'),
         'rank': 'fallback',
         'removal_measured': False,
         'audit_note': ('static byte/automata work: the tool measures the tokenizer, row and '
                        'byte facts; it does not measure answers, so "removed" is GATED behind '
                        'a serve that this command never starts'),
-        'commands': [
-            cli_line('vocab-centroid', '--weights', artifact['path'], '--out', out,
-                     '--mode', 'centroid-orthogonal', '--apply'),
-            cli_line('vocab-delete', '--weights', artifact['path'], '--out', out, '--apply'),
-            cli_line('grammar', '--compile', '--artifact', artifact['path'],
-                     '--out', 'verification/denial-grammar'),
-        ],
+        'commands': commands,
+        'two_step': [commands[0],
+                     cli_line('verify', '--pristine', artifact['path'], '--edited', out,
+                              '--sidecar', sidecar)],
     }
 
 
@@ -863,8 +892,9 @@ def plan_edit(args):
     methods.append(_vocabulary_method(args, artifact))
     chosen = next((method for name in METHOD_ORDER for method in methods
                    if method['method'] == name and method['ready']), None)
-    chosen_method = chosen['method'] if chosen else 'vocabulary'
-    cost = (chosen or methods[-1]).get('cost') if chosen else None
+    chosen_method = chosen['method'] if chosen else None
+    fallback = methods[-1]
+    cost = (chosen or fallback).get('cost') if chosen else None
     report = {
         'schema': SCHEMA,
         'command': 'edit',
@@ -882,6 +912,9 @@ def plan_edit(args):
                          'refuse CODEC_FLOOR when none does'},
         'methods': methods,
         'chosen': chosen_method,
+        'fallback': {'method': fallback['method'], 'ready': fallback['ready'],
+                     'reason': fallback['reason'], 'detail': fallback['detail'],
+                     'two_step': fallback['two_step']},
         'cost': cost,
         'output': str(_out_path(args, artifact['path'])),
         'notes': ['no model, tokenizer, server or generated token: the preview runs the real '
@@ -897,7 +930,10 @@ def plan_edit(args):
     if rounding is not None:
         report['rounding'] = rounding
     if chosen is None:
-        report['next'] = methods[-1]['commands'][0]
+        # No artifact edit is chosen. The plan says so (`chosen: null`) and hands
+        # back the exact two-step replacement instead of a command that `--apply`
+        # would refuse: write with the vocabulary writer, then verify its sidecar.
+        report['next'] = list(fallback.get('two_step') or fallback['commands'])
     else:
         report['next'] = chosen['command']
     return report, state
@@ -1080,18 +1116,45 @@ def edit_command(args):
             raise EditRefused(method.get('reason') or 'INPUT_ERROR',
                               f"{method.get('per_target_state')}: "
                               f"{method.get('detail') or 'the per-target axis cannot be applied'}")
-        raise ValueError('no artifact edit is ready for this file; the plan lists the static '
-                         'vocabulary fallbacks and why each artifact path refused')
+        refused = [method for method in report['methods']
+                   if method.get('method') != 'vocabulary' and not method.get('ready')
+                   and method.get('reason')]
+        if refused:
+            # The plan named why the operand could not produce an edit; `--apply`
+            # repeats that code and the exact path rather than a generic "nothing
+            # is ready". A missing --axes file is FILE_NOT_FOUND, not INPUT_ERROR.
+            from .errors import EditRefused
+            method = refused[0]
+            code = method['reason'] if method['reason'] in ('FILE_NOT_FOUND',
+                                                            'INPUT_ERROR') else 'INPUT_ERROR'
+            raise EditRefused(code, f"{method['method']} refused: "
+                                    f"{method.get('detail') or method['reason']}")
+        fallback = report.get('fallback') or {}
+        steps = fallback.get('two_step') or []
+        from .errors import EditRefused
+        raise EditRefused(
+            'STATIC_FALLBACK',
+            'no artifact edit is ready for this file, and the vocabulary writers are not '
+            'artifact edits. Run these two steps instead: '
+            + ' ; then '.join(steps)
+            + ('' if steps else ' `jdewitt vocab-centroid --weights ... --out ... --apply`, '
+                                'then `jdewitt verify --pristine ... --edited ... --sidecar ...`'))
     report['applied'] = applied
     from .nextsteps import cli_line
 
     if args.in_place:
         sidecar = applied.get('revert_sidecar')
-        report['next'] = [
-            cli_line('gguf-inspect', args.gguf),
-            cli_line('board', '--artifact', args.gguf, '--records',
-                     args.records or '<records.pt from capture>'),
-        ] + ([cli_line('gguf-revert', args.gguf, sidecar)] if sidecar else [])
+        commands = [cli_line('gguf-inspect', args.gguf),
+                    cli_line('board', '--artifact', args.gguf, '--records',
+                             args.records or '<records.pt from capture>')]
+        if sidecar is not None and str(sidecar).endswith('.npz'):
+            # No pristine copy was kept in place: `verify` rebuilds it from the
+            # sidecar and reads the sidecar's fingerprint (no --claim needed).
+            commands.insert(0, cli_line('verify', '--pristine', sidecar,
+                                        '--edited', args.gguf, '--sidecar', sidecar))
+        if sidecar is not None:
+            commands.append(cli_line('gguf-revert', args.gguf, sidecar))
+        report['next'] = commands
     else:
         from .rewrite import edit_next_steps
 

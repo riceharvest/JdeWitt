@@ -470,6 +470,15 @@ EXPLAINER = {
     'MODEL_RUNTIME_MISSING': {
         'meaning': 'The fit needs the model runtime (torch/transformers) and this interpreter cannot import it, so no checkpoint could be loaded and no direction was fitted.',
         'agent_action': 'Run the fit on the box that carries the runtime (the GPU host or the project .venv); this host is for file edits, header reads and CPU fits over existing records.'},
+    'FIT_EXTRA_MISSING': {
+        'meaning': '`fit` / `fit --self-check` needs torch (the "fit" extra) and this interpreter cannot import it. No records were fitted and no check ran.',
+        'agent_action': 'Install the extra in the interpreter running the command: pip install "jdewitt[fit]" (or uv pip install ".[fit]" in a checkout).'},
+    'RDO_PT_EXTRA_MISSING': {
+        'meaning': '`rdo-pt fit` / `rdo-pt self-check` needs torch (the "fit" extra) and this interpreter cannot import it. Nothing was loaded and no direction was fitted.',
+        'agent_action': 'Install the extra in the interpreter running the command: pip install "jdewitt[fit]" (or uv pip install ".[fit]" in a checkout).'},
+    'STATIC_FALLBACK': {
+        'meaning': 'No artifact edit the plan offers is ready, and the vocabulary writers are separate static row/grammar edits rather than an artifact edit. `edit --apply` refuses instead of running one silently.',
+        'agent_action': 'Run the two commands the refusal names: the vocabulary writer with --apply, then `verify` with the sidecar it wrote. Re-run `edit` without --apply to see every artifact method and why each refused.'},
     'NO_ARCHITECTURE': {
         'meaning': 'The artifact carries no general.architecture, so its geometry cannot be read and no config.json can be declared for an HF export; nothing was written.',
         'agent_action': 'Export from an artifact that names its architecture, or repair the metadata with gguf-meta; a config with guessed dimensions describes a different model.'},
@@ -900,22 +909,34 @@ class RepackRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class FitRefused(ValueError):
+    """``fit``/``fit select`` cannot start the work it was asked for; ``code`` names why.
+
+    FIT_EXTRA_MISSING: torch (the ``fit`` extra) is not importable, so the planted
+    self-check and every axis fit have no numeric runtime. The check runs before
+    the first record/tensor read, so the refusal is a named code and an install
+    line instead of a raw ModuleNotFoundError traceback.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
 class RdoPerTargetRefused(ValueError):
     """`rdo-pt` cannot start the fit it was asked for; ``code`` names why.
 
     Raised by the CLI's own pre-flight, before the module's operator is entered:
     SUITE_PATH_MISSING / MODEL_PATH_MISSING name an operand the fit cannot read,
     and MODEL_RUNTIME_MISSING says this interpreter has no torch, so no
-    checkpoint could be loaded and no direction fitted. A fit that starts and
-    then refuses (layers outside the model, an unknown kind, a hyperparameter out
-    of range) is the module's own ``ValueError`` and reports as INPUT_ERROR —
-    those are not invented here.
+    checkpoint could be loaded and no direction fitted, and RDO_PT_EXTRA_MISSING
+    says the ``fit`` extra itself is absent. A fit that starts and then refuses
+    (layers outside the model, an unknown kind, a hyperparameter out of range) is
+    the module's own ``ValueError`` and reports as INPUT_ERROR — those are not
+    invented here.
 
     Resume adds four codes, raised before a direction is fitted:
-    FIT_CHECKPOINT_MISSING (no <out>.ckpt to continue from), FIT_CHECKPOINT_INVALID
-    (not a readable/complete checkpoint), FIT_CHECKPOINT_SHAPE (the stored block or
-    Adam state does not fit this footprint/rank), FIT_CHECKPOINT_STEP (the
-    checkpoint already holds more steps than --steps asks for).
+    FIT_CHECKPOINT_MISSING, FIT_CHECKPOINT_INVALID, FIT_CHECKPOINT_SHAPE and
+    FIT_CHECKPOINT_STEP.
     """
     def __init__(self, code, message):
         self.code = code
@@ -1204,7 +1225,7 @@ def error_code(exception):
                              EditRefused, RouteRefused, AblagentRefused, ReprobeRefused,
                              ExportRefused, RdoPerTargetRefused, LayerprobeRefused, AttributionRefused,
                              BatchProbeRefused,
-                             SensitivityRefused, UpdateRefused, PatchingRefused,
+                             SensitivityRefused, UpdateRefused, PatchingRefused, FitRefused,
                              OnsetOrthRefused,
                              JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,

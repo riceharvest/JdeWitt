@@ -39,7 +39,8 @@ import numpy as np
 
 from .vocabremap import _merge_ranks, _portable_path, _sha256_file, resolve
 from .vocabremap_weights import (COS_FLOOR, _diff_runs, _row_vectors, _tensor_layout,
-                                 _write_revert_sidecar, discover_vocab_tensors)
+                                 _write_revert_sidecar, discover_vocab_tensors,
+                                 next_commands as _next_commands)
 
 PAIRS_SCHEMA = 'jdewitt.vocab-conjugate-pairs/1'
 SCHEMA = 'jdewitt.vocab-conjugate/1'
@@ -409,14 +410,10 @@ def vocab_conjugate(weights, table=None, out=None, apply=False, json_out=None):
                  'revert_sidecar': (_portable_path(f'{out_path}.revert.npz')
                                     if out_path is not None else None)},
         'verdict': {'ok': not problems, 'cos_floor': COS_FLOOR, 'problems': problems, 'notes': notes},
-        'next': {'commands': [f'jdewitt gguf-inspect {_portable_path(out_path or weights)}',
-                              (f'jdewitt gguf-tensor-diff {_portable_path(weights)} '
-                               f'{_portable_path(out_path)}' if out_path is not None else
-                               'jdewitt gguf-tensor-diff <source> <out>'),
-                              ('jdewitt gguf-revert ' + str(_portable_path(out_path))
-                               if out_path is not None else 'jdewitt gguf-revert <out>')],
+        'next': {'commands': _next_commands(weights, out_path),
                  'note': ('the diff names the edited tensor; the row-level check in apply.row_identity names '
-                          'the mapped rows. A behavioural reading needs a serve and stays gated.')},
+                          'the mapped rows. verify reads the fingerprint this writer records in the revert '
+                          'sidecar. A behavioural reading needs a serve and stays gated.')},
     }
 
     if not apply:

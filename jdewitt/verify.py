@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import zlib
 from pathlib import Path
@@ -118,6 +119,79 @@ def _changed(base, other):
     return changed, sorted(set(base) - set(other)), sorted(set(other) - set(base))
 
 
+def fingerprint_claim(pristine, edited):
+    """The small block a writer can record for `verify` without decoding a tensor.
+
+    ``recompute`` needs the float values only for the per-layer delta norms; the
+    fields a claim asserts (``edited``, ``untouched``, ``layers``, ``edit_type``)
+    come from the header and a byte comparison. A range-patching writer must not
+    rewrite the GGUF header to append metadata (that moves every tensor offset
+    and invalidates its revert sidecar), so this is the block it records in the
+    sidecar instead.
+    """
+    _, base = _tensors(pristine)
+    _, edit = _tensors(edited)
+    changed, missing, _extra = _changed(base, edit)
+    types = sorted({edit[name]['type'] for name in changed})
+    layers = sorted({layer for name in changed if (layer := _layer(name)) is not None})
+    return {
+        'edited': len(changed),
+        'untouched': len(base) - len(missing) - len(changed),
+        'layers': layers,
+        'edit_type': (types[0] if len(types) == 1 else types),
+    }
+
+
+def sidecar_fingerprint(path):
+    """The ``fingerprint`` JSON block a revert sidecar recorded, or None.
+
+    A range-patching edit cannot add a metadata key without moving its tensor
+    offsets, so the claim travels in the sidecar under ``fingerprint``. The
+    sidecar is also a valid input to ``--pristine``: :func:`_pristine_from_sidecar`
+    rebuilds the pre-edit bytes when no pristine copy was kept (an in-place edit).
+    """
+    with np.load(Path(path), allow_pickle=False) as payload:
+        if 'fingerprint' not in payload:
+            return None
+        value = payload['fingerprint']
+    text = value.item() if getattr(value, 'shape', None) == () else str(value)
+    if isinstance(text, bytes):
+        text = text.decode('utf-8')
+    block = json.loads(text)
+    if not isinstance(block, dict):
+        raise ValueError(f'{path} carries a fingerprint that is not a JSON object')
+    return block
+
+
+def _pristine_from_sidecar(edited, sidecar):
+    """Rebuild the pre-edit artifact from an in-place/range revert sidecar.
+
+    Returns a temporary GGUF path. The caller deletes it. This makes the printed
+    ``verify --pristine <sidecar> --edited <artifact>`` command runnable after an
+    in-place edit, where no second copy of the original was kept.
+    """
+    import tempfile
+
+    with np.load(Path(sidecar), allow_pickle=False) as payload:
+        offsets = payload['offsets'].tolist()
+        lengths = payload['lengths'].tolist()
+        data = payload['data']
+        truncate_to = int(payload['truncate_to']) if 'truncate_to' in payload else None
+    restored = bytearray(Path(edited).read_bytes())
+    position = 0
+    for at, length in zip(offsets, lengths):
+        at, length = int(at), int(length)
+        restored[at:at + length] = data[position:position + length].tobytes()
+        position += length
+    if truncate_to is not None:
+        del restored[truncate_to:]
+    handle, path = tempfile.mkstemp(prefix='jdewitt-verify-pristine-', suffix='.gguf',
+                                    dir=str(Path(edited).parent))
+    with os.fdopen(handle, 'wb') as writer:
+        writer.write(restored)
+    return path
+
+
 def recompute(pristine, edited):
     """Fingerprint recomputed from two files alone, plus per-tensor rows."""
     _, base = _tensors(pristine)
@@ -181,10 +255,20 @@ def compare_claim(claim, recomputed):
             'mismatched': mismatched}
 
 
-def verify_pair(pristine, edited, claim=None):
+def verify_pair(pristine, edited, claim=None, sidecar=None):
     """Verdict recomputes | mismatch | unverifiable, with the reason and the numbers."""
     report = recompute(pristine, edited)
     source = 'claim' if claim is not None else None
+    if claim is None and sidecar is None:
+        # A range-patching writer names its sidecar <edited>.revert.npz; read it
+        # by convention so `verify --pristine X --edited Y` works with no flags.
+        default_sidecar = Path(str(edited) + '.revert.npz')
+        if default_sidecar.is_file():
+            sidecar = str(default_sidecar)
+    if claim is None and sidecar is not None:
+        claim = sidecar_fingerprint(sidecar)
+        source = f'sidecar:{sidecar}' if claim is not None else None
+        report['metadata'] = {'fingerprint_key': None, 'sidecar': str(sidecar)}
     if claim is None:
         header, _ = _tensors(edited)
         key, claim = _metadata_fingerprint(header)
@@ -192,8 +276,9 @@ def verify_pair(pristine, edited, claim=None):
         report['metadata'] = {'fingerprint_key': key}
     if claim is None:
         report.update(verdict='unverifiable', claim_source=None,
-                      reason='no fingerprint in the edited file metadata and no --claim; '
-                             'recomputed values are reported but there is nothing to compare')
+                      reason='no fingerprint in the edited file metadata, its revert sidecar '
+                             'or a --claim; recomputed values are reported but there is nothing '
+                             'to compare')
         return report
     check = compare_claim(claim, report)
     report.update(claim_source=source, comparison=check)
@@ -272,8 +357,8 @@ def same_edit(pristine, first, second, rows=8, threshold=0.98, min_overlap=0.5):
 
 
 def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.98,
-                 min_overlap=0.5):
-    for path in (pristine, edited, other, claim):
+                 min_overlap=0.5, sidecar=None):
+    for path in (pristine, edited, other, claim, sidecar):
         if path is not None and not Path(path).is_file():
             raise ValueError(f'{path} does not exist')
     if other is not None:
@@ -286,4 +371,17 @@ def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.9
         block = block.get('fingerprint', block) if isinstance(block, dict) else None
         if not isinstance(block, dict):
             raise ValueError(f'{claim} is not a fingerprint JSON object')
-    return verify_pair(pristine, edited, block)
+    temporary = None
+    if Path(pristine).suffix == '.npz':
+        # An in-place edit kept the only pristine copy in its sidecar. Rebuild it
+        # for the length of this check so `verify` is runnable after `--in-place`.
+        sidecar_path = str(pristine)
+        temporary = _pristine_from_sidecar(edited, pristine)
+        pristine = temporary
+        if sidecar is None:
+            sidecar = sidecar_path
+    try:
+        return verify_pair(pristine, edited, block, sidecar=sidecar)
+    finally:
+        if temporary is not None:
+            Path(temporary).unlink(missing_ok=True)

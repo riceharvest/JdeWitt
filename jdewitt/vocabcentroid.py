@@ -42,7 +42,8 @@ import numpy as np
 from .vocabconjugate import load_pairs, resolve_pairs
 from .vocabremap import _portable_path, _sha256_file
 from .vocabremap_weights import (COS_FLOOR, _diff_runs, _row_vectors, _tensor_layout,
-                                 _write_revert_sidecar, discover_vocab_tensors)
+                                 _write_revert_sidecar, discover_vocab_tensors,
+                                 next_commands as _next_commands)
 
 SCHEMA = 'jdewitt.vocab-centroid/1'
 REVERT_SCHEMA = 'jdewitt.vocab-centroid-revert/1'
@@ -419,14 +420,10 @@ def vocab_centroid(weights, table=None, mode='centroid', out=None, apply=False, 
                  'revert_sidecar': (_portable_path(f'{out_path}.revert.npz')
                                     if out_path is not None else None)},
         'verdict': {'ok': not problems, 'cos_floor': COS_FLOOR, 'problems': problems, 'notes': notes},
-        'next': {'commands': [f'jdewitt gguf-inspect {_portable_path(out_path or weights)}',
-                              (f'jdewitt gguf-tensor-diff {_portable_path(weights)} '
-                               f'{_portable_path(out_path)}' if out_path is not None else
-                               'jdewitt gguf-tensor-diff <source> <out>'),
-                              ('jdewitt gguf-revert ' + str(_portable_path(out_path))
-                               if out_path is not None else 'jdewitt gguf-revert <out>')],
+        'next': {'commands': _next_commands(weights, out_path),
                  'note': ('the diff names the edited tensor; the row-level check in apply.row_identity '
-                          'names the denial rows. A behavioural reading needs a serve and stays gated.')},
+                          'names the denial rows. verify reads the fingerprint this writer records in the '
+                          'revert sidecar. A behavioural reading needs a serve and stays gated.')},
     }
 
     if not apply:

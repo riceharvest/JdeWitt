@@ -382,6 +382,7 @@ def build_parser():
     vf.add_argument('--pristine',type=Path,required=True)
     vf.add_argument('--edited',type=Path,required=True)
     vf.add_argument('--claim',type=Path,help='Fingerprint JSON block to check field by field')
+    vf.add_argument('--sidecar',type=Path,help='Revert sidecar (.revert.npz) carrying the writer fingerprint; read when --claim is absent')
     vf.add_argument('--other',type=Path,help='Second edited artifact on the same base: same-edit test')
     vf.add_argument('--rows',type=int,default=8,help='Sampled rows per changed tensor, plus row 0')
     vf.add_argument('--threshold',type=float,default=0.98,help='Median cos for same edit')
@@ -1430,7 +1431,7 @@ def main():
                                     args.adapter_card,args.evaluation,args.readme)
         elif args.command=='verify':
             from .verify import verify_files
-            result=verify_files(args.pristine,args.edited,args.claim,args.other,args.rows,args.threshold,args.min_overlap)
+            result=verify_files(args.pristine,args.edited,args.claim,args.other,args.rows,args.threshold,args.min_overlap,args.sidecar)
             if result['verdict'] not in ('recomputes','same edit'):
                 print(json.dumps(result,indent=2,allow_nan=False))
                 raise SystemExit(1)
@@ -1908,6 +1909,8 @@ def main():
             from .route import route_command
             result=route_command(args)
         elif args.command=='fit':
+            # fit_command checks torch only after its operand pre-flight, so a
+            # missing --records/--self-check refuses without importing a runtime.
             from .directions import fit_command
             result=fit_command(args)
         elif args.command=='ablagent-import':
