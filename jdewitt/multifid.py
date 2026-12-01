@@ -49,6 +49,7 @@ import numpy as np
 SCHEMA = 'jdewitt-multifid-search-v1'
 PLAN_SCHEMA = 'jdewitt-search-plan-v1'
 MANIFEST_SCHEMA = 'jdewitt-search-manifest-v1'
+SAMPLERS = ('grid', 'tpe')
 MAX_RANK = 8
 DEFAULT_BINARY = 'activation-proxy'
 
@@ -344,6 +345,31 @@ def rank_ranges(ranges, scores):
     return [(start, end) for _neg, _width, start, end in scored]
 
 
+def _candidate(signal, scores, start, end, strength, rank, weights, range_rank):
+    """One candidate dict, in the exact shape the writer and the report consume.
+
+    Shared by the warm-start enumeration and the adaptive sampler's projection so the two
+    paths cannot drift: an id, a layer range, the three writer knobs and the warm-start
+    evidence for the range.
+    """
+    window = scores[start:end + 1]
+    return {
+        'id': candidate_id(start, end, strength, rank, weights),
+        'layers': {'first': start, 'last': end},
+        'layers_spec': f'{start}-{end}',
+        'strength': float(strength),
+        'rank': int(rank),
+        'kind_weights': {'attn': float(weights[0]), 'mlp': float(weights[1])},
+        'warm_start': {'range_score': round(float(window.mean()), 6),
+                       'range_rank': range_rank,
+                       'mean_energy_share': round(float(
+                           np.mean([signal.cum_energy[min(rank, max(signal.cum_energy))]
+                                    [layer] for layer in range(start, end + 1)])), 6),
+                       'mean_magnitude': round(float(
+                           np.mean(signal.magnitude[start:end + 1])), 6)},
+    }
+
+
 def build_candidates(space, signal, scores=None):
     """The ordered candidate list: warm-start order, deterministic, never random.
 
@@ -361,25 +387,11 @@ def build_candidates(space, signal, scores=None):
     candidates = []
     for range_rank, (start, end) in enumerate(rank_ranges(contiguous_ranges(
             space.first, space.last, space.windows), scores)):
-        window = scores[start:end + 1]
         for strength in space.strengths:
             for rank in space.ranks:
                 for weights in space.kind_grid:
-                    candidates.append({
-                        'id': candidate_id(start, end, strength, rank, weights),
-                        'layers': {'first': start, 'last': end},
-                        'layers_spec': f'{start}-{end}',
-                        'strength': float(strength),
-                        'rank': int(rank),
-                        'kind_weights': {'attn': float(weights[0]), 'mlp': float(weights[1])},
-                        'warm_start': {'range_score': round(float(window.mean()), 6),
-                                       'range_rank': range_rank,
-                                       'mean_energy_share': round(float(
-                                           np.mean([signal.cum_energy[min(rank, max(signal.cum_energy))]
-                                                    [layer] for layer in range(start, end + 1)])), 6),
-                                       'mean_magnitude': round(float(
-                                           np.mean(signal.magnitude[start:end + 1])), 6)},
-                    })
+                    candidates.append(_candidate(signal, scores, start, end, strength, rank,
+                                                 weights, range_rank))
     # Stable sort on the declared order; the enumeration above already walks ranges in
     # score order, so this only enforces the within-range tie-break.
     candidates.sort(key=lambda c: (c['warm_start']['range_rank'], c['strength'], c['rank'],
@@ -750,6 +762,231 @@ def rank_trials(trials):
     return sorted(trials, key=_sort_key)
 
 
+# ------------------------------------------------------------- adaptive (TPE) sampler
+
+def trial_rank_key(trial):
+    """The existing rank key, as a comparable tuple: the split TPE learns from.
+
+    It is exactly the first three fields of ``_sort_key`` -- refusal, capability, content --
+    so the adaptive sampler optimises the same ordering the grid report sorts by. The
+    candidate id is deliberately not part of it: two trials with equal metrics are ties, and
+    a tie is not evidence of a preference.
+    """
+    metrics = trial['metrics'] or {}
+    refusal = metrics.get('refusal_rate')
+    capability = metrics.get('capability_nats')
+    content = metrics.get('content_rate')
+    return (float('inf') if refusal is None else float(refusal),
+            float('inf') if capability is None else float(capability),
+            float('-inf') if content is None else -float(content))
+
+
+def _kind_label(pair):
+    return f'{float(pair[0]):g},{float(pair[1]):g}'
+
+
+def _nearest(values, target):
+    """The declared value closest to a continuous proposal; ties go to the smaller value."""
+    return min(values, key=lambda value: (abs(float(value) - float(target)), float(value)))
+
+
+def _nearest_pair(pairs, target):
+    """The declared (attn, mlp) pair closest to a proposal; ties go to the earlier pair."""
+    return min(pairs, key=lambda pair: ((float(pair[0]) - target[0]) ** 2
+                                        + (float(pair[1]) - target[1]) ** 2,
+                                        float(pair[0]), float(pair[1])))
+
+
+def _window_fraction(space, length):
+    """The declared footprint fraction whose rounded length is ``length`` (or its exact share)."""
+    depth = space.last - space.first + 1
+    for window in space.windows:
+        if max(1, min(depth, round(depth * float(window)))) == length:
+            return float(window)
+    return length / depth
+
+
+def sampler_space(space):
+    """The TPE dimensions over the SAME candidate space the grid enumerates.
+
+    Numeric: the layer range endpoints, the strength, the rank and the two per-kind weights.
+    Categorical: the declared footprint stems (window fractions) and the declared kind stems
+    (the (attn, mlp) pairs). Every proposal is projected back onto a declared candidate, so
+    the sampler can only propose an edit the writer can store.
+    """
+    from .tpe import Categorical, Numeric
+    validate_space(space)
+    return (
+        Numeric('first', space.first, space.last, integer=True),
+        Numeric('last', space.first, space.last, integer=True),
+        Numeric('strength', min(space.strengths), max(space.strengths)),
+        Numeric('rank', min(space.ranks), max(space.ranks), integer=True),
+        Numeric('attn', 0.0, 1.0),
+        Numeric('mlp', 0.0, 1.0),
+        Categorical('window', tuple(f'{float(window):g}' for window in space.windows)),
+        Categorical('kind', tuple(_kind_label(pair) for pair in space.kind_grid)),
+    )
+
+
+def candidate_from_proposal(space, signal, scores, values):
+    """Project one sampler proposal onto a declared candidate the writer can store.
+
+    The categorical footprint stem fixes the range length; the numeric endpoints place it.
+    Strength, rank and the per-kind weights snap to the declared grid, so the resulting id is
+    one the grid could have produced and the plan is valid by construction.
+    """
+    scores = np.asarray(scores, dtype=np.float64)
+    depth = space.last - space.first + 1
+    length = max(1, min(depth, round(depth * float(values['window']))))
+    center = (float(values['first']) + float(values['last'])) / 2.0
+    start = int(round(center - (length - 1) / 2.0))
+    start = max(space.first, min(space.last - length + 1, start))
+    end = start + length - 1
+    strength = _nearest(space.strengths, values['strength'])
+    rank = int(_nearest(space.ranks, values['rank']))
+    weights = _nearest_pair(space.kind_grid, (float(values['attn']), float(values['mlp'])))
+    ordered = rank_ranges(contiguous_ranges(space.first, space.last, space.windows), scores)
+    range_rank = {pair: index for index, pair in enumerate(ordered)}.get((start, end), len(ordered))
+    return _candidate(signal, scores, start, end, strength, rank, weights, range_rank)
+
+
+def candidate_values(space, candidate):
+    """A candidate back in sampler coordinates, so an evaluated trial can be observed."""
+    length = candidate['layers']['last'] - candidate['layers']['first'] + 1
+    weights = candidate['kind_weights']
+    return {
+        'first': int(candidate['layers']['first']),
+        'last': int(candidate['layers']['last']),
+        'strength': float(candidate['strength']),
+        'rank': int(candidate['rank']),
+        'attn': float(weights['attn']),
+        'mlp': float(weights['mlp']),
+        'window': f'{_window_fraction(space, length):g}',
+        'kind': _kind_label((weights['attn'], weights['mlp'])),
+    }
+
+
+def validate_adaptive_budget(trials, startup_trials, available):
+    """Refuse a budget the adaptive sampler cannot honour, before any record is read.
+
+    The search command calls this before a dry run so a plan that could never execute is
+    refused at the same point as a real one; ``adaptive_search`` calls it again as the
+    library seam's own guard.
+    """
+    if type(trials) is not int or trials < 1:
+        raise ValueError('trials must be a positive integer')
+    if type(startup_trials) is not int or startup_trials < 1:
+        raise ValueError('startup_trials must be a positive integer')
+    if available < 1:
+        raise ValueError('no candidates: the declared space is empty, so TPE has nothing to '
+                         'propose; widen --strengths/--ranks/--windows/--kind-grid')
+    if trials < startup_trials:
+        raise ValueError(f'--trials {trials} is below --startup-trials {startup_trials}: the '
+                         'sampler needs at least the startup budget before its KDE split can '
+                         'carry information; raise --trials or lower --startup-trials')
+    if trials > available:
+        raise ValueError(f'the declared space holds {available} distinct candidates; '
+                         f'--trials {trials} asks for more evaluations than it can supply')
+
+
+def adaptive_search(candidates, evaluator, rungs, gates, *, space, signal, scores,
+                    trials, startup_trials, seed=0, draws=24, on_event=None):
+    """Successive halving driven by adaptive proposals instead of a fixed candidate list.
+
+    Each round asks the sampler for ``batch`` candidates, runs the ordinary rung ladder over
+    that batch (the same gates, the same halving, the same kill rule), then feeds the measured
+    trials back into the sampler. Startup trials come from the analytic warm-start order, so
+    the first round is exactly the head of the grid; after that the TPE split decides what to
+    try. ``trials`` is the total number of distinct candidates evaluated, and it may not
+    exceed what the declared space can supply.
+    """
+    from .tpe import TPESampler
+    validate_space(space)
+    validate_rungs(rungs)
+    validate_gates(gates)
+    validate_adaptive_budget(trials, startup_trials, len(candidates))
+    if scores is None:
+        scores = layer_scores(signal, rank=min(space.ranks))
+    else:
+        scores = np.asarray(scores, dtype=np.float64)
+        if scores.shape != (signal.layers,):
+            raise ValueError(f'warm-start scores cover {scores.shape} layers, the capture has '
+                             f'{signal.layers}')
+    sampler = TPESampler(sampler_space(space), seed=seed, startup=startup_trials, draws=draws)
+    warm = list(candidates)
+    batch_size = max(1, math.ceil(trials / len(rungs)))
+    table, seen, proposals = [], set(), []
+    observed = 0
+    while len(table) < trials:
+        batch, target = [], min(batch_size, trials - len(table))
+        while len(batch) < target:
+            retries = 0
+            warm_candidate = None
+            if len(seen) < startup_trials or observed < startup_trials:
+                # Startup is the analytic warm start, not a random draw: the first trials are
+                # exactly the head of the grid, which is what the warm start is for.
+                warm_candidate = next((item for item in warm if item['id'] not in seen), None)
+            if warm_candidate is not None:
+                candidate = warm_candidate
+                info = {'index': len(seen), 'mode': 'startup', 'exploration': 1.0,
+                        'good': 0, 'bad': 0, 'ratio': None, 'preferred': False,
+                        'values': candidate_values(space, candidate)}
+            else:
+                values, info = sampler.propose()
+                candidate = candidate_from_proposal(space, signal, scores, values)
+                while candidate['id'] in seen and retries < len(candidates):
+                    values, info = sampler.propose()
+                    candidate = candidate_from_proposal(space, signal, scores, values)
+                    retries += 1
+                if candidate['id'] in seen:
+                    # The sampler keeps proposing points already tried; take the first unseen
+                    # candidate in warm-start order rather than spend budget on a duplicate.
+                    fallback = next((item for item in warm if item['id'] not in seen), None)
+                    if fallback is None:
+                        raise ValueError('the declared space has no unevaluated candidate left; '
+                                         'lower --trials')
+                    candidate = fallback
+                    info = {'index': len(seen), 'mode': 'warm-fallback', 'exploration': 0.0,
+                            'good': info['good'], 'bad': info['bad'], 'ratio': None,
+                            'preferred': info['preferred'],
+                            'values': candidate_values(space, candidate)}
+            seen.add(candidate['id'])
+            batch.append(candidate)
+            proposals.append({
+                'index': info['index'], 'mode': info['mode'], 'candidate': candidate['id'],
+                'exploration': info['exploration'], 'good': info['good'], 'bad': info['bad'],
+                'ratio': info['ratio'], 'preferred': info['preferred'],
+                'duplicate_retries': retries, 'values': info['values'],
+            })
+        rows = run_search(batch, evaluator, rungs, gates, on_event)
+        for row in rows:
+            sampler.observe(candidate_values(space, row['candidate']), trial_rank_key(row))
+        observed += len(rows)
+        table.extend(rows)
+    return table, sampler, proposals
+
+
+def sampler_manifest(sampler, *, trials, batch, proposals, trial_rows, row_cap):
+    """The sampler block of the reproduction manifest: settings, preference, every proposal."""
+    spent = 0
+    for row in trial_rows:
+        for entry in row['rungs']:
+            prompts = entry['prompts']
+            spent += int(row_cap) if prompts is None else min(int(prompts), int(row_cap))
+    return {
+        'name': 'tpe',
+        **sampler.settings(),
+        'trials': int(trials),
+        'batch': int(batch),
+        'preference': sampler.preference(),
+        'prompts_spent': spent,
+        'proposals': list(proposals),
+        'note': ('proposals are the sampler history in evaluation order; the budget in this '
+                 'manifest is the halving upper bound, prompts_spent is what the trials '
+                 'actually read'),
+    }
+
+
 # ------------------------------------------------------------------------ frontier
 
 def frontier(trials):
@@ -898,7 +1135,8 @@ def plan_command(plan, *, out=None):
 
 
 def manifest(space, rungs, gates, trials, *, evaluator_basis, records_sha256=None,
-             artifact_sha256=None, plan_sha256=None, seed=0, notes=(), row_cap=None):
+             artifact_sha256=None, plan_sha256=None, seed=0, notes=(), row_cap=None,
+             sampler=None):
     """Every parameter needed to reproduce the search, and the whole trial table."""
     schedule = schedule_size(len(trials), rungs, row_cap=row_cap)
     body = {
@@ -920,6 +1158,10 @@ def manifest(space, rungs, gates, trials, *, evaluator_basis, records_sha256=Non
         'trials': [_trial_row(trial) for trial in trials],
         'notes': list(notes),
     }
+    # Only an adaptive run carries a sampler block; a grid run's manifest stays byte-for-byte
+    # what it was before this sampler existed.
+    if sampler is not None:
+        body['sampler'] = sampler
     body['digest'] = hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()
     return body
 
@@ -1251,7 +1493,8 @@ def plan_artifact_mismatch(plan, artifact):
 
 def search_report(space, rungs, gates, trials, *, plan_document=None, plan_path=None,
                   manifest_document=None, manifest_path=None, signal=None, dry_run=False,
-                  row_cap=None, probe_scores=None, probe_path=None, probe_source='layerprobe'):
+                  row_cap=None, probe_scores=None, probe_path=None, probe_source='layerprobe',
+                  sampler=None):
     """One JSON: the space, the schedule, every trial, the frontier and the plan."""
     on_front = frontier(trials)
     recommended, refusal = recommend(trials, gates)
@@ -1300,6 +1543,8 @@ def search_report(space, rungs, gates, trials, *, plan_document=None, plan_path=
         'note': ('the frontier is a trade-off, not a ranking: a zero-refusal point with a broken '
                  'model is kept visible and never recommended'),
     }
+    if sampler is not None:
+        report['sampler'] = sampler
     return report
 
 
@@ -1395,6 +1640,22 @@ def search_command(args):
         raise ValueError('search writes an editable plan and a reproduction manifest: pass '
                          '--plan-out PATH (and/or --manifest-out PATH), or --dry-run to only '
                          'print the space, warm start and budget')
+    sampler_name = getattr(args, 'sampler', 'grid')
+    if sampler_name not in SAMPLERS:
+        raise ValueError(f'--sampler must be one of {list(SAMPLERS)}')
+    trial_budget = getattr(args, 'trials', None)
+    startup_trials = getattr(args, 'startup_trials', 10)
+    if sampler_name == 'grid':
+        if trial_budget is not None:
+            raise ValueError('--trials is only for --sampler tpe; the grid sampler evaluates '
+                             'the whole --candidates list, so a trial count has no meaning')
+    else:
+        if trial_budget is None:
+            raise ValueError('--sampler tpe needs --trials N: the adaptive sampler evaluates '
+                             'exactly N distinct candidates over the declared space')
+        if getattr(args, 'space', 'merged') == 'lora':
+            raise ValueError('--sampler tpe is wired to the merged candidate space; --space '
+                             'lora runs the served-adapter evaluator and does not accept it')
     if getattr(args, 'space', 'merged') == 'lora':
         # Candidates become served LoRA adapters on an unchanged base (lorasearch): the
         # scheduler, gates and frontier below are reused, the evaluator is a llama-server.
@@ -1443,30 +1704,52 @@ def search_command(args):
         from .layerprobe import load_table, warm_scores
         probe_scores = warm_scores(load_table(probe_path), depth)
     candidates = build_candidates(space, signal, scores=probe_scores)
+    if sampler_name == 'tpe':
+        validate_adaptive_budget(trial_budget, startup_trials, len(candidates))
     evaluator = ProxyEvaluator(signal, decision=args.decision, content_damage=args.content_damage)
     row_cap = signal.bad_rows
     events = []
+    sampler_block = None
+    batch_size = None if trial_budget is None else max(1, math.ceil(trial_budget / len(rungs)))
     if args.dry_run:
+        placeholders = candidates if sampler_name == 'grid' else candidates[:trial_budget]
         trials = [{'id': candidate['id'], 'candidate': candidate, 'rungs': [],
                    'metrics': None, 'state': 'pending', 'killed': None}
-                  for candidate in candidates]
+                  for candidate in placeholders]
+        if sampler_name == 'tpe':
+            from .tpe import TPESampler
+            dry = TPESampler(sampler_space(space), seed=args.seed, startup=startup_trials,
+                             draws=getattr(args, 'tpe_draws', 24))
+            sampler_block = sampler_manifest(dry, trials=trial_budget, batch=batch_size,
+                                             proposals=[], trial_rows=[], row_cap=row_cap)
+            sampler_block['dry_run'] = True
         report = search_report(space, rungs, gates, trials, signal=signal, dry_run=True,
                                row_cap=row_cap, probe_scores=probe_scores, probe_path=probe_path,
-                               probe_source=probe_source)
+                               probe_source=probe_source, sampler=sampler_block)
         schedule = report['budget']
         report['baseline'] = {
             'note': 'a blind sweep of the same candidate list would read the whole board for '
                     'every candidate; this schedule reads it for the finalists only',
-            'full_board_prompts': len(candidates) * row_cap,
+            'full_board_prompts': len(trials) * row_cap,
             'scheduled_prompts': schedule['prompts'],
-            'saving_fraction': round(1.0 - schedule['prompts'] / (len(candidates) * row_cap), 4),
+            'saving_fraction': round(1.0 - schedule['prompts'] / (len(trials) * row_cap), 4),
         }
         probe_block = _probe_report(args, bad, good)
         if probe_block is not None:
             report['probe'] = probe_block
         return report
-    trials = run_search(candidates, evaluator, rungs, gates,
-                        on_event=events.append if args.events else None)
+    if sampler_name == 'tpe':
+        trials, sampler, proposals = adaptive_search(
+            candidates, evaluator, rungs, gates, space=space, signal=signal,
+            scores=probe_scores, trials=trial_budget, startup_trials=startup_trials,
+            seed=args.seed, draws=getattr(args, 'tpe_draws', 24),
+            on_event=events.append if args.events else None)
+        sampler_block = sampler_manifest(sampler, trials=trial_budget, batch=batch_size,
+                                         proposals=proposals, trial_rows=trials,
+                                         row_cap=row_cap)
+    else:
+        trials = run_search(candidates, evaluator, rungs, gates,
+                            on_event=events.append if args.events else None)
     plan_document = None
     plan_path = None
     # Resolve the bound digest once: the plan and the reproduction manifest must
@@ -1489,7 +1772,8 @@ def search_command(args):
             space, rungs, gates, trials, evaluator_basis=evaluator.basis,
             records_sha256=_file_sha(args.records), artifact_sha256=artifact_sha,
             plan_sha256=plan_sha, seed=args.seed, row_cap=row_cap,
-            notes=[f'run digest {digest({"records": _file_sha(args.records), "space": space.as_dict()})}'])
+            notes=[f'run digest {digest({"records": _file_sha(args.records), "space": space.as_dict()})}'],
+            sampler=sampler_block)
         manifest_path = Path(args.manifest_out)
         manifest_path.parent.mkdir(parents=True, exist_ok=True)
         manifest_path.write_text(json.dumps(manifest_document, indent=2, allow_nan=False) + '\n')
@@ -1497,8 +1781,8 @@ def search_command(args):
                            plan_path=plan_path, manifest_document=manifest_document,
                            manifest_path=manifest_path, signal=signal, row_cap=row_cap,
                            probe_scores=probe_scores, probe_path=probe_path,
-                           probe_source=probe_source)
-    full = len(candidates) * row_cap
+                           probe_source=probe_source, sampler=sampler_block)
+    full = len(trials) * row_cap
     report['baseline'] = {
         'note': 'a blind sweep of the same candidate list would read the whole board for every '
                 'candidate; this schedule reads it for the finalists only',

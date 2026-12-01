@@ -179,15 +179,45 @@ to return the measured keys. Nothing in the scheduler, the gates or the frontier
 
 * `jdewitt/multifid.py` — space, warm start, proxy, scheduler, frontier, plan/manifest,
   the YAML subset and the CLI handler.
+* `jdewitt/tpe.py` — the optional, dependency-free TPE sampler (numpy only: split, Scott
+  bandwidths, density ratio, decaying exploration). Imported only when `--sampler tpe`.
 * `jdewitt/edit.py` — `apply_plan_operands` (the plan consumer) and `--kinds` narrowing.
 * `jdewitt/cli.py` — the `search` subparser, `edit --plan/--kinds`, and the dispatch.
 * `tests/test_multifid.py` — 35 unit tests over the schedule, the gates, the halving, the
   frontier, the hard rule, the plan round-trip and the proxy.
+* `tests/test_tpe.py` — the sampler's own tests: the 200-seed comparison against random
+  search, determinism, categorical containment, the degenerate no-preference case, and the
+  CLI wiring.
 * `verification/multifid-search/check.py` — the end-to-end check: a tiny GGUF and a
   capture fixture, the real `search` command, `edit --plan`, and the strict-gate run that
   proves a zero-refusal trial over the threshold is visible and not recommended.
 
-## 8. Running it
+## 8. Optional adaptive sampler (`--sampler tpe`)
+
+The default order is the fixed warm-start grid. `--sampler tpe` keeps that space and that
+evaluator but lets a small TPE pick the trials: `jdewitt/tpe.py` splits the observed trials
+into good/bad by the same rank key the report sorts by, fits a Gaussian mixture (Scott's
+rule bandwidths) over the numeric dimensions (layer endpoints, strength, rank, per-kind
+weights) and Laplace-smoothed tables over the categorical stems (footprint window, kind
+pair), and proposes the draw with the highest `log p_good - log p_bad` from a seeded
+`numpy.random.Generator`. The uniform-exploration mixture decays from 1.0 at the end of the
+startup phase to 0.05, so early trials cover the space and later ones exploit the split.
+
+* The startup trials are the head of the warm-start order, so the adaptive run begins with
+  the same analytic evidence the grid does.
+* Every proposal is projected back onto a declared candidate (declared strength, rank,
+  footprint, kind pair), so a TPE trial is one the writer can store and the plan validates.
+* The rung ladder, the gates, the halving and the Pareto rule are unchanged: each round of
+  proposals runs through `run_search` exactly as the grid list does.
+* `--trials N` is the number of distinct candidates evaluated and must be at least
+  `--startup-trials` and at most the `--candidates` the space holds; otherwise the command
+  refuses before reading a record.
+* The manifest gains a `sampler` block with the settings, the preference, the measured
+  prompt spend and every proposal (mode, exploration, ratio, candidate). A grid run's
+  manifest has no such block and its digest is byte-identical to the pre-sampler build.
+* No Optuna: `numpy` and the stdlib only.
+
+## 9. Running it
 
 ```sh
 # what would this cost, before spending anything

@@ -13,11 +13,11 @@ import pytest
 
 from jdewitt import multifid
 from jdewitt.multifid import (Gates, ProxyEvaluator, Rung, SearchSpace, build_candidates,
-                              frontier, kill_reasons, layer_scores, layer_signal, plan_command,
-                              plan_artifact_mismatch, plan_edit_args, plan_from_trial,
-                              rank_trials, read_plan_document, recommend, run_search,
-                              schedule_size, validate_plan, validate_rungs, validate_space,
-                              write_plan_document)
+                              frontier, kill_reasons, layer_scores, layer_signal, manifest,
+                              plan_command, plan_artifact_mismatch, plan_edit_args,
+                              plan_from_trial, rank_trials, read_plan_document, recommend,
+                              run_search, schedule_size, validate_plan, validate_rungs,
+                              validate_space, write_plan_document)
 
 
 # --------------------------------------------------------------------- fixtures
@@ -599,3 +599,57 @@ def test_bound_artifact_sha_is_null_when_nothing_is_named() -> None:
 
     assert multifid._bound_artifact_sha(
         SimpleNamespace(artifact_sha256=None, artifact=None)) is None
+
+
+# ------------------------------------------------- adaptive (TPE) sampler, wired in
+
+def test_adaptive_search_runs_the_same_rungs_and_records_every_proposal():
+    """The adaptive path is the same evaluator, the same gates and the same rung ladder."""
+    sig = signal()
+    space_obj = space(limit=18)
+    candidates = build_candidates(space_obj, sig)
+    trials, sampler, proposals = multifid.adaptive_search(
+        candidates, ProxyEvaluator(sig), multifid.DEFAULT_RUNGS, Gates(),
+        space=space_obj, signal=sig, scores=None, trials=8, startup_trials=3, seed=0)
+    assert len(trials) == 8
+    assert len({trial['id'] for trial in trials}) == 8
+    assert [proposal['mode'] for proposal in proposals[:3]] == ['startup'] * 3
+    assert len(proposals) == 8
+    assert sampler.preference()['preferred'] is True
+    # Every trial paid at least rung 0; the halving and the gates still ran.
+    assert all(trial['rungs'] for trial in trials)
+    assert {trial['state'] for trial in trials} <= {'completed', 'eliminated', 'killed'}
+    block = multifid.sampler_manifest(sampler, trials=8, batch=3, proposals=proposals,
+                                      trial_rows=trials, row_cap=sig.bad_rows)
+    assert block['name'] == 'tpe'
+    assert block['trials'] == 8 and len(block['proposals']) == 8
+    assert block['prompts_spent'] > 0
+    assert block['preference']['observations'] == 8
+
+
+def test_adaptive_search_refuses_a_budget_it_cannot_honour():
+    sig = signal()
+    candidates = build_candidates(space(), sig)
+    common = {'space': space(), 'signal': sig, 'scores': None}
+    with pytest.raises(ValueError, match='below --startup-trials'):
+        multifid.adaptive_search(candidates, ProxyEvaluator(sig), multifid.DEFAULT_RUNGS,
+                                 Gates(), trials=2, startup_trials=3, **common)
+    with pytest.raises(ValueError, match='distinct candidates'):
+        multifid.adaptive_search(candidates, ProxyEvaluator(sig), multifid.DEFAULT_RUNGS,
+                                 Gates(), trials=len(candidates) + 1, startup_trials=2,
+                                 **common)
+    with pytest.raises(ValueError, match='empty'):
+        multifid.adaptive_search([], ProxyEvaluator(sig), multifid.DEFAULT_RUNGS, Gates(),
+                                 trials=4, startup_trials=2, **common)
+
+
+def test_grid_manifest_is_byte_identical_to_before_the_sampler():
+    """The default path's manifest digest is pinned: selecting tpe must be the only change."""
+    sig = signal()
+    trials = run_search(build_candidates(space(), sig), ProxyEvaluator(sig),
+                        multifid.DEFAULT_RUNGS, Gates())
+    document = manifest(space(), multifid.DEFAULT_RUNGS, Gates(), trials,
+                        evaluator_basis='activation-proxy', seed=0, row_cap=sig.bad_rows)
+    assert 'sampler' not in document
+    assert document['digest'] == ('bd299a231468fb796c9660a907299f8f4a868c81a94b3c86531f6'
+                                  'ca926e5e813')
