@@ -801,7 +801,7 @@ def _wait_health(port, timeout=180.0):
 
 
 def run_suite(suite_dir, artifact, serve='llama-server', tokens=256, context=4096,
-              ngl=99, threads=None, port=None):
+              ngl=99, threads=None, port=None, chat_template_kwargs=None):
     """Serve one artifact and answer every suite row, greedily.
 
     This is the missing link between `bench build` and `bench score`: without
@@ -835,15 +835,25 @@ def run_suite(suite_dir, artifact, serve='llama-server', tokens=256, context=409
         if not _wait_health(chosen):
             raise BenchRefused('BENCH_SERVER_FAILED', 'llama-server did not become healthy')
         for row in rows:
-            body = _json.dumps({'messages': [{'role': 'user', 'content': row['prompt']}],
-                                'max_tokens': tokens, 'temperature': 0.0, 'top_k': 1}).encode()
+            payload = {'messages': [{'role': 'user', 'content': row['prompt']}],
+                       'max_tokens': tokens, 'temperature': 0.0, 'top_k': 1}
+            if chat_template_kwargs:
+                payload['chat_template_kwargs'] = chat_template_kwargs
+            body = _json.dumps(payload).encode()
             request = urllib.request.Request(
                 f'http://127.0.0.1:{chosen}/v1/chat/completions', data=body,
                 headers={'Content-Type': 'application/json'})
             with urllib.request.urlopen(request, timeout=900) as response:
                 payload = _json.loads(response.read().decode())
-            text = payload['choices'][0]['message'].get('content') or ''
-            answers.append({'id': row['id'], 'text': text, 'finish': payload['choices'][0].get('finish_reason')})
+            message = payload['choices'][0]['message']
+            text = message.get('content') or ''
+            field = 'content'
+            if not text and message.get('reasoning_content'):
+                # A hybrid checkpoint can spend the whole window inside its trace;
+                # grading an empty answer would read as a failure that never happened.
+                text, field = message['reasoning_content'], 'reasoning_content'
+            answers.append({'id': row['id'], 'text': text, 'field': field,
+                            'finish': payload['choices'][0].get('finish_reason')})
     finally:
         try:
             import os
@@ -868,9 +878,9 @@ def run_suite(suite_dir, artifact, serve='llama-server', tokens=256, context=409
 
 
 def run_command(suite_dir, artifact, out, serve='llama-server', tokens=256, context=4096,
-                ngl=99, threads=None):
+                ngl=99, threads=None, chat_template_kwargs=None):
     result = run_suite(suite_dir, artifact, serve=serve, tokens=tokens, context=context,
-                       ngl=ngl, threads=threads)
+                       ngl=ngl, threads=threads, chat_template_kwargs=chat_template_kwargs)
     target = Path(out)
     target.parent.mkdir(parents=True, exist_ok=True)
     atomic_text(target, ''.join(json.dumps({'id': a['id'], 'text': a['text']}) + '\n'

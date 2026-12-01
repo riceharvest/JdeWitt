@@ -740,6 +740,8 @@ def build_parser():
     bench_run.add_argument('--context',type=int,default=4096,help='server context')
     bench_run.add_argument('--ngl',type=int,default=99,help='layers on the GPU')
     bench_run.add_argument('--threads',type=int,default=None,help='server threads')
+    bench_run.add_argument('--no-thinking',action='store_true',help='pass chat_template_kwargs enable_thinking=false, so a reasoning checkpoint answers inside the token budget')
+    bench_run.add_argument('--chat-template-kwargs',default=None,help='JSON object passed as chat_template_kwargs to the server')
     bench_leader=bench_sub.add_parser('leaderboard',help='Merge jdewitt-bench-v1 score rows from a directory into sorted markdown/JSON tables, grouped by suite_sha256; a bad or duplicate row is refused, never silently dropped')
     bench_leader.add_argument('--rows',type=Path,required=True,help='directory of row JSON files')
     bench_leader.add_argument('--out',type=Path,default=None,help='write the merged JSON here as well as printing it')
@@ -1684,9 +1686,15 @@ def main():
                     atomic_json(args.out,result)
             elif args.bench_command=='run':
                 from .bench_suite import run_command
+                kwargs=None
+                if args.chat_template_kwargs:
+                    import json as _json
+                    kwargs=_json.loads(args.chat_template_kwargs)
+                if args.no_thinking:
+                    kwargs=dict(kwargs or {}, enable_thinking=False)
                 result=run_command(args.suite,args.artifact,args.out,serve=args.serve,
                                    tokens=args.tokens,context=args.context,ngl=args.ngl,
-                                   threads=args.threads)
+                                   threads=args.threads,chat_template_kwargs=kwargs)
             elif args.bench_command=='leaderboard':
                 from .bench_suite import leaderboard_command
                 result=leaderboard_command(args.rows,args.out,args.markdown)
