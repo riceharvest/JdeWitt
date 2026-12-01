@@ -1555,7 +1555,7 @@ def _bench_legacy_argv(argv):
     that is not a known subcommand is rewritten, so ``bench --help`` and
     ``bench build ...`` are untouched.
     """
-    known = {'build', 'score', 'leaderboard', 'report'}
+    known = {'build', 'score', 'leaderboard', 'report', 'run'}
     if len(argv) >= 2 and argv[0] == 'bench' and argv[1] not in known \
             and not argv[1].startswith('-'):
         return ['bench', 'report', *argv[1:]]
