@@ -91,9 +91,10 @@ def _write_matrix(weights):
     return weights[NAMES[0]].numpy().astype(np.float64) @ H_CAPTURED.numpy().astype(np.float64).T
 
 
-def _fit(seam, *, null_space=0, steps=40, lr=0.1, seed=0):
+def _fit(seam, *, null_space=0, steps=40, lr=0.1, seed=0, mode='span', ridge=None):
     return rp.fit(seam, [{'prompt': 'p'}], steps=steps, beta=0.0, layers='1', kinds='ffn_down',
-                  lr=lr, seed=seed, corpus='retention', null_space=null_space)
+                  lr=lr, seed=seed, corpus='retention', null_space=null_space,
+                  null_space_mode=mode, null_space_ridge=ridge)
 
 
 # ---------- (1) the projection itself ----------
@@ -329,4 +330,116 @@ def test_the_cli_carries_the_flag_into_the_fit_and_the_axis_fingerprint(monkeypa
     assert block['enabled'] is True and block['tokens'] == 2 and block['targets'] == 1
     assert (block['rank_min'], block['rank_max']) == (1, 1)
     assert 0.0 <= block['mean_cos_retained'] <= 1.0
+    assert abs(float(payload['axes_by_target'][NAMES[0]][0])) < 1e-6
+
+
+# ---------- (4) the covariance-aware (leace) mode ----------
+
+def test_fit_leace_mode_records_the_mode_ridge_and_nulls_every_captured_write():
+    seam, weights = _world()
+    axes, by_target, fingerprint, log = _fit(seam, null_space=2, mode='leace')
+
+    stored = by_target[NAMES[0]]
+    B = _write_matrix(weights)
+    assert float(np.abs(stored.numpy().astype(np.float64) @ B).max()) < 1e-6 * float(B.max())
+    edited = weights[NAMES[0]] - torch.outer(stored, stored @ weights[NAMES[0]])
+    assert float((edited @ H_CAPTURED.T - weights[NAMES[0]] @ H_CAPTURED.T).abs().max()) < 1e-6
+    assert log[-1]['loss'] < log[0]['loss']
+
+    block = fingerprint['null_space']
+    assert set(block) == {'enabled', 'mode', 'ridge', 'tokens', 'covariance_samples', 'targets',
+                          'mean_cos_retained', 'mean_whitened_norm_retained', 'rank_min',
+                          'rank_max'}
+    assert block['mode'] == 'leace' and block['ridge'] == 1e-3
+    assert block['tokens'] == 2 and block['covariance_samples'] == 2
+    assert 0.0 <= block['mean_cos_retained'] <= 1.0
+    assert 0.0 <= block['mean_whitened_norm_retained'] <= 1.0
+    assert 'leace' in fingerprint['operator'] and 'null-space' in fingerprint['operator']
+    assert json.loads(json.dumps(fingerprint)) == fingerprint
+
+
+def test_with_the_same_capture_the_leace_fit_is_the_span_fit():
+    """The mode is a metric, not a second operator: same H => the same axis direction.
+
+    Here the corpus is three ids but the seam captures two positions, so the covariance
+    sample IS the span sample (N = 2 = the capture) and the two fits have to agree. They
+    agree to float32 rounding, not bit for bit: the whitening scales by
+    ``1/sqrt(ridge) = 31.6`` off the capture's span, so the round trip through it costs a
+    few ulps that the Euclidean projection never spends. ``tests/test_nullspace_leace.py``
+    holds the operators to 1e-9 in float64.
+    """
+    seam, _weights = _world()
+    _axes, by_span, fp_span, _log = _fit(seam, null_space=2)
+    _axes, by_leace, fp_leace, _log = _fit(seam, null_space=2, mode='leace')
+    assert torch.allclose(by_span[NAMES[0]], by_leace[NAMES[0]], atol=1e-6)
+    assert float(by_span[NAMES[0]] @ by_leace[NAMES[0]]) > 1.0 - 1e-6
+
+
+def test_the_span_mode_is_unchanged_by_the_new_flags():
+    """span is the default and the ridge is ignored there: same axis, same digest."""
+    seam, _weights = _world()
+    axes_default, by_default, fp_default, _log = _fit(seam, null_space=2, steps=8)
+    axes_named, by_named, fp_named, _log = _fit(
+        seam, null_space=2, steps=8, mode='span', ridge=0.9)
+    assert torch.equal(axes_default, axes_named)
+    assert all(torch.equal(by_default[name], by_named[name]) for name in by_default)
+    assert fp_default['fingerprint_sha256'] == fp_named['fingerprint_sha256']
+    assert 'mode' not in fp_default['null_space'] and 'ridge' not in fp_default['null_space']
+
+
+def test_leace_refuses_a_bad_ridge_or_an_unknown_mode():
+    seam, _weights = _world()
+    for ridge in (0.0, -1.0):
+        with pytest.raises(ValueError, match='null-space-ridge'):
+            _fit(seam, null_space=2, steps=1, mode='leace', ridge=ridge)
+    with pytest.raises(ValueError, match='null_space_mode'):
+        _fit(seam, null_space=2, steps=1, mode='whitened')
+    # a mode with no capture would silently ship the unprotected operator
+    with pytest.raises(ValueError, match='needs --null-space'):
+        _fit(seam, null_space=0, steps=1, mode='leace')
+
+
+def test_both_front_doors_expose_the_mode_and_the_ridge_defaults():
+    from jdewitt import cli
+    from jdewitt import nullspace as ns
+
+    # two literals, one number: the parser default lives in rdo_per_target so building the
+    # parser stays stdlib, and the operator's default lives with the operator.
+    assert rp.DEFAULT_NULL_RIDGE == ns.DEFAULT_RIDGE
+    arguments = ['fit', '--suite', 's', '--corpus', 'c', '--out', 'a.pt']
+    args = rp.build_parser().parse_args(arguments)
+    assert args.null_space_mode == 'span' and args.null_space_ridge == ns.DEFAULT_RIDGE
+    args = rp.build_parser().parse_args(arguments + ['--null-space-mode', 'leace',
+                                                     '--null-space-ridge', '0.01'])
+    assert args.null_space_mode == 'leace' and args.null_space_ridge == 0.01
+
+    parsed = cli.build_parser().parse_args(['rdo-pt'] + arguments)
+    assert parsed.null_space_mode == 'span' and parsed.null_space_ridge == ns.DEFAULT_RIDGE
+    parsed = cli.build_parser().parse_args(['rdo-pt'] + arguments + ['--null-space-mode', 'leace'])
+    assert parsed.null_space_mode == 'leace'
+
+
+def test_the_cli_carries_the_leace_mode_into_the_axis_fingerprint(monkeypatch, capsys, tmp_path):
+    from jdewitt import cli
+
+    seam, _weights = _world()
+    monkeypatch.setattr(rp.HuggingFaceTarget, 'from_pretrained',
+                        classmethod(lambda cls, *a, **k: seam))
+    (tmp_path / 'suite.jsonl').write_text('{"prompt": "p"}\n')
+    (tmp_path / 'corpus.txt').write_text('retention text')
+    out = tmp_path / 'axis.pt'
+    monkeypatch.setattr('sys.argv', ['jdewitt', 'rdo-pt', 'fit',
+                                     '--suite', str(tmp_path / 'suite.jsonl'),
+                                     '--corpus', str(tmp_path / 'corpus.txt'),
+                                     '--out', str(out), '--layers', '1', '--kinds', 'ffn_down',
+                                     '--steps', '4', '--beta', '0', '--null-space', '2',
+                                     '--null-space-mode', 'leace',
+                                     '--null-space-ridge', '0.002'])
+    cli.main()
+    summary = json.loads(capsys.readouterr().out)
+    payload = rp.load_axis(out)
+    assert summary['fingerprint_sha256'] == payload['fingerprint']['fingerprint_sha256']
+    block = payload['fingerprint']['null_space']
+    assert block['mode'] == 'leace' and block['ridge'] == 0.002
+    assert block['mean_whitened_norm_retained'] <= 1.0
     assert abs(float(payload['axes_by_target'][NAMES[0]][0])) < 1e-6

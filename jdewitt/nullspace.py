@@ -41,15 +41,52 @@ differentiable expression, so the fit can apply it per step; the numpy half
 and the same :data:`UNIT_FLOOR`, and ``tests/test_rdo_null_space.py`` holds them to each
 other.
 
-Nothing here needs torch: ``protect_direction`` is numpy-only and the torch helpers import
-torch inside the call, so a caller can diagnose a saved basis without the fit extra.
+Second mode: the ridge-whitened (LEACE-style) projection
+-------------------------------------------------------
+``a^T B = 0`` protects the ``n`` corpus positions that were *shown*. A finite capture does
+not resolve the whole keep distribution: a direction the retention writes vary along
+strongly -- a nuisance mode correlated with the fitted direction -- can carry almost no
+energy on those ``n`` rows and be left untouched, and then a held-out corpus position
+writes through it. :func:`leace_operator` is the covariance-aware form of the same
+constraint. It estimates the keep covariance ``Sigma = C C^T / (n - 1) + ridge I`` from the
+captured writes ``C`` (centred), whiten it exactly as
+:func:`jdewitt.erasure.leace_factors` does (``sqrt``/``rsqrt`` of ``variance + ridge``
+along the covariance's own axes), and takes the basis of the *whitened* keep writes. The
+protected direction is
+
+    a' = Sigma^{-1/2} (I - U U^T) Sigma^{1/2} a ,      U = orthonormal basis of span(Sigma^{-1/2} B)
+
+which still satisfies ``a'^T B = 0`` -- multiply it out -- but chooses, among the
+directions orthogonal to the captured writes, the one the *covariance* says the keep
+distribution varies along least. ``ridge`` enters the whitening (``Sigma + ridge I``) and
+sets its numerical conditioning; it does NOT move the protected subspace, and
+:func:`leace_protect` therefore returns the same direction for every positive ridge. That
+is a theorem, not an oversight: ``Sigma``'s eigenbasis leaves ``span(B)`` invariant, so
+the whitening is a congruence that commutes with the projector and cancels. The ridge's
+observable effects are the scale of the whitened diagnostics and the round trip's float32
+error, which grows like ``1/sqrt(ridge)`` (measured in ``tests/test_nullspace_leace.py``).
+
+The honest boundary: when the covariance is estimated from exactly the rows the span mode
+already protects, the two operators coincide to rounding, and in general the covariance
+mode is the span projection over the covariance's span -- so ``span`` at
+``N = len(capture)`` gives the same direction. ``tests/test_nullspace_leace.py`` pins both
+identities; they are what proves the mode is the same guarantee in a different metric, not
+a second religion. What the mode buys is the *wider protection set*: ``--null-space N``
+still bounds the capture and is what the span-mode exactness claim is made on, while the
+covariance is estimated over the whole captured corpus, so the directions those ``N`` rows
+merely correlate with are protected too. See ``docs/NULLSPACE-MODES.md``.
+
+Nothing here needs torch: ``protect_direction``/``leace_protect`` are numpy-only and the
+torch helpers import torch inside the call, so a caller can diagnose a saved basis without
+the fit extra.
 """
 from __future__ import annotations
 
 import numpy as np
 
-__all__ = ['DEGENERATE_S_MAX', 'UNIT_FLOOR', 'diagnose', 'protect_direction', 'project_direction',
-           'project_rows', 'projector']
+__all__ = ['DEFAULT_RIDGE', 'DEGENERATE_S_MAX', 'UNIT_FLOOR', 'diagnose', 'leace_diagnose',
+           'leace_operator', 'leace_protect', 'leace_project_direction', 'leace_project_rows',
+           'protect_direction', 'project_direction', 'project_rows', 'projector', 'whitening']
 
 # A ``B`` whose largest singular value is below this has no column space at all: the
 # tolerance for "which singular values are non-zero" is relative to ``s_max``, so a
@@ -62,6 +99,10 @@ DEGENERATE_S_MAX = 1e-12
 # be protected: renormalising it would amplify rounding into a direction the fit never
 # asked for. Below the floor the projection returns the direction unchanged.
 UNIT_FLOOR = 1e-8
+
+# Default ridge under the whitening: ``Sigma + ridge I``. Small enough to whiten a real
+# capture, large enough that an unrecorded direction is not given a 1/eps weight.
+DEFAULT_RIDGE = 1e-3
 
 
 def _matrix(block):
@@ -115,34 +156,27 @@ def _column_basis(matrix, tol=None):
     return left[:, :rank].copy(), facts
 
 
-def diagnose(direction, basis, facts=None):
-    """The projection report for ``direction`` against a basis already built.
+def _diagnose(direction, facts, removal, coefficient, *, width, active, mode='span'):
+    """The one report loop both modes share.
 
-    Split out from :func:`protect_direction` so a caller holding the basis (the fit, which
-    must not keep ``B`` -- it is ``[out, n]`` per target) can re-diagnose the parameter it
-    ended on without rebuilding the SVD.
-
-    ``cos_retained`` is the cosine between the direction as given and the unit direction
-    that survives the projection, so it is the fraction of the fitted direction the
-    protection leaves intact. ``cos_to_span_before`` is how much of the direction lay in
-    the corpus write space (what the projection removes) and ``cos_to_span_after`` is the
-    residual component in that space, which is 0 by construction -- reported because it is
-    the check, not a decoration.
+    ``removal(unit)`` is the component of a unit direction the protection takes out
+    (``basis @ basis.T @ unit`` for span, ``Sigma^{-1/2} U U^T Sigma^{1/2} unit`` for
+    LEACE) and ``coefficient(unit)`` is how much of it lay in the protected space. Split
+    because :func:`diagnose` has always reported the coefficient norm, not the removed
+    vector's norm, and the span numbers must not move.
     """
     rows, single = _matrix(direction)
-    basis = np.asarray(basis, dtype=np.float64)
-    if basis.ndim != 2:
-        raise ValueError(f'a basis is [d, r]; got shape {basis.shape}')
-    if basis.shape[0] != rows.shape[1]:
-        raise ValueError(f'direction width {rows.shape[1]} does not match the basis width '
-                         f'{basis.shape[0]}')
+    if rows.shape[1] != width:
+        raise ValueError(f'direction width {rows.shape[1]} does not match the protected '
+                         f'space width {width}')
     facts = dict(facts or {})
+    rank = int(facts.get('rank', 0))
     report = {
         'applied': False,
-        'degenerate': int(facts.get('rank', basis.shape[1])) == 0,
+        'degenerate': rank == 0,
         'collapsed_rows': 0,
         'rows': int(rows.shape[0]),
-        'rank': int(facts.get('rank', basis.shape[1])),
+        'rank': rank,
         'dim': int(rows.shape[1]),
         'samples': facts.get('samples'),
         's_max': facts.get('s_max'),
@@ -166,8 +200,8 @@ def diagnose(direction, basis, facts=None):
                                       'cos_to_span_after': 0.0})
             continue
         unit = row / norm
-        in_span = float(np.linalg.norm(basis.T @ unit)) if basis.shape[1] else 0.0
-        projected = unit - basis @ (basis.T @ unit) if basis.shape[1] else unit
+        in_span = float(coefficient(unit)) if active else 0.0
+        projected = unit - removal(unit) if active else unit
         kept = float(np.linalg.norm(projected))
         if kept <= UNIT_FLOOR:
             # The direction lives (numerically) inside the corpus write space: there is
@@ -183,7 +217,7 @@ def diagnose(direction, basis, facts=None):
             after.append(1.0)
             continue
         unit_projected = projected / kept
-        residual = float(np.linalg.norm(basis.T @ unit_projected)) if basis.shape[1] else 0.0
+        residual = float(coefficient(unit_projected)) if active else 0.0
         report['per_row'].append({'norm_before': norm, 'norm_after': kept * norm,
                                   'cos_retained': kept, 'cos_to_span_before': in_span,
                                   'cos_to_span_after': residual})
@@ -200,6 +234,30 @@ def diagnose(direction, basis, facts=None):
     if single:
         report['per_row'] = report['per_row'][:1]
     return report
+
+
+def diagnose(direction, basis, facts=None):
+    """The projection report for ``direction`` against a basis already built.
+
+    Split out from :func:`protect_direction` so a caller holding the basis (the fit, which
+    must not keep ``B`` -- it is ``[out, n]`` per target) can re-diagnose the parameter it
+    ended on without rebuilding the SVD.
+
+    ``cos_retained`` is the cosine between the direction as given and the unit direction
+    that survives the projection, so it is the fraction of the fitted direction the
+    protection leaves intact. ``cos_to_span_before`` is how much of the direction lay in
+    the corpus write space (what the projection removes) and ``cos_to_span_after`` is the
+    residual component in that space, which is 0 by construction -- reported because it is
+    the check, not a decoration.
+    """
+    basis = np.asarray(basis, dtype=np.float64)
+    if basis.ndim != 2:
+        raise ValueError(f'a basis is [d, r]; got shape {basis.shape}')
+    facts = dict(facts) if facts is not None else {'rank': int(basis.shape[1])}
+    return _diagnose(direction, facts,
+                     lambda unit: basis @ (basis.T @ unit),
+                     lambda unit: np.linalg.norm(basis.T @ unit),
+                     width=int(basis.shape[0]), active=bool(basis.shape[1]), mode='span')
 
 
 def projector(matrix, *, tol=None):
@@ -287,6 +345,333 @@ def project_rows(rows, basis):
     norms = projected.norm(dim=1, keepdim=True)
     safe = norms.clamp_min(UNIT_FLOOR)
     unit = projected / safe
+    collapsed = (norms <= UNIT_FLOOR).reshape(-1)
+    if bool(collapsed.any()):
+        keep = rows / rows.norm(dim=1, keepdim=True).clamp_min(1e-12)
+        unit = torch.where(collapsed.unsqueeze(1), keep, unit)
+    return unit
+
+
+# ---------- the ridge-whitened (LEACE-style) mode ----------
+
+def _scale(matrix, basis, values, tail):
+    """``Sigma^{+-1/2}`` applied along ``basis``'s coordinates, ``tail`` off them.
+
+    ``basis`` is ``[d, k]`` (the covariance's signal axes, orthonormal); ``values`` is the
+    per-axis factor; ``tail`` is the factor on the orthogonal complement, where the ridge
+    is the only variance. ``matrix`` is ``[d]`` or ``[K, d]``: the WIDTH is the last axis,
+    so a ``[d, n]`` writes matrix has to be transposed around the call.
+    """
+    coords = matrix @ basis
+    return (coords * values) @ basis.T + tail * (matrix - coords @ basis.T)
+
+
+def whitening(writes, ridge=DEFAULT_RIDGE):
+    """``(factors, facts)``: the ridged whitening of the keep writes' covariance.
+
+    This is :func:`jdewitt.erasure.leace_factors`' transform without the concept labels:
+    centre the samples, take the SVD, read the per-axis variance as ``s^2 / (n - 1)``, and
+    scale by ``(variance + ridge)^{+-1/2}``. ``writes`` is ``B = W H`` ``[out, n]`` (or one
+    write vector ``[out]``); ``factors`` holds the signal axes ``V`` and the two factor
+    vectors, plus the ridge's value on the complement so the operator is exact rather than
+    truncated at the sample's rank.
+
+    A ``ridge`` that is not positive and finite is refused: ``(variance + 0)^{-1/2}`` is
+    not a whitening, and a negative ridge makes the covariance indefinite. Fewer than two
+    captured positions is refused too -- one position has no covariance, only a direction,
+    and pretending otherwise would whiten a variance of zero.
+    """
+    matrix = np.asarray(writes, dtype=np.float64)
+    if matrix.ndim == 1:
+        matrix = matrix.reshape(-1, 1)
+    if matrix.ndim != 2:
+        raise ValueError(f'the keep writes are [out, n] or [out]; got shape {matrix.shape}')
+    if not np.isfinite(matrix).all():
+        raise ValueError('the keep writes carry NaN/Inf: a non-finite covariance cannot be '
+                         'whitened (fix the capture, do not project past it)')
+    ridge = float(ridge)
+    if not np.isfinite(ridge) or ridge <= 0.0:
+        raise ValueError(f'the null-space ridge must be positive and finite; got {ridge!r} '
+                         '(Sigma + ridge I is not a whitening at 0, and indefinite below it)')
+    samples = int(matrix.shape[1])
+    if samples < 2:
+        raise ValueError(f'the keep covariance needs at least two captured positions; got '
+                         f'{samples}. A single write has no covariance to whiten -- fit with '
+                         f'a larger --null-space, or use the span mode')
+    centre = matrix - matrix.mean(axis=1, keepdims=True)
+    left, singular, _right = np.linalg.svd(centre, full_matrices=False)
+    s_max = float(singular[0]) if singular.size else 0.0
+    tol = max(centre.shape) * float(np.finfo(np.float64).eps) * s_max
+    rank = int(np.count_nonzero(singular > tol)) if s_max > DEGENERATE_S_MAX else 0
+    variance = singular[:rank] ** 2 / float(samples - 1)
+    root = np.sqrt(variance + ridge)
+    facts = {
+        'rank': rank,                      # replaced by the protected rank in leace_operator
+        'covariance_rank': rank,
+        'dim': int(matrix.shape[0]),
+        'samples': samples,
+        's_max': s_max,
+        's_min_kept': float(singular[rank - 1]) if rank else None,
+        'cond': (float(singular[0] / singular[rank - 1])
+                 if rank and float(singular[rank - 1]) > 0.0 else None),
+        'tol': float(tol),
+        'ridge': ridge,
+        'variance_max': float(variance[0]) if rank else 0.0,
+        'variance_min': float(variance[-1]) if rank else 0.0,
+    }
+    factors = {
+        'eigenbasis': left[:, :rank].copy(),
+        'up': root.copy(),                       # Sigma^{+1/2} on the signal axes
+        'down': (1.0 / root).copy(),             # Sigma^{-1/2} on the signal axes
+        'tail_up': float(np.sqrt(ridge)),
+        'tail_down': float(1.0 / np.sqrt(ridge)),
+    }
+    return factors, facts
+
+
+def leace_operator(writes, ridge=DEFAULT_RIDGE):
+    """``(operator, facts)``: the fixed covariance-whitened protector for one target.
+
+    ``operator`` is a plain dict (the fit turns it into tensors once and reuses it every
+    step) holding the covariance factors plus ``basis``: the orthonormal span of the
+    WHITENED keep writes, which is the subspace the direction has to stay clear of. The
+    guarantee is the span mode's -- ``a'^T B = 0`` for every captured write -- taken in the
+    ridge-whitened metric, so a direction the capture merely correlates with is protected
+    as well.
+    """
+    factors, facts = whitening(writes, ridge)
+    matrix = np.asarray(writes, dtype=np.float64)
+    if matrix.ndim == 1:
+        matrix = matrix.reshape(-1, 1)
+    whitened = _scale(matrix.T, factors['eigenbasis'], factors['down'], factors['tail_down']).T
+    basis, rank_facts = _column_basis(whitened)
+    operator = {'mode': 'leace', 'basis': basis, 'ridge': float(ridge),
+                'samples': int(matrix.shape[1]), **factors}
+    facts['rank'] = int(rank_facts['rank'])
+    facts['whitened_s_max'] = rank_facts['s_max']
+    facts['whitened_tol'] = rank_facts['tol']
+    facts['whitened_cond'] = rank_facts['cond']
+    return operator, facts
+
+
+def _whitened_direction(unit, operator):
+    """``Sigma^{+1/2} unit``: the direction as a vector in whitened coordinates."""
+    return _scale(unit, operator['eigenbasis'], operator['up'], operator['tail_up'])
+
+
+def _protected_direction(unit, operator):
+    """``Sigma^{-1/2} (I - U U^T) Sigma^{+1/2} unit``, unnormalised.
+
+    This is the whole mode: lift the direction into whitened coordinates, remove the
+    component the whitened keep writes span, and map back. Orthogonal to every captured
+    write by construction, so the edit still leaves ``W H`` unchanged.
+    """
+    whitened = _whitened_direction(unit, operator)
+    basis = operator['basis']
+    whitened = whitened - basis @ (basis.T @ whitened)
+    return _scale(whitened, operator['eigenbasis'], operator['down'], operator['tail_down'])
+
+
+def leace_diagnose(direction, operator, facts=None):
+    """The reach report for a direction against a covariance-whitened operator.
+
+    Same fields as :func:`diagnose` (the numbers are the protection's cost: ``cos_retained``
+    is the direction-change cosine, ``cos_to_span_before``/``after`` are the whitened-metric
+    fractions inside and outside the protected subspace), plus what the mode adds:
+    ``mode``, ``ridge``, ``whitened_norm_retained`` -- ``||Sigma^{+1/2} a'|| /
+    ||Sigma^{+1/2} a||``, the fraction of the direction's expected keep-write
+    (``E[(a^T b)^2] = ||Sigma^{+1/2} a||^2``) the protection leaves -- and
+    ``mahalanobis_norm_ratio``, the same ratio under ``Sigma^{-1/2}``. The Mahalanobis
+    ratio can exceed 1: the whitened projection removes exactly the high-variance part of
+    the direction, so a vector measured with the inverse covariance can look longer. It is
+    reported because it is the honest size of that trade, not as a quality score.
+    """
+    basis = np.asarray(operator['basis'], dtype=np.float64)
+    if basis.ndim != 2:
+        raise ValueError(f'the protected basis is [d, r]; got shape {basis.shape}')
+    if facts is None:
+        facts = {'rank': int(basis.shape[1]), 'samples': operator.get('samples'),
+                 'ridge': operator.get('ridge')}
+
+    def removal(unit):
+        return unit - _protected_direction(unit, operator)
+
+    def coefficient(unit):
+        whitened = _whitened_direction(unit, operator)
+        size = float(np.linalg.norm(whitened))
+        if size == 0.0:
+            return 0.0
+        return float(np.linalg.norm(basis.T @ whitened) / size)
+
+    report = _diagnose(direction, facts, removal, coefficient,
+                       width=int(basis.shape[0]), active=bool(basis.shape[1]), mode='leace')
+    rows, _single = _matrix(direction)
+    kept_whitened, kept_writes, cosines = [], [], []
+    for row in rows:
+        norm = float(np.linalg.norm(row))
+        if norm == 0.0:
+            kept_whitened.append(1.0)
+            kept_writes.append(1.0)
+            cosines.append(0.0)
+            continue
+        unit = row / norm
+        protected = _protected_direction(unit, operator)
+        size = float(np.linalg.norm(protected))
+        if size <= UNIT_FLOOR:
+            # Inside the protected subspace: the row is kept, and the cosine that means
+            # anything is the residual size, as in the span report's collapsed rows.
+            kept_whitened.append(0.0)
+            kept_writes.append(0.0)
+            cosines.append(size)
+            continue
+        protected = protected / size
+        # The whitened projection is not orthogonal in the parameter metric, so
+        # ``||a'||`` is NOT the cosine: report unit . a' / ||a'||, the direction-change
+        # cosine the fingerprint's mean_cos_retained means.
+        cosines.append(float(unit @ protected))
+        down = _scale(unit, operator['eigenbasis'], operator['down'], operator['tail_down'])
+        down_after = _scale(protected, operator['eigenbasis'], operator['down'],
+                            operator['tail_down'])
+        up = _whitened_direction(unit, operator)
+        up_after = _whitened_direction(protected, operator)
+        base = float(np.linalg.norm(down))
+        kept_whitened.append(float(np.linalg.norm(down_after) / base) if base else 1.0)
+        base = float(np.linalg.norm(up))
+        kept_writes.append(float(np.linalg.norm(up_after) / base) if base else 1.0)
+    report['mode'] = 'leace'
+    report['ridge'] = float(operator['ridge'])
+    report['whitened_norm_retained'] = float(np.mean(kept_writes)) if kept_writes else 1.0
+    report['mahalanobis_norm_ratio'] = float(np.mean(kept_whitened)) if kept_whitened else 1.0
+    report['cos_retained'] = float(np.mean(cosines)) if cosines else 1.0
+    for entry, cosine in zip(report['per_row'], cosines):
+        entry['cos_retained'] = cosine
+    return report
+
+
+def leace_protect(direction, writes, ridge=DEFAULT_RIDGE):
+    """Protect ``direction`` with the ridge-whitened keep covariance; return ``(a', report)``.
+
+    ``writes`` is ``B = W H`` ``[out, n]`` (the captured keep writes for that target) and
+    ``ridge`` the whitening floor. The result is unit length, orthogonal to every captured
+    write (``a'^T B = 0``, so the rank-1 removal leaves ``W H`` unchanged), and chosen in
+    the whitened metric rather than the Euclidean one -- the part the covariance says the
+    keep distribution varies along is what gets removed.
+
+    ``report`` carries the shared projection fields plus ``ridge``, ``mode``,
+    ``whitened_norm_retained``, ``write_norm_retained`` and the keep-write norm
+    ``||a^T W H||`` (RMS over the captured positions) before and after. On the recorded
+    rows that norm is 0 after, by the constraint; the number that separates the two modes
+    is the one a held-out draw gives you, which is why the test in
+    ``tests/test_nullspace_leace.py`` reports both.
+
+    A degenerate capture (all-zero writes) returns the direction UNCHANGED with
+    ``degenerate`` set, exactly as :func:`protect_direction` does; a direction that lies
+    inside the protected subspace also comes back unchanged and is counted in
+    ``collapsed_rows``.
+    """
+    operator, facts = leace_operator(writes, ridge)
+    report = leace_diagnose(direction, operator, facts)
+    rows, single = _matrix(direction)
+    out = rows.copy()
+    for index, row in enumerate(rows):
+        norm = float(np.linalg.norm(row))
+        if norm == 0.0 or report['rank'] == 0:
+            continue
+        protected = _protected_direction(row / norm, operator)
+        size = float(np.linalg.norm(protected))
+        if size <= UNIT_FLOOR:
+            continue                      # inside the protected subspace: keep the input
+        out[index] = protected / size
+
+    matrix = np.asarray(writes, dtype=np.float64)
+    if matrix.ndim == 1:
+        matrix = matrix.reshape(-1, 1)
+
+    def write_norm(block):
+        return float(np.linalg.norm(block @ matrix) / np.sqrt(matrix.shape[1]))
+
+    before, after = [], []
+    for index, row in enumerate(rows):
+        norm = float(np.linalg.norm(row))
+        if norm == 0.0:
+            before.append(0.0)
+            after.append(0.0)
+            continue
+        before.append(write_norm(row / norm))
+        after.append(write_norm(out[index]))
+    report['keep_write_before'] = float(np.mean(before)) if before else 0.0
+    report['keep_write_after'] = float(np.mean(after)) if after else 0.0
+    return (out[0] if single else out), report
+
+
+def torch_operator(operator, *, device=None, dtype=None):
+    """The per-target operator as tensors, built once and reused every fit step."""
+    import torch
+
+    dtype = dtype or torch.float32
+
+    def tensor(values):
+        return torch.as_tensor(np.asarray(values, dtype=np.float64), dtype=dtype, device=device)
+
+    return {
+        'mode': 'leace',
+        'basis': tensor(operator['basis']),
+        'eigenbasis': tensor(operator['eigenbasis']),
+        'up': tensor(operator['up']),
+        'down': tensor(operator['down']),
+        'tail_up': float(operator['tail_up']),
+        'tail_down': float(operator['tail_down']),
+    }
+
+
+def _torch_scale(matrix, basis, values, tail):
+    if basis.dtype != matrix.dtype:
+        basis = basis.to(matrix.dtype)
+        values = values.to(matrix.dtype)
+    coords = matrix @ basis
+    return (coords * values) @ basis.T + tail * (matrix - coords @ basis.T)
+
+
+def leace_project_direction(direction, operator):
+    """The torch expression of :func:`leace_protect`'s operator for one direction.
+
+    ``operator`` is :func:`torch_operator`'s dict (``None`` or an empty basis = no
+    protection). The map is linear up to the renormalisation, exactly like
+    :func:`project_direction`, so the fit's gradient stays the gradient of the projected
+    forward pass.
+    """
+    import torch
+
+    if not operator or not isinstance(operator.get('basis'), torch.Tensor) or \
+            operator['basis'].numel() == 0:
+        return direction
+    basis = operator['basis'].to(direction.dtype)
+    whitened = _torch_scale(direction, operator['eigenbasis'], operator['up'],
+                            operator['tail_up'])
+    whitened = whitened - basis @ (basis.T @ whitened)
+    back = _torch_scale(whitened, operator['eigenbasis'], operator['down'],
+                        operator['tail_down'])
+    norm = back.norm()
+    if float(norm.detach()) <= UNIT_FLOOR:
+        return direction
+    return back / norm
+
+
+def leace_project_rows(rows, operator):
+    """Project each row of a ``[K, d]`` block; the caller re-orthonormalises the result."""
+    import torch
+
+    if not operator or not isinstance(operator.get('basis'), torch.Tensor) or \
+            operator['basis'].numel() == 0:
+        return rows
+    basis = operator['basis'].to(rows.dtype)
+    whitened = _torch_scale(rows, operator['eigenbasis'], operator['up'], operator['tail_up'])
+    whitened = whitened - (whitened @ basis) @ basis.T
+    back = _torch_scale(whitened, operator['eigenbasis'], operator['down'],
+                        operator['tail_down'])
+    norms = back.norm(dim=1, keepdim=True)
+    safe = norms.clamp_min(UNIT_FLOOR)
+    unit = back / safe
     collapsed = (norms <= UNIT_FLOOR).reshape(-1)
     if bool(collapsed.any()):
         keep = rows / rows.norm(dim=1, keepdim=True).clamp_min(1e-12)

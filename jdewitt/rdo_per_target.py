@@ -191,6 +191,16 @@ ORTHONORMAL_ATOL = 1e-4
 CORPUS_CHARS = 2000
 CORPUS_TOKENS = 96
 
+# The two capability-protection metrics (``--null-space-mode``). ``span`` projects off the
+# recorded write space in the Euclidean metric; ``leace`` projects off the ridge-whitened
+# write space (see jdewitt.nullspace). The first is the committed operator; the second is
+# opt-in and only differs once the covariance sees more positions than the recorded rows.
+NULLSPACE_MODES = ('span', 'leace')
+# The ridge default, kept here as a literal so building the parser never imports numpy
+# (``jdewitt fit --help`` must stay stdlib). It is the same number as
+# ``jdewitt.nullspace.DEFAULT_RIDGE``, and a test pins the two together.
+DEFAULT_NULL_RIDGE = 1e-3
+
 # kind -> the HF module suffix whose output is the residual stream for that kind.
 KIND_SUFFIX = {'attn_output': 'self_attn.o_proj.weight', 'ffn_down': 'mlp.down_proj.weight'}
 SUFFIX_KIND = {suffix: kind for kind, suffix in KIND_SUFFIX.items()}
@@ -1123,12 +1133,21 @@ def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
     # --null-space has to be byte-identical to the one the pre-null-space code wrote,
     # fingerprint digest included, and a `{'enabled': false}` block would move it.
     if null_space_report is not None:
-        fingerprint['operator'] += (
-            '; opt-in --null-space: every step each target\'s direction is projected off '
-            'span(W H) (H = that module\'s input activations over the first N retention '
-            'tokens), a FIXED linear projection, so the removal leaves those writes '
-            'unchanged (a^T W H = 0) while the gradient is the gradient of the projected '
-            'forward pass')
+        if null_space_report.get('mode') == 'leace':
+            fingerprint['operator'] += (
+                '; opt-in --null-space --null-space-mode leace: every step each target\'s '
+                'direction is projected off the ridge-whitened span of the captured keep '
+                'writes (Sigma = the corpus write covariance + ridge I, the projection taken '
+                'in whitened coordinates and mapped back), a FIXED linear projection, so the '
+                'removal leaves those writes unchanged (a^T W H = 0) while the gradient is '
+                'the gradient of the projected forward pass')
+        else:
+            fingerprint['operator'] += (
+                '; opt-in --null-space: every step each target\'s direction is projected off '
+                'span(W H) (H = that module\'s input activations over the first N retention '
+                'tokens), a FIXED linear projection, so the removal leaves those writes '
+                'unchanged (a^T W H = 0) while the gradient is the gradient of the projected '
+                'forward pass')
         fingerprint['null_space'] = dict(null_space_report)
     # A resumed fit states which checkpoint it continued from and at which step,
     # because "steps: 30" alone cannot distinguish one run from two halves. Absent
@@ -1633,8 +1652,8 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
         rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False, hook_mode=False,
         anti_stub=0.0, targets=None, graph_out=None, holdout=None, null_space=0,
-        init=DEFAULT_INIT, contrast_rows=None, checkpoint_path=None, checkpoint_every=0,
-        resume=False):
+        init=DEFAULT_INIT, contrast_rows=None, null_space_mode='span', null_space_ridge=None,
+        checkpoint_path=None, checkpoint_every=0, resume=False):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
 
     ``rank`` (default 1, the committed operator) is the number K of orthonormal
@@ -1663,11 +1682,23 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
     once per target, so gradients are the gradients of the projected forward. Requiring
     ``a^T B = 0`` is exactly what keeps the corpus writes ``W H`` unchanged by
     ``W - a (a^T W)``, so the fit is held to the capability set it was given rather than
-    to a KL penalty that only discourages drift. The fingerprint then carries
-    ``null_space: {enabled, tokens, targets, mean_cos_retained, rank_min, rank_max}``;
-    with the flag OFF no key is written and the fit is the pre-null-space operator,
-    byte for byte. A target whose ``B`` is degenerate (rank 0) is left unprotected and
-    named in ``null_space['degenerate_targets']``. See :mod:`jdewitt.nullspace`.
+    to a KL penalty that only discourages drift.
+
+    ``null_space_mode`` (``--null-space-mode``, default ``'span'``) picks the metric that
+    projection is taken in. ``'span'`` is the operator above, unchanged. ``'leace'``
+    (``--null-space-ridge R``, default 1e-3) is the covariance-aware variant of
+    :mod:`jdewitt.nullspace`: the keep covariance ``C C^T/(n-1) + R I`` is estimated over
+    the WHOLE captured corpus, whitened with the ridge exactly as
+    :func:`jdewitt.erasure.leace_factors` whitens, and the direction is projected off the
+    span of the *whitened* writes -- still ``a^T B = 0`` on every captured write, but
+    chosen so the directions the corpus merely correlates with are protected too. With the
+    same sample the two modes coincide to rounding (whitening is a congruence that leaves
+    ``span(B)`` invariant); the mode earns its keep on the wider capture. The fingerprint
+    then carries ``null_space: {enabled, mode, ridge, tokens, covariance_samples, targets,
+    mean_cos_retained, ...}``; with the flag OFF no key is written and the fit is the
+    pre-null-space operator, byte for byte. A target whose ``B`` is degenerate (rank 0) is
+    left unprotected and named in ``null_space['degenerate_targets']``. See
+    :mod:`jdewitt.nullspace` and ``docs/NULLSPACE-MODES.md``.
 
     ``model`` is a :class:`TargetModel` seam (or a checkpoint id/path, which is
     loaded through :class:`HuggingFaceTarget`). ``suite_rows`` are dicts carrying
@@ -1722,10 +1753,23 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         raise ValueError('--checkpoint-every must be 0 (off) or a positive completed-step count')
     checkpoint_file = Path(checkpoint_path) if checkpoint_path is not None else None
     if resume and checkpoint_file is None:
-        raise ValueError('resume needs the checkpoint path a previous run wrote '
-                         '(<out>.ckpt); nothing was loaded')
+        raise ValueError('resume needs the checkpoint path a previous run wrote (<out>.ckpt); nothing was loaded')
     if checkpoint_every and checkpoint_file is None:
         raise ValueError('--checkpoint-every needs an output path to place <out>.ckpt beside')
+    null_mode = str(null_space_mode or 'span').strip().lower()
+    null_ridge = null_space_ridge
+    if null_tokens:
+        if null_mode not in NULLSPACE_MODES:
+            raise ValueError(f'null_space_mode must be one of {NULLSPACE_MODES}; got {null_space_mode!r}')
+        if null_mode == 'leace':
+            from .nullspace import DEFAULT_RIDGE
+            null_ridge = DEFAULT_RIDGE if null_space_ridge is None else float(null_space_ridge)
+            if not np.isfinite(null_ridge) or null_ridge <= 0.0:
+                raise ValueError(f'--null-space-ridge must be positive and finite; got {null_ridge!r}')
+        else:
+            null_ridge = None
+    elif null_mode != 'span':
+        raise ValueError(f'--null-space-mode {null_mode} needs --null-space N > 0')
 
     rows = [dict(row) for row in suite_rows]
     if not rows:
@@ -1823,9 +1867,10 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
 
     # ---- capability protection (opt-in): the fixed projector per target ----
     null_ops = None               # the module, imported only when the flag is on
-    null_bases = []               # per target: [hidden, r] torch basis on the seam's device
+    null_torch = []               # per target: [hidden, r] basis, or the LEACE operator dict
     null_facts = []               # per target/name: the numpy conditioning report
-    null_states = []              # per target: the numpy basis behind the torch one
+    null_states = []              # per target: the numpy basis/operator behind the torch one
+    null_capture = 0              # captured positions the protection was built from
     if null_tokens:
         from . import nullspace as null_ops
 
@@ -1835,9 +1880,14 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
                 f'--null-space {null_tokens} asks for {null_tokens} retention tokens, but the '
                 f'corpus carries {available} (CORPUS_TOKENS = {CORPUS_TOKENS}); the write space '
                 f'would be built on fewer positions than the flag claims')
+        # span protects the N recorded rows; leace estimates the keep covariance from the
+        # whole captured corpus. That wider sample is the whole point of the mode: a
+        # covariance from the same N rows is rank N-1 and, whitened or not, spans the same
+        # subspace (the tests pin that identity).
+        wanted = available if null_mode == 'leace' else null_tokens
         with torch.no_grad():
             try:
-                activations = seam.capture_inputs(names, corpus_ids[:null_tokens])
+                activations = seam.capture_inputs(names, corpus_ids[:wanted])
             except NotImplementedError as error:
                 raise ValueError(
                     f'--null-space needs a seam that can capture target input activations, and '
@@ -1854,11 +1904,30 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
             if h.ndim != 2 or h.shape[1] != weight.shape[1]:
                 raise ValueError(f'{name} input activations are {tuple(h.shape)}, but its weight '
                                  f'is {tuple(weight.shape)}; the capture is not this tensor\'s input')
-            basis, facts = null_ops.projector(weight @ h.T)
-            facts['target'] = name
-            null_states.append(basis)
-            null_facts.append(facts)
-            null_bases.append(torch.as_tensor(basis, dtype=torch.float32, device=seam.device))
+            if null_mode == 'leace':
+                assert null_ridge is not None      # validated above; leace always has one
+                samples = int(h.shape[0])
+                if null_capture and samples != null_capture:
+                    # ``covariance_samples`` has to name what the covariance actually saw:
+                    # a seam that returns a different position count per target cannot be
+                    # whitened consistently, and the report would be a guess.
+                    raise ValueError(
+                        f'{name} captured {samples} positions, but an earlier target captured '
+                        f'{null_capture}; --null-space-mode leace needs one H shape for every '
+                        f'fitted target')
+                null_capture = samples
+                operator, facts = null_ops.leace_operator(weight @ h.T, null_ridge)
+                facts['target'] = name
+                null_states.append(operator)
+                null_facts.append(facts)
+                null_torch.append(null_ops.torch_operator(operator, device=seam.device))
+            else:
+                basis, facts = null_ops.projector(weight @ h.T)
+                facts['target'] = name
+                null_states.append(basis)
+                null_facts.append(facts)
+                null_torch.append(torch.as_tensor(basis, dtype=torch.float32,
+                                                  device=seam.device))
 
     with torch.no_grad():
         base_logits = seam.logits(corpus_ids.unsqueeze(0), {})[0].float()
@@ -1946,9 +2015,11 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
 
     def protected(index, direction):
         """One per-step direction, projected off its target's corpus write space (opt-in)."""
-        if null_ops is None or not null_bases:
+        if null_ops is None or not null_torch:
             return direction
-        return null_ops.project_direction(direction, null_bases[index])
+        if null_mode == 'leace':
+            return null_ops.leace_project_direction(direction, null_torch[index])
+        return null_ops.project_direction(direction, null_torch[index])
 
     def protected_rows(index, rows):
         """A rank-k block projected row by row, then re-orthonormalised.
@@ -1957,9 +2028,11 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         projection only for an orthonormal ``A``, so the block goes back through the same
         reduced-QR rule the fit already applies to a free block.
         """
-        if null_ops is None or not null_bases:
+        if null_ops is None or not null_torch:
             return rows
-        return orthonormal_rows(null_ops.project_rows(rows, null_bases[index]))
+        if null_mode == 'leace':
+            return orthonormal_rows(null_ops.leace_project_rows(rows, null_torch[index]))
+        return orthonormal_rows(null_ops.project_rows(rows, null_torch[index]))
 
     def overrides_for(params):
         """The removal the trainer applies, rebuilt from the frozen weights.
@@ -2090,7 +2163,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
     effective_ranks = {}
     for index, name in enumerate(names):
         vector = a.detach()[index]
-        if null_bases:
+        if null_torch:
             # The stored direction has to be the one the forward applied: project (and
             # renormalise) here with the same fixed basis, so the axis file carries the
             # protected edit and not the raw parameter behind it.
@@ -2133,7 +2206,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
                                             int(seam.num_layers), int(seam.hidden))
 
     null_report = None
-    if null_bases:
+    if null_torch:
         assert null_ops is not None
         # The number to read is the COST of the protection: the cosine between the
         # direction the optimiser asked for and the protected direction that was
@@ -2141,25 +2214,47 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         # outside the corpus write space; a low value means the fit wanted a direction
         # that the retention corpus forbids, and the axis under-removes by that much.
         retained, ranks, degenerate = [], [], []
+        whitened_retained = []
         for index, name in enumerate(names):
             raw = a.detach()[index].float().cpu()
             if not legacy:
                 # K > 1 applies the orthonormalised block, so diagnose that block: the
                 # free parameter's own rows are not what the forward projected.
                 raw = orthonormal_rows(raw)
-            report = null_ops.diagnose(raw.numpy(), null_states[index], null_facts[index])
+            if null_mode == 'leace':
+                report = null_ops.leace_diagnose(raw.numpy(), null_states[index],
+                                                 null_facts[index])
+                whitened_retained.append(report['whitened_norm_retained'])
+            else:
+                report = null_ops.diagnose(raw.numpy(), null_states[index], null_facts[index])
             retained.append(report['cos_retained'])
             ranks.append(int(null_facts[index]['rank']))
             if int(null_facts[index]['rank']) == 0:
                 degenerate.append(name)
-        null_report = {
-            'enabled': True,
-            'tokens': int(null_tokens),
-            'targets': len(names),
-            'mean_cos_retained': round(float(np.mean(retained)), 6),
-            'rank_min': int(min(ranks)),
-            'rank_max': int(max(ranks)),
-        }
+        if null_mode == 'leace':
+            # Recorded for the mode that produced them; the span block below keeps its
+            # pre-mode key set exactly, so a span fit stays byte-identical.
+            null_report = {
+                'enabled': True,
+                'mode': 'leace',
+                'ridge': float(null_ridge),
+                'tokens': int(null_tokens),
+                'covariance_samples': int(null_capture),
+                'targets': len(names),
+                'mean_cos_retained': round(float(np.mean(retained)), 6),
+                'mean_whitened_norm_retained': round(float(np.mean(whitened_retained)), 6),
+                'rank_min': int(min(ranks)),
+                'rank_max': int(max(ranks)),
+            }
+        else:
+            null_report = {
+                'enabled': True,
+                'tokens': int(null_tokens),
+                'targets': len(names),
+                'mean_cos_retained': round(float(np.mean(retained)), 6),
+                'rank_min': int(min(ranks)),
+                'rank_max': int(max(ranks)),
+            }
         if degenerate:
             null_report['degenerate_targets'] = degenerate
 
@@ -2830,6 +2925,24 @@ def build_parser():
                           'unchanged (a^T W H = 0). 0 = off (default), which is byte-identical to '
                           'the committed operator; the fingerprint records the ranks and the mean '
                           'cosine the projection retained')
+    run.add_argument('--null-space-mode', dest='null_space_mode', choices=NULLSPACE_MODES,
+                     default='span',
+                     help='which metric the --null-space projection is taken in. span (default, '
+                          'the committed operator) projects off the recorded write space exactly '
+                          '(a^T W H = 0 for the N captured rows); leace projects off the '
+                          'ridge-whitened keep covariance (Sigma = corpus write covariance + '
+                          'ridge I) whose sample is the WHOLE captured corpus, so directions the '
+                          'recorded rows only correlate with are protected too. In leace mode '
+                          'TOKENS still bounds the capture and is recorded, but the exactness '
+                          'claim is made on every captured position. See docs/NULLSPACE-MODES.md')
+    run.add_argument('--null-space-ridge', dest='null_space_ridge', type=float,
+                     default=DEFAULT_NULL_RIDGE, metavar='RIDGE',
+                     help='--null-space-mode leace only: the ridge under the covariance whitening, '
+                          'Sigma + RIDGE I (default: %(default)s). Ignored in span mode. Must be '
+                          'positive and finite. It does not move the protected direction (the '
+                          'whitening cancels against the projector); it sets the round trip\'s '
+                          'conditioning and the scale of the whitened diagnostics, so a much '
+                          'smaller value starts to whiten the capture\'s own float32 rounding')
     run.add_argument('--device', default=None, help="torch device (default: cuda when available)")
     run.add_argument('--dtype', default=None, help="model dtype (default: bfloat16)")
     run.add_argument('--load-4bit', dest='load_4bit', action='store_true',
@@ -2938,6 +3051,8 @@ def fit_command(args):
         graph_out=(Path(args.report).with_suffix('.graph.json') if args.report is not None else None),
         holdout=holdout,
         null_space=int(getattr(args, 'null_space', 0) or 0),
+        null_space_mode=getattr(args, 'null_space_mode', 'span'),
+        null_space_ridge=getattr(args, 'null_space_ridge', None),
         artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows,
         checkpoint_path=checkpoint_file, checkpoint_every=checkpoint_every, resume=resume)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,
