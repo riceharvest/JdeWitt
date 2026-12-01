@@ -311,14 +311,15 @@ def targets_from_document(payload):
 
     Accepts the report's own shapes: ``{"selection": {"names": [...]}}`` (what
     ``jdewitt sensitivity`` writes), ``{"selected": [{"tensor": name}, ...]}``,
-    ``{"ranked"|"rows"|"targets": [...]}``, and bare lists of strings or
+    ``{"ranked"|"rows"|"targets"|"ranking": [...]}`` (a patching report ranks by
+    ``site``), and bare lists of strings or
     ``{"name"|"tensor"|"parameter": ...}`` dicts. Names are validated as
     non-empty strings, de-duplicated and kept in the order given, so a fit
     reproduces the ranking it was handed instead of re-deriving one.
     """
     entries = payload
     if isinstance(payload, dict):
-        for key in ('selected', 'selection', 'targets', 'ranked', 'rows'):
+        for key in ('selected', 'selection', 'targets', 'ranked', 'rows', 'ranking'):
             if key in payload:
                 entries = payload[key]
                 break
@@ -329,7 +330,7 @@ def targets_from_document(payload):
     names = []
     for index, item in enumerate(entries):
         if isinstance(item, dict):
-            name = item.get('tensor') or item.get('name') or item.get('parameter')
+            name = item.get('tensor') or item.get('name') or item.get('parameter') or item.get('site')
         else:
             name = item
         if not isinstance(name, str) or not name.strip():

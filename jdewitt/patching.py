@@ -1026,8 +1026,8 @@ def model_report(args, torch, transformers):
             bnb_4bit_compute_dtype=torch.bfloat16)
         model = transformers.AutoModelForCausalLM.from_pretrained(
             args.model, revision=args.revision, quantization_config=configuration,
-            device_map={'': device}, trust_remote_code=args.trust_remote_code
-        ).eval()
+            trust_remote_code=args.trust_remote_code
+        ).to(device).eval()
     else:
         model = transformers.AutoModelForCausalLM.from_pretrained(
             args.model, revision=args.revision, dtype=dtype, trust_remote_code=args.trust_remote_code
@@ -1035,7 +1035,24 @@ def model_report(args, torch, transformers):
     model.requires_grad_(False)
     forward = hf_forward(model)
 
-    if args.sites:
+    if args.sites == 'auto':
+        # Name-free site set: every linear module whose output is the residual
+        # width. This catches attention outputs, MLP down-projections and hybrid
+        # SSM mixers on an architecture the tool has never seen, without a table.
+        hidden = getattr(model.config, 'hidden_size', None)
+        text = getattr(model.config, 'text_config', None)
+        hidden = hidden or getattr(text, 'hidden_size', None)
+        if hidden is None:
+            raise PatchingRefused('PATCHING_INPUT',
+                                  '--sites auto needs a hidden width on the config, and none was found')
+        site_modules = {}
+        for name, module in model.named_modules():
+            if isinstance(module, torch.nn.Linear) and module.out_features == hidden:
+                site_modules[name] = module
+        if not site_modules:
+            raise PatchingRefused('PATCHING_INPUT',
+                                  f'--sites auto found no linear module with out_features={hidden}')
+    elif args.sites:
         site_modules = resolve_sites(model, args.sites)
     else:
         site_modules = {}
@@ -1142,7 +1159,8 @@ def add_arguments(parser):
                         help='JSONL contrast rows {"id":..., "a": prompt, "b": prompt}: side a is patched with '
                              'values captured under side b')
     parser.add_argument('--sites', default=None,
-                        help='comma-separated module names to patch (any module: "model.layers.0.mlp.down_proj")')
+                        help='comma-separated module names to patch, or "auto" for every linear module '
+                             'whose output width is the residual width (name-free discovery)')
     parser.add_argument('--sites-from', type=Path, default=None,
                         help='a sensitivity report: take selection.names as the site set (mutually exclusive '
                              'with --sites)')
