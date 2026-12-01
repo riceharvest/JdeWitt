@@ -2420,6 +2420,9 @@ def per_target_mapping(by_target, artifact, *, axes_key=PER_TARGET_KEY):
     # file's keys: "which HF module is ffn_down" has one answer in the repository,
     # and the artifact's discovery decides which of those tensors exist here.
 
+    def _canonical_hf_name(name):
+        return canonical_hf_name(name)
+
     def _hf_name(gguf_name):
         """``blk.14.ffn_down.weight`` -> ``model.layers.14.mlp.down_proj.weight``, or None."""
         match = re.match(r'^blk\.(\d+)\.(.+)\.weight$', gguf_name)
@@ -2436,10 +2439,11 @@ def per_target_mapping(by_target, artifact, *, axes_key=PER_TARGET_KEY):
         hf_name = _hf_name(gguf_name)
         if hf_name is not None:
             by_hf_name[hf_name] = gguf_name
+            by_hf_name.setdefault(_canonical_hf_name(hf_name), gguf_name)
 
     mapping, unmatched = {}, []
     for hf_name in sorted(by_target):
-        gguf_name = by_hf_name.get(hf_name)
+        gguf_name = by_hf_name.get(hf_name) or by_hf_name.get(_canonical_hf_name(hf_name))
         if gguf_name is None:
             unmatched.append(hf_name)
             continue
@@ -3114,3 +3118,14 @@ def main(argv=None):
 
 if __name__ == '__main__':  # pragma: no cover
     raise SystemExit(main())
+
+
+def canonical_hf_name(name):
+    """Drop the wrapper prefix a unified config puts in front of the stack.
+
+    ``model.language_model.layers.16.mlp.down_proj.weight`` and
+    ``model.layers.16.mlp.down_proj.weight`` name the same module; the artifact
+    names it ``blk.16.ffn_down``, so the match is made on the ``layers.`` tail.
+    """
+    index = name.find('layers.')
+    return name[index:] if index >= 0 else name
