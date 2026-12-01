@@ -926,3 +926,122 @@ def test_error_code_envelope_carries_the_specific_refusal_code():
     """
     assert error_code(ExportRefused('OUT_EXISTS', 'x')) == 'OUT_EXISTS'
     assert error_code(ExportRefused('UNMAPPED_TENSOR', 'x')) == 'UNMAPPED_TENSOR'
+
+
+# ------------------------------------------------------------------ processor files
+#
+# OBLITERATUS #585: a multimodal checkpoint exported WITHOUT its processor config
+# is a directory vLLM refuses ("Can't load image processor"). The exporter now
+# copies preprocessor_config.json / video_preprocessor_config.json /
+# processor_config.json from the source checkpoint, records every one in
+# export.json, and refuses a multimodal export that would omit the required file.
+# A text-only source gains nothing and its export.json keeps its old key set.
+
+def _multimodal_gguf(path, **meta_overrides):
+    """The llama-shaped fixture under a vision architecture (qwen2vl)."""
+    meta = _llama_meta(**{'general.architecture': 'qwen2vl', **meta_overrides})
+    return _gguf(path, meta, _llama_tensors())
+
+
+def _processor_dir(path, files):
+    path.mkdir()
+    for name, document in files.items():
+        (path / name).write_text(json.dumps(document))
+    return path
+
+
+def test_text_only_export_has_no_processor_block_and_copies_nothing(tmp_path):
+    source = _gguf(tmp_path / 'text.gguf', _llama_meta(), _llama_tensors())
+    out = tmp_path / 'text-export'
+    report = export_hf(source, out)
+    assert 'processor' not in report
+    assert not (out / 'preprocessor_config.json').exists()
+    # and an explicit processor source on a text model is copied, but does not
+    # pretend the model became multimodal
+    processors = _processor_dir(tmp_path / 'proc-text', {'preprocessor_config.json': {'image_size': 32}})
+    out2 = tmp_path / 'text-export-2'
+    report2 = export_hf(source, out2, processor_from=processors)
+    assert report2['processor']['multimodal'] is False
+    assert report2['processor']['copied'] == ['preprocessor_config.json']
+    assert (out2 / 'preprocessor_config.json').is_file()
+
+
+def test_multimodal_export_without_processor_refuses_before_writing(tmp_path):
+    source = _multimodal_gguf(tmp_path / 'vision.gguf')
+    out = tmp_path / 'vision-export'
+    with pytest.raises(ExportRefused) as caught:
+        export_hf(source, out)
+    assert caught.value.code == 'PROCESSOR_FILES_MISSING'
+    assert 'preprocessor_config.json' in str(caught.value)
+    assert not out.exists(), 'a refused multimodal export must leave no directory'
+    assert not list(tmp_path.glob('.*staging*')), 'a refused export left a staging tree'
+
+
+def test_multimodal_export_copies_every_present_processor_file(tmp_path):
+    source = _multimodal_gguf(tmp_path / 'vision.gguf')
+    processors = _processor_dir(tmp_path / 'source-hf', {
+        'preprocessor_config.json': {'image_size': 32, 'patch_size': 4},
+        'video_preprocessor_config.json': {'num_frames': 8},
+        'processor_config.json': {'processor_class': 'Qwen2VLProcessor'},
+    })
+    out = tmp_path / 'vision-export'
+    report = export_hf(source, out, processor_from=processors)
+    block = report['processor']
+    assert block['status'] == 'copied' and block['multimodal'] is True
+    assert block['detected_by'], 'a multimodal export must name its evidence'
+    assert set(block['copied']) == {'preprocessor_config.json',
+                                    'video_preprocessor_config.json',
+                                    'processor_config.json'}
+    assert block['missing'] == []
+    for name in block['copied']:
+        assert (out / name).read_bytes() == (processors / name).read_bytes()
+    persisted = json.loads((out / 'export.json').read_text())
+    assert persisted['processor']['copied'] == block['copied']
+
+
+def test_processor_from_tokenizer_directory_is_used_when_it_carries_them(tmp_path):
+    """The source checkpoint is usually the --tokenizer-from directory."""
+    source = _multimodal_gguf(tmp_path / 'vision.gguf')
+    checkpoint = _processor_dir(tmp_path / 'source-checkpoint', {
+        'preprocessor_config.json': {'image_size': 32},
+        'tokenizer_config.json': {'tokenizer_class': 'Qwen2Tokenizer'},
+    })
+    out = tmp_path / 'vision-export'
+    report = export_hf(source, out, tokenizer_from=checkpoint)
+    assert report['processor']['source'] == str(checkpoint.resolve())
+    assert report['processor']['copied'] == ['preprocessor_config.json']
+    assert (out / 'preprocessor_config.json').is_file()
+
+
+def test_a_processor_source_that_carries_none_refuses(tmp_path):
+    source = _multimodal_gguf(tmp_path / 'vision.gguf')
+    empty = tmp_path / 'empty-checkpoint'
+    empty.mkdir()
+    with pytest.raises(ExportRefused) as caught:
+        export_hf(source, tmp_path / 'vision-export', processor_from=empty)
+    assert caught.value.code == 'PROCESSOR_SOURCE_MISSING'
+    assert not (tmp_path / 'vision-export').exists()
+
+
+def test_an_unparseable_processor_file_refuses(tmp_path):
+    source = _multimodal_gguf(tmp_path / 'vision.gguf')
+    processors = _processor_dir(tmp_path / 'source-hf', {'preprocessor_config.json': {'ok': True}})
+    (processors / 'processor_config.json').write_text('{not json')
+    with pytest.raises(ExportRefused) as caught:
+        export_hf(source, tmp_path / 'vision-export', processor_from=processors)
+    assert caught.value.code == 'PROCESSOR_FILES_INVALID'
+    assert not (tmp_path / 'vision-export').exists()
+
+
+def test_detection_is_positive_evidence_not_a_family_name(tmp_path):
+    """A text-only build of a multimodal family must NOT be refused."""
+    meta = _llama_meta(**{'general.architecture': 'gemma3'})
+    source = _gguf(tmp_path / 'gemma-text.gguf', meta, _llama_tensors())
+    report = export_hf(source, tmp_path / 'gemma-export')
+    assert 'processor' not in report
+
+    meta = _llama_meta(**{'general.architecture': 'gemma3', 'clip.has_vision_encoder': True})
+    source = _gguf(tmp_path / 'gemma-vision.gguf', meta, _llama_tensors())
+    with pytest.raises(ExportRefused) as caught:
+        export_hf(source, tmp_path / 'gemma-vision-export')
+    assert caught.value.code == 'PROCESSOR_FILES_MISSING'

@@ -761,3 +761,21 @@ def test_rank3_per_target_edit_clears_the_real_codec_gate_and_the_q8_0_writer_st
         assert np.linalg.norm(got - base[gg]) / np.linalg.norm(base[gg]) > 0.1     # it did edit
     assert np.array_equal(np.asarray(written['blk.1.attn_norm.weight'].data).reshape(-1),
                           np.ones(hidden, dtype=np.float32))
+
+
+def test_cli_fit_checkpoints_then_resumes_through_the_same_front_door(monkeypatch, capsys, tmp_path):
+    """`--checkpoint-every` writes <out>.ckpt and `--resume` continues through the CLI.
+
+    Both front doors share ``fit_command``; this proves the flags reach it and that
+    the envelope carries ``resumed_from`` without a second code path.
+    """
+    first, _ = _fit_through_the_cli(monkeypatch, capsys, tmp_path, '--checkpoint-every', '2')
+    checkpoint = tmp_path / 'axis.pt.ckpt'
+    assert checkpoint.is_file(), 'the CLI did not write <out>.ckpt'
+    assert 'resumed_from' not in first
+
+    second, _ = _fit_through_the_cli(monkeypatch, capsys, tmp_path,
+                                     '--checkpoint-every', '2', '--resume')
+    assert second['resumed_from']['step'] == 4
+    assert second['resumed_from']['checkpoint'] == str(checkpoint)
+    assert second['axes_sha256'] == first['axes_sha256']

@@ -78,14 +78,28 @@ about each one.
 
 ## Gaps these reports expose here
 
-1. **No fit resume.** A long fit still restarts from zero; the competitor's
-   fifteen-hour loss is a warning, not a solved problem. Checkpoint the
-   direction block and Adam state every N steps and add `--resume`.
-2. **No export processor support.** `export-hf` refuses multimodal sources; a
-   processor-aware export would let those checkpoints serve.
-3. **No batch-size autotuning at all.** That avoids the BSOD class but leaves a
-   novice to guess `--batch`; a measured, bounded autodetect with a hard cap and
-   a written probe would be better than either.
+1. **Fit resume — closed at the fit, open at the sweep.** `rdo-pt fit
+   --checkpoint-every N` writes `{step, params, adam_state, rng}` to `<out>.ckpt`
+   every N completed steps and `--resume` continues into the same shapes,
+   recording `resumed_from` in the fingerprint; a shape/schema/step mismatch is a
+   typed `FIT_CHECKPOINT_*` refusal. A multi-trial search still resumes per study
+   state, not per fitted trial; there is no checkpoint inside a single
+   `--steps`-bounded fit beyond the interval the operator chose.
+2. **Export processor support — closed for the files the source carries.**
+   `export-hf --processor-from DIR` copies `preprocessor_config.json`,
+   `video_preprocessor_config.json` and `processor_config.json` into the export
+   and records each in `export.json`; a multimodal source missing
+   `preprocessor_config.json` is refused with `PROCESSOR_FILES_MISSING` before a
+   directory exists. What remains open: detecting multimodal from a GGUF is
+   positive-evidence only (encoder KV, vision tensors, inherently-multimodal
+   architecture), so a checkpoint that carries neither its processor nor any
+   such evidence is exported as text and cannot be recognised as multimodal.
+3. **Batch-size autotuning — replaced, not adopted.** `batch-probe` tries a fixed
+   `1,2,4,8,16,32` ladder on one prompt, one fresh server per size, with a hard
+   `--max 32` and a per-attempt `--timeout`, stopping at the first failure and
+   naming it. It reports the largest measured stable size; it never infers a
+   larger one, and it never searches beyond 32. A novice still has to pass that
+   number to `--batch` themselves.
 4. **Thinking-trace refusals are read but not yet edited for.** The trace/answer
    split and `--thinking-target` exist; no arm has been screened with a
    trace-aware objective yet.

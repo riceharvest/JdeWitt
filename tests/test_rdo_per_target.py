@@ -1026,11 +1026,11 @@ def test_combine_axes_reproduces_the_committed_arms_per_layer_rows():
 # round-trip is proved against real tensors (parameter block, Adam moments, RNG).
 
 def _fit_tiny(*, steps, checkpoint_path=None, checkpoint_every=0, resume=False,
-              rank=1, init='random'):
+              rank=1, init='random', lr=0.1):
     seam, names, weights = _tiny_world()
     return rdo_per_target.fit(
         seam, [{'prompt': 'ignored-by-the-fixture'}], steps=steps, beta=0.0, layers='1-2',
-        kinds=('attn_output', 'ffn_down'), lr=0.1, seed=3, corpus='irrelevant',
+        kinds=('attn_output', 'ffn_down'), lr=lr, seed=3, corpus='irrelevant',
         checkpoint_path=checkpoint_path, checkpoint_every=checkpoint_every, resume=resume,
         rank=rank, init=init)
 
@@ -1119,3 +1119,13 @@ def test_default_off_writes_no_checkpoint_and_keeps_the_digest_stable():
     assert first['axes_sha256'] == second['axes_sha256']
     assert 'resumed_from' not in first
     assert not any(path.suffix == '.ckpt' for path in Path('.').glob('*.ckpt'))
+
+
+def test_resume_refuses_changed_optimizer_hyperparameters(tmp_path):
+    """A resume continues the same optimiser; a different --lr is a different fit."""
+    checkpoint = tmp_path / 'axis.pt.ckpt'
+    _fit_tiny(steps=2, checkpoint_path=checkpoint, checkpoint_every=2, lr=0.1)
+    with pytest.raises(rdo_per_target.RdoPerTargetRefused) as caught:
+        _fit_tiny(steps=4, checkpoint_path=checkpoint, resume=True, lr=0.2)
+    assert caught.value.code == 'FIT_CHECKPOINT_SHAPE'
+    assert 'lr' in str(caught.value)

@@ -107,6 +107,16 @@ written and pinned; they resume on the next slot that clears the gate.
 - **Complete-footprint 27B sweep at 2.5** (single arm, 80 min budget). The
   three-scale attempt was undersized: the 2.0 edit alone exceeded a 25-minute
   cap on a slow host, so only the base arm landed (60/60 refusals, 19 written).
+- **27B attribution: signal is a band, not a family.** `attribute` ran on the 27B
+  (layers 9-35, 54 sites, one forward + one backward, 47.8 s of compute; the
+  hybrid writer resolver now covers `linear_attn.out_proj`). Top site is
+  ffn_down L26 (1.498), then linear_attn.out_proj L20 (1.326); ffn_down takes 6
+  of the top 10 and linear_attn has both the widest spread and the largest
+  negative (L34 -1.05). Group means are not distinguishable (permutation p =
+  0.86-0.95). Peak VRAM 94.9 GiB; a ~42 GiB batch-insensitive block sits on top
+  of the 50.6 GiB of weights, which is why 10 prompts OOMed and 4/4 fit. The
+  practical read: fit the band L16-L26 across both families, which is what the
+  per-target axis already does.
 - **Causal sensitivity on Qwen3.8-27B — three failures, cause narrowed.** Run 1 was
   refused because the contrast file carried both polarities, and the CLI's schema
   is one global A/B token pair (the row `label` is metadata, not a per-row

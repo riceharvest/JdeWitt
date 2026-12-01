@@ -1898,6 +1898,22 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
                 f'model and no step ran')
         with torch.no_grad():
             a.copy_(stored.to(device=a.device, dtype=a.dtype))
+        stored_groups = (payload['adam_state'] or {}).get('param_groups') or [{}]
+        stored_group = stored_groups[0] if isinstance(stored_groups[0], dict) else {}
+        expected = {'lr': float(lr), 'betas': (0.9, 0.999), 'eps': 1e-8, 'weight_decay': 0.0}
+        for key, value in expected.items():
+            if key not in stored_group:
+                continue
+            got = stored_group[key]
+            same = (tuple(got) == tuple(value) if isinstance(value, tuple)
+                    else float(got) == float(value))
+            if not same:
+                raise RdoPerTargetRefused(
+                    'FIT_CHECKPOINT_SHAPE',
+                    f'{checkpoint_file} was written with {key}={got!r}, but this run asks for '
+                    f'{value!r}. A resume continues the same optimiser, so a changed '
+                    f'hyperparameter is a different fit; restore the original --lr/--beta or '
+                    f'start a fresh fit. Nothing was loaded into the model and no step ran')
         try:
             opt.load_state_dict(_to_device(payload['adam_state'], a.device))
         except (ValueError, KeyError, RuntimeError) as error:

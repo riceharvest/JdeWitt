@@ -32,7 +32,7 @@ from jdewitt.schemas import EMIT_SCHEMAS, SCHEMAS, enforce
 
 ROOT = Path(__file__).resolve().parents[1]
 
-NEW_COMMANDS = ('reprobe', 'export-hf', 'rdo-pt')
+NEW_COMMANDS = ('reprobe', 'export-hf', 'rdo-pt', 'batch-probe')
 
 BLOCKER = """import sys, importlib.abc
 class NoModels(importlib.abc.MetaPathFinder):
@@ -94,6 +94,8 @@ def test_commands_manifest_describes_the_new_commands_and_their_flags():
     assert {'--suite', '--corpus', '--out', '--check-steps'} <= rdo
     export = {flag for argument in manifest['export-hf']['arguments'] for flag in argument['flags']}
     assert {'--gguf', '--out', '--dtype', '--tokenizer-from'} <= export
+    probe = {flag for argument in manifest['batch-probe']['arguments'] for flag in argument['flags']}
+    assert {'--gguf', '--serve', '--max', '--timeout'} <= probe
 
 
 def test_new_commands_report_a_registered_schema():
@@ -115,12 +117,14 @@ def test_new_commands_report_a_registered_schema():
     ('export-hf', 'OUT_EXISTS'),
     ('rdo-pt', 'MODEL_PATH_MISSING'),
     ('rdo-pt', 'SUITE_PATH_MISSING'),
+    ('batch-probe', 'BATCH_PROBE_SERVER_MISSING'),
 ])
 def test_every_new_error_code_maps_to_its_class(command, code):
     """``error_code`` is what puts the specific code in the envelope."""
     cls = {'reprobe': errors.ReprobeRefused,
            'export-hf': errors.ExportRefused,
-           'rdo-pt': errors.RdoPerTargetRefused}[command]
+           'rdo-pt': errors.RdoPerTargetRefused,
+           'batch-probe': errors.BatchProbeRefused}[command]
     assert issubclass(cls, ValueError)
     assert errors.error_code(cls(code, 'x')) == code
     row = errors.explain_error(code)
@@ -271,11 +275,25 @@ def test_rdo_pt_parses_all_three_sub_forms():
                              '--out', 'a.pt'])
     assert fit.form == 'fit'
     assert fit.steps == 30 and fit.beta == 0.5 and fit.seed == 0
+    # resume is opt-in: both flags default off, and the checkpoint interval parses
+    assert fit.checkpoint_every == 0 and fit.resume is False
+    resumed = parser.parse_args(['rdo-pt', 'fit', '--suite', 's.jsonl', '--corpus', 'c.txt',
+                                 '--out', 'a.pt', '--checkpoint-every', '5', '--resume'])
+    assert resumed.checkpoint_every == 5 and resumed.resume is True
     check = parser.parse_args(['rdo-pt', 'self-check'])
     assert check.form == 'self-check' and check.check_steps == 60
     line = parser.parse_args(['rdo-pt', 'next-command', '--out', 'a.pt', '--gguf', 'g.gguf',
                               '--records', 'r.pt', '--base', 'b.gguf', '--corpus', 'c.txt'])
     assert line.form == 'next-command' and line.scale == 0.9
+
+
+def test_batch_probe_parses_the_bounded_ladder_flags():
+    parser = build_parser()
+    probe = parser.parse_args(['batch-probe', '--gguf', 'm.gguf', '--serve', 'llama-server'])
+    assert probe.max_batch == 32 and probe.timeout == 120.0
+    probe = parser.parse_args(['batch-probe', '--gguf', 'm.gguf', '--serve', 'llama-server',
+                               '--max', '8', '--timeout', '5', '--ctx', '2048', '--ngl', '0'])
+    assert (probe.max_batch, probe.timeout, probe.ctx, probe.ngl) == (8, 5.0, 2048, 0)
 
 
 # ------------------------------------------------------------- schema contracts

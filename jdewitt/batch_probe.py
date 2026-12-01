@@ -130,7 +130,11 @@ def _stop(process):
     if process is None:
         return True
     if process.poll() is None:
-        process.terminate()
+        try:
+            process.terminate()
+        except (ProcessLookupError, OSError):
+            # it exited between the poll and the signal; there is nothing left to kill
+            return True
         try:
             process.wait(timeout=TERMINATE_GRACE)
         except subprocess.TimeoutExpired:
@@ -188,7 +192,13 @@ def _attempt(binary, artifact, batch, *, timeout, ctx, ngl, n_predict, env):
                                  'log_tail': _tail(log)}
             return record
         record['startup_seconds'] = round(time.monotonic() - started, 3)
-        served = props.get('model_path') if isinstance(props, dict) else None
+        if not isinstance(props, dict):
+            record['failure'] = {'kind': 'bad_response',
+                                 'detail': f'/props returned a JSON {type(props).__name__}, not '
+                                           f'an object: {str(props)[:200]}',
+                                 'log_tail': _tail(log)}
+            return record
+        served = props.get('model_path')
         if served and Path(served).resolve() != Path(artifact).resolve():
             record['failure'] = {'kind': 'wrong_artifact',
                                  'detail': f'the server on port {port} serves {served}, not '

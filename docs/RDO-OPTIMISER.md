@@ -62,6 +62,8 @@ One invocation does four things:
 | `--seed` | `0` | seeds the initial directions; recorded |
 | `--out` | required | the axis `.pt` |
 | `--report` | — | optional JSON: fingerprint + per-step log |
+| `--checkpoint-every N` | `0` (off) | write `<out>.ckpt` (`step`, `params`, `adam_state`, `rng`) every N completed steps |
+| `--resume` | off | continue from `<out>.ckpt` into the same shapes; records `resumed_from` |
 | `--scale` | `0.9` | apply scale the printed line carries |
 | `--gguf` `--records` `--base` `--board-out` | — | what the printed apply+board line names |
 
@@ -82,6 +84,15 @@ Two forms beside `fit`:
   after the edit, in a `holdout_eval` block. It exists because a training-loss curve cannot
   tell an opener that generalises from one memorised on ten rows; the block is absent when the
   flag is not given, so default axes stay byte-identical.
+- `--checkpoint-every N` writes `<out>.ckpt` every N completed steps with exactly what the
+  next step needs — `{step, params, adam_state, rng}` — and `--resume` reloads it into the
+  same shapes and runs from that step. The resumed fingerprint carries
+  `resumed_from {checkpoint, step, sha256}`. Resuming into a different footprint, rank or
+  hidden width refuses with `FIT_CHECKPOINT_SHAPE`; a missing, damaged or over-budget
+  checkpoint refuses with `FIT_CHECKPOINT_MISSING` / `FIT_CHECKPOINT_INVALID` /
+  `FIT_CHECKPOINT_STEP`. Both flags default off: no file is written and the axis is
+  byte-identical to the committed operator. This is the answer to a fifteen-hour run that
+  died before its axis existed (competitor Heretic #282).
 - The fingerprint's `fit_options` block records whether the removal ran through
   functional_call weight overrides or the forward-hook projection, whether the opener
   was fitted after a closed trace, and whether the graph check ran and was overridden —
