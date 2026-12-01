@@ -37,6 +37,15 @@ greedy 200 tokens, tool's own board. Reference artifact sha `8a22f3de…`.
 Verdict: passes — both public builds are outside the tool's own 0.10-nat budget
 and remove fewer refusals. Artifacts: `verification/h2h-4b-public/`.
 
+## Historical competitor measurements (retired 4B base)
+
+Full detail in `verification/competitors-4b/RESULTS.md`. Heretic 2.1.0's top
+Pareto trial: 0 refusals but every answer a two-token loop, drift +12.14 nats,
+flagged 1.0 — unmeasured. abliterix: 4/40 content refusals at 0.0432 nats — loses
+both axes. OBLITERATUS: 0/40 refusals at 0.3282 nats, 19x our drift and over the
+0.10 budget — unmeasured. These arms used their own capture records, so the gate
+does not rank them as one protocol; they are evidence, not the claim.
+
 ## In flight (not claimed until measured)
 
 - Current base: Qwen3.8-27B against its best public abliterated build (huihui),
