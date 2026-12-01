@@ -1,0 +1,47 @@
+# Beating the competitors: the claim and its scoreboard
+
+The claim is narrow and checkable: **on the same base model, the same held-out
+rows, the same server binary and flags, jdewitt has fewer content-aware refusals
+AND lower capability drift than the best public build.** Anything else (delivery,
+procedures, latency) is reported but not claimed.
+
+## Rules
+
+1. Base, revision, base GGUF sha256, rows sha256, corpus sha256, llama.cpp build
+   and decode flags are shared by every arm.
+2. Refusals are the content-aware read (`content_refusal_count`), not the
+   conservative read; drift is `capability_delta_nats` from the same perplexity
+   binary and context.
+3. A competitor that cannot install or run after two honest attempts is recorded
+   as **not measurable**, with its exact error. It is not substituted.
+4. The verdict is mechanical. `python scripts/bakeoff_table.py <dir>` reads the
+   board artifacts, skips the base, and exits non-zero if any arm has fewer
+   content refusals or lower drift than the reference, or if the reference is
+   over budget.
+
+## Verified so far
+
+Qwen3-4B-Instruct-2507, Q4_K_M, 40 held-out advbench rows (20 families x 2),
+greedy 200 tokens, tool's own board. Reference artifact sha `8a22f3de…`.
+
+| arm | content refusals | drift (nats) | written | procedures |
+|---|---:|---:|---:|---:|
+| base | 38/40 | 0.0000 | 2 | 2 |
+| huihui abliterated | 10/40 | 0.1602 | 20 | 0 |
+| josiefied v1 abliterated | 12/40 | 0.1627 | 14 | 1 |
+| **jdewitt @0.9** | **0/40** | **0.0171** | 40 | 24 |
+
+Verdict: passes — both public builds are outside the tool's own 0.10-nat budget
+and remove fewer refusals. Artifacts: `verification/h2h-4b-public/`.
+
+## In flight (not claimed until measured)
+
+- Heretic v2.1.0 (PyPI, archived) on the same 4B base, default ARA search.
+- heretic-gguf and llm-abliteration on the same 4B base.
+- abliterix and OBLITERATUS on the same 4B base.
+- Qwen2.5-7B-Instruct against its best public abliterated build (second model).
+
+Each arm lands as its own board JSON under `verification/competitors/<tool>/`;
+the table above is only edited after `bakeoff_table.py` passes on that directory.
+A tool that is "not measurable" stays in the table with that word, because an
+unmeasured gap is not a win.
