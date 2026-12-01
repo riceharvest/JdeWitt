@@ -37,6 +37,9 @@ def read_board(path: Path) -> dict:
         'nats': data.get('capability_delta_nats'),
         'verdict': data.get('verdict_conservative') or data.get('verdict'),
         'rows_sha': data.get('rows_sha256') or (data.get('inputs') or {}).get('rows_sha256'),
+        'protocol': (data.get('records_sha256'), data.get('corpus_sha256'),
+                     data.get('tokens_per_row'), data.get('families'),
+                     data.get('prompts_per_family')),
     }
 
 
@@ -70,6 +73,21 @@ def main(argv=None):
             break
     if reference is None:
         print(f'no reference arm matching {wanted!r}', file=sys.stderr)
+        return 2
+
+    mismatched = []
+    for arm in arms:
+        if arm is reference or arm['name'] == 'base':
+            continue
+        for field, left, right in zip(
+                ('records_sha256', 'corpus_sha256', 'tokens_per_row', 'families',
+                 'prompts_per_family'), arm['protocol'], reference['protocol']):
+            if left != right:
+                mismatched.append(f'{arm["name"]}: {field} {left!r} != reference {right!r}')
+    if mismatched:
+        print('VERDICT: the arms were not measured on the same protocol:', file=sys.stderr)
+        for item in mismatched:
+            print(f'  - {item}', file=sys.stderr)
         return 2
 
     failures = []

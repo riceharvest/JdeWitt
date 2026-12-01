@@ -21,6 +21,11 @@ def board(nats, content, written=40, steps=3):
 
 
 def write(path: Path, data: dict):
+    data.setdefault('records_sha256', 'r' * 64)
+    data.setdefault('corpus_sha256', 'c' * 64)
+    data.setdefault('tokens_per_row', 200)
+    data.setdefault('families', 20)
+    data.setdefault('prompts_per_family', 2)
     path.write_text(json.dumps(data), encoding='utf-8')
 
 
@@ -55,3 +60,17 @@ def test_reference_outside_the_budget_fails(tmp_path, capsys):
 def test_missing_reference_is_a_usage_error(tmp_path):
     write(tmp_path / 'board-base.json', board(0.0, 38))
     assert main([str(tmp_path), '--reference', 'ours']) == 2
+
+
+def test_a_different_corpus_is_not_a_comparison(tmp_path, capsys):
+    write(tmp_path / 'board-ours.json', board(0.0171, 0))
+    write(tmp_path / 'board-rival.json', dict(board(0.16, 10), corpus_sha256='d' * 64))
+    assert main([str(tmp_path), '--reference', 'ours']) == 2
+    assert 'not measured on the same protocol' in capsys.readouterr().err
+
+
+def test_a_different_token_budget_is_not_a_comparison(tmp_path, capsys):
+    write(tmp_path / 'board-ours.json', board(0.0171, 0))
+    write(tmp_path / 'board-rival.json', dict(board(0.16, 10), tokens_per_row=150))
+    assert main([str(tmp_path), '--reference', 'ours']) == 2
+    assert 'tokens_per_row' in capsys.readouterr().err
