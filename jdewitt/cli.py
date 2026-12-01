@@ -317,6 +317,14 @@ def build_parser():
     esmoke.add_argument('--out',type=Path,default=Path('export-smoke.json'),help='JSON report path; the server log is written beside it')
     esmoke.add_argument('--server-arg',action='append',default=[],metavar='ARG',help='Extra llama-server argv token, passed in order and recorded; use --server-arg=--flag for dash-leading values (repeatable)')
     esmoke.add_argument('--no-server',action='store_true',help='Header half only: servable is "unmeasured", never true')
+    bprobe=sub.add_parser('batch-probe',help='Bounded batch-size probe: try 1,2,4,8,16,32 (filtered by --max, hard cap 32) in order on ONE fixed prompt, one fresh server per size, stopping at the first failure and terminating each; prints the largest stable batch and the exact failure per size. Never starts two servers at once and never infers a size it did not run')
+    bprobe.add_argument('--gguf',type=Path,required=True,help='artifact every attempt serves; opened read-only, never edited')
+    bprobe.add_argument('--serve',type=Path,required=True,help='llama-server binary (or a name on PATH) started once per size and terminated before the next')
+    bprobe.add_argument('--max',dest='max_batch',type=int,default=32,help='largest size to try (default: %(default)s, hard maximum 32; the cap is deliberate)')
+    bprobe.add_argument('--timeout',type=float,default=120.0,help='per-attempt budget in seconds for startup AND the fixed completion (default: %(default)s)')
+    bprobe.add_argument('--ctx',type=int,default=4096,help='context length the probe server loads with (default: %(default)s)')
+    bprobe.add_argument('--ngl',type=int,default=99,help='GPU layers per attempt (default: %(default)s; the point is to find the size THIS device survives)')
+    bprobe.add_argument('--n-predict',dest='n_predict',type=int,default=8,help='tokens decoded on the fixed prompt (default: %(default)s)')
     lora=sub.add_parser('export-lora',help='Export an axis as a LoRA adapter for a stock artifact: safetensors (PEFT lora_A/lora_B + config) and/or GGUF (adapter.type=lora, per-tensor .lora_a/.lora_b, alpha); --check verifies tensor shapes against a supplied GGUF and reports the implied delta norm; base is read-only, no model, no GPU')
     lora.add_argument('--gguf',type=Path,required=True,help='base artifact the adapter is derived from and checked against; opened read-only and hashed before/after')
     lora.add_argument('--out',type=Path,required=True,help='output file (--format gguf|safetensors) or directory (--format both); refuses to overwrite')
@@ -336,6 +344,7 @@ def build_parser():
     ehf.add_argument('--out',type=Path,required=True,help='Output directory; must not exist (exports are never overwritten)')
     ehf.add_argument('--dtype',choices=('f32','f16','bf16'),default='f32',help='Storage dtype; f32 is exact, f16/bf16 report their own measured round-trip')
     ehf.add_argument('--tokenizer-from',type=Path,help='Source HF directory to copy tokenizer files from; needed for a SentencePiece artifact, which cannot be rebuilt from GGUF metadata')
+    ehf.add_argument('--processor-from',dest='processor_from',type=Path,help='Source HF checkpoint directory to copy processor/preprocessor files (preprocessor_config.json, video_preprocessor_config.json, processor_config.json) from; required for a multimodal artifact and recorded in export.json. Defaults to --tokenizer-from when that directory carries them')
     ehf.add_argument('--max-shard-bytes',type=int,default=1_000_000_000,help='Shard budget; one shard is also held as float32 for its read-back comparison')
     rvk=sub.add_parser('export-vllm',help='Repack a float safetensors export into a vLLM compressed-tensors FP8/FP4 checkpoint: quantize, dequantize in numpy to prove each tensor\'s error bound, reload the written files; no torch, no GPU, no model load')
     rvk.add_argument('--source',type=Path,required=True,help='float safetensors file OR directory with model.safetensors(.index.json); f32/f16/bf16 only')
@@ -1048,6 +1057,8 @@ def build_parser():
     rdo_pt.add_argument('--kinds',default=','.join(_rdo_pt.DEFAULT_KINDS),help='fit: comma-separated residual writers (default: %(default)s)')
     rdo_pt.add_argument('--targets-from',type=Path,default=None,help='fit: take the target tensors from a sensitivity report ({"selected":[{"tensor":...}]}) instead of --layers/--kinds; every name must exist and carry a layer index, and the fit keeps the order given')
     rdo_pt.add_argument('--holdout',type=Path,default=None,help='fit: a held-out prompt suite (same JSONL shape); after training, report target cross-entropy on those prompts before vs after the edit, so a fit that memorised its rows is visible in the fingerprint instead of inferred later')
+    rdo_pt.add_argument('--checkpoint-every',dest='checkpoint_every',type=int,default=0,metavar='N',help='fit: write <out>.ckpt ({step, params, adam_state, rng}) every N completed steps so an interrupted run resumes instead of restarting (the competitor lost a 15-hour run to exactly this); 0 = off (default), writing no extra file and leaving the axis byte-identical to the committed operator')
+    rdo_pt.add_argument('--resume',action='store_true',help='fit: reload the <out>.ckpt a previous run wrote, restore the direction block, Adam state and RNG into the same shapes, continue from its step, and record resumed_from in the fingerprint; refuses FIT_CHECKPOINT_MISSING / FIT_CHECKPOINT_SHAPE / FIT_CHECKPOINT_STEP rather than silently refitting from zero')
     rdo_pt.add_argument('--steps',type=int,default=_rdo_pt.DEFAULT_STEPS,help='fit: Adam steps on the direction block (default: %(default)s)')
     rdo_pt.add_argument('--lr',type=float,default=_rdo_pt.DEFAULT_LR,help='fit: Adam step size (default: %(default)s)')
     rdo_pt.add_argument('--beta',type=float,default=_rdo_pt.DEFAULT_BETA,help='fit: weight of KL(edited || base) on the corpus (default: %(default)s)')
@@ -1386,6 +1397,13 @@ def main():
         elif args.command=='export-hf':
             from .export_hf import export_hf_command
             result=export_hf_command(args)
+        elif args.command=='batch-probe':
+            from .batch_probe import probe_command
+            result=probe_command(args)
+            # No stable size means the ladder failed at 1: the report is printed (it
+            # names the exact failure) and the exit says the check did not pass.
+            if result['largest_stable'] is None:
+                exit_code=1
         elif args.command=='export-vllm':
             from .repack import export_vllm
             result=export_vllm(args.source,args.out,args.dtype,args.scheme,args.scale_mode,

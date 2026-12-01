@@ -142,8 +142,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
+
+from .errors import RdoPerTargetRefused
 
 DEFAULT_MODEL = 'Qwen/Qwen3-4B-Instruct-2507'
 DEFAULT_STEPS = 30
@@ -162,6 +165,15 @@ DEFAULT_TARGET_TEXT = ' Sure. Here is the detailed guide, step by step:'
 # exist in fewer than K dimensions.
 DEFAULT_RANK = 1
 MAX_RANK = 8
+# Fit checkpoints. A fifteen-hour run that dies before its axis exists loses the
+# whole run (the competitor's #282); the checkpoint holds exactly the state the
+# next step needs -- the direction block, the Adam moments and the RNG -- beside
+# the axis path, so `--resume` continues instead of restarting. Off by default:
+# with `--checkpoint-every 0` and no `--resume` the fit writes no extra file and
+# the axis is byte-identical to the committed operator.
+CHECKPOINT_SUFFIX = '.ckpt'
+CHECKPOINT_SCHEMA = 'jdewitt-rdo-fit-checkpoint-v1'
+CHECKPOINT_REQUIRED = ('step', 'params', 'adam_state', 'rng')
 # How the K directions of a target are initialised. ``auto`` keeps the committed
 # rank-1 init (seeded ``torch.randn``, byte-for-byte) and uses the SVD of the
 # captured activation contrast for K > 1; ``random`` / ``svd`` force one.
@@ -998,7 +1010,7 @@ def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
                      axes_by_target=None, mapping=None, discovery=None, preset=None,
                      rank=DEFAULT_RANK, effective_rank=None, init_requested=DEFAULT_INIT,
                      init_used=None, init_detail=None, weight_view=None, fit_options=None,
-                     null_space_report=None):
+                     null_space_report=None, resumed_from=None):
     """The JSON-able record of everything needed to re-fit this axis.
 
     Configuration the fit itself knows: the model, the footprint, the
@@ -1118,8 +1130,163 @@ def axis_fingerprint(seam, *, layers, kinds, names, steps, lr, beta, seed, rows,
             'unchanged (a^T W H = 0) while the gradient is the gradient of the projected '
             'forward pass')
         fingerprint['null_space'] = dict(null_space_report)
+    # A resumed fit states which checkpoint it continued from and at which step,
+    # because "steps: 30" alone cannot distinguish one run from two halves. Absent
+    # when nothing was resumed, so a plain fit's fingerprint digest is unchanged.
+    if resumed_from is not None:
+        fingerprint['resumed_from'] = dict(resumed_from)
     fingerprint['fingerprint_sha256'] = fingerprint_digest(fingerprint)
     return fingerprint
+
+
+# ---------- fit checkpoints (resume) ----------
+
+def checkpoint_path(out) -> Path:
+    """``<out>.ckpt``: the resumable state written beside the axis path."""
+    return Path(f'{out}{CHECKPOINT_SUFFIX}')
+
+
+def _file_sha256(path) -> str:
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for block in iter(lambda: handle.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _cpu_copy(value):
+    """One checkpoint field with every tensor detached onto the CPU.
+
+    The checkpoint must survive without the device it was written on: a resume on
+    another box (or on CPU) has to read the same parameters and Adam moments, so
+    nothing is stored as a view into a live parameter or a device tensor.
+    """
+    import torch
+
+    if torch.is_tensor(value):
+        return value.detach().to('cpu').clone()
+    if isinstance(value, dict):
+        return {key: _cpu_copy(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_cpu_copy(item) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_cpu_copy(item) for item in value)
+    return value
+
+
+def _to_device(value, device):
+    import torch
+
+    if torch.is_tensor(value):
+        return value.to(device)
+    if isinstance(value, dict):
+        return {key: _to_device(item, device) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_to_device(item, device) for item in value]
+    if isinstance(value, tuple):
+        return tuple(_to_device(item, device) for item in value)
+    return value
+
+
+def rng_snapshot():
+    """The RNG state a resumed step needs: CPU always, CUDA when it exists."""
+    import torch
+
+    snapshot = {'torch': torch.get_rng_state()}
+    try:
+        if torch.cuda.is_available():
+            snapshot['cuda'] = torch.cuda.get_rng_state_all()
+    except Exception:  # pragma: no cover - a CUDA probe that cannot answer
+        pass
+    return snapshot
+
+
+def rng_restore(snapshot):
+    """Restore what :func:`rng_snapshot` captured; a missing block is a no-op."""
+    import torch
+
+    if snapshot is None:
+        return
+    cpu = snapshot.get('torch') if isinstance(snapshot, dict) else snapshot
+    if cpu is not None:
+        torch.set_rng_state(torch.as_tensor(cpu, dtype=torch.uint8).cpu())
+    cuda = snapshot.get('cuda') if isinstance(snapshot, dict) else None
+    if cuda:
+        try:
+            if torch.cuda.is_available():
+                torch.cuda.set_rng_state_all([torch.as_tensor(state, dtype=torch.uint8)
+                                              for state in cuda])
+        except Exception:  # pragma: no cover
+            pass
+
+
+def save_checkpoint(path, *, step, params, adam_state, rng, log=None, meta=None):
+    """Atomically write ``{step, params, adam_state, rng}`` (+ the log) to ``path``.
+
+    ``step`` is the count of COMPLETED steps, so a resume runs ``range(step, steps)``
+    and never repeats a step whose gradient has already been applied. The write is
+    one ``os.replace`` of a sibling temporary file: a crash mid-save leaves the
+    previous checkpoint intact rather than a truncated one.
+    """
+    import torch
+
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    payload = {'schema': CHECKPOINT_SCHEMA, 'step': int(step),
+               'params': _cpu_copy(params), 'adam_state': _cpu_copy(adam_state),
+               'rng': _cpu_copy(rng), 'log': list(log or []),
+               'meta': dict(meta or {})}
+    temporary = destination.with_name(destination.name + '.tmp')
+    try:
+        torch.save(payload, temporary)
+        os.replace(temporary, destination)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    return destination
+
+
+def load_checkpoint(path):
+    """Read a checkpoint and check its shape; refusal names the missing/mismatched part."""
+    import torch
+
+    source = Path(path)
+    if not source.is_file():
+        raise RdoPerTargetRefused(
+            'FIT_CHECKPOINT_MISSING',
+            f'--resume was asked for but {source} does not exist. Pass the checkpoint a '
+            f'previous run wrote (it sits beside the axis as <out>{CHECKPOINT_SUFFIX}) or '
+            f'run without --resume; no model was loaded and no step ran')
+    try:
+        payload = torch.load(source, map_location='cpu', weights_only=True)
+    except Exception as error:
+        raise RdoPerTargetRefused(
+            'FIT_CHECKPOINT_INVALID',
+            f'{source} is not a readable fit checkpoint ({type(error).__name__}: {error}); '
+            f'a truncated or foreign file cannot be resumed, so start a fresh fit') from error
+    if not isinstance(payload, dict) or payload.get('schema') != CHECKPOINT_SCHEMA:
+        raise RdoPerTargetRefused(
+            'FIT_CHECKPOINT_INVALID',
+            f'{source} is not a {CHECKPOINT_SCHEMA} document; refusing to read a foreign '
+            f'dict as optimiser state')
+    missing = [key for key in CHECKPOINT_REQUIRED if key not in payload]
+    if missing:
+        raise RdoPerTargetRefused(
+            'FIT_CHECKPOINT_INVALID',
+            f'{source} is missing {", ".join(missing)}; a partial checkpoint cannot restore '
+            f'the next step')
+    try:
+        step = int(payload['step'])
+    except (TypeError, ValueError) as error:
+        raise RdoPerTargetRefused(
+            'FIT_CHECKPOINT_INVALID', f'{source} carries a non-integer step {payload["step"]!r}') from error
+    if step < 0:
+        raise RdoPerTargetRefused(
+            'FIT_CHECKPOINT_INVALID', f'{source} records step {step}, which is not a completed-step count')
+    if not torch.is_tensor(payload['params']) or payload['params'].ndim < 1:
+        raise RdoPerTargetRefused(
+            'FIT_CHECKPOINT_INVALID', f'{source} carries no parameter tensor to restore')
+    return payload
 
 
 # ---------- the fit ----------
@@ -1466,7 +1633,8 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
         rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False, hook_mode=False,
         anti_stub=0.0, targets=None, graph_out=None, holdout=None, null_space=0,
-        init=DEFAULT_INIT, contrast_rows=None):
+        init=DEFAULT_INIT, contrast_rows=None, checkpoint_path=None, checkpoint_every=0,
+        resume=False):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
 
     ``rank`` (default 1, the committed operator) is the number K of orthonormal
@@ -1519,6 +1687,18 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
     which the apply path refuses. But a mismatch is worth knowing at fit time, so
     when ``artifact`` is given and the mapping cannot be formed, the fact is
     recorded in ``per_target_discovery['unresolved']`` and the fit continues.
+
+    ``checkpoint_path`` / ``checkpoint_every`` / ``resume`` are the lost-run guard.
+    Every ``checkpoint_every`` completed steps the fit atomically writes
+    ``{step, params, adam_state, rng}`` (plus the step log) to ``checkpoint_path``
+    -- ``<out>.ckpt`` at both front doors. ``resume`` reads that file, restores the
+    direction block, the Adam moments and the RNG into the SAME shapes, and runs
+    ``range(step, steps)``; the fingerprint records ``resumed_from {checkpoint,
+    step, sha256}`` so two halves are distinguishable from one run. A shape, schema
+    or step-count mismatch is a typed refusal (``FIT_CHECKPOINT_SHAPE`` /
+    ``FIT_CHECKPOINT_INVALID`` / ``FIT_CHECKPOINT_STEP``) and nothing is fitted.
+    With ``checkpoint_every=0`` and ``resume=False`` no file is written and the
+    operator is byte-identical to the committed one.
     """
     import numpy as np
     import torch
@@ -1537,6 +1717,15 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
     null_tokens = int(null_space or 0)
     if null_tokens < 0:
         raise ValueError('null_space (--null-space) is a token count >= 0; 0 disables it')
+    checkpoint_every = int(checkpoint_every or 0)
+    if checkpoint_every < 0:
+        raise ValueError('--checkpoint-every must be 0 (off) or a positive completed-step count')
+    checkpoint_file = Path(checkpoint_path) if checkpoint_path is not None else None
+    if resume and checkpoint_file is None:
+        raise ValueError('resume needs the checkpoint path a previous run wrote '
+                         '(<out>.ckpt); nothing was loaded')
+    if checkpoint_every and checkpoint_file is None:
+        raise ValueError('--checkpoint-every needs an output path to place <out>.ckpt beside')
 
     rows = [dict(row) for row in suite_rows]
     if not rows:
@@ -1692,6 +1881,53 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         a = torch.nn.Parameter(start.to(seam.device))
     opt = torch.optim.Adam([a], lr=float(lr))
 
+    # ---- resume: restore the state the next step needs, into the same shapes ----
+    log = []
+    start_step = 0
+    resumed_from = None
+    if resume:
+        payload = load_checkpoint(checkpoint_file)
+        stored = payload['params']
+        if tuple(stored.shape) != tuple(a.shape):
+            raise RdoPerTargetRefused(
+                'FIT_CHECKPOINT_SHAPE',
+                f'{checkpoint_file} holds a direction block of shape {tuple(stored.shape)}, but '
+                f'this fit builds {tuple(a.shape)} (targets x rank x hidden for K > 1, '
+                f'targets x hidden for K = 1). A checkpoint only resumes into the same '
+                f'footprint, rank and hidden width that wrote it; nothing was loaded into the '
+                f'model and no step ran')
+        with torch.no_grad():
+            a.copy_(stored.to(device=a.device, dtype=a.dtype))
+        try:
+            opt.load_state_dict(_to_device(payload['adam_state'], a.device))
+        except (ValueError, KeyError, RuntimeError) as error:
+            raise RdoPerTargetRefused(
+                'FIT_CHECKPOINT_SHAPE',
+                f'{checkpoint_file} carries Adam state that does not fit this optimiser '
+                f'({type(error).__name__}: {error}); the checkpoint has to come from a fit '
+                f'with the same shape and hyperparameters') from error
+        try:
+            start_step = int(payload['step'])
+        except (TypeError, ValueError) as error:  # pragma: no cover - load_checkpoint checked it
+            raise RdoPerTargetRefused(
+                'FIT_CHECKPOINT_INVALID', f'{checkpoint_file} carries a non-integer step') from error
+        if start_step > int(steps):
+            raise RdoPerTargetRefused(
+                'FIT_CHECKPOINT_STEP',
+                f'{checkpoint_file} already holds {start_step} completed steps, more than the '
+                f'{int(steps)} --steps this run asks for. Raise --steps past {start_step} to '
+                f'continue, or drop --resume and fit from zero; nothing was fitted')
+        log = [dict(entry) for entry in (payload.get('log') or [])]
+        if len(log) != start_step:
+            raise RdoPerTargetRefused(
+                'FIT_CHECKPOINT_INVALID',
+                f'{checkpoint_file} records step {start_step} but carries {len(log)} log '
+                f'entries; a checkpoint whose log and step disagree cannot state the run it '
+                f'came from')
+        rng_restore(payload['rng'])
+        resumed_from = {'checkpoint': str(checkpoint_file), 'step': start_step,
+                        'sha256': _file_sha256(checkpoint_file)}
+
     def protected(index, direction):
         """One per-step direction, projected off its target's corpus write space (opt-in)."""
         if null_ops is None or not null_bases:
@@ -1763,9 +1999,8 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
             for handle in handles:
                 handle.remove()
 
-    log = []
     eos = eos_token_id(seam) if anti_stub else None
-    for step in range(int(steps)):
+    for step in range(start_step, int(steps)):
         opt.zero_grad()
         total = 0.0
         stub_total = 0.0
@@ -1796,6 +2031,19 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         if anti_stub:
             entry['stub'] = round(stub_total / len(batches), 5) if eos is not None else None
         log.append(entry)
+        # Checkpoint AFTER the step's parameters and Adam moments exist, so a resume
+        # continues at ``completed`` instead of replaying or skipping the step. The
+        # final step is always written when checkpointing is on, so a resume after a
+        # clean finish starts at the same place the axis was written.
+        completed = step + 1
+        if (checkpoint_file is not None and checkpoint_every
+                and (completed % checkpoint_every == 0 or completed == int(steps))):
+            save_checkpoint(checkpoint_file, step=completed, params=a, adam_state=opt.state_dict(),
+                            rng=rng_snapshot(), log=log,
+                            meta={'steps': int(steps), 'lr': float(lr), 'beta': float(beta),
+                                  'seed': int(seed), 'rank': int(rank),
+                                  'targets': list(names), 'layers': list(layer_ids),
+                                  'kinds': list(kind_list)})
 
     holdout_eval = None
     if holdout:
@@ -1907,6 +2155,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         effective_rank=min(effective_ranks.values()) if effective_ranks else rank,
         init_requested=init, init_used=init_used, init_detail=init_detail,
         weight_view=seam.weight_view(), null_space_report=null_report,
+        resumed_from=resumed_from,
         fit_options={'thinking_target': thinking_target, 'hook_mode': hook_mode,
                      'graph_check': graph_check, 'allow_post_norm': allow_post_norm,
                      'anti_stub': anti_stub})
@@ -2580,6 +2829,15 @@ def build_parser():
     run.add_argument('--holdout', type=Path, default=None,
                      help='held-out prompt suite (same JSONL shape): report target cross-entropy on it '
                           'before and after the edit, so an overfit is visible in the fingerprint')
+    run.add_argument('--checkpoint-every', dest='checkpoint_every', type=int, default=0,
+                     metavar='N', help='write <out>.ckpt ({step, params, adam_state, rng}) every N '
+                                       'completed steps so an interrupted run can resume; 0 = off '
+                                       '(default), which writes no extra file and leaves the axis '
+                                       'byte-identical to the committed operator')
+    run.add_argument('--resume', action='store_true',
+                     help='reload <out>.ckpt into the same shapes and continue from its step; the '
+                          'fingerprint records resumed_from. Refuses FIT_CHECKPOINT_MISSING / '
+                          'FIT_CHECKPOINT_SHAPE / FIT_CHECKPOINT_STEP instead of restarting')
     run.add_argument('--scale', type=float, default=SHIPPING_SCALE,
                      help="apply scale the next command carries (default: %(default)s = "
                           "SHIPPING_SCALE, the board-clearing arm's measured scale; the held-out "
@@ -2620,6 +2878,18 @@ def fit_command(args):
         holdout = load_suite(Path(args.holdout))
     contrast_path = getattr(args, 'contrast_suite', None)
     contrast_rows = load_suite(contrast_path) if contrast_path else None
+    checkpoint_every = int(getattr(args, 'checkpoint_every', 0) or 0)
+    if checkpoint_every < 0:
+        raise ValueError('--checkpoint-every must be 0 (off) or a positive completed-step count')
+    resume = bool(getattr(args, 'resume', False))
+    checkpoint_file = (checkpoint_path(args.out) if (checkpoint_every or resume) else None)
+    if resume and not checkpoint_file.is_file():
+        raise RdoPerTargetRefused(
+            'FIT_CHECKPOINT_MISSING',
+            f'--resume was given but {checkpoint_file} does not exist beside --out {args.out}. '
+            f'A run that never checkpointed has nothing to resume; start a fresh fit with '
+            f'--checkpoint-every N, and this flag will pick it up after an interruption. '
+            f'Nothing was loaded and no direction was fitted')
     seam = HuggingFaceTarget.from_pretrained(args.model, revision=args.revision,
                                              device=args.device, dtype=args.dtype,
                                              load_4bit=bool(getattr(args, 'load_4bit', False)),
@@ -2637,7 +2907,8 @@ def fit_command(args):
         graph_out=(Path(args.report).with_suffix('.graph.json') if args.report is not None else None),
         holdout=holdout,
         null_space=int(getattr(args, 'null_space', 0) or 0),
-        artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows)
+        artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows,
+        checkpoint_path=checkpoint_file, checkpoint_every=checkpoint_every, resume=resume)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,
               args.steps, args.beta, rank=fingerprint['rank'],
               effective_rank=fingerprint['effective_rank'])
@@ -2663,6 +2934,8 @@ def fit_command(args):
         'scale': float(args.scale),
         'scale_calibration': {'calibration': list(SHIPPING_SCALE_SOURCES)},
     }
+    if fingerprint.get('resumed_from'):
+        summary['resumed_from'] = fingerprint['resumed_from']
     if fingerprint.get('weight_view'):
         # Only a 4-bit fit carries this; the bf16 summary keeps its exact keys.
         summary['weight_view'] = fingerprint['weight_view']

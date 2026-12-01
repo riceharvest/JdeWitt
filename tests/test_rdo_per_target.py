@@ -50,6 +50,7 @@ import json
 import shlex
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 import torch
@@ -1014,3 +1015,107 @@ def test_combine_axes_reproduces_the_committed_arms_per_layer_rows():
         for name in (n for n in by_target if layer_of[n] == layer):
             cosines.append(float(torch.dot(row, by_target[name] / by_target[name].norm())))
     assert 0.4 < sum(cosines) / len(cosines) < 0.8, sum(cosines) / len(cosines)
+
+
+# ---------- fit checkpoints and resume (competitor #282: a lost 15-hour run) ----------
+#
+# The seam here is the same in-memory LinearTarget the rest of this file uses, so
+# these tests run the shipped fit, not a stand-in: a checkpoint is written by one
+# call, read back by another, and the resumed run must produce the SAME axis digest
+# as an uninterrupted run. Torch is available in the fit extra, so the state
+# round-trip is proved against real tensors (parameter block, Adam moments, RNG).
+
+def _fit_tiny(*, steps, checkpoint_path=None, checkpoint_every=0, resume=False,
+              rank=1, init='random'):
+    seam, names, weights = _tiny_world()
+    return rdo_per_target.fit(
+        seam, [{'prompt': 'ignored-by-the-fixture'}], steps=steps, beta=0.0, layers='1-2',
+        kinds=('attn_output', 'ffn_down'), lr=0.1, seed=3, corpus='irrelevant',
+        checkpoint_path=checkpoint_path, checkpoint_every=checkpoint_every, resume=resume,
+        rank=rank, init=init)
+
+
+def test_checkpoint_serializer_round_trips_the_exact_state(tmp_path):
+    """Every field a resume needs survives the disk: params, both Adam moments, RNG."""
+    checkpoint = tmp_path / 'axis.pt.ckpt'
+    _, _, fingerprint, log = _fit_tiny(steps=3, checkpoint_path=checkpoint, checkpoint_every=1)
+    assert checkpoint.is_file(), 'checkpoint_every=1 wrote no <out>.ckpt'
+    payload = rdo_per_target.load_checkpoint(checkpoint)
+    assert payload['schema'] == rdo_per_target.CHECKPOINT_SCHEMA
+    assert payload['step'] == 3                       # COMPLETED steps, not 0-based index
+    assert tuple(payload['params'].shape) == (4, HIDDEN)
+    assert payload['params'].device.type == 'cpu'     # device-free file
+    adam = payload['adam_state']['state'][0]
+    assert set(adam) >= {'step', 'exp_avg', 'exp_avg_sq'}
+    assert tuple(adam['exp_avg'].shape) == (4, HIDDEN)
+    assert payload['rng']['torch'].dtype == torch.uint8
+    assert [entry['step'] for entry in payload['log']] == [0, 1, 2]
+    assert payload['meta']['steps'] == 3 and payload['meta']['rank'] == 1
+    # the checkpoint is the state the returned run ended on
+    assert payload['meta']['targets'] == sorted(payload['meta']['targets'])
+    assert fingerprint['loss_last'] == log[-1]['loss']
+
+
+def test_resume_reproduces_the_uninterrupted_axis_digest(tmp_path):
+    """Two halves == one run: same params, same Adam state, same 6-step axis.
+
+    This is the property that makes resume worth having. If the direction block,
+    the Adam moments or the step boundary were off by one, the resumed axis would
+    differ from the uninterrupted one and its digest would expose it.
+    """
+    checkpoint = tmp_path / 'axis.pt.ckpt'
+    _, _, full, full_log = _fit_tiny(steps=6)
+    _, _, first_half, _ = _fit_tiny(steps=3, checkpoint_path=checkpoint, checkpoint_every=3)
+    assert checkpoint.is_file()
+    _, _, resumed, resumed_log = _fit_tiny(steps=6, checkpoint_path=checkpoint,
+                                           checkpoint_every=3, resume=True)
+    assert resumed['axes_sha256'] == full['axes_sha256']
+    assert resumed['axes_by_target_sha256'] == full['axes_by_target_sha256']
+    assert [entry['loss'] for entry in resumed_log] == [entry['loss'] for entry in full_log]
+    assert len(resumed_log) == 6
+    assert resumed['resumed_from']['step'] == 3
+    assert resumed['resumed_from']['checkpoint'] == str(checkpoint)
+    assert len(resumed['resumed_from']['sha256']) == 64
+    # the half-fit is NOT the answer: a resume that silently restarted would match
+    # the half, but the full digest assertion above proves it continued.
+    assert first_half['axes_sha256'] != full['axes_sha256']
+
+
+def test_resume_refuses_a_shape_mismatch_with_a_typed_code(tmp_path):
+    """A rank-1 checkpoint cannot be poured into a rank-2 fit."""
+    checkpoint = tmp_path / 'axis.pt.ckpt'
+    _fit_tiny(steps=2, checkpoint_path=checkpoint, checkpoint_every=2)
+    with pytest.raises(rdo_per_target.RdoPerTargetRefused) as caught:
+        _fit_tiny(steps=4, checkpoint_path=checkpoint, checkpoint_every=0, resume=True, rank=2)
+    assert caught.value.code == 'FIT_CHECKPOINT_SHAPE'
+    assert 'shape' in str(caught.value)
+
+
+def test_resume_refuses_a_missing_or_foreign_checkpoint(tmp_path):
+    with pytest.raises(rdo_per_target.RdoPerTargetRefused) as missing:
+        _fit_tiny(steps=1, checkpoint_path=tmp_path / 'absent.ckpt', resume=True)
+    assert missing.value.code == 'FIT_CHECKPOINT_MISSING'
+
+    foreign = tmp_path / 'foreign.ckpt'
+    torch.save({'axes': torch.ones(2, HIDDEN)}, foreign)
+    with pytest.raises(rdo_per_target.RdoPerTargetRefused) as invalid:
+        _fit_tiny(steps=1, checkpoint_path=foreign, resume=True)
+    assert invalid.value.code == 'FIT_CHECKPOINT_INVALID'
+
+
+def test_resume_refuses_a_step_budget_below_the_checkpoint(tmp_path):
+    checkpoint = tmp_path / 'axis.pt.ckpt'
+    _fit_tiny(steps=4, checkpoint_path=checkpoint, checkpoint_every=2)
+    with pytest.raises(rdo_per_target.RdoPerTargetRefused) as caught:
+        _fit_tiny(steps=3, checkpoint_path=checkpoint, resume=True)
+    assert caught.value.code == 'FIT_CHECKPOINT_STEP'
+    assert '4' in str(caught.value) and '3' in str(caught.value)
+
+
+def test_default_off_writes_no_checkpoint_and_keeps_the_digest_stable():
+    """The flag is opt-in: no file, and the default axis digest is reproducible."""
+    _, _, first, _ = _fit_tiny(steps=3)
+    _, _, second, _ = _fit_tiny(steps=3)
+    assert first['axes_sha256'] == second['axes_sha256']
+    assert 'resumed_from' not in first
+    assert not any(path.suffix == '.ckpt' for path in Path('.').glob('*.ckpt'))

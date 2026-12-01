@@ -114,3 +114,25 @@ checkable:
 
 Both reports are the source of the four fix builds in flight (CLI honesty,
 machine surfaces, offline verification, competitor-derived features).
+
+## Pull requests as a feature list
+
+The PRs are where those projects put their fixes. Read as ideas, the useful ones
+are:
+
+| PR / area | idea worth taking | status here |
+|---|---|---|
+| abliterix "trial flush", "baseline restore idempotency" | checkpoint every trial so a crash loses at most one trial | fit `--resume` and `--checkpoint-every` are in the current build batch; search already resumes |
+| abliterix "any OpenAI-compatible endpoint as judge provider" | the outer loop should not care which judge serves it | `board --judge-command` takes any program; an HTTP endpoint adapter is not built |
+| abliterix "dequant cache cap" | bound every cache or a large model eats RAM | the edit/stream paths are one-tensor-at-a-time; no global cache cap is stated |
+| OBLITERATUS "vocab-surgery --min-token-length" | discovery guards stop one-character tokens flooding a table | our denial table is curated; no such guard |
+| OBLITERATUS "batch greedy generation in discover" | discovery should batch, not loop one prompt at a time | capture already batches; the vocab discovery path does not generate |
+| OBLITERATUS "Newcombe paired interval" | report a paired difference with a proper interval, not two independent rates | `eval-shift score` reports exact McNemar; no Newcombe interval |
+| Heretic "flattened hyper-connection residual streams" and abliterix "DeepSeek v4 hyper-connections" | a flattened hyper-connection makes a writer `n_hc * hidden` wide, so width discovery misses it | **open**: width discovery matches `out_features == hidden` only; a hyper-connection topology would be skipped silently |
+| Heretic "modifier plugins + ARA", "BERT classifier scorer plugin" | plugin surfaces for scorer and modifier | landed: `scorers.py`, `modifiers.py`, and the plugin reads cannot move the verdict |
+| Heretic "closure outputs via low-rank update" | never materialise a dense edited weight when a low-rank form suffices | our GGUF edit must write bytes; `update.py` is the low-rank engine for the fit side |
+
+The hyper-connection gap is the one that can make a new architecture silently
+look supported: a discovery that finds zero writers must say so, and the fix is
+a width set (hidden and n_hc*hidden) plus a refusal when the wide writers cannot
+be fitted by the current operator.

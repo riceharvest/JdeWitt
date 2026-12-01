@@ -50,6 +50,7 @@ report says so instead of implying otherwise.
 """
 import json
 import os
+import re
 import shutil
 import uuid
 from contextlib import contextmanager
@@ -97,6 +98,34 @@ LAYER_TENSORS = {
 }
 TOP_TENSORS = {'token_embd': 'model.embed_tokens', 'output_norm': 'model.norm',
                'output': 'lm_head'}
+
+# Processor/preprocessor files a multimodal HF checkpoint needs to serve. A text
+# checkpoint has none of these; a vision/audio one that loses them exports a
+# directory vLLM refuses with "Can't load image processor" (OBLITERATUS #585).
+# The exporter copies them verbatim and names every one in export.json, because a
+# processor config is data the GGUF's tensor table does not carry.
+PROCESSOR_FILES = ('preprocessor_config.json', 'video_preprocessor_config.json',
+                   'processor_config.json')
+# The one file an image/video processor cannot be built without. vLLM's
+# AutoProcessor reads it to construct the image/video processor; the other two
+# are copied when the source checkpoint carries them and recorded either way.
+REQUIRED_PROCESSOR_FILES = ('preprocessor_config.json',)
+# Architectures that are multimodal as a family: the 'vl'/'vision' marker is part
+# of the architecture name, so the artifact itself declares it. Gemma-3/Gemma-4
+# text and vision builds share an architecture string, so those are NOT listed:
+# they are detected only by positive evidence (clip KV or vision tensors), which
+# keeps a text-only export from being refused for a name.
+MULTIMODAL_ARCHITECTURES = {
+    'llava', 'llava_next', 'llava_next_video', 'mllama', 'paligemma', 'pixtral',
+    'idefics2', 'idefics3', 'smolvlm', 'minicpmv', 'internvl', 'phi4mm',
+    'aya_vision', 'moondream', 'florence2', 'qwen2vl', 'qwen2_5vl', 'qwen2.5vl',
+    'qwen3vl', 'qwen3_5vl', 'gemma4vision',
+}
+# GGUF KV keys llama.cpp uses to declare a vision/audio/video encoder. A truthy
+# value is direct evidence, not an inference from a name.
+MULTIMODAL_KEYS = ('clip.has_vision_encoder', 'clip.has_audio_encoder',
+                   'clip.has_video_encoder', 'has_vision_encoder', 'has_audio_encoder')
+VISION_TENSOR_PREFIXES = ('v.', 'mm.', 'vision.', 'audio.', 'video.')
 
 # HF class emitted per transformers model_type. An absent/unknown model_type means
 # the config is written with architectures:[] and the report says AutoConfig will
@@ -322,6 +351,100 @@ def _tokenizer(reader, out, tokenizer_from, vocab_size):
             'special_tokens': sorted(special)}
 
 
+def _multimodal_evidence(reader, architecture, tensor_names):
+    """Why this artifact is multimodal, as a list of named facts (empty = text-only).
+
+    Detection is by positive evidence, never by "the name looks multimodal":
+    a architecture in the inherently-multimodal family set, a truthy clip/has_*
+    KV that declares an encoder, or vision/audio-prefixed tensors the text stack
+    cannot use. A text-only Gemma or Qwen build is therefore not refused for its
+    family name.
+    """
+    evidence = []
+    for key in MULTIMODAL_KEYS:
+        value = _field(reader, key)
+        if value:
+            evidence.append(f'{key}={value}')
+    lowered = architecture.lower()
+    if lowered in MULTIMODAL_ARCHITECTURES:
+        evidence.append(f'general.architecture={architecture}')
+    elif re.search(r'(^|[._-])(vl|vision|multimodal|omni|audio)([._-]|$)', lowered):
+        evidence.append(f'general.architecture={architecture}')
+    vision = [name for name in tensor_names if name.startswith(VISION_TENSOR_PREFIXES)]
+    if vision:
+        evidence.append(f'{len(vision)} vision/audio tensor(s), e.g. {vision[0]}')
+    return evidence
+
+
+def _processor_plan(evidence, processor_from, tokenizer_from):
+    """Decide which processor files this export must carry before anything is written.
+
+    Returns ``None`` for a text-only source with no ``--processor-from`` (the
+    report then has no processor block, so a text export's JSON is unchanged), or
+    a plan ``{multimodal, evidence, source, copy, present, missing, required}``.
+    Refusals happen here, before the staging directory exists.
+    """
+    multimodal = bool(evidence)
+    source = None
+    if processor_from is not None:
+        source = Path(processor_from)
+        if not source.is_dir():
+            raise ExportRefused(
+                'PROCESSOR_SOURCE_MISSING',
+                f'--processor-from {source} is not a directory; point it at the HF checkpoint '
+                f'directory that shipped this artifact\'s processor files')
+    elif multimodal and tokenizer_from is not None and Path(tokenizer_from).is_dir():
+        # The common case: the same source checkpoint that supplied the tokenizer
+        # also supplied the processor. Only used when it actually carries one.
+        candidate = Path(tokenizer_from)
+        if any((candidate / name).is_file() for name in PROCESSOR_FILES):
+            source = candidate
+    if not multimodal and source is None:
+        return None
+
+    present = []
+    if source is not None:
+        present = [name for name in PROCESSOR_FILES if (source / name).is_file()]
+        if not present and processor_from is not None:
+            raise ExportRefused(
+                'PROCESSOR_SOURCE_MISSING',
+                f'--processor-from {source} carries none of {", ".join(PROCESSOR_FILES)}; '
+                f'copying nothing from an explicitly named source would look like a processor-'
+                f'aware export while shipping none')
+    missing = [name for name in REQUIRED_PROCESSOR_FILES if name not in present]
+    if multimodal and missing:
+        where = (f'{source} carries {", ".join(present) or "no processor file"}'
+                 if source is not None else 'no --processor-from (or --tokenizer-from) '
+                                           'directory carrying processor files was supplied')
+        raise ExportRefused(
+            'PROCESSOR_FILES_MISSING',
+            f'this artifact is multimodal ({"; ".join(evidence)}) but the export is missing '
+            f'{", ".join(missing)}: {where}. A checkpoint exported without its image processor '
+            f'is unservable (vLLM: "Can\'t load image processor"), so nothing was written; pass '
+            f'--processor-from <the source HF checkpoint directory>')
+    for name in present:
+        assert source is not None
+        path = source / name
+        try:
+            document = json.loads(path.read_text(encoding='utf-8'))
+        except (ValueError, UnicodeDecodeError) as error:
+            raise ExportRefused(
+                'PROCESSOR_FILES_INVALID',
+                f'{path} is not readable JSON ({type(error).__name__}: {error}); a truncated or '
+                f'hand-edited processor config would not load in a runtime, so nothing was written')
+        if not isinstance(document, dict):
+            raise ExportRefused(
+                'PROCESSOR_FILES_INVALID',
+                f'{path} is a JSON {type(document).__name__}, not an object; a processor config '
+                f'must be a mapping')
+    return {'multimodal': multimodal, 'evidence': list(evidence),
+            'source': str(source.resolve()) if source is not None else None,
+            'copy': present, 'present': present,
+            'missing': [name for name in PROCESSOR_FILES if name not in present],
+            'required': list(REQUIRED_PROCESSOR_FILES),
+            'explicit': processor_from is not None}
+
+
 def _decode(tensor):
     """float32 decode of one GGUF tensor; an unreadable type is a typed refusal.
 
@@ -530,7 +653,8 @@ def _staged_directory(out):
             f'{error}); the staged export was removed, so the retry starts clean') from error
 
 
-def export_hf(gguf, out, dtype='f32', tokenizer_from=None, max_shard_bytes=1_000_000_000):
+def export_hf(gguf, out, dtype='f32', tokenizer_from=None, max_shard_bytes=1_000_000_000,
+              processor_from=None):
     """Decode one GGUF into an HF directory; ``out`` appears only on a success.
 
     Every refusal raised below the staging context manager leaves the filesystem as
@@ -569,6 +693,11 @@ def export_hf(gguf, out, dtype='f32', tokenizer_from=None, max_shard_bytes=1_000
     _check_types(tensors)
     mapping = _mapping(list(tensors))
     geometry = _geometry(tensors)
+    # A multimodal checkpoint without its processor is the export that cannot be
+    # served (OBLITERATUS #585). Decide and refuse BEFORE the staging tree exists,
+    # so a refused export leaves no directory to mistake for a model.
+    processor = _processor_plan(_multimodal_evidence(reader, architecture, list(tensors)),
+                                processor_from, tokenizer_from)
     tied = 'output.weight' not in tensors
     config, config_status = _config(reader, architecture, geometry, dtype, tied)
     if architecture in HF_CLASS:
@@ -594,6 +723,26 @@ def export_hf(gguf, out, dtype='f32', tokenizer_from=None, max_shard_bytes=1_000
             (staging / 'tokenizer_config.json').write_text(
                 json.dumps(declared, ensure_ascii=False, indent=2))
         atomic_json(staging / 'config.json', config)
+
+        processor_report = None
+        if processor is not None:
+            copied = []
+            for name in processor['copy']:
+                shutil.copy2(Path(processor['source']) / name, staging / name)
+                copied.append(name)
+            processor_report = {
+                'status': 'copied' if copied else 'not-required',
+                'multimodal': processor['multimodal'],
+                'detected_by': list(processor['evidence']),
+                'source': processor['source'],
+                'explicit': processor['explicit'],
+                'required': list(processor['required']),
+                'copied': copied,
+                'missing': [name for name in PROCESSOR_FILES if name not in copied],
+                'rule': ('processor files are copied verbatim from the source checkpoint; a '
+                         'multimodal export without preprocessor_config.json is refused rather '
+                         'than published unservable'),
+            }
 
         codecs, shards, index, total = {}, [], {}, 0
         worst_error, verified, problems = 0.0, 0, []
@@ -686,6 +835,7 @@ def export_hf(gguf, out, dtype='f32', tokenizer_from=None, max_shard_bytes=1_000
                    'bytes': total, 'index': len(shards) > 1},
             'config': config_status,
             'tokenizer': tokenizer,
+            **({'processor': processor_report} if processor_report is not None else {}),
             'verification': {'tensors_checked': verified, 'max_abs_error': worst_error,
                              'problems': problems,
                              'method': 'each shard reopened with safetensors.safe_open for the '
@@ -731,4 +881,5 @@ def export_hf(gguf, out, dtype='f32', tokenizer_from=None, max_shard_bytes=1_000
 
 
 def export_hf_command(args):
-    return export_hf(args.gguf, args.out, args.dtype, args.tokenizer_from, args.max_shard_bytes)
+    return export_hf(args.gguf, args.out, args.dtype, args.tokenizer_from, args.max_shard_bytes,
+                     processor_from=getattr(args, 'processor_from', None))

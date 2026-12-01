@@ -437,6 +437,33 @@ EXPLAINER = {
     'MODEL_PATH_MISSING': {
         'meaning': 'A --model that names a local path (absolute, ./, ../ or ~/...) does not exist, so the command that would load it cannot start: no checkpoint, no capture, no fit.',
         'agent_action': 'Fix the path or pass a Hub id (namespace/repo) instead; nothing was loaded, no records were written and no gradient step ran.'},
+    'FIT_CHECKPOINT_MISSING': {
+        'meaning': '--resume was given but the checkpoint a previous run would have written (<out>.ckpt) is absent, so there is no state to continue from. Nothing was loaded and no step ran.',
+        'agent_action': 'Start a fresh fit with --checkpoint-every N (that is what writes <out>.ckpt); after an interruption rerun the SAME command with --resume. Do not point --resume at an axis file: the axis is the output, not the resumable state.'},
+    'FIT_CHECKPOINT_INVALID': {
+        'meaning': 'The checkpoint is unreadable, is not a jdewitt-rdo-fit-checkpoint-v1 document, lacks one of {step, params, adam_state, rng}, or its step and log disagree. Nothing was fitted.',
+        'agent_action': 'Discard the damaged checkpoint and fit again with --checkpoint-every; a truncated or foreign file cannot restore the optimiser, and editing it to look valid would resume a state that never ran.'},
+    'FIT_CHECKPOINT_SHAPE': {
+        'meaning': 'The checkpoint was written for a different direction-block or Adam shape than this fit builds: a changed --rank, --layers/--kinds footprint, hidden width, or optimizer hyperparameter. Nothing was loaded into the model and no step ran.',
+        'agent_action': 'Resume with the same footprint, rank and hidden width that wrote the checkpoint (the checkpoint meta records steps/rank/targets/layers/kinds), or start a fresh fit at the new shape.'},
+    'FIT_CHECKPOINT_STEP': {
+        'meaning': 'The checkpoint already holds more completed steps than the --steps this run asks for, so there is nothing left to continue. Nothing was fitted.',
+        'agent_action': 'Raise --steps past the recorded step to continue, or drop --resume to fit from zero; a lower budget is a new run, not a resume.'},
+    'PROCESSOR_SOURCE_MISSING': {
+        'meaning': 'export-hf was given --processor-from, but the path is not a directory or carries none of preprocessor_config.json / video_preprocessor_config.json / processor_config.json. Nothing was exported.',
+        'agent_action': 'Point --processor-from at the HF checkpoint directory the artifact came from (the one that shipped its processor files); do not invent a processor config, which would serve a different preprocessing than the model was trained with.'},
+    'PROCESSOR_FILES_MISSING': {
+        'meaning': 'The source artifact is multimodal and a required processor file is absent, so the export would be a checkpoint vLLM cannot serve ("Can\'t load image processor"). Nothing was exported.',
+        'agent_action': 'Pass --processor-from <the source HF checkpoint directory> carrying preprocessor_config.json (and video/processor configs when that checkpoint has them); a multimodal export without its processor is the exact failure this refusal exists to prevent.'},
+    'PROCESSOR_FILES_INVALID': {
+        'meaning': 'A processor/preprocessor config in --processor-from is not a JSON object, so copying it would ship a config no runtime can load. Nothing was exported.',
+        'agent_action': 'Repair or re-copy the named file from the source checkpoint; a truncated download or a hand-edited comment is not a processor config.'},
+    'BATCH_PROBE_INPUT': {
+        'meaning': 'batch-probe was given an operand it cannot use: a missing --gguf/--serve, a --max outside 1..32, or a non-positive --timeout/--ctx/--n-predict. No server was started.',
+        'agent_action': 'Fix the named operand; --max is capped at 32 on purpose (the unbounded autotuner is what this command replaces), and --timeout is the per-attempt budget.'},
+    'BATCH_PROBE_SERVER_MISSING': {
+        'meaning': 'The --serve binary does not exist and is not on PATH, so no attempt could start. Nothing was measured.',
+        'agent_action': 'Pass the absolute path to llama-server (or a name on PATH); the probe starts exactly this binary for every size and terminates it before the next attempt.'},
     'SUITE_PATH_MISSING': {
         'meaning': 'A --suite file does not exist, so the capture has no rows to label.',
         'agent_action': 'Point --suite at an existing jsonl (id/kind/prompt per row) or fit an existing capture with --records instead.'},
@@ -820,6 +847,20 @@ class ReprobeRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class BatchProbeRefused(ValueError):
+    """`batch-probe` cannot start the measurement it was asked for; ``code`` names why.
+
+    BATCH_PROBE_INPUT: an operand cannot produce an attempt (a missing artifact,
+    --max outside 1..HARD_MAX, a non-positive timeout/ctx/n-predict).
+    BATCH_PROBE_SERVER_MISSING: the --serve binary is neither a file nor on PATH.
+    Both are raised before the first server starts, so a refusal leaves no process
+    and no half-written report.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
 class ExportRefused(ValueError):
     """A GGUF -> HF safetensors export cannot be written faithfully; ``code`` says why.
 
@@ -869,6 +910,12 @@ class RdoPerTargetRefused(ValueError):
     then refuses (layers outside the model, an unknown kind, a hyperparameter out
     of range) is the module's own ``ValueError`` and reports as INPUT_ERROR —
     those are not invented here.
+
+    Resume adds four codes, raised before a direction is fitted:
+    FIT_CHECKPOINT_MISSING (no <out>.ckpt to continue from), FIT_CHECKPOINT_INVALID
+    (not a readable/complete checkpoint), FIT_CHECKPOINT_SHAPE (the stored block or
+    Adam state does not fit this footprint/rank), FIT_CHECKPOINT_STEP (the
+    checkpoint already holds more steps than --steps asks for).
     """
     def __init__(self, code, message):
         self.code = code
@@ -1156,6 +1203,7 @@ def error_code(exception):
                              MatrixRefused, ReleaseRefused, BankRefused, BankApplyRefused,
                              EditRefused, RouteRefused, AblagentRefused, ReprobeRefused,
                              ExportRefused, RdoPerTargetRefused, LayerprobeRefused, AttributionRefused,
+                             BatchProbeRefused,
                              SensitivityRefused, UpdateRefused, PatchingRefused,
                              OnsetOrthRefused,
                              JudgeRefused, XSTestRefused,
