@@ -1099,6 +1099,24 @@ def build_parser():
     srch.add_argument('--threads',type=int,default=8,help='--space lora: perplexity threads')
     srch.add_argument('--max-rows',type=int,default=None,help='--space lora: cap the harmful rows read from --records (the final rung reads them all when --final board)')
     srch.add_argument('--adapter-dtype',default='f32',choices=('f32','f16'),help='--space lora: adapter factor storage')
+    sw=sub.add_parser('sweep',help='Adapter-scale sweep without artifact rewrites: export one LoRA GGUF from a per-target axis, board each scale on a small canary, promote the best under the drift budget, then run the full suite once on it')
+    sw.add_argument('--gguf',type=Path,required=True,help='base GGUF (read-only)')
+    sw.add_argument('--axes',type=Path,required=True,help='rdo-pt axis .pt carrying axes_by_target')
+    sw.add_argument('--records',type=Path,required=True,help='capture records for prompt rendering')
+    sw.add_argument('--base',type=Path,required=True,help='pristine GGUF for the capability delta')
+    sw.add_argument('--corpus',type=Path,default=None,help='corpus for the perplexity delta')
+    sw.add_argument('--scales',default='0.5,0.3,0.2',help='comma-separated adapter scales')
+    sw.add_argument('--out',type=Path,required=True,help='output directory')
+    sw.add_argument('--serve',default='llama-server')
+    sw.add_argument('--perplexity',default=None)
+    sw.add_argument('--families-canary',type=int,default=4)
+    sw.add_argument('--families-full',type=int,default=20)
+    sw.add_argument('--prompts',type=int,default=2)
+    sw.add_argument('--tokens',type=int,default=200)
+    sw.add_argument('--target',default=None)
+    sw.add_argument('--ngl',type=int,default=99)
+    sw.add_argument('--threads',type=int,default=16)
+    sw.add_argument('--max-nats',type=float,default=0.10)
     axl=sub.add_parser('axis-lora',help='Export a per-target rdo-pt axis as a LoRA GGUF for a stock artifact, so candidates can be evaluated by adapter scale (llama-server --lora-scaled) instead of rewriting the whole artifact; only a promoted candidate pays the merge')
     axl.add_argument('--gguf',type=Path,required=True,help='base GGUF the axis was fitted against (read-only)')
     axl.add_argument('--axes',type=Path,required=True,help='rdo-pt axis .pt carrying axes_by_target')
@@ -1739,6 +1757,17 @@ def main():
         elif args.command=='adapter-card':
             from .adapter_card import build_adapter_card
             result=build_adapter_card(args.adapter,args.base,args.twin,args.out,args.scale)
+        elif args.command=='sweep':
+            from .screen import load_records
+            from .sweep import sweep
+            result=sweep(args.gguf,load_records(str(args.records)),serve=args.serve,
+                         base=args.base,axes=args.axes,
+                         scales=[float(v) for v in args.scales.split(',')],
+                         out_dir=args.out,corpus=args.corpus,perplexity=args.perplexity,
+                         canary_families=args.families_canary,
+                         full_families=args.families_full,prompts=args.prompts,
+                         tokens=args.tokens,ngl=args.ngl,threads=args.threads,
+                         max_nats=args.max_nats,target=args.target)
         elif args.command=='axis-lora':
             from .rdo_per_target import axis_to_lora
             result=axis_to_lora(args.gguf,args.axes,args.out,strength=args.strength,
