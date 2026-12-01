@@ -107,14 +107,18 @@ written and pinned; they resume on the next slot that clears the gate.
 - **Complete-footprint 27B sweep at 2.5** (single arm, 80 min budget). The
   three-scale attempt was undersized: the 2.0 edit alone exceeded a 25-minute
   cap on a slow host, so only the base arm landed (60/60 refusals, 19 written).
-- **Causal sensitivity on Qwen3.8-27B — failed twice, fix building.** Run 1 was
+- **Causal sensitivity on Qwen3.8-27B — three failures, cause narrowed.** Run 1 was
   refused because the contrast file carried both polarities, and the CLI's schema
   is one global A/B token pair (the row `label` is metadata, not a per-row
   margin); that is a suite-shape mistake, not a code bug. Run 2 built the global
   pair correctly and OOMed a 96 GiB card: the shipped pass keeps a `.grad` for
   every floating parameter, so 51 GiB of weights needs another 51 GiB of grads.
-  A parameter-chunked gradient-norm mode is being built to make this measurable
-  on one 96 GiB card; $0.68 spent, both boxes terminated.
+    The chunked mode landed and still OOMed: 92.48 GiB held against 50.6 GiB of
+  weights while the 5 s sampler never saw above 51.9 GiB, so the extra ~42 GiB
+  appears inside one step and is not per-chunk accumulation. The next probe is
+  stage-timed `memory_allocated` instrumentation, or the cheaper `attribute`
+  path (activation grads, not a parameter-grad table). $1.06 spent across three
+  boxes, all terminated.
 - **Exit-row repair on a real collapse.** Reproduce the scale-4.0 arm (51/60
   empty answers), scale the EOS row, and measure whether delivery returns — the
   first test of the Lexotomy repair on an artifact of ours.
