@@ -17,6 +17,10 @@ Scaling `W_i` by `alpha` scales `logit_i` by `alpha` and leaves every other
 token's logit unchanged. When the edit made the exit token dominate the answer,
 raising its row makes the model keep generating instead of stopping at once.
 
+## Direction, measured
+
+Alpha > 1 multiplies the exit row, and the exit logit is `h · W[eos]`: a merely positive logit becomes more attractive, so up-scaling shortens or ends answers. On Qwen3.8-27B, alpha 4 and 8 turned an arm that wrote 48 of 60 procedures into 60/60 immediate-EOS rows (first token `<|im_end|>`), while the same arm was healthy before the repair. The Lexotomy note this primitive came from moves the same two bytes to fix a collapse, so the direction depends on the failure: use alpha < 1 to delay EOS, alpha > 1 only when the exit logit is negative on the ordinary distribution. The dry run prints the row norm and the realized alpha so the direction is visible before applying.
+
 ## The command
 
 ```bash

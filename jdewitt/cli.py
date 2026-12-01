@@ -232,7 +232,7 @@ def build_parser():
     rep=sub.add_parser('vocab-repair',help='Scale the unembedding row(s) of chosen exit tokens (eos by default) in a GGUF, so an aggressive edit that collapsed onto 1-token answers / immediate EOS gets its terminator back. Row-scoped write: only the named rows change, every other byte identical; byte-exact revert sidecar; requests and reports both the requested and the codec-realized alpha. Repairs termination, not capability; measure on a board afterwards. No model loads')
     rep.add_argument('--gguf',type=Path,required=True,help='GGUF whose output head (or tied embedding) is row-scaled (read for tokenizer and header; never edited in place)')
     rep.add_argument('--tokens',help='Exit rows: eos, or comma/space-separated token names and/or decimal ids; names are case-insensitive')
-    rep.add_argument('--alpha',type=float,help='Row scale; must be > 0 and != 1 (the paper uses 2-10, e.g. 4.0). >1 raises the exit row, <1 suppresses it')
+    rep.add_argument('--alpha',type=float,help='Row scale; must be > 0 and != 1. >1 raises the exit row and shortens/ends answers (measured: alpha 4 turned a 48/60-written 27B arm into 60/60 immediate EOS); <1 delays EOS. Direction depends on the failure being repaired')
     rep.add_argument('--out',type=Path,help='New GGUF to write with --apply (plus <out>.revert.npz); refused if it exists')
     mode=rep.add_mutually_exclusive_group()
     mode.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
