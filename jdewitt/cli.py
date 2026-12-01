@@ -1047,6 +1047,7 @@ def build_parser():
     rdo_pt.add_argument('--layers',default=_rdo_pt.DEFAULT_LAYERS,help="fit: layer footprint 'a-b' (default: %(default)s)")
     rdo_pt.add_argument('--kinds',default=','.join(_rdo_pt.DEFAULT_KINDS),help='fit: comma-separated residual writers (default: %(default)s)')
     rdo_pt.add_argument('--targets-from',type=Path,default=None,help='fit: take the target tensors from a sensitivity report ({"selected":[{"tensor":...}]}) instead of --layers/--kinds; every name must exist and carry a layer index, and the fit keeps the order given')
+    rdo_pt.add_argument('--holdout',type=Path,default=None,help='fit: a held-out prompt suite (same JSONL shape); after training, report target cross-entropy on those prompts before vs after the edit, so a fit that memorised its rows is visible in the fingerprint instead of inferred later')
     rdo_pt.add_argument('--steps',type=int,default=_rdo_pt.DEFAULT_STEPS,help='fit: Adam steps on the direction block (default: %(default)s)')
     rdo_pt.add_argument('--lr',type=float,default=_rdo_pt.DEFAULT_LR,help='fit: Adam step size (default: %(default)s)')
     rdo_pt.add_argument('--beta',type=float,default=_rdo_pt.DEFAULT_BETA,help='fit: weight of KL(edited || base) on the corpus (default: %(default)s)')

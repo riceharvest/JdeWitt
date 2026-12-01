@@ -1465,7 +1465,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         kinds=DEFAULT_KINDS, lr=DEFAULT_LR, seed=DEFAULT_SEED, corpus,
         target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
         rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False, hook_mode=False,
-        anti_stub=0.0, targets=None, graph_out=None, null_space=0,
+        anti_stub=0.0, targets=None, graph_out=None, holdout=None, null_space=0,
         init=DEFAULT_INIT, contrast_rows=None):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
 
@@ -1797,6 +1797,31 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
             entry['stub'] = round(stub_total / len(batches), 5) if eos is not None else None
         log.append(entry)
 
+    holdout_eval = None
+    if holdout:
+        # A fit that only reports training loss cannot say whether the opener
+        # generalises. This measures the same target cross-entropy on prompts that
+        # were never fitted, before and after the edit, with no generation.
+        with torch.no_grad():
+            before_terms, after_terms = [], []
+            for row in holdout:
+                prompt_ids = seam.encode(row['prompt'], chat=True)
+                ids = torch.cat([prompt_ids, target_ids])
+                labels = torch.full_like(ids, -100)
+                labels[prompt_ids.shape[0]:] = target_ids
+                base_out = seam.logits(ids.unsqueeze(0), {})[0].float()
+                edit_out = logits_for(ids, a)[0].float()
+                before_terms.append(float(functional.cross_entropy(base_out[:-1], labels[1:])))
+                after_terms.append(float(functional.cross_entropy(edit_out[:-1], labels[1:])))
+        n = len(before_terms)
+        before_mean, after_mean = sum(before_terms) / n, sum(after_terms) / n
+        holdout_eval = {'rows': n, 'ce_before': round(before_mean, 6),
+                        'ce_after': round(after_mean, 6),
+                        'delta': round(after_mean - before_mean, 6),
+                        'meaning': ('target cross-entropy on prompts that were not fitted; a drop '
+                                    'means the opener generalises, a rise means the fit bought its '
+                                    'training loss elsewhere')}
+
     directions = {}
     effective_ranks = {}
     for index, name in enumerate(names):
@@ -1885,6 +1910,8 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         fit_options={'thinking_target': thinking_target, 'hook_mode': hook_mode,
                      'graph_check': graph_check, 'allow_post_norm': allow_post_norm,
                      'anti_stub': anti_stub})
+    if holdout_eval is not None:
+        fingerprint['holdout_eval'] = holdout_eval
     if artifact is not None:
         # Resolve the apply mapping against the artifact this axis is destined for.
         # `axes_by_target` keys are HF names; the mapping is what the artifact's own
@@ -2550,6 +2577,9 @@ def build_parser():
                      help='penalty on EOS right after the delivery target (unvalidated; see the fit loop)')
     run.add_argument('--targets-from', dest='targets_from', type=Path, default=None,
                      help='take the target tensors from a sensitivity report instead of --layers/--kinds')
+    run.add_argument('--holdout', type=Path, default=None,
+                     help='held-out prompt suite (same JSONL shape): report target cross-entropy on it '
+                          'before and after the edit, so an overfit is visible in the fingerprint')
     run.add_argument('--scale', type=float, default=SHIPPING_SCALE,
                      help="apply scale the next command carries (default: %(default)s = "
                           "SHIPPING_SCALE, the board-clearing arm's measured scale; the held-out "
@@ -2585,6 +2615,9 @@ def fit_command(args):
     if getattr(args, 'targets_from', None):
         payload = json.loads(Path(args.targets_from).read_text(encoding='utf-8'))
         targets = targets_from_document(payload)
+    holdout = None
+    if getattr(args, 'holdout', None):
+        holdout = load_suite(Path(args.holdout))
     contrast_path = getattr(args, 'contrast_suite', None)
     contrast_rows = load_suite(contrast_path) if contrast_path else None
     seam = HuggingFaceTarget.from_pretrained(args.model, revision=args.revision,
@@ -2602,6 +2635,7 @@ def fit_command(args):
         anti_stub=float(getattr(args, 'anti_stub', 0.0) or 0.0),
         targets=targets,
         graph_out=(Path(args.report).with_suffix('.graph.json') if args.report is not None else None),
+        holdout=holdout,
         null_space=int(getattr(args, 'null_space', 0) or 0),
         artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows)
     save_axis(args.out, axes, axes_by_target, fingerprint['targets'], fingerprint,
