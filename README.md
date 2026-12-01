@@ -45,7 +45,7 @@ pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt"
 
 ```sh
 jdewitt route --gguf model.gguf                  # survey the artifact, print the exact next command
-jdewitt edit --gguf model.gguf --apply           # plan the edit, prove the codec floor, write it
+jdewitt edit --gguf model.gguf --apply --out edited.gguf   # plan the edit, prove the codec floor, write it
 jdewitt board --artifact model.gguf --out board.json   # refusal rate, capability drift, coherence flags
 ```
 

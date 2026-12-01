@@ -95,3 +95,22 @@ about each one.
 The honest summary: the field's issues are dominated by crashes, lost runs and
 one-topology contracts, not by math. A tool that finishes, says what happened,
 and refuses cleanly is already ahead of most of this list.
+
+## Usability evidence kept with the repo
+
+Two zero-instruction tests on 2026-12-01 produced the concrete defect list the
+next patches were written against, and are committed so the claims stay
+checkable:
+
+- `verification/usability/newcomer-cpu-gguf.md` — a new user, CPU only, with a
+  0.5B GGUF. Installed in 6 s, applied the only available edit, reverted it
+  byte-exact, and could not answer "did it stop refusing?". Sixteen pain points,
+  led by `edit --apply` refusing the method its own plan marks ready.
+- `verification/usability/agent-integration.md` — an agent restricted to
+  machine-readable surfaces. Completed inspect -> edit -> verify -> revert, and
+  found `commands` sufficient to enumerate the CLI but not to script it: no
+  schema bodies, `next` lines unexecutable, and `verify` exiting 1 on a
+  successful run.
+
+Both reports are the source of the four fix builds in flight (CLI honesty,
+machine surfaces, offline verification, competitor-derived features).
