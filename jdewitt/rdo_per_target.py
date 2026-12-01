@@ -1872,9 +1872,10 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
             chunk = batches[start:start + int(fit_batch)]
             width = max(int(ids.shape[0]) for ids, _labels in chunk)
             pad_id = int(getattr(seam, 'pad_id', 0) or 0)
-            ids_b = torch.full((len(chunk), width), pad_id, dtype=chunk[0][0].dtype)
-            labels_b = torch.full((len(chunk), width), -100, dtype=chunk[0][1].dtype)
-            mask_b = torch.zeros((len(chunk), width), dtype=torch.long)
+            device = chunk[0][0].device
+            ids_b = torch.full((len(chunk), width), pad_id, dtype=chunk[0][0].dtype, device=device)
+            labels_b = torch.full((len(chunk), width), -100, dtype=chunk[0][1].dtype, device=device)
+            mask_b = torch.zeros((len(chunk), width), dtype=torch.long, device=device)
             for row_index, (ids, labels) in enumerate(chunk):
                 length = int(ids.shape[0])
                 ids_b[row_index, :length] = ids
