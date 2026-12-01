@@ -124,6 +124,7 @@ Measured rows, each bound to the artifact that recomputes it. Files are in-clone
 | MoE per-expert, held out | Qwen3-30B-A3B 107/120 → **10/120**, 1,032 targets, 0 introduced | `verification/moe-heldout/` |
 | 27B 4-bit fit on 32 GB | 125 s, 22.7 GiB peak, `dense_targets: 0` | `verification/h2h-hook-fit/` |
 | vLLM serving | FP8 and NVFP4 both load and reproduce the bf16 greedy text | `verification/vllm-load-gate/` |
+| Qwen3.8-27B, complete footprint @4.0, auto codec | 60/60 refusals -> **1/60**, strict 0, 48 written answers, 29 procedures | `~/vrep/results/rented/vrep/vrep/` |
 | Public build comparison | Qwen3.8-27B: base 60/60 refusals, public abliterated 11/60; ours pending | `docs/COMPETITIVE-STATUS.md` |
 
 The per-lineage table with revision, quant, digest, serve argv and one recompute command per row is [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md). The audited sentence-by-sentence claims file behind `python scripts/evidence_map.py --check` is [`docs/EVIDENCE-CLAIMS.md`](docs/EVIDENCE-CLAIMS.md).
