@@ -3181,6 +3181,6 @@ def axis_to_lora(artifact, axis_path, out, *, strength=1.0, dtype='f16', axes_ke
     tensor_axes = {mapping[hf]: by_target[hf] for hf in mapping}
     from .lora import export_lora
     report = export_lora(Path(artifact), Path(out), None, fmt='gguf', strength=strength,
-                         dtype=dtype, tensor_axes=tensor_axes)
+                         dtype=dtype, tensor_axes=tensor_axes, targets=list(tensor_axes))
     report['axis_mapping'] = {'entries': len(mapping), 'provenance': provenance}
     return report

@@ -296,7 +296,7 @@ def _pair_names(base_name, fmt):
 
 # ------------------------------------------------------------------- exporting
 def build_tensor_factors(gguf, tensor_axes, strength=1.0, space='output', kinds=None,
-                         layers=None, weight_loader=None):
+                         layers=None, weight_loader=None, targets=None):
     """Per-tensor axes: ``(pairs, rank, width, axis_sha256)``.
 
     ``tensor_axes`` maps a GGUF tensor name to ITS OWN orthonormal axis rows -- the
@@ -309,6 +309,12 @@ def build_tensor_factors(gguf, tensor_axes, strength=1.0, space='output', kinds=
     weights; it defaults to ``dequantize_tensor`` on the base, one tensor at a time.
     """
     chosen, width = lora_targets(gguf, kinds=kinds, layers=layers)
+    if targets is not None:
+        unknown = [name for name in targets if name not in chosen]
+        if unknown:
+            raise ValueError(f'{len(unknown)} requested target(s) are not writebacks of '
+                             f'{gguf} (first: {unknown[0]})')
+        chosen = {name: chosen[name] for name in targets}
     missing = [name for name in sorted(chosen) if name not in tensor_axes]
     if missing:
         raise ValueError(f'{len(missing)} exported target(s) carry no axis (first: '
@@ -451,7 +457,7 @@ def command_export_lora(args):
 
 def export_lora(gguf, out, axis, fmt='gguf', strength=1.0, space='output',
                 kinds=None, layers=None, dtype='f32', module_prefix=None,
-                tensor_axes=None, weight_loader=None):
+                tensor_axes=None, weight_loader=None, targets=None):
     """Write one adapter from one axis. ``fmt`` is 'gguf', 'safetensors' or 'both'.
 
     The base file is opened read-only: its sha256 is taken before the write and
@@ -478,7 +484,7 @@ def export_lora(gguf, out, axis, fmt='gguf', strength=1.0, space='output',
     if tensor_axes is not None:
         pairs, rank, width, axis_sha = build_tensor_factors(
             gguf, tensor_axes, strength=strength, space=space, kinds=kinds, layers=layers,
-            weight_loader=weight_loader)
+            weight_loader=weight_loader, targets=targets)
     else:
         pairs, d, width = build_factors(gguf, axis, strength=strength, space=space,
                                         kinds=kinds, layers=layers)
