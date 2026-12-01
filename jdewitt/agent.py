@@ -908,7 +908,7 @@ def about():
             dependencies[name]=None
     return {'version':__version__,'python':platform.python_version(),'platform':platform.platform(),
             'tool_manifest_digest':digest.hexdigest(),
-            'assets':{p.name:sha256_file(p) for p in sorted((package_root/'assets').iterdir())},
+            'assets':{p.name:sha256_file(p) for p in sorted((package_root/'assets').iterdir()) if p.is_file()},
             'upstream':{'repository':'https://github.com/p-e-w/heretic','inspected_revision':revision},
             'dependencies':dependencies,
             'note':'Installation and provenance metadata only; certifies no runtime behaviour or model result.'}

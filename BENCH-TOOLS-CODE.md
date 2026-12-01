@@ -1,6 +1,6 @@
 # `bench`: tool-calling and coding task families
 
-`jdewitt bench` (see JUDGE.md §2) graded three families: `numeric`, `mc`,
+`jdewitt bench report` (see JUDGE.md §2) graded three families: `numeric`, `mc`,
 `xstest`. This adds two more, `toolcall` and `code`. Same command, same paired
 report, same answer files (`{id, answer}`), no model, no GPU:
 

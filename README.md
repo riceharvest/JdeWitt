@@ -196,6 +196,7 @@ tui/              Rust terminal front end over the same commands
 | [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md) | every row with revision, quant, digest, argv |
 | [`docs/WORKED-LOOP.md`](docs/WORKED-LOOP.md) | the commands that produced the committed numbers |
 | [`docs/CPU-VERIFY.md`](docs/CPU-VERIFY.md) | no-server verification: saved-answer reads, records-free board, sidecar claim |
+| [`docs/BENCH.md`](docs/BENCH.md) | the public jdewitt-bench-v1 suite, strict scoring rules, row schema and leaderboard |
 | [`docs/REPACK.md`](docs/REPACK.md) | vLLM FP8/FP4 and MLX export, with load gates |
 | [`docs/GATED.md`](docs/GATED.md) | why a weight-only conditional edit is refused |
 | [`docs/GGUF-SEARCH.md`](docs/GGUF-SEARCH.md) | search on the GGUF: one served rank-1 LoRA per trial, the cost model, and the direct comparison to heretic-gguf |

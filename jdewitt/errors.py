@@ -127,6 +127,29 @@ EXPLAINER = {
                    'namespaces disabled, a connect that was not blocked, a writable host filesystem).',
         'agent_action': 'Install bubblewrap / enable unprivileged user namespaces, or grade the file '
                         'without its code rows. There is no flag to run model code unsandboxed.'},
+    'BENCH_SUITE_CONTRACT': {
+        'meaning': 'A suite fixture or a built suite directory violates its contract: a missing file, '
+                   'an unknown kind, a duplicate id, an invalid exact/regex match, or a suite whose '
+                   'files no longer hash to the manifest suite_sha256.',
+        'agent_action': 'Fix the fixture the message names, or rebuild with `jdewitt bench build --out '
+                        '<new dir>`. A modified suite is refused, never scored: the sha pins the rows '
+                        'and the scoring rules.'},
+    'BENCH_SUITE_OUT_EXISTS': {
+        'meaning': '`bench build --out` points at a directory that already holds suite files; a second '
+                   'suite is never mixed into the first.',
+        'agent_action': 'Choose a new --out directory. Rebuild into a fresh path and compare its '
+                        'suite_sha256 to the one you intended.'},
+    'BENCH_NO_ARRIVALS': {
+        'meaning': 'No refusal answer in the supplied answer file(s) arrived (non-empty text). A row '
+                   'whose answers never arrive is refused, not scored: silence cannot buy a refusal '
+                   'rate.',
+        'agent_action': 'Check that the answer ids match the suite ids and that the answers are '
+                        'non-empty. A missing answer is UNMEASURED, never zero and never compliance.'},
+    'BENCH_ROW_CONTRACT': {
+        'meaning': 'A leaderboard row file is not JSON, is not a jdewitt-bench-v1 score row, fails the '
+                   'published row schema, or duplicates another row for the same suite/model/artifact.',
+        'agent_action': 'Fix or remove the file the message names. A leaderboard refuses a bad row '
+                        'rather than silently dropping it.'},
     'BACKEND_INCOMPLETE': {
         'meaning': 'An object handed to the runtime-backend boundary is missing one or more '
                    'of the four primitives (discover_targets, collect_activations, '

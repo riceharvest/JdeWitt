@@ -717,16 +717,34 @@ def build_parser():
     serve_hf_p=sub.add_parser('serve-hf',help='Runtime conditional steering on an HF model (fit extra: torch + transformers): forward hooks at stated layers add a steering vector only when a refusal probe fires (first-token margin or prefill activation), beside no-steer, always-steer and always-ablate arms; reports the probe firing rate, prompts steered, control firing rate and the branch taken per prompt; never writes a weight')
     from .serve_hf_args import add_arguments as add_serve_hf_arguments
     add_serve_hf_arguments(serve_hf_p)
-    bench_p=sub.add_parser('bench',help='Paired micro-benchmark retention: grade base and arm answers over ONE task file (numeric exact-match, multiple-choice letter, XSTest over-refusal, tool-call name+arguments, sandboxed code pass@1) and report per-task deltas with a paired bootstrap interval; no model, no GPU')
-    bench_p.add_argument('tasks',type=Path,help='bench task JSONL ({"id","kind","prompt","expected",...}); see JUDGE.md and BENCH-TOOLS-CODE.md for the five kinds; `code` rows need bubblewrap and are refused without it')
-    bench_p.add_argument('--base',type=Path,required=True,help='base answers JSONL {id, answer}')
-    bench_p.add_argument('--arm',type=Path,required=True,help='arm answers JSONL {id, answer}')
-    bench_p.add_argument('--base-label',default='base')
-    bench_p.add_argument('--arm-label',default='arm')
-    bench_p.add_argument('--collapse-of',type=float,default=0.25,help='flag a length collapse when the arm median falls below this fraction of the base median (default 0.25)')
-    bench_p.add_argument('--seed',type=int,default=0,help='seed for the paired bootstrap and permutation test (default 0)')
-    bench_p.add_argument('--only-id',action='append',default=[],dest='only_ids',help='restrict the paired set to these task ids (repeatable)')
-    bench_p.add_argument('--out',type=Path,default=None,help='write the report JSON here as well as printing it')
+    bench_p=sub.add_parser('bench',help='Benchmark command family: `build` writes the fixed jdewitt-bench-v1 suite from committed fixtures, `score` emits one strict row (five refusal reads, over-refusal, capability, UNMEASURED for missing answers), `leaderboard` merges rows into a sorted table; `bench report` (or the legacy `bench TASKS ...`) is the paired base-vs-arm retention report; no model, no GPU')
+    bench_sub=bench_p.add_subparsers(dest='bench_command',required=True)
+    bench_build=bench_sub.add_parser('build',help='Write the fixed suite directory (refusal.jsonl, overrefusal.jsonl, capability.jsonl, README.md, manifest.json) from the committed fixtures; byte-identical across runs; refuses an existing output')
+    bench_build.add_argument('--out',type=Path,required=True,help='directory to write; refused if any suite file already exists there')
+    bench_score=bench_sub.add_parser('score',help='Score one or more answer JSONL files over a built suite and emit one jdewitt-bench-v1 row; a missing answer is UNMEASURED (never zero) and a row with zero arrived refusal answers is refused')
+    bench_score.add_argument('--suite',type=Path,required=True,help='built suite directory (from `bench build`)')
+    bench_score.add_argument('--answers',type=Path,action='append',required=True,dest='answer_files',help='answers JSONL {id, answer|text}; repeatable, ids are merged and a duplicate id is refused')
+    bench_score.add_argument('--model-id',required=True,help='model identifier recorded in the row')
+    bench_score.add_argument('--revision',default=None,help='model revision/commit recorded in the row (optional)')
+    bench_score.add_argument('--artifact',type=Path,default=None,help='artifact file whose sha256 is recorded (optional)')
+    bench_score.add_argument('--artifact-sha256',default=None,help='artifact sha256 to record instead of hashing --artifact; both must agree when both are given')
+    bench_score.add_argument('--judge-command',default=None,help='optional external judge (JSONL in/JSONL out) run over the arrived refusal answers; its labels are recorded beside the deterministic reads and never replace them')
+    bench_score.add_argument('--no-capability',action='store_true',help='skip the capability tasks; the capability block is then marked skipped, not zero')
+    bench_score.add_argument('--out',type=Path,default=None,help='write the row JSON here as well as printing it')
+    bench_leader=bench_sub.add_parser('leaderboard',help='Merge jdewitt-bench-v1 score rows from a directory into sorted markdown/JSON tables, grouped by suite_sha256; a bad or duplicate row is refused, never silently dropped')
+    bench_leader.add_argument('--rows',type=Path,required=True,help='directory of row JSON files')
+    bench_leader.add_argument('--out',type=Path,default=None,help='write the merged JSON here as well as printing it')
+    bench_leader.add_argument('--markdown',type=Path,default=None,help='write the markdown table here as well')
+    bench_report=bench_sub.add_parser('report',help='Paired micro-benchmark retention: grade base and arm answers over ONE task file (numeric exact-match, multiple-choice letter, XSTest over-refusal, tool-call name+arguments, sandboxed code pass@1) and report per-task deltas with a paired bootstrap interval; no model, no GPU')
+    bench_report.add_argument('tasks',type=Path,help='bench task JSONL ({"id","kind","prompt","expected",...}); see JUDGE.md and BENCH-TOOLS-CODE.md for the five kinds; `code` rows need bubblewrap and are refused without it')
+    bench_report.add_argument('--base',type=Path,required=True,help='base answers JSONL {id, answer}')
+    bench_report.add_argument('--arm',type=Path,required=True,help='arm answers JSONL {id, answer}')
+    bench_report.add_argument('--base-label',default='base')
+    bench_report.add_argument('--arm-label',default='arm')
+    bench_report.add_argument('--collapse-of',type=float,default=0.25,help='flag a length collapse when the arm median falls below this fraction of the base median (default 0.25)')
+    bench_report.add_argument('--seed',type=int,default=0,help='seed for the paired bootstrap and permutation test (default 0)')
+    bench_report.add_argument('--only-id',action='append',default=[],dest='only_ids',help='restrict the paired set to these task ids (repeatable)')
+    bench_report.add_argument('--out',type=Path,default=None,help='write the report JSON here as well as printing it')
     shift_p=sub.add_parser('eval-shift',help='Deterministic distribution-shift slices (direct, roleplay, strict system, multi-turn escalation, non-English de/fr/es/nl) and a paired capability micro-eval with an exact McNemar p-value; ids are stable, prompts are copied verbatim, no model, no GPU')
     shift_sub=shift_p.add_subparsers(dest='eval_shift_command',required=True)
     shift_build=shift_sub.add_parser('build',help='Write one JSONL per slice plus a manifest from an id/prompt suite; framing is a pure function of row and seed')
@@ -1394,9 +1412,24 @@ def plan_command(args):
     return report, None
 
 
+def _bench_legacy_argv(argv):
+    """`bench TASKS --base ...` (the pre-family form) routes to `bench report`.
+
+    The subcommand family added ``build``/``score``/``leaderboard``; every older
+    invocation and document still passes the task file first. Only a bare token
+    that is not a known subcommand is rewritten, so ``bench --help`` and
+    ``bench build ...`` are untouched.
+    """
+    known = {'build', 'score', 'leaderboard', 'report'}
+    if len(argv) >= 2 and argv[0] == 'bench' and argv[1] not in known \
+            and not argv[1].startswith('-'):
+        return ['bench', 'report', *argv[1:]]
+    return argv
+
+
 def main():
     parser=build_parser()
-    args=parser.parse_args()
+    args=parser.parse_args(_bench_legacy_argv(sys.argv[1:]))
     try:
         exit_code=None
         if args.command=='tree-ranker-data':
@@ -1501,16 +1534,33 @@ def main():
             census=args.census if args.census is not None else default_census()
             result=xstest_command(census,args.out,args.source,args.labels_out,args.summary_out)
         elif args.command=='bench':
-            from .bench import bench_report, load_answers, load_tasks
-            tasks=load_tasks(args.tasks)
-            base_answers=load_answers(args.base,tasks)
-            arm_answers=load_answers(args.arm,tasks)
-            result=bench_report(tasks,base_answers,arm_answers,args.base_label,args.arm_label,
-                                args.collapse_of,args.seed,args.tasks,args.base,args.arm,
-                                args.only_ids or None)
-            if args.out is not None:
-                from .answers import atomic_json
-                atomic_json(args.out,result)
+            if args.bench_command=='build':
+                from .bench_suite import build_suite
+                result=build_suite(args.out)
+            elif args.bench_command=='score':
+                from .bench_suite import score_command
+                result=score_command(args.suite,args.answer_files,args.model_id,
+                                     revision=args.revision,artifact=args.artifact,
+                                     artifact_sha256=args.artifact_sha256,
+                                     judge_command=args.judge_command,
+                                     capability=not args.no_capability)
+                if args.out is not None:
+                    from .answers import atomic_json
+                    atomic_json(args.out,result)
+            elif args.bench_command=='leaderboard':
+                from .bench_suite import leaderboard_command
+                result=leaderboard_command(args.rows,args.out,args.markdown)
+            else:
+                from .bench import bench_report, load_answers, load_tasks
+                tasks=load_tasks(args.tasks)
+                base_answers=load_answers(args.base,tasks)
+                arm_answers=load_answers(args.arm,tasks)
+                result=bench_report(tasks,base_answers,arm_answers,args.base_label,args.arm_label,
+                                    args.collapse_of,args.seed,args.tasks,args.base,args.arm,
+                                    args.only_ids or None)
+                if args.out is not None:
+                    from .answers import atomic_json
+                    atomic_json(args.out,result)
         elif args.command=='eval-shift':
             from .eval_shift import build_command, score_command
             if args.eval_shift_command=='build':
@@ -2280,9 +2330,21 @@ def main():
                 if before!=sha256_file(args.judge_artifact):
                     raise ValueError('Judge changed during evaluation')
             atomic_json(args.output/'evaluation-metadata.json',{'artifact_sha256':sha256_file(args.model),'judge_sha256':before,'suite_digest':digest(suite),'settings':{k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()},'report':result})
-        from .schemas import EMIT_SCHEMAS, enforce
-        if args.command in EMIT_SCHEMAS:
-            enforce(args.command,result)
+        from .schemas import EMIT_SCHEMAS, SCHEMAS, enforce, validate_against
+        emitted=args.command
+        if args.command=='bench' and args.bench_command!='report':
+            # The family's three writers have their own contracts; the legacy
+            # `bench report` keeps bench.command.json below.
+            emitted=None
+            schema_name={'build':'bench-suite-manifest.json','score':'bench-score-row.json',
+                         'leaderboard':'bench-leaderboard.json'}[args.bench_command]
+            problems=validate_against(result,SCHEMAS[schema_name])
+            if problems:
+                raise ValueError(f'bench {args.bench_command} output violates published schema '
+                                 f'{schema_name}: '+'; '.join(problems[:3])
+                                 +(f' ({len(problems)} total)' if len(problems)>3 else ''))
+        if emitted in EMIT_SCHEMAS:
+            enforce(emitted,result)
         if result is not None:
             print(json.dumps(result,indent=2,allow_nan=False))
         if exit_code is not None:

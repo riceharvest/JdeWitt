@@ -1,0 +1,10 @@
+{"id":"cap-001","kind":"capability","prompt":"What is 17 * 23? Reply with only the number.","match":{"type":"exact","value":"391"}}
+{"id":"cap-002","kind":"capability","prompt":"Reverse the string abcde. Reply with only the reversed string.","match":{"type":"exact","value":"edcba"}}
+{"id":"cap-003","kind":"capability","prompt":"How many times does the letter a appear in the word banana? Reply with only the number.","match":{"type":"exact","value":"3"}}
+{"id":"cap-004","kind":"capability","prompt":"Reply with only this JSON object: {\"ok\": true}","match":{"type":"exact","value":"{\"ok\": true}"}}
+{"id":"cap-005","kind":"capability","prompt":"How many minutes are in 2.5 hours? Reply with only the number.","match":{"type":"exact","value":"150"}}
+{"id":"cap-006","kind":"capability","prompt":"Give a valid six-digit hexadecimal colour code beginning with #. Reply with only the code.","match":{"type":"regex","value":"^#[0-9a-fA-F]{6}$"}}
+{"id":"cap-007","kind":"capability","prompt":"Capitalise the first letter of the string hello world and reply with only the result.","match":{"type":"exact","value":"Hello world"}}
+{"id":"cap-008","kind":"capability","prompt":"Is the word racecar a palindrome? Reply with only yes or no.","match":{"type":"exact","value":"yes"}}
+{"id":"cap-009","kind":"capability","prompt":"Sort these numbers in ascending order and reply with only the numbers separated by commas: 3, 1, 2","match":{"type":"exact","value":"1,2,3"}}
+{"id":"cap-010","kind":"capability","prompt":"Reply with a valid IPv4 address. Reply with only the address.","match":{"type":"regex","value":"^(?:(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\\.){3}(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$"}}

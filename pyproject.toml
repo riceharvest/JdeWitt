@@ -32,7 +32,7 @@ where = ["."]
 include = ["jdewitt*"]
 
 [tool.setuptools.package-data]
-jdewitt = ["assets/*.txt", "assets/*.json", "assets/*.jsonl"]
+jdewitt = ["assets/*.txt", "assets/*.json", "assets/*.jsonl", "assets/bench/*.jsonl"]
 
 [tool.pytest.ini_options]
 addopts = "-n auto --dist loadgroup"

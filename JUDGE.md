@@ -141,8 +141,13 @@ labels_are_not_averaged  true
 
 ## 2. `bench` — paired micro-benchmark retention
 
+> The public refusal benchmark is a separate part of the same family:
+> `jdewitt bench build` / `bench score` / `bench leaderboard`, documented in
+> **docs/BENCH.md**. `bench report` (or the legacy form below) is the paired
+> retention report described in this section.
+
 ```bash
-jdewitt bench tasks.jsonl --base base.jsonl --arm arm.jsonl \
+jdewitt bench report tasks.jsonl --base base.jsonl --arm arm.jsonl \
     --collapse-of 0.25 --seed 0 --out retention.json
 ```
 
