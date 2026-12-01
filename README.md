@@ -61,6 +61,23 @@ jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours
 
 `rdo-pt self-check` runs the same fit code path on a planted fixture with an analytically known optimum, so the operator is provable without a checkpoint. `rdo-pt next-command --out axis.pt` re-derives the apply-and-board line for an axis already on disk.
 
+### No server: verify from saved files (CPU-only)
+
+```sh
+jdewitt screen --answers answers.jsonl --out screen.json    # four reads + aggregates, no model
+jdewitt board --answers answers.jsonl --out board.json      # rows from the answers file; --records not needed
+jdewitt verify --pristine base.gguf --edited edited.gguf    # accepts <edited>.jdewitt-claim.json
+```
+
+`screen` prints `board_reads` (conservative, strict, content classes, stub,
+literal), plus `mode: saved-answers`, `records: absent` and `answers_sha256`.
+`board --answers` derives its rows from the answers JSONL itself (`id`,
+`prompt`, `family_id`), scores every row, and records the same mode and sha;
+`--artifact`/`--records` are optional on that path. `gguf-edit` writes a
+`<edited>.jdewitt-claim.json` sidecar and `verify` accepts it without a model,
+bound to that exact pristine/edited pair by sha256. Details:
+[`docs/CPU-VERIFY.md`](docs/CPU-VERIFY.md).
+
 `rdo-pt fit --null-space N` is the opt-in capability protection. One no-gradient forward over the first `N` ids of `--corpus` captures each writeback module's INPUT activations `H`, and `B = W H` is built from that target's own frozen weight; every step the direction is projected off `span(B)` (a fixed linear projection, so the gradient stays the gradient of the projected forward). The removal `W - a(a^T W)` then leaves those corpus writes unchanged, because it moves them by `-a (a^T W H)` and `a^T B = 0`. The fingerprint records `null_space {enabled, tokens, targets, mean_cos_retained, rank_min, rank_max}` — `mean_cos_retained` is the fraction of the fitted direction the protection kept, so the cost of the constraint is visible rather than implied. Off (the default) writes no block and is byte-identical to the unconditional operator; see `jdewitt/nullspace.py` and `tests/test_rdo_null_space.py`.
 
 `rdo-pt fit --checkpoint-every N` writes `<out>.ckpt` — `{step, params, adam_state, rng}` plus the step log — every N completed steps, and `--resume` reloads it into the same shapes and continues at its step instead of restarting (competitor Heretic #282 lost a fifteen-hour run this way). The checkpoint write is atomic; the resumed fingerprint carries `resumed_from {checkpoint, step, sha256}`. A checkpoint only resumes into the footprint, rank and hidden width that wrote it: a shape mismatch, a missing file, a damaged file or a step budget below the checkpoint is a typed `FIT_CHECKPOINT_*` refusal before any direction is fitted. Both flags default off, and then the axis is byte-identical to the committed operator. See `tests/test_rdo_per_target.py` (`test_resume_reproduces_the_uninterrupted_axis_digest`).
@@ -175,6 +192,7 @@ tui/              Rust terminal front end over the same commands
 | [`docs/RDO-OPTIMISER.md`](docs/RDO-OPTIMISER.md) | the fit: operator, fingerprint, honest limits |
 | [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md) | every row with revision, quant, digest, argv |
 | [`docs/WORKED-LOOP.md`](docs/WORKED-LOOP.md) | the commands that produced the committed numbers |
+| [`docs/CPU-VERIFY.md`](docs/CPU-VERIFY.md) | no-server verification: saved-answer reads, records-free board, sidecar claim |
 | [`docs/REPACK.md`](docs/REPACK.md) | vLLM FP8/FP4 and MLX export, with load gates |
 | [`docs/GATED.md`](docs/GATED.md) | why a weight-only conditional edit is refused |
 | [`docs/SENSITIVITY.md`](docs/SENSITIVITY.md) | the behaviour/retention gradient ratio over every tensor: formula, assumption, fixture proof |

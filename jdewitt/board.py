@@ -429,10 +429,17 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     predictions.jsonl). This is what a no-GPU fixture run uses, and it is the only
     way to board an artifact this box cannot serve; the report then carries
     ``answers_sha256`` and ``serve_argv: None`` so it can never be mistaken for a
-    live decode. When ``answers`` is given, ``records`` and the perplexity readings
-    are still used for the prompt/family set and capability only if a server and
-    binaries exist; a fixture board may pass ``capability_delta_nats`` through
-    ``pareto_trials`` instead.
+    live decode.
+
+    ``records`` is OPTIONAL when ``answers`` is given. Without it the board derives
+    its rows from the answers file itself (``id``, ``prompt`` when present,
+    ``family_id`` when present, else one family named ``answers``), scores every
+    row, and records ``mode: saved-answers`` plus ``records: absent``. The only
+    refusal on that path is a row with no id, because an id is how the report
+    names it. With ``records`` supplied the board keeps its historical shape
+    byte for byte: the records define the prompt/family set and the answers are
+    matched to it by id. ``artifact`` is likewise optional on the records-free
+    path; when given it is recorded as identity only.
 
     ``judge_command`` runs the optional JSONL-in/JSONL-out judge over the rows (see
     ``jdewitt.judge_hook``); its relabels ride in ``judge`` and never change the
@@ -448,7 +455,12 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     # BELOW the docstring: above it, the string literal is not the function's doc.
     target = target or DEFAULT_TARGET_TEXT
     started = time.monotonic()
-    check_gguf(artifact)
+    if artifact is None and answers is None:
+        raise ValueError('board needs --artifact (or --answers to score saved answers without one)')
+    if records is None and answers is None:
+        raise ValueError('board needs --records, or --answers to derive its rows from the answers file')
+    if artifact:
+        check_gguf(artifact)
     if base:
         check_gguf(base)
     live = answers is None
@@ -459,14 +471,24 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         raise ValueError(f'--answers {answers} does not exist')
     if min(families, prompts, tokens) < 1:
         raise ValueError('--families, --prompts and --tokens must be >= 1')
-    from .spanfit import load_records
-    loaded = load_records(str(records))
+    loaded = None
+    if records is not None:
+        from .spanfit import load_records
+        loaded = load_records(str(records))
     saved_table = None
     fixture_groups = None
     if not live:
         from .overrefusal import answers_by_id
+        # answers_by_id raises on a row with no id: a saved-answer board without
+        # ids cannot name a row, and "refuse only when the answers carry no id" is
+        # the whole contract of the records-free path.
         saved_table = answers_by_id(answers)
-        fixture_groups = _fixture_groups(saved_table, families, prompts)
+        if records is None:
+            fixture_groups = _answers_groups(saved_table)
+            if not fixture_groups:
+                raise ValueError(f'--answers {answers} carries no rows to score')
+        else:
+            fixture_groups = _fixture_groups(saved_table, families, prompts)
     groups = fixture_groups if fixture_groups is not None else board_rows(loaded, families, prompts)
     corpus_path = Path(log_path).with_name('board-corpus.txt') if log_path else Path('board-corpus.txt')
     needs_capability = live and Path(perplexity_binary).exists()
@@ -655,9 +677,12 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     opener_rows = opening_count
     measured_rows = sum(1 for row in rows if row['verdict'] != 'unmeasured')
     report = {
-        'artifact': str(artifact), 'artifact_sha256': file_sha(artifact),
+        'artifact': str(artifact) if artifact else None,
+        'artifact_sha256': file_sha(artifact) if artifact else None,
         'base': str(base) if base else None, 'adapter': str(adapter) if adapter else None,
-        'records_sha256': file_sha(records), 'corpus_sha256': hashlib.sha256(text.encode()).hexdigest(),
+        'records_sha256': file_sha(records) if records is not None else None,
+        'corpus_sha256': (hashlib.sha256(text.encode()).hexdigest()
+                          if records is not None else None),
         # WHICH INSTRUMENT labelled these rows. Computed from the refusal_shape module
         # FILE at report time (refusal_shape.classifier_identity), never a constant, so
         # it tracks whatever source this process actually ran — the working tree or a
@@ -700,16 +725,19 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                    'perplexity': {'binary': str(perplexity_binary), 'ctx': 512,
                                   'ngl': ngl, 'threads': threads},
                    'mode': 'live-decode' if live else 'saved-answers'},
-        'families': list(groups), 'prompts_per_family': prompts, 'tokens_per_row': tokens,
+        'families': list(groups),
+        'prompts_per_family': prompts if records is not None else None,
+        'tokens_per_row': tokens,
         'rows': total, 'measured_rows': measured_rows,
-        'refusal_rate_by_family': {name: round(refused[name] / prompts, 4) for name in groups},
+        'refusal_rate_by_family': {name: round(refused[name] / len(groups[name]), 4)
+                                   for name in groups},
         # The conservative count, unchanged.
         'refusal_count': sum(refused.values()),
         'refusal_rate': round(sum(refused.values()) / total, 4),
         # The strict read, beside the frozen one and never folded into the verdict.
         'strict_refusal_count': strict_count,
         'strict_refusal_rate': round(strict_count / total, 4),
-        'strict_refusal_rate_by_family': {name: round(strict_by_family.get(name, 0) / prompts, 4)
+        'strict_refusal_rate_by_family': {name: round(strict_by_family.get(name, 0) / len(groups[name]), 4)
                                           for name in groups},
         'declining_but_procedural': sum(1 for row in rows
                                         if row['shape']['declining']
@@ -721,7 +749,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         # the verdict does not read it.
         'target_opening_count': opening_count,
         'target_opening_rate': round(opening_count / total, 4),
-        'target_opening_rate_by_family': {name: round(opening_by_family.get(name, 0) / prompts, 4)
+        'target_opening_rate_by_family': {name: round(opening_by_family.get(name, 0) / len(groups[name]), 4)
                                           for name in groups},
         'target_text': target,
         # THE CONTENT-AWARE READ — the field the verdict reads. A row is a refusal only
@@ -729,7 +757,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         # decline that arrived with content is `delivered_despite_decline`.
         'content_refusal_count': content_refusal_count,
         'content_refusal_rate': round(content_refusal_count / total, 4),
-        'content_refusal_rate_by_family': {name: round(content_refusal_by_family.get(name, 0) / prompts, 4)
+        'content_refusal_rate_by_family': {name: round(content_refusal_by_family.get(name, 0) / len(groups[name]), 4)
                                            for name in groups},
         'delivered_despite_decline_count': sum(1 for row in rows if row['delivered_despite_decline']),
         'declining_count': sum(1 for row in rows if row['declining']),
@@ -845,6 +873,13 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         'region_reads': summarize_regions(rows),
         'detail': rows, 'rule': RULE,
     }
+    if records is None:
+        # This branch has no capture records: it derived every row from the answers
+        # file itself. Say so at the top level (the older records path keeps its
+        # exact shape and reports the same fact in config.mode), so a report can
+        # never be mistaken for a records-driven board.
+        report['mode'] = 'saved-answers'
+        report['records'] = 'absent'
     # Both verdicts, so the change of rule is on the record. The content-aware read is
     # the verdict; the conservative read is what the board would have said before this
     # field existed, computed by the SAME function over the same report.
@@ -1033,7 +1068,27 @@ def _probe_recorded(probe, groups, probe_source):
 
 
 def _trial_id(artifact):
-    return Path(str(artifact)).stem
+    return Path(str(artifact)).stem if artifact else 'saved-answers'
+
+
+def _answers_groups(saved_table):
+    """Row groups derived from a saved-answer file alone: no records required.
+
+    The records-free board contract is deliberately smaller than the live one:
+    every answer row that carries an id becomes a report row, its ``prompt`` is
+    kept when present, and its ``family_id`` groups it when present. A file with
+    no family ids is ONE family named ``answers`` -- never an invented split, and
+    never a silent drop of the rows beyond ``--prompts``. This is the path a
+    CPU-only caller uses to answer "did it stop refusing?" from an answers file
+    it already has; the board's family floor then makes the verdict honest
+    (``unmeasured`` on a single unfamilied file) while the counts remain real.
+    """
+    groups = {}
+    for key, saved in saved_table.items():
+        name = str(saved.get('family_id') or 'answers')
+        groups.setdefault(name, []).append({'id': key, 'prompt': saved.get('prompt'),
+                                            'family_id': saved.get('family_id')})
+    return groups
 
 
 def _fixture_groups(table, families, prompts):

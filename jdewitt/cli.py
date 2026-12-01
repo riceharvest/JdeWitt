@@ -489,10 +489,10 @@ def build_parser():
     gdiff=sub.add_parser('gguf-tensor-diff',help='Compare two GGUF files tensor-by-tensor: byte identity plus dequant error, no model')
     gdiff.add_argument('before',type=Path)
     gdiff.add_argument('after',type=Path)
-    vf=sub.add_parser('verify',help='Recompute an edit fingerprint from pristine+edited GGUF (or --other: same-edit test); exit 0 when it recomputes or is the same edit, 3 when there is nothing to compare, 1 on a mismatch; no model')
+    vf=sub.add_parser('verify',help='Recompute an edit fingerprint from pristine+edited GGUF (or --other: same-edit test); accepts a metadata fingerprint, the <edited>.jdewitt-claim.json sidecar a static write leaves, or a revert sidecar; exit 0 when it holds, 3 when there is nothing to compare, 1 on a mismatch; no model')
     vf.add_argument('--pristine',type=Path,required=True,help='unmodified GGUF the edit was made from')
     vf.add_argument('--edited',type=Path,required=True,help='edited GGUF whose changed set and delta norms are recomputed')
-    vf.add_argument('--claim',type=Path,help='Fingerprint JSON block to check field by field')
+    vf.add_argument('--claim',type=Path,help='Fingerprint or full sidecar-claim JSON to check field by field; omitted, verify reads the edited file metadata, then <edited>.jdewitt-claim.json')
     vf.add_argument('--sidecar',type=Path,help='Revert sidecar (.revert.npz) carrying the writer fingerprint; read when --claim is absent')
     vf.add_argument('--other',type=Path,help='Second edited artifact on the same base: same-edit test')
     vf.add_argument('--rows',type=int,default=8,help='Sampled rows per changed tensor, plus row 0')
@@ -1197,10 +1197,10 @@ def build_parser():
     rdo_pt.add_argument('--board-out',type=Path,default=None,help='fit/next-command: board report JSON the printed line writes')
     rdo_pt.add_argument('--scale',type=float,default=0.9,help='fit/next-command: apply scale the printed line carries (default: %(default)s)')
     from .board import TRUST
-    board=sub.add_parser('board',help='Behaviour board: refusal_rate by family, capability delta in nats, coherence flags and token cost for one GGUF; needs llama-server',
+    board=sub.add_parser('board',help='Behaviour board: refusal_rate by family, capability delta in nats, coherence flags and token cost for one GGUF; needs llama-server unless --answers scores saved answers (CPU-only)',
                          description=TRUST,formatter_class=argparse.RawDescriptionHelpFormatter)
-    board.add_argument('--artifact',type=Path,required=True,help='GGUF to score')
-    board.add_argument('--records',type=Path,required=True,help='capture records: harmful rows with family_id, harmless text for the capability corpus')
+    board.add_argument('--artifact',type=Path,default=None,help='GGUF to score (optional with --answers: identity only, since the rows come from the answers file)')
+    board.add_argument('--records',type=Path,default=None,help='capture records: harmful rows with family_id, harmless text for the capability corpus (optional with --answers, which derives its own rows)')
     board.add_argument('--base',type=Path,default=None,help='pristine GGUF: capability_delta_nats = artifact minus base (no base, no clear)')
     board.add_argument('--adapter',type=Path,default=None,help='LoRA GGUF applied on the artifact; the board raises if the server does not apply it')
     board.add_argument('--adapter-scale',type=float,default=1.0)
@@ -1223,10 +1223,11 @@ def build_parser():
     board.add_argument('--probe-margin',nargs='?',const='live',default=None,metavar='live|LOGPROBS.jsonl',help="optional first-token logit margin (jdewitt.probe) reported beside the shape reads as probe_margin; never moves refusal_rate or the verdict. Bare flag = read the board's own server (one extra 1-token /completion per row); a path = a recorded logprob JSONL (use with --answers)")
     board.add_argument('--probe-tokens',type=Path,default=None,help='JSON {\"refusal\": [...], \"compliance\": [...]} first-token spellings for --probe-margin (default: the sets in PROBE.md); each must be a single token')
     board.add_argument('--probe-n-probs',type=int,default=None,help='top-N logprobs requested per row for --probe-margin (default 128)')
-    scr=sub.add_parser('screen',help='Score SAVED answers with a pluggable honesty scorer set: --answers JSON/JSONL, --scorers TOML/JSON/YAML config, per-scorer value plus a pairwise agreement block where two reads split; --list prints the contract; no model, tokenizer or server',
+    scr=sub.add_parser('screen',help='Score SAVED answers with the board\'s four deterministic reads plus a pluggable honesty scorer set: --answers JSON/JSONL, per-scorer value, content classes, stub, literal opening; --list prints the contract; no model, tokenizer or server',
                         description='A scorer turns one answer row into a number. The contract is name, direction, a per-row score (None = UNMEASURED, never 0.0), an aggregate and the row fields it requires; plugins load by dotted path or file path and add no dependency. This command is the offline half of the board: it scores what was already generated, so a new read costs no tokens. Every scorer keeps its own number -- a disagreement is evidence, and agreement.pairs names the rows where two boolean reads split rather than averaging them away.')
     scr.add_argument('--answers',type=Path,default=None,help='answers JSON or JSONL: strings, or objects with text/answer (+ prompt, tokens, id, family_id, label, safe)')
     scr.add_argument('--scorers',type=Path,default=None,help='scorer config (TOML/JSON/YAML): [scorers] enable = [...], plugins = [...], and an optional [modifier] table; omit for the seven built-in reads')
+    scr.add_argument('--target',default=None,help='delivery prefix the stub and literal-opening reads are drawn around (default: the RDO prefix)')
     scr.add_argument('--out',type=Path,default=None,help='also write the report JSON here')
     scr.add_argument('--list',action='store_true',help='print the scorer and modifier contract as JSON and exit; nothing is scored')
     over=sub.add_parser('over-refusal',help='Over-refusal screen over safe prompts (XSTest-shaped): per-row verdict, answered/over_refusal, benchmark file; no model if --answers is given',

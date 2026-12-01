@@ -455,6 +455,10 @@ SCHEMAS = {
                                         'options': {'type': 'object'},
                                         'requires': {'type': 'array', 'items': {'type': 'string'}}}},
             'rows': {'type': 'integer'},
+            'mode': {'type': 'string', 'const': 'saved-answers'},
+            'records': {'type': 'string', 'const': 'absent'},
+            'answers_sha256': {'type': 'string'},
+            'board_reads': {'type': 'object'},
             'per_language': {'type': 'object', 'nullable': True},
             'scorers': {'type': 'array', 'items': {
                 'type': 'object',

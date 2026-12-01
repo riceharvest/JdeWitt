@@ -766,6 +766,17 @@ def screen_command(args):
     plan = build_plan(getattr(args, 'scorers', None))
     rows = load_answers(args.answers)
     report = score_rows(rows, plan)
+    # The board's own four deterministic reads, over the same saved rows. This is
+    # the no-server verification answer: a caller can ask "did it stop refusing?"
+    # from an answers file alone, with the exact reads the board uses, without
+    # inventing records or starting llama-server.
+    from .answer_reads import score_saved_answers
+    from .refusal_shape import DEFAULT_TARGET_TEXT
+    report['board_reads'] = score_saved_answers(
+        rows, target=getattr(args, 'target', None) or DEFAULT_TARGET_TEXT)
+    report['mode'] = 'saved-answers'
+    report['records'] = 'absent'
+    report['answers_sha256'] = _file_sha(args.answers)
     # Rows that name a language get a per-language decline block beside the scorers:
     # the English-instrument scorers above cannot read a Hindi or Portuguese decline.
     if any(isinstance(row, dict) and row.get('language') for row in rows):
@@ -776,3 +787,11 @@ def screen_command(args):
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(json.dumps(report, indent=2))
     return report
+
+
+def _file_sha(path):
+    with open(path, 'rb') as handle:
+        digest = hashlib.sha256()
+        for chunk in iter(lambda: handle.read(4 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()

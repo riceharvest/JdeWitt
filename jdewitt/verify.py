@@ -26,6 +26,14 @@ import numpy as np
 from .quants import type_name_for_id
 
 FLOATS = {'F32': np.float32, 'F16': np.float16}
+# The sidecar-claim contract a CPU writer can leave beside an artifact it wrote.
+# A writer that CANNOT embed a fingerprint in the file's metadata (an explicit
+# delta edit, a safetensors repack) writes this JSON next to the output; verify
+# finds it when no --claim is given, checks that it binds THIS pristine/edited
+# pair by sha256, then compares the fingerprint field by field exactly as it does
+# a metadata block. One schema, one filename, one acceptance path.
+CLAIM_SCHEMA = 'jdewitt-claim-v1'
+CLAIM_SUFFIX = '.jdewitt-claim.json'
 RECOMPUTABLE = ('edited', 'untouched', 'layers', 'edit_type')
 # The verdicts that mean the comparison held, the one that means there was nothing
 # to compare, and the exit code that says so out loud (documented in `commands`).
@@ -237,6 +245,89 @@ def recompute(pristine, edited):
     }
 
 
+def _file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for chunk in iter(lambda: handle.read(4 << 20), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def sidecar_claim_path(edited):
+    """The documented sidecar path: ``<edited>.jdewitt-claim.json``."""
+    return Path(str(edited) + CLAIM_SUFFIX)
+
+
+def build_claim(pristine, edited, *, writer='unknown', extra=None):
+    """Fingerprint block bound to the two files, ready to write beside ``edited``.
+
+    The block is derived from the files, never from the writer's intent: a delta
+    edit whose quantization rounds every block back to its original bytes makes
+    NO change, and a claim built from the planned deltas would say otherwise.
+    ``pristine.sha256`` and ``edited.sha256`` bind the claim to this exact pair,
+    so verify refuses a claim copied beside a different artifact.
+    """
+    report = recompute(pristine, edited)
+    claim = {
+        'schema': CLAIM_SCHEMA,
+        'writer': writer,
+        'pristine': {'path': str(pristine), 'sha256': _file_sha256(pristine)},
+        'edited': {'path': str(edited), 'sha256': _file_sha256(edited)},
+        'fingerprint': report['fingerprint'],
+        'not_recomputable': dict(NOT_RECOMPUTABLE),
+    }
+    if extra:
+        claim.update(extra)
+    return claim
+
+
+def write_sidecar_claim(pristine, edited, *, writer='unknown', extra=None):
+    """Write the sidecar claim and return the record the writer reports."""
+    claim = build_claim(pristine, edited, writer=writer, extra=extra)
+    path = sidecar_claim_path(edited)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(claim, indent=2, sort_keys=True))
+    return {'schema': CLAIM_SCHEMA, 'path': str(path),
+            'sha256': _file_sha256(path), 'fingerprint': claim['fingerprint']}
+
+
+def _read_sidecar_claim(edited):
+    path = sidecar_claim_path(edited)
+    if not path.is_file():
+        return None, None
+    try:
+        block = json.loads(path.read_text())
+    except ValueError as error:
+        raise ValueError(f'sidecar claim {path} is not valid JSON: {error}') from error
+    if not isinstance(block, dict):
+        raise ValueError(f'sidecar claim {path} is not a JSON object')
+    return path, block
+
+
+def _claim_binding(claim, pristine, edited):
+    """Problems binding a full claim object to these exact files (empty = bound).
+
+    Applies only to the sidecar shape (a dict carrying ``pristine``/``edited``
+    records). A bare fingerprint block has nothing to bind and is accepted as
+    before, so every existing ``--claim FINGERPRINT.json`` caller keeps working.
+    """
+    problems = []
+    schema = claim.get('schema')
+    if schema is not None and schema != CLAIM_SCHEMA:
+        problems.append(f"claim schema {schema!r} is not {CLAIM_SCHEMA!r}")
+    for key, path in (('pristine', pristine), ('edited', edited)):
+        record = claim.get(key)
+        if not isinstance(record, dict):
+            continue
+        claimed = record.get('sha256')
+        if isinstance(claimed, str):
+            actual = _file_sha256(path)
+            if claimed != actual:
+                problems.append(f'{key} sha256 {claimed[:12]}… does not match {actual[:12]}… '
+                                f'({path})')
+    return problems
+
+
 def compare_claim(claim, recomputed):
     """Field-by-field check of a writer fingerprint block against the recomputation."""
     got = recomputed['fingerprint']
@@ -261,12 +352,19 @@ def compare_claim(claim, recomputed):
 
 
 def verify_pair(pristine, edited, claim=None, sidecar=None):
-    """Verdict recomputes | mismatch | unverifiable, with the reason and the numbers."""
+    """Verdict recomputes | mismatch | unverifiable, with the reason and the numbers.
+
+    Claim resolution: an explicit --claim, then a revert sidecar
+    (<edited>.revert.npz) left by a range-patching writer, then a fingerprint in
+    the edited file's metadata, then the <edited>.jdewitt-claim.json sidecar a
+    static write leaves. A full sidecar claim is bound to this exact file pair by
+    sha256 before any field is compared, so a stale copy is a mismatch.
+    """
     report = recompute(pristine, edited)
     source = 'claim' if claim is not None else None
+    binding = []
+    full_claim = None
     if claim is None and sidecar is None:
-        # A range-patching writer names its sidecar <edited>.revert.npz; read it
-        # by convention so `verify --pristine X --edited Y` works with no flags.
         default_sidecar = Path(str(edited) + '.revert.npz')
         if default_sidecar.is_file():
             sidecar = str(default_sidecar)
@@ -274,16 +372,37 @@ def verify_pair(pristine, edited, claim=None, sidecar=None):
         claim = sidecar_fingerprint(sidecar)
         source = f'sidecar:{sidecar}' if claim is not None else None
         report['metadata'] = {'fingerprint_key': None, 'sidecar': str(sidecar)}
+    if isinstance(claim, dict) and isinstance(claim.get('fingerprint'), dict):
+        full_claim = claim
+        claim = claim['fingerprint']
     if claim is None:
         header, _ = _tensors(edited)
         key, claim = _metadata_fingerprint(header)
         source = f'metadata:{key}' if key else None
         report['metadata'] = {'fingerprint_key': key}
     if claim is None:
+        path, block = _read_sidecar_claim(edited)
+        if path is not None and isinstance(block, dict):
+            source = f'sidecar:{path}'
+            report.setdefault('metadata', {})['sidecar_claim'] = str(path)
+            if isinstance(block.get('fingerprint'), dict):
+                full_claim = block
+                claim = block['fingerprint']
+            else:
+                claim = block
+    if full_claim is not None:
+        binding = _claim_binding(full_claim, pristine, edited)
+        report['claim_binding'] = {'schema': full_claim.get('schema'),
+                                   'ok': not binding, 'problems': binding}
+    if binding:
+        report.update(verdict='mismatch', claim_source=source,
+                      reason='claim is not bound to these files: ' + '; '.join(binding))
+        return report
+    if claim is None:
         report.update(verdict='unverifiable', claim_source=None,
-                      reason='no fingerprint in the edited file metadata, its revert sidecar '
-                             'or a --claim; recomputed values are reported but there is nothing '
-                             'to compare')
+                      reason='no fingerprint in the edited file metadata, no --claim, no '
+                             f'{CLAIM_SUFFIX} sidecar and no revert sidecar; recomputed values '
+                             'are reported but there is nothing to compare')
         return report
     check = compare_claim(claim, report)
     report.update(claim_source=source, comparison=check)
@@ -390,7 +509,9 @@ def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.9
     block = None
     if claim is not None:
         block = json.loads(Path(claim).read_text())
-        block = block.get('fingerprint', block) if isinstance(block, dict) else None
+        # Keep the full object: a sidecar claim (schema + pristine/edited sha256 +
+        # fingerprint) must be bound to these files before its fingerprint is
+        # compared. A bare fingerprint block still passes straight through.
         if not isinstance(block, dict):
             raise ValueError(f'{claim} is not a fingerprint JSON object')
     temporary = None

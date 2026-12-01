@@ -730,6 +730,20 @@ def gguf_edit(path, out, specs, delta_gguf=None, strength=1.0):
     else:
         delta_gguf_names = []
     result = edit_tensors(path, out, deltas)
+    # A static (CPU, no-model) write cannot embed a fingerprint in a file the way
+    # `rewrite_with_edits` does for fitted axes, so it leaves the same block in a
+    # sidecar beside the output. `verify` resolves that sidecar when no --claim is
+    # given and checks its sha256 binding before comparing a single field.
+    result['claim_sidecar'] = None
+    try:
+        from .verify import write_sidecar_claim
+        result['claim_sidecar'] = write_sidecar_claim(
+            path, out, writer='gguf-edit',
+            extra={'command': 'gguf-edit',
+                   'delta_gguf': str(delta_gguf) if delta_gguf else None,
+                   'strength': strength})
+    except Exception as error:  # noqa: BLE001 - a written artifact must not be lost
+        result['claim_sidecar_error'] = f'{type(error).__name__}: {error}'
     result['delta_gguf'] = str(delta_gguf) if delta_gguf else None
     result['delta_gguf_tensors'] = delta_gguf_names
     result['strength'] = strength
