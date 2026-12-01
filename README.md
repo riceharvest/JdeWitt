@@ -131,6 +131,7 @@ The editing math does not branch on a model name. A short inventory:
 | `sensitivity` | rank **every** parameter tensor by `S_beh/(S_keep+eps)`, with no residual-writer assumption; `--check` proves it on planted fixtures |
 | `patching` | position-resolved activation patching: substitute one named site's output at one token with its value under the opposite contrast and measure the scorer delta; `--check` proves the planted circuit, the no-op and the null position |
 | `search` | multi-fidelity search: analytical warm start, 8/24/full-board halving, Pareto plan and reproduction manifest |
+| `gguf-search` | search **on the artifact**: each candidate is a rank-1 LoRA served by `llama-server --lora` on a free port, decoded greedily, read with the repo's refusal/stub/content reads and ranked refusal-then-content; no fit, no records, no perplexity, ranked plan + manifest |
 | `axis-combine` | stack two fitted axes; refuses near-parallel per-target directions instead of doubling a removal |
 | `screen`, `board`, `pareto` | score saved answers, board a served artifact, select under explicit budgets |
 | `vocab-onset-orth`, `vocab-repair` | Onset-Orth head-row surgery and exit-row repair, each writing only the named rows with a byte-exact revert sidecar |
@@ -197,6 +198,7 @@ tui/              Rust terminal front end over the same commands
 | [`docs/CPU-VERIFY.md`](docs/CPU-VERIFY.md) | no-server verification: saved-answer reads, records-free board, sidecar claim |
 | [`docs/REPACK.md`](docs/REPACK.md) | vLLM FP8/FP4 and MLX export, with load gates |
 | [`docs/GATED.md`](docs/GATED.md) | why a weight-only conditional edit is refused |
+| [`docs/GGUF-SEARCH.md`](docs/GGUF-SEARCH.md) | search on the GGUF: one served rank-1 LoRA per trial, the cost model, and the direct comparison to heretic-gguf |
 | [`docs/SENSITIVITY.md`](docs/SENSITIVITY.md) | the behaviour/retention gradient ratio over every tensor: formula, assumption, fixture proof |
 
 ## Checks

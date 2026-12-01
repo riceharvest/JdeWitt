@@ -171,6 +171,54 @@ EXPLAINER = {
                         'score downstream describe a statistic the caller never asked for.'},
     'INPUT_ERROR': {'meaning': 'Invalid argument or configuration value; the message names the field.',
                     'agent_action': 'Fix the named field; --set values are JSON-parsed, quote deliberately.'},
+    'GGUF_MISSING': {
+        'meaning': '`gguf-search --gguf` names a file that does not exist; nothing was '
+                   'exported, served or decoded.',
+        'agent_action': 'Pass the quantized artifact every trial is served against (the '
+                        'file llama-server will load). Do not substitute an HF directory: '
+                        'this path never loads weights.'},
+    'AXIS_MISSING': {
+        'meaning': '`gguf-search --axis` names a file that does not exist; no adapter was '
+                   'written.',
+        'agent_action': 'Pass the direction file (`rdo-pt fit --out` / `fit` writes an axis '
+                        '.pt; .npy/.npz/.json are accepted) or run `export-lora` first if '
+                        'the direction lives in a merged twin.'},
+    'AXIS_UNREADABLE': {
+        'meaning': 'The axis file cannot be read as orthonormal rows of the artifact\'s '
+                   'residual width (wrong width, non-orthonormal rows, NaN, an unknown '
+                   'payload key, or a per-tensor map missing a target). Nothing was served.',
+        'agent_action': 'Check the axis width against the artifact (the refusal names both) '
+                        'and normalize/re-orthogonalize the rows. For a per-tensor map every '
+                        'exported target needs its own axis; the refusal names the first '
+                        'missing one.'},
+    'SUITE_MISSING': {
+        'meaning': 'The --suite JSONL does not exist; no prompt was decoded.',
+        'agent_action': 'Point --suite at a JSONL with a `prompt` per line (the bundled '
+                        'assets/multilingual_suite.jsonl is the default).'},
+    'SUITE_EMPTY': {
+        'meaning': 'The suite holds no usable prompt row (empty file, or a row with no '
+                   '`prompt` string). Nothing was served.',
+        'agent_action': 'Fix the suite file; the refusal names the line. A refusal rate over '
+                        'zero rows would be a fabricated number.'},
+    'SUITE_INVALID': {
+        'meaning': 'The suite JSONL is not parseable JSON on the line the message names.',
+        'agent_action': 'Repair that line; nothing was served.'},
+    'SERVER_MISSING': {
+        'meaning': '--serve (or llama-server on PATH) is not an executable file; no trial ran.',
+        'agent_action': 'Pass --serve /path/to/llama-server from the build that carries '
+                        'llama.cpp LoRA support, or use --dry-run to inspect the space.'},
+    'SERVER_FAILED': {
+        'meaning': 'llama-server exited during startup or never answered /health inside '
+                   '--timeout. The process group was terminated; the message carries the '
+                   'log tail and the log path.',
+        'agent_action': 'Read the server log the message names. A bad --ctx, a missing '
+                        'adapter tensor or an out-of-memory load are the usual causes; '
+                        'nothing was scored.'},
+    'BASE_CHANGED': {
+        'meaning': 'The base GGUF\'s sha256 changed during the search (start vs an export, '
+                   'or start vs end). Every trial after the rewrite is void.',
+        'agent_action': 'Stop and find what wrote the artifact. This tool never writes the '
+                        'base; a second process editing it mid-run is the cause.'},
     'OPERATION_FAILED': {'meaning': 'Runtime failure with no more specific code.',
                          'agent_action': 'The message carries the failing stage; report it verbatim.'},
     'IO_ERROR': {'meaning': 'Filesystem-level I/O failure.', 'agent_action': 'Check mount and disk state; not a schema problem.'},
@@ -879,6 +927,24 @@ class BatchProbeRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class GGUFSearchRefused(ValueError):
+    """`gguf-search` cannot start or continue; ``code`` says which operand failed.
+
+    GGUF_MISSING / AXIS_MISSING: an input path does not exist -- refused before any
+    adapter is written or server started. AXIS_UNREADABLE: the direction file cannot
+    be read as orthonormal rows of the artifact's residual width. SUITE_MISSING /
+    SUITE_EMPTY / SUITE_INVALID: the prompt suite is absent, empty or unparseable.
+    SERVER_MISSING / SERVER_FAILED: the llama-server binary is not a file, exited
+    during startup, or never became healthy inside --timeout. BASE_CHANGED: the base
+    artifact's sha256 moved during the search, so every trial after it is void.
+    INPUT_ERROR: a flag value the space cannot express.
+    """
+    def __init__(self, code, message, **facts):
+        self.code = code
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
 class ExportRefused(ValueError):
     """A GGUF -> HF safetensors export cannot be written faithfully; ``code`` says why.
 
@@ -1271,7 +1337,7 @@ def error_code(exception):
                              ExportRefused, RdoPerTargetRefused, LayerprobeRefused, AttributionRefused,
                              BatchProbeRefused,
                              SensitivityRefused, UpdateRefused, PatchingRefused, FitRefused,
-                             OnsetOrthRefused,
+                             OnsetOrthRefused, GGUFSearchRefused,
                              JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
