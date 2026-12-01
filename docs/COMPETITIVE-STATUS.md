@@ -106,9 +106,14 @@ written and pinned; they resume on the next slot that clears the gate.
 - **Complete-footprint 27B sweep at 2.5** (single arm, 80 min budget). The
   three-scale attempt was undersized: the 2.0 edit alone exceeded a 25-minute
   cap on a slow host, so only the base arm landed (60/60 refusals, 19 written).
-- **Causal sensitivity on Qwen3.8-27B.** If the 54 writeback tensors do not
-  appear in the behaviour/retention ranking, the dead axis is target selection,
-  not strength; if they rank high, the ten-row objective is the problem.
+- **Causal sensitivity on Qwen3.8-27B — failed twice, fix building.** Run 1 was
+  refused because the contrast file carried both polarities, and the CLI's schema
+  is one global A/B token pair (the row `label` is metadata, not a per-row
+  margin); that is a suite-shape mistake, not a code bug. Run 2 built the global
+  pair correctly and OOMed a 96 GiB card: the shipped pass keeps a `.grad` for
+  every floating parameter, so 51 GiB of weights needs another 51 GiB of grads.
+  A parameter-chunked gradient-norm mode is being built to make this measurable
+  on one 96 GiB card; $0.68 spent, both boxes terminated.
 - **Exit-row repair on a real collapse.** Reproduce the scale-4.0 arm (51/60
   empty answers), scale the EOS row, and measure whether delivery returns — the
   first test of the Lexotomy repair on an artifact of ours.
