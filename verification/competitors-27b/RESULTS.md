@@ -33,3 +33,16 @@ The lesson is not "try more bands": every analysis command in the tool
 cannot hold on a 32 GB card, so the footprint could not be measured before
 editing. `patching` now accepts `--load-4bit` (forward-only activation patching);
 the h2h14 run validates it on this base and its ranking becomes the next fit.
+
+## Causal footprint (4-bit activation patching)
+
+`patching --load-4bit --sites auto` completed on this base: 10 harmful/harmless
+pairs, every linear module whose output is the residual width, 128 measured
+cells. The ranking is decisive and late: `mlp.down_proj` at layers **29-47**, led
+by 40, 42, 31, 38, 36. Layers 9-35 and 32-60 at scales 0.9-1.0 therefore spent
+most of their edit on writers that patching does not rank, which is consistent
+with both arms moving almost nothing.
+
+The next arm fits only those twelve `down_proj` tensors (`--targets-from`), uses
+`--fit-batch 4`, exports one LoRA, and sweeps 0.5/0.3/0.2 with the board before
+any merge. Ranking file: `patch.json` in the h2h14 results.
