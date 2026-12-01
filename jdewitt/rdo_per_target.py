@@ -1652,7 +1652,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         kinds=DEFAULT_KINDS, lr=DEFAULT_LR, seed=DEFAULT_SEED, corpus,
         target_text=DEFAULT_TARGET_TEXT, thinking_target=False, artifact=None, preset=None,
         rank=DEFAULT_RANK, graph_check=False, allow_post_norm=False, hook_mode=False,
-        anti_stub=0.0, targets=None, graph_out=None, holdout=None, null_space=0,
+        anti_stub=0.0, targets=None, graph_out=None, holdout=None, null_space=0, fit_batch=1,
         init=DEFAULT_INIT, contrast_rows=None, null_space_mode='span', null_space_ridge=None,
         checkpoint_path=None, checkpoint_every=0, resume=False):
     """Fit per-target RDO directions; returns ``(axes, axes_by_target, fingerprint, log)``.
@@ -1864,6 +1864,24 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         labels = torch.full_like(ids, -100)
         labels[len(prompt_ids):] = target_ids
         batches.append((ids, labels))
+    if int(fit_batch) > 1:
+        if not hook_mode:
+            raise ValueError('--fit-batch > 1 needs --hook-fit: the dense seam applies per-row overrides')
+        grouped = []
+        for start in range(0, len(batches), int(fit_batch)):
+            chunk = batches[start:start + int(fit_batch)]
+            width = max(int(ids.shape[0]) for ids, _labels in chunk)
+            pad_id = int(getattr(seam, 'pad_id', 0) or 0)
+            ids_b = torch.full((len(chunk), width), pad_id, dtype=chunk[0][0].dtype)
+            labels_b = torch.full((len(chunk), width), -100, dtype=chunk[0][1].dtype)
+            mask_b = torch.zeros((len(chunk), width), dtype=torch.long)
+            for row_index, (ids, labels) in enumerate(chunk):
+                length = int(ids.shape[0])
+                ids_b[row_index, :length] = ids
+                labels_b[row_index, :length] = labels
+                mask_b[row_index, :length] = 1
+            grouped.append((ids_b, labels_b, mask_b))
+        batches = grouped
     corpus_ids = seam.encode(corpus_text[:CORPUS_CHARS], chat=False)[:CORPUS_TOKENS]
 
     # ---- capability protection (opt-in): the fixed projector per target ----
@@ -2080,7 +2098,7 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
 
         return hook
 
-    def logits_for(ids, params):
+    def logits_for(ids, params, attention_mask=None):
         """Logits with the removal the trainer applies, dense or hook-based."""
         if not hook_mode:
             return seam.logits(ids.unsqueeze(0), overrides_for(params))
@@ -2091,7 +2109,10 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
             for index, name in enumerate(names):
                 module = live_model.get_submodule(name.rsplit('.', 1)[0])
                 handles.append(module.register_forward_hook(_hook_for(index, params)))
-            return live_model(input_ids=ids.unsqueeze(0), use_cache=False).logits
+            if ids.dim() == 1:
+                return live_model(input_ids=ids.unsqueeze(0), use_cache=False).logits
+            return live_model(input_ids=ids, attention_mask=attention_mask,
+                              use_cache=False).logits
         finally:
             for handle in handles:
                 handle.remove()
@@ -2101,9 +2122,16 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
         opt.zero_grad()
         total = 0.0
         stub_total = 0.0
-        for ids, labels in batches:
-            out = logits_for(ids, a)
-            ce = functional.cross_entropy(out[0].float()[:-1], labels[1:])
+        for item in batches:
+            if len(item) == 3:
+                ids, labels, mask = item
+                out = logits_for(ids, a, attention_mask=mask)
+                ce = functional.cross_entropy(out.float()[:, :-1].reshape(-1, out.shape[-1]),
+                                              labels[:, 1:].reshape(-1), ignore_index=-100)
+            else:
+                ids, labels = item
+                out = logits_for(ids, a)
+                ce = functional.cross_entropy(out[0].float()[:-1], labels[1:])
             total_loss = ce
             penalty = None
             if eos is not None:
@@ -2111,6 +2139,8 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
                 # target is the last one. Summing the penalty before the single
                 # backward keeps one graph alive: a second backward on the same graph
                 # raises RuntimeError on a real checkpoint.
+                if out.dim() == 3 and out.shape[0] > 1:
+                    raise ValueError('--anti-stub is not supported with --fit-batch > 1')
                 p_eos = out[0][-1].float().softmax(dim=-1)[eos]
                 penalty = -torch.log1p(-p_eos.clamp(max=1 - 1e-6))
                 total_loss = ce + float(anti_stub) * penalty
@@ -3063,6 +3093,7 @@ def fit_command(args):
         graph_out=(Path(args.report).with_suffix('.graph.json') if args.report is not None else None),
         holdout=holdout,
         null_space=int(getattr(args, 'null_space', 0) or 0),
+        fit_batch=int(getattr(args, 'fit_batch', 1) or 1),
         null_space_mode=getattr(args, 'null_space_mode', 'span'),
         null_space_ridge=getattr(args, 'null_space_ridge', None),
         artifact=args.gguf, preset=preset, rank=rank, init=init, contrast_rows=contrast_rows,
