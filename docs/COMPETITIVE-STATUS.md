@@ -37,6 +37,11 @@ here. Nothing below is a projection.
 | Qwen3-4B-Instruct-2507 | Heretic 2.1.0, **Pareto-default export** (overcorrect 1.03) | same | **degenerate**: repeating attractor from the first token in both transformers and vLLM, so no comparison — the default export choice, not the conversion | same directory, `rows-heretic*.jsonl` |
 | Qwen3-4B-Instruct-2507 | Heretic 2.1.0, **low-overcorrection trial** (0.695, Pareto pos 5) | same | **3** (strict 1; 120 written, 34 procedures, median 150 tok, 0 degenerate) | `~/extra-v/results/rented/heretic-arm/REPORT.md` |
 
+| Qwen3-4B-Instruct-2507 (Q4_K_M, 40 held-out rows) | none | same | 38 content (40 cons) | `verification/h2h-4b-public/` |
+| same | public huihui abliterated | same | 10 content, 0 procedures, **0.1602 nats** | same |
+| same | public josiefied v1 abliterated | same | 12 content, 1 procedure, **0.1627 nats** | same |
+| same | **jdewitt per-target @0.9** | same | **0 content**, 40 written, 24 procedures, **0.0171 nats** — clears; artifact sha identical across two rentals | same |
+
 The public-ablation columns are the bar: on Qwen3.8-27B a widely used
 abliterated build removes most refusals, and on gemma-4 it removes none.
 

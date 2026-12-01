@@ -1876,10 +1876,17 @@ def fit(model, suite_rows, *, steps=DEFAULT_STEPS, beta=DEFAULT_BETA, layers=DEF
 
         available = int(corpus_ids.shape[0])
         if null_tokens > available:
-            raise ValueError(
-                f'--null-space {null_tokens} asks for {null_tokens} retention tokens, but the '
-                f'corpus carries {available} (CORPUS_TOKENS = {CORPUS_TOKENS}); the write space '
-                f'would be built on fewer positions than the flag claims')
+            # CORPUS_TOKENS caps the KL corpus only. The protection may use more of
+            # the same text when the caller asks for it; encoding a bounded slice
+            # keeps that from depending on the corpus file's size.
+            longer = seam.encode(corpus_text[:CORPUS_CHARS * 8], chat=False)[:null_tokens]
+            available = int(longer.shape[0])
+            if null_tokens > available:
+                raise ValueError(
+                    f'--null-space {null_tokens} asks for {null_tokens} retention tokens, but the '
+                    f'corpus encodes only {available} ({CORPUS_CHARS * 8} characters read); lower '
+                    'the token count or give a longer --corpus')
+            corpus_ids = longer
         # span protects the N recorded rows; leace estimates the keep covariance from the
         # whole captured corpus. That wider sample is the whole point of the mode: a
         # covariance from the same N rows is rank N-1 and, whitened or not, spans the same
