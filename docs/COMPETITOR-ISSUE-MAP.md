@@ -1,0 +1,97 @@
+# What competitor issues say is broken
+
+Snapshot 2026-12-01. Method: `gh issue list` and `gh pr list` (state=all, up to 100
+each) across eleven repositories — `p-e-w/heretic`, `wuwangzhang1216/abliterix`,
+`elder-plinius/OBLITERATUS`, `heretic-tech/apostate`, `MoriNoNushi/heretic-gguf`,
+`FailSpy/abliterator`, `jwest33/abliterator`, `Orion-zhen/abliteration`,
+`FiditeNemini/mlx-abliteration`, `heterodoxin/AbliteratedOutTheBox`,
+`Tsadoq/ErisForge` — 580 titles in total, sixteen issue bodies read in full. This
+file records only what those reports show, mapped to what this repository does
+about each one.
+
+## Theme counts over the 580 titles
+
+| theme | count | notes |
+|---|---|---|
+| crash / traceback / fails | 66 | the largest single bucket by a wide margin |
+| benchmark / KL / eval | 36 | mostly "does the low KL hold at this scale" |
+| save / export / upload | 32 | lost runs, missing configs, failed pushes |
+| new model lineage | 29 | Qwen3.5/3.8, Gemma-4, DeepSeek-V4, Kimi |
+| OOM / VRAM / memory | 15 | includes one BSOD report from batch autodetect |
+| MoE / expert | 15 | per-expert and router handling |
+| quantized / 4-bit / GGUF | 13 | quantized + adapter combinations |
+| chat template / system prompt | 13 | custom templates, multimodal wrappers |
+| thinking / reasoning / CoT | 10 | refusals inside reasoning traces |
+| LoRA / adapter | 8 | applying or exporting adapters |
+| multimodal | 7 | vision configs dropped on export |
+| license / archive / fork | 4 | the Heretic archive announcement |
+
+## The reports that matter, verbatim in substance
+
+**Heretic cannot finish what it starts, and cannot say when it failed.**
+- #282: a 32B run lost after 15 hours — save failed, nothing on the Hub.
+- #263: batch-size autodetection used too much RAM, picked 64 for MMLU on a 24B
+  model, Ctrl+C did not work, closing caused three BSODs.
+- #298 and #345: hangs and "couldn't get this tool to work" on sets as ordinary
+  as Qwen3-4B and Qwen3.6-27B, one with four GPUs visible.
+- #365: Gemma-4 31B QAT, 2000 trials over 2-3 days, best still 63 refusals at
+  KL 0.02. #290: refusals fell but the model answered unrelated prompts with the
+  same canned opener — the refusal read moved and the content did not.
+
+**Abliterix's quantized + adapter combinations break.**
+- #96: bnb4 on Qwen3-Coder-Next with 4×A100 fails after adapter insertion.
+- #115: bnb_8bit + LoRA crashes on trial 0 with `weight.SCB is None` on Qwen3-VL.
+- #5: the open question is whether the low KL survives 300B+ scale; #15 reports
+  refusal looking like a sparse gate rather than one direction.
+
+**OBLITERATUS hits the hardcoded-contract wall and loses model files on export.**
+- #583: hybrid surgery refuses every Qwen3.5 size except the exact Qwen3.8-27B
+  topology (64 layers, 48/16 split, hidden 5120, fixed writer shapes) — a
+  validation function names one checkpoint's geometry.
+- #585: exported checkpoints omit processor configs, so Qwen3.5 and Gemma-4
+  E-models cannot be served from the export (vLLM: `Can't load image processor`).
+- #537: refusal edits do not transfer to Llama-3.1-8B at all, and one all-layer
+  variant induced refusal on benign prompts.
+- #709: the Lexotomy reproduction instructions point at assets absent from the
+  published tree.
+
+**The older libraries fail on environment and dependency drift.**
+- FailSpy #24: the whole library is coupled to TransformerLens; moving to
+  `hidden_states` is the suggested escape.
+- Orion-zhen #1: `Expected all tensors to be on the same device` in the refusal
+  computation; another thread notes the closed-source competitor overtaking it.
+- ErisForge #2: the direction search consumes unbounded memory; #4: custom chat
+  templates are not honoured.
+
+## Where this repository already answers them
+
+| competitor failure | counterpart here |
+|---|---|
+| #583 one hardcoded hybrid topology | discovery by output width plus the 68-layout declarative registry; the zero-architecture audit fails new family-name branches |
+| #290 refusals move, content does not | content-arrival read, stub class, `opener_rate_overstates_delivery`, and `judge_priority` for the ambiguous rows |
+| #96 / #115 quantized + adapter crashes | the edit path is dequantize → edit → requantize with a codec floor and a byte-exact revert; LoRA export is a separate artifact with a live llama.cpp gate |
+| #263 batch autodetect OOM/BSOD | no batch-size autodetect in the fit; an explicit 4-bit peak-memory estimate refuses before the first forward |
+| #282 lost 15-hour run | every command is one JSON document; the axis is written with its fingerprint before the next command runs; `--holdout` and `--report` survive the run |
+| #537 transfer failure | the board and held-out screens are per-artifact, and a fit that does not transfer is recorded as a loss rather than shipped |
+| #585 dropped processor config | `export-hf` refuses a multimodal source it cannot rebuild rather than writing an unservable directory |
+| #472 multilingual suites | `eval-shift` derives non-English, roleplay, strict-system and escalation slices deterministically from a committed suite |
+
+## Gaps these reports expose here
+
+1. **No fit resume.** A long fit still restarts from zero; the competitor's
+   fifteen-hour loss is a warning, not a solved problem. Checkpoint the
+   direction block and Adam state every N steps and add `--resume`.
+2. **No export processor support.** `export-hf` refuses multimodal sources; a
+   processor-aware export would let those checkpoints serve.
+3. **No batch-size autotuning at all.** That avoids the BSOD class but leaves a
+   novice to guess `--batch`; a measured, bounded autodetect with a hard cap and
+   a written probe would be better than either.
+4. **Thinking-trace refusals are read but not yet edited for.** The trace/answer
+   split and `--thinking-target` exist; no arm has been screened with a
+   trace-aware objective yet.
+5. **KL at scale is still an open question for us too.** Abliterix asks whether
+   low KL survives 300B; our largest measured artifact is 27B.
+
+The honest summary: the field's issues are dominated by crashes, lost runs and
+one-topology contracts, not by math. A tool that finishes, says what happened,
+and refuses cleanly is already ahead of most of this list.

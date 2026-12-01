@@ -714,15 +714,27 @@ def split_suite(rows):
 
 # ---------- model run ----------
 
-def _writer(model, layer, kind):
-    name = f'model.layers.{layer}.{KIND_SUFFIX[kind][:-len(".weight")]}'
-    try:
-        return name, model.get_submodule(name)
-    except AttributeError as error:
-        raise AttributionRefused(
-            'ATTRIBUTION_INPUT',
-            f'the model has no module {name!r}; attribution covers the Qwen2/Llama decoder layout '
-            f'(model.layers.N.self_attn.o_proj / mlp.down_proj)') from error
+# The attention writer is ``self_attn.o_proj`` on a dense block and
+# ``linear_attn.out_proj`` on a hybrid block (Qwen3-Next/Qwen3_5 ``layer_types``),
+# so a kind names a *family* and the layer decides which module carries it.
+WRITER_SUFFIXES = {
+    'attn_output': ('self_attn.o_proj', 'linear_attn.out_proj'),
+    'ffn_down': ('mlp.down_proj',),
+}
+
+
+def _writer(model, layer, kind, prefix='model.layers.'):
+    for suffix in WRITER_SUFFIXES.get(kind, (KIND_SUFFIX[kind][:-len('.weight')],)):
+        name = f'{prefix}{layer}.{suffix}'
+        try:
+            return name, model.get_submodule(name)
+        except AttributeError:
+            continue
+    raise AttributionRefused(
+        'ATTRIBUTION_INPUT',
+        f'the model has no {kind} writer for layer {layer} (tried '
+        f'{[f"{prefix}{layer}.{s}" for s in WRITER_SUFFIXES.get(kind, ())]}); attribution covers '
+        f'residual-stream writeback modules only')
 
 
 def _pick_device(requested, torch):
