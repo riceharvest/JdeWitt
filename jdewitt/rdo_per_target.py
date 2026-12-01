@@ -3130,3 +3130,25 @@ def canonical_hf_name(name):
     """
     index = name.find('layers.')
     return name[index:] if index >= 0 else name
+
+
+def axis_to_lora(artifact, axis_path, out, *, strength=1.0, dtype='f16', axes_key=None):
+    """Export a per-target axis as a LoRA GGUF instead of rewriting the artifact.
+
+    Keeps the quantized base resident and lets a board sweep adapter scales in
+    seconds; only a promoted candidate pays the full rewrite. Returns the export
+    report.
+    """
+    import torch
+    key = axes_key or PER_TARGET_KEY
+    payload = torch.load(str(axis_path), map_location='cpu', weights_only=False)
+    by_target = payload.get(key) if isinstance(payload, dict) else None
+    if not by_target:
+        raise PerTargetUnmapped(f'{axis_path} carries no {key!r} dict; nothing to export')
+    mapping, provenance = per_target_mapping(by_target, artifact, axes_key=key)[:2]
+    tensor_axes = {mapping[hf]: by_target[hf] for hf in mapping}
+    from .lora import export_lora
+    report = export_lora(Path(artifact), Path(out), None, fmt='gguf', strength=strength,
+                         dtype=dtype, tensor_axes=tensor_axes)
+    report['axis_mapping'] = {'entries': len(mapping), 'provenance': provenance}
+    return report

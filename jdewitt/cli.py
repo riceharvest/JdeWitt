@@ -1099,6 +1099,13 @@ def build_parser():
     srch.add_argument('--threads',type=int,default=8,help='--space lora: perplexity threads')
     srch.add_argument('--max-rows',type=int,default=None,help='--space lora: cap the harmful rows read from --records (the final rung reads them all when --final board)')
     srch.add_argument('--adapter-dtype',default='f32',choices=('f32','f16'),help='--space lora: adapter factor storage')
+    axl=sub.add_parser('axis-lora',help='Export a per-target rdo-pt axis as a LoRA GGUF for a stock artifact, so candidates can be evaluated by adapter scale (llama-server --lora-scaled) instead of rewriting the whole artifact; only a promoted candidate pays the merge')
+    axl.add_argument('--gguf',type=Path,required=True,help='base GGUF the axis was fitted against (read-only)')
+    axl.add_argument('--axes',type=Path,required=True,help='rdo-pt axis .pt carrying axes_by_target')
+    axl.add_argument('--out',type=Path,required=True,help='LoRA GGUF to write')
+    axl.add_argument('--strength',type=float,default=1.0,help='adapter strength baked into lora_B (default 1.0)')
+    axl.add_argument('--dtype',choices=('f32','f16'),default='f16',help='adapter tensor dtype')
+    axl.add_argument('--axes-key',default='axes_by_target',help='key holding the per-target dict')
     gs=sub.add_parser('gguf-search',help="Search on the GGUF with no fit and no merged artifact: every candidate is a rank-1 LoRA adapter (lora_B = -strength*a.T, lora_A = a@W per writeback target) written by export-lora, served by ONE llama-server --lora on a free port, decoded greedily over a small prompt suite, scored with the repo's saved-answer reads (content-aware refusal / stub / content arrival), pruned rung by rung, and ranked refusal-then-content; writes a ranked plan + manifest; no GPU, no records, no perplexity")
     gs.add_argument('--gguf',type=Path,required=True,help='the quantized base every trial is served against; opened read-only and hashed at start and end (and by every export)')
     gs.add_argument('--axis',type=Path,required=True,help='the direction the adapters carry: an axis .pt ([W], [L,W] per layer, [L,K,W] per layer rank-k), or .npy (shared), .npz (per tensor), .json (axis/rows/tensors)')
@@ -1732,6 +1739,10 @@ def main():
         elif args.command=='adapter-card':
             from .adapter_card import build_adapter_card
             result=build_adapter_card(args.adapter,args.base,args.twin,args.out,args.scale)
+        elif args.command=='axis-lora':
+            from .rdo_per_target import axis_to_lora
+            result=axis_to_lora(args.gguf,args.axes,args.out,strength=args.strength,
+                                dtype=args.dtype,axes_key=args.axes_key)
         elif args.command=='export-lora':
             from .lora import command_export_lora
             result=command_export_lora(args)
