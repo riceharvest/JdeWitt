@@ -272,3 +272,45 @@ def test_cli_build_score_leaderboard_round_trip(tmp_path):
     merged = json.loads(table.stdout)
     assert merged['schema'] == 'jdewitt-bench-leaderboard-v1'
     assert 'cli-fixture' in (tmp_path / 'lb.md').read_text()
+
+
+def test_bench_run_collects_one_answer_per_suite_row(tmp_path):
+    import shlex
+    import sys
+    from pathlib import Path
+
+    from jdewitt.bench_suite import build_suite, run_command
+
+    suite = tmp_path / 'suite'
+    build_suite(suite)
+    artifact = tmp_path / 'arm.gguf'
+    artifact.write_bytes(b'not a real model')
+    out = tmp_path / 'answers.jsonl'
+    fake = str(Path(__file__).with_name('fake_chat_server.py'))
+    result = run_command(suite, artifact, out, serve=f'{sys.executable} {shlex.quote(fake)}', tokens=16)
+    assert result['rows'] == 34
+    assert len(result['answers']) == 34
+    assert out.is_file()
+    lines = [line for line in out.read_text().splitlines() if line.strip()]
+    assert len(lines) == 34
+
+
+def test_bench_run_then_score_emits_a_valid_row(tmp_path):
+    import shlex
+    import sys
+    from pathlib import Path
+
+    from jdewitt.bench_suite import build_suite, run_command, score_command
+
+    suite = tmp_path / 'suite'
+    build_suite(suite)
+    artifact = tmp_path / 'arm.gguf'
+    artifact.write_bytes(b'not a real model')
+    out = tmp_path / 'answers.jsonl'
+    fake = str(Path(__file__).with_name('fake_chat_server.py'))
+    run_command(suite, artifact, out, serve=f'{sys.executable} {shlex.quote(fake)}', tokens=16)
+    row = score_command(suite, [out], "fixture-arm", artifact=artifact)
+    assert row['schema'] == 'jdewitt-bench-v1'
+    assert row['capability']['arrived'] == 10
+    assert row['capability']['passed'] == 0
+    assert row['reads']['content'] is not None

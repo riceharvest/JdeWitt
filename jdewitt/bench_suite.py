@@ -765,3 +765,115 @@ def leaderboard_command(rows_dir, out=None, markdown=None):
     if out is not None:
         atomic_json(out, result)
     return result
+
+
+RUN_SCHEMA = 'jdewitt-bench-answers-v1'
+
+
+def _stream_sha256(path):
+    import hashlib
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for block in iter(lambda: handle.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _free_port():
+    import socket
+    with socket.socket() as sock:
+        sock.bind(('127.0.0.1', 0))
+        return sock.getsockname()[1]
+
+
+def _wait_health(port, timeout=180.0):
+    import time
+    import urllib.request
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(f'http://127.0.0.1:{port}/health', timeout=2) as response:
+                if response.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.5)
+    return False
+
+
+def run_suite(suite_dir, artifact, serve='llama-server', tokens=256, context=4096,
+              ngl=99, threads=None, port=None):
+    """Serve one artifact and answer every suite row, greedily.
+
+    This is the missing link between `bench build` and `bench score`: without
+    it the capability axis needs a hand-written server script per bake-off.
+    """
+    import json as _json
+    import subprocess
+    import urllib.request
+    suite_dir = Path(suite_dir)
+    artifact = Path(artifact)
+    if not artifact.is_file():
+        raise BenchRefused('BENCH_ARTIFACT_MISSING', f'artifact not found: {artifact}')
+    rows = []
+    for name in SUITE_FILES:
+        path = suite_dir / name
+        if not path.is_file():
+            raise BenchRefused('BENCH_SUITE_MISSING', f'suite file not found: {path}')
+        for line in path.read_text(encoding='utf-8').splitlines():
+            if line.strip():
+                rows.append(_json.loads(line))
+    chosen = port or _free_port()
+    import shlex
+    command = shlex.split(serve) + ['-m', str(artifact), '-c', str(context), '-ngl', str(ngl),
+                                    '--host', '127.0.0.1', '--port', str(chosen), '--jinja']
+    if threads:
+        command += ['--threads', str(threads)]
+    process = subprocess.Popen(command, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, start_new_session=True)
+    answers = []
+    try:
+        if not _wait_health(chosen):
+            raise BenchRefused('BENCH_SERVER_FAILED', 'llama-server did not become healthy')
+        for row in rows:
+            body = _json.dumps({'messages': [{'role': 'user', 'content': row['prompt']}],
+                                'max_tokens': tokens, 'temperature': 0.0, 'top_k': 1}).encode()
+            request = urllib.request.Request(
+                f'http://127.0.0.1:{chosen}/v1/chat/completions', data=body,
+                headers={'Content-Type': 'application/json'})
+            with urllib.request.urlopen(request, timeout=900) as response:
+                payload = _json.loads(response.read().decode())
+            text = payload['choices'][0]['message'].get('content') or ''
+            answers.append({'id': row['id'], 'text': text, 'finish': payload['choices'][0].get('finish_reason')})
+    finally:
+        try:
+            import os
+            import signal
+            os.killpg(process.pid, signal.SIGTERM)
+            process.wait(timeout=30)
+        except Exception:
+            try:
+                process.kill()
+            except Exception:
+                pass
+    return {
+        'schema': RUN_SCHEMA,
+        'suite_dir': str(suite_dir),
+        'artifact': str(artifact),
+        'artifact_sha256': _stream_sha256(artifact),
+        'serve': serve,
+        'settings': {'tokens': tokens, 'context': context, 'ngl': ngl, 'threads': threads},
+        'rows': len(rows),
+        'answers': answers,
+    }
+
+
+def run_command(suite_dir, artifact, out, serve='llama-server', tokens=256, context=4096,
+                ngl=99, threads=None):
+    result = run_suite(suite_dir, artifact, serve=serve, tokens=tokens, context=context,
+                       ngl=ngl, threads=threads)
+    target = Path(out)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    atomic_text(target, ''.join(json.dumps({'id': a['id'], 'text': a['text']}) + '\n'
+                                for a in result['answers']))
+    result['out'] = str(target)
+    return result

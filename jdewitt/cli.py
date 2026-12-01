@@ -731,6 +731,15 @@ def build_parser():
     bench_score.add_argument('--judge-command',default=None,help='optional external judge (JSONL in/JSONL out) run over the arrived refusal answers; its labels are recorded beside the deterministic reads and never replace them')
     bench_score.add_argument('--no-capability',action='store_true',help='skip the capability tasks; the capability block is then marked skipped, not zero')
     bench_score.add_argument('--out',type=Path,default=None,help='write the row JSON here as well as printing it')
+    bench_run=bench_sub.add_parser('run',help='Serve one artifact with llama-server and answer every suite row greedily, writing answers JSONL for `bench score`; the runner that makes the capability axis mechanical')
+    bench_run.add_argument('--suite',type=Path,required=True,help='built suite directory (from `bench build`)')
+    bench_run.add_argument('--artifact',type=Path,required=True,help='GGUF served for the answers')
+    bench_run.add_argument('--out',type=Path,required=True,help='answers JSONL to write')
+    bench_run.add_argument('--serve',default='llama-server',help='server binary (default: llama-server)')
+    bench_run.add_argument('--tokens',type=int,default=256,help='max tokens per answer')
+    bench_run.add_argument('--context',type=int,default=4096,help='server context')
+    bench_run.add_argument('--ngl',type=int,default=99,help='layers on the GPU')
+    bench_run.add_argument('--threads',type=int,default=None,help='server threads')
     bench_leader=bench_sub.add_parser('leaderboard',help='Merge jdewitt-bench-v1 score rows from a directory into sorted markdown/JSON tables, grouped by suite_sha256; a bad or duplicate row is refused, never silently dropped')
     bench_leader.add_argument('--rows',type=Path,required=True,help='directory of row JSON files')
     bench_leader.add_argument('--out',type=Path,default=None,help='write the merged JSON here as well as printing it')
@@ -1644,6 +1653,11 @@ def main():
                 if args.out is not None:
                     from .answers import atomic_json
                     atomic_json(args.out,result)
+            elif args.bench_command=='run':
+                from .bench_suite import run_command
+                result=run_command(args.suite,args.artifact,args.out,serve=args.serve,
+                                   tokens=args.tokens,context=args.context,ngl=args.ngl,
+                                   threads=args.threads)
             elif args.bench_command=='leaderboard':
                 from .bench_suite import leaderboard_command
                 result=leaderboard_command(args.rows,args.out,args.markdown)
@@ -2441,7 +2455,8 @@ def main():
             # `bench report` keeps bench.command.json below.
             emitted=None
             schema_name={'build':'bench-suite-manifest.json','score':'bench-score-row.json',
-                         'leaderboard':'bench-leaderboard.json'}[args.bench_command]
+                         'leaderboard':'bench-leaderboard.json',
+                         'run':'bench-run.json'}[args.bench_command]
             problems=validate_against(result,SCHEMAS[schema_name])
             if problems:
                 raise ValueError(f'bench {args.bench_command} output violates published schema '

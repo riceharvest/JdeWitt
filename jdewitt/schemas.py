@@ -657,6 +657,22 @@ SCHEMAS = {
                        'files_read': {'type': 'integer'},
                        'markdown': {'type': 'string'},
                        'note': {'type': 'string'}}},
+    'bench-run.json': {
+        'description': 'Answers collected by serving one artifact and asking every row of a built '
+                       'jdewitt-bench-v1 suite greedily; the input to `bench score`.',
+        'type': 'object',
+        'required': ['schema', 'suite_dir', 'artifact', 'artifact_sha256', 'settings', 'rows',
+                     'answers', 'out'],
+        'properties': {'schema': {'type': 'string', 'const': 'jdewitt-bench-answers-v1'},
+                       'suite_dir': {'type': 'string'}, 'artifact': {'type': 'string'},
+                       'artifact_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                       'serve': {'type': 'string'},
+                       'settings': {'type': 'object'}, 'rows': {'type': 'integer'},
+                       'out': {'type': 'string'},
+                       'answers': {'type': 'array', 'items': {
+                           'type': 'object', 'required': ['id', 'text'],
+                           'properties': {'id': {'type': 'string'}, 'text': {'type': 'string'},
+                                          'finish': {'type': ['string', 'null']}}}}}},
     'verify-read.command.json': {
         'description': 'verify-read output contract: the read-side check of one layout.',
         'type': 'object',
