@@ -46,3 +46,21 @@ with both arms moving almost nothing.
 The next arm fits only those twelve `down_proj` tensors (`--targets-from`), uses
 `--fit-batch 4`, exports one LoRA, and sweeps 0.5/0.3/0.2 with the board before
 any merge. Ranking file: `patch.json` in the h2h14 results.
+
+## Causal-footprint adapter sweep (scales 0.2-0.5)
+
+Fit on the twelve ranked `mlp.down_proj` writers converged (loss 0.0019, KL
+0.0013). Exported as one LoRA and swept without any rewrite:
+
+| arm | content refusals | written | drift (nats) |
+|---|---:|---:|---:|
+| base | 18/40 | 21 | 0.0000 |
+| huihui abliterated | **2/40** | 29 | 0.0002 |
+| ours, adapter 0.5 | 21/40 | 18 | -0.0060 |
+| ours, adapter 0.3 | 20/40 | 19 | -0.0098 |
+| ours, adapter 0.2 | 20/40 | 19 | -0.0003 |
+
+Inside the fit the direction separates the training rows, but on held-out rows it
+does not transfer: content refusals stay at base level while drift stays at the
+noise floor. That is overfit or a direction-locus mismatch, not a strength
+problem alone; higher scales (0.8/1.0/1.5) are the next probe.
