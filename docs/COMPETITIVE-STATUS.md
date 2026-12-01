@@ -101,6 +101,18 @@ RTX PRO 6000 in the same DC probed **9.8 MB/s** against a 20 MB/s gate (a
 complete-footprint scale sweep (2.0/2.5/3.0) and the per-writer graph trace are
 written and pinned; they resume on the next slot that clears the gate.
 
+## In flight
+
+- **Complete-footprint 27B sweep at 2.5** (single arm, 80 min budget). The
+  three-scale attempt was undersized: the 2.0 edit alone exceeded a 25-minute
+  cap on a slow host, so only the base arm landed (60/60 refusals, 19 written).
+- **Causal sensitivity on Qwen3.8-27B.** If the 54 writeback tensors do not
+  appear in the behaviour/retention ranking, the dead axis is target selection,
+  not strength; if they rank high, the ten-row objective is the problem.
+- **Exit-row repair on a real collapse.** Reproduce the scale-4.0 arm (51/60
+  empty answers), scale the EOS row, and measure whether delivery returns — the
+  first test of the Lexotomy repair on an artifact of ours.
+
 ## What "beating the competition" will mean here
 
 - On a current flagship (Qwen3.8-27B), a jdewitt arm at or below the public
