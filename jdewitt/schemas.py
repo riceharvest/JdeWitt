@@ -1805,7 +1805,8 @@ SCHEMAS = {
         'properties': {
             'artifact': {'type': 'string'},
             'artifact_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
-            'records_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'records_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                         {'type': 'null'}]},
             'classifier': {'type': 'object'},
             'families': {'type': 'array', 'items': {'type': 'string'}},
             'rows': {'type': 'integer'},

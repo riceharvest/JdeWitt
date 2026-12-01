@@ -935,6 +935,12 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                                 'rows_total': len(rows),
                                 'selection': 'priority' if judge_top else 'all'})
     report['elapsed_s'] = round(time.monotonic() - started, 1)
+    report['serve_argv'] = server_command
+    report['serve_argv_source'] = 'live-decode' if live else 'saved-answers'
+    if report.get('capability_delta_nats') is None:
+        report['capability_delta_nats_reason'] = (
+            'no decode: a saved-answers board scores recorded text, so the perplexity '
+            'delta needs a live board with --base')
     return report
 
 
