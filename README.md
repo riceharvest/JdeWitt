@@ -175,7 +175,8 @@ Recorded so they are not rediscovered as wins:
 
 ```text
 jdewitt/          the package: edit, route, board, screen, capture, rdo_per_target, moe, layouts,
-                  repack, stack, judge_hook, regions, pareto, scorers, streaming export, schemas
+                  repack, stack, judge_hook, regions, pareto, scorers, streaming export, schemas,
+                  graph_fuzz (random graphs with a planted circuit, no model required)
 tests/            pytest suite; fixture GGUFs and answer files are generated or committed small
 scripts/          checks that must be able to fail: help_audit, evidence_map, mla_hybrid_check,
                   recipe_check, whitened_fit_check, bias_projection_check, gated_eval
@@ -202,6 +203,7 @@ tui/              Rust terminal front end over the same commands
 | [`docs/GATED.md`](docs/GATED.md) | why a weight-only conditional edit is refused |
 | [`docs/GGUF-SEARCH.md`](docs/GGUF-SEARCH.md) | search on the GGUF: one served rank-1 LoRA per trial, the cost model, and the direct comparison to heretic-gguf |
 | [`docs/SENSITIVITY.md`](docs/SENSITIVITY.md) | the behaviour/retention gradient ratio over every tensor: formula, assumption, fixture proof |
+| [`docs/MODEL-INDEPENDENT.md`](docs/MODEL-INDEPENDENT.md) | the causal-selection and null-space invariants proved on random graphs with a planted circuit: no architecture names, no model |
 
 ## Checks
 

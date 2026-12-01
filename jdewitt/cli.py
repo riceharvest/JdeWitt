@@ -1199,6 +1199,9 @@ def build_parser():
     from . import sensitivity as _sensitivity
     sens=sub.add_parser('sensitivity',help="Rank EVERY parameter tensor by S_beh/(S_keep+eps) — the ratio of its behaviour-objective gradient norm to its retention-objective gradient norm — with no residual-writer assumption at all: one zeroed-grad backward per objective over model.named_parameters(), so a tensor the behaviour contrast moves and the retention texts do not is the top candidate whatever it is called, and a tensor in neither loss scores exactly 0. --check runs the planted fixtures (no model, no download, CPU, seconds): a planted circuit must rank first, a retention-only tensor with the largest gradient in the model must be filtered by --floor, an unused tensor must score 0, and a circuit split over two tensors must report both. --objective scorer takes a supplied callable instead of the shipped token-set margin. Needs the 'fit' extra and a checkpoint for a run; generates no token and writes no weight")
     _sensitivity.add_arguments(sens)
+    from . import graph_audit as _graph_audit
+    gaudit=sub.add_parser('graph-audit',help="Name-free per-tensor causal sensitivity on ANY traced graph: read the contrasting trajectories `capture` wrote (labels bad/good) plus a retain set, register one gradient hook per floating parameter (or fall back to deterministic activation/parameter patching when the graph is not differentiable), and rank EVERY parameter tensor by S_beh/(S_keep+eps). Emits a target plan with no layer/kind/name assumption; a tensor consumed more than once per forward is one row marked multi_use with the general edit-once/evaluate-each-use rule. Refuses typed BEHAVIOR_RETENTION_TIE when nothing separates and GRAPH_UNTRACEABLE when no parameter enters the tape. The plan's selected list is what `rdo-pt fit --targets-from` consumes. --check runs planted linear, conv, tied-weight, tie and untraceable models (no model, no download, CPU, seconds)")
+    _graph_audit.add_arguments(gaudit)
     from . import patching as _patching
     patch=sub.add_parser('patching',help="Position-resolved activation patching: for every named module and every requested position, substitute that site's output with the value it takes under the opposite contrast and measure the change in a per-row scalar scorer (the shipped one is a refusal margin). The base activations are captured once per side and reused for every site, so the cost is one forward per site per row plus the clean passes, not a regeneration per site. Output is a ranked table of (site, position) cells with the signed delta and the exact forward count; a position absent on the source side is reported measured=false with delta null, and a site that cannot be patched (no tensor output, a non-[N,T,H]/[N,H] shape, a hidden-width mismatch, or a module the forward never calls) raises a stable PATCHING_* code instead of being skipped. --check runs the planted multi-branch fixture (no model, no download, CPU, seconds): the planted site must move the scorer more than any other single site, a no-op patch must move it by exactly 0, and a wrong position must be null")
     _patching.add_arguments(patch)
@@ -1330,6 +1333,35 @@ def build_parser():
     pstack.add_argument('--ppl',type=float,default=None,help='Measured perplexity of the intended edit; checked against a declared budget the same way')
     pstack.add_argument('--out',type=Path,default=None,help='Write the composed plan back out as an editable YAML (refuses an existing file)')
     pstack.add_argument('--json',type=Path,default=None,help='Also write the same JSON to this path')
+    recipe=sub.add_parser('recipe',help='Stackable, human-editable edit recipes: export one from a fit report / search manifest (base id+revision+sha256, per-target strengths, rank, beta, scale, codec, measured board numbers), apply it to the artifact it is bound to through the existing write gate, or stack two onto one recipe with conflict and 0.10-nat KL-budget refusals; the YAML is the built-in canonical subset, so it round-trips byte-for-byte without PyYAML')
+    recipe_sub=recipe.add_subparsers(dest='recipe_command',required=True)
+    rexport=recipe_sub.add_parser('export',help='Write a recipe YAML from a fit report, search plan or board manifest; refuses an existing output path')
+    rexport.add_argument('manifest',type=Path,help='JSON fit report, gguf-search plan, board report or axis fingerprint')
+    rexport.add_argument('--out',type=Path,required=True,help='Recipe YAML to write; refuses an existing file')
+    rexport.add_argument('--base-id',default=None,help='Override base.id (model id or artifact path the manifest did not record)')
+    rexport.add_argument('--revision',default=None,help='Override base.revision')
+    rexport.add_argument('--sha256',default=None,help='Override base.sha256, the artifact digest the recipe is bound to')
+    rexport.add_argument('--targets',default=None,help='Target strengths as kind=value,... (attn,mlp) when the manifest names none')
+    rexport.add_argument('--strength',type=float,default=None,help='Single strength applied to every kind the manifest names')
+    rexport.add_argument('--rank',type=int,default=None,help='Override rank')
+    rexport.add_argument('--beta',type=float,default=None,help='Override the fit beta')
+    rexport.add_argument('--scale',type=float,default=None,help='Override the global scale')
+    rexport.add_argument('--codec',default=None,help='Storage type for the edited tensors: auto (default), preserve, or an encodable type')
+    rexport.add_argument('--layers',default=None,help='Layer band as first-last (e.g. 0-23) when the manifest does not carry one')
+    rexport.add_argument('--axis',type=Path,default=None,help='Override the axis file the recipe applies directions from')
+    rexport.add_argument('--kl-nats',type=float,default=None,help='Recorded divergence cost in nats (default: the board capability_delta_nats)')
+    rexport.add_argument('--notes',default=None,help='Free-text note stored in the recipe')
+    rexport.add_argument('--json',type=Path,default=None,help='Also write the same JSON report to this path')
+    rapply=recipe_sub.add_parser('apply',help='Verify a recipe against the base it names and write the edited GGUF through the existing codec gate; a base whose sha256 is not the recipe\'s is refused before a byte is read')
+    rapply.add_argument('base',type=Path,help='Base GGUF the recipe is bound to (base.sha256 must match its bytes)')
+    rapply.add_argument('recipe',type=Path,help='Recipe YAML to apply')
+    rapply.add_argument('--out',type=Path,required=True,help='Edited GGUF to write; refuses an existing file')
+    rapply.add_argument('--floor',type=float,default=0.95,help='Realized-edit cosine floor the write gate must clear (default 0.95)')
+    rapply.add_argument('--json',type=Path,default=None,help='Also write the same JSON report to this path')
+    rstack=recipe_sub.add_parser('stack',help='Compose two or more recipes for one artifact: shared (layer, kind) tensors must agree on strength, rank and codec, and the recorded divergence costs must sum to <= 0.10 nats')
+    rstack.add_argument('recipes',nargs='+',type=Path,help='Recipe YAML files to compose (two or more)')
+    rstack.add_argument('--out',type=Path,required=True,help='Composed recipe YAML to write; refuses an existing file')
+    rstack.add_argument('--json',type=Path,default=None,help='Also write the same JSON report to this path')
     revert=sub.add_parser('gguf-revert',help='Restore the pre-patch bytes an --in-place merge saved; refuses if the artifact changed since')
     revert.add_argument('artifact',type=Path,help='patched GGUF to restore in place')
     revert.add_argument('sidecar',type=Path,help='revert sidecar the patch wrote (JWREVERT2 log or npz tiles)')
@@ -1407,6 +1439,71 @@ def plan_command(args):
             raise FileExistsError(f'{args.out} already exists; a composed plan is never silently overwritten')
         report['out'] = str(args.out)
         recipes.dump_plan(recipes.stacked_plan_document(report), args.out)
+    if args.json is not None:
+        args.json.write_text(json.dumps(report, indent=2) + '\n')
+    return report, None
+
+
+def recipe_command(args):
+    """`recipe export|apply|stack`: the stackable recipe surface.
+
+    Returns ``(report, exit_code_or_None)``. No form loads a model: export reads a
+    JSON manifest, stack reads YAML only, and apply runs the existing
+    ``rewrite.write_with_floor`` codec gate over the artifact's own tensors.
+    """
+    from . import recipe as recipes
+
+    form = args.recipe_command
+    if form == 'export':
+        overrides = {}
+        if args.targets:
+            targets = {}
+            for item in args.targets.split(','):
+                if '=' not in item:
+                    raise ValueError(f'--targets expects kind=value pairs, got {item!r}')
+                kind, value = item.split('=', 1)
+                kind = kind.strip()
+                if kind not in recipes.KINDS:
+                    raise ValueError(f'--targets {item!r}: kind must be one of {list(recipes.KINDS)}')
+                try:
+                    targets[kind] = float(value)
+                except ValueError as error:
+                    raise ValueError(f'--targets {item!r}: {value!r} is not a number') from error
+            overrides['targets'] = targets
+        if args.layers:
+            span = args.layers.split('-')
+            if len(span) != 2 or not all(part.strip().lstrip('-').isdigit() for part in span):
+                raise ValueError(f'--layers expects first-last (e.g. 0-23), got {args.layers!r}')
+            overrides['layers'] = {'first': int(span[0]), 'last': int(span[1])}
+        for name in ('strength', 'rank', 'beta', 'scale', 'codec', 'kl_nats', 'notes',
+                     'base_id', 'revision', 'sha256'):
+            value = getattr(args, name)
+            if value is not None:
+                overrides[name] = value
+        if args.axis is not None:
+            overrides['axis'] = str(args.axis)
+        body, text = recipes.export_recipe(args.manifest, args.out, **overrides)
+        report = {'schema': recipes.SCHEMA, 'form': 'export',
+                  'source': str(args.manifest), 'out': str(args.out),
+                  'base': body['base'], 'targets': body['targets'],
+                  'rank': body['rank'], 'beta': body.get('beta'),
+                  'scale': body['scale'], 'codec': body['codec'],
+                  'axis': body.get('axis'), 'kl_nats': body.get('kl_nats'),
+                  'kl_source': body.get('kl_source'), 'board': body.get('board'),
+                  'recipe': body, 'yaml': text,
+                  'note': ('the YAML is the canonical subset: it round-trips byte-for-byte and '
+                           'needs no PyYAML. base.sha256 and axis.path must name the artifact and '
+                           'the fitted directions before `recipe apply` will write anything.')}
+        if args.json is not None:
+            args.json.write_text(json.dumps(report, indent=2) + '\n')
+        return report, None
+    if form == 'apply':
+        report = recipes.apply_recipe(args.base, args.recipe, args.out, floor=args.floor)
+        report['source'] = str(args.recipe)
+        if args.json is not None:
+            args.json.write_text(json.dumps(report, indent=2) + '\n')
+        return report, None
+    report = recipes.stack_recipes(args.recipes, args.out)
     if args.json is not None:
         args.json.write_text(json.dumps(report, indent=2) + '\n')
     return report, None
@@ -1762,6 +1859,8 @@ def main():
                               args.edit_type,args.min_cos,args.axis_space)
         elif args.command=='plan':
             result,exit_code=plan_command(args)
+        elif args.command=='recipe':
+            result,exit_code=recipe_command(args)
         elif args.command=='bank-check':
             from .bank import bank_check
             result=bank_check(args.bank,args.gguf)
@@ -2026,6 +2125,11 @@ def main():
         elif args.command=='sensitivity':
             from .sensitivity import sensitivity_command
             result=sensitivity_command(args)
+            if args.check:
+                exit_code=0 if result['ok'] else 1
+        elif args.command=='graph-audit':
+            from .graph_audit import graph_audit_command
+            result=graph_audit_command(args)
             if args.check:
                 exit_code=0 if result['ok'] else 1
         elif args.command=='patching':

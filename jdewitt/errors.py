@@ -472,6 +472,18 @@ EXPLAINER = {
     'GRAPH_TRACE_NO_STREAM': {
         'meaning': 'The probe forward ran but no residual-stream origin was found: no nn.Embedding executed and no hidden-wide module output could seed the stream. No writer list was produced.',
         'agent_action': 'Name the origin: pass the embedding module(s) as seeds, or --hidden with the residual width, then re-run; do not read an empty writer list as a model with no writers.'},
+    'GRAPH_AUDIT_EXTRA_MISSING': {
+        'meaning': 'graph-audit needs torch (and transformers for a model run) from the "fit" extra; a package of it is not importable, so no forward ran and no plan exists.',
+        'agent_action': 'Install the extra the message names (pip install "jdewitt[fit]") in the interpreter running graph-audit; --check and --help still work without it.'},
+    'GRAPH_AUDIT_INPUT': {
+        'meaning': 'The audit operands cannot produce a plan: the records file carries no bad/good trajectory pair, the retain file carries no text, an objective is not one finite scalar, or an eps/floor/top value cannot make a score.',
+        'agent_action': 'Read the message: it names the records/retain/operand that failed. A records file is the .pt `capture` wrote, and it must hold at least one label "bad" and one "good" row.'},
+    'BEHAVIOR_RETENTION_TIE': {
+        'meaning': 'Every parameter tensor the behaviour objective moves is moved by the retention objective in the same behaviour/(retention+eps) ratio, so the ranking separates nothing. Emitting a target plan from equal scores would be noise dressed as a ranking.',
+        'agent_action': 'Use a sharper behaviour contrast or a cleaner retain set (or report the tie as the finding). Do not lower the floor or add a tie-breaker: the audit refuses because the two objectives do not separate on this graph.'},
+    'GRAPH_UNTRACEABLE': {
+        'meaning': 'The probe forward completed without any parameter tensor entering the dispatch tape (or the tape itself failed), so the number of times each tensor is used per forward cannot be counted and `multi_use` cannot be decided.',
+        'agent_action': 'Audit a model whose forward actually consumes its parameters, or pass a probe batch on the behaviour trajectory. An unused parameter is not evidence of a single-use graph.'},
     'INDEX_INVALID': {
         'meaning': 'safetensors-apply found no usable *.safetensors.index.json and no single model*.safetensors at the source; nothing was written.',
         'agent_action': 'Point --source at the checkpoint directory or at its index.json; a Hub download that stopped mid-way has no index and is not a checkpoint.'},
@@ -631,6 +643,51 @@ EXPLAINER = {
     'LAYERS_UNRESOLVED': {
         'meaning': "A layer index in a plan is outside the artifact's own layer count, or a symbolic last layer was used without an artifact to resolve it.",
         'agent_action': "Pass --gguf to resolve layer indices against the real stack, or state explicit first/last inside the artifact's layer count."},
+    'RECIPE_SCHEMA': {
+        'meaning': 'A recipe file is not parseable in the canonical YAML subset, or its schema is '
+                   'not jdewitt-recipe-v1. Nothing was applied.',
+        'agent_action': 'Re-export the recipe or fix the schema line; the reader accepts block '
+                        'mappings/sequences and plain scalars only, with two-space nesting.'},
+    'RECIPE_BAD_FIELD': {
+        'meaning': 'A recipe field is missing, unknown or out of range; the message names the '
+                   'field. Nothing was written.',
+        'agent_action': 'Fix the named field; targets are kind/layers/strength rules over '
+                        'attn|mlp, and strength must be 0..6.'},
+    'RECIPE_BASE_UNBOUND': {
+        'meaning': 'The recipe records base.sha256 as null, so it is not bound to the bytes it was '
+                   'measured on; apply refuses to guess which artifact it belongs to.',
+        'agent_action': 'Fill base.sha256 with the artifact digest (sha256sum BASE) or re-export '
+                        'from a manifest that records it.'},
+    'RECIPE_BASE_MISMATCH': {
+        'meaning': 'The base artifact (or the second recipe in a stack) names different bytes: its '
+                   'sha256, id or revision differs from the recipe. Nothing was read or written.',
+        'agent_action': 'Apply the recipe to the artifact it names, or re-export/stack against this '
+                        'artifact; never edit a base the directions were not fitted through.'},
+    'RECIPE_AXIS_MISSING': {
+        'meaning': 'The recipe names no axis file, the path does not exist, or a .pt axis needs '
+                   'torch from the fit extra. A recipe carries strengths, not directions.',
+        'agent_action': 'Set axis.path to an rdo-pt/ablagent axis (.pt) or export it as .npz, and '
+                        'install the fit extra only if a .pt is what you have.'},
+    'RECIPE_AXIS_MISMATCH': {
+        'meaning': 'The axis file disagrees with the recipe: its sha256, direction key or rank is '
+                   'not the one the recipe records. Nothing was edited.',
+        'agent_action': 'Re-export the recipe from the run that produced this axis, or fix rank/key '
+                        'to the axis actually on disk.'},
+    'RECIPE_TARGET_UNRESOLVED': {
+        'meaning': 'The recipe targets no tensor this artifact carries (no writeback projection at '
+                   'the named layer band, or a per-target direction the artifact cannot name).',
+        'agent_action': 'Check the layer band against the artifact and that the axis was fitted on '
+                        'the same model; the refusal lists the offered writeback names.'},
+    'RECIPE_CONFLICT': {
+        'meaning': 'Two recipes ask for different edits on the same tensor: a shared (layer, kind) '
+                   'at a different strength, a different rank, or a different codec.',
+        'agent_action': 'Make the overlapping rules agree, or narrow one band so the tensors are '
+                        'disjoint; two sizes on one tensor is two runs, not a stack.'},
+    'RECIPE_KL_BUDGET': {
+        'meaning': 'The recorded divergence costs of the recipes being stacked sum past the 0.10-nat '
+                   'budget, so the stack was refused before writing.',
+        'agent_action': 'Drop a recipe, lower a strength or shorten a band and re-measure; do not '
+                        'raise the budget to force the stack through.'},
     'PLUGIN_MISSING': {
         'meaning': 'A scorer/modifier plugin module, plugin file or --scorers config does not exist '
                    '(or a dotted module does not import), so nothing was scored.',
@@ -1085,6 +1142,24 @@ class SensitivityRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class GraphAuditRefused(ValueError):
+    """`graph-audit` cannot emit a target plan; ``code`` names why.
+
+    GRAPH_AUDIT_EXTRA_MISSING: torch (or transformers, for a model run) from the ``fit`` extra is not
+    importable, so no forward ran. GRAPH_AUDIT_INPUT: a records file carries no usable contrasting
+    trajectories, a retain file carries no text, an eps/floor/top operand cannot produce a score, or
+    an objective is not one finite scalar. BEHAVIOR_RETENTION_TIE: every parameter tensor the
+    behaviour objective moves is moved by the retention objective in the same ratio, so the ranking
+    separates nothing and a target plan would be noise. GRAPH_UNTRACEABLE: no parameter tensor was
+    observed entering the probe forward under the dispatch tape, so use counts (and therefore
+    ``multi_use``) cannot be decided from this graph. The refusal is raised before any weight is
+    written; the audit itself never writes one.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
 class UpdateRefused(ValueError):
     """The additive-update engine cannot fit the step it was asked for; ``code`` names why.
 
@@ -1364,7 +1439,7 @@ def error_code(exception):
                              JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
-                             RepackRefused, RecipeRefused, GraphTraceRefused,
+                             RepackRefused, RecipeRefused, GraphTraceRefused, GraphAuditRefused,
                              BackendRefused, BackendPrimitiveUnsupported, EngineRefused)):
         return exception.code
     for cls, code in ((SearchRejected, 'SEARCH_REJECTED'),

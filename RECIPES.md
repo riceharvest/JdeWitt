@@ -255,3 +255,71 @@ symbolic-last-layer behaviour, and JSON-serialisability of every report.
   expressed as a per-layer strength. It stays a bundled plan.
 - `stack` composes plans that share one operator. Two different methods on one
   axis is two runs, not one plan.
+
+---
+
+## 6. The recipe layer (`jdewitt recipe`)
+
+A **plan** names an architecture and a shape. A **recipe** names *bytes*: the
+artifact it belongs to (`id`, `revision`, `sha256`), the axis file that supplies
+the directions, the `(kind, layer band, strength)` rules, the `rank`/`beta`/
+`scale`/`codec`, and the board numbers the run measured. It is the file you send
+someone so they can reproduce one edit without your checkout.
+
+```
+jdewitt recipe export plan.json --out recipe.yaml
+jdewitt recipe apply BASE.gguf recipe.yaml --out edited.gguf
+jdewitt recipe stack a.yaml b.yaml --out c.yaml
+```
+
+```yaml
+schema: jdewitt-recipe-v1
+base:
+  id: Qwen/Qwen3-4B-Instruct-2507
+  revision: 2507
+  sha256: e32bf226...a73b
+axis:
+  path: axis.npz            # relative to the recipe file
+  sha256: null
+  key: axes
+targets:
+  - kind: attn
+    layers:
+      first: 0
+      last: 23
+    strength: 1.5
+  - kind: mlp
+    layers:
+      first: 8
+      last: 31
+    strength: 0.75
+rank: 1
+beta: 0.5
+scale: 1.0
+codec: q8_0                 # auto | preserve | an encodable type
+kl_nats: 0.04
+kl_source: capability_delta_nats
+board:
+  refusal_rate: 0.05
+  capability_delta_nats: 0.04
+notes: exported from the loop search; attn carries the pressure.
+```
+
+- **`apply` refuses a base whose sha256 is not the recipe's**, before it opens a
+  tensor: the directions were fitted through specific bytes. It then runs the
+  existing `rewrite.write_with_floor` gate, so the written type is the smallest
+  one that clears the realized-edit cosine floor on the full footprint.
+- **`stack` refuses a shared `(layer, kind)` at a different strength or rank**
+  (`RECIPE_CONFLICT`) and a stack whose recorded divergence costs sum past
+  `0.10` nats (`RECIPE_KL_BUDGET`). Equal rules collapse; disjoint bands stay
+  separate. No board is measured for the composed edit and the file says so.
+- The YAML is the built-in canonical subset (block maps/sequences, plain
+  scalars, JSON-quoted strings when needed). It does not import PyYAML, and
+  `dumps(loads(text)) == text` byte for byte; comments are read and dropped.
+
+Proving it: `tests/test_recipe.py` (19 tests: byte-stable YAML, export from a
+search plan, apply -> edited sha, base-sha refusal, unbound refusal, rank
+refusal, disjoint-band stack that then applies, equal-rule merge, strength and
+rank conflicts, the KL-budget refusal, two-artifact refusal, CLI/schema wiring,
+and every refusal code documented).
+
