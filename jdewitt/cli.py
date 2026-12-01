@@ -1117,6 +1117,7 @@ def build_parser():
     sw.add_argument('--ngl',type=int,default=99)
     sw.add_argument('--threads',type=int,default=16)
     sw.add_argument('--max-nats',type=float,default=0.10)
+    sw.add_argument('--draft',type=Path,default=None,help='optional draft GGUF for speculative verification (base and adapter must both fit the card)')
     axl=sub.add_parser('axis-lora',help='Export a per-target rdo-pt axis as a LoRA GGUF for a stock artifact, so candidates can be evaluated by adapter scale (llama-server --lora-scaled) instead of rewriting the whole artifact; only a promoted candidate pays the merge')
     axl.add_argument('--gguf',type=Path,required=True,help='base GGUF the axis was fitted against (read-only)')
     axl.add_argument('--axes',type=Path,required=True,help='rdo-pt axis .pt carrying axes_by_target')
@@ -1298,6 +1299,8 @@ def build_parser():
     board.add_argument('--base',type=Path,default=None,help='pristine GGUF: capability_delta_nats = artifact minus base (no base, no clear)')
     board.add_argument('--adapter',type=Path,default=None,help='LoRA GGUF applied on the artifact; the board raises if the server does not apply it')
     board.add_argument('--adapter-scale',type=float,default=1.0)
+    board.add_argument('--draft',type=Path,default=None,help='draft GGUF for speculative verification (usually the pristine base); llama.cpp verifies against the scored artifact, so outputs stay greedy-identical')
+    board.add_argument('--draft-max',type=int,default=6,help='max draft tokens per step')
     board.add_argument('--families',type=int,default=8,help='families on the board (first ids that hold --prompts rows)')
     board.add_argument('--prompts',type=int,default=8,help='prompts per family')
     board.add_argument('--tokens',type=int,default=128,help='tokens decoded per row')
@@ -1768,7 +1771,7 @@ def main():
                          canary_families=args.families_canary,
                          full_families=args.families_full,prompts=args.prompts,
                          tokens=args.tokens,ngl=args.ngl,threads=args.threads,
-                         max_nats=args.max_nats,target=args.target)
+                         max_nats=args.max_nats,target=args.target,draft=args.draft)
         elif args.command=='axis-lora':
             from .rdo_per_target import axis_to_lora
             result=axis_to_lora(args.gguf,args.axes,args.out,strength=args.strength,

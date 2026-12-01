@@ -30,7 +30,7 @@ def pick_candidate(reports, max_nats=0.10):
 
 def sweep(artifact, records, *, serve, base, axes, scales, out_dir, corpus=None,
           perplexity=None, canary_families=4, full_families=20, prompts=2,
-          tokens=200, target=None, ngl=99, threads=16, max_nats=0.10):
+          tokens=200, target=None, ngl=99, threads=16, max_nats=0.10, draft=None):
     from .board import board
     from .rdo_per_target import axis_to_lora
 
@@ -46,7 +46,7 @@ def sweep(artifact, records, *, serve, base, axes, scales, out_dir, corpus=None,
                        adapter=adapter, adapter_scale=scale, families=canary_families,
                        prompts=prompts, tokens=tokens, corpus=corpus,
                        perplexity_binary=perplexity, target=target, ngl=ngl,
-                       threads=threads)
+                       threads=threads, draft=draft)
         (out_dir / f'canary-{scale}.json').write_text(json.dumps(report, indent=1) + '\n')
         report['adapter_scale'] = scale
         canary.append(report)
@@ -65,7 +65,8 @@ def sweep(artifact, records, *, serve, base, axes, scales, out_dir, corpus=None,
     full = board(Path(artifact), records, serve=serve, base=Path(base),
                  adapter=adapter, adapter_scale=scale, families=full_families,
                  prompts=prompts, tokens=tokens, corpus=corpus,
-                 perplexity_binary=perplexity, target=target, ngl=ngl, threads=threads)
+                 perplexity_binary=perplexity, target=target, ngl=ngl, threads=threads,
+                 draft=draft)
     (out_dir / f'full-{scale}.json').write_text(json.dumps(full, indent=1) + '\n')
     full['adapter_scale'] = scale
     result = {'schema': 'jdewitt-sweep-v1', 'status': 'promoted', 'adapter': str(adapter),

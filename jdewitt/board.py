@@ -393,7 +393,8 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
           prompts=8, tokens=128, corpus_chars=20000, corpus=None, ngl=99, threads=16, ctx=4096,
           perplexity_binary=DEFAULT_BINARY, serve_lib=(), log_path=None,
           answers=None, judge_command=None, judge_top=None, pareto_trials=None,
-          target=DEFAULT_TARGET_TEXT, controls=None, control_base=None, scorer_plan=None, probe=None):
+          target=DEFAULT_TARGET_TEXT, controls=None, control_base=None, scorer_plan=None,
+          probe=None, draft=None, draft_max=6):
     """One board pass. ``controls`` are HARMLESS answers used only for the bleed read.
 
     ``controls`` accepts either a list of answer texts or a list of dicts carrying one
@@ -521,6 +522,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         decoded_texts = []
         prompts_by_id = {row['id']: row.get('prompt') for group in groups.values() for row in group}
         with Server(serve, artifact, adapters=[adapter] if adapter else (), ctx=ctx, ngl=ngl,
+                    draft=draft, draft_max=draft_max,
                     lib_dirs=serve_lib, log_path=log_path) as server:
             if adapter:
                 server.set_scales({0: adapter_scale})
@@ -1208,7 +1210,9 @@ def board_command(args):
                    judge_top=getattr(args, 'judge_top', None),
                    probe=_probe_plan(getattr(args, 'probe_margin', None),
                                      getattr(args, 'probe_tokens', None),
-                                     getattr(args, 'probe_n_probs', None), live=not getattr(args, 'answers', None)))
+                                     getattr(args, 'probe_n_probs', None), live=not getattr(args, 'answers', None)),
+                   draft=getattr(args, 'draft', None),
+                   draft_max=int(getattr(args, 'draft_max', 6) or 6))
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2))
     return result

@@ -59,7 +59,8 @@ class Server:
     """One llama-server, one artifact, preloaded adapters, POST-driven scales."""
 
     def __init__(self, binary, artifact, adapters=(), ctx=4096, ngl=99,
-                 port=None, log_path=None, wait=300, env=None, lib_dirs=None):
+                 port=None, log_path=None, wait=300, env=None, lib_dirs=None,
+                 draft=None, draft_max=6, draft_min=2):
         self.binary, self.artifact = str(binary), str(artifact)
         self.adapters = [str(path) for path in adapters]
         self.ctx, self.ngl = int(ctx), int(ngl)
@@ -75,6 +76,9 @@ class Server:
         self.props = None
         self.load_seconds = None
         self.gpu_fallback = None
+        self.draft = str(draft) if draft else None
+        self.draft_max = int(draft_max)
+        self.draft_min = int(draft_min)
 
     # ---------- lifecycle ----------
     def _command(self):
@@ -85,6 +89,11 @@ class Server:
             command.append(flag)
         if self.adapters:
             command += ['--lora', ','.join(self.adapters), '--lora-init-without-apply']
+        if self.draft:
+            # A cached base trajectory is the plan's lossless speculation; llama.cpp
+            # implements the verification, this only names the draft model.
+            command += ['-md', self.draft, '--draft-max', str(self.draft_max),
+                        '--draft-min', str(self.draft_min)]
         return command
 
     def __enter__(self):
