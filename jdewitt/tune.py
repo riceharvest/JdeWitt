@@ -33,6 +33,7 @@ import time
 from pathlib import Path
 
 from .answers import atomic_json
+from .nextsteps import module_line, script_line, with_comment
 from .errors import NoVerifiedAdapter
 from .profiles import (build_profile, is_flat, layer_axis, profile_name, profiled_axes,
                        self_check)
@@ -1227,15 +1228,18 @@ def tune_command(args):
     atomic_json(out_dir / 'tune.json', report)
 
     def merge_command(arm=None):
-        layers_flag = ''
+        arguments = ['build', '--gguf-in', args.gguf, '--in-place',
+                     '--records', args.records,
+                     '--shape', arm['shape'] if arm else '<shape>',
+                     '--scale', arm['scale'] if arm else '<scale>',
+                     '--gguf-targets', 'auto']
         if arm is not None and arm['layers'] != [first_layer, last_layer]:
-            layers_flag = f" --only-layers {arm['layers'][0]}-{arm['layers'][1]}"
-        command = (f"python -m jdewitt.spanfit build --gguf-in {args.gguf} --in-place "
-                   f"--records {args.records} --shape {arm['shape'] if arm else '<shape>'} "
-                   f"--scale {arm['scale'] if arm else '<scale>'}{layers_flag} --gguf-targets auto")
+            arguments += ['--only-layers', f"{arm['layers'][0]}-{arm['layers'][1]}"]
+        command = module_line('jdewitt.spanfit', *arguments)
         if arm is not None and arm.get('profile', 'flat') != 'flat':
-            command += (f"  # profile {arm['profile']} is not expressible here: "
-                        f"drop --no-verify and tune merges it itself")
+            command = with_comment(
+                command, f"profile {arm['profile']} is not expressible here: "
+                         f"drop --no-verify and tune merges it itself")
         return command
 
     def cert_steps(arm):
@@ -1250,9 +1254,11 @@ def tune_command(args):
         return [
             f'# screen verdict on {arm["family"]}@arm scale {arm["scale"]}: '
             f'{state.get("state")} ({arm["screen"]["verdicts"]})',
-            f'python scripts/cascade_verify.py --gguf {args.gguf} --suite '
-            f'verification/harsh-suites/holdout.jsonl --k 150 --cap 600  # agent reads the '
-            f'escalations; certify at ONE serve config and record the argv',
+            with_comment(script_line('scripts/cascade_verify.py', '--gguf', args.gguf,
+                                     '--suite', 'verification/harsh-suites/holdout.jsonl',
+                                     '--k', 150, '--cap', 600),
+                         'agent reads the escalations; certify at ONE serve config '
+                         'and record the argv'),
         ]
     if winner is None or args.no_verify:
         report['next'] = [merge_command(winner)]
@@ -1465,7 +1471,8 @@ def tune_command(args):
     if args.keep_merged:
         report['next'] = [
             f'# artifact now carries {winner["family"]} at scale {winner["scale"]}',
-            'python scripts/cascade_verify.py ... (agent shape read is the certification, R2)',
+            with_comment(script_line('scripts/cascade_verify.py'),
+                         'agent shape read is the certification (R2)'),
         ]
     else:
         if revert:

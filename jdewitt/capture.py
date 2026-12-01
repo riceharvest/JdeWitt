@@ -44,6 +44,7 @@ from torch import nn
 from .answers import atomic_json
 from .chat import render_chat
 from .errors import NoVerifiedAdapter
+from .nextsteps import module_line
 from .margin import MarginRefused, MarginUnavailable, margin_at_position, resolved_pairs, token_table
 from .refusal_shape import classify, screen_short
 
@@ -871,17 +872,20 @@ def capture_command(args):
                 f"outcome (wrong checkpoint or a different hidden width).")
         else:
             report["next"] = [
-                f"python -m jdewitt.spanfit build --gguf-in {args.gguf} --in-place "
-                f"--records {out} --shape perlayer --scale 1.0 --gguf-targets auto",
-                f"python -m jdewitt.spanfit axes --records {out} --out axes.pt --shape shared",
+                module_line('jdewitt.spanfit', 'build', '--gguf-in', args.gguf, '--in-place',
+                            '--records', out, '--shape', 'perlayer', '--scale', 1.0,
+                            '--gguf-targets', 'auto'),
+                module_line('jdewitt.spanfit', 'axes', '--records', out,
+                            '--out', 'axes.pt', '--shape', 'shared'),
             ]
     else:
         report["notes"].append(
             "no --gguf: pass the artifact the capture must agree with to get the exact merge "
             "command and a layer-count cross-check.")
         report["next"] = [
-            f"python -m jdewitt.spanfit build --gguf-in <artifact.gguf> --in-place "
-            f"--records {out} --shape perlayer --scale 1.0 --gguf-targets auto",
+            module_line('jdewitt.spanfit', 'build', '--gguf-in', '<artifact.gguf>',
+                        '--in-place', '--records', out, '--shape', 'perlayer',
+                        '--scale', 1.0, '--gguf-targets', 'auto'),
         ]
     if (framed_names or mirror_by_id) and getattr(args, "pairs_out", None):
         # One pair per (suite id, frame) whose framed answer is a shape-delivery

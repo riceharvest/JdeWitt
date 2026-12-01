@@ -42,8 +42,7 @@ import numpy as np
 from .vocabconjugate import load_pairs, resolve_pairs
 from .vocabremap import _portable_path, _sha256_file
 from .vocabremap_weights import (COS_FLOOR, _diff_runs, _row_vectors, _tensor_layout,
-                                 _write_revert_sidecar, discover_vocab_tensors,
-                                 next_commands as _next_commands)
+                                 _write_revert_sidecar, discover_vocab_tensors)
 
 SCHEMA = 'jdewitt.vocab-centroid/1'
 REVERT_SCHEMA = 'jdewitt.vocab-centroid-revert/1'
@@ -273,6 +272,27 @@ def _stored_cosines(out, tensor, derived, rows_edited):
             'min_centroid': round(min(_cos(stored[token_id], centroid) for token_id in ids), 6),
             'reference': ('centroid and axis are the pristine artifact\'s, taken over rows the row check '
                           'proves did not move; the shipped rows are decoded from the output file')}
+
+
+def _next_commands(weights, out_path):
+    """The applied-artifact chain, with the paths this run actually used.
+
+    ``--apply`` requires ``--out``, so a dry run's first step is the apply it did
+    not perform; the path is derived from the input so the line is runnable as
+    printed. ``gguf-revert`` takes the artifact AND its sidecar positional, so
+    both are named. A relative name would not resolve outside the checkout the
+    report was written in, which is why these lines carry the real path rather
+    than the portable form the evidence fields use.
+    """
+    from .nextsteps import cli_line, edited_artifact_next
+    source = str(Path(weights))
+    if out_path is None:
+        edited = str(Path(weights).with_name(Path(weights).stem + '-centroid' + Path(weights).suffix))
+        return edited_artifact_next(source, edited, sidecar=edited + '.revert.npz',
+                                    unfitted=cli_line('vocab-centroid', '--weights', source,
+                                                      '--out', edited, '--apply'))
+    edited = str(Path(out_path))
+    return edited_artifact_next(source, edited, sidecar=f'{edited}.revert.npz')
 
 
 def vocab_centroid(weights, table=None, mode='centroid', out=None, apply=False, json_out=None):

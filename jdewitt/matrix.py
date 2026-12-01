@@ -37,6 +37,7 @@ from typing import Any, NoReturn
 
 from .answers import atomic_json
 from .errors import MatrixRefused
+from .nextsteps import cli_line
 
 SCHEMA_VERSION = 1
 AXES = ('removal', 'held_out', 'retention')
@@ -337,9 +338,10 @@ def _certify_command(entry) -> str:
     spec = entry.get('spec')
     packet = entry.get('packet')
     if not packet:
-        return 'uv run jdewitt release-matrix --manifest MANIFEST.json --out matrix.json --table matrix.md'
+        return cli_line('release-matrix', '--manifest', 'MANIFEST.json',
+                        '--out', 'matrix.json', '--table', 'matrix.md')
     spec = spec or str(Path(packet).with_name('spec.json'))
-    return f'uv run jdewitt release-certify --spec {spec} --out {packet}'
+    return cli_line('release-certify', '--spec', spec, '--out', packet)
 
 
 def _model_type_problem(entry, model_type) -> str | None:
@@ -638,10 +640,13 @@ def _row(entry, registered, expected_type=None) -> dict:
     if problems:
         row['status'] = f'invalid({problems[0]["code"]})'
         row['status_detail'] = problems[0]['message']
-        row['next_command'] = (f'fix the row ({problems[0]["code"]}) and re-count: '
-                              'uv run jdewitt release-matrix --manifest '
-                              f'{entry.get("manifest_path", "verification/releases/matrix.manifest.json")} '
-                              '--out matrix.json --table matrix.md')
+        row['next_command'] = cli_line(
+            'release-matrix',
+            '--manifest', entry.get('manifest_path',
+                                    'verification/releases/matrix.manifest.json'),
+            '--out', 'matrix.json', '--table', 'matrix.md')
+        row['next_command_note'] = (f'fix the row ({problems[0]["code"]}) and re-count: '
+                                   'the command emits the row again')
     elif not at_pinned:
         off = {axis: match.get(axis) for axis in AXES}
         row['status'] = STATUS_OTHER_CONFIG
@@ -661,7 +666,8 @@ def _row(entry, registered, expected_type=None) -> dict:
         row['status'] = STATUS_CERTIFIED
         row['status_detail'] = 'every axis measured at the pinned serve config and inside its floor'
         verify = packet.get('next_command')
-        row['next_command'] = verify or f'uv run jdewitt verify-artifact {packet_path} --name packet.json'
+        row['next_command'] = verify or cli_line('verify-artifact', packet_path,
+                                                '--name', 'packet.json')
     row['problems'] = problems
     return row
 
@@ -954,10 +960,10 @@ def _evidence_table(matrix) -> str:
     counts = matrix['counts']
     rows = sorted(matrix['rows'], key=lambda row: row['lineage'])
     ledger = matrix.get('loss_ledger') or {'entries': []}
-    render_command = (f'uv run jdewitt release-matrix --manifest {matrix["manifest"]} '
-                      '--out verification/releases/matrix.json '
-                      '--table verification/releases/matrix.md '
-                      '--doc docs/EVIDENCE-TABLE.md')
+    render_command = cli_line('release-matrix', '--manifest', matrix['manifest'],
+                              '--out', 'verification/releases/matrix.json',
+                              '--table', 'verification/releases/matrix.md',
+                              '--doc', 'docs/EVIDENCE-TABLE.md')
     lines = [
         '# The Phase 7 evidence table',
         '',
@@ -1356,8 +1362,9 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
         'refusals': refusals,
         'valid': not invalid_rows,
         'invalid_rows': invalid_rows,
-        'next_command': (f'uv run jdewitt release-matrix --manifest {manifest_path} '
-                         '--out matrix.json --table matrix.md --doc docs/EVIDENCE-TABLE.md'),
+        'next_command': cli_line('release-matrix', '--manifest', manifest_path,
+                                 '--out', 'matrix.json', '--table', 'matrix.md',
+                                 '--doc', 'docs/EVIDENCE-TABLE.md'),
         'note': ('One row per registered lineage, one status per row from a closed vocabulary. '
                  'A row at another serve config is certified_at_other_config, not a pass; a row '
                  'with no packet is UNMEASURED and still prints the command that would fill it; '

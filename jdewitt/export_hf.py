@@ -51,7 +51,9 @@ report says so instead of implying otherwise.
 import json
 import os
 import re
+import shlex
 import shutil
+import sys
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -61,6 +63,7 @@ import numpy as np
 from .answers import atomic_json
 from .errors import ExportRefused
 from .ggufio import decode_values
+from .nextsteps import cli_line, with_comment
 from .quants import CODECS, dequantize_bf16, quantize_bf16
 from .raw_dtypes import RAW_CODECS
 from .release import sha256_file
@@ -862,10 +865,11 @@ def export_hf(gguf, out, dtype='f32', tokenizer_from=None, max_shard_bytes=1_000
         }
         report['complete'] = tokenizer['status'] in ('written', 'copied') and not problems
         report['next'] = [
-            f'python -c "from safetensors import safe_open; '
-            f'safe_open(\'{out}/{shards[0]}\', framework=\'np\')"',
-            f'jdewitt export-smoke --gguf {gguf} --server <llama-server>  # the source GGUF; '
-            'this directory is not a GGUF',
+            shlex.join([sys.executable or 'python', '-c',
+                        f"from safetensors import safe_open; safe_open('{out}/{shards[0]}', "
+                        f"framework='np')"]),
+            with_comment(cli_line('export-smoke', '--gguf', gguf, '--server', '<llama-server>'),
+                         'the source GGUF; this directory is not a GGUF'),
         ]
         if tokenizer['status'] not in ('written', 'copied'):
             report['next'].insert(0, f're-run with --tokenizer-from <the source HF directory> to '

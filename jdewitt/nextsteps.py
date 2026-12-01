@@ -6,11 +6,42 @@ Every report ends with the command an agent should run next. A hardcoded
 often a system interpreter without this package, so the handoff fails at the
 first step with an import error that looks like a broken tool. Emitting
 ``sys.executable`` makes the printed command the one that already worked.
+
+The *form* matters as much as the interpreter: a bare ``jdewitt`` is a console
+script that only exists in an installed environment, so a source checkout (the
+way this tool is actually run for experiments) prints a command that fails with
+127. Every line therefore goes through ONE resolver that records the module form
+this process is running — ``<interpreter> -m jdewitt.cli`` — so a report can only
+hand back a command this same installation can execute.
 """
 from __future__ import annotations
 
+import importlib.util
 import shlex
 import sys
+
+ENTRY_MODULE = 'jdewitt.cli'
+
+_ENTRY = None
+
+
+def entry_point():
+    """The module form this process runs, resolved once and recorded verbatim.
+
+    ``importable`` is measured with ``find_spec`` (no module body is executed) so
+    a caller can report whether the command it prints is reachable from here
+    instead of asserting it.
+    """
+    global _ENTRY
+    if _ENTRY is None:
+        try:
+            importable = importlib.util.find_spec(ENTRY_MODULE) is not None
+        except (ImportError, ValueError):  # a broken/partial install is not a crash here
+            importable = False
+        _ENTRY = {'form': 'module', 'module': ENTRY_MODULE,
+                  'interpreter': sys.executable or 'python',
+                  'importable': importable}
+    return dict(_ENTRY)
 
 
 def module_command(module, *args):
@@ -26,9 +57,49 @@ def module_line(module, *args):
 
 def cli_command(*args):
     """The jdewitt CLI under the current interpreter."""
-    return module_command('jdewitt.cli', *args)
+    return module_command(ENTRY_MODULE, *args)
 
 
 def cli_line(*args):
     """Shell-quoted jdewitt CLI command under the current interpreter."""
     return shlex.join(cli_command(*args))
+
+
+def with_comment(line, comment):
+    """A next line plus its human note, kept OUT of the argv.
+
+    ``shlex.join`` would quote a trailing ``#`` comment into an argument, so the
+    note is appended after the quoted command instead of being passed to it.
+    """
+    return f'{line}  # {comment}' if comment else line
+
+
+def script_line(script, *args):
+    """Interpreter + a repository script, using the interpreter running this process.
+
+    Same rule as :func:`cli_line`: a bare ``python`` is whatever PATH resolves to,
+    which is frequently an interpreter without this project's dependencies. The
+    script is emitted as given (relative to the repository root the report belongs
+    to), only the interpreter is pinned.
+    """
+    return shlex.join([sys.executable or 'python', str(script), *[str(arg) for arg in args]])
+
+
+def edited_artifact_next(source, edited, sidecar=None, unfitted=None):
+    """The inspect -> diff -> revert chain a weight-editing command hands back.
+
+    ``unfitted`` is the command that still has to run when the edited artifact
+    does not exist yet (a dry run), so the chain is executable either way: every
+    line names concrete paths and every positional argument the target parser
+    requires, including ``gguf-revert``'s sidecar. Nothing here is a placeholder
+    an agent has to fill in before a shell can run it.
+    """
+    steps = []
+    if unfitted:
+        steps.append(unfitted)
+    steps.append(cli_line('gguf-inspect', edited))
+    if source:
+        steps.append(cli_line('gguf-tensor-diff', source, edited))
+    if sidecar:
+        steps.append(cli_line('gguf-revert', edited, sidecar))
+    return steps

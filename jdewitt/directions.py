@@ -81,6 +81,7 @@ from typing import TYPE_CHECKING, Any
 
 from .clock import now_iso
 from .errors import DirectionRejected
+from .nextsteps import module_line
 from .spanfit import (_LazyModule, _contrast_spread, _refuse_degenerate_contrast,
                       _row_tensor, _whitener)
 
@@ -1007,8 +1008,8 @@ def _summary(payload: dict, path: Path, digest: str, args) -> dict:
                                or None),
     }
     if args.gguf is not None and axes is not None:
-        summary["next"] = (f"python -m jdewitt.spanfit build --gguf-in {args.gguf} "
-                           f"--in-place --axes {path}")
+        summary["next"] = module_line('jdewitt.spanfit', 'build',
+                                      '--gguf-in', args.gguf, '--in-place', '--axes', path)
     return summary
 
 
@@ -1056,8 +1057,9 @@ def fit_command(args) -> dict:
                                  {kind: list(tensor.shape) for kind, tensor
                                   in chosen["axes_by_kind"].items()})}
         if args.axis is not None and getattr(args, "gguf", None):
-            body["next"] = (f"python -m jdewitt.spanfit build --gguf-in {args.gguf} "
-                            f"--in-place --axes {args.out}")
+            body["next"] = module_line('jdewitt.spanfit', 'build',
+                                       '--gguf-in', args.gguf, '--in-place',
+                                       '--axes', args.out)
         if args.report is not None:
             args.report.parent.mkdir(parents=True, exist_ok=True)
             args.report.write_text(json.dumps(body, indent=1) + "\n", encoding="utf-8")

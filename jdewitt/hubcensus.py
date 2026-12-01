@@ -25,6 +25,7 @@ from pathlib import Path
 
 from .architectures import ARCHITECTURES
 from .clock import now_iso
+from .nextsteps import cli_line
 
 UNTYPED_LABEL = 'no-model-type'
 
@@ -71,10 +72,11 @@ def census_next_steps(worklist):
     for row in worklist:
         model = row['example_models'][0] if row.get('example_models') else '<checkpoint>'
         slug = row['model_type'].replace('/', '-')
-        artifact = f'"<{slug}-artifact.gguf>"'
-        steps.append(f'uv run jdewitt capture --model {model} --suite "<suite.jsonl>" '
-                     f'--ctx-size 4096 --out records-{slug}.pt --gguf {artifact}')
-        steps.append(f'uv run jdewitt tune --gguf {artifact} --records records-{slug}.pt')
+        artifact = f'<{slug}-artifact.gguf>'
+        steps.append(cli_line('capture', '--model', model, '--suite', '<suite.jsonl>',
+                              '--ctx-size', 4096, '--out', f'records-{slug}.pt',
+                              '--gguf', artifact))
+        steps.append(cli_line('tune', '--gguf', artifact, '--records', f'records-{slug}.pt'))
     return steps
 
 

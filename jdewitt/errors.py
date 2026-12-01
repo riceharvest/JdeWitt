@@ -47,6 +47,15 @@ class CancelRequested(RuntimeError):
 
 
 EXPLAINER = {
+    'EXTRA_MISSING': {
+        'meaning': 'An optional dependency a command needs is not importable in the interpreter '
+                   'that ran it (usually the "fit" extra: torch, transformers, optuna, bitsandbytes). '
+                   'The command stopped at its import line: no model was loaded and nothing was '
+                   'written.',
+        'agent_action': 'Install the extra the message names in the SAME interpreter that ran the '
+                        'command (pip install "jdewitt[fit]"), or use a command that does not need '
+                        'it. This is a typed failure, not a broken installation: re-running without '
+                        'the package will fail the same way.'},
     'SEARCH_REJECTED': {'meaning': 'The searcher finished without any candidate passing selection.',
                         'agent_action': 'Do not lower gates to force a result; inspect suite and judge validity first.'},
     'UNSUPPORTED_METHOD': {'meaning': 'The requested method is not implemented in this build.',
@@ -609,7 +618,7 @@ def explain_error(code):
     if code not in EXPLAINER:
         raise ValueError(f'Unknown error code {code!r}; known codes: {", ".join(sorted(EXPLAINER))}')
     return {'code': code, **EXPLAINER[code],
-            'envelope': 'Failures print {"error":{"code","type","message","command"}} and, when the refusal knows the recovery step, a "next" command; argument errors exit 2.'}
+            'envelope': 'Failures print {"error":{"code","type","message","command"}} and, when the refusal knows the recovery step, a "next" command; argument errors exit 2. The full code table is `commands.exit_codes` (0 success, 1 stable failure, 2 argument error, 3 verify had nothing to compare).'}
 
 
 class BudgetExhausted(RuntimeError):
@@ -1218,8 +1227,44 @@ class RecipeRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class ExtraMissing(RuntimeError):
+    """An optional dependency is not importable where a command needed it.
+
+    A command half that needs the ``fit`` extra (or any other optional package)
+    raises ``ImportError``/``ModuleNotFoundError`` from the import line. Left
+    uncaught that is a traceback on stderr, which no agent can branch on and which
+    reads like a broken installation rather than a missing extra. The CLI wraps it
+    into this typed failure so the envelope carries a code, the package name and
+    the install line, and the exit is the ordinary stable failure (1).
+    """
+    code = 'EXTRA_MISSING'
+
+    def __init__(self, message, package=None, command=None):
+        self.package = package
+        self.command = command
+        self.detail = message
+        super().__init__(f'{self.code}: {message}')
+
+
+def wrap_import_error(error, command=None):
+    """Turn an ImportError from inside a command into :class:`ExtraMissing`."""
+    package = getattr(error, 'name', None) or None
+    missing = package or str(error) or type(error).__name__
+    hint = (f'{missing} is not importable in this interpreter, so the command could not '
+            f'run; install the optional extra that provides it (pip install "jdewitt[fit]" '
+            f'or the package named) and re-run in the same interpreter. Nothing was '
+            f'loaded, nothing was written')
+    return ExtraMissing(hint, package=package, command=command)
+
+
 def error_code(exception):
     """Stable machine-readable code for expected CLI/API failures."""
+    if isinstance(exception, ExtraMissing):
+        return exception.code
+    if isinstance(exception, ImportError):
+        # Anything that escaped a command unchecked still gets the typed code
+        # instead of a traceback.
+        return ExtraMissing.code
     if isinstance(exception, (AdapterCardRefused, ForeignArtifactRefused, CertifyRefused,
                              MatrixRefused, ReleaseRefused, BankRefused, BankApplyRefused,
                              EditRefused, RouteRefused, AblagentRefused, ReprobeRefused,

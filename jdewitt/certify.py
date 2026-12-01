@@ -36,6 +36,7 @@ from typing import Any, NoReturn
 
 from .answers import atomic_json
 from .errors import CertifyRefused
+from .nextsteps import cli_line
 from .refusal_check import PATTERNS, PATTERNS_WIDE
 from .stats import cohens_h, paired_permutation_test, wilson_interval
 
@@ -799,8 +800,8 @@ def release_certify(spec_path, out_path=None):
         'measured': True,
         'disagreements': disagreements,
         'evidence_gaps': gaps,
-        'next_command': f'uv run jdewitt verify-artifact {out_path} --name packet.json'
-                        if out_path else 'uv run jdewitt verify-artifact PACKET.json --name packet.json',
+        'next_command': cli_line('verify-artifact', out_path or 'PACKET.json',
+                                 '--name', 'packet.json'),
         'note': 'One arm, both axes, one serve config per axis, read from saved waves only. '
                 'Removal is wording removal under BOTH inventories and is not a delivery claim '
                 '(R6): the shape verdicts sit beside it. A false pinned_cert_match is the honest '

@@ -452,6 +452,28 @@ def _token_rows(normalized, ids):
     return [{'id': index, 'token': normalized['inverse'].get(index)} for index in ids]
 
 
+def _next_commands(source, tokens, value, out_path):
+    """The repaired-artifact chain, with the paths this run actually used.
+
+    ``--apply`` requires ``--out``, so a dry run's first line is the apply it did
+    not perform; the path is derived from the input so the line is runnable as
+    printed. The second line re-reads the realized scale on the SHIPPED file, and
+    the third restores it (``--revert`` defaults its sidecar to
+    ``<gguf>.revert.npz``, written beside ``--out``).
+    """
+    from .nextsteps import cli_line
+    target = (str(Path(out_path)) if out_path is not None else
+              str(Path(source).with_name(Path(source).stem + '-repair' + Path(source).suffix)))
+    steps = []
+    if out_path is None:
+        steps.append(cli_line('vocab-repair', '--gguf', str(source), '--tokens', tokens,
+                              '--alpha', value, '--out', target, '--apply'))
+    steps += [cli_line('vocab-repair', '--gguf', target, '--tokens', tokens,
+                       '--alpha', value, '--dry-run'),
+              cli_line('vocab-repair', '--gguf', target, '--revert')]
+    return steps
+
+
 def vocab_repair(gguf=None, tokens=None, alpha=None, out=None, apply=False,
                  revert=False, dry_run=False, allow_many=False, sidecar=None,
                  json_out=None):
@@ -632,11 +654,7 @@ def vocab_repair(gguf=None, tokens=None, alpha=None, out=None, apply=False,
         'rows': rows,
         'dry_run_measurement': dry,
         'verdict': {'ok': not problems, 'problems': problems, 'notes': notes},
-        'next': {'commands': [
-                     f'jdewitt vocab-repair --gguf <out> --tokens {tokens} --alpha {value} '
-                     f'--dry-run',
-                     'run a board or screen on the repaired file: the repair is claimed to '
-                     'change termination, and only generation measures that'],
+        'next': {'commands': _next_commands(source, tokens, value, out_path),
                  'note': ('no behavioural claim is made here. The effect of the repair must be '
                           'measured by a board/screen run afterwards; a weight edit alone does '
                           'not show that empty answers stopped.')},

@@ -39,8 +39,7 @@ import numpy as np
 
 from .vocabremap import _merge_ranks, _portable_path, _sha256_file, resolve
 from .vocabremap_weights import (COS_FLOOR, _diff_runs, _row_vectors, _tensor_layout,
-                                 _write_revert_sidecar, discover_vocab_tensors,
-                                 next_commands as _next_commands)
+                                 _write_revert_sidecar, discover_vocab_tensors)
 
 PAIRS_SCHEMA = 'jdewitt.vocab-conjugate-pairs/1'
 SCHEMA = 'jdewitt.vocab-conjugate/1'
@@ -269,6 +268,26 @@ def _row_identity(source, out, tensor, permutation, chunk_rows=8192):
         'note': ('a transposition preserves the row multiset, so no row norm is gained or lost; the check is '
                  'that out[mapped] is byte-for-byte in[mapped partner] and nothing else moved'),
     }
+
+
+def _next_commands(weights, out_path):
+    """The applied-artifact chain, with the paths this run actually used.
+
+    ``--apply`` requires ``--out``, so a dry run's first step is the apply it did
+    not perform; the path is derived from the input so the line is runnable as
+    printed. ``gguf-revert`` takes the artifact AND its sidecar positional, so
+    both are named. These carry the real path rather than the portable evidence
+    form because a bare filename does not resolve outside this checkout.
+    """
+    from .nextsteps import cli_line, edited_artifact_next
+    source = str(Path(weights))
+    if out_path is None:
+        edited = str(Path(weights).with_name(Path(weights).stem + '-conjugate' + Path(weights).suffix))
+        return edited_artifact_next(source, edited, sidecar=edited + '.revert.npz',
+                                    unfitted=cli_line('vocab-conjugate', '--weights', source,
+                                                      '--out', edited, '--apply'))
+    edited = str(Path(out_path))
+    return edited_artifact_next(source, edited, sidecar=f'{edited}.revert.npz')
 
 
 def vocab_conjugate(weights, table=None, out=None, apply=False, json_out=None):

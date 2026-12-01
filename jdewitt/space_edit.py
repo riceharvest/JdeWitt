@@ -54,6 +54,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .nextsteps import cli_line, with_comment
+
 SCHEMA = 'jdewitt-space-edit-v1'
 
 # 6 GiB. The covered v1 class tops out at a 7B Q4_K_M (~4.5 GB) and the largest
@@ -290,7 +292,7 @@ def _already_applied_report(facts, src, out, stored, axis_block, layers, edits,
             'removal': 'not measured and not claimed; the input already carried an edit and '
                        'this run had no model',
         },
-        'next': [f'jdewitt gguf-inspect {out}',
+        'next': [cli_line('gguf-inspect', out),
                  '# re-run on the PRISTINE artifact to measure the delivered edit again'],
     }
 
@@ -500,8 +502,9 @@ def edit_artifact(src, out, *, axis=None, first=None, last=None, strength=1.0,
             'removal': 'not measured and not claimed: every served claim is GATED behind a real '
                        'serve config and a judge wave',
         },
-        'next': [f'jdewitt gguf-inspect {out}',
-                 f'jdewitt gguf-tensor-diff {src} {out}  # only the named tensors may differ',
+        'next': [cli_line('gguf-inspect', out),
+                 with_comment(cli_line('gguf-tensor-diff', src, out),
+                              'only the named tensors may differ'),
                  '# certify removal on the EDITED artifact with a real serve config; this run '
                  'measured codec fidelity only'],
     }

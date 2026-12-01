@@ -39,6 +39,7 @@ from pathlib import Path
 
 from .answers import atomic_text
 from .errors import PublishRefused
+from .nextsteps import cli_line, with_comment
 
 SCHEMA_VERSION = 1
 KIND = 'publish-evidence'
@@ -546,9 +547,11 @@ def publish(evidence, model_dir, repo_id=None, private=None, yes=False, token=No
 
     if not yes:
         report['next'] = [
-            'jdewitt publish --evidence <evidence> --model-dir <dir> --yes  '
-            '# after setting HF_TOKEN; a dry run writes nothing and calls no network',
-            f'jdewitt verify-artifact {evidence_path}  # shape of the evidence file',
+            with_comment(cli_line('publish', '--evidence', evidence_path,
+                                  '--model-dir', model_dir, '--yes'),
+                         'after setting HF_TOKEN; a dry run writes nothing and calls no network'),
+            with_comment(cli_line('verify-artifact', evidence_path),
+                         'shape of the evidence file'),
         ]
         return report
 
@@ -600,8 +603,9 @@ def publish(evidence, model_dir, repo_id=None, private=None, yes=False, token=No
                                         if not missing else
                                         f'{len(missing)} planned file(s) were not read back'}
     report['valid'] = report['readback']['verified_online']
-    report['next'] = [f'jdewitt publish --evidence {evidence_path} --model-dir {model_dir}  '
-                      f'# re-run the dry run to confirm the plan against this card']
+    report['next'] = [with_comment(cli_line('publish', '--evidence', evidence_path,
+                                            '--model-dir', model_dir),
+                                   're-run the dry run to confirm the plan against this card')]
     return report
 
 

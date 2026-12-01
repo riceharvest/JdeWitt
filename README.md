@@ -41,6 +41,8 @@ pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt"
 
 `jdewitt commands` prints the whole surface as JSON, including flags, exit codes and the recommended action for every failure. Nothing in this repository requires reading the source to operate.
 
+The manifest is written to be scripted against: `tool` carries the version and the checkout digest that produced it, every argument carries its `type`, `default`, `choices` and a one-line `help`, and every command with a writer contract names its output schema. `jdewitt schemas --print NAME` emits one published schema body (redirect it straight to a file) and `jdewitt schemas --dir DIR` writes all of them. Every `next` line a report hands back names the module form the running interpreter uses (`<python> -m jdewitt.cli ...`), never a bare `jdewitt`, so it runs in a source checkout too. `exit_codes` names all four codes; `nothing_to_compare` (3) is `verify` saying the run was correct and there was no fingerprint to check, distinct from a contradicted fingerprint (1).
+
 ## Quickstart
 
 ```sh

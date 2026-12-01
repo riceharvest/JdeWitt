@@ -455,8 +455,11 @@ def _targets_block(discovered, covered, edits):
 
 
 def _next_commands(gguf, out):
-    return [f'jdewitt gguf-tensor-diff {gguf} {out}  # only the named tensors may differ',
-            f'jdewitt verify --pristine {gguf} --edited {out}  # recompute the edit fingerprint',
+    from .nextsteps import cli_line, with_comment
+    return [with_comment(cli_line('gguf-tensor-diff', gguf, out),
+                         'only the named tensors may differ'),
+            with_comment(cli_line('verify', '--pristine', gguf, '--edited', out),
+                         'recompute the edit fingerprint'),
             '# certify the EDITED artifact with a real serve config: removal is GATED, '
             'this command only measured codec fidelity']
 

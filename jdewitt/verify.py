@@ -27,6 +27,11 @@ from .quants import type_name_for_id
 
 FLOATS = {'F32': np.float32, 'F16': np.float16}
 RECOMPUTABLE = ('edited', 'untouched', 'layers', 'edit_type')
+# The verdicts that mean the comparison held, the one that means there was nothing
+# to compare, and the exit code that says so out loud (documented in `commands`).
+HOLDS = ('recomputes', 'same edit')
+NOTHING = ('unverifiable',)
+NOTHING_TO_COMPARE = 3
 NOT_RECOMPUTABLE = {
     'edit_sha256': 'hashes the fitted axes (or the explicit delta, for a delta edit); '\
                    'the file holds the re-encoded delta, not the axis',
@@ -354,6 +359,23 @@ def same_edit(pristine, first, second, rows=8, threshold=0.98, min_overlap=0.5):
                     f'({len(base)} tensors in base); rows are sampled, not exhaustive',
         'tensors': table,
     }
+
+
+def exit_code_for(verdict):
+    """One failure convention for `verify`, in one place.
+
+    ``recomputes`` and ``same edit`` mean the comparison held: exit 0. A ``mismatch``
+    or a ``different edit`` is a failed check: exit 1. ``unverifiable`` is neither —
+    the run is complete and correct, there is simply nothing to compare against (no
+    claim, no metadata fingerprint, or a claim with no recomputable field). It used
+    to leave as 1, which an agent cannot tell from a contradicted fingerprint, so it
+    has its own code (``NOTHING_TO_COMPARE``, documented in ``commands.exit_codes``).
+    """
+    if verdict in HOLDS:
+        return 0
+    if verdict in NOTHING:
+        return NOTHING_TO_COMPARE
+    return 1
 
 
 def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.98,

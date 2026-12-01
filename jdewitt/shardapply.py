@@ -52,6 +52,7 @@ import numpy as np
 
 from .data import digest
 from .errors import SafetensorsApplyRefused
+from .nextsteps import cli_line
 from .quants import dequantize_bf16, dequantize_f16, quantize_bf16, quantize_f16
 from .release import sha256_file
 from .storage import atomic_destination
@@ -451,7 +452,7 @@ def apply(source, out, edits, max_tensor_bytes=MAX_TENSOR_BYTES, verify=True, re
             'edited': {tensor: {'shard': row['shard'], 'dtype': row['dtype'], 'shape': row['shape'],
                                 'bytes': row['length'], 'scale': row['scale']}
                        for tensor, row in sorted(plan['edits'].items())},
-            'revert': f'jdewitt safetensors-apply --revert --out {out}'}
+            'revert': cli_line('safetensors-apply', '--revert', '--out', out)}
 
 
 def _apply_shard(plan, shard, tensors, *, out, backup_dir, backup_base, verify):

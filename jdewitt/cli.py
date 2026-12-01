@@ -85,27 +85,126 @@ def completion_script(parser, shell):
     raise ValueError(f'unsupported shell {shell!r}')
 
 
+def _plain_type(argument):
+    """An argument's ``type`` as a plain name an agent can branch on.
+
+    argparse stores the callable; a Path is a path (not a string that happens to
+    be printable), an int is an integer, and no type is a string.
+    """
+    kind = argument.type
+    if kind is None:
+        return 'string'
+    if kind is Path:
+        return 'path'
+    if isinstance(kind, type):
+        return {'int': 'integer', 'float': 'number', 'str': 'string'}.get(kind.__name__,
+                                                                          kind.__name__.lower())
+    return getattr(kind, '__name__', 'string')
+
+
+def _plain_default(argument):
+    """The default as JSON data, never a repr that only looks like one."""
+    import argparse as _argparse
+    if argument.default is _argparse.SUPPRESS:
+        return None
+    value = argument.default
+    if isinstance(value, Path):
+        return str(value)
+    try:
+        json.dumps(value)  # lists/tuples of strings, None, numbers, bools: kept as data
+        return value if not isinstance(value, tuple) else list(value)
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _one_line(text, argument=None):
+    """One line of help; when the parser records none, state the argument's shape.
+
+    An empty help string is a fact about the parser, not a description, so the
+    fallback says what the argument IS (positional/flag, type, required) instead
+    of inventing prose an agent might trust.
+    """
+    collapsed = ' '.join((text or '').split())
+    if collapsed:
+        return collapsed
+    if argument is None:
+        return ''
+    kind = 'positional' if not argument.option_strings else 'flag'
+    traits = [_plain_type(argument)] + (['required'] if argument.required else [])
+    return f'{kind} {argument.dest} (' + ', '.join(traits) + ')'
+
+
+def _argument_row(argument):
+    """One argument: flags, dest, required, choices, type, default, help."""
+    import argparse as _argparse
+    choices = getattr(argument, 'choices', None)
+    row = {'flags': list(argument.option_strings or [argument.dest]),
+           'dest': argument.dest,
+           'required': bool(argument.required),
+           'choices': [str(choice) for choice in choices] if choices else None,
+           'type': _plain_type(argument),
+           'default': _plain_default(argument),
+           'help': _one_line(argument.help, argument)}
+    if argument.metavar:
+        row['metavar'] = str(argument.metavar)
+    if argument.nargs is not None:
+        row['nargs'] = argument.nargs if isinstance(argument.nargs, str) else str(argument.nargs)
+    if isinstance(argument, _argparse._SubParsersAction):
+        row['subcommands'] = sorted(argument.choices)
+    return row
+
+
+def tool_identity():
+    """What produced this manifest: version, the checkout digest, and the module form.
+
+    ``checkout_digest`` is the source digest ``about`` already computes (every .py
+    in the package), so a report can be tied to the tree that printed it. The entry
+    point is recorded as the MODULE form ``nextsteps`` emits, never a bare console
+    script that only exists in an installed environment.
+    """
+    from . import __version__
+    from .agent import about
+    from .nextsteps import entry_point
+    provenance = about()
+    entry = entry_point()
+    return {'name': 'jdewitt', 'version': __version__,
+            'checkout_digest': provenance['tool_manifest_digest'],
+            'checkout_digest_covers': 'every .py file of the package, path+sha256, sorted',
+            'upstream_revision': (provenance.get('upstream') or {}).get('inspected_revision'),
+            'python': provenance['python'], 'platform': provenance['platform'],
+            'module': entry['module'], 'module_importable': entry['importable'],
+            'interpreter': entry['interpreter'],
+            'entry_point': f"{entry['interpreter']} -m {entry['module']}"}
+
+
 def command_manifest(parser):
     """Self-description of the installed command surface, for driving agents."""
     import argparse as _argparse
     from .errors import EXPLAINER
-    from .schemas import EMIT_SCHEMAS
+    from .schemas import EMIT_SCHEMAS, SCHEMAS
     commands = []
     for action in parser._actions:
         if not isinstance(action, _argparse._SubParsersAction):
             continue
         helped = {subaction.dest: subaction.help for subaction in action._get_subactions()}
         for name, child in action.choices.items():
-            arguments = []
-            for argument in child._actions:
-                if argument.dest == 'help' or argument.help == _argparse.SUPPRESS:
-                    continue
-                choices = getattr(argument, 'choices', None)
-                arguments.append({'flags': list(argument.option_strings or [argument.dest]),
-                                  'dest': argument.dest, 'required': bool(argument.required),
-                                  'choices': [str(choice) for choice in choices] if choices else None})
-            commands.append({'command': name, 'help': helped.get(name) or child.description,
-                             'arguments': arguments, 'schema_enforced': name in EMIT_SCHEMAS})
+            arguments = [_argument_row(argument) for argument in child._actions
+                         if argument.dest != 'help' and argument.help != _argparse.SUPPRESS]
+            schema = EMIT_SCHEMAS.get(name)
+            row = {'command': name, 'help': _one_line(helped.get(name) or child.description),
+                   'arguments': arguments, 'schema_enforced': name in EMIT_SCHEMAS,
+                   'schema': schema}
+            if schema is not None:
+                # A command whose writer is gated by a schema says what shape that is,
+                # so an agent can read the contract without guessing a file name. For a
+                # two-form contract (oneOf) the primary form's fields are named here; the
+                # body is in `schemas --print`.
+                body = SCHEMAS[schema]
+                required = body.get('required')
+                if required is None and body.get('oneOf'):
+                    required = body['oneOf'][0].get('required')
+                row['schema_required'] = list(required or [])
+            commands.append(row)
     commands.sort(key=lambda item: item['command'])
     from .nextsteps import cli_line
     from .route import STEPS as ROUTE_STEPS
@@ -141,11 +240,23 @@ def command_manifest(parser):
                        'codec fidelity is measured over the FULL edited footprint; removal is never claimed'],
     }
     return {'scope': 'Self-description of the installed CLI; anything marked schema_enforced fails its own command if the writer drifts.',
+            'tool': tool_identity(),
             'commands': commands,
             'workflows': workflows,
-            'exit_codes': {'success': 0, 'stable_failure': 1, 'argument_error': 2},
+            'exit_codes': {'success': 0, 'stable_failure': 1, 'argument_error': 2,
+                           'nothing_to_compare': 3},
+            'exit_code_notes': {
+                'success': 'the command did what it reports; a gate it ran may still say no',
+                'stable_failure': 'a typed refusal or a failed check; the body is printed first and '
+                                  'the error envelope carries code/type/message/command',
+                'argument_error': 'argparse refused the argv before any command body ran',
+                'nothing_to_compare': 'verify only: nothing to compare — the run is complete and '
+                                      'correct but there is no fingerprint to check against (no '
+                                      'claim, no metadata fingerprint, or a claim with no '
+                                      'recomputable field). Not a failure: nothing was '
+                                      'contradicted.'},
             'error_codes': [dict(row, code=code) for code, row in sorted(EXPLAINER.items())],
-            'note': 'Failures print {"error":{"code","type","message","command"}} and, when the refusal knows the recovery step, a "next" command.'}
+            'note': 'Failures print {"error":{"code","type","message","command"}} and, when the refusal knows the recovery step, a "next" command. A missing optional dependency is the typed code EXTRA_MISSING, never a traceback.'}
 
 
 def build_parser():
@@ -277,8 +388,8 @@ def build_parser():
     diff.add_argument('before',type=Path)
     diff.add_argument('after',type=Path)
     gguf=sub.add_parser('gguf-inspect',help='GGUF metadata/tensor header inventory; optional second file for the diff, no model loads')
-    gguf.add_argument('file',type=Path)
-    gguf.add_argument('other',type=Path,nargs='?',default=None)
+    gguf.add_argument('file',type=Path,help='GGUF whose header inventory is read; tensor data is hashed, never decoded')
+    gguf.add_argument('other',type=Path,nargs='?',default=None,help='second GGUF: report this inventory too and the header/digest diff against FILE')
     vread=sub.add_parser('verify-read',help='Assert every declared read/write tensor name of an MLA or hybrid layout resolves at its declared width in a GGUF header; exit 1 with the exact missing name otherwise, no model loads')
     vread.add_argument('--layout',choices=('mla','hybrid','hybrid-linear-full'),required=True,
         help='declared block layout to check the artifact against')
@@ -378,9 +489,9 @@ def build_parser():
     gdiff=sub.add_parser('gguf-tensor-diff',help='Compare two GGUF files tensor-by-tensor: byte identity plus dequant error, no model')
     gdiff.add_argument('before',type=Path)
     gdiff.add_argument('after',type=Path)
-    vf=sub.add_parser('verify',help='Recompute an edit fingerprint from pristine+edited GGUF (or --other: same-edit test); exit 1 unless recomputes/same edit; no model')
-    vf.add_argument('--pristine',type=Path,required=True)
-    vf.add_argument('--edited',type=Path,required=True)
+    vf=sub.add_parser('verify',help='Recompute an edit fingerprint from pristine+edited GGUF (or --other: same-edit test); exit 0 when it recomputes or is the same edit, 3 when there is nothing to compare, 1 on a mismatch; no model')
+    vf.add_argument('--pristine',type=Path,required=True,help='unmodified GGUF the edit was made from')
+    vf.add_argument('--edited',type=Path,required=True,help='edited GGUF whose changed set and delta norms are recomputed')
     vf.add_argument('--claim',type=Path,help='Fingerprint JSON block to check field by field')
     vf.add_argument('--sidecar',type=Path,help='Revert sidecar (.revert.npz) carrying the writer fingerprint; read when --claim is absent')
     vf.add_argument('--other',type=Path,help='Second edited artifact on the same base: same-edit test')
@@ -461,7 +572,12 @@ def build_parser():
     runev.add_argument('--tail',type=int,default=50)
     smetrics=sub.add_parser('study-metrics',help='Per-trial parameter/value rollup from a study sqlite, read-only')
     smetrics.add_argument('run',type=Path)
-    sub.add_parser('schemas',help='List published JSON Schemas for on-disk artifacts')
+    schema_list=sub.add_parser('schemas',help='List published JSON Schemas; --print NAME emits one schema BODY, --dir PATH writes every body as a file')
+    schema_mode=schema_list.add_mutually_exclusive_group()
+    schema_mode.add_argument('--print',dest='print_name',metavar='NAME',default=None,
+        help='print the schema body for NAME (e.g. edit.command.json; the .command.json suffix may be dropped) and nothing else, so it can be redirected straight to a file')
+    schema_mode.add_argument('--dir',dest='schema_dir',type=Path,metavar='PATH',default=None,
+        help='write every published schema body to PATH/<name> (one file per name, idempotent) and report the count')
     art=sub.add_parser('verify-artifact',help='Check one artifact against its published schema; shape and version only')
     art.add_argument('file',type=Path)
     art.add_argument('--name',help='Schema name; inferred from the file name by default')
@@ -1158,8 +1274,8 @@ def build_parser():
     pstack.add_argument('--out',type=Path,default=None,help='Write the composed plan back out as an editable YAML (refuses an existing file)')
     pstack.add_argument('--json',type=Path,default=None,help='Also write the same JSON to this path')
     revert=sub.add_parser('gguf-revert',help='Restore the pre-patch bytes an --in-place merge saved; refuses if the artifact changed since')
-    revert.add_argument('artifact',type=Path)
-    revert.add_argument('sidecar',type=Path)
+    revert.add_argument('artifact',type=Path,help='patched GGUF to restore in place')
+    revert.add_argument('sidecar',type=Path,help='revert sidecar the patch wrote (JWREVERT2 log or npz tiles)')
     sedit=sub.add_parser('gguf-stream-edit',help='Edit quantized GGUF tensors in place with a bounded working set (one tile at a time under a hard RSS cap, journaled and resumable, byte-exactly revertible); works on artifacts larger than the host RAM, no model')
     sedit.add_argument('artifact',type=Path,help='GGUF to edit IN PLACE; a .stream.journal and .stream.revert are written beside it')
     sedit.add_argument('--tensor',action='append',default=[],metavar='NAME=DELTA.NPY',
@@ -1430,11 +1546,11 @@ def main():
             result=assemble_release(args.directory,args.adapter,args.twin,args.plan,
                                     args.adapter_card,args.evaluation,args.readme)
         elif args.command=='verify':
-            from .verify import verify_files
-            result=verify_files(args.pristine,args.edited,args.claim,args.other,args.rows,args.threshold,args.min_overlap,args.sidecar)
-            if result['verdict'] not in ('recomputes','same edit'):
-                print(json.dumps(result,indent=2,allow_nan=False))
-                raise SystemExit(1)
+            from .verify import exit_code_for, verify_files
+            result=verify_files(args.pristine,args.edited,args.claim,args.other,args.rows,
+                                args.threshold,args.min_overlap,args.sidecar)
+            # One convention: 0 holds, 1 contradicted, 3 nothing to compare.
+            exit_code=exit_code_for(result['verdict'])
         elif args.command=='gguf-tensor-diff':
             from .agent import gguf_tensor_diff
             result=gguf_tensor_diff(args.before,args.after)
@@ -1500,8 +1616,16 @@ def main():
             from .agent import study_metrics
             result=study_metrics(args.run)
         elif args.command=='schemas':
-            from .schemas import SCHEMAS
-            result={'schemas':[{'file':name,'description':schema['description']} for name,schema in sorted(SCHEMAS.items())]}
+            from .schemas import SCHEMAS, schema_body, write_schema_dir
+            if args.print_name:
+                result=schema_body(args.print_name)
+            elif args.schema_dir is not None:
+                result=write_schema_dir(args.schema_dir)
+            else:
+                result={'schemas':[{'file':name,'description':schema['description'],
+                                    'schema':schema} for name,schema in sorted(SCHEMAS.items())],
+                        'count':len(SCHEMAS),
+                        'print':'schemas --print NAME emits one body; schemas --dir PATH writes every body as a file'}
         elif args.command=='verify-artifact':
             if args.foreign and (args.all or args.name):
                 raise ValueError('--foreign inspects a directory; it cannot be combined with --all or --name')
@@ -2131,6 +2255,17 @@ def main():
         # printed first (the offending row is named) and the exit is non-zero.
         if args.command=='release-matrix' and result.get('valid') is False:
             raise SystemExit(1)
+    except ImportError as e:
+        # A command half that needs an optional extra raises ImportError from its
+        # import line. Uncaught that is a traceback: no code, no exit convention,
+        # nothing an agent can branch on. Wrap it into the typed failure instead.
+        from .errors import error_code, wrap_import_error
+        wrapped=wrap_import_error(e,command=args.command)
+        error={'code':error_code(wrapped),'type':type(wrapped).__name__,
+               'message':str(wrapped) or repr(wrapped),'command':args.command,
+               'package':wrapped.package}
+        print(json.dumps({'error':error}),file=sys.stderr)
+        raise SystemExit(1) from e
     except (ValueError,RuntimeError,OSError,sqlite3.Error,subprocess.SubprocessError) as e:
         from .errors import error_code
         error={'code':error_code(e),'type':type(e).__name__,'message':str(e) or repr(e),'command':args.command}

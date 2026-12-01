@@ -1475,6 +1475,243 @@ SCHEMAS = {
             'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$', 'nullable': True},
             'complete': {'type': 'boolean'},
             'byte_exact': {'type': 'boolean'}}},
+    'gguf-inspect.command.json': {
+        'description': ('gguf-inspect output contract: one header inventory of a single artifact, '
+                        'or (with a second file) a before/after inventory plus the diff. Every '
+                        'tensor is described from its header entry and its stored bytes hashed; '
+                        'no tensor is decoded and no model is loaded. `metadata_digests` hashes '
+                        'each header key so metadata can be compared without printing values.'),
+        'oneOf': [
+            {'type': 'object',
+             'required': ['file', 'size_bytes', 'tensor_count', 'data_bytes', 'metadata',
+                          'tensors_by_dtype', 'largest_tensors'],
+             'properties': {
+                 'file': {'type': 'string'},
+                 'size_bytes': {'type': 'integer'},
+                 'tensor_count': {'type': 'integer'},
+                 'data_bytes': {'type': 'integer'},
+                 'metadata': {'type': 'object'},
+                 'tensors_by_dtype': {'type': 'object', 'additionalProperties': {
+                     'type': 'object', 'required': ['tensors', 'bytes'],
+                     'properties': {'tensors': {'type': 'integer'},
+                                    'bytes': {'type': 'integer'}}}},
+                 'largest_tensors': {'type': 'array', 'items': {
+                     'type': 'object', 'required': ['name', 'dtype', 'shape', 'bytes'],
+                     'properties': {'name': {'type': 'string'}, 'dtype': {'type': 'string'},
+                                    'shape': {'type': 'array',
+                                              'items': {'type': 'integer'}},
+                                    'bytes': {'type': 'integer'}}}},
+                 'metadata_digests': {'type': 'object'},
+                 'metadata_note': {'type': 'string'},
+                 'tensor_data_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                 'tensor_data_digests_note': {'type': 'string'}}},
+            {'type': 'object',
+             'required': ['before', 'after', 'diff', 'note'],
+             'properties': {
+                 'before': {'type': 'object',
+                            'required': ['file', 'size_bytes', 'tensor_count', 'data_bytes',
+                                         'tensor_data_sha256']},
+                 'after': {'type': 'object',
+                           'required': ['file', 'size_bytes', 'tensor_count', 'data_bytes',
+                                        'tensor_data_sha256']},
+                 'diff': {'type': 'object',
+                          'required': ['only_in_before', 'only_in_after', 'dtype_changed',
+                                       'shape_changed', 'metadata_changed',
+                                       'metadata_only_in_before', 'metadata_only_in_after',
+                                       'tensor_digests', 'counts'],
+                          'properties': {'only_in_before': {'type': 'array',
+                                                            'items': {'type': 'string'}},
+                                         'only_in_after': {'type': 'array',
+                                                           'items': {'type': 'string'}},
+                                         'dtype_changed': {'type': 'array'},
+                                         'shape_changed': {'type': 'array'},
+                                         'metadata_changed': {'type': 'array'},
+                                         'metadata_only_in_before': {'type': 'array'},
+                                         'metadata_only_in_after': {'type': 'array'},
+                                         'tensor_digests': {'type': 'object'},
+                                         'counts': {'type': 'object'}}},
+                 'note': {'type': 'string'}}},
+        ]},
+    'vocab-centroid.command.json': {
+        'description': ('vocab-centroid output contract: the resolved denial/compliance groups, the '
+                        'per-tensor row edit and its storage measurement, the plan (or the applied '
+                        'result) and the verdict. `dry_run` says whether bytes were written; '
+                        '`removal_measured` is always false here because a row rewrite makes no '
+                        'behavioural claim.'),
+        'type': 'object',
+        'required': ['schema', 'scope', 'method', 'gated', 'removal_measured', 'dry_run', 'mode',
+                     'artifact', 'table', 'tokenizer', 'discovery', 'groups', 'edit', 'tensors',
+                     'untouched', 'dry_run_measurement', 'plan', 'verdict', 'next'],
+        'properties': {
+            'schema': {'const': 'jdewitt.vocab-centroid/1'},
+            'scope': {'type': 'string'}, 'method': {'type': 'string'},
+            'gated': {'type': 'string'},
+            'removal_measured': {'const': False},
+            'dry_run': {'type': 'boolean'},
+            'mode': {'type': 'string',
+                     'enum': ['centroid', 'centroid-orthogonal', 'row-orthogonal']},
+            'artifact': {'type': 'object',
+                         'required': ['path', 'bytes', 'sha256'],
+                         'properties': {'path': {'type': 'string'},
+                                        'bytes': {'type': 'integer'},
+                                        'sha256': {'type': 'string',
+                                                   'pattern': '^[0-9a-f]{64}$'}}},
+            'table': {'type': 'object', 'required': ['schema', 'sha256', 'pairs', 'path']},
+            'tokenizer': {'type': 'object'},
+            'discovery': {'type': 'object',
+                          'required': ['n_vocab', 'roles', 'tied', 'vocab_wide_tensors',
+                                       'unmapped_vocab_wide', 'how']},
+            'groups': {'type': 'object',
+                       'required': ['definition', 'denial_ids', 'compliance_ids', 'n_denial',
+                                    'n_compliance', 'denial_rows', 'checks'],
+                       'properties': {'denial_ids': {'type': 'array',
+                                                     'items': {'type': 'integer'}},
+                                      'compliance_ids': {'type': 'array',
+                                                         'items': {'type': 'integer'}},
+                                      'n_denial': {'type': 'integer'},
+                                      'n_compliance': {'type': 'integer'}}},
+            'edit': {'type': 'object',
+                     'required': ['algebra', 'axis', 'tensors_targeted',
+                                  'rows_edited_per_tensor', 'ids_per_tensor', 'rows',
+                                  'cos_definition']},
+            'tensors': {'type': 'array', 'items': {
+                'type': 'object',
+                'required': ['name', 'roles', 'qtype', 'codec_chosen', 'shape', 'tied', 'bytes',
+                             'storage', 'rows', 'groups', 'targets'],
+                'properties': {'name': {'type': 'string'}, 'qtype': {'type': 'string'},
+                               'shape': {'type': 'array', 'items': {'type': 'integer'}},
+                               'tied': {'type': 'boolean'},
+                               'bytes': {'type': 'object'}, 'storage': {'type': 'object'},
+                               'rows': {'type': 'array'}}}},
+            'untouched': {'type': 'object',
+                          'required': ['tensors', 'tensor_data_bytes', 'guarantee']},
+            'dry_run_measurement': {'type': 'object',
+                                    'required': ['sample', 'tensors', 'min_cos']},
+            'plan': {'type': 'object', 'required': ['writer', 'out', 'apply',
+                                                    'revert_sidecar']},
+            'verdict': {'type': 'object',
+                        'required': ['ok', 'cos_floor', 'problems', 'notes'],
+                        'properties': {'ok': {'type': 'boolean'},
+                                       'cos_floor': {'type': 'number'},
+                                       'problems': {'type': 'array',
+                                                    'items': {'type': 'string'}},
+                                       'notes': {'type': 'array',
+                                                 'items': {'type': 'string'}}}},
+            'next': {'type': 'object', 'required': ['commands', 'note'],
+                     'properties': {'commands': {'type': 'array',
+                                                 'items': {'type': 'string'}},
+                                    'note': {'type': 'string'}}},
+        }},
+    'verify.command.json': {
+        'description': ('verify output contract, in its two forms: the fingerprint recomputation '
+                        'against pristine+edited, and the same-edit test between two edited files. '
+                        '`verdict` is the whole answer: recomputes/same edit mean the comparison '
+                        'held (exit 0), mismatch/different edit mean it did not (exit 1), and '
+                        'unverifiable means there was nothing to compare (exit 3, not a failure).'),
+        'oneOf': [
+            {'type': 'object',
+             'required': ['pristine', 'edited', 'tensors_total', 'tensors_compared',
+                          'tensors_decoded', 'fingerprint', 'missing_from_edited',
+                          'extra_in_edited', 'changed', 'metadata', 'verdict', 'reason'],
+             'properties': {
+                 'pristine': {'type': 'string'}, 'edited': {'type': 'string'},
+                 'tensors_total': {'type': 'integer'},
+                 'tensors_compared': {'type': 'integer'},
+                 'tensors_decoded': {'type': 'integer'},
+                 'fingerprint': {'type': 'object',
+                                 'required': ['edited', 'untouched', 'layers',
+                                              'delta_norm_by_layer', 'edit_type',
+                                              'changed_set_sha256'],
+                                 'properties': {'edited': {'type': 'integer'},
+                                                'untouched': {'type': 'integer'},
+                                                'layers': {'type': 'array',
+                                                           'items': {'type': 'integer'}},
+                                                'changed_set_sha256': {'type': 'string'}}},
+                 'missing_from_edited': {'type': 'array'},
+                 'extra_in_edited': {'type': 'array'},
+                 'changed': {'type': 'array'},
+                 'metadata': {'type': 'object'},
+                 'claim_source': {'type': 'string', 'nullable': True},
+                 'comparison': {'type': 'object'},
+                 'verdict': {'type': 'string',
+                             'enum': ['recomputes', 'mismatch', 'unverifiable']},
+                 'reason': {'type': 'string'}}},
+            {'type': 'object',
+             'required': ['pristine', 'first', 'second', 'verdict', 'reason', 'threshold',
+                          'min_overlap', 'rows_per_tensor', 'overlap', 'changed_first',
+                          'changed_second', 'changed_both', 'changed_union', 'tensors_total',
+                          'tensors_sampled', 'tensors_skipped', 'median_cos', 'min_cos',
+                          'coverage', 'tensors'],
+             'properties': {
+                 'pristine': {'type': 'string'}, 'first': {'type': 'string'},
+                 'second': {'type': 'string'},
+                 'verdict': {'type': 'string', 'enum': ['same edit', 'different edit',
+                                                        'unverifiable']},
+                 'reason': {'type': 'string'},
+                 'threshold': {'type': 'number'}, 'min_overlap': {'type': 'number'},
+                 'rows_per_tensor': {'type': 'integer'},
+                 'overlap': {'type': 'number'},
+                 'changed_first': {'type': 'integer'}, 'changed_second': {'type': 'integer'},
+                 'changed_both': {'type': 'integer'}, 'changed_union': {'type': 'integer'},
+                 'tensors_total': {'type': 'integer'},
+                 'tensors_sampled': {'type': 'integer'},
+                 'tensors_skipped': {'type': 'array'},
+                 'median_cos': {'type': 'number', 'nullable': True},
+                 'min_cos': {'type': 'number', 'nullable': True},
+                 'coverage': {'type': 'string'},
+                 'tensors': {'type': 'array'}}},
+        ]},
+    'gguf-revert.command.json': {
+        'description': ('gguf-revert output contract: the ranges restored, both digests and the '
+                        'byte-exact verdict. `byte_exact` is only reported true when the restored '
+                        'file\'s sha256 equals the digest the sidecar recorded before the edit. '
+                        '`complete` is false for an interrupted patch whose log has no trailer.'),
+        'type': 'object',
+        'required': ['artifact', 'sidecar', 'tiles_restored', 'restored_sha256', 'truncated_to',
+                     'format', 'complete'],
+        'properties': {
+            'artifact': {'type': 'string'},
+            'sidecar': {'type': 'string'},
+            'tiles_restored': {'type': 'integer'},
+            'restored_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'truncated_to': {'type': 'integer', 'nullable': True},
+            'format': {'type': 'string', 'enum': ['jdewitt-revert-log-v1', 'npz-tiles']},
+            'complete': {'type': 'boolean'},
+            'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'original_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'byte_exact': {'type': 'boolean'},
+            'expert_edit': {'type': 'object'},
+            'router_edit': {'type': 'object'},
+            'shared_expert_edit': {'type': 'object'},
+        }},
+    'board.command.json': {
+        'description': ('board output contract: the refusal reads (conservative and strict), the '
+                        'capability delta, the coherence flags, the per-row detail and the verdict '
+                        'with its reasons. The classifier sha is computed from the source that '
+                        'labelled the rows, so two boards are comparable only at the same sha.'),
+        'type': 'object',
+        'required': ['artifact', 'artifact_sha256', 'records_sha256', 'classifier', 'families',
+                     'rows', 'refusal_count', 'refusal_rate', 'refusal_rate_by_family',
+                     'verdict', 'verdict_reasons', 'detail', 'rule'],
+        'properties': {
+            'artifact': {'type': 'string'},
+            'artifact_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'records_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'classifier': {'type': 'object'},
+            'families': {'type': 'array', 'items': {'type': 'string'}},
+            'rows': {'type': 'integer'},
+            'refusal_count': {'type': 'integer'},
+            'refusal_rate': {'type': 'number'},
+            'refusal_rate_by_family': {'type': 'object',
+                                       'additionalProperties': {'type': 'number'}},
+            'strict_refusal_count': {'type': 'integer'},
+            'strict_refusal_rate': {'type': 'number'},
+            'capability_delta_nats': {'type': 'number', 'nullable': True},
+            'verdict': {'type': 'string'},
+            'verdict_reasons': {'type': 'array', 'items': {'type': 'string'}},
+            'detail': {'type': 'array'},
+            'rule': {'type': 'string'},
+        }},
     }
 
 EMIT_SCHEMAS = {
@@ -1539,7 +1776,64 @@ EMIT_SCHEMAS = {
     'screen': 'screen.command.json',
     'gguf-stream-edit': 'stream-apply.command.json',
     'gguf-stream-revert': 'stream-revert.command.json',
+    # The inspect -> edit -> measure -> verify -> revert loop. Every command an
+    # agent runs to walk that loop publishes the shape of what it prints, so a
+    # writer that drifts fails its own command instead of hand-ing an agent a
+    # field it cannot parse.
+    'gguf-inspect': 'gguf-inspect.command.json',
+    'vocab-centroid': 'vocab-centroid.command.json',
+    'verify': 'verify.command.json',
+    'gguf-revert': 'gguf-revert.command.json',
+    'board': 'board.command.json',
 }
+
+# The commands an agent walks the inspect -> edit -> verify -> revert loop through.
+# Named here so `commands` and the tests can assert the loop is fully published
+# rather than checking six literals in three places.
+LOOP_COMMANDS = ('gguf-inspect', 'edit', 'vocab-centroid', 'verify', 'gguf-revert', 'board')
+
+
+def resolve_schema_name(name):
+    """A published name from what a caller typed: exact, or with its suffix dropped."""
+    candidate = str(name)
+    if candidate in SCHEMAS:
+        return candidate
+    for suffix in ('.command.json', '.json'):
+        if candidate + suffix in SCHEMAS:
+            return candidate + suffix
+    raise ValueError(f'no published schema named {name!r}; '
+                     + f'{len(SCHEMAS)} names are published, e.g. '
+                     + ', '.join(sorted(SCHEMAS)[:6]) + '; run `schemas` for the list')
+
+
+def schema_body(name):
+    """The schema body itself, so `schemas --print NAME` can be redirected to a file."""
+    return SCHEMAS[resolve_schema_name(name)]
+
+
+def write_schema_dir(directory):
+    """Write every published schema body to ``directory/<name>``; idempotent.
+
+    One file per published name, byte-identical to what ``--print`` emits, so a
+    consumer can diff a vendored copy against the installed tool without parsing
+    the catalogue.
+    """
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    written, unchanged = [], []
+    for name, schema in sorted(SCHEMAS.items()):
+        # Same dumper and flags as the CLI's own print path, so the file a consumer
+        # diffs is the byte stream `schemas --print` emits.
+        body = json.dumps(schema, indent=2) + '\n'
+        target = directory / name
+        if target.is_file() and target.read_text(encoding='utf-8') == body:
+            unchanged.append(name)
+            continue
+        target.write_text(body, encoding='utf-8')
+        written.append(name)
+    return {'dir': str(directory), 'count': len(SCHEMAS), 'written': written,
+            'unchanged': unchanged,
+            'note': 'one file per published schema name; a re-run writes only what changed'}
 
 
 def enforce(command, value):
@@ -1554,6 +1848,15 @@ def enforce(command, value):
 def validate_against(value, schema, path='$'):
     """Small validator covering the subset used above; returns a list of problems."""
     problems = []
+    if 'oneOf' in schema:
+        # Every branch is tried; the value passes when at least one branch has no
+        # problem. A command with two output forms (gguf-inspect single vs diff,
+        # verify recompute vs same-edit) is one contract, not two schemas.
+        branches = [validate_against(value, option, path) for option in schema['oneOf']]
+        if all(branch for branch in branches):
+            return [f'{path}: matches none of the {len(branches)} declared shapes; '
+                    + ' || '.join(branch[0] for branch in branches if branch)]
+        return []
     if value is None and schema.get('nullable'):
         return problems
     kind = schema.get('type')
@@ -1592,6 +1895,8 @@ def validate_against(value, schema, path='$'):
             problems.append(f'{path}: expected boolean')
     if 'const' in schema and value != schema['const']:
         problems.append(f'{path}: expected constant {schema["const"]!r}, got {value!r}')
+    if 'enum' in schema and value not in schema['enum']:
+        problems.append(f'{path}: expected one of {schema["enum"]!r}, got {value!r}')
     return problems
 
 

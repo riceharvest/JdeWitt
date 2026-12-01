@@ -213,6 +213,31 @@ def _storage_geometry(before_rows, after_rows, Ue):
     }
 
 
+def _next_commands(gguf, out_path, states, tokens):
+    """The applied-artifact chain, with the paths this run actually used.
+
+    ``--apply`` requires ``--out``, so a dry run's first step is the apply it did
+    not run; it carries the same ``--states``/``--tokens`` operands so the line is
+    runnable as printed. The revert step needs only ``--revert`` because the
+    sidecar defaults to ``<gguf>.revert.npz`` beside the artifact. Real paths, not
+    the portable evidence form: a bare filename does not resolve outside this
+    checkout.
+    """
+    from .nextsteps import cli_line
+    source = str(Path(gguf))
+    edited = (str(Path(out_path)) if out_path is not None else
+              str(Path(gguf).with_name(Path(gguf).stem + '-onsetorth' + Path(gguf).suffix)))
+    steps = []
+    if out_path is None:
+        steps.append(cli_line('vocab-onset-orth', '--gguf', source, '--states', str(states),
+                              '--tokens', ','.join(str(token) for token in tokens) or '<IDS|NAMES>',
+                              '--out', edited, '--apply'))
+    steps += [cli_line('gguf-inspect', edited),
+              cli_line('gguf-tensor-diff', source, edited),
+              cli_line('vocab-onset-orth', '--gguf', edited, '--revert')]
+    return steps
+
+
 def vocab_onset_orth(gguf, states, tokens, k_refusal, k_epistemic, beta, out=None,
                      apply=False, json_out=None):
     """Fit Uk from the states, edit the target `output.weight` rows; never in place."""
@@ -330,13 +355,7 @@ def vocab_onset_orth(gguf, states, tokens, k_refusal, k_epistemic, beta, out=Non
                         'a row edit is not a sentence: it moves lexical rows, not the plan '
                         'upstream, and makes no refusal guarantee',
                     ]},
-        'next': {'commands': [
-            f'jdewitt gguf-inspect {_portable_path(out_path or gguf)}',
-            (f'jdewitt gguf-tensor-diff {_portable_path(gguf)} {_portable_path(out_path)}'
-             if out_path is not None else 'jdewitt gguf-tensor-diff <source> <out>'),
-            (f'jdewitt vocab-onset-orth --gguf {_portable_path(out_path)} --revert'
-             if out_path is not None else 'jdewitt vocab-onset-orth --gguf <out> --revert'),
-        ],
+        'next': {'commands': _next_commands(gguf, out_path, states, tokens),
             'note': ('the diff names the edited tensor and the row check names the edited rows; '
                      'a behavioural reading needs a serve and is out of scope here')},
     }

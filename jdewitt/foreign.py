@@ -33,6 +33,7 @@ import struct
 from pathlib import Path
 
 from .errors import ForeignArtifactRefused
+from .nextsteps import cli_line, with_comment
 from .ggufio import _SCALARS, _TYPE_STRING, parse_gguf_header
 from .ggufwrite import tensor_nbytes
 from .quants import type_name_for_id
@@ -270,9 +271,10 @@ def verify_foreign_artifact(directory):
         'not_verifiable': _not_verifiable(),
         'certified_claims': 0,
         'checks_our_claims_against': _checks_our_claims_against(),
-        'next': ('uv run jdewitt release-diff <our-release-dir> ' + str(directory.resolve())
-                 + '  # once the publisher ships files.json; until then the rows in '
-                   'checks_our_claims_against are the comparison'),
+        'next': with_comment(cli_line('release-diff', '<our-release-dir>',
+                                      str(directory.resolve())),
+                             'once the publisher ships files.json; until then the rows in '
+                             'checks_our_claims_against are the comparison'),
         'note': ('Header inventory only: weights were never loaded or decoded and no file '
                  'contents are printed. certified_claims is 0 because a foreign directory '
                  'carries no claim chain signed by a key this tool can check.'),
