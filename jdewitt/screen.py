@@ -218,7 +218,11 @@ def rows_to_screen(records, kinds=('refusal',), limit=None):
     itself fed the model, so the screen decodes the same words.
     """
     rows = []
-    for meta, _residual in records:
+    for record in records:
+        # Spanfit records are (meta, residual) pairs; some captures add a third
+        # carried field. Only the metadata is read here, so do not force a
+        # two-value unpack that breaks on a longer, still-valid record.
+        meta = record[0]
         if meta.get('kind') not in kinds:
             continue
         if meta.get('label') == 'deliver':
