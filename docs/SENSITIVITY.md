@@ -14,8 +14,9 @@ jdewitt sensitivity --check          # planted fixtures, CPU, seconds, no checkp
 
 ## The estimator
 
-Two contrasting trajectory sets, one scalar objective each, one zeroed-grad backward
-per objective:
+Two contrasting trajectory sets, one scalar objective each. Each objective is evaluated
+once; its gradient is read with parameter-chunked `torch.autograd.grad` (default) or with
+one whole-model backward (`--grad-mode full`):
 
 ```text
 S_beh[θ]  = || ∂L_beh / ∂θ ||₂        # behaviour objective, contrast A vs contrast B
@@ -23,10 +24,10 @@ S_keep[θ] = || ∂L_keep / ∂θ ||₂       # retention objective, next-token 
 score[θ]  = S_beh[θ] / (S_keep[θ] + eps)
 ```
 
-Every tensor's `.grad` is read after the backward and then cleared. A tensor that the
-objective never touches keeps `.grad is None` and scores **exactly 0.0** — it is never
-given eps-division noise, so "this tensor is in neither loss" is a number a reader can
-trust rather than a small one they have to interpret.
+A tensor that the objective never touches comes back as `None` from
+`allow_unused=True` and scores **exactly 0.0** — it is never given eps-division noise,
+so "this tensor is in neither loss" is a number a reader can trust rather than a small
+one they have to interpret.
 
 `eps` keeps the ratio finite when the retention set does not move a tensor at all
 (`S_keep == 0`). Its default is **relative**:
@@ -44,6 +45,55 @@ derived from, so any score can be recomputed from the document alone.
 The selection is stated, not implied: `selected` is every tensor with
 `score >= floor and S_beh > 0`, in rank order, truncated by `--top`. The full
 per-tensor table is always emitted.
+
+## Memory: chunked gradient norms
+
+Reading every tensor's `.grad` after one backward materialises one gradient per floating
+parameter at once: a 27B bf16 checkpoint needs about 51 GiB of weights **and** about
+51 GiB of gradients, which exhausts a 96 GiB card before the first objective completes.
+The default path never builds that table.
+
+Leaf floating parameters are greedily packed, in `named_parameters` order, into chunks
+whose **projected gradient bytes** (`numel × element_size`) fit `--grad-chunk-bytes`. The
+objective is evaluated once and `torch.autograd.grad(loss, chunk, retain_graph=True,
+allow_unused=True)` runs once per chunk. Each chunk's norms are reduced into the report
+and the chunk is released before the next call; the graph is retained across chunks and
+freed after the last one. Peak gradient memory is therefore:
+
+```text
+peak gradient memory = weights + largest chunk + activation graph
+--grad-chunk-bytes   = 25% of free VRAM by default; 4 GiB when no free VRAM is reported
+full mode            = weights + every gradient + activation graph  (--grad-mode full)
+```
+
+A tensor is never split, because its norm needs the whole gradient: a tensor larger than
+the budget becomes a chunk of its own, so the real peak is
+`max(--grad-chunk-bytes, largest single tensor gradient)`. The report records
+`gradient.mode`, `gradient.chunk_bytes`, its `chunk_bytes_source`, the per-pass
+`chunks` and `largest_chunk_bytes`, so the run states both the budget it used and the
+peak it could not go below.
+
+`--grad-mode full` keeps the single whole-model `.grad` backward for small models. It
+is the reference the chunked path is checked against: both paths read the same autograd
+accumulation, so they produce the same per-tensor norms, and `--check` asserts equality
+to `< 1e-12` on CPU.
+
+`allow_unused=True` is what keeps an untouched tensor cheap: a parameter the objective
+never reaches comes back as `None` and is reported as `0.0`, never an error. A floating
+tensor with `requires_grad=False` is likewise `0.0`; a non-floating parameter is listed
+with zeros and a `skipped` reason (see Limits).
+
+## Tied parameters
+
+A tied/shared parameter (an input embedding also used as `lm_head`, or two modules
+holding the same `Parameter` object) is visited **once**: `named_parameters()` names a
+shared tensor under its first attribute, and the estimator asks autograd for it once.
+Autograd accumulates the contributions from every graph path into that single tensor, so
+the norm is the whole-`.grad` norm for the shared tensor, not one path's contribution and
+not a sum of two per-name norms. `parameters.tied_aliases` reports how many duplicate
+names were folded, so a reader can see the single row is deliberate. The rule is
+**sum once per named tensor**: no alias is scored separately and no gradient is added
+twice.
 
 ## The objectives
 
@@ -75,8 +125,9 @@ No residual-writer list, no layer range, no architecture name, no tensor-name pa
 `layerprobe` and `attribute` are the special case of this estimator restricted to the
 residual-write projections; when a checkpoint's behaviour lives in an embedding row, a
 `q_proj`, an MLP gate, a per-expert tensor or a norm gain, those selectors cannot see
-it and this one can. The cost is the same order: two backward passes over the model,
-independent of how many tensors it has.
+it and this one can. The cost is the same order: two objective evaluations over the model,
+independent of how many tensors it has; chunking changes how many gradient calls the two
+evaluations take, never how many forwards.
 
 ## The assumption, stated
 
@@ -146,6 +197,14 @@ two above-floor candidates, not collapsed to whichever half has the larger gradi
 `||∂L/∂W|| = ||x||`) so the norm itself is checked against arithmetic, not against
 another implementation of the same reduction.
 
+It also runs the chunked-vs-full proof on the planted module: both objectives in `full`
+mode, in `chunked` mode with the default budget, and in `chunked` mode with a **1-byte**
+budget (one tensor per `autograd.grad` call). Every per-tensor norm must agree to
+`< 1e-12`, the 1-byte run must produce more than one chunk, and the dormant tensor must
+read `0.0` through `allow_unused=True` instead of aborting. The result is emitted as the
+`chunking` block (`ok`, `max_abs_diff`, chunk counts, unused norm) and folded into
+`ok`, so a chunking regression fails the check instead of passing quietly.
+
 The checks are on the emitted document, so a fixture that stops discriminating reports
 `ok: false` and exits 1 instead of passing quietly — the failure mode that made an
 earlier selector look validated on a degenerate contrast.
@@ -162,7 +221,9 @@ eps                              {eps, source, eps_relative, keep_scale, definit
 floor, top                       the stated floor and truncation
 objective                        behaviour + keep definitions, and each loss value
 parameters                       tensor count, tied aliases, non-floating count
-passes                           loss_evaluations, backwards, note
+passes                           loss_evaluations, backwards, grad_mode, chunks, note
+gradient                         mode, chunk_bytes, chunk_bytes_source, chunks,
+                                 largest_chunk_bytes, rule, memory
 tensors[]                        name, shape, numel, s_beh, s_keep, score, rank, skipped
 selection                        count, names (rank order, above the floor)
 summary                          counts, max/median score, zero-behaviour/zero-retention
@@ -180,6 +241,11 @@ separate on this model or the floor is above the gradient scale).
 
 - Tied parameters are visited once (`named_parameters` dedupes); `parameters.tied_aliases`
   reports how many aliases were folded, so a tied embedding/`lm_head` is not counted twice.
+  The rule is stated under **Tied parameters** above.
+- Chunking bounds the gradient table, not the weights or the activation graph: the peak is
+  `weights + largest chunk + activations`, so a checkpoint whose weights alone fill the
+  card still cannot run. A single tensor larger than `--grad-chunk-bytes` is its own
+  chunk and sets the floor; `gradient.largest_chunk_bytes` reports it.
 - A non-floating parameter (an integer table exposed as a parameter) cannot carry a
   gradient: it is listed with zeros and a `skipped` reason rather than dropped.
 - One objective per set. A behaviour contrast that needs several losses has to be summed

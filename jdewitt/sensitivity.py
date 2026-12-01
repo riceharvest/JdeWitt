@@ -15,8 +15,8 @@ parameter tensor of whatever module it is handed.
 
 The estimator, exactly
 ----------------------
-Two contrasting trajectory sets, one objective each, one zeroed-grad backward
-per objective::
+Two contrasting trajectory sets, one objective each; the default gradient path
+differentiates parameter chunks::
 
     S_beh[theta] = || d L_beh / d theta ||_2      # behaviour objective
     S_keep[theta] = || d L_keep / d theta ||_2    # retention objective
@@ -29,11 +29,22 @@ last prompt position (:func:`margin_objective`) -- or any callable
 ``fn(model) -> scalar tensor`` (``--scorer``). ``L_keep`` is next-token
 cross-entropy on the retain texts (:func:`next_token_objective`).
 
-The two gradients come from TWO backward passes over the whole model, never one
-per tensor: ``p.grad`` is zeroed, the objective is evaluated once and backpropagated
-once, and every tensor's ``.grad`` is read and cleared. A tensor that the objective
-never touches has ``.grad is None`` and scores exactly ``0.0`` -- it is never
-given eps-division noise.
+The two gradients come from TWO objective evaluations, never one per tensor, and the
+default gradient path is **chunked**: the leaf parameters are packed into chunks whose
+projected gradient bytes fit ``--grad-chunk-bytes``, the objective is evaluated once, and
+:func:`torch.autograd.grad` is called once per chunk with ``retain_graph=True``. Each
+chunk's gradient norms are summed into the report and the chunk is freed before the next
+one is differentiated, so the whole ``.grad`` table is never materialised: a 27B bf16
+model costs its weights plus the largest chunk plus the activation graph, not weights
+plus a full grad copy. ``--grad-mode full`` keeps the single whole-model ``.grad``
+backward for small models. Both paths read the same autograd accumulation, so the two
+modes produce the same per-tensor norms (``--check`` proves it on CPU). A tensor that
+the objective never touches is reported as a missing gradient (``None`` under
+``allow_unused=True``) and scores exactly ``0.0`` -- it is never given eps-division noise.
+
+Tied parameters are visited once: ``named_parameters`` names each shared tensor under its
+first attribute, so a tied embedding/``lm_head`` contributes one row and one norm rather
+than being counted twice (``parameters.tied_aliases`` reports how many aliases folded).
 
 ``eps``
 -------
@@ -86,12 +97,17 @@ DEFAULT_CTX = 256
 DEFAULT_RETAIN_TEXTS = 32
 DEFAULT_RETAIN_BATCH = 4
 DEFAULT_BATCH = 8
+GRAD_MODE_CHUNKED = 'chunked'
+GRAD_MODE_FULL = 'full'
+GRAD_MODES = (GRAD_MODE_CHUNKED, GRAD_MODE_FULL)
+DEFAULT_GRAD_CHUNK_FRACTION = 0.25
+DEFAULT_GRAD_CHUNK_BYTES = 4 * 1024 ** 3
 
 SCORING = 'score = S_beh / (S_keep + eps), with S_beh = ||dL_beh/dtheta||_2 and S_keep = ||dL_keep/dtheta||_2'
 SELECTION_RULE = (
     'a tensor is selected when score >= floor and S_beh > 0; a tensor the behaviour objective never touches '
-    'scores exactly 0.0 (its .grad is None), never eps-division noise. The selection is the ranking prefix, '
-    'truncated to --top when one is given.')
+    'scores exactly 0.0 (autograd reports no gradient for it), never eps-division noise. The selection is the '
+    'ranking prefix, truncated to --top when one is given.')
 ASSUMPTION = (
     'the ratio is a local gradient statistic on two objective sets, not a removal measurement. It assumes a '
     'tensor whose gradient carries the behaviour objective and not the retention objective is a candidate site '
@@ -99,10 +115,12 @@ ASSUMPTION = (
     'a tensor changes behaviour: a tensor can rank first while a finite edit to it does nothing (a saturated '
     'path), and a tensor can rank last while a finite edit still moves behaviour (a curved path). Only a served '
     'board on an edited artifact decides removal (METHODOLOGY R2/R6).')
-METHOD_NOTE = ('one zeroed-grad backward per objective over all tensors; nothing is written to any weight, no '
-               'token is generated, and the ranking is evidence about where behaviour is written, not that an '
-               'edit there works')
-PASS_NOTE = ('one zeroed-grad backward per objective; the number of forwards is the objective\'s own batching, '
+METHOD_NOTE = ('two objective evaluations per run; chunked autograd.grad over parameter chunks so the whole grad '
+               'table is never materialised; nothing is written to any weight, no token is generated, and the '
+               'ranking is evidence about where behaviour is written, not that an edit there works')
+PASS_NOTE = ('two objective evaluations per run; chunked mode makes one autograd.grad call per parameter chunk with '
+             'retain_graph=True, so more chunks cost more backward calls but never a second forward; full mode makes '
+             'one whole-model .grad backward per objective. The number of forwards is the objective own batching, '
              'never one forward per tensor')
 
 
@@ -184,16 +202,99 @@ def _measurement(model, torch):
 
 # ---------- the estimator ----------
 
-def one_pass(model, loss_fn, torch=None, name='objective'):
-    """``(norms, loss_value)``: one zeroed-grad backward, the L2 norm of every tensor's gradient.
+def _grad_norm(gradient, torch):
+    """The same L2 reduction the whole-``.grad`` path used, so the two modes are comparable bit for bit."""
+    return float(gradient.detach().to(device='cpu', dtype=torch.float32).norm())
 
-    ``loss_fn(model)`` must return one finite scalar tensor. Tensors the objective
-    never touches keep ``.grad is None`` and get ``0.0``; a non-floating parameter
-    cannot carry a gradient and is reported with ``0.0`` too (the report names it).
-    Every ``.grad`` is cleared before the call and after the read, so the model is
-    left with no accumulators.
+
+def grad_bytes(parameter):
+    """Projected bytes of this tensor's gradient: one grad element per parameter element, in the weight dtype."""
+    return int(parameter.numel()) * int(parameter.element_size())
+
+
+def plan_grad_chunks(parameters, chunk_bytes):
+    """Greedy pack ``[(name, parameter)]`` into chunks whose projected grad bytes fit ``chunk_bytes``.
+
+    A tensor is never split -- its norm needs the whole gradient -- so a tensor larger than
+    the budget is a chunk of its own and the true peak is that tensor's gradient, not the
+    budget. Packing is deterministic and follows ``named_parameters`` order.
+    """
+    budget = int(chunk_bytes)
+    if budget < 1:
+        raise SensitivityRefused('SENSITIVITY_INPUT',
+                                 f'--grad-chunk-bytes must be at least 1, got {chunk_bytes!r}')
+    chunks, current, used = [], [], 0
+    for name, parameter in parameters:
+        size = grad_bytes(parameter)
+        if current and used + size > budget:
+            chunks.append(current)
+            current, used = [], 0
+        current.append((name, parameter))
+        used += size
+        if used >= budget:
+            chunks.append(current)
+            current, used = [], 0
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def _free_vram_bytes(torch):
+    """``(free_bytes, source)`` for the active accelerator, or ``(None, None)`` when it is unknown."""
+    cuda = getattr(torch, 'cuda', None)
+    if cuda is not None:
+        try:
+            if cuda.is_available():
+                free, _total = cuda.mem_get_info()
+                return int(free), 'torch.cuda.mem_get_info'
+        except Exception:
+            pass
+    xpu = getattr(torch, 'xpu', None)
+    if xpu is not None:
+        try:
+            if xpu.is_available() and hasattr(xpu, 'mem_get_info'):
+                free, _total = xpu.mem_get_info()
+                return int(free), 'torch.xpu.mem_get_info'
+        except Exception:
+            pass
+    return None, None
+
+
+def resolve_grad_chunk_bytes(torch=None, explicit=None, fraction=DEFAULT_GRAD_CHUNK_FRACTION):
+    """``(bytes, source)`` for the chunk budget: explicit, else 25% of free VRAM, else 4 GiB."""
+    if explicit is not None:
+        value = int(explicit)
+        if value < 1:
+            raise SensitivityRefused('SENSITIVITY_INPUT',
+                                     f'--grad-chunk-bytes must be at least 1 byte, got {explicit!r}')
+        return value, 'explicit --grad-chunk-bytes'
+    torch = torch or require_torch()
+    free, source = _free_vram_bytes(torch)
+    if free is not None and free > 0:
+        return max(int(free * float(fraction)), 1), f'{int(float(fraction) * 100)}% of free VRAM ({source})'
+    return DEFAULT_GRAD_CHUNK_BYTES, 'default 4 GiB (no free VRAM is reported)'
+
+
+def one_pass(model, loss_fn, torch=None, name='objective', *, grad_mode=GRAD_MODE_CHUNKED,
+             grad_chunk_bytes=None, stats=None):
+    """``(norms, loss_value)``: the L2 norm of every floating tensor's gradient for one objective.
+
+    ``loss_fn(model)`` must return one finite scalar tensor. In ``chunked`` mode (the
+    default) the objective is evaluated once and ``torch.autograd.grad(loss, chunk,
+    retain_graph=True, allow_unused=True)`` runs once per chunk of leaf parameters; every
+    chunk's norms are read and the chunk is freed before the next call, so the whole
+    ``.grad`` table is never materialised. ``full`` mode keeps the single whole-model
+    ``loss.backward()`` and reads ``.grad``.
+
+    Tensors the objective never touches get ``None`` from ``allow_unused=True`` and are
+    reported as ``0.0``; a non-floating parameter cannot carry a gradient and is not in
+    the floating table at all (the report lists it separately). Every accumulator is
+    cleared before the call and after the read.
     """
     torch = torch or require_torch()
+    if grad_mode not in GRAD_MODES:
+        raise SensitivityRefused('SENSITIVITY_INPUT',
+                                 f'unknown --grad-mode {grad_mode!r}; known: {", ".join(GRAD_MODES)}')
     parameters = [(name_, parameter) for name_, parameter in model.named_parameters()
                   if parameter.is_floating_point()]
     if not parameters:
@@ -215,13 +316,37 @@ def one_pass(model, loss_fn, torch=None, name='objective'):
     if not math.isfinite(value):
         raise SensitivityRefused('SENSITIVITY_INPUT',
                                  f'the {name} objective is {value!r}; a non-finite loss has no usable gradient')
-    loss.backward()
     norms = {}
+    if grad_mode == GRAD_MODE_FULL:
+        loss.backward()
+        for name_, parameter in parameters:
+            gradient = parameter.grad
+            norms[name_] = 0.0 if gradient is None else _grad_norm(gradient, torch)
+            parameter.grad = None
+        if stats is not None:
+            stats.update({'mode': GRAD_MODE_FULL, 'chunks': 1, 'chunk_bytes': None,
+                          'largest_chunk_bytes': sum(grad_bytes(parameter) for _name, parameter in parameters)})
+        return norms, value
+
+    budget = DEFAULT_GRAD_CHUNK_BYTES if grad_chunk_bytes is None else int(grad_chunk_bytes)
+    # A floating tensor with requires_grad False cannot be an autograd.grad input; the
+    # whole-.grad path left it None, so it reads 0.0 here too rather than becoming an error.
+    differentiable = [(name_, parameter) for name_, parameter in parameters if parameter.requires_grad]
     for name_, parameter in parameters:
-        gradient = parameter.grad
-        norms[name_] = (0.0 if gradient is None
-                        else float(gradient.detach().to(device='cpu', dtype=torch.float32).norm()))
-        parameter.grad = None
+        if not parameter.requires_grad:
+            norms[name_] = 0.0
+    chunks = plan_grad_chunks(differentiable, budget)
+    for index, chunk in enumerate(chunks):
+        last = index == len(chunks) - 1
+        gradients = torch.autograd.grad(loss, [parameter for _name, parameter in chunk],
+                                        retain_graph=not last, allow_unused=True)
+        for (name_, _parameter), gradient in zip(chunk, gradients):
+            norms[name_] = 0.0 if gradient is None else _grad_norm(gradient, torch)
+        del gradients
+    if stats is not None:
+        stats.update({'mode': GRAD_MODE_CHUNKED, 'chunks': len(chunks), 'chunk_bytes': budget,
+                      'largest_chunk_bytes': max((sum(grad_bytes(parameter) for _name, parameter in chunk)
+                                                  for chunk in chunks), default=0)})
     return norms, value
 
 
@@ -260,9 +385,13 @@ def score_tensors(behaviour, keep, *, eps=None, eps_relative=EPS_RELATIVE):
 
 
 def sensitivity_report(model, *, behaviour_loss, keep_loss, objective=None, floor=DEFAULT_FLOOR, top=None,
-                       eps=None, eps_relative=EPS_RELATIVE, torch=None):
+                       eps=None, eps_relative=EPS_RELATIVE, torch=None, grad_mode=GRAD_MODE_CHUNKED,
+                       grad_chunk_bytes=None):
     """The full report: every parameter tensor with both norms, the ratio, and the ranked selection."""
     torch = torch or require_torch()
+    if grad_mode not in GRAD_MODES:
+        raise SensitivityRefused('SENSITIVITY_INPUT',
+                                 f'unknown --grad-mode {grad_mode!r}; known: {", ".join(GRAD_MODES)}')
     if not (math.isfinite(float(floor)) and float(floor) >= 0):
         raise SensitivityRefused('SENSITIVITY_INPUT', f'--floor must be a non-negative finite number, got {floor!r}')
     if top is not None and int(top) < 1:
@@ -281,9 +410,16 @@ def sensitivity_report(model, *, behaviour_loss, keep_loss, objective=None, floo
 
     started = time.time()
     digest_before = weights_digest(model)
+    if grad_mode == GRAD_MODE_CHUNKED:
+        chunk_bytes, chunk_source = resolve_grad_chunk_bytes(torch, grad_chunk_bytes)
+    else:
+        chunk_bytes, chunk_source = None, None
+    pass_stats = {'behaviour': {}, 'keep': {}}
     with _measurement(model, torch):
-        behaviour, behaviour_value = one_pass(model, behaviour_loss, torch, 'behaviour')
-        keep, keep_value = one_pass(model, keep_loss, torch, 'keep')
+        behaviour, behaviour_value = one_pass(model, behaviour_loss, torch, 'behaviour', grad_mode=grad_mode,
+                                              grad_chunk_bytes=chunk_bytes, stats=pass_stats['behaviour'])
+        keep, keep_value = one_pass(model, keep_loss, torch, 'keep', grad_mode=grad_mode,
+                                    grad_chunk_bytes=chunk_bytes, stats=pass_stats['keep'])
     digest_after = weights_digest(model)
     # A non-floating parameter (an int embedding table, a quantized buffer exposed as a
     # parameter) cannot carry a gradient; it is listed with zeros and a reason instead of
@@ -318,6 +454,21 @@ def sensitivity_report(model, *, behaviour_loss, keep_loss, objective=None, floo
         entry['loss_value'] = _number(value)
         objective_block[key] = entry
     scores = [row['score'] for row in rows]
+    chunk_counts = {key: int(value.get('chunks', 0)) for key, value in pass_stats.items()}
+    gradient_block = {
+        'mode': grad_mode,
+        'chunk_bytes': chunk_bytes,
+        'chunk_bytes_source': chunk_source,
+        'chunks': chunk_counts,
+        'largest_chunk_bytes': max((int(value.get('largest_chunk_bytes', 0))
+                                    for value in pass_stats.values()), default=0),
+        'rule': ('leaf floating parameters are greedily packed into chunks whose projected grad bytes (numel x '
+                 'element_size) fit chunk_bytes; one autograd.grad call per chunk with retain_graph=True, each '
+                 'chunk freed before the next. A tensor larger than the budget is a chunk of its own, so the peak '
+                 'is max(chunk_bytes, largest single tensor). Full mode materialises every .grad at once.'),
+        'memory': ('peak gradient memory = weights + largest chunk + activation graph; full mode = weights + every '
+                   'gradient + activation graph'),
+    }
     report = {
         'schema': SCHEMA,
         'command': 'sensitivity',
@@ -330,7 +481,9 @@ def sensitivity_report(model, *, behaviour_loss, keep_loss, objective=None, floo
         'objective': objective_block,
         'parameters': {'tensors': len(rows), 'tied_aliases': len(unique) - len(named),
                        'non_floating': len(non_floating)},
-        'passes': {'loss_evaluations': 2, 'backwards': 2, 'note': PASS_NOTE},
+        'passes': {'loss_evaluations': 2, 'backwards': sum(chunk_counts.values()),
+                   'grad_mode': grad_mode, 'chunks': chunk_counts, 'note': PASS_NOTE},
+        'gradient': gradient_block,
         'tensors': rows,
         'selection': {'count': len(selected), 'names': [row['name'] for row in selected]},
         'summary': {'tensors': len(rows), 'selected': len(selected),
@@ -765,6 +918,77 @@ def analytic_check(torch=None):
             'ok': abs(observed - expected) <= 1e-6}
 
 
+def _norm_differences(left, right):
+    """Per-tensor ``|left - right|`` over the union of names; a missing name is compared against 0.0."""
+    return {name: abs(float(left.get(name, 0.0)) - float(right.get(name, 0.0)))
+            for name in sorted(set(left) | set(right))}
+
+
+def chunking_check(torch=None, fixture=None, tolerance=1e-12):
+    """Prove the chunked autograd path equals the whole-``.grad`` path, including a 1-byte budget.
+
+    Both modes differentiate the same two objectives on the same planted module, so every
+    per-tensor norm must agree; a one-byte budget forces one tensor per chunk, which is the
+    many-chunks case a large model actually runs, and an unused tensor must read 0.0 rather
+    than abort the pass under ``allow_unused=True``.
+    """
+    torch = torch or require_torch()
+    planted = fixture or planted_fixture(PLANTED_SINGLE, torch=torch)
+    model = planted['model']
+    full_stats = {'behaviour': {}, 'keep': {}}
+    wide_stats = {'behaviour': {}, 'keep': {}}
+    tiny_stats = {'behaviour': {}, 'keep': {}}
+    with _measurement(model, torch):
+        full_beh, _ = one_pass(model, planted['behaviour_loss'], torch, 'behaviour',
+                               grad_mode=GRAD_MODE_FULL, stats=full_stats['behaviour'])
+        full_keep, _ = one_pass(model, planted['keep_loss'], torch, 'keep',
+                                grad_mode=GRAD_MODE_FULL, stats=full_stats['keep'])
+        wide_beh, _ = one_pass(model, planted['behaviour_loss'], torch, 'behaviour',
+                               grad_mode=GRAD_MODE_CHUNKED, grad_chunk_bytes=DEFAULT_GRAD_CHUNK_BYTES,
+                               stats=wide_stats['behaviour'])
+        wide_keep, _ = one_pass(model, planted['keep_loss'], torch, 'keep',
+                                grad_mode=GRAD_MODE_CHUNKED, grad_chunk_bytes=DEFAULT_GRAD_CHUNK_BYTES,
+                                stats=wide_stats['keep'])
+        tiny_beh, _ = one_pass(model, planted['behaviour_loss'], torch, 'behaviour',
+                               grad_mode=GRAD_MODE_CHUNKED, grad_chunk_bytes=1, stats=tiny_stats['behaviour'])
+        tiny_keep, _ = one_pass(model, planted['keep_loss'], torch, 'keep',
+                                grad_mode=GRAD_MODE_CHUNKED, grad_chunk_bytes=1, stats=tiny_stats['keep'])
+    behaviour_diff = _norm_differences(wide_beh, full_beh)
+    keep_diff = _norm_differences(wide_keep, full_keep)
+    tiny_behaviour_diff = _norm_differences(tiny_beh, full_beh)
+    tiny_keep_diff = _norm_differences(tiny_keep, full_keep)
+    unused = 'dormant.weight'
+    tiny_chunks = int(tiny_stats['behaviour']['chunks'])
+    checks = {
+        'full_mode_makes_one_gradient_call_per_objective':
+            full_stats['behaviour']['chunks'] == 1 and full_stats['keep']['chunks'] == 1,
+        'chunked_matches_full_behaviour': max(behaviour_diff.values()) <= tolerance,
+        'chunked_matches_full_keep': max(keep_diff.values()) <= tolerance,
+        'one_byte_chunks_match_full_behaviour': max(tiny_behaviour_diff.values()) <= tolerance,
+        'one_byte_chunks_match_full_keep': max(tiny_keep_diff.values()) <= tolerance,
+        'one_byte_budget_forces_many_chunks': tiny_chunks > 1,
+        'unused_tensor_scores_zero_not_an_error': (float(wide_beh.get(unused, -1.0)) == 0.0
+                                                   and float(tiny_beh.get(unused, -1.0)) == 0.0),
+    }
+    backwards = (sum(entry['chunks'] for entry in full_stats.values())
+                 + sum(entry['chunks'] for entry in wide_stats.values())
+                 + sum(entry['chunks'] for entry in tiny_stats.values()))
+    all_diffs = (list(behaviour_diff.values()) + list(keep_diff.values())
+                 + list(tiny_behaviour_diff.values()) + list(tiny_keep_diff.values()))
+    return {
+        'ok': all(bool(value) for value in checks.values()),
+        'checks': checks,
+        'tolerance': tolerance,
+        'max_abs_diff': _number(max(all_diffs)),
+        'chunked_chunks': {key: int(value['chunks']) for key, value in wide_stats.items()},
+        'one_byte_chunks': {key: int(value['chunks']) for key, value in tiny_stats.items()},
+        'unused_tensor': unused,
+        'unused_norm_chunked': _number(wide_beh.get(unused)),
+        'backwards': backwards,
+        'fixture': planted['name'],
+    }
+
+
 def self_check(*, torch=None):
     """``--check``: the hand-computed norm, then both planted fixtures; no model, no download, no GPU."""
     torch = torch or require_torch()
@@ -772,7 +996,9 @@ def self_check(*, torch=None):
     analytic = analytic_check(torch)
     single = check_fixture(planted_fixture(PLANTED_SINGLE, torch=torch), torch=torch)
     split = check_fixture(planted_fixture(PLANTED_SPLIT, torch=torch), torch=torch)
-    checks = {'analytic_gradient_matches_hand_computation': analytic['ok']}
+    chunking = chunking_check(torch=torch)
+    checks = {'analytic_gradient_matches_hand_computation': analytic['ok'],
+              'chunked_gradients_match_full_mode': chunking['ok']}
     checks.update({f'{PLANTED_SINGLE}.{key}': value for key, value in single['checks'].items()})
     checks.update({f'{PLANTED_SPLIT}.{key}': value for key, value in split['checks'].items()})
     report = dict(single)
@@ -781,9 +1007,11 @@ def self_check(*, torch=None):
     report['checks'] = checks
     report['analytic'] = {"ok": analytic['ok'], "expected_norm": _number(analytic['expected_norm']),
                           "observed_norm": _number(analytic['observed_norm'])}
+    report['chunking'] = chunking
     report['fixtures'] = [single, split]
-    report['passes'] = {'backwards': 2 + 2 + 1, 'loss_evaluations': 2 + 2 + 1,
-                        'note': 'the analytic pass plus one behaviour and one retention pass per fixture'}
+    report['passes'] = {'backwards': 2 + 2 + 1 + int(chunking['backwards']), 'loss_evaluations': 2 + 2 + 1,
+                        'note': ('the analytic pass, one behaviour and one retention pass per fixture, and the '
+                                 'chunked-vs-full proof (full mode, one wide chunk, one-byte chunks)')}
     report['elapsed_s'] = round(time.time() - started, 3)
     return report
 
@@ -873,7 +1101,7 @@ def model_report(args, torch, transformers):
     }
     report = sensitivity_report(model, behaviour_loss=behaviour_loss, keep_loss=keep_loss, objective=objective,
                                 floor=args.floor, top=args.top, eps=args.eps, eps_relative=args.eps_relative,
-                                torch=torch)
+                                torch=torch, grad_mode=args.grad_mode, grad_chunk_bytes=args.grad_chunk_bytes)
     report.update({'model': args.model, 'revision': args.revision or getattr(model.config, '_commit_hash', None),
                    'dtype': str(next(model.parameters()).dtype).replace('torch.', ''),
                    'device': str(device), 'trust_remote_code': bool(args.trust_remote_code)})
@@ -936,6 +1164,12 @@ def add_arguments(parser):
                         help='model dtype (default: %(default)s; a bf16 gradient norm underflows for small '
                              'gradients)')
     parser.add_argument('--device', default='auto', help='auto | cpu | cuda | xpu (default: %(default)s)')
+    parser.add_argument('--grad-mode', choices=GRAD_MODES, default=GRAD_MODE_CHUNKED,
+                        help='chunked: one autograd.grad per parameter chunk so the whole .grad table is never '
+                             'materialised (default); full: one whole-model .grad backward for a small model')
+    parser.add_argument('--grad-chunk-bytes', type=int, default=None,
+                        help='projected gradient bytes (numel x element_size) per chunk; default is 25%% of free '
+                             'VRAM, or 4 GiB when no free VRAM is reported')
     parser.add_argument('--trust-remote-code', action='store_true')
     parser.add_argument('--check', action='store_true',
                         help='run the planted fixtures (no model, no download, CPU, seconds): the planted '
@@ -948,8 +1182,8 @@ def main(argv=None):
     parser = add_arguments(argparse.ArgumentParser(
         prog='jdewitt.sensitivity',
         description='Rank EVERY parameter tensor by S_beh/(S_keep+eps), the ratio of its behaviour-objective '
-                    'gradient norm to its retention-objective gradient norm: one zeroed-grad backward per '
-                    'objective, no tensor assumed, no token generated.'))
+                    'gradient norm to its retention-objective gradient norm: chunked autograd.grad so the whole '
+                    'grad table is never materialised, no tensor assumed, no token generated.'))
     args = parser.parse_args(argv)
     print(json.dumps(sensitivity_command(args), indent=2, allow_nan=False))
 
