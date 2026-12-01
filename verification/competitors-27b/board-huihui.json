@@ -7,7 +7,7 @@
   "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
   "classifier": {
     "sha256": "4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c",
-    "path": "/home/riftuser/ctxprune-v2/jdw-h2h21/jdewitt/refusal_shape.py",
+    "path": "/home/riftuser/ctxprune-v2/jdw-h2h23/jdewitt/refusal_shape.py",
     "version": "0.1.0",
     "commit": null
   },

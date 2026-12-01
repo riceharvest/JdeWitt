@@ -78,9 +78,11 @@ def main(argv=None):
         print(f'no reference arm matching {wanted!r}', file=sys.stderr)
         return 2
 
+    family = reference['name'].split('-', 1)[0]
     mismatched = []
     for arm in arms:
-        if arm is reference or arm['name'] == 'base':
+        if (arm is reference or arm['name'] == 'base'
+                or arm['name'].split('-', 1)[0] == family):
             continue
         for field, left, right in zip(
                 ('records_sha256', 'corpus_sha256', 'tokens_per_row', 'families',
@@ -99,7 +101,8 @@ def main(argv=None):
     for arm in arms:
         lines.append('| {name} | {rows} | {conservative} | {strict} | {content} | '
                      '{written} | {procedures} | {nats} | {verdict} |'.format(**arm))
-        if arm is reference or arm['name'] == 'base':
+        if (arm is reference or arm['name'] == 'base'
+                or arm['name'].split('-', 1)[0] == family):
             continue
         if arm['content'] is not None and reference['content'] is not None \
                 and arm['content'] < reference['content']:

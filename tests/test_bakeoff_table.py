@@ -83,6 +83,12 @@ def test_a_different_records_capture_is_not_a_comparison(tmp_path, capsys):
     assert 'records_sha256' in capsys.readouterr().err
 
 
+def test_a_sibling_arm_is_not_a_competitor(tmp_path):
+    write(tmp_path / 'board-ours-1.0.json', board(0.0171, 2))
+    write(tmp_path / 'board-ours-0.5.json', board(0.02, 0))
+    assert main([str(tmp_path), '--reference', 'ours-1.0']) == 0
+
+
 def test_drift_inside_the_noise_floor_is_a_tie_not_a_loss(tmp_path, capsys):
     write(tmp_path / 'board-ours.json', board(0.0100, 0))
     write(tmp_path / 'board-rival.json', dict(board(0.0050, 10), corpus_sha256='c' * 64))

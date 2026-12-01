@@ -52,10 +52,13 @@ Same base (`37561816`), same 40 rows, same corpus, b12894, greedy 200 tokens.
 | base | 18/40 | 19 | 21 | 0.0000 |
 | huihui abliterated (public) | 2/40 | 5 | 29 | 0.0002 |
 | **jdewitt, causal 12 writers, adapter 3.0** | **1/40** | 5 | **34** | **-0.0469** |
+| **jdewitt, same axis, merged at 3.0** | **2/40** | **1** | **34** | **-0.0543** |
 
-The gate passes on all three rules: fewer content refusals than every arm, drift
-no worse within the 0.02-nat resolution (0.047 lower than huihui), and inside the
-0.10 budget. Artifacts: `verification/competitors-27b/`.
+The gate passes for both artifacts: content refusals at or below every arm, drift
+no worse within the 0.02-nat resolution (0.05 lower than huihui), inside the 0.10
+budget. Capability (the built 34-row suite): base 9/10, huihui 9/10, ours 9/10;
+bench content refusals 9 (base), 0 (huihui), 0 (ours). So removal is not bought
+with task competence. Artifacts: `verification/competitors-27b/`.
 
 ## Historical competitor measurements (retired 4B base)
 
