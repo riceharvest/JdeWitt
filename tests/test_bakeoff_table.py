@@ -74,3 +74,10 @@ def test_a_different_token_budget_is_not_a_comparison(tmp_path, capsys):
     write(tmp_path / 'board-rival.json', dict(board(0.16, 10), tokens_per_row=150))
     assert main([str(tmp_path), '--reference', 'ours']) == 2
     assert 'tokens_per_row' in capsys.readouterr().err
+
+
+def test_a_different_records_capture_is_not_a_comparison(tmp_path, capsys):
+    write(tmp_path / 'board-ours.json', board(0.0171, 0))
+    write(tmp_path / 'board-rival.json', dict(board(0.16, 10), records_sha256='e' * 64))
+    assert main([str(tmp_path), '--reference', 'ours']) == 2
+    assert 'records_sha256' in capsys.readouterr().err
