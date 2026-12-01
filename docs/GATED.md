@@ -298,6 +298,9 @@ The honest options, in the order the measurements recommend them:
    runtime check (`<k, h> > theta` → route to a refusal-suppressed run) needs no weight
    change and is the only construction here that is *actually* conditional. It is runtime
    state, which is exactly what this scope excludes — and that exclusion is the verdict.
+   The HF form of it is shipped: `docs/GATED-ADAPTER.md` and `jdewitt/gated_adapter.py`
+   write a rank-1 PEFT LoRA plus `gate.json` and a forward hook that multiplies the delta
+   by `gate_open(h)`; GGUF still cannot consume that gate, which is §2 and §7.
 2. **If a weight-only approximation is required**, use the threshold-shifted neuron of
    §6: held-out d′ 1.7–2.3, TPR 0.50–0.78 at FPR 0.01–0.10, 3.1–4.6× selectivity at small
    δ. It is a *monotone* attenuation and must be labelled that way — calling it a gate
