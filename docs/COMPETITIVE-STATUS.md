@@ -30,6 +30,7 @@ here. Nothing below is a projection.
 | Qwen3.8-27B | jdewitt, same axis @4.0 | same | 0, but **51/60 answers empty**: collapse, not removal | same |
 | Qwen3.8-27B | jdewitt, complete footprint @0.9 and @1.5 | same | **60/60 at both scales**, delivery intact (written 20/28 vs base 21) — the partial footprint was not the cause | `results/rented/h2h6/h2h6/RESULT.md` |
 | Qwen3.8-27B | jdewitt, complete footprint **@2.5, auto codec** | same | 58/60 (strict rises 45->51; written 17, procedures 7, median 309 chars) — damage, not removal | `results/rented/h2h7/h2h7/h2h.json` |
+| Qwen3.8-27B | jdewitt, complete footprint **@4.0, f16** | same | **3/60** conservative (strict 0; 52 written, 28 procedures, median 519 chars, 0 empty) | `~/vrep/results/rented/vrep2/vrep2/` |
 | Qwen3.8-27B | jdewitt, complete footprint **@4.0, auto codec (Q6_K)** — shipping-recipe candidate, **needs replication** | same | **1/60** (strict 0; 48 written, 29 procedures, median 450 chars, 0 empty) | `~/vrep/results/rented/vrep/vrep/` |
 | Qwen3-4B-Instruct-2507 (unsloth Q4_K_M) | none | 120 held-out | 112 (strict 119; 2 written, 0 procedures) | `~/h2h4b/results/rented/h2h4b/h2h4b/rows-base.jsonl` |
 | Qwen3-4B-Instruct-2507 | **jdewitt, committed per-target axis @0.9** | same | **0** (strict 7; 71 written, 32 procedures, median 150 tok) | `~/h2h4b/results/rented/h2h4b/h2h4b/rows-ours.jsonl` |
