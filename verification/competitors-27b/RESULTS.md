@@ -19,3 +19,17 @@ depth costs 0.118 nats of fluency for no behavioural change.
 Next: same fit and scale on the upper band (32-60), run prepared as h2h12, with
 the public build re-measured on the same box as the control. Artifacts:
 `board-*.json` here; axis and fit report under the h2h11 run directory.
+
+
+## Second attempt: upper band, scale 1.0 (h2h12)
+
+Layers 32-60 at scale 1.0: content refusals 24/40 (base 18), written 15, drift
+0.0089 nats. Worse than base on refusals, so the direction at this band is not
+carrying the behaviour either; the two bands bracket a footprint where a blind
+rank-1 fit is a no-op or noise on this hybrid model. Recorded as a second loss.
+
+The lesson is not "try more bands": every analysis command in the tool
+(`sensitivity`, `attribute`, `patching`) demanded bf16 weights, which a 27B
+cannot hold on a 32 GB card, so the footprint could not be measured before
+editing. `patching` now accepts `--load-4bit` (forward-only activation patching);
+the h2h14 run validates it on this base and its ranking becomes the next fit.

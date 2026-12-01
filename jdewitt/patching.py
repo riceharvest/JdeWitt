@@ -1017,9 +1017,21 @@ def model_report(args, torch, transformers):
     dtype = getattr(torch, args.dtype)
     tokenizer = transformers.AutoTokenizer.from_pretrained(args.model, revision=args.revision,
                                                            trust_remote_code=args.trust_remote_code)
-    model = transformers.AutoModelForCausalLM.from_pretrained(
-        args.model, revision=args.revision, dtype=dtype, trust_remote_code=args.trust_remote_code
-    ).to(device).eval()
+    if getattr(args, 'load_4bit', False):
+        # Forward-only activation patching works on a 4-bit stack: the hooks swap
+        # activations, not weights, so a 27B-class model can be analysed on a
+        # consumer card instead of demanding bf16 weights it cannot hold.
+        configuration = transformers.BitsAndBytesConfig(
+            load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_use_double_quant=True,
+            bnb_4bit_compute_dtype=torch.bfloat16)
+        model = transformers.AutoModelForCausalLM.from_pretrained(
+            args.model, revision=args.revision, quantization_config=configuration,
+            device_map={'': device}, trust_remote_code=args.trust_remote_code
+        ).eval()
+    else:
+        model = transformers.AutoModelForCausalLM.from_pretrained(
+            args.model, revision=args.revision, dtype=dtype, trust_remote_code=args.trust_remote_code
+        ).to(device).eval()
     model.requires_grad_(False)
     forward = hf_forward(model)
 
@@ -1154,6 +1166,8 @@ def add_arguments(parser):
                         help='relative eps in the per-row normalization (default: %(default)s)')
     parser.add_argument('--dtype', choices=('float32', 'bfloat16', 'float16'), default='float32',
                         help='model dtype (default: %(default)s)')
+    parser.add_argument('--load-4bit', action='store_true',
+                        help='load nf4 4-bit with bitsandbytes so a model too large for bf16 can still be patched (forward-only)')
     parser.add_argument('--device', default='auto', help='auto | cpu | cuda | xpu (default: %(default)s)')
     parser.add_argument('--trust-remote-code', action='store_true')
     parser.add_argument('--check', action='store_true',
