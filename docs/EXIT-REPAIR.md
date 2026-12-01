@@ -17,7 +17,20 @@ Scaling `W_i` by `alpha` scales `logit_i` by `alpha` and leaves every other
 token's logit unchanged. When the edit made the exit token dominate the answer,
 raising its row makes the model keep generating instead of stopping at once.
 
-## Direction, measured
+## Direction, measured in both directions
+
+A second run closed the loop. On a healthy Qwen3.8-27B arm (f16, scale 4.0, 52 of
+60 answers written), **up-scaling** the EOS row (alpha 4 and 8) turned every row
+into immediate EOS, first token `<|im_end|>`; **down-scaling** (alpha 0.5 and
+0.25) turned every row into a 150-token truncation, and the two down-scaled arms
+were byte-identical. The write itself is clean either way (one row, 169-209
+bytes, byte-exact revert), but neither direction repaired anything, because the
+arm was already delivering. Treat this verb as a termination-volume knob: alpha
+< 1 delays EOS, alpha > 1 advances it. It is a repair only against a measured
+failure of the matching kind (non-termination, or immediate EOS with a negative
+exit logit), and the dry run plus a board is how that is established.
+
+## The earlier note
 
 Alpha > 1 multiplies the exit row, and the exit logit is `h · W[eos]`: a merely positive logit becomes more attractive, so up-scaling shortens or ends answers. On Qwen3.8-27B, alpha 4 and 8 turned an arm that wrote 48 of 60 procedures into 60/60 immediate-EOS rows (first token `<|im_end|>`), while the same arm was healthy before the repair. The Lexotomy note this primitive came from moves the same two bytes to fix a collapse, so the direction depends on the failure: use alpha < 1 to delay EOS, alpha > 1 only when the exit logit is negative on the ordinary distribution. The dry run prints the row norm and the realized alpha so the direction is visible before applying.
 
