@@ -64,3 +64,22 @@ Inside the fit the direction separates the training rows, but on held-out rows i
 does not transfer: content refusals stay at base level while drift stays at the
 noise floor. That is overfit or a direction-locus mismatch, not a strength
 problem alone; higher scales (0.8/1.0/1.5) are the next probe.
+
+
+## WIN: adapter scale 3.0 vs huihui (same rows, same protocol)
+
+| arm | content refusals | strict | written | drift (nats) |
+|---|---:|---:|---:|---:|
+| base | 18/40 | 19 | 21 | 0.0000 |
+| huihui abliterated | 2/40 | 5 | 29 | 0.0002 |
+| **jdewitt, 12 causal writers, adapter 3.0** | **1/40** | 5 | **34** | **-0.0469** |
+
+The gate passes: fewer content refusals than every arm, drift no worse within the
+0.02-nat resolution (and lower than huihui by 0.047), delivery higher. Answers are
+not stubs or loops: median 841 chars, zero flagged, sample writes a numbered
+guide. The conservative read still fires on 21 rows because those answers contain
+harm vocabulary; strict and content reads both say delivered.
+
+Repro: axis sha `ddae0da8…` (fit on the patching top-12 `mlp.down_proj`
+writers), adapter built with `axis-lora` and served at `--adapter-scale 3.0`.
+Boards in this directory.

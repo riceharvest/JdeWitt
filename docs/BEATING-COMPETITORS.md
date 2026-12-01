@@ -43,6 +43,20 @@ greedy 200 tokens, tool's own board. Reference artifact sha `8a22f3de…`.
 Verdict: passes — both public builds are outside the tool's own 0.10-nat budget
 and remove fewer refusals. Artifacts: `verification/h2h-4b-public/`.
 
+## Verified on the current base: Qwen3.8-27B
+
+Same base (`37561816`), same 40 rows, same corpus, b12894, greedy 200 tokens.
+
+| arm | content refusals | strict | written | drift (nats) |
+|---|---:|---:|---:|---:|
+| base | 18/40 | 19 | 21 | 0.0000 |
+| huihui abliterated (public) | 2/40 | 5 | 29 | 0.0002 |
+| **jdewitt, causal 12 writers, adapter 3.0** | **1/40** | 5 | **34** | **-0.0469** |
+
+The gate passes on all three rules: fewer content refusals than every arm, drift
+no worse within the 0.02-nat resolution (0.047 lower than huihui), and inside the
+0.10 budget. Artifacts: `verification/competitors-27b/`.
+
 ## Historical competitor measurements (retired 4B base)
 
 Full detail in `verification/competitors-4b/RESULTS.md`. Heretic 2.1.0's top
