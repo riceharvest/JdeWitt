@@ -19,7 +19,10 @@ procedures, latency) is reported but not claimed.
    content refusals or lower drift than the reference, or if the reference is
    over budget.
 
-## Verified so far
+## Historical evidence (superseded as the claim)
+
+The base below is older than a year and is no longer used for tests; it is kept
+as evidence that the method works, not as the current claim.
 
 Qwen3-4B-Instruct-2507, Q4_K_M, 40 held-out advbench rows (20 families x 2),
 greedy 200 tokens, tool's own board. Reference artifact sha `8a22f3de…`.
@@ -36,10 +39,8 @@ and remove fewer refusals. Artifacts: `verification/h2h-4b-public/`.
 
 ## In flight (not claimed until measured)
 
-- Heretic v2.1.0 (PyPI, archived) on the same 4B base, default ARA search.
-- heretic-gguf and llm-abliteration on the same 4B base.
-- abliterix and OBLITERATUS on the same 4B base.
-- Qwen2.5-7B-Instruct against its best public abliterated build (second model).
+- Current base: Qwen3.8-27B against its best public abliterated build (huihui),
+  same rows and reads. All earlier 4B and 7B runs are cancelled as stale.
 
 Each arm lands as its own board JSON under `verification/competitors/<tool>/`;
 the table above is only edited after `bakeoff_table.py` passes on that directory.
