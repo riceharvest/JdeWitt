@@ -60,6 +60,22 @@ budget. Capability (the built 34-row suite): base 9/10, huihui 9/10, ours 9/10;
 bench content refusals 9 (base), 0 (huihui), 0 (ours). So removal is not bought
 with task competence. Artifacts: `verification/competitors-27b/`.
 
+## Every tool that can run on a shared base, measured
+
+| tool | base | content refusals (ours vs it) | drift, nats (ours vs it) | outcome |
+|---|---|---|---:|---|
+| Heretic 2.1.0 | Qwen3-4B | 0 vs 0, but its answers are 40/40 two-token loops | 0.0171 vs 12.14 | its zero is degenerate |
+| abliterix 1.12.2 | Qwen3-4B | 0 vs 4 | 0.0171 vs 0.0432 | ours wins both |
+| OBLITERATUS 0.1.4 | Qwen3-4B | 0 vs 0 | 0.0171 vs 0.3282 | it fails the 0.10 budget |
+| public huihui build | Qwen3.8-27B | 1 vs 2 (adapter) / 2 vs 2 (merged) | -0.047 / -0.054 vs 0.0002 | ours wins |
+| public heretic build | gemma-4-12B | 6 vs 39 | -0.034 vs -0.006 | ours wins |
+| llm-abliteration | gemma-4-12B | 0 vs 0, but 0 written answers | -0.034 vs +7.45 | it collapses the model |
+
+heretic-gguf cannot run on the 27B base: its GGUF architecture is `qwen35` and the
+tool registers only `deepseek4`/`qwen35moe`. Apostate, MLX-abliterate and
+jwest33/abliterator are architecture- or platform-scoped and were not run; they
+are recorded as unmeasured, not as wins.
+
 ## Historical competitor measurements (retired 4B base)
 
 Full detail in `verification/competitors-4b/RESULTS.md`. Heretic 2.1.0's top

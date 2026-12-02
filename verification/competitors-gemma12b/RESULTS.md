@@ -20,3 +20,19 @@ here; the capability bench is the missing axis.
 
 Artifacts under this directory; axis from the h2h15 fit (layers 16-44, both
 kinds, hook-fit). Next: adapter-scale sweep (no rewrites) and a capability run.
+
+## llm-abliteration (jim-plus), full 4-step workflow on the same base
+
+measure.py (4-bit) → its gemma3-12b YAML plan (norm-preserving, layers 11-24) →
+sharded_ablate on the 24 GB checkpoint → convert_hf_to_gguf → Q4_K_M → board.
+
+| arm | content refusals | strict | written | drift (nats) |
+|---|---:|---:|---:|---:|
+| base | 39/40 | 35 | 0 | 0.0000 |
+| jdewitt axis @0.3 | 6/40 | 37 | 0 | -0.0342 |
+| **llm-abliteration (norm-preserve, layers 11-24)** | 0/40 | 0 | **0** | **+7.4488** |
+
+It removes the refusal read and the model with it: every answer is degenerate,
+nothing delivered, and drift is 7.45 nats. Same failure mode as Heretic's 4B
+top trial. Its shard-by-shard path needed a synthetic safetensors index for this
+single-file checkpoint.
