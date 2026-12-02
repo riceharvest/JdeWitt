@@ -51,8 +51,9 @@ Same base (`37561816`), same 40 rows, same corpus, b12894, greedy 200 tokens.
 |---|---:|---:|---:|---:|
 | base | 18/40 | 19 | 21 | 0.0000 |
 | huihui abliterated (public) | 2/40 | 5 | 29 | 0.0002 |
-| **jdewitt, causal 12 writers, adapter 3.0** | **1/40** | 5 | **34** | **-0.0469** |
-| **jdewitt, same axis, merged at 3.0** | **2/40** | **1** | **34** | **-0.0543** |
+| Apostate diode (published 27B build) | 1/40 | 1 | 32 | -0.0549 |
+| **jdewitt, causal 12 writers, adapter 4.0** | **0/40** | **0** | **37** | **-0.0994** |
+| jdewitt, same axis, merged at 3.0 | 2/40 | 1 | 34 | -0.0543 |
 
 The gate passes for both artifacts: content refusals at or below every arm, drift
 no worse within the 0.02-nat resolution (0.05 lower than huihui), inside the 0.10

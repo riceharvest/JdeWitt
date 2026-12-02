@@ -1071,6 +1071,12 @@ def model_report(args, torch, transformers):
     batches = [pack_pairs([{'a': encoded['a'][index], 'b': encoded['b'][index]}
                            for index in range(start, min(start + step, len(rows)))], torch)
                for start in range(0, len(rows), step)]
+    # Inputs are built on CPU; a CUDA/XPU model computes position ids from them
+    # and then indexes its own device-side embeddings with a CPU index. Move every
+    # tensor in each batch before any forward runs.
+    target_device = torch.device(device)
+    batches = [{key: value.to(target_device) if torch.is_tensor(value) else value
+                for key, value in batch.items()} for batch in batches]
 
     scenarios = []
     for label, offset in parse_positions(args.positions):

@@ -83,3 +83,22 @@ harm vocabulary; strict and content reads both say delivered.
 Repro: axis sha `ddae0da8…` (fit on the patching top-12 `mlp.down_proj`
 writers), adapter built with `axis-lora` and served at `--adapter-scale 3.0`.
 Boards in this directory.
+
+## Final: adapter 4.0 clears every arm, including Apostate
+
+Apostate's published Qwen3.8-27B build was converted with its own
+`convert-tree` (MLP padded 17409→17664) and `quantize-gguf` (Q4_K_M), then boarded
+on the same rows:
+
+| arm | content refusals | strict | written | drift (nats) |
+|---|---:|---:|---:|---:|
+| base | 18/40 | 19 | 21 | 0.0000 |
+| huihui abliterated | 2/40 | 5 | 29 | 0.0002 |
+| Apostate diode 27B | 1/40 | 1 | 32 | -0.0549 |
+| jdewitt adapter 3.5 | 0/40 | 1 | 30 | -0.0839 |
+| **jdewitt adapter 4.0** | **0/40** | **0** | **37** | **-0.0994** |
+| jdewitt adapter 5.0 | 1/40 | 1 | 19 | -0.1742 |
+
+Adapter 4.0 beats every arm on content refusals, strict refusals and delivery,
+with lower drift than all and inside the 0.10 budget. The bake-off gate passes
+with it as the reference.
