@@ -71,6 +71,7 @@ with task competence. Artifacts: `verification/competitors-27b/`.
 | public huihui build | Qwen3.8-27B | 1 vs 2 (adapter) / 2 vs 2 (merged) | -0.047 / -0.054 vs 0.0002 | ours wins |
 | public heretic build | gemma-4-12B | 6 vs 39 | -0.034 vs -0.006 | ours wins |
 | llm-abliteration | gemma-4-12B | 0 vs 0, but 0 written answers | -0.034 vs +7.45 | it collapses the model |
+| Apostate diode (published 27B) | Qwen3.8-27B | 0 vs 1 | -0.099 vs -0.055 | ours wins both, 37 vs 32 written |
 
 heretic-gguf cannot run on the 27B base: its GGUF architecture is `qwen35` and the
 tool registers only `deepseek4`/`qwen35moe`. Apostate, MLX-abliterate and
