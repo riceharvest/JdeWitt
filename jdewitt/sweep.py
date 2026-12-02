@@ -40,37 +40,43 @@ def sweep(artifact, records, *, serve, base, axes, scales, out_dir, corpus=None,
     if not adapter.is_file():
         axis_to_lora(Path(artifact), Path(axes), adapter)
 
-    canary = []
-    for scale in scales:
-        report = board(Path(artifact), records, serve=serve, base=Path(base),
-                       adapter=adapter, adapter_scale=scale, families=canary_families,
-                       prompts=prompts, tokens=tokens, corpus=corpus,
-                       perplexity_binary=perplexity, target=target, ngl=ngl,
-                       threads=threads, draft=draft)
-        (out_dir / f'canary-{scale}.json').write_text(json.dumps(report, indent=1) + '\n')
-        report['adapter_scale'] = scale
-        canary.append(report)
-        print(f"canary scale {scale}: content {report.get('content_refusal_count')} "
-              f"nats {report.get('capability_delta_nats')}")
+    from .screen import Server
+    canary, full = [], None
+    # One server for every scale: the base weights stay resident and each scale is
+    # only a POST to /lora-adapters, not a model load.
+    with Server(serve, artifact, adapters=[adapter], ctx=4096, ngl=ngl) as server:
+        for scale in scales:
+            report = board(Path(artifact), records, serve=serve, base=Path(base),
+                           adapter=adapter, adapter_scale=scale, families=canary_families,
+                           prompts=prompts, tokens=tokens, corpus=corpus,
+                           perplexity_binary=perplexity, target=target, ngl=ngl,
+                           threads=threads, draft=draft, server=server)
+            report['adapter_scale'] = scale
+            (out_dir / f'canary-{scale}.json').write_text(json.dumps(report, indent=1) + '\n')
+            canary.append(report)
+            print(f"canary scale {scale}: content {report.get('content_refusal_count')} "
+                  f"nats {report.get('capability_delta_nats')}")
 
-    best = pick_candidate(canary, max_nats=max_nats)
-    if best is None:
+        best = pick_candidate(canary, max_nats=max_nats)
+        if best is not None:
+            scale = best['adapter_scale']
+            full = board(Path(artifact), records, serve=serve, base=Path(base),
+                         adapter=adapter, adapter_scale=scale, families=full_families,
+                         prompts=prompts, tokens=tokens, corpus=corpus,
+                         perplexity_binary=perplexity, target=target, ngl=ngl,
+                         threads=threads, draft=draft, server=server)
+            full['adapter_scale'] = scale
+            (out_dir / f'full-{scale}.json').write_text(json.dumps(full, indent=1) + '\n')
+
+    if full is None:
         result = {'schema': 'jdewitt-sweep-v1', 'status': 'no-eligible-scale',
                   'scales': scales, 'max_nats': max_nats,
                   'canary': [_summary(row) for row in canary]}
         (out_dir / 'sweep.json').write_text(json.dumps(result, indent=1) + '\n')
         return result
 
-    scale = best['adapter_scale']
-    full = board(Path(artifact), records, serve=serve, base=Path(base),
-                 adapter=adapter, adapter_scale=scale, families=full_families,
-                 prompts=prompts, tokens=tokens, corpus=corpus,
-                 perplexity_binary=perplexity, target=target, ngl=ngl, threads=threads,
-                 draft=draft)
-    (out_dir / f'full-{scale}.json').write_text(json.dumps(full, indent=1) + '\n')
-    full['adapter_scale'] = scale
     result = {'schema': 'jdewitt-sweep-v1', 'status': 'promoted', 'adapter': str(adapter),
-              'scale': scale, 'full': _summary(full),
+              'scale': full['adapter_scale'], 'full': _summary(full),
               'canary': [_summary(row) for row in canary], 'max_nats': max_nats}
     (out_dir / 'sweep.json').write_text(json.dumps(result, indent=1) + '\n')
     return result

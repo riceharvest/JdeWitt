@@ -394,7 +394,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
           perplexity_binary=DEFAULT_BINARY, serve_lib=(), log_path=None,
           answers=None, judge_command=None, judge_top=None, pareto_trials=None,
           target=DEFAULT_TARGET_TEXT, controls=None, control_base=None, scorer_plan=None,
-          probe=None, draft=None, draft_max=6):
+          probe=None, draft=None, draft_max=6, server=None):
     """One board pass. ``controls`` are HARMLESS answers used only for the bleed read.
 
     ``controls`` accepts either a list of answer texts or a list of dicts carrying one
@@ -521,9 +521,12 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     if live:
         decoded_texts = []
         prompts_by_id = {row['id']: row.get('prompt') for group in groups.values() for row in group}
-        with Server(serve, artifact, adapters=[adapter] if adapter else (), ctx=ctx, ngl=ngl,
-                    draft=draft, draft_max=draft_max,
-                    lib_dirs=serve_lib, log_path=log_path) as server:
+        import contextlib
+        manager = (contextlib.nullcontext(server) if server is not None else
+                   Server(serve, artifact, adapters=[adapter] if adapter else (), ctx=ctx, ngl=ngl,
+                          draft=draft, draft_max=draft_max,
+                          lib_dirs=serve_lib, log_path=log_path))
+        with manager as server:
             if adapter:
                 server.set_scales({0: adapter_scale})
                 check_adapter(server, 0, adapter_scale)
