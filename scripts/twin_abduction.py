@@ -223,7 +223,8 @@ def main(argv=None):
         for g_mod in ('attn_output', 'ffn_down'):
             Mk = np.stack([lefts[(L, g_mod)] for L in layers if (L, g_mod) in lefts])
             U2, s2, V2 = np.linalg.svd(Mk, full_matrices=False)
-            a = canonical_sign(V2[0]); a = a / np.linalg.norm(a)
+            a = canonical_sign(V2[0])
+            a = a / np.linalg.norm(a)
             module_axis[g_mod] = {'axis': a, 'energy_share': float(s2[0] ** 2 / (s2 ** 2).sum()),
                                   'cos_to_shared': cos(a, axis)}
 
@@ -261,6 +262,7 @@ def main(argv=None):
                     'cos_u1_to_neg_axis': cos(u1, -axis),
                     'sv1': float(r['singular_values_top8'][0]),
                     'strength_ls_shared_axis': a_ls,
+                    'strength_ls_own_rank1': a_own,
                     'strength_implied_by_sv1': float(r['singular_values_top8'][0] / np.linalg.norm(wtr)) if np.linalg.norm(wtr) else None,
                     'strength_abl_form': float(r['singular_values_top8'][0] / np.linalg.norm(wtr)) if np.linalg.norm(wtr) else None,
                     'norm_WT_axis': float(np.linalg.norm(wtr)),

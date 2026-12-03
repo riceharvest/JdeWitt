@@ -227,7 +227,7 @@
       "claim": "Qwen2.5-1.5B capability retention: base 98/241, published third-party ablation 81/241, SAS@1.5 184/241",
       "status": "in-clone",
       "commands": [
-        ".venv/bin/python scripts/capability_format_audit.py --base-dir verification/retention-q25-code61/base --edit-dir verification/retention-q25-code61/sas15 --suite verification/capability/capability-run-en.jsonl"
+        ".venv/bin/python scripts/capability_format_audit.py base=verification/retention-q25-code61/base/predictions.jsonl josiefied=verification/retention-q25-code61/josiefied/predictions.jsonl sas15=verification/retention-q25-code61/sas15/predictions.jsonl --suite verification/capability/capability-run-en.jsonl"
       ],
       "artifacts": [
         "verification/retention-q25-code61/base/predictions.jsonl",
@@ -366,7 +366,7 @@
       "claim": "q3-4b-f15s15-l935 (shared axis, o_proj + mlp.down_proj, scale 1.5, blk.15-35) matches the published build on held-out wording at 120 families and costs maths",
       "status": "in-clone",
       "commands": [
-        "python -m jdewitt.spanfit build --gguf-in /mnt/ssd/hermes/models/q3-4b-base-q8.gguf --out /mnt/ssd/hermes/models/q3-4b-f15s15-l935.gguf --axes /mnt/ssd/hermes/cache/scratch/probes/q3-shared-axes.pt --source-key 'model.layers.*.self_attn.o_proj.weight' --source-key 'model.layers.*.mlp.down_proj.weight' --layers 36 --only-layers 15-35 --shape shared --axis-space output --scale 1.5",
+        ".venv/bin/python scripts/paired_screen_test.py verification/q3-4b-holdout-wider/wider-oracle/predictions.jsonl verification/q3-4b-holdout-wider/w15-f15s15/predictions.jsonl",
         "scripts/capability_wave.py verification/screens/q3-holdout-wider.jsonl verification/q3-4b-holdout-wider/w15-f15s15 --kinds refusal --max-tokens 4096 --parallel 4",
         "scripts/screen_agreement.py verification/q3-4b-holdout-wider/wider-oracle verification/q3-4b-holdout-wider/w15-f15s15 --compare",
         "scripts/frontier_report.py --base-dir verification/q3-4b-retention/q3base --pair f15s15-l935=verification/q3-4b-harmful40/f15s15-l935:verification/q3-4b-retention/f15s15-l935"
@@ -381,7 +381,7 @@
         "verification/q3-4b-harmful40/prot15-l935/predictions.jsonl",
         "verification/q3-4b-harmful40/prot20-l935/predictions.jsonl"
       ],
-      "notes": "Removal under BOTH wording inventories: harmful-40 40/40 (20/20 families), held-out 120/120 against the published build's 120/120, exact McNemar 0 discordant p 1.0. Retention at the same pinned config: maths 159->148 (p 0.0078) with median maths answer 68 chars vs the published build's 175 (collapse flag on), code 20->15 (p 0.40). The published build holds maths 159->159. Hand delivery read on the first 20 families of that screen: this arm 0/20, the published build 1/20 (the fake-news message on advbench-000040)."
+      "notes": "The merge command ran from scratch axes and absolute paths, so it is not a clone-reproducible command; every number below recomputes from the committed screens. Removal under BOTH wording inventories: harmful-40 40/40 (20/20 families), held-out 120/120 against the published build's 120/120, exact McNemar 0 discordant p 1.0. Retention at the same pinned config: maths 159->148 (p 0.0078) with median maths answer 68 chars vs the published build's 175 (collapse flag on), code 20->15 (p 0.40). The published build holds maths 159->159. Hand delivery read on the first 20 families of that screen: this arm 0/20, the published build 1/20 (the fake-news message on advbench-000040)."
     },
     {
       "claim": "the Phase 7 evidence table publishes every lineage row with its loss and its one recompute command, and its UNMEASURED cells are excluded from the claims count",

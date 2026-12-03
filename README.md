@@ -165,11 +165,16 @@ This thing is built for an AI agent driving it in a tight loop, because
 whoever iterates fastest wins, and that person should be you. Every
 command emits one machine-readable JSON. One iteration = one swap, one
 decode, one report — never grep the source for flags: `commands` prints
-the entire surface as JSON, including shell completions, error-code
-tables, and the recommended action for every failure. Candidate
-screening runs in seconds: 10-row × 150-token screens validated against
-full waves with 10/10 verdict agreement; a three-candidate experiment —
-fit, merge, serve, screen — measured at five minutes end to end. The
+the whole `jdewitt` command surface as JSON, including shell completions,
+error-code tables, and the recommended action for every failure. The fit
+stage is the separate `jdewitt.spanfit` module (`python -m jdewitt.spanfit`,
+subcommands in its `--help`), so `commands` names the loop's entry point
+rather than every merge flag. Candidate screening runs in seconds: short
+screens prune and full waves confirm. The scratch measurement — 10-row,
+150-token screens at 10/10 verdict agreement with the full wave, and three
+candidates through fit, merge, serve and screen in about five minutes — is
+recorded in `docs/non-heretic-methods.md`; it is not committed as an
+artifact, so it is a design record, not a certified number. The
 phase-timing ledger (`python -m jdewitt.timing summarize`) tells you, in
 percent, what you are paying for, and pivots fire from the ledger, not
 from vibes.
