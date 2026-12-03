@@ -36,7 +36,7 @@ from .vocabremap import (_merge_ranks, _portable_path, _sha256_file, load_table,
 
 WEIGHTS_SCHEMA = 'jdewitt.vocab-remap-weights/1'
 REVERT_SCHEMA = 'jdewitt.vocab-remap-revert/1'
-#: The repo's screening floor for a stored edit (planapply's default min_cos).
+#: The repo's screening floor for a stored edit (edit-quantized's --min-cos).
 COS_FLOOR = 0.95
 #: GGUF stores the token-row matrices under these leaf names; the HF spellings are
 #: accepted too because a converted file that kept them is still readable here.

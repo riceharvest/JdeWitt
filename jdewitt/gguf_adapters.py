@@ -34,7 +34,7 @@ from gguf import GGUFWriter
 
 from .errors import NoVerifiedAdapter
 # Geometry reading lives in a torch-free module; re-exported here so existing
-# callers (capture, spanfit, tune, planapply, scripts) keep their imports.
+# callers (capture, spanfit, tune, scripts) keep their imports.
 from .ggufgeom import (WRITEBACK_TENSOR, discover_writeback_targets,
                        gguf_weight_shapes, inferred_hidden_width)
 

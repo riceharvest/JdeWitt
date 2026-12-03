@@ -2,8 +2,8 @@
 """The Space command: THEIR GGUF in, an edited GGUF out, one JSON, no model.
 
 `bank-apply` is the consumer half of the direction bank (§5, §7.5). One bank, one
-entry, one artifact, one JSON — the same shape `plan-apply` gives a plan card, with
-two differences that belong to the bank and not to a card:
+entry, one artifact, one JSON — the same one-command shape a distributed plan card
+must have, with two differences that belong to the bank and not to a card:
 
   * the axis is chosen by the bank, per residual-write kind (§5.1: attention output
     and FFN down carry their own strength), so the edit map is
@@ -31,8 +31,9 @@ The steps, in order, all before the writer opens ``out``:
     strength, copying every other tensor byte for byte;
   * ``ggufio.compare_edit`` measures what shipped, per tensor.
 
-Why not call ``planapply.plan_apply``: it takes ONE strength for every tensor and
-one caller-supplied ``--min-cos``, and it falls back to f16 when its ladder misses.
+Why not model this on the plan-card consumer the tree used to carry: it took ONE
+strength for every tensor and one caller-supplied ``--min-cos``, and it fell back to
+f16 when its ladder missed.
 A bank entry has per-kind strength and a measured type set, and a missed floor is a
 refusal here. The write path itself is the shared one (``rewrite_with_edits``);
 nothing about the container is reimplemented.
@@ -257,9 +258,9 @@ def _build_edits(resolved, basis, plan_rows, strength_scale):
 def _stored_fingerprint(path):
     """The ``jdewitt.fingerprint`` kv a previous edit wrote into the artifact, if any.
 
-    Read here rather than imported from ``planapply`` (its ``_stored_fingerprint``):
-    plan-apply is a sibling consumer, not a dependency, and a Space command must not
-    break because another card removes or moves it.
+    Read here rather than imported from the plan-card consumer the tree used to
+    carry: that consumer was a sibling, not a dependency, and a Space command must
+    not break when another card is removed.
     """
     from gguf import GGUFReader
 

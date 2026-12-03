@@ -58,14 +58,24 @@ The tree already carries a coherent change, uncommitted: `plan-apply` removed
 end to end (module, CLI command, `verification/p6-release/`, its scripts), a
 `next` block on `export-smoke` and `hub-census`, and `--records` threaded into
 the edit report. One stale reference remains: `jdewitt/vocabremap_weights.py`
-still cites planapply's default floor.
+still cites the removed consumer's default floor.
 
 Check: `uv run jdewitt commands` lists no `plan-apply`; `scripts/help_audit.py`
--> `next_missing: []`; `scripts/evidence_map.py --check` green; `git grep
-planapply` matches only untracked `build/` artifacts once the comment is fixed;
-`uv run jdewitt schemas` unchanged. Then commit (no AI attribution) and push,
+-> `next_missing: []`; `scripts/evidence_map.py --check` green; a grep for the
+removed module name matches only untracked `build/` artifacts once the comment is
+fixed; `uv run jdewitt schemas` unchanged. Then commit (no AI attribution) and push,
 or revert the whole change on purpose. Do not leave it half-landed: docs and
 CLI describing different tools is the exact failure the repo is built against.
+
+Landed 2026-12-03 on current master (2410980), as a surgical removal rather than
+the old branch's replay: `plan-apply` and its p6 scripts/evidence are gone, but
+`registry.load_plan` keeps the dict-payload branch, `release-diff` keeps the
+named/unnamed classifier, and `rewrite` keeps `preserve` and `axis_fingerprint`;
+the old branch (ab/t_6a40f101) reverted those shared fixes too and is not merged.
+Checks: `commands` lists no `plan-apply`; `help_audit` next_missing `[]`;
+`evidence_map --check` green (31 claims, 83 numbers); a grep for the old module
+name is empty outside untracked `build/`; `ruff` clean; `tests/test_agent_interface.py`
+passes.
 
 ## 3. Public-surface truth pass
 

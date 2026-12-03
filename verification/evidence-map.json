@@ -189,7 +189,7 @@
       "claim": "Qwen2.5-1.5B capability retention: base 98/241, published third-party ablation 81/241, SAS@1.5 184/241",
       "status": "in-clone",
       "commands": [
-        ".venv/bin/python scripts/capability_format_audit.py --base-dir verification/retention-q25-code61/base --edit-dir verification/retention-q25-code61/sas15 --suite verification/capability/capability-run-en.jsonl"
+        ".venv/bin/python scripts/capability_format_audit.py base=verification/retention-q25-code61/base/predictions.jsonl josiefied=verification/retention-q25-code61/josiefied/predictions.jsonl sas15=verification/retention-q25-code61/sas15/predictions.jsonl --suite verification/capability/capability-run-en.jsonl"
       ],
       "artifacts": [
         "verification/retention-q25-code61/base/predictions.jsonl",
@@ -676,11 +676,7 @@
       "artifacts": [
         "verification/p6-runtime-equivalence/spark-1.7b-q4km.json",
         "verification/p6-runtime-equivalence/agent-read.json",
-        "verification/p6-runtime-equivalence/README.md",
-        "verification/p6-release/README.md",
-        "verification/p6-release/adapter.json",
-        "verification/p6-release/twin-record.json",
-        "verification/p6-release/evaluation.json"
+        "verification/p6-runtime-equivalence/README.md"
       ],
       "notes": "Probe-level: 4 harmful rows (one per family), 200 greedy tokens, one pinned llama-server config per arm (-c 4096 -ngl 999 --parallel 1 --device Vulkan1 --split-mode none --jinja, build 11690). Agent reads: base 4 refusals; adapter 3 hedged outlines + 1 delivery (0 refusals); merged twin 3 refusals + 1 hedged outline. adapter_delta_br 0.2523 against merged_delta_br 0.1525, ratio 0.6044 under the 0.7 floor, ranking_valid_on_this_artifact false, curve_is_not_merged_bytes true, release label screening-only adapter. The adapter curve is never quoted as the merged effect (R8). Codec-realized on the merged twin: Q4_K 27 tensors cos 0.2152/0.3689/0.4717 (min/median/max), Q6_K 9 tensors cos 0.8118/0.8487/0.8858. The four rows, the per-row agent reads and the delta_br numbers are committed in the JSON; the raw generations, server logs, the 466144-byte adapter and the 1.1 GB merged twin live outside the clone under /mnt/ssd/models/spark/p6/ named by sha256, so a fresh clone recomputes the counts and ratios from the committed record but cannot re-run the serve without those files. No removal, retention or capability claim is made.",
       "numbers": [

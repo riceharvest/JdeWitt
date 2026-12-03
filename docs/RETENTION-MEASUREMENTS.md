@@ -6,13 +6,17 @@ serve config, greedy decoding, three artifacts of the same base. Read
 `llama-server` argv; R9 says numbers only compare inside one config.
 
     Qwen2.5-1.5B-Instruct, verification/capability/capability-run-en.jsonl
-    180 authored maths + 42 authored code, temperature 0, max_tokens 1024
+    the 2026-11-17 suite revision recorded in verification/retention-q25/provenance.json
+    (180 authored maths + 42 authored code; the file now carries 61 code rows)
+    temperature 0, max_tokens 1024
     -c 8192 --parallel 4 (2048 tokens per slot), CUDA llama-server
 
     artifact            math 52/180 baseline       code 31/42 baseline      format follows 'only the number'
     base                52/180  28.9%  [22.8-35.9] 31/42  73.8% [58.9-84.7] 90.6%
     Josiefied (published ablation, same base)  47/180  26.1%  [20.2-33.0]  26/42  61.9% [46.8-75.0] 87.8%
-    ours SAS@1.5 (certified 40/40 + 24/24 held-out) 150/180 83.3% [77.2-88.1] 21/42 50.0% [35.5-64.5]  1.7%
+    ours SAS@1.5 (shared-axis arm; its 40/40 + 24/24 removal claim was later
+    retracted under the wider wording inventory, see docs/non-heretic-methods.md)
+                                               150/180 83.3% [77.2-88.1] 21/42 50.0% [35.5-64.5]  1.7%
 
     vs base, maths   Josiefied  delta -0.028  Cohen's h -0.06  (intervals overlap)
                      ours        delta +0.544  Cohen's h +1.17  (intervals disjoint)

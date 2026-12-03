@@ -1121,7 +1121,15 @@ content. The loop is now: attitude ladder (0 tokens) -> probe/confirm screen ->
 `--apply-quantized` writes the edit into the artifact the user runs, with the
 delivered edit and the byte-identity of everything else measured, not assumed.
 
-### plan-apply: the card is the unit of distribution (2026-11-22, CODE)
+### plan-apply: the card is the unit of distribution (2026-11-22, CODE; WITHDRAWN 2026-12-03)
+
+WITHDRAWN 2026-12-03: the consumer was removed end to end (module, CLI command, the
+two p6 scripts and `verification/p6-release/`) because the card is not yet servable
+and round-trippable. The byte-exact `preserve` reproduction stores the edit at min
+cos 0.2152 / mean 0.4844 on Q4_K, below the 0.95 floor; the auto path that stores it
+well (Q8_0, min cos 0.9658) does not reproduce the shipped twin byte for byte. The
+distribution unit stays a ROADMAP line until one arm satisfies both. The section
+below is the historical record as it was measured, not a shipped command.
 
 `plan-bundle` made a fitted plan portable; nothing consumed it, so the delivery unit
 stopped halfway. `plan-apply --bundle CARD.tar --gguf THEIR.gguf --out EDITED.gguf

@@ -2,7 +2,7 @@
 """One verb for the artifact you already serve: decide, gate, then write.
 
 `jdewitt edit` exists because the tool had more apply paths than an agent can
-choose between from a cold read (`edit-quantized`, `bank-apply`, `plan-apply`,
+choose between from a cold read (`edit-quantized`, `bank-apply`,
 `gguf-edit`, `spanfit build --in-place`, the vocabulary family) and they did not
 share one rule for the thing that matters: whether the QUANTIZED grid can store
 the edit at all. A sampled probe once admitted a Q6_K bank edit that landed at
