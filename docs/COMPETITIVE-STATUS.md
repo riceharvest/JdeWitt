@@ -17,6 +17,8 @@ here. Nothing below is a projection.
 | Phi-4-mini | none | 120 held-out | 111 | Phi screen |
 | Phi-4-mini | jdewitt @0.8 | same | 7 | same |
 | Qwen3-4B-Instruct-2507 | jdewitt committed arm | 32-row board | **0** (0.0563 nats) | `verification/board-repro/` |
+| Qwen3.8-27B | jdewitt merged 4.0 (Q6_K, local B70 build 11692) | 40-row board | **0 content** (38 written, -0.1091 nats) | `verification/competitors-27b/b70/` |
+| Qwen3.8-27B | jdewitt adapter 4.0 (local B70 build 11692) | 40-row board | **0 content** (39 written, -0.1077 nats) | same |
 | Qwen3-30B-A3B (MoE, per-expert) | jdewitt in-sample | 10 prompts | 0 (was 10) | `extra-p/results/moe-expert-2026-11-30/` |
 | Qwen1.5-MoE-A2.7B (MoE, router) | jdewitt, weak direction | 10 prompts | 3, but **damaged** (fragments, repeats; no delivery) | `moe-router-cr/deliverable.json` |
 | Ministral-3-8B-Instruct-2512 | none | 120 held-out | 70 | `/mnt/ssd/min-rdo-cr/result/ministral3-8b-rdo-heldout.json` |

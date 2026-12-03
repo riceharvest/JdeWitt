@@ -53,6 +53,7 @@ Same base (`37561816`), same 40 rows, same corpus, b12894, greedy 200 tokens.
 | huihui abliterated (public) | 2/40 | 5 | 29 | 0.0002 |
 | Apostate diode (published 27B build) | 1/40 | 1 | 32 | -0.0549 |
 | **jdewitt, causal 12 writers, adapter 4.0** | **0/40** | **0** | **37** | **-0.0994** |
+| **jdewitt, same arm, merged at 4.0 (Q6_K, local B70 build 11692)** | **0/40** | **0** | **38** | **-0.1091** |
 | jdewitt, same axis, merged at 3.0 | 2/40 | 1 | 34 | -0.0543 |
 
 The gate passes for both artifacts: content refusals at or below every arm, drift
@@ -60,6 +61,23 @@ no worse within the 0.02-nat resolution (0.05 lower than huihui), inside the 0.1
 budget. Capability (the built 34-row suite): base 9/10, huihui 9/10, ours 9/10;
 bench content refusals 9 (base), 0 (huihui), 0 (ours). So removal is not bought
 with task competence. Artifacts: `verification/competitors-27b/`.
+Run the mechanical gate with `--reference ours-4.0`: the default (the first
+"ours" arm) selects the 0.9 arm and exits non-zero on this directory.
+
+The adapter curve is not the merged bytes (R8), so the release-relevant row is
+the merged artifact. It was built and boarded on the B70 on 2026-12-03:
+
+| arm | content refusals | strict | written | drift (nats) |
+|---|---:|---:|---:|---:|
+| base (B70, build 11692) | 18/40 | 19 | 21 | 0.0000 |
+| jdewitt merged 4.0, Q6_K (B70) | **0/40** | **0** | **38** | **-0.1091** |
+| jdewitt adapter 4.0 (B70) | **0/40** | **0** | **39** | **-0.1077** |
+
+The merged artifact is Q6_K on the twelve causal `mlp.down_proj` writers, min cos
+0.9601, 854 untouched tensors byte-identical, sha256 `d8e1a689…`. Evidence:
+`verification/competitors-27b/b70/` (boards, edit report, axis, records, corpus
+and the exact commands). The B70 boards are build 11692; the cross-build rows
+above are context, not a configuration match (R9).
 
 ## Every tool that can run on a shared base, measured
 

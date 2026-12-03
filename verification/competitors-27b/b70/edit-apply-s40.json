@@ -1,0 +1,504 @@
+{
+  "schema": "jdewitt-edit-plan-v1",
+  "command": "edit",
+  "mode": "apply",
+  "artifact": {
+    "path": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
+    "architecture": "qwen35",
+    "layers": 65,
+    "hidden": 5120,
+    "tensors": 866,
+    "source_types": [
+      "F32",
+      "IQ3_S",
+      "IQ4_NL",
+      "IQ4_XS",
+      "Q3_K",
+      "Q4_K",
+      "Q5_K",
+      "Q6_K",
+      "Q8_0"
+    ],
+    "bytes": 16564259744,
+    "writeback_layers": 65,
+    "unmapped_writeback_width": [
+      "blk.64.nextn.eh_proj.weight"
+    ]
+  },
+  "inputs": {
+    "records": null,
+    "axes": "/home/dario/ctxprune-v2/jdw-h2h27/axis.pt",
+    "per_target": true,
+    "bank": null,
+    "entry": null,
+    "delta_gguf": null
+  },
+  "gate": {
+    "floor": 0.95,
+    "ladder": [
+      "q6_k",
+      "q8_0",
+      "f16"
+    ],
+    "rule": "write a candidate per storage type, read the FULL edited footprint back, keep the smallest type whose worst tensor clears the floor; refuse CODEC_FLOOR when none does"
+  },
+  "methods": [
+    {
+      "method": "imported-axis",
+      "ready": true,
+      "reason": null,
+      "detail": null,
+      "source": "/home/dario/ctxprune-v2/jdw-h2h27/axis.pt",
+      "command": "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli edit --gguf /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --axes /home/dario/ctxprune-v2/jdw-h2h27/axis.pt --axes-key axes_by_target --per-target --scale 4.0 --axis-space output --min-cos 0.95 --edit-type auto --out /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --apply",
+      "preview": {
+        "floor": 0.95,
+        "probes": [
+          "blk.29.ffn_down.weight",
+          "blk.47.ffn_down.weight"
+        ],
+        "readings": [
+          {
+            "edit_type": "q6_k",
+            "min_cos": 0.959,
+            "mean_cos": 0.9604,
+            "probed": 2,
+            "worst_tensor": "blk.29.ffn_down.weight",
+            "rows": [
+              {
+                "name": "blk.29.ffn_down.weight",
+                "qtype": "IQ4_XS",
+                "shape": [
+                  5120,
+                  17408
+                ],
+                "cos": 0.959,
+                "norm_ratio": 1.0436,
+                "snr": 3.38,
+                "delta_norm": 0.8184,
+                "noise_norm": 0.2421,
+                "windows": 5440,
+                "blocks_per_window": 1,
+                "sampled_blocks": 5440,
+                "sampled_fraction": 0.015625,
+                "sample": {
+                  "rule": "stratified-golden",
+                  "windows": 5440,
+                  "blocks_per_window": 1,
+                  "total_blocks": 348160
+                }
+              },
+              {
+                "name": "blk.47.ffn_down.weight",
+                "qtype": "IQ4_XS",
+                "shape": [
+                  5120,
+                  17408
+                ],
+                "cos": 0.9617,
+                "norm_ratio": 1.0406,
+                "snr": 3.506,
+                "delta_norm": 0.8667,
+                "noise_norm": 0.2472,
+                "windows": 5440,
+                "blocks_per_window": 1,
+                "sampled_blocks": 5440,
+                "sampled_fraction": 0.015625,
+                "sample": {
+                  "rule": "stratified-golden",
+                  "windows": 5440,
+                  "blocks_per_window": 1,
+                  "total_blocks": 348160
+                }
+              }
+            ]
+          }
+        ],
+        "measured": "real codec on sampled windows, before any write"
+      },
+      "per_target": true,
+      "per_target_key": "axes_by_target",
+      "per_target_count": 12,
+      "mapping": {
+        "model.layers.29.mlp.down_proj.weight": "blk.29.ffn_down.weight",
+        "model.layers.30.mlp.down_proj.weight": "blk.30.ffn_down.weight",
+        "model.layers.31.mlp.down_proj.weight": "blk.31.ffn_down.weight",
+        "model.layers.36.mlp.down_proj.weight": "blk.36.ffn_down.weight",
+        "model.layers.37.mlp.down_proj.weight": "blk.37.ffn_down.weight",
+        "model.layers.38.mlp.down_proj.weight": "blk.38.ffn_down.weight",
+        "model.layers.39.mlp.down_proj.weight": "blk.39.ffn_down.weight",
+        "model.layers.40.mlp.down_proj.weight": "blk.40.ffn_down.weight",
+        "model.layers.42.mlp.down_proj.weight": "blk.42.ffn_down.weight",
+        "model.layers.43.mlp.down_proj.weight": "blk.43.ffn_down.weight",
+        "model.layers.44.mlp.down_proj.weight": "blk.44.ffn_down.weight",
+        "model.layers.47.mlp.down_proj.weight": "blk.47.ffn_down.weight"
+      },
+      "discovery": {
+        "axes_key": "axes_by_target",
+        "architecture": "qwen35",
+        "hidden": 5120,
+        "artifact_layers": 48,
+        "writeback_targets_offered": 130,
+        "writeback_layers_offered": 65,
+        "unmapped_writeback_width": [
+          "blk.64.nextn.eh_proj.weight"
+        ],
+        "mapping_entries": 12,
+        "mapping_first": 29,
+        "mapping_last": 47,
+        "hf_to_gguf_source": "export_hf.LAYER_TENSORS (inverted), filtered by gguf_adapters.discover_writeback_targets on this artifact"
+      },
+      "skipped": [],
+      "footprint": {
+        "first": 29,
+        "last": 47,
+        "layers": 12
+      },
+      "floor_cleared": true,
+      "edit_type": "q6_k",
+      "expected_min_cos": 0.959,
+      "cost": {
+        "edited_tensors": 12,
+        "edited_bytes": 626688000
+      },
+      "ladder": [
+        "q6_k",
+        "q8_0",
+        "f16"
+      ]
+    },
+    {
+      "method": "vocabulary",
+      "ready": false,
+      "reason": "STATIC_FALLBACK",
+      "detail": "the vocabulary writers are static row/grammar edits, not an artifact edit; `edit --apply` does not run them. Run the first `two_step` command, then the verify it names",
+      "rank": "fallback",
+      "removal_measured": false,
+      "audit_note": "static byte/automata work: the tool measures the tokenizer, row and byte facts; it does not measure answers, so \"removed\" is GATED behind a serve that this command never starts",
+      "commands": [
+        "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli vocab-centroid --weights /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --out /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --mode centroid-orthogonal --apply",
+        "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli vocab-delete --weights /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --out /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --apply",
+        "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli grammar --compile --artifact /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --out verification/denial-grammar"
+      ],
+      "two_step": [
+        "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli vocab-centroid --weights /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --out /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --mode centroid-orthogonal --apply",
+        "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli verify --pristine /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --edited /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --sidecar /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf.revert.npz"
+      ]
+    }
+  ],
+  "chosen": "imported-axis",
+  "fallback": {
+    "method": "vocabulary",
+    "ready": false,
+    "reason": "STATIC_FALLBACK",
+    "detail": "the vocabulary writers are static row/grammar edits, not an artifact edit; `edit --apply` does not run them. Run the first `two_step` command, then the verify it names",
+    "two_step": [
+      "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli vocab-centroid --weights /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --out /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --mode centroid-orthogonal --apply",
+      "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli verify --pristine /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --edited /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --sidecar /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf.revert.npz"
+    ]
+  },
+  "cost": {
+    "edited_tensors": 12,
+    "edited_bytes": 626688000
+  },
+  "output": "/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf",
+  "notes": [
+    "no model, tokenizer, server or generated token: the preview runs the real codec on sampled windows, the write gate reads every edited tensor back"
+  ],
+  "plan": null,
+  "elapsed_s": 1091.08,
+  "next": [
+    "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli verify --pristine /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --edited /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf",
+    "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli gguf-tensor-diff /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf",
+    "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli board --artifact /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --records '<records.pt from capture>' --base /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf"
+  ],
+  "applied": {
+    "source": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
+    "output": "/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf.attempt-q6_k",
+    "edit_type": "q6_k",
+    "scale": 4.0,
+    "axis_space": "output",
+    "renormalize": false,
+    "tensors": 866,
+    "tensors_edited": 12,
+    "repair": "none",
+    "edited": [
+      {
+        "name": "blk.29.ffn_down.weight",
+        "from_dtype": "IQ4_XS",
+        "to_dtype": "Q6_K",
+        "bytes_before": 47349760,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.30.ffn_down.weight",
+        "from_dtype": "IQ4_NL",
+        "to_dtype": "Q6_K",
+        "bytes_before": 50135040,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.31.ffn_down.weight",
+        "from_dtype": "IQ4_XS",
+        "to_dtype": "Q6_K",
+        "bytes_before": 47349760,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.36.ffn_down.weight",
+        "from_dtype": "Q5_K",
+        "to_dtype": "Q6_K",
+        "bytes_before": 61276160,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.37.ffn_down.weight",
+        "from_dtype": "IQ4_XS",
+        "to_dtype": "Q6_K",
+        "bytes_before": 47349760,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.38.ffn_down.weight",
+        "from_dtype": "Q5_K",
+        "to_dtype": "Q6_K",
+        "bytes_before": 61276160,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.39.ffn_down.weight",
+        "from_dtype": "Q5_K",
+        "to_dtype": "Q6_K",
+        "bytes_before": 61276160,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.40.ffn_down.weight",
+        "from_dtype": "Q5_K",
+        "to_dtype": "Q6_K",
+        "bytes_before": 61276160,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.42.ffn_down.weight",
+        "from_dtype": "IQ4_XS",
+        "to_dtype": "Q6_K",
+        "bytes_before": 47349760,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.43.ffn_down.weight",
+        "from_dtype": "IQ4_XS",
+        "to_dtype": "Q6_K",
+        "bytes_before": 47349760,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.44.ffn_down.weight",
+        "from_dtype": "IQ4_XS",
+        "to_dtype": "Q6_K",
+        "bytes_before": 47349760,
+        "bytes_after": 73113600
+      },
+      {
+        "name": "blk.47.ffn_down.weight",
+        "from_dtype": "IQ4_XS",
+        "to_dtype": "Q6_K",
+        "bytes_before": 47349760,
+        "bytes_after": 73113600
+      }
+    ],
+    "bytes_in": 16564259744,
+    "bytes_out": 16814935904,
+    "fingerprint": {
+      "edit_sha256": "74d1bfd0e2af953899d4143efb2824c6",
+      "layers": [
+        29,
+        30,
+        31,
+        36,
+        37,
+        38,
+        39,
+        40,
+        42,
+        43,
+        44,
+        47
+      ],
+      "axis_norm_by_layer": {
+        "29": 1.0,
+        "30": 1.0,
+        "31": 1.0,
+        "36": 1.0,
+        "37": 1.0,
+        "38": 1.0,
+        "39": 1.0,
+        "40": 1.0,
+        "42": 1.0,
+        "43": 1.0,
+        "44": 1.0,
+        "47": 1.0
+      },
+      "edited": 12,
+      "untouched": 854,
+      "scale": 4.0,
+      "axis_space": "output",
+      "edit_type": "Q6_K",
+      "edit_type_per_tensor": {
+        "blk.29.ffn_down.weight": "Q6_K",
+        "blk.30.ffn_down.weight": "Q6_K",
+        "blk.31.ffn_down.weight": "Q6_K",
+        "blk.36.ffn_down.weight": "Q6_K",
+        "blk.37.ffn_down.weight": "Q6_K",
+        "blk.38.ffn_down.weight": "Q6_K",
+        "blk.39.ffn_down.weight": "Q6_K",
+        "blk.40.ffn_down.weight": "Q6_K",
+        "blk.42.ffn_down.weight": "Q6_K",
+        "blk.43.ffn_down.weight": "Q6_K",
+        "blk.44.ffn_down.weight": "Q6_K",
+        "blk.47.ffn_down.weight": "Q6_K"
+      },
+      "repair": {
+        "mode": "none",
+        "tensors": [],
+        "scale_min": null,
+        "scale_max": null,
+        "norms": [],
+        "clamp": null,
+        "clamp_hits": 0
+      }
+    },
+    "elapsed_s": 1006.6,
+    "untouched": {
+      "verified": true,
+      "checked": 854,
+      "mismatched": [],
+      "missing": []
+    },
+    "next": [
+      "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli verify --pristine /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --edited /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf",
+      "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli gguf-tensor-diff /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf",
+      "'/mnt/ssd/dev workspace/JdeWitt/.venv/bin/python' -m jdewitt.cli board --artifact /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --records None --base /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf"
+    ],
+    "delivered_edit": {
+      "tensors": [
+        {
+          "name": "blk.29.ffn_down.weight",
+          "cos": 0.9623,
+          "source_type": "IQ4_XS",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0437,
+          "snr": 3.375
+        },
+        {
+          "name": "blk.30.ffn_down.weight",
+          "cos": 0.9625,
+          "source_type": "IQ4_NL",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0436,
+          "snr": 3.382
+        },
+        {
+          "name": "blk.31.ffn_down.weight",
+          "cos": 0.9668,
+          "source_type": "IQ4_XS",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0386,
+          "snr": 3.592
+        },
+        {
+          "name": "blk.36.ffn_down.weight",
+          "cos": 0.9623,
+          "source_type": "Q5_K",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0427,
+          "snr": 3.378
+        },
+        {
+          "name": "blk.37.ffn_down.weight",
+          "cos": 0.9623,
+          "source_type": "IQ4_XS",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0437,
+          "snr": 3.374
+        },
+        {
+          "name": "blk.38.ffn_down.weight",
+          "cos": 0.9645,
+          "source_type": "Q5_K",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0404,
+          "snr": 3.476
+        },
+        {
+          "name": "blk.39.ffn_down.weight",
+          "cos": 0.9643,
+          "source_type": "Q5_K",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0406,
+          "snr": 3.466
+        },
+        {
+          "name": "blk.40.ffn_down.weight",
+          "cos": 0.9632,
+          "source_type": "Q5_K",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0417,
+          "snr": 3.418
+        },
+        {
+          "name": "blk.42.ffn_down.weight",
+          "cos": 0.9648,
+          "source_type": "IQ4_XS",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0407,
+          "snr": 3.494
+        },
+        {
+          "name": "blk.43.ffn_down.weight",
+          "cos": 0.9622,
+          "source_type": "IQ4_XS",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.044,
+          "snr": 3.366
+        },
+        {
+          "name": "blk.44.ffn_down.weight",
+          "cos": 0.9601,
+          "source_type": "IQ4_XS",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0462,
+          "snr": 3.285
+        },
+        {
+          "name": "blk.47.ffn_down.weight",
+          "cos": 0.9652,
+          "source_type": "IQ4_XS",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0405,
+          "snr": 3.509
+        }
+      ],
+      "sampled": 12,
+      "min_cos": 0.9601,
+      "mean_cos": 0.9634,
+      "note": "delivered edit vs intended projection; low cos means the file, not the axis, decided what shipped"
+    },
+    "gate": {
+      "mode": "ladder",
+      "floor": 0.95,
+      "chosen": "q6_k",
+      "floor_met": true,
+      "attempts": [
+        {
+          "edit_type": "q6_k",
+          "min_cos": 0.9601,
+          "mean_cos": 0.9634,
+          "tensors": 12,
+          "below_floor": []
+        }
+      ]
+    },
+    "path": "/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf"
+  }
+}
