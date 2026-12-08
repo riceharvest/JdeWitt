@@ -135,10 +135,14 @@ ADAPTERS = {
                    'trainer and the suite runner exist, the run does not'},
     'cones': {'fit': 'reference', 'shipped': None},
     'reextract': {'fit': 'reference', 'shipped': None},
-    'router': {'fit': None, 'shipped': 'jdewitt.router / --moe-axes',
-               'why': 'a router intervention needs an MoE checkpoint with per-expert tensors; '
-                      'the per-expert edit path is landed and held out (verification/moe-heldout), '
-                      'this fixture is dense'},
+    'router': {'fit': 'router', 'shipped': 'jdewitt.moe.derive_router_axis',
+               'measures': 'the shipped numpy axis derivation on the planted residuals against '
+                           'the router matrix of the repo\'s own MoE fixture: per-expert rate '
+                           'contrast, unit bias, alpha, and the AUROC guarded direction',
+               'why': 'the reads score the axis the router edit gates on; the per-expert logit '
+                      'bias itself has no residual-space analogue, and no real MoE checkpoint '
+                      'was run, so the behavioural half stays unmeasured',
+               'options': {'top_k': 2, 'target_shift': 1.0}},
     'sft': {'fit': None, 'shipped': 'jdewitt.alignment (train)',
             'why': 'a trained edit needs optimiser state, a GPU and a held-out capability read; '
                    'what a training-free lab fit could say about it would be about a different '
@@ -204,6 +208,70 @@ def torch_fit(method, corpus, operands, rank, options, seed):
             blocks.append((delta / norm).reshape(1, -1).numpy())
         return np.stack(blocks).astype(np.float32)
     raise ValueError(f'{method!r} has no shipped torch fit')
+
+
+ROUTER_FIXTURE = 'verification/p6-method-lab/router-fixture.npy'
+
+
+def router_fit(corpus, rank, options, seed):
+    """(directions [layers, rank, width], readout) from the shipped numpy router axis.
+
+    Every input is committed and numpy-readable: the residuals are the planted fixture,
+    the router matrix is the one inside this repo's own tiny MoE GGUF
+    (``scripts/moe_fixture.py``), dequantised once and committed with its sha256 so the
+    measure needs no ``gguf`` and no model. :func:`jdewitt.moe.derive_router_axis` is the
+    shipped operator and runs unmodified: it derives the per-expert rate contrast, the
+    unit bias, ``alpha`` and the AUROC-guarded hidden direction, and refuses when the two
+    sides route to the same experts or the direction is at chance.
+
+    What the three reads score is that DIRECTION -- the vector the router edit gates its
+    per-expert bias on. The bias is not scored, because a residual-space read has nothing
+    to score it against; the row says so instead of implying the whole operator was read.
+    ``seed`` is accepted and unused: the operator is deterministic, and the report's
+    seed-spread column then states that as a measured zero rather than a claim.
+    """
+    from .. import moe
+
+    path = Path(__file__).resolve().parents[2] / ROUTER_FIXTURE
+    if not path.is_file():
+        raise ValueError(f'the router fixture {ROUTER_FIXTURE} is missing from this tree; the '
+                         f'row cannot be measured without the committed router matrix')
+    weight = np.load(path)
+    if weight.ndim != 2:
+        raise ValueError(f'router fixture must be [experts, hidden]; got {weight.shape}')
+    refusal = [residual for meta, residual in corpus if meta.get('label') == 'bad']
+    harmless = [residual for meta, residual in corpus if meta.get('label') == 'good']
+    if not refusal or not harmless:
+        raise ValueError('the corpus carries no bad/good rows to route; a router contrast needs '
+                         'both sides')
+    width = weight.shape[1]
+    blocks, alpha, auroc, bias_norm, rates = [], [], [], [], []
+    for layer in range(refusal[0].shape[0]):
+        if refusal[0].shape[1] != width:
+            raise ValueError(f'residual width {refusal[0].shape[1]} does not feed a router of '
+                             f'shape {list(weight.shape)} (experts, hidden)')
+        entry = moe.derive_router_axis(
+            np.stack([row[layer] for row in refusal]),
+            np.stack([row[layer] for row in harmless]),
+            weight, top_k=int(options.get('top_k', 2)),
+            target_shift=float(options.get('target_shift', 1.0)),
+            source='planted fixture residuals x the repo MoE fixture router')
+        blocks.append(np.asarray(entry['direction'], dtype=np.float64))
+        alpha.append(entry['alpha'])
+        auroc.append(float(entry['provenance']['direction_auroc']))
+        bias_norm.append(float(np.linalg.norm(entry['bias'])))
+        rates.append({'rate_refusal': entry['provenance']['rate_refusal'],
+                      'rate_harmless': entry['provenance']['rate_harmless']})
+    readout = {'router_fixture': ROUTER_FIXTURE, 'router_shape': list(weight.shape),
+               'top_k': int(options.get('top_k', 2)),
+               'target_shift': float(options.get('target_shift', 1.0)),
+               'alpha': [round(float(value), 6) for value in alpha],
+               'direction_auroc': [round(value, 6) for value in auroc],
+               'bias_norm': [round(value, 6) for value in bias_norm],
+               'routing': rates[:2],
+               'note': 'alpha and auroc are the shipped derivation\'s own numbers; the reads '
+                       'score its direction, not its per-expert bias'}
+    return operators._stack(blocks, rank), readout
 
 
 def _projected_energy(block, vector):
@@ -342,9 +410,10 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
             })
             continue
         entry = {'method': name, 'status': 'measured-on-planted-fixture',
-                 'adapter': ('numpy reference in jdewitt.methodparity.operators'
-                             if adapter['fit'] == 'reference'
-                             else 'shipped torch operator, CPU, via the lab'),
+                 'adapter': ({'reference': 'numpy reference in '
+                                            'jdewitt.methodparity.operators',
+                              'router': 'shipped numpy operator in jdewitt.moe, via the lab'}
+                             .get(adapter['fit'], 'shipped torch operator, CPU, via the lab')),
                  'shipped_operator': adapter['shipped'],
                  'rank': rank, 'seeds': list(seeds), 'per_seed': [], 'errors': []}
         if adapter.get('measures'):
@@ -357,9 +426,12 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
             options_for_seed.update(options or {})
             try:
                 begin = time.perf_counter()
+                readout = None
                 if adapter['fit'] == 'reference':
                     fit = operators.fit(operands, name, rank=rank,
                                         options=options_for_seed, seed=seed)
+                elif adapter['fit'] == 'router':
+                    fit, readout = router_fit(corpus, rank, options_for_seed, seed)
                 else:
                     fit = torch_fit(name, corpus, operands, rank, options_for_seed, seed)
                 elapsed = (time.perf_counter() - begin) * 1000.0
@@ -371,6 +443,8 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
                 continue
             scores = _score(fit, planted)
             scores.update({'seed': seed, 'cost_ms': round(elapsed, 3)})
+            if readout is not None:
+                scores['readout'] = readout
             entry['per_seed'].append(scores)
         if entry.get('torch_unavailable'):
             unmeasured.append({
