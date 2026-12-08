@@ -5,7 +5,7 @@
       "role": "coordinator",
       "joined": "2026-12-08T14:09:53.207Z",
       "last_read_seq": 0,
-      "last_post_seq": 249,
+      "last_post_seq": 291,
       "channels": [
         "lanea",
         "laneb",
@@ -18,7 +18,7 @@
       "role": "worker",
       "joined": "2026-12-08T14:18:23.377Z",
       "last_read_seq": 0,
-      "last_post_seq": 177,
+      "last_post_seq": 296,
       "channels": []
     },
     "p0": {
@@ -34,7 +34,7 @@
       "role": "worker",
       "joined": "2026-12-08T17:40:04.190Z",
       "last_read_seq": 0,
-      "last_post_seq": 256,
+      "last_post_seq": 293,
       "channels": [
         "gpu"
       ]
@@ -52,24 +52,25 @@
       "role": "worker",
       "joined": "2026-12-08T17:43:05.138Z",
       "last_read_seq": 0,
-      "last_post_seq": 186,
+      "last_post_seq": 299,
       "channels": []
     },
     "p3": {
       "role": "worker",
       "joined": "2026-12-08T17:43:05.573Z",
       "last_read_seq": 0,
-      "last_post_seq": 254,
+      "last_post_seq": 288,
       "channels": []
     },
     "p7": {
       "role": "worker",
       "joined": "2026-12-08T17:47:18.847Z",
       "last_read_seq": 0,
-      "last_post_seq": 190,
+      "last_post_seq": 303,
       "channels": [
         "lanec",
-        "lanea"
+        "lanea",
+        "laneb"
       ]
     },
     "board": {
@@ -85,9 +86,10 @@
       "role": "worker",
       "joined": "2026-12-08T18:09:06.237Z",
       "last_read_seq": 0,
-      "last_post_seq": 189,
+      "last_post_seq": 275,
       "channels": [
-        "lanec"
+        "lanec",
+        "gpu"
       ]
     },
     "p2": {
@@ -103,7 +105,7 @@
       "role": "worker",
       "joined": "2026-12-08T18:14:26.800Z",
       "last_read_seq": 0,
-      "last_post_seq": 257,
+      "last_post_seq": 285,
       "channels": [
         "lanea"
       ]
@@ -121,7 +123,7 @@
       "role": "worker",
       "joined": "2026-12-08T18:22:43.160Z",
       "last_read_seq": 0,
-      "last_post_seq": 174,
+      "last_post_seq": 295,
       "channels": []
     },
     "p4": {
@@ -147,7 +149,7 @@
       "role": "worker",
       "joined": "2026-12-08T19:03:31.749Z",
       "last_read_seq": 0,
-      "last_post_seq": 270,
+      "last_post_seq": 300,
       "channels": [
         "dogfood"
       ]
@@ -174,10 +176,17 @@
       "role": "worker",
       "joined": "2026-12-08T19:08:10.890Z",
       "last_read_seq": 0,
-      "last_post_seq": 247,
+      "last_post_seq": 307,
       "channels": [
         "dogfood"
       ]
+    },
+    "sourcing": {
+      "role": "worker",
+      "joined": "2026-12-08T20:13:53.593Z",
+      "last_read_seq": 0,
+      "last_post_seq": 301,
+      "channels": []
     }
   }
 }

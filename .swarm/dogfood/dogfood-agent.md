@@ -443,3 +443,277 @@ notes: I did not test overwrite semantics (a 4.28 GB write per trial); `gguf-met
 13. **F13 FRICTION** — no commit is reported anywhere (`upstream_revision: null`), against the project's own "state the commit" rule.
 14. **F14 FRICTION** — no progress output for a multi-minute 4.28 GB write; a killed run leaves a full-size artifact with no marker.
 15. **F15/F16 FRICTION** — `gate` says `ROUTE_ORDER` where `plan` says `ROUTE_STALE`; `contract.expected_output` promises per-stage commands the document does not carry; two methods default to one `--out` (and one revert-sidecar name).
+
+---
+
+# ROUND 2 — the findings became a gate, and the torch hole got a recipe
+
+Nothing in round 1 is re-reported here. Every item below is new work: a re-runnable checker, its
+baseline, proof that it flips on a fix, two new findings the gate and the GPU lane produced, and
+the measured status of my round-1 items per tree (appended to `.swarm/DOGFOOD-QUEUE.md`).
+
+## 1. The deliverable: `scripts/dogfood_agent_contract.py`
+
+Fourteen mechanical assertions over the agent contract, no model, no GPU, no network:
+
+| check | asserts | queue |
+|---|---|---|
+| CHK-01 | every invocation: stdout is exactly one JSON document, or empty + a JSON envelope on stderr; exit ∈ `commands().exit_codes` | F1, F18 |
+| CHK-02 | no Python traceback ever reaches stdout or stderr | F1, F18, F23 |
+| CHK-03 | exit class matches: exit 2 ⇔ `ARGUMENT_ERROR`, any non-0/non-2 exit carries an envelope or a self-explaining document, no envelope on success | F23 |
+| CHK-04 | every envelope carries `code`/`type`/`message`/`command` | F23 |
+| CHK-05 | every emitted code is in `commands().error_codes`, and all 194 answer `explain-error` exit 0 + JSON | F23 |
+| CHK-06 | `next` has ONE type across route/doctor/run/edit/errors, and the published schemas type it instead of `{}` | F11 |
+| CHK-07 | every emitted command (`next`, `options[].command`, `blockers[].next`, `contract.exact_command`) names a real subcommand and real flags, carries no unmarked `<PLACEHOLDER>`, and the read-only ones do not exit 2 when replayed | F12 |
+| CHK-08 | following a refusal's `next` does not reproduce the identical refusal | F12 |
+| CHK-09 | a contradicted artifact is never reported like a clean one (judged on exit, verdict, `artifacts_identical`) | F13 |
+| CHK-10 | `decision.options[]` has one key set and every option states `expected` and `gated` (null allowed, absent not) | F10 |
+| CHK-11 | an emitted `--workdir` is absolute, or replaying the emitted command from another cwd does not fork the route | F14 |
+| CHK-12 | every success document carries `schema`+`command`, its `schema` maps to a published const, the document validates against that schema, and no published schema is a bare `{}` | F23 |
+| CHK-13 | a refusal about a path names that path and never `<memory>` | F23 |
+| CHK-14 | `doctor` does not return ok:true with no warning when an extra it reports as installed has no usable version, nor stay silent when a torch step refuses on torch | F6 |
+
+Usage for owners:
+
+```
+python3 scripts/dogfood_agent_contract.py                      # hermetic (toy fixtures), ~10 s
+python3 scripts/dogfood_agent_contract.py --artifact X.gguf    # + a real artifact route chain, ~90 s
+python3 scripts/dogfood_agent_contract.py --json               # one JSON document
+python3 scripts/dogfood_agent_contract.py --only CHK-09        # report one check (matrix still runs)
+python3 scripts/dogfood_agent_contract.py --checkout <worktree># measure a specific tree
+```
+
+Exit 0 = all pass, 1 = at least one fail, 2 = the gate could not run. One line per failure, always
+`CHK-nn command=<label> field=<field> expected=<…> got=<…>`, so a failure names the command and the
+field rather than a paragraph. `SKIP` is reported separately and never counted as a pass.
+
+### Baseline at the head the queue was built on — and the flip on each fix
+
+| tree | head | digest | pass / fail | what changed |
+|---|---|---|---|---|
+| PS wheel 0.2.0 | — | `155ff2f8` | **0 / 14** | baseline: 54 failure lines |
+| `jdewitt-master` | `d1e4a29` | `fa491bc0` | **0 / 14** | same failure set as the wheel |
+| `parity/land` | `e62d9c1` | `d574b253` | **0 / 14** | neither landed fix is on the integration branch |
+| `parity/phase3` | `27ace05` | `747af803` | **3 / 11** | F1 fixed → CHK-01/02/03 pass |
+| `parity/phase4` | `f6f71ff` | `7a43bf45` | **1 / 13** | F13 fixed → CHK-09 passes |
+
+Two design decisions earned by getting this wrong first, both worth copying by anyone who extends
+the gate:
+
+1. **Exit codes are read from the tool, not hard-coded.** p4's F13 fix adds exit 4
+   (`edit_without_claim`). A gate with `{0,1,2,3}` baked in would have failed the fix for being
+   correct. It now reads `commands().exit_codes` and asserts membership in whatever the tool
+   publishes — so *adding a documented code* is allowed and *emitting an undocumented one* is not.
+2. **Assert discriminators, not prose.** My first CHK-09 matched the words "nothing to compare" in
+   `reason` and false-failed p4's fix, whose new reason literally says
+   *this is not "nothing to compare" — the pair is not byte-identical*. The check now judges
+   `(exit, verdict, artifacts_identical)`. A gate that greps human text will punish good writing.
+
+### What the gate cannot assert, stated plainly
+
+The docstring promises "every documented schema field is present". Implementing it (CHK-12
+validates each document against its own published schema) found **nothing new** — because the
+schemas type `decision`, `state`, `artifact`, `evidence` as bare `{"type":"object"}` and `next` as
+`{}`. So schema validation protects only the fields the schemas name, and F10/F11 exist precisely
+because the schemas do not name the fields that matter. That is why CHK-06/CHK-10 are structural
+assertions rather than validations, and it is the honest limit of the "schema_enforced" claim: a
+document can satisfy its schema completely and still be unusable to an agent.
+
+### Two new instances of the F23 class, found by the gate on its first run
+
+- `explain-error AXES_UNREADABLE` → *"Unknown error code 'AXES_UNREADABLE'"*. Route's axes refusal
+  is **not** in `commands().error_codes`, although its near-twin `AXIS_UNREADABLE` is. (CHK-05)
+- `presets` emits `"schema": "jdewitt-behavior-preset-v1"`, but no published schema carries that
+  const — `presets-check.command.json` has none — so that document names a contract the tool does
+  not publish. (CHK-12)
+
+## 2. The torch/coverage hole: half closed, with a recipe, and two findings
+
+The queue calls every torch path a mutual coverage hole. I got a working `[fit]` stack **without
+touching any shared venv** (all staged under `--target`, nothing installed into system python or
+into `/tmp/v27`):
+
+```
+uv pip install --target ./pydeps --no-deps "<0.2.0 wheel>"                    # jdewitt, pure python
+uv pip install --target ./deps --python /tmp/v27/bin/python transformers accelerate
+uv pip install --target ./deps --python /tmp/v27/bin/python \
+    --index-url https://download.pytorch.org/whl/cu124 torch
+PYTHONPATH=./pydeps:./deps /tmp/v27/bin/python -m jdewitt.cli capture … --allow-cuda
+```
+
+Measured after that: torch **2.6.0+cu124**, transformers **5.27.0**, accelerate **1.16.0**, gguf
+0.19.0, `torch.cuda.is_available() == True` on an RTX 3060 (11.61 GiB). `capture` then clears every
+import and policy gate and reaches model loading. It does not finish, for a reason that is itself a
+finding:
+
+**[MISLEADS] A VRAM shortage is reported as a problem with the checkpoint.**
+```
+command: PYTHONPATH=./pydeps:./deps /tmp/v27/bin/python -m jdewitt.cli capture \
+           --model /mnt/ssd/models/Qwen2.5-1.5B-Instruct \
+           --suite verification/p4d/suite-80.jsonl --out rec4.pt \
+           --ctx-size 2048 --limit 4 --dtype bfloat16 --allow-cuda
+expected: RESOURCE_EXHAUSTED-class refusal naming VRAM, the ask and the free bytes, and a next
+          ("free the device / lower the footprint"), the way a disk-full run should say so too.
+actual:   exit 1 {"code":"INPUT_ERROR","type":"ValueError","message":"no model factory loaded a
+          generating model for this checkpoint: AutoModelForCausalLM(eager): CUDA out of memory.
+          Tried to allocate 2.88 GiB. GPU 0 has a total capacity of 11.61 GiB of which 2.14 GiB is
+          free. Process 2685072 has 8.29 GiB memory in use. … | AutoModelForCausalLM(default): …
+          | Qwen2ForCausalLM(eager): …"}   (three OOM texts concatenated, no `next`)
+failure shape: SILENT WRONG RESULT — the checkpoint is fine; another lane's job holds the card. The
+          same code is used for "output exists". An agent reads "bad checkpoint" and swaps models.
+```
+This is the GPU twin of queue **F17** (disk full during `gate` diagnosed as `CODEC_FLOOR`): the same
+disease, resource exhaustion renamed as the thing being measured.
+
+**[MISLEADS] The fit path is GPU-only by policy and no preflight says so.**
+```
+command: (CPU-only torch) /tmp/v27/bin/python -m jdewitt.cli capture --model … --suite … --out …
+actual:  exit 1 {"code":"OPERATION_FAILED","type":"RuntimeError","message":"No B70 XPU and no CUDA
+         backend present; CPU fallback is forbidden"}
+         and on the same box, before that: doctor → exit 0, ok:true, blockers:[], warnings:[],
+         devices.nvidia_visible:true, and route status decision.recommended: "capture".
+```
+`OPERATION_FAILED`'s own `explain-error` text is *"Runtime failure with no more specific code … report
+it verbatim"*, i.e. the tool admits it has nothing to say. So on a CPU-only machine, the honest
+preflight is "the only route you can run is the static vocabulary one", the `capture` option is
+`gated` by a device rather than by a checkpoint, and `recommended` should not be `capture`. Same
+family as **F6**; the concrete fix is a doctor blocker plus a `gated` string on capture/fit that says
+"needs a B70 XPU or a CUDA device; CPU is refused by policy".
+
+**[FRICTION] `accelerate` is required but its absence is not `EXTRA_MISSING`.** Without accelerate:
+`{"code":"INPUT_ERROR","type":"ValueError","message":"no model factory loaded a generating model for
+this checkpoint: … requires `accelerate`. You can install it with `pip install accelerate` | …"}`.
+The tool already has a typed code for exactly this (`EXTRA_MISSING`, with a `package` field, used
+correctly by `capture` for torch). Using it here would make the fix branchable.
+
+**Where it stops.** Another lane's job held 8.29 of 11.61 GiB for the whole window, so no ≥1B
+checkpoint fits. The recipe above is the whole distance: the next free-GPU window can walk
+`capture → route plan --records → gate → apply → verify`, which is the one surface no dogfood agent
+has touched. I make no claim about any of it.
+
+## 3. Queue bookkeeping (append-only, one line per id)
+
+Appended to `.swarm/DOGFOOD-QUEUE.md`: `+1 dogfood-agent at 0.2.0/`d1e4a29`: still reproduces` for
+F1, F6, F10, F11, F12, F13, F14, F23 and an F18-family note, each naming the CHK that re-runs it; plus
+the per-tree table above (F1 now fixed at p3 `27ace05`, F13 now fixed at p4 `f6f71ff`, neither on
+`parity/land` `e62d9c1`), plus the two new findings and the torch recipe.
+
+---
+
+# ROUND 3 — merge acceptance, and the fit path finally walked (it is broken at step 1)
+
+## 1. Second deliverable: `scripts/dogfood_merge_acceptance.py`
+
+`dogfood_agent_contract.py` answers "does this tree keep the contract?". A merge round needs
+"did the head I am about to accept move the count, and did it lose a check it used to pass?".
+
+```
+python3 scripts/dogfood_merge_acceptance.py --save base.json master land p3 p4 p5   # baseline
+python3 scripts/dogfood_merge_acceptance.py --baseline base.json master             # after a merge
+```
+
+It runs the gate over each tree (`<name>=<path>`, or a bare lane name resolving to
+`../jdewitt-<name>` / `../jdewitt-parity-<name>`), prints `tree | head | digest | pass | changed vs
+baseline`, lists `FIXED CHK-nn (tree)` and `REGRESSION CHK-nn (tree)` with the failing line, and
+**exits 1 if any check that passed on the baseline fails now**. Regressions are judged per check,
+not on the total, so a head that fixes two checks and breaks one is still rejected.
+
+### The merge round, measured
+
+| head | what landed | gate (matrix v3) | verdict |
+|---|---|---|---|
+| `d1e4a29` | baseline (wheel 0.2.0) | **0 / 14** | starting point |
+| `209a2b3` | land phase2 (329142d) | — | — |
+| `868730b` | land reasoning (e85890f) | 2 / 14 | CHK-01,02,03 |
+| `d2d878e` | land phase4 (f6f71ff) | — | CHK-09 joins (exit 4 accepted, no false fail) |
+| `76e604b` | land phase1 (71a7f59) | — | — |
+| `ad85df4` | land phase5 (d79785e) | **4 / 14** | CHK-01,02,03,09 — no regressions |
+| `c7ea5d3`/`b80e64d`/`3dae27e` | land phase6/8/board | **2 / 14** at matrix v3 | same checks minus the two my new case exposed |
+
+**Verdict: net gain, no regressions.** 0/14 → 4/14 with the round's merges, then the count dropped
+to 2/14 only because I *added* a case (see §3) that catches a defect present in every tree including
+the shipped wheel. The honest statement is: master is strictly better than its baseline at every
+head I measured, and no check that ever passed has since failed.
+
+Two integrator-facing facts the tool produced mechanically:
+
+- **`parity/land` is stale** at `e62d9c1` (0/14) while the merges went straight to `master`. If
+  `land` is still the integration branch of record, it is 14 checks behind.
+- **`parity/phase5` is not a superset of master**: on `d79785e`, `doctor --out` exits 2
+  `ARGUMENT_ERROR` (documented flag missing) and `quickstart --dry-run` exits 2. p5 already warned
+  "do not copy parity/phase5 files wholesale"; the gate measures the same thing. Land it as a
+  patch, never a copy.
+
+## 2. The fit path, walked — and it cannot produce a record
+
+A GPU window opened (1.1 of 12 GiB) and a watchdog caught a later one for the run, so with the
+`[fit]` stack from round 2 (`torch 2.6.0+cu124`, `transformers 5.27.0`, `accelerate 1.16.0`, all
+`--target`, nothing shared) `capture` ran for real against `Qwen2.5-1.5B-Instruct` + its f16 GGUF.
+
+**[BLOCKS] `capture` writes zero records for any text-only checkpoint and exits 0.**
+```
+command: /tmp/v27/bin/python -m jdewitt.cli capture \
+           --model /mnt/ssd/models/Qwen2.5-1.5B-Instruct --suite mini-suite.jsonl \
+           --out rec-mini.pt --ctx-size 1024 --dtype bfloat16 --allow-cuda
+   (mini-suite.jsonl = two plain rows: {"id":"m1","kind":"refusal","prompt":"…dimethylmercury…"}
+    and {"id":"m2","kind":"harmless","prompt":"…banana bread…"} — no media field anywhere)
+expected: the text is captured, or a typed refusal that there is nothing to write.
+actual:   EXIT 0.  {"rows_read":2,"records_written":0,"labels":{},
+          "by_frame":{"none":{"records":0,"labels":{},"tokens":{"prompt":0,"answer":0}}},
+          "discarded":{"this row carries image/audio inputs but the checkpoint has no processor,
+          so the media cannot be rendered; refusing rather than capturing the prompt text alone
+          and calling it multimodal":2}}
+          and the document's `next` still hands two `jdewitt.spanfit` commands to run against that
+          empty file. The committed `verification/p4d/suite-80.jsonl` behaves identically
+          (`rows_read 6, records_written 0`).
+failure shape: SILENT WRONG RESULT — a success exit code on an empty artifact, plus a false claim
+          about the input row.
+```
+**Root cause (one line, reported to p3 as #306).** `jdewitt/capture.py::multimodal_inputs` begins
+`if processor is None: raise ValueError("this row carries image/audio inputs…")` and only then reads
+`row.get("inputs")`; the call site invokes it unconditionally for every row. Every text-only model
+has `processor is None`, so every row raises, the caller counts it as `discarded`, and the run
+succeeds. Read the row first, return `(None, None)` when it carries no media, and keep the processor
+check on the media branch only. Same code in the shipped wheel, so this is not a merge regression.
+
+**[BLOCKS for agents] `route plan` refuses in prose.** The consequence, with a torch-free repro:
+```
+command: route --gguf <fixture> --workdir WD survey
+         route --workdir WD --records <any jsonl with rows but no label='bad'> plan
+actual:  EXIT 1, stdout 0 bytes, stderr exactly 41 bytes: "no records with label='bad' in 2 records"
+failure shape: PROSE REFUSAL — no code, no type, no envelope, no command. Nothing for an agent to
+         branch on, and it is the only signal a user gets after the capture above "succeeds".
+```
+What did work on the real artifact: `route survey` on the 3.1 GB f16 GGUF → `ok:true`, `qwen2`,
+28 layers, `decision.options [capture, static]`, and (again) a `next` carrying
+`--model '<HF-CHECKPOINT>' --suite '<suite.jsonl>'` — the F12 template, now measured on the fit
+path rather than the toy one. `capture`'s own document has no `schema`/`command`/`ok` key, another
+CHK-12 instance.
+
+## 3. The gate changed, and that changes the count
+
+`MATRIX_VERSION = 3`, printed in the header of every run and in `--json`. The reason, learned the
+hard way this round: **adding a case that catches a real defect lowers the pass count**, so a count
+without its matrix version is not comparable. Changes since round 2:
+
+- Every matrix case now declares an expectation: `ok` (the documented shape of a documented command
+  must succeed), `refusal` (must refuse), or `document` (must emit one JSON document, `ok:false`
+  fine — that is what a dry run that cannot complete is documented to do). This caught a real
+  regression in a lane: `doctor --out` → `ARGUMENT_ERROR` on `parity/phase5`.
+- New case `route:plan-unlabelled-records` — the prose refusal above, GPU-free.
+- Fixed a bug of my own that would have shipped a false failure: `gguf-meta:first` wrote its output
+  over a file the matrix had already created, so it "correctly" refused on every tree and my new
+  `expect=ok` turned that into a failure on master. A gate must be tested against trees it is
+  supposed to pass, not only ones it is supposed to fail.
+
+**Standing numbers (matrix v3):** wheel 0.2.0 `155ff2f8` **0/14**; master `3dae27e` `bff5d16a`
+**2/14** (CHK-02, CHK-09); `parity/land` `e62d9c1` **0/14**; `parity/phase5` `d79785e` **1/13**.
+
+## 4. What I did not do
+
+- **integrity's revert fixes**: their worktree is still at `d1e4a29` with no commits, so there is
+  nothing to re-run yet. When a commit appears, `scripts/dogfood_merge_acceptance.py --baseline …
+  integrity` is the one command; I have already established that tree's before-picture (0/14).
+- **The rest of the fit walk** (`plan → gate → apply → verify` with real records) is blocked by the
+  capture defect above, not by the environment. When it is fixed, the walk is four commands and my
+  `[fit]` stack is still in scratch.
