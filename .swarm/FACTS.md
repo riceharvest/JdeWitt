@@ -2036,3 +2036,35 @@ alphabetically. p1's real list is the anonymous judge audit plus the five packet
 p2's bump is on its branch and has not landed; `status_page --write` was correctly a no-op. The version
 collision hazard I recorded earlier is therefore **still open**, merely diagnosed. That is exactly the
 distinction between a finding and a fix, and it is why the ledger names commits.
+
+## `refusal:null` was a hard-coded literal for the entire life of the module, and the debt register accused files that were on disk
+
+Two findings from `p1`, both of this session's signature class: **a claim derived from a parser that could not
+read its input.**
+
+**1. `refusal:null` was never computed.** It was a **hard-coded literal in `resolve()`'s return dict since the
+module's first commit `f63e0d1`**, and no branch ever assigned it. Nothing was discarded — the reason did not
+exist. **A field that looked like data for the whole life of the module was a constant.** bank-check's
+`usable` is now `ok`, the CLI maps `ok` to the exit code (the ~15-site house pattern), and `refusal` is the
+in-band `{code, message}` shape with code `BUNDLE_REFUSED`, the same code `bank-apply` raises. Falsified three
+ways: the #316 command now exits 1 with `ok:false` and empty stderr; the same fixture under the b70 venv exits
+0 with `ok:true` and intact geometry; an uncovered arch exits 1 with `BANK_MISS` on stderr.
+
+**2. The debt register's tier was FALSE for nine waves.** `_argv_model` understood only a **dict**
+`serve_config`, while those waves write a **shell string** — so "the file is not on this machine" was computed
+**about files that were on disk**. And four packets *do* record their command, **per axis**, in `configs` /
+`measured_axes[*].serve_config` / `pinned_cert_argv` with `pinned_cert_match` true — which one scalar
+`serve_argv` **cannot express**. So the field was the wrong shape, not the record incomplete.
+
+**Resolved by recovery, not by exemption:** p1 hashed three model files itself (`80ff5222…`, `d6a3efd4…`,
+`94181911…`), each cross-confirmed by committed records; **nine waves now carry `artifact_sha256`**; the
+register **shrank 161 → 152**. For what cannot be recovered, a record now declares its own gap in
+`evidence_gaps` — **printed every run, counted, ignored by `--strict`, and failing when stale** — with two
+records using it and both printing their reason. `provenance_audit`: **0 failures / 152 carried / 2 declared /
+rc 0.**
+
+**And p1 corrected BOTH of us on the same point:** the retention-cap192 wave was **not** new debt. It is old
+(`73299ee`, 2026-11-23) and has been in the register since the register was born; the line the integrator and
+I both quoted is the informational `debt …` line, and the red was the **6 other records**. Two lanes reading
+the same gate output reached the same wrong conclusion, which is its own argument for reading a gate's whole
+list.
