@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jdewitt"
-version = "0.1.0"
+version = "0.2.0"
 description = "B70 ablation with answer-level judging and quantized release gates"
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
@@ -28,7 +28,7 @@ classifiers = [
 Homepage = "https://github.com/riceharvest/JdeWitt"
 Repository = "https://github.com/riceharvest/JdeWitt"
 Documentation = "https://github.com/riceharvest/JdeWitt/blob/master/docs/METHODOLOGY.md"
-Changelog = "https://github.com/riceharvest/JdeWitt/blob/master/docs/releases/v0.1.0/RELEASE-NOTES.md"
+Changelog = "https://github.com/riceharvest/JdeWitt/blob/master/docs/releases/v0.2.0/RELEASE-NOTES.md"
 "Model zoo" = "https://github.com/riceharvest/JdeWitt/blob/master/docs/MODEL-ZOO.md"
 
 [project.optional-dependencies]

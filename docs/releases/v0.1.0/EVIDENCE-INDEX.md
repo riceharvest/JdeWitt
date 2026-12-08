@@ -7,22 +7,19 @@ release was built. Recompute any row with:
 sha256sum <path>
 ```
 
-The rows marked **evidence operand** are enforced: if one changes after the tag,
-`--check` fails, because the notes in the tag are quoting something the tree no
-longer holds. The rows marked **as of the tag** are living documents that are
-expected to move ahead of a published release; `--check` reports them as changed
-rather than failing, and a new release re-records them.
+A row whose digest no longer matches is drift, not a typo: the release notes
+quote these files, so a changed file means a changed claim.
 
-| file | bytes | sha256 | what it binds | enforced |
-|---|---:|---|---|---|
-| `verification/releases/matrix.json` | 114692 | `c238831b1a759caf6d407c790f49563d26ebcb3db3c63a58b0f9bcd6bc1a11db` | release matrix: lineages registered, certified, failed and unmeasured | evidence operand |
-| `verification/releases/matrix.manifest.json` | 20639 | `27f7baf21196f06f65cf5224835a0f42dbda8020f247a10bfc86d651d57b3fd1` | the matrix manifest the matrix digest covers | evidence operand |
-| `verification/evidence-map.json` | 71034 | `cf0dd28e1fa5896e57f600a4081ffcb5de42a6631b4be2fe71e4a769bd0969be` | the README-claim map that scripts/evidence_map.py --check enforces | evidence operand |
-| `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` | 194066 | `2051a2b6f73a0b7dcbcf7d5daf2b0e5659fb74fe38767e1d3913e1cede872cfb` | the 27B merged 4.0 board report: 0/40 content refusals, board only | evidence operand |
-| `docs/MODEL-ZOO.md` | 16616 | `0b624e44ccb63d5851764d8477376006734c4f2398325b1ebbed829b77a2f0b0` | the zoo as it stood at the tag | as of the tag |
-| `docs/COMPETITIVE-STATUS.md` | 12859 | `ce8529f4a76c8b6c26aeec66af2990406525f1a2a064d36b9685d4a3b27ae4d5` | the measured competitive table as it stood at the tag | as of the tag |
-| `README.md` | 32400 | `24318b632ef343dcf6f8be73fad2736f69cfe09cafee2bb5f1da604e3e5e8c86` | install, quickstart and limits as they stood at the tag | as of the tag |
-| `pyproject.toml` | 3802 | `5f169d9415840402b4b2b1dbbb1c28ff78bb413a90672c2153120574d5026277` | the version, extras, dependencies and entry point | as of the tag |
+| file | bytes | sha256 | what it binds |
+|---|---:|---|---|
+| `verification/releases/matrix.json` | 113815 | `7718b0e89974ad7977a209411e91daa9bb552698f692f6a1154927110724ee84` | release matrix: lineages registered, certified, failed and unmeasured |
+| `verification/releases/matrix.manifest.json` | 19523 | `63b5e87db13a4968a3c13fa703aec10a0e1a69f922d35e3238dacd06e07e5015` | the matrix manifest the matrix digest covers |
+| `verification/evidence-map.json` | 71034 | `cf0dd28e1fa5896e57f600a4081ffcb5de42a6631b4be2fe71e4a769bd0969be` | the README-claim map that scripts/evidence_map.py --check enforces |
+| `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` | 194066 | `2051a2b6f73a0b7dcbcf7d5daf2b0e5659fb74fe38767e1d3913e1cede872cfb` | the 27B merged 4.0 board report: 0/40 content refusals, board only |
+| `docs/MODEL-ZOO.md` | 14945 | `cd744539c910170436a9490054ca6d6c1f79444996440b03ee3eebbe610506c9` | the zoo this release ships: schema and measured rows |
+| `docs/COMPETITIVE-STATUS.md` | 11050 | `0dc174810c1d60c9ed2c67f931e6830457b8916b7745189eba22ac91b4bc25eb` | the measured competitive table |
+| `README.md` | 31014 | `39fec18342afebed5fea28f7e3aa16615b62ea20034921124825937c2b728c78` | install, quickstart and limits |
+| `pyproject.toml` | 3802 | `5f169d9415840402b4b2b1dbbb1c28ff78bb413a90672c2153120574d5026277` | the version, extras, dependencies and entry point |
 
 ## The artifacts
 
@@ -42,3 +39,18 @@ no index, no account and no network are needed for the package itself.
   rows are measured, failed or unmeasured.
 - It does not cover the model weights. Artifacts a board names live outside the
   clone, and their digests are recorded in the board report, not here.
+
+## Provenance of this file after the parity merge
+
+The operand rows above are the digests `v0.1.0` actually carries: `matrix.json`
+`7718b0e8…` (5 required, 0 certified, 4 failed, 1 unmeasured) and
+`matrix.manifest.json` `63b5e87d…`, both recomputed from the tag with
+`git show v0.1.0:<path> | sha256sum`. Two later commits on the merged tree,
+`16b7d69` and `48d0b68`, re-indexed this file against the tree that had just
+absorbed the parity round; those digests (`c238831b…`, `27f7baf2…`) describe that
+tree, not this tag, and the matrix was regenerated again at `5038b2e`, so they
+matched nothing afterwards. The rows are restored here so the tag stays auditable,
+and the consequence is stated rather than hidden: running
+`python3 scripts/release_package.py --check` against this directory reports the two
+operands as drifted. That report is correct — the tree has moved past this tag, and
+`docs/releases/v0.2.0/` is the release that records the moved-on digests.

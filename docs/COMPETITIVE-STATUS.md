@@ -13,7 +13,7 @@ jobs:
 
 ## Baseline this table is current at
 
-- master `55e1f06` (`55e1f06e1cb893d2b15414eff8e5d800928edce1`), package `0.1.0`,
+- the audit baseline `55e1f06` (`55e1f06e1cb893d2b15414eff8e5d800928edce1`), package `0.1.0` at that baseline and `0.2.0` at this release,
   audit interpreter CPython 3.14.6 with numpy 2.4.6, gguf 0.19.0, transformers
   5.5.4, optuna 4.9.0, pytest 9.1.1 and ruff 0.16.9; **no working torch** (only a
   namespace stub), so the fit/board flows are not runnable here. Full record,
@@ -29,7 +29,11 @@ jobs:
   `5aa1904c…` (merged **3.0**), and capability is never transferred between
   artifact hashes. It is a board win, not a certified release.
 - Release matrix: **0 certified, 4 failed, 2 unmeasured** of 6 required lineages
-  (`verification/releases/matrix.json`, manifest digest `0d1e874d…`).
+  (`verification/releases/matrix.json`, `counts` block of the artifact as
+  committed at the release commit: file sha256 `1759837…`, whose internal
+  `manifest_digest` `1c777f4d…` equals the sha256 of
+  `verification/releases/matrix.manifest.json` - recompute both with
+  `sha256sum` on that commit rather than trusting this line).
 - Baseline suite debt: **2,823 passed / 47 failed** at `55e1f06`, the plan's
   baseline line (external, not re-counted here). The 47 are baseline failures,
   not regressions; `docs/PROCESS_STATUS.md` lists what this lane proves instead.
