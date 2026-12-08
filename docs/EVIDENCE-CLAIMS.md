@@ -214,12 +214,18 @@ Currently checkable in a fresh clone:
   contribution and stay unvalidated. Evidence: `verification/moe-heldout/`
   (`check.py` recomputes every number from the committed answer text; the gate routing was
   re-checked expert by expert on all eight layers, 640 hooked = 640 gated in every layer).
-- **A weight-only gate on a conditional model is a documented NO, queued as a refusal, not
-  landed as a feature.** `docs/GATED.md` carries two independent proofs — algebra (an
-  affine weight edit cannot equal a step on a half-space) and artifact (a threshold needs a
+- **A weight-only *step* gate is a documented NO, scoped to the operator that was proved
+  impossible.** `docs/GATED.md` carries two independent proofs — algebra (an affine weight
+  edit cannot equal a step on a half-space with interior) and artifact (a threshold needs a
   bias tensor the qwen2 builder will not load) — verdict `NOT-WEIGHT-ONLY`, with a refusal
-  code and no edit path. Nothing in this tool ships a gated or threshold-conditional edit,
-  and the soft monotone attenuation it does measure is reported as an operator, not a
+  code. The scope is one affine operator at one MLP input locus, on an artifact whose
+  builder stores no gate bias; it is deliberately not a claim that conditional editing is
+  impossible, and not a claim about GGUF in general. The conditional route is
+  inference-side and it ships: `serve-hf` gates a steering vector at runtime
+  (`RUNTIME-CONDITIONAL.md`), and `jdewitt/gated_adapter.py` writes the same gate as a
+  rank-1 LoRA plus `gate.json` for the HF path (`docs/GATED-ADAPTER.md`). Residual
+  injection on post-norm stacks is the route the parity ledger names, not a shipped path
+  here. The soft monotone attenuation the proof measures is reported as an operator, not a
   removal.
 - **The 40-prompt hypothesis is killed on a pre-registered slice.** On 120 rows out of
   sample for both axes the 40-prompt axis opens with the fitted prefix on **78/120**

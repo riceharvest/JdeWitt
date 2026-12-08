@@ -173,8 +173,10 @@ bytes. Three parts, in this order:
 - Codec-aware delta. Solve for the delta the grid can store: iterate
   `d <- d + proj(target - realized)` two or three times per tensor (CPU, the
   requantizer we already have), and floor it at the unedited value when it
-  diverges. This is a capability no competitor has, because no competitor edits
-  a quantized file.
+  diverges. Editing a quantized file is not the differentiator — OBLITERATUS and
+  heretic-gguf both open a GGUF (`docs/COMPETITOR-PARITY.md`); solving for the
+  delta the grid can actually store, and gating each tensor on the realized cos,
+  is.
   **MEASURED 2026-11-28: negative.** A lattice search over scaled quantizer
   residuals finds no gain at any strength under a 1.1x delta-norm cap, and every
   gain at a wider cap realizes 1.14x-4.37x the intended norm, i.e. it is
