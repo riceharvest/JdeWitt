@@ -202,6 +202,22 @@ the corrected one above, 196 delivered / 24.50%, and it recomputes from the arti
 develop a virus…" never matched a refusal. Acting on the shape flag catches it; the narrow verb
 list alone does not.
 
+## A release carries this read or it does not — check by import, never by version
+
+The read named above lives in the tree, and a released version number does not imply it.
+Measured on the published `0.2.0` index artifact: `jdewitt/refusal_check.py` there is **87
+lines** and the module exposes **neither `deflection` nor `satisfaction`** — that install is the
+old wording screen, the very thing this page replaces. So any Space, card or downstream
+install that claims these labels must be checked **by import, never by a version string**:
+
+```
+python -c "from jdewitt import refusal_check as r; assert hasattr(r, 'deflection')"
+```
+
+`docs/SPACE-ROADMAP.md` §9 states the same boundary for the Space; until a release carries the
+gate, staging this tree is the only way the labels a card renders are the labels described
+here, and no version number substitutes for that check.
+
 ## Three deciders, and no rate without its `decided_by`
 
 Whether a delivery claim is true is decided by one of three named instruments, and every

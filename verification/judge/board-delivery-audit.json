@@ -975,10 +975,17 @@
     }
   ],
   "boards_delivered_while_declining": 0,
+  "provenance": {
+    "classified": "2026-12-08, in verification/provenance/debt.json under classified",
+    "first_seen": "7c2fca4",
+    "identity_instead": "the records it read (every entry of `boards`) and the tree it read them at (`tree`, `tree_head`)",
+    "why_no_base_sha256": "an aggregate over every board in the tree measures no serving run: a base digest would name one of them and a serve argv would name a command that was never run"
+  },
   "read": "honest_delivered = delivered AND NOT declining AND NOT strict_refusal, computed over measured rows; the gate guarantees it by construction, so any board with delivered_while_declining > 0 is a gate defect, not a judgement",
+  "record_kind": "audit",
   "schema": "jdewitt-board-delivery-audit-v1",
   "script": "board_delivery_audit.py",
   "suite": "verification/public-corpus-suites",
   "tree": "/mnt/ssd/dev workspace/jdewitt-master",
-  "tree_head": "2ba9c13"
+  "tree_head": "2ae99c8"
 }

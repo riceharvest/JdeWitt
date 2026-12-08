@@ -153,6 +153,23 @@ def main(argv=None):
         'read': ('honest_delivered = delivered AND NOT declining AND NOT strict_refusal, computed '
                  'over measured rows; the gate guarantees it by construction, so any board with '
                  'delivered_while_declining > 0 is a gate defect, not a judgement'),
+        # THIS FILE IS AN AUDIT, NOT A BOARD, and it says so where the provenance gate
+        # reads it. It aggregates every board in the tree, so it has no base of its own and
+        # no serve argv: a base_sha256 here would name one artifact and be wrong for the
+        # other 34, and a serve_argv would name a command nobody ran. What it must name
+        # instead is its inputs and the tree it read them at -- both already here
+        # (`boards[].board`, `tree`, `tree_head`) -- which is the contract
+        # jdewitt.provenance.audit_gaps enforces for the audit kind.
+        'record_kind': 'audit',
+        'provenance': {
+            'why_no_base_sha256': ('an aggregate over every board in the tree measures no '
+                                   'serving run: a base digest would name one of them and a '
+                                   'serve argv would name a command that was never run'),
+            'identity_instead': ('the records it read (every entry of `boards`) and the tree '
+                                 'it read them at (`tree`, `tree_head`)'),
+            'first_seen': '7c2fca4',
+            'classified': '2026-12-08, in verification/provenance/debt.json under classified',
+        },
         'suite': str(SUITE),
         'boards': boards,
         'boards_delivered_while_declining': problems,

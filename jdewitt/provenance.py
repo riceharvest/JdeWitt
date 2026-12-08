@@ -6,7 +6,7 @@ command that served them. This module is the single implementation of that rule,
 ``scripts/provenance_audit.py`` (the gate) and :mod:`jdewitt.matrix` (the release matrix),
 so the matrix cannot credit a row the gate would refuse.
 
-Three record types, because they answer the question differently:
+Four record types, because they answer the question differently:
 
 ``board``
     A board reports a serving run. It needs ``base_sha256``, ``artifact_sha256`` and
@@ -18,6 +18,13 @@ Three record types, because they answer the question differently:
 ``packet``
     A release packet is the same claim in a different shape: ``base_sha256`` and
     ``serve_argv`` at minimum.
+
+``audit``
+    A report *about* records rather than about a serving run: an audit reads many boards and
+    aggregates them, so it has no base of its own and no serve argv — inventing either would
+    be a claim about a command nobody ran. What it must name instead is the records it read
+    and the tree it read them at. See ``audit_gaps``; the distinction it draws is that an
+    audit of ONE artifact is a board and answers to the board rule.
 
 ``wave``
     A wave is the only place a retention number lives, and 117 of them in this clone name
@@ -48,6 +55,9 @@ RULE = ('base sha256 and serve argv are recorded BEFORE the number, and the arti
         'preserved or transported')
 ADAPTER_RULE = ('an adapter is a third artifact: adapter_sha256 is recorded separately '
                 'from the gguf it is applied to')
+AUDIT_RULE = ('an audit names the records it read and the tree it read them at; it has no base '
+              'and no serve argv of its own because it measures no serving run, and an audit '
+              'of a single artifact is a board')
 
 
 def _digest_of(field):
@@ -57,13 +67,68 @@ def _digest_of(field):
 
 
 def kind_of(path) -> str:
-    """Which contract a record file answers to."""
+    """Which contract a record file answers to.
+
+    The audit kind is named by the file name (``*-audit.json``) like the other three, and it
+    is not an escape from provenance: :func:`audit_gaps` requires the report to name the
+    records it read and the tree it read them at, and requires more than one of them. A
+    single-artifact report that renamed itself an audit is still a board and still fails for
+    the board's fields.
+    """
     name = Path(path).name
     if name == 'wave.json':
         return 'wave'
     if name == 'packet.json':
         return 'packet'
+    if name.endswith('-audit.json'):
+        return 'audit'
     return 'board'
+
+
+def audit_members(document) -> list[str]:
+    """The records an audit says it read, by path."""
+    for key in ('boards', 'records_audited'):
+        items = document.get(key)
+        if not isinstance(items, list):
+            continue
+        named = []
+        for item in items:
+            value = item.get('board') or item.get('record') if isinstance(item, dict) else item
+            if isinstance(value, str) and value.strip():
+                named.append(value.strip())
+        return named
+    return []
+
+
+def audit_gaps(document) -> list[dict]:
+    """What an audit must carry instead of a base digest and a serve argv.
+
+    The failure this prevents is a report that aggregates thirty-five boards and then reads
+    as if it were one: a ``base_sha256`` on such a file would name one of them and be wrong
+    for the other thirty-four, and a ``serve_argv`` would name a command that was never run.
+    So the identity an aggregate can honestly give is its INPUTS and the TREE it read them
+    at, and that is what is required here.
+    """
+    out = []
+    named = audit_members(document)
+    if len(named) < 2:
+        out.append({'field': 'boards',
+                    'why': (f'names {len(named)} record(s); an audit aggregates records, and a '
+                            'report over a single artifact is a board -- it must carry '
+                            'base_sha256, artifact_sha256 and serve_argv like any other'),
+                    'recoverable': False})
+    if not (document.get('commit') or document.get('tree_head')):
+        out.append({'field': 'tree_head',
+                    'why': ('names no commit or tree it read those records at, so which '
+                            'version of them was audited cannot be known'),
+                    'recoverable': False})
+    if document.get('base_sha256') or document.get('serve_argv'):
+        out.append({'field': 'base_sha256',
+                    'why': ('an audit claims a base digest or a serve argv of its own; it '
+                            'measures no serving run, so one of those is a claim about a '
+                            'command that was not run'),
+                    'recoverable': False})
+    return out
 
 
 def base_digest(document):
@@ -107,6 +172,8 @@ def missing(document, kind: str | None = None) -> list[dict]:
     if not isinstance(document, dict):
         return [{'field': 'document', 'why': 'not a JSON object', 'recoverable': None}]
     kind = kind or kind_of('board.json')
+    if kind == 'audit':
+        return audit_gaps(document)
     base = base_digest(document)
     artifact = artifact_digest(document)
     adapter = document.get('adapter')
