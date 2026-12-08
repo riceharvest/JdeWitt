@@ -3025,9 +3025,18 @@ def main():
                     raise ValueError('Judge changed during evaluation')
             atomic_json(args.output/'evaluation-metadata.json',{'artifact_sha256':sha256_file(args.model),'judge_sha256':before,'suite_digest':digest(suite),'settings':{k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()},'report':result})
         from .schemas import EMIT_SCHEMAS, HOUSE_SCHEMAS, SCHEMAS, enforce, validate_against
+        # `schemas --print NAME` emits another command's schema BODY and `--dir PATH` writes
+        # bodies to files. Neither is a report OF this command, so neither is stamped with
+        # this command's own contract nor enforced against the manifest schema: doing both
+        # changed a published body's bytes (a printed body arrived with `schema` and
+        # `command` injected) and refused two legitimate forms. The manifest form, which is
+        # the document schemas.command.json describes, is still stamped and still enforced.
+        schemas_body_form = (args.command == 'schemas'
+                             and (bool(getattr(args, 'print_name', None))
+                                  or getattr(args, 'schema_dir', None) is not None))
         if isinstance(result,dict):
             house=HOUSE_SCHEMAS.get(args.command)
-            if house is not None:
+            if house is not None and not schemas_body_form:
                 # A success document names its own contract. These reports were generated
                 # by hand and carried neither key, so no published schema could be applied
                 # to them and a rename inside them could not fail (CHK-12). `presets` used
@@ -3063,7 +3072,7 @@ def main():
                 raise ValueError(f'bench {args.bench_command} output violates published schema '
                                  f'{schema_name}: '+'; '.join(problems[:3])
                                  +(f' ({len(problems)} total)' if len(problems)>3 else ''))
-        if emitted in EMIT_SCHEMAS:
+        if emitted in EMIT_SCHEMAS and not schemas_body_form:
             enforce(emitted,result)
         if result is not None:
             print(json.dumps(result,indent=2,allow_nan=False))
