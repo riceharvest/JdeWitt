@@ -1028,3 +1028,40 @@ That is the fix the product needs, and it is not a threshold tweak: it needs the
 decider, with hand-grading as the calibration set. `.swarm/dogfood/opus-grade.md` (45 graded rows, quotes
 as verifiable substrings) is that calibration set and it is the most valuable artifact this swarm has
 produced, because it is the only place where a label is checked against a human read.
+
+## rate_audit: the 70-failure split (measured at master `f4e41ee`)
+
+The count has been reported for rounds and has not moved the product, so it is now split. Command:
+`python3 scripts/rate_audit.py` against the **master** copies of the five claim pages (`git show
+f4e41ee:docs/<page>.md` into a temp dir, then run the gate on those paths) → **70 findings**, the same
+70 my branch reports, but the branch text of three of the pages is 138 lines behind master, so the
+per-line list below is the master one.
+
+| class | n | what it is | fix |
+|---|---:|---|---|
+| (a) rate claim with no measurement behind it | **0** | every line carrying a rate token names a tracked artifact for its rows, or is a competitor's own number | none — this class being empty *is* the result |
+| (b) denominator/identity not reconstructible from the clone | **5** | `COMPETITOR-PARITY` 119, 178, 181, 186 (Apostate 90.6 %, Spellbreaker 93.3 / 1.6 / 93.3 %) and `COMPETITIVE-STATUS` 233 (10/10 steered, 0/24 controls — the rows exist only in a doc) | declare `artifact=external:<url> theirs=yes`, or delete |
+| (c) correct but stale against a newer committed wave | **0** | nothing on these pages contradicts the paired rows or the minicpm three-axis row | none — no re-pinning is owed here |
+| (d) not a rate at all: detector over-trigger | **15** | `BENCHMARK-RESULTS` 44–54 (suite sizes from `suite-check.json`), 478 (`256/1024` ctx), `METHOD-PARITY` 65 (`95 % CI` header) and 9 (a usage line the route-claim regex reads as a method claim), `COMPETITOR-PARITY` 107 (a repo description quoted as "a 100 % …") | fix the **detector**: a rate is a numerator over rows a block declares, not any `N/M` |
+| (e) correct, cited, undeclared | **49** | hand tables over tracked artifacts — `BENCHMARK-RESULTS` 11, `COMPETITIVE-STATUS` 24, `MODEL-ZOO` 14 | 15 of them restate `matrix.json` (`MODEL-ZOO` 70–73, 88, 89 and `COMPETITIVE-STATUS` 106): **delete and point at `docs/EVIDENCE-TABLE.md`**; the other 34 get a `rate-audit:` block |
+| route-claim finding (not a rate) | **1** | a `COMPETITOR-PARITY` ledger row | annotate or narrow |
+
+Reading: the tree does not contain an invented rate, and it does not contain a contradicting one
+either. 64 of the 70 are gate defects (15) or missing declarations (49); the 15 restatements of a
+generated artifact are the only ones that can drift, and they are the ones to delete. Nothing here
+revives any delivery rate — the standing retraction below still governs.
+
+## help_audit at p3 `9eb76a1`: a fix, not a silence (measured)
+
+- the `next_bare_prefixes` detector is **byte-identical** at `9eb76a1`: same loop, still a member of
+  the `clean` conjunction. `git grep "uv run jdewitt" 9eb76a1 -- jdewitt` → **0 hits**, i.e. the
+  offending comments were rewritten in the source, which is the fix.
+- the five new lists (`next_templates_unmarked`, `next_markers_stale`, `next_external_misplaced`, …)
+  are all in `clean`, so each can fail the gate; nothing moved from failing to report-only.
+- **falsifier, in a copy of that commit** (`git archive 9eb76a1 | tar -x -C /tmp/p3probe`): make
+  `mark_placeholders` a no-op → `next_templates_unmarked` **25**, exit **1**, naming
+  `route-survey $.decision.next` and its two placeholders. The check bites.
+- one honest limit: **no producer emits an `EXTERNAL:` line today** (0 in the report), so
+  `next_external_misplaced` is unexercised. Abusing `environment_line` to emit a jdewitt command
+  wearing the label did not surface it, because no audited `next` key carries those lines. Inert, not
+  dishonest.
