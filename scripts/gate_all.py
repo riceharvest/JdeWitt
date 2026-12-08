@@ -61,6 +61,7 @@ import argparse
 import fnmatch
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -285,6 +286,18 @@ GATES = (
                'not a defect, which is exactly why this code could not be machine-checked',
     },
     {
+        'name': 'readme_verbatim',
+        'cmd': ('{py}', 'scripts/readme_verbatim.py'),
+        'group': _EXTRA, 'fast': False, 'green': 0,
+        'expect': {0: 'every fenced README command either runs or is marked exempt',
+                   1: 'a fenced command failed, or a network/hub/device command is unmarked'},
+        'why': 'p3: the README is run, not read. Registered as extended rather than core '
+               'because its own state is red at the commit this row was added - the '
+               'exemptions were written against an older README than the one that landed, '
+               'so four lines still need marking. Extended keeps it visible and runnable '
+               'without pretending it passes',
+    },
+    {
         'name': 'release_repro_audit',
         'cmd': ('{py}', 'scripts/release_repro_audit.py', '--all', '--json'),
         'group': _EXTRA, 'fast': False, 'green': 0,
@@ -300,18 +313,76 @@ GATES = (
 # A declared code that is a state of the world, not a defect. Everything else that is not
 # the green code is a regression, whether or not `expect` can name it.
 TOLERATED = {
-    # The 27B arm is failed(reproduction): its required waves are genuinely absent, so
-    # "no packet may be assembled yet" is the correct answer, not a defect in the tree.
-    # Measured at e62d9c1 this exits 1, not 3, because the script tests report['problems']
-    # before report['missing'] and an unmeasured arm raises both - so 1 and 3 both mean
-    # "the arm is not assemblable yet" here, and the line the runner echoes is what tells
-    # them apart. 2 (no spec) stays a regression. This gate is extended-only for that
-    # reason: it can never colour the core twelve.
-    'assemble_packet_check': (1, 3),
-    # the audit's own contract: 3 is "incomplete", which is short of evidence, not a
-    # digest that failed to reproduce (that is 1) and not an audit that could not run (2).
+    # The 27B arm is failed(reproduction): its required waves are genuinely absent and the
+    # spec declares that no arbitrary clean host returns its bytes, so "nothing may be
+    # assembled yet" (3) is the correct answer, not a defect. assemble_packet now returns 3
+    # for exactly those declared states and 1 for a present wave with a measured problem,
+    # so 1 is no longer tolerated. 2 (no spec) is a regression.
+    'assemble_packet_check': (3,),
+    # 3 is "incomplete": short of evidence, not a digest that failed to reproduce. After the
+    # severity fix in release.py a failure cannot hide inside this code, and PINNED below
+    # makes the tolerance a count rather than a boolean.
     'release_repro_audit': (3,),
 }
+
+# A tolerated code is only tolerated at a pinned count, read from the gate's own --json.
+# Pinned here; a record arriving or leaving incomplete changes the number and fails, which
+# is the point: the tolerance states the tree it was granted on.
+PINNED = {
+    'release_repro_audit': {'fail': 0, 'incomplete': 3},
+}
+
+# The table's own floor. A table that silently loses rows reports a pass over less than
+# the gate set, which is the defect this file exists to prevent.
+MIN_GATES = 13
+
+# A gate-shaped script that is in scripts/ but in no row is invisible to every run. It is
+# a finding unless it is named here, with the reason it is not part of the shipped set.
+GATE_SHAPED = re.compile(r'_(audit|check|probe|verify|verbatim|diff|graph)\\.py$')
+WAIVED = {}
+
+# The gate-shaped scripts that existed before this table did, frozen here so they are
+# visible debt rather than silence. Anything gate-shaped that is NOT in the table and NOT
+# in this ledger is a finding and fails the run: that is how an always-failing probe can
+# no longer sit in scripts/ invisible. Renaming or deleting one here is a deliberate act.
+KNOWN_UNREGISTERED = (
+    'axis_audit.py',
+    'bias_projection_check.py',
+    'bigmodel_check.py',
+    'build_ppl_probe.py',
+    'capability_format_audit.py',
+    'cascade_verify.py',
+    'codec_solve_probe.py',
+    'cpu_queue_audit.py',
+    'denial_grammar_check.py',
+    'directions_check.py',
+    'eval_engine_check.py',
+    'frames_check.py',
+    'layout_verify_probe.py',
+    'mla_hybrid_check.py',
+    'moe_check.py',
+    'mpoa_check.py',
+    'p5_merge_verify.py',
+    'pair_axis_check.py',
+    'preset_check.py',
+    'projection_modes_check.py',
+    'publish_check.py',
+    'qwen35_baseline_probe.py',
+    'qwen35_lens_probe.py',
+    'recipe_check.py',
+    'refusal_shape_audit.py',
+    'registry_escape_probe.py',
+    'repack_check.py',
+    'rounding_check.py',
+    'router_check.py',
+    'sae_contract_check.py',
+    'safeio_probe.py',
+    'scorers_check.py',
+    'stream_check.py',
+    'update_engine_check.py',
+    'vocab_remap_audit.py',
+    'whitened_fit_check.py',
+)
 
 # --------------------------------------------------------------------------------------
 # Touched path -> gates. The point of the mapping is that a docs-only round costs seconds.
@@ -346,10 +417,64 @@ SCOPES = (
 )
 
 
+def gate_scripts():
+    """The script path each row runs, so a change to a gate's own code selects that gate."""
+    mapping = {}
+    for gate in GATES:
+        for part in gate['cmd']:
+            if part.endswith('.py') and ('/' in part) and not part.startswith('-'):
+                mapping[part] = gate['name']
+    return mapping
+
+
+def unregistered():
+    """Gate-shaped scripts in scripts/ that no row names, minus the waiver ledger."""
+    known = {Path(path).name for path in gate_scripts()}
+    return sorted(path.name for path in (ROOT / 'scripts').glob('*.py')
+                  if GATE_SHAPED.search(path.name)
+                  and path.name not in known and path.name not in WAIVED)
+
+
+def self_check():
+    """The table's own invariants. A table that lies about itself is worse than none."""
+    problems, names = [], [gate['name'] for gate in GATES]
+    if len(names) != len(set(names)):
+        problems.append('duplicate gate name in the table')
+    if len(GATES) < MIN_GATES:
+        problems.append(f'only {len(GATES)} gates declared, floor is {MIN_GATES}: '
+                        'a table that loses rows reports a pass over less than the gate set')
+    for gate in GATES:
+        tolerated = TOLERATED.get(gate['name'], ())
+        if not gate['cmd']:
+            problems.append(f"{gate['name']}: no command")
+        if not gate.get('why'):
+            problems.append(f"{gate['name']}: no reason recorded")
+        if gate['green'] not in gate['expect']:
+            problems.append(f"{gate['name']}: green {gate['green']} is not a declared code")
+        if gate['green'] in tolerated:
+            problems.append(f"{gate['name']}: green {gate['green']} is also tolerated, so a "
+                            'green run and a defect are the same exit code')
+        stray = sorted(set(tolerated) - set(gate['expect']))
+        if stray:
+            problems.append(f"{gate['name']}: tolerated {stray} not declared in expect")
+    for name in PINNED:
+        if name not in names:
+            problems.append(f'PINNED names {name}, which is not a gate')
+    for name in WAIVED:
+        if name not in {Path(path).name for path in gate_scripts()}:
+            pass  # a waiver for a script that is not a gate is fine; it is documentation
+    return problems
+
+
 def gates_for(paths):
     """The gate names a set of touched paths implies, in table order."""
-    chosen = set()
+    chosen, scripts = set(), gate_scripts()
     for path in paths:
+        if path in scripts:
+            # Changing a gate's own implementation must select that gate: mapping
+            # scripts/** to ruff alone meant a change to digest_audit.py ran only lint.
+            chosen.update({scripts[path], 'ruff'})
+            continue
         hit = False
         for patterns, names, _ in SCOPES:
             if any(fnmatch.fnmatch(path, pattern) for pattern in patterns):
@@ -413,6 +538,10 @@ def main(argv=None):
     ap.add_argument('--interpreter', default=None,
                     help=f'the python every gate runs under (default {DEFAULT_INTERPRETER} '
                          'when it exists, else this interpreter)')
+    ap.add_argument('--timeout', type=float, default=900.0,
+                    help='seconds any single gate may run before it is a regression (default 900)')
+    ap.add_argument('--list-unregistered', action='store_true',
+                    help='print gate-shaped scripts that no row names, then exit')
     ap.add_argument('--gguf-overlay', default=None,
                     help='directory carrying a pure-python gguf for the gate interpreter '
                          '(default: $JDEWITT_GGUF_OVERLAY, else /tmp/p0-gguf-overlay)')
@@ -454,6 +583,25 @@ def main(argv=None):
             print(f'    why: {gate["why"]}')
         return 0
 
+    if args.list_unregistered:
+        for name in unregistered():
+            print(f'{name}{"  (in the ledger)" if name in KNOWN_UNREGISTERED else "  (FINDING)"}')
+        return 0
+
+    problems = self_check()
+    if problems:
+        print('refusing to run: the gate table contradicts itself, so its verdict would '
+              'mean nothing.', file=sys.stderr)
+        for problem in problems:
+            print(f'  {problem}', file=sys.stderr)
+        return 6
+
+    if args.since and not git('rev-parse', '--verify', '--quiet', f'{args.since}^{{commit}}'):
+        print(f'refusing to run: --since {args.since} is not a commit in this clone. An empty '
+              'diff is not a pass, and a typo or a shallow clone must never look green.',
+              file=sys.stderr)
+        return 5
+
     if dirty and not args.allow_dirty:
         print(f'refusing to gate a dirty tree: HEAD is {sha} ({subject}) but the working '
               'tree has changes, so no result here is a claim about a commit.',
@@ -464,22 +612,56 @@ def main(argv=None):
         return 3
 
     chosen = selection(args)
+    if not chosen:
+        print('refusing to run: the selection is empty, so there is nothing to report. A run '
+              'over zero gates is not a pass - it is the absence of a verdict.',
+              file=sys.stderr)
+        return 5
     env = child_env(overlay)
     if not args.json:
         print(f'== interpreter {interpreter} [{deps}]')
         print(f'== commit {sha} ({subject[:70]})')
 
     results = []
+    fresh = [name for name in unregistered() if name not in KNOWN_UNREGISTERED]
+    if fresh:
+        results.append({'name': 'gate_registry', 'cmd': ['(table)'], 'rc': 1,
+                        'status': 'regression', 'green': 0, 'tolerated': [],
+                        'expect': {'0': 'every gate-shaped script is in the table or the ledger'},
+                        'why': 'a gate-shaped script no row runs is invisible to every gate',
+                        'last_line': 'gate-shaped and in no row: ' + ', '.join(fresh)})
     for gate in chosen:
         cmd = resolved(gate['cmd'], interpreter)
         try:
-            done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env)
+            done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env,
+                                  stdin=subprocess.DEVNULL, timeout=args.timeout)
             rc, out = done.returncode, (done.stdout or '') + (done.stderr or '')
+        except subprocess.TimeoutExpired:
+            rc, out = 'timeout', f'{gate["name"]}: exceeded {args.timeout}s and was killed\n'
         except FileNotFoundError:
             rc, out = 127, f'{cmd[0]}: not found on PATH\n'
         tolerated_codes = TOLERATED.get(gate['name'], ())
         status = ('pass' if rc == gate['green']
                   else 'declared' if rc in tolerated_codes else 'regression')
+        if status == 'declared' and gate['name'] in PINNED:
+            # A tolerated code is only tolerated at the pinned counts it was granted on.
+            try:
+                payload = json.loads(out[out.index('{'):]) if '[' not in out[:out.index('{')] else json.loads(out)
+                rows = payload if isinstance(payload, list) else [payload]
+                counts = {}
+                for row in rows:
+                    verdict = row.get('verdict')
+                    counts[verdict] = counts.get(verdict, 0) + 1
+                want = PINNED[gate['name']]
+                off = {key: (counts.get(key, 0), value) for key, value in want.items()
+                       if counts.get(key, 0) != value}
+                if off:
+                    status = 'regression'
+                    out += (f'{gate["name"]}: tolerated code {rc} but the counts moved '
+                            f'{{name: (found, pinned)}} = {off}\n')
+            except (ValueError, AttributeError):
+                status = 'regression'
+                out += f'{gate["name"]}: tolerated code {rc} without parseable counts\n'
         results.append({'name': gate['name'], 'cmd': cmd, 'rc': rc, 'status': status,
                         'green': gate['green'], 'tolerated': list(tolerated_codes),
                         'expect': {str(k): v for k, v in gate['expect'].items()},

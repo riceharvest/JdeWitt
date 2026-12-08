@@ -288,9 +288,19 @@ def main(argv=None) -> int:
     else:
         print_plan(report)
 
-    if report['problems']:
+    # An absent required wave is a declared state of this arm, not a measured problem.
+    # Exit 1 is reserved for "a wave that IS present has a measured problem", so a caller
+    # (and the gate table) can tell nothing-to-assemble-yet from something-is-broken.
+    # Two things are declared states of this arm rather than defects: a required wave that
+    # is absent, and the reproduction verdict the spec itself declares (no arbitrary clean
+    # host returns these bytes). Both mean "nothing may be assembled yet" -> 3. Exit 1 is
+    # reserved for a wave that IS present and has a measured problem.
+    declared = ('UNMEASURED', 'no arbitrary clean host returns these bytes')
+    state = [problem for problem in report['problems'] if problem.startswith(declared)]
+    measured = [problem for problem in report['problems'] if problem not in state]
+    if measured:
         return 1
-    if report['missing']:
+    if report['missing'] or state:
         if args.check or args.plan:
             return 3
         print('\nREFUSED: not assembling a packet for an arm with a missing wave.', file=sys.stderr)

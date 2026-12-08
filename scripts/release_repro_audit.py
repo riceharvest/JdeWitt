@@ -41,7 +41,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from jdewitt.release import audit_reproduction  # noqa: E402
+from jdewitt.release import AUDIT_SEVERITY, audit_reproduction  # noqa: E402
 
 CONTRACT_GLOBS = ('*/spec.json', '*/packet.json')
 
@@ -102,7 +102,7 @@ def main(argv=None) -> int:
         print('FAIL: name a spec/packet, or pass --all', file=sys.stderr)
         return 2
 
-    reports, worst = [], 0
+    reports, worst, worst_verdict = [], 0, 'pass'
     for target in targets:
         if not target.is_file():
             print(f'FAIL: no such contract: {target}', file=sys.stderr)
@@ -115,7 +115,11 @@ def main(argv=None) -> int:
             print(f'FAIL: {target}: {type(error).__name__}: {error}', file=sys.stderr)
             return 2
         reports.append(report)
-        worst = max(worst, report['exit_code'])
+        # Aggregate by severity, not by exit code: max() over the codes ranks
+        # incomplete(3) above fail(1), so a failing record could ride inside an
+        # incomplete one. The code reported is the worst record's own code.
+        if AUDIT_SEVERITY[report['verdict']] > AUDIT_SEVERITY[worst_verdict]:
+            worst_verdict, worst = report['verdict'], report['exit_code']
 
     if args.json:
         payload = reports[0] if len(reports) == 1 else reports
