@@ -149,7 +149,7 @@ def render(report):
             add('')
         readout = next((seed.get('readout') for seed in row.get('per_seed', [])
                         if seed.get('readout')), None)
-        if readout:
+        if readout and 'router_shape' in readout:
             add(f'`{row["method"]}` also reports the shipped operator\'s own numbers: '
                 f'top-{readout["top_k"]} of {readout["router_shape"][0]} experts, '
                 f'target shift {readout["target_shift"]}, '

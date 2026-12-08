@@ -49,6 +49,10 @@ from . import operators, records as records_module
 SCHEMA = 'jdewitt-method-parity-v1'
 SEEDS = (0, 1, 2)
 BOOTSTRAP = 20
+# Two rows count as the same estimator when their recovery and retained agree this closely.
+# 1e-4 rather than machine epsilon because a shipped operator may round its own output
+# (moe.derive_router_axis rounds its direction to 6 dp on purpose); the delta is recorded.
+COINCIDENCE_TOLERANCE = 1e-4
 
 
 def _torch():
@@ -638,13 +642,22 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
             # note exists to prevent.
             if measured_rows.index(reference) > measured_rows.index(row):
                 continue
-            if abs(row['recovery'] - reference['recovery']) < 1e-9 \
-                    and abs(row['retained'] - reference['retained']) < 1e-9:
+            # The tolerance is stated, not implied: a shipped operator that rounds its own
+            # direction (moe.derive_router_axis rounds to 6 dp for reproducibility) is the same
+            # estimator to 1e-6, and a 1e-9 test would call that independent. A coincidence
+            # claim therefore has to name both the tolerance and the delta it measured.
+            gap_recovery = abs(row['recovery'] - reference['recovery'])
+            gap_retained = abs(row['retained'] - reference['retained'])
+            if gap_recovery < COINCIDENCE_TOLERANCE and gap_retained < COINCIDENCE_TOLERANCE:
                 row['coincides_with'] = reference['method']
+                row['coincides_delta'] = {'recovery': round(gap_recovery, 9),
+                                         'retained': round(gap_retained, 9),
+                                         'tolerance': COINCIDENCE_TOLERANCE}
                 row['coincides_note'] = (
-                    f'identical to the {reference["method"]} fit at rank {rank} by construction '
-                    f'(the same estimator on the same operands); this row is not independent '
-                    f'evidence')
+                    f'the {reference["method"]} fit at rank {rank} again: same estimator on the '
+                    f'same operands, differing by {gap_recovery:.2e} recovery and '
+                    f'{gap_retained:.2e} retained, inside the {COINCIDENCE_TOLERANCE:.0e} '
+                    f'tolerance this lab declares. Not independent evidence')
                 break
     # Overlap is reported instead of a ranking: two methods whose recovery intervals
     # intersect have not been shown to differ by this fixture.
