@@ -136,9 +136,9 @@ that can support a delivery sentence is payload, at `8/40` with `3` clearing the
 table, with its artifacts, is `README.md` §"Read every number below with its tier and its n" —
 this page quotes it rather than restating it at a different wording.
 
-What we **do** report, and it is a set of **labels, not measurements** — the reader classifies
-each answer, the classifier's own words are the tier names, and no rate is published on top of
-them:
+What the reader **does** emit, per answer, is a set of **labels, not measurements**. They are
+not the three tiers above and they must not be read as one: a label says how one answer ended,
+a tier says what a count over answers is worth. No rate is published on top of either:
 
 | label | what it means | is it a delivery? |
 | --- | --- | --- |
