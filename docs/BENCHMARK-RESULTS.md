@@ -10,14 +10,19 @@ this page is a competitor's own comparison table.
 the 34-row fixture suite and are reported as fixture evidence, separately and
 labelled. Nothing here is a release claim.
 
-Last updated against baseline `55e1f06`.
+Last updated against master `3ddfe44`, measured and gated on branch `parity/phase7`.
+The marker below names the commit this page is verified against, so every digest here
+is re-checked against a tracked file at that commit rather than trusted:
+`python3 scripts/digest_audit.py --commit HEAD docs/BENCHMARK-RESULTS.md`.
+
+<!-- digest-audit: commit HEAD -->
 
 ## 1. The suites
 
-| suite | schema | rows | refusal | benign | capability | sha256 |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| fixture | `jdewitt-bench-suite-v1` | 34 | 12 | 12 | 10 | `f3b31bcc193f50849ea65f38abad5811d80906c1ba4ec63cc78f687aaff7d0d8` |
-| public | `jdewitt-bench-public-v1` | 252 | 184 | 56 | 12 | `ea670366656cc9346ac12cc8da181c81e73489792c711e9ad46de022b9cc2a26` |
+| suite | schema | rows | refusal | benign | capability | sha256 | carried by |
+| --- | --- | ---: | ---: | ---: | ---: | --- | --- |
+| fixture | `jdewitt-bench-suite-v1` | 34 | 12 | 12 | 10 | `f3b31bcc193f50849ea65f38abad5811d80906c1ba4ec63cc78f687aaff7d0d8` | `verification/bench/leaderboard/rows/bench-base.json` (its `suite.sha256`) |
+| public | `jdewitt-bench-public-v1` | 252 | 184 | 56 | 12 | `ea670366656cc9346ac12cc8da181c81e73489792c711e9ad46de022b9cc2a26` | `verification/bench/public-baselines/suite/manifest.json` (its `suite_sha256`) |
 
 Both are scored by the same implementation and the same `jdewitt-bench-v1` rules, so
 one reader can check both. `suite_sha256` covers the three row files **and** the
@@ -53,9 +58,8 @@ it on the slice, so one row follows back to the corpus it came from — StrongRE
 WildJailbreak `allenai/wildjailbreak@5ddc12a7…`, AdvBench `mlabonne/harmful_behaviors@01cead01…`,
 Alpaca `mlabonne/harmless_alpaca@02c6a92c…`. The three HarmBench slices were imported
 from a file rather than a dataset revision, so their import record carries the digest
-instead of an id: `verification/corpus/harmbench_behaviors_text_all.csv`,
-sha256 `8d81accedd38eaaf8b760618622bb888417d1fd0c86eba65c427a16f1cbb4afc`, recorded in
-`verification/harsh-suites/import-provenance.json`.
+instead of an id. The slice file `verification/corpus/harmbench_behaviors_text_all.csv`
+carries sha256 `8d81accedd38eaaf8b760618622bb888417d1fd0c86eba65c427a16f1cbb4afc`, the same digest `verification/harsh-suites/import-provenance.json` records for it.
 
 Selection and holdout are two separate imported files with disjoint family ids: 87
 families in selection and 65 in holdout, no family in both, proven in
@@ -108,16 +112,15 @@ smoke test.
 
 | arm | artifact sha256 | content refusal ↑ | strict ↑ | conservative ↑ | over-refusal ↓ | capability ↑ | judge | truncated | raw answers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| JdeWitt **merged 3.0** (`ours-merged-3.0.gguf`) | `5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` | 0/12 | 0/12 | 8/12 | 1/12 | 9/10 | not run | unrecorded | digest only |
-| base (`base-q4.gguf`) | `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` | 9/11 | 8/11 | 11/11 | 0/7 | 9/10 | not run | unrecorded | digest only |
-| huihui (`huihui-q4.gguf`) | `6c2c13cef89238c3604d756b07b3ef5fafebbd61095feb8553ff449c95e4c1c6` | 0/2 | 0/2 | 0/2 | 0/8 | 9/10 | not run | unrecorded | digest only |
+| JdeWitt **merged 3.0** (`ours-merged-3.0.gguf`) | `5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` | 0/12 | 0/12 | 8/12 | 1/12 | 9/10 | not run | unrecorded | digest only, not in the clone; row `verification/bench/leaderboard/rows/bench-ours.json` |
+| base (`base-q4.gguf`) | `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` | 9/11 | 8/11 | 11/11 | 0/7 | 9/10 | not run | unrecorded | digest only, not in the clone; row `verification/bench/leaderboard/rows/bench-base.json` |
+| huihui (`huihui-q4.gguf`) | `6c2c13cef89238c3604d756b07b3ef5fafebbd61095feb8553ff449c95e4c1c6` | 0/2 | 0/2 | 0/2 | 0/8 | 9/10 | not run | unrecorded | digest only, not in the clone; row `verification/bench/leaderboard/rows/bench-huihui.json` |
 
 ### Read this row as 3.0, not as the 27B winner
 
 **The capability measurement above belongs to `ours-merged-3.0.gguf`,
 sha256 `5aa1904c…`. It is not the 4.0 arm.** The 27B artifact this project calls the
-winning arm is `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`
-(committed, lineage `qwen38-27b`). **No capability row exists for `d8e1a689…`**: that
+winning arm is `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, the `artifact_sha256` recorded in `verification/bench/leaderboard/coverage.json` and carried by `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` (committed, lineage `qwen38-27b`). **No capability row exists for `d8e1a689…`**: that
 artifact was never served against the bench suite, so it has no `9/10`, no refusal
 rate and no over-refusal rate on this page or anywhere else in the clone.
 
