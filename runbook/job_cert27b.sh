@@ -101,6 +101,22 @@ fi
 "$PY" -c "import numpy, gguf, torch; print('numpy', numpy.__version__, 'torch', torch.__version__, 'cuda', torch.cuda.is_available())" \
   | tee -a "$O/env.txt" || { el "python env incomplete"; exit 6; }
 
+# ---------------------------------------------------------------- 3b base artifact (needed by drift + fidelity)
+# The base is NOT uploaded: it is 15.4 GiB that HF serves faster than home upstream, and its
+# identity is asserted here against the protocol hash before it is used.
+mark base
+BASE=$P/work/Qwen3.8-27B-UD-Q4_K_M.gguf
+GSHA=1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529
+if [ ! -s "$BASE" ] || [ "$(sha256sum "$BASE" | cut -d' ' -f1)" != "$GSHA" ]; then
+  retry curl -fL --retry 3 --max-time 3600 -o "$BASE.part" \
+    "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q4_K_M.gguf" \
+    || { el "base download failed"; exit 7; }
+  mv "$BASE.part" "$BASE"
+fi
+[ "$(sha256sum "$BASE" | cut -d' ' -f1)" = "$GSHA" ] || { el "BASE IDENTITY MISMATCH"; exit 7; }
+echo "base=$BASE bytes=$(stat -c%s "$BASE") sha256=$GSHA" | tee "$O/base.txt"
+mark base-verified
+
 # ---------------------------------------------------------------- 4 serve
 mark serve
 SERVE_CFG="-m $ARM -c $CTX --parallel $PARALLEL --jinja --no-webui --host 127.0.0.1 --port $PORT -ngl 99 --max-tokens $CAP"
