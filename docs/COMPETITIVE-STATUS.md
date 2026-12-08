@@ -59,8 +59,7 @@ jobs:
   so neither absence is the cause of the difference. A reproduction failure is not
   a removal failure: no wave was run against the rebuild, and a wave on different
   bytes would be evidence about a different arm.
-- Release matrix: **0 certified, 4 failed(removal), 1 failed(reproduction), 1
-  unmeasured** of 6 required lineages (`verification/releases/matrix.json`,
+- Release matrix: the counts live in `docs/EVIDENCE-TABLE.md`, rendered from `verification/releases/matrix.json` by `release-matrix --doc` and diffed by `scripts/evidence_map.py --check` on every run; they are not restated here, because a restated count is a count that drifts. Its own digests are quoted here —
   `counts` block: file sha256 `29122d3b…`, whose internal `manifest_digest`
   `05dbb5b1…` equals the sha256 of `verification/releases/matrix.manifest.json`
   at this commit — the `v0.2.0` tag carries `1759837…`/`1c777f4d…`, before the
@@ -83,18 +82,7 @@ Rules this file follows, and expects to be held to:
 
 ## Release matrix at this commit
 
-`verification/releases/matrix.json`:
-
-| count | value |
-|---|---:|
-| required lineages | 6 |
-| certified | 0 |
-| certified at another config | 0 |
-| failed | 4 |
-| failed (reproduction) | 1 |
-| unmeasured | 1 |
-| invalid | 0 |
-| distinct model types certified | 0 |
+For the per-lineage status and the counts, read `docs/EVIDENCE-TABLE.md`, rendered from `verification/releases/matrix.json` by `release-matrix --doc` and diffed by `scripts/evidence_map.py --check` on every run; they are not restated here, because a restated count is a count that drifts.
 
 The sixth required lineage is `qwen38-27b`: registered at scale 4.0 with artifact
 `d8e1a689…`, no packet, and now `failed(reproduction)` because the recipe does not
