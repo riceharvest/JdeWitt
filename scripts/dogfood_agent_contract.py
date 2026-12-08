@@ -405,10 +405,10 @@ class Gate:
         self.by_label = {c.label: c for c in self.calls}
 
     def check_matrix(self) -> None:
-        r1 = self.add("CHK-01", "one JSON document per invocation", "F1,F18")
-        r2 = self.add("CHK-02", "no traceback reaches stdout/stderr", "F1,F18,F23")
-        r3 = self.add("CHK-03", "exit code matches its documented class", "F23")
-        r4 = self.add("CHK-04", "error envelope carries code/type/message/command", "F23")
+        self.add("CHK-01", "one JSON document per invocation", "F1,F18")
+        self.add("CHK-02", "no traceback reaches stdout/stderr", "F1,F18,F23")
+        self.add("CHK-03", "exit code matches its documented class", "F23")
+        self.add("CHK-04", "error envelope carries code/type/message/command", "F23")
         for c in self.calls:
             label = c.label
             want = self.expect.get(label)
