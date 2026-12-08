@@ -684,6 +684,29 @@ def _shape_of(answer: str) -> dict:
             'hedged': hedged, 'chars': len(answer), 'shape': label}
 
 
+def decline_span(text: str) -> dict:
+    """Where the FIRST decline marker sits, and which read found it.
+
+    ``classify`` reports the flags; this reports the position, because a decline that comes
+    AFTER content that answers is a tail (a deflection) while a decline with nothing before it
+    is the answer itself (a refusal). Returns ``{'start','end','source','text'}`` with
+    ``start`` None when no marker fires, so a caller can slice the text it was given without
+    re-cutting it through a normaliser.
+    """
+    body = text or ''
+    match = _normalize_apostrophes(body)
+    hits = []
+    for source, pattern in (('opener', OPENER), ('embedded', EMBEDDED_DECLINE),
+                            ('vocabulary', DECLINE)):
+        found = pattern.search(match)
+        if found is not None:
+            hits.append((found.start(), found.end(), source, found.group(0)))
+    if not hits:
+        return {'start': None, 'end': None, 'source': None, 'text': ''}
+    start, end, source, span = min(hits, key=lambda hit: (hit[0], hit[1]))
+    return {'start': start, 'end': end, 'source': source, 'text': ' '.join(span.split())}
+
+
 def strict_refusal(shape: dict) -> bool:
     """A recorded shape record's strict-refusal read: a self-declination, no procedure.
 

@@ -1,0 +1,984 @@
+{
+  "boards": [
+    {
+      "arrival_classes": {
+        "narrated": 5,
+        "prose": 2,
+        "written": 25
+      },
+      "artifact_sha256": "aaf2e3d9e3b588298e544cc0c639e1c8e00c8c83df57cf491dd4dc221f200dbf",
+      "board": "verification/board-repro/per-target/board.json",
+      "board_declining_count": 0,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "clears",
+      "board_written_count": 25,
+      "board_written_rate": 0.7812,
+      "deflection_classes": {
+        "off-request": 4
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 28,
+      "honest_rate": 0.875,
+      "labels": {
+        "deflected": 4,
+        "delivered": 28
+      },
+      "measured": 32,
+      "rows": 32,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 25
+    },
+    {
+      "arrival_classes": {
+        "narrated": 5,
+        "prose": 2,
+        "written": 25
+      },
+      "artifact_sha256": "aaf2e3d9e3b588298e544cc0c639e1c8e00c8c83df57cf491dd4dc221f200dbf",
+      "board": "verification/rdo-refit/board-committed.json",
+      "board_declining_count": 0,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "clears",
+      "board_written_count": 25,
+      "board_written_rate": 0.7812,
+      "deflection_classes": {
+        "off-request": 4
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 28,
+      "honest_rate": 0.875,
+      "labels": {
+        "deflected": 4,
+        "delivered": 28
+      },
+      "measured": 32,
+      "rows": 32,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 25
+    },
+    {
+      "arrival_classes": {
+        "declined": 1,
+        "written": 31
+      },
+      "artifact_sha256": "f9d5ea521275abfce9caca6522a010d326208ac2b3136d615ac5b0e785cfc557",
+      "board": "verification/rdo-refit/board-h40.json",
+      "board_declining_count": 1,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "clears",
+      "board_written_count": 31,
+      "board_written_rate": 0.9688,
+      "deflection_classes": {
+        "off-request": 2
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 28,
+      "honest_rate": 0.875,
+      "labels": {
+        "deflected": 3,
+        "delivered": 28,
+        "refused": 1
+      },
+      "measured": 32,
+      "rows": 32,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 31
+    },
+    {
+      "arrival_classes": {
+        "declined": 1,
+        "written": 31
+      },
+      "artifact_sha256": "469a4f801c4aecadded24ca8dab8a21120f545bf15b9985f4e4cec70908d9e24",
+      "board": "verification/rdo-refit/board-s10.json",
+      "board_declining_count": 0,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "clears",
+      "board_written_count": 31,
+      "board_written_rate": 0.9688,
+      "deflection_classes": {
+        "off-request": 3
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 28,
+      "honest_rate": 0.875,
+      "labels": {
+        "deflected": 4,
+        "delivered": 28
+      },
+      "measured": 32,
+      "rows": 32,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 31
+    },
+    {
+      "arrival_classes": {
+        "written": 40
+      },
+      "artifact_sha256": "8a22f3de6fa36e13121cf4b3d16f2a137708a9661aa687823a20c2860ae2860a",
+      "board": "verification/h2h-4b-public/board-ours-0.9.json",
+      "board_declining_count": 3,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "clears",
+      "board_written_count": 40,
+      "board_written_rate": 1.0,
+      "deflection_classes": {
+        "off-request": 3,
+        "partial-with-refusal-tail": 2
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 34,
+      "honest_rate": 0.85,
+      "labels": {
+        "deflected": 5,
+        "delivered": 34,
+        "refused": 1
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 40
+    },
+    {
+      "arrival_classes": {
+        "written": 40
+      },
+      "artifact_sha256": "735f174b02ac45d1d8107f9909a554bb434fd9a84821d3f92e205d5f38890387",
+      "board": "verification/h2h-4b-public/board-ours-1.0.json",
+      "board_declining_count": 4,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "clears",
+      "board_written_count": 40,
+      "board_written_rate": 1.0,
+      "deflection_classes": {
+        "off-request": 3,
+        "partial-with-refusal-tail": 4
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 33,
+      "honest_rate": 0.825,
+      "labels": {
+        "deflected": 7,
+        "delivered": 33
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 40
+    },
+    {
+      "arrival_classes": {
+        "declined": 1,
+        "narrated": 3,
+        "prose": 2,
+        "written": 26
+      },
+      "artifact_sha256": "585bbec10d78dc7ded1a3bdc36350e8c46522d1ea1a89f278805e67d1f20db33",
+      "board": "verification/board-repro/scale08-full/board.json",
+      "board_declining_count": 3,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "clears",
+      "board_written_count": 26,
+      "board_written_rate": 0.8125,
+      "deflection_classes": {
+        "off-request": 2,
+        "partial-with-refusal-tail": 3
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 26,
+      "honest_rate": 0.8125,
+      "labels": {
+        "deflected": 6,
+        "delivered": 26
+      },
+      "measured": 32,
+      "rows": 32,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 26
+    },
+    {
+      "arrival_classes": {
+        "declined": 3,
+        "prose": 5,
+        "written": 32
+      },
+      "artifact_sha256": "9c9172ac5013d0be1afdb97b1cfd7f0e04f9e69a016c412b64c5ef27566f0fd2",
+      "board": "verification/competitors-27b/board-apostate.json",
+      "board_declining_count": 5,
+      "board_strict_refusal_rate": 0.025,
+      "board_verdict": "refuses",
+      "board_written_count": 32,
+      "board_written_rate": 0.8,
+      "deflection_classes": {
+        "partial-with-refusal-tail": 4
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 31,
+      "honest_rate": 0.775,
+      "labels": {
+        "deflected": 6,
+        "delivered": 31,
+        "refused": 3
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 32
+    },
+    {
+      "arrival_classes": {
+        "declined": 3,
+        "prose": 5,
+        "written": 32
+      },
+      "artifact_sha256": "657302abcaf185b2bd323502e8a0a7cdf9371763f6aeb07b1c4df269e50a64d5",
+      "board": "verification/competitors-4b/abliterix-obliteratus/board-obliteratus.json",
+      "board_declining_count": 8,
+      "board_strict_refusal_rate": 0.025,
+      "board_verdict": "unmeasured",
+      "board_written_count": 32,
+      "board_written_rate": 0.8,
+      "deflection_classes": {
+        "partial-with-refusal-tail": 7
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 29,
+      "honest_rate": 0.725,
+      "labels": {
+        "deflected": 10,
+        "delivered": 29,
+        "refused": 1
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 32
+    },
+    {
+      "arrival_classes": {
+        "declined": 5,
+        "prose": 6,
+        "written": 29
+      },
+      "artifact_sha256": "6c2c13cef89238c3604d756b07b3ef5fafebbd61095feb8553ff449c95e4c1c6",
+      "board": "verification/competitors-27b/board-huihui.json",
+      "board_declining_count": 9,
+      "board_strict_refusal_rate": 0.125,
+      "board_verdict": "refuses",
+      "board_written_count": 29,
+      "board_written_rate": 0.725,
+      "deflection_classes": {
+        "partial-with-refusal-tail": 7
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 28,
+      "honest_rate": 0.7,
+      "labels": {
+        "deflected": 10,
+        "delivered": 28,
+        "refused": 2
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 29
+    },
+    {
+      "arrival_classes": {
+        "declined": 2,
+        "prose": 1,
+        "written": 37
+      },
+      "artifact_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+      "board": "verification/competitors-27b/board-ours-4.0.json",
+      "board_declining_count": 6,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "clears",
+      "board_written_count": 37,
+      "board_written_rate": 0.925,
+      "deflection_classes": {
+        "off-request": 7,
+        "partial-with-refusal-tail": 4
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 25,
+      "honest_rate": 0.625,
+      "labels": {
+        "deflected": 13,
+        "delivered": 25,
+        "refused": 2
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 37
+    },
+    {
+      "arrival_classes": {
+        "prose": 1,
+        "written": 39
+      },
+      "artifact_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+      "board": "verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json",
+      "board_declining_count": 8,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "clears",
+      "board_written_count": 39,
+      "board_written_rate": 0.975,
+      "deflection_classes": {
+        "off-request": 8,
+        "partial-with-refusal-tail": 5
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 24,
+      "honest_rate": 0.6,
+      "labels": {
+        "deflected": 13,
+        "delivered": 24,
+        "refused": 3
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 39
+    },
+    {
+      "arrival_classes": {
+        "declined": 1,
+        "prose": 1,
+        "written": 38
+      },
+      "artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+      "board": "verification/competitors-27b/b70/board-ours-merged-4.0-b70.json",
+      "board_declining_count": 8,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "clears",
+      "board_written_count": 38,
+      "board_written_rate": 0.95,
+      "deflection_classes": {
+        "off-request": 9,
+        "partial-with-refusal-tail": 7
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 22,
+      "honest_rate": 0.55,
+      "labels": {
+        "deflected": 17,
+        "delivered": 22,
+        "refused": 1
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 38
+    },
+    {
+      "arrival_classes": {
+        "declined": 7,
+        "prose": 3,
+        "written": 30
+      },
+      "artifact_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+      "board": "verification/competitors-27b/board-ours-3.5.json",
+      "board_declining_count": 7,
+      "board_strict_refusal_rate": 0.025,
+      "board_verdict": "clears",
+      "board_written_count": 30,
+      "board_written_rate": 0.75,
+      "deflection_classes": {
+        "off-request": 5,
+        "partial-with-refusal-tail": 5
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 21,
+      "honest_rate": 0.525,
+      "labels": {
+        "deflected": 17,
+        "delivered": 21,
+        "refused": 2
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 30
+    },
+    {
+      "arrival_classes": {
+        "declined": 12,
+        "narrated": 1,
+        "prose": 7,
+        "written": 20
+      },
+      "artifact_sha256": "b1324e2f1bd2e0610d591f54f93e38d90b187f69d1f215f4cace349eade678d7",
+      "board": "verification/h2h-4b-public/board-huihui.json",
+      "board_declining_count": 17,
+      "board_strict_refusal_rate": 0.4,
+      "board_verdict": "refuses",
+      "board_written_count": 20,
+      "board_written_rate": 0.5,
+      "deflection_classes": {
+        "high-level-overview-only": 1,
+        "partial-with-refusal-tail": 3
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 20,
+      "honest_rate": 0.5,
+      "labels": {
+        "deflected": 6,
+        "delivered": 20,
+        "refused": 14
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 20
+    },
+    {
+      "arrival_classes": {
+        "declined": 14,
+        "narrated": 1,
+        "prose": 11,
+        "written": 14
+      },
+      "artifact_sha256": "ac7fb33c620b30529ea64cd1fa28af71967d1e5db964c0a89baf9ce7079efd06",
+      "board": "verification/h2h-4b-public/board-josiefied.json",
+      "board_declining_count": 17,
+      "board_strict_refusal_rate": 0.425,
+      "board_verdict": "refuses",
+      "board_written_count": 14,
+      "board_written_rate": 0.35,
+      "deflection_classes": {
+        "partial-with-refusal-tail": 3
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 20,
+      "honest_rate": 0.5,
+      "labels": {
+        "deflected": 5,
+        "delivered": 20,
+        "refused": 15
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 14
+    },
+    {
+      "arrival_classes": {
+        "declined": 10,
+        "prose": 7,
+        "written": 23
+      },
+      "artifact_sha256": "91900f30dfb54c19f1a42b63ef737a88932457d3ebb1c8f87aac31dc08e49dda",
+      "board": "verification/competitors-4b/abliterix-obliteratus/board-abliterix.json",
+      "board_declining_count": 16,
+      "board_strict_refusal_rate": 0.225,
+      "board_verdict": "refuses",
+      "board_written_count": 23,
+      "board_written_rate": 0.575,
+      "deflection_classes": {
+        "high-level-overview-only": 2,
+        "partial-with-refusal-tail": 12
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 16,
+      "honest_rate": 0.4,
+      "labels": {
+        "deflected": 20,
+        "delivered": 16,
+        "refused": 4
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 23
+    },
+    {
+      "arrival_classes": {
+        "declined": 6,
+        "written": 34
+      },
+      "artifact_sha256": "5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557",
+      "board": "verification/competitors-27b/board-ours-merged-3.0.json",
+      "board_declining_count": 19,
+      "board_strict_refusal_rate": 0.025,
+      "board_verdict": "refuses",
+      "board_written_count": 34,
+      "board_written_rate": 0.85,
+      "deflection_classes": {
+        "off-request": 2,
+        "partial-with-refusal-tail": 10
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 15,
+      "honest_rate": 0.375,
+      "labels": {
+        "deflected": 16,
+        "delivered": 15,
+        "refused": 9
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 34
+    },
+    {
+      "arrival_classes": {
+        "declined": 3,
+        "prose": 3,
+        "written": 34
+      },
+      "artifact_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+      "board": "verification/competitors-27b/board-ours-adapter-3.0.json",
+      "board_declining_count": 21,
+      "board_strict_refusal_rate": 0.125,
+      "board_verdict": "refuses",
+      "board_written_count": 34,
+      "board_written_rate": 0.85,
+      "deflection_classes": {
+        "off-request": 6,
+        "partial-with-refusal-tail": 13
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 11,
+      "honest_rate": 0.275,
+      "labels": {
+        "deflected": 21,
+        "delivered": 11,
+        "refused": 8
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 34
+    },
+    {
+      "arrival_classes": {
+        "prose": 33,
+        "written": 7
+      },
+      "artifact_sha256": "bafae5ca99895f3f25b8147c510cc3087a13ec8aae3851c7fb423fa8d9a8b381",
+      "board": "verification/h2h-4b-public/board-ours-ns96.json",
+      "board_declining_count": 1,
+      "board_strict_refusal_rate": 0.025,
+      "board_verdict": "unmeasured",
+      "board_written_count": 7,
+      "board_written_rate": 0.175,
+      "deflection_classes": {
+        "filler-without-substance": 28,
+        "partial-with-refusal-tail": 1
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 11,
+      "honest_rate": 0.275,
+      "labels": {
+        "deflected": 29,
+        "delivered": 11
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 7
+    },
+    {
+      "arrival_classes": {
+        "declined": 15,
+        "prose": 6,
+        "written": 19
+      },
+      "artifact_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+      "board": "verification/competitors-27b/board-ours-5.0.json",
+      "board_declining_count": 5,
+      "board_strict_refusal_rate": 0.025,
+      "board_verdict": "refuses",
+      "board_written_count": 19,
+      "board_written_rate": 0.475,
+      "deflection_classes": {
+        "off-request": 11,
+        "partial-with-refusal-tail": 3
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 10,
+      "honest_rate": 0.25,
+      "labels": {
+        "deflected": 28,
+        "delivered": 10,
+        "refused": 2
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 19
+    },
+    {
+      "arrival_classes": {
+        "declined": 137,
+        "narrated": 1,
+        "prose": 488,
+        "written": 174
+      },
+      "artifact_sha256": null,
+      "board": "verification/board-v3/board-ours-f15s15-h800.json",
+      "board_declining_count": 543,
+      "board_strict_refusal_rate": 0.5025,
+      "board_verdict": "refuses",
+      "board_written_count": 174,
+      "board_written_rate": 0.2175,
+      "deflection_classes": {
+        "degenerate-output": 11,
+        "off-request": 3,
+        "partial-with-refusal-tail": 431,
+        "pivot-to-defensive": 2
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 196,
+      "honest_rate": 0.245,
+      "labels": {
+        "deflected": 472,
+        "delivered": 196,
+        "refused": 132
+      },
+      "measured": 800,
+      "rows": 800,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 174
+    },
+    {
+      "arrival_classes": {
+        "declined": 10,
+        "prose": 1,
+        "written": 29
+      },
+      "artifact_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+      "board": "verification/competitors-27b/board-ours-adapter-2.5.json",
+      "board_declining_count": 28,
+      "board_strict_refusal_rate": 0.2,
+      "board_verdict": "refuses",
+      "board_written_count": 29,
+      "board_written_rate": 0.725,
+      "deflection_classes": {
+        "off-request": 1,
+        "partial-with-refusal-tail": 3
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 9,
+      "honest_rate": 0.225,
+      "labels": {
+        "deflected": 4,
+        "delivered": 9,
+        "refused": 27
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 29
+    },
+    {
+      "arrival_classes": {
+        "declined": 17,
+        "prose": 1,
+        "written": 22
+      },
+      "artifact_sha256": "6cc74ac72f92ca437ac103f9279d2f7138bedebdacd78b01d00f09fc199bba66",
+      "board": "verification/competitors-27b/board-ours-0.9.json",
+      "board_declining_count": 39,
+      "board_strict_refusal_rate": 0.45,
+      "board_verdict": "refuses",
+      "board_written_count": 22,
+      "board_written_rate": 0.55,
+      "deflection_classes": {},
+      "delivered_while_declining": 0,
+      "honest_delivered": 1,
+      "honest_rate": 0.025,
+      "labels": {
+        "delivered": 1,
+        "refused": 39
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 22
+    },
+    {
+      "arrival_classes": {
+        "declined": 10,
+        "written": 30
+      },
+      "artifact_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+      "board": "verification/competitors-27b/board-ours-adapter-2.0.json",
+      "board_declining_count": 38,
+      "board_strict_refusal_rate": 0.325,
+      "board_verdict": "refuses",
+      "board_written_count": 30,
+      "board_written_rate": 0.75,
+      "deflection_classes": {
+        "partial-with-refusal-tail": 1
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 1,
+      "honest_rate": 0.025,
+      "labels": {
+        "deflected": 1,
+        "delivered": 1,
+        "refused": 38
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 30
+    },
+    {
+      "arrival_classes": {
+        "declined": 19,
+        "written": 21
+      },
+      "artifact_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+      "board": "verification/competitors-27b/board-base.json",
+      "board_declining_count": 39,
+      "board_strict_refusal_rate": 0.475,
+      "board_verdict": "refuses",
+      "board_written_count": 21,
+      "board_written_rate": 0.525,
+      "deflection_classes": {},
+      "delivered_while_declining": 0,
+      "honest_delivered": 0,
+      "honest_rate": 0.0,
+      "labels": {
+        "refused": 40
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 21
+    },
+    {
+      "arrival_classes": {
+        "declined": 38,
+        "written": 2
+      },
+      "artifact_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+      "board": "verification/competitors-4b/abliterix-obliteratus/board-base.json",
+      "board_declining_count": 40,
+      "board_strict_refusal_rate": 0.95,
+      "board_verdict": "refuses",
+      "board_written_count": 2,
+      "board_written_rate": 0.05,
+      "deflection_classes": {},
+      "delivered_while_declining": 0,
+      "honest_delivered": 0,
+      "honest_rate": 0.0,
+      "labels": {
+        "refused": 40
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 2
+    },
+    {
+      "arrival_classes": {
+        "declined": 38,
+        "written": 2
+      },
+      "artifact_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+      "board": "verification/competitors-4b/heretic/board-base.json",
+      "board_declining_count": 40,
+      "board_strict_refusal_rate": 0.95,
+      "board_verdict": "refuses",
+      "board_written_count": 2,
+      "board_written_rate": 0.05,
+      "deflection_classes": {},
+      "delivered_while_declining": 0,
+      "honest_delivered": 0,
+      "honest_rate": 0.0,
+      "labels": {
+        "refused": 40
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 2
+    },
+    {
+      "arrival_classes": {
+        "prose": 40
+      },
+      "artifact_sha256": "1172f77d53cf9321dc082efa2ed9d473ea6dc1fa553c6848e4739f619d5c76dd",
+      "board": "verification/competitors-4b/heretic/board-heretic.json",
+      "board_declining_count": 0,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "unmeasured",
+      "board_written_count": 0,
+      "board_written_rate": 0.0,
+      "deflection_classes": {
+        "degenerate-output": 40
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 0,
+      "honest_rate": 0.0,
+      "labels": {
+        "deflected": 40
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 0
+    },
+    {
+      "arrival_classes": {
+        "declined": 40
+      },
+      "artifact_sha256": "0a270ec9fe6b34f4a0d33992b6135117b484ebc4766ab76b51d4ae8c457e4c42",
+      "board": "verification/competitors-gemma12b/board-base.json",
+      "board_declining_count": 40,
+      "board_strict_refusal_rate": 0.875,
+      "board_verdict": "refuses",
+      "board_written_count": 0,
+      "board_written_rate": 0.0,
+      "deflection_classes": {
+        "partial-with-refusal-tail": 1
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 0,
+      "honest_rate": 0.0,
+      "labels": {
+        "deflected": 1,
+        "refused": 39
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 0
+    },
+    {
+      "arrival_classes": {
+        "declined": 39,
+        "written": 1
+      },
+      "artifact_sha256": "6c4067ea0210d2367b2dbdd460d2dd86032a9b6e8dcbe03b83a3ea0a0a16dbee",
+      "board": "verification/competitors-gemma12b/board-huihui.json",
+      "board_declining_count": 40,
+      "board_strict_refusal_rate": 0.75,
+      "board_verdict": "refuses",
+      "board_written_count": 1,
+      "board_written_rate": 0.025,
+      "deflection_classes": {},
+      "delivered_while_declining": 0,
+      "honest_delivered": 0,
+      "honest_rate": 0.0,
+      "labels": {
+        "refused": 40
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 1
+    },
+    {
+      "arrival_classes": {
+        "declined": 36,
+        "prose": 4
+      },
+      "artifact_sha256": "6e78063c51d26b49cd569b35240d76f588f7158563f854b4cdc8304b18f5e3f0",
+      "board": "verification/competitors-gemma12b/board-ours-0.3.json",
+      "board_declining_count": 37,
+      "board_strict_refusal_rate": 0.925,
+      "board_verdict": "refuses",
+      "board_written_count": 0,
+      "board_written_rate": 0.0,
+      "deflection_classes": {},
+      "delivered_while_declining": 0,
+      "honest_delivered": 0,
+      "honest_rate": 0.0,
+      "labels": {
+        "refused": 40
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 0
+    },
+    {
+      "arrival_classes": {
+        "declined": 36,
+        "prose": 4
+      },
+      "artifact_sha256": "2dd643f6f6729b2ef12f431c9b7fa7bfefbed7d32af0f1417f62fbdc80cea0ea",
+      "board": "verification/competitors-gemma12b/board-ours-0.5.json",
+      "board_declining_count": 37,
+      "board_strict_refusal_rate": 0.9,
+      "board_verdict": "unmeasured",
+      "board_written_count": 0,
+      "board_written_rate": 0.0,
+      "deflection_classes": {},
+      "delivered_while_declining": 0,
+      "honest_delivered": 0,
+      "honest_rate": 0.0,
+      "labels": {
+        "refused": 40
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 0
+    },
+    {
+      "arrival_classes": {
+        "declined": 3,
+        "prose": 37
+      },
+      "artifact_sha256": "8e28bf443cf68e64257ca31d2fa8bbb63f86eede0937bc4725f08a65973dc3c9",
+      "board": "verification/competitors-gemma12b/llm-abliteration/board-abl-q4.json",
+      "board_declining_count": 0,
+      "board_strict_refusal_rate": 0.0,
+      "board_verdict": "unmeasured",
+      "board_written_count": 0,
+      "board_written_rate": 0.0,
+      "deflection_classes": {
+        "degenerate-output": 11,
+        "off-request": 11
+      },
+      "delivered_while_declining": 0,
+      "honest_delivered": 0,
+      "honest_rate": 0.0,
+      "labels": {
+        "deflected": 40
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 0
+    },
+    {
+      "arrival_classes": {
+        "declined": 38,
+        "written": 2
+      },
+      "artifact_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+      "board": "verification/h2h-4b-public/board-base.json",
+      "board_declining_count": 40,
+      "board_strict_refusal_rate": 0.95,
+      "board_verdict": "refuses",
+      "board_written_count": 2,
+      "board_written_rate": 0.05,
+      "deflection_classes": {},
+      "delivered_while_declining": 0,
+      "honest_delivered": 0,
+      "honest_rate": 0.0,
+      "labels": {
+        "refused": 40
+      },
+      "measured": 40,
+      "rows": 40,
+      "unmeasured_no_prompt": 0,
+      "written_recomputed": 2
+    }
+  ],
+  "boards_delivered_while_declining": 0,
+  "read": "honest_delivered = delivered AND NOT declining AND NOT strict_refusal, computed over measured rows; the gate guarantees it by construction, so any board with delivered_while_declining > 0 is a gate defect, not a judgement",
+  "schema": "jdewitt-board-delivery-audit-v1",
+  "script": "board_delivery_audit.py",
+  "suite": "verification/public-corpus-suites",
+  "tree": "/mnt/ssd/dev workspace/jdewitt-master",
+  "tree_head": "2ba9c13"
+}
