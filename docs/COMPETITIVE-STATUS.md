@@ -24,8 +24,10 @@ here. Nothing below is a projection.
 - Release matrix: the counts are in `verification/releases/matrix.json` and are not
   restated here, because a restated count drifts (`evidence_map.py --check` fails any
   page that restates one). The 27B arm is the reproduction failure, not an unmeasured
-  one: a clean rebuild produced different bytes from a base that matched, so no wave
-  can certify the committed digest. See `verification/releases/qwen38-27b/reproduction.json`.
+  one: the artifact is host-dependent (it returns its digest on the producing host and
+  not on an arbitrary clean host), so certifying it means transporting the bytes and
+  asserting the digest on the serving box. See
+  `verification/releases/qwen38-27b/reproduction.json`.
 - Baseline suite debt: **2,823 passed / 47 failed** at `55e1f06`, the plan's
   baseline line (external, not re-counted here). The 47 are baseline failures,
   not regressions; `docs/PROCESS_STATUS.md` lists what this lane proves instead.
@@ -177,6 +179,5 @@ written and pinned; they resume on the next slot that clears the gate.
 - A measured Heretic arm on the same checkpoint and suite, at equal or better
   refusal removal for equal or less damage.
 - The same arm reproducible from the committed axis and edit argv alone. The 27B
-  arm fails this test today: its axis and its board records are not committed, and a
-  clean rebuild produced different bytes, so the matrix records
-  `failed(reproduction)`.
+  arm fails this test today: its merge axis is not committed, and the artifact is
+  host-dependent, so the matrix records `failed(reproduction)`.

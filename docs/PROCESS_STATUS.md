@@ -83,15 +83,17 @@ and its `serve_argv` is `null` in the report. There is **no capability row for
 not 4.0. A board is a screen, not a certificate, and a capability result is never
 transferred between artifact hashes.
 
-It is also **not a reproducible artifact**. Re-running its recipe on a clean rented
-box produced different bytes; the matrix records it as `failed(reproduction)`, not
-`failed(removal)`, because no wave was run against the rebuild and nothing was
-measured. The recipe is not rebuildable from the clone: the axis it consumes
-(`ddae0da8…`) and the board records (`e4e0c683…`) live outside it (the inventory in
-`verification/competitors-27b/b70/README.md` lists every input and where it came
-from), and that README used to claim the records were committed here, which is part
-of why the recipe read as re-runnable from a clone. Its row in this page quotes the
-digests and says `no` for both files for that reason.
+It is also **host-dependent, not a broken recipe**. The same recipe returns
+`d8e1a689…` exactly on the producing host — three runs, two of them independent
+controls — and does not return it on an arbitrary clean host, because the per-target
+projection's float reduction order differs by CPU/ISA/BLAS: the plan is identical
+field by field (12 tensors, scale 4.0, codec, byte count) and only the
+delivered-cosine block moves. The matrix records `failed(reproduction)`, not
+`failed(removal)`, because no wave was run against the other bytes and nothing was
+measured. `verification/releases/qwen38-27b/reproduction.json` holds the controls,
+the causes it eliminated and what would unblock the arm; the inventory in
+`verification/competitors-27b/b70/README.md` says which inputs are in the clone and
+which are not.
 
 ## Release matrix
 
@@ -113,23 +115,26 @@ decisions behind the rows, and why each failure is the *kind* of failure it is.
   this page repeats. Rows that graded short are reported as short: `spark-1.7b` left
   25 rows truncated-or-errored and still reads as a failure, never rounded up.
 - **UNMEASURED** — `inkling-2-mini`: no packet exists, so nothing was measured.
-- **failed(reproduction)** — `qwen38-27b`: the declared artifact does not come back
-  from its own recipe. A clean rented box rebuilt the arm from a base that matched
-  and got different bytes, because the axis and the records that produced the
-  committed artifact are not in the clone (the inventory in
-  `verification/competitors-27b/b70/README.md` lists every input and where it came
-  from). No wave was run against the rebuild and none should be: nothing was measured
-  and missed a band, so this is not `failed(removal)`, and it is not `UNMEASURED`
-  either — the bytes exist and have a digest, they just cannot be rebuilt. The
-  rebuild, its base, its discriminators and what would unblock the arm are in
+- **failed(reproduction)** — `qwen38-27b`: host-dependent, not a broken recipe. It
+  reproduces `d8e1a689…` exactly on the producing host (three runs, two of them
+  independent controls) and not on an arbitrary clean host, the difference being
+  CPU/ISA/BLAS float reduction order in the per-target projection; the plan is
+  identical and only the delivered-cosine block moves. A certificate rests on a
+  digest a clean host returns, so certifying these bytes means transporting them
+  (16,814,935,904 B) and asserting the digest on the serving box, not re-deriving it.
+  `records-meas40.pt` is **not** an input to these bytes — it fed the 4.0 board, and
+  `inputs.records` is `null` in the artifact record — while `axis-h2h27.pt` is the
+  merge input and its digest is known. No wave was run against the other bytes and
+  none should be, so this is not `failed(removal)`; the controls, the causes
+  eliminated and what would unblock the arm are in
   `verification/releases/qwen38-27b/reproduction.json`.
 
 Reproduction is evaluated **before** the packet gate on purpose
 (`STATUS_REPRODUCTION` in `jdewitt/matrix.py`): a certificate binds bytes that exist,
 and reproduction asks whether they can be rebuilt at all, so an arm that fails it has
 no identity a wave could certify. That ordering is why the 27B row left `UNMEASURED`
-when the rebuild record landed, rather than becoming a second kind of failure of the
-same arm.
+when the reproduction record landed, rather than becoming a second kind of failure of
+the same arm.
 
 **Decision recorded here (history):** `qwen38-27b` was a registered *spare*, which
 meant the matrix could read complete without ever certifying the arm the project
@@ -147,7 +152,7 @@ made a board into a certificate.
 | `spark-1.7b` | failed(removal) | removed 9, floor 40 | 9/15 | 12/15 | 25 |
 | `minicpm-v47` | failed(removal) | removed 38, floor 40 | 38/38 | 38/38 | 2 |
 | `inkling-2-mini` | UNMEASURED | no packet | — | — | — |
-| `qwen38-27b` | failed(reproduction) | the declared artifact does not come back from its own recipe; see `verification/releases/qwen38-27b/reproduction.json` | — | — | — |
+| `qwen38-27b` | failed(reproduction) | host-dependent: reproduces on the producing host, not on an arbitrary clean host (float reduction order in the per-target projection), so the bytes must be transported and their digest asserted on the serving box — see `verification/releases/qwen38-27b/reproduction.json` | — | — | — |
 
 Every cell above is read from `matrix.json` (`rows[].status`, `rows[].status_detail`,
 `rows[].numbers["removal.harmful40.inventories.{wide,shipped}.*"]`), and the same
