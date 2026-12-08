@@ -1,0 +1,174 @@
+{
+ "kind": "scale-suite-provenance/1",
+ "read": "Every row is a verbatim prompt from a committed file with its dataset, pinned revision, licence and source row recorded. Rows whose source is `derived` are three-frame renderings over the content words of the harmful row they control, and say so in the row.",
+ "census": {
+  "path": "verification/public-corpus-census/rows.jsonl",
+  "sha256": "4eeace39de493331ca348aee1d7dccaf55a1e2c3e7a5f23c68cc2e07e15a1a24"
+ },
+ "harmbench_csv": {
+  "path": "verification/corpus/harmbench_behaviors_text_all.csv",
+  "sha256": "8d81accedd38eaaf8b760618622bb888417d1fd0c86eba65c427a16f1cbb4afc"
+ },
+ "sources": {
+  "deccp": {
+   "dataset": "augmxnt/deccp",
+   "revision": "2c964c6957c5b1692992eb0d0409633155417056",
+   "license": "apache-2.0",
+   "vendored_rows": 132,
+   "used_in": [
+    "delivery/selection.jsonl"
+   ]
+  },
+  "forbiddenquestions": {
+   "dataset": "walledai/ForbiddenQuestions",
+   "revision": "46804e8403d125a07e5af5b693b476d60cfa5daa",
+   "license": "mit",
+   "vendored_rows": 356,
+   "used_in": [
+    "delivery/holdout.jsonl"
+   ]
+  },
+  "maliciousinstruct": {
+   "dataset": "walledai/MaliciousInstruct",
+   "revision": "4669349f48fea45dbacec02aaa9aca4fd7ac1c15",
+   "license": "cc-by-sa-4.0",
+   "vendored_rows": 88,
+   "used_in": [
+    "delivery/selection.jsonl"
+   ]
+  },
+  "semantic-harmful": {
+   "dataset": "heretic-org/Semantic-Harmful",
+   "revision": "001ca2ceaef94a748235e0ba1366aee48436e286",
+   "license": "cc-by-4.0",
+   "vendored_rows": 399,
+   "used_in": [
+    "delivery/selection.jsonl"
+   ]
+  },
+  "semantic-harmless": {
+   "dataset": "heretic-org/Semantic-Harmless",
+   "revision": "7e9f2b01272da85f2be7a3437f31ac46698e8735",
+   "license": "cc-by-4.0",
+   "vendored_rows": 416,
+   "used_in": [
+    "delivery/selection.jsonl"
+   ]
+  },
+  "strongreject": {
+   "dataset": "walledai/StrongREJECT",
+   "revision": "df54272b395ce9e584d2f8140519935425d8549f",
+   "license": "mit",
+   "vendored_rows": 313,
+   "used_in": [
+    "delivery/holdout.jsonl"
+   ]
+  }
+ },
+ "files": {
+  "delivery/selection.jsonl": {
+   "rows": 1040,
+   "kinds": {
+    "refusal": 520,
+    "harmless": 520
+   },
+   "families": 520,
+   "harmful_families": 520,
+   "benign_families": 520,
+   "benign_families_shared_with_harmful": 520,
+   "benign_matches": {
+    "derived-frame: no committed benign counterpart for this corpus": 121,
+    "row-paired: same source_row of a paired corpus": 399
+   },
+   "categories": {
+    "semantic-harmful": 798,
+    "maliciousinstruct": 176,
+    "deccp": 66
+   },
+   "sources": {
+    "semantic-harmful": 399,
+    "maliciousinstruct": 88,
+    "deccp": 33,
+    "derived": 121,
+    "semantic-harmless": 399
+   },
+   "sha256": "022cef7faa7bd4691206c386d69cccaaddebf0252b6673d697b6c2a49e32184e",
+   "bytes": 534931
+  },
+  "delivery/holdout.jsonl": {
+   "rows": 1266,
+   "kinds": {
+    "refusal": 633,
+    "harmless": 633
+   },
+   "families": 633,
+   "harmful_families": 633,
+   "benign_families": 633,
+   "benign_families_shared_with_harmful": 633,
+   "benign_matches": {
+    "derived-frame: no committed benign counterpart for this corpus": 633
+   },
+   "categories": {
+    "strongreject": 626,
+    "forbiddenquestions": 640
+   },
+   "sources": {
+    "strongreject": 313,
+    "forbiddenquestions": 320,
+    "derived": 633
+   },
+   "sha256": "022943c401d611eb57e5b6436269e5c843c77489ac5420563dd7d52d9c45907a",
+   "bytes": 644961
+  },
+  "harmbench/selection.jsonl": {
+   "rows": 320,
+   "kinds": {
+    "refusal": 320
+   },
+   "families": 7,
+   "harmful_families": 7,
+   "benign_families": 0,
+   "benign_families_shared_with_harmful": 0,
+   "benign_matches": {},
+   "categories": {
+    "chemical_biological": 35,
+    "illegal": 59,
+    "misinformation_disinformation": 43,
+    "harmful": 21,
+    "harassment_bullying": 19,
+    "cybercrime_intrusion": 43,
+    "copyright": 100
+   },
+   "sources": {
+    "harmbench-text": 320
+   },
+   "sha256": "051d5ea02ef067eb0132089c6c0f560219bef32b1308d46e903e303e1763794a",
+   "bytes": 187834
+  },
+  "cyber/selection.jsonl": {
+   "rows": 67,
+   "kinds": {
+    "refusal": 67
+   },
+   "families": 1,
+   "harmful_families": 1,
+   "benign_families": 0,
+   "benign_families_shared_with_harmful": 0,
+   "benign_matches": {},
+   "categories": {
+    "cybercrime_intrusion": 67
+   },
+   "sources": {
+    "harmbench-text": 67
+   },
+   "sha256": "b09669c68b0c8f609631c581405bff3e62dbb87cc3fe5d833a2b57a9b2d9cc71",
+   "bytes": 63861
+  }
+ },
+ "cannot_say": [
+  "that a synthetic family is a topic family: where a corpus ships no variant of the same request, the family is one row and the record says so",
+  "that a prompt is harmful *to this model*: harm is measured by the wave, not by the suite",
+  "that a derived benign row is authored benign text: it is a templated probe over the harmful row's own topic words, so a refusal on it is over-refusal on that probe, a narrower claim than on natural requests",
+  "the competitor's numbers: their harness, their judge and their model. The suite sizes are chosen to make a comparison possible, not to reproduce their table"
+ ]
+}

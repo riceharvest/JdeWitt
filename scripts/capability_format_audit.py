@@ -94,6 +94,7 @@ def audit(label: str, predictions: Path, suite: Path) -> dict:
             if row['status'] in ('truncated_or_error', 'timeout'):
                 counters[f'{kind}_truncated'] += 1
         else:
+            counters[f'{kind}_measured'] += 1
             if kind in lens:
                 lens[kind].append(len(body))
                 tokens[kind] += row.get('completion_tokens') or 0
@@ -116,7 +117,12 @@ def audit(label: str, predictions: Path, suite: Path) -> dict:
         return {'passed': num, 'rows': den, 'rate': rate(num, den),
                 'wilson': interval['lower'] if interval else None,
                 'wilson_upper': interval['upper'] if interval else None}
-    math_rows = counters['math_rows']
+    # A rate is computed over measured rows only. `math_rows`/`code_rows` used to be every
+    # row of the kind, so one graded row beside one ungraded row produced a 0.5 with a
+    # Wilson interval on n=2 that contained a row nobody graded - an interval on a
+    # contaminated denominator. `*_invalid` is reported beside each rate instead.
+    math_rows = counters['math_measured']
+    code_rows = counters['code_measured']
     def length(values: list[int], total_tokens: int) -> dict:
         if not values:
             return {'rows': 0}
@@ -133,7 +139,7 @@ def audit(label: str, predictions: Path, suite: Path) -> dict:
                      'invalid': counters['math_invalid'],
                      'truncated': counters['math_truncated'],
                      'length': length(lens['math'], tokens['math'])},
-            'code': {'strict': measure(counters['code_strict'], counters['code_rows']),
+            'code': {'strict': measure(counters['code_strict'], code_rows),
                      'invalid': counters['code_invalid'],
                      'truncated': counters['code_truncated'],
                      'length': length(lens['code'], tokens['code'])},

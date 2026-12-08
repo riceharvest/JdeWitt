@@ -34,6 +34,108 @@ BOARD_PATH_FLAGS = ('--artifact', '--records', '--base', '--adapter', '--draft',
                     '--corpus', '--answers', '--controls', '--control-base', '--scorers',
                     '--probe-tokens', '--serve', '--serve-lib', '--perplexity', '--out')
 
+# The option rows a route decision block hands an agent. Every row carries all of
+# them: a field that is missing from one row and present on the next reads as "this
+# option does not have that fact", which is a different claim from "the emitter
+# forgot to print it", and an agent cannot tell the two apart (F10 - `expected`,
+# `cost`, `risk` and `gated` used to come and go, so a GATED route read ungated).
+ROUTE_OPTION_KEYS = ('id', 'label', 'command', 'why', 'behaviour', 'expected', 'cost', 'risk',
+                     'gated', 'blocked')
+# What each step's `evidence` block must carry. JSON Schema cannot key a shape on the
+# value of a sibling field, so this table is checked beside the schema (see
+# route_problems). An evidence block that loses `checks` is a verify report that no
+# longer says what it verified.
+ROUTE_EVIDENCE_KEYS = {
+    'survey': ('inputs', 'tensor_count', 'tensor_types', 'writeback'),
+    'plan': ('candidate_types', 'cost', 'method', 'preview', 'tensors'),
+    'gate': ('attempts', 'floor', 'winner', 'winner_candidate'),
+    'apply': ('candidate', 'output', 'output_sha256', 'original_sha256', 'in_place',
+              'revert_sidecar'),
+    'verify': ('checks', 'commands', 'measured', 'missing', 'pair'),
+    'certify': ('packet', 'summary'),
+}
+# An option's stated expectation, cost or risk comes in two shapes: the survey states
+# `expected` as a sentence, the ladder states it as a dict of numbers. Both are legal;
+# a list or a number is not, and used to pass because these fields (and `next`) were
+# untyped.
+ROUTE_ANY_OF_STRING_OBJECT = {'oneOf': [{'type': 'string', 'nullable': True},
+                                        {'type': 'object', 'nullable': True}]}
+
+ROUTE_DECISION_SCHEMA = {
+    'description': 'The choice, stated: what each option delivers, why one is ranked, and the '
+                   'command to run next. `ranking` has three reachable states (measured, '
+                   'fidelity_only, refused) plus the degenerate ones, and `next` is populated in '
+                   'all of them so a reader can always proceed.',
+    'type': 'object',
+    'required': ['recommended', 'ranking', 'why', 'next', 'default_option', 'default_is_ranked',
+                 'behaviour_counts', 'goal', 'options', 'blocked'],
+    'properties': {
+        'recommended': {'type': 'string', 'nullable': True},
+        'ranking': {'type': 'string',
+                    'enum': ['measured', 'fidelity_only', 'refused', 'only_option',
+                             'no_options']},
+        'why': {'type': 'string'},
+        'next': {'type': 'string', 'nullable': True},
+        'ranked_on': {'type': 'object', 'nullable': True,
+                      'required': ['field', 'direction', 'values'],
+                      'properties': {'field': {'type': 'string'},
+                                     'direction': {'type': 'string',
+                                                   'enum': ['higher', 'lower']},
+                                     'values': {'type': 'object'}},
+                      'additionalProperties': True},
+        'blocked_options': {'type': 'object'},
+        'default_option': {'type': 'string', 'nullable': True},
+        'default_is_ranked': {'type': 'boolean'},
+        'behaviour_counts': {'type': 'object',
+                             'required': ['measured', 'estimated', 'unknown'],
+                             'properties': {'measured': {'type': 'integer'},
+                                            'estimated': {'type': 'integer'},
+                                            'unknown': {'type': 'integer'}}},
+        'goal': {'type': 'object',
+                 'required': ['stated', 'retention', 'capability', 'tradeoff_expressible_here',
+                              'what_the_block_does_express', 'per_option'],
+                 'properties': {'stated': {'type': 'string'},
+                                'retention': {'type': 'object'},
+                                'capability': {'type': 'object'},
+                                'tradeoff_expressible_here': {'type': 'boolean'},
+                                'what_the_block_does_express': {'type': 'string'},
+                                'per_option': {'type': 'object'}},
+                 'additionalProperties': True},
+        'note': {'type': 'string'},
+        'blocked': {'type': 'array'},
+        'options': {'type': 'array',
+                    'items': {'type': 'object',
+                              'required': list(ROUTE_OPTION_KEYS),
+                              'properties': {
+                                  'id': {'type': 'string'},
+                                  'label': {'type': 'string'},
+                                  'command': {'type': 'string'},
+                                  'why': {'type': 'string'},
+                                  'behaviour': {'type': 'object',
+                                                'required': ['option', 'status', 'why'],
+                                                'properties': {
+                                                    'option': {'type': 'string'},
+                                                    'status': {'type': 'string',
+                                                               'enum': ['measured', 'estimated',
+                                                                        'unknown']},
+                                                    'why': {'type': 'string'},
+                                                    'source': {'type': 'string',
+                                                               'nullable': True},
+                                                    'measured_by': {'type': 'object',
+                                                                    'nullable': True},
+                                                    'measuring_run': {'type': 'object',
+                                                                      'nullable': True}},
+                                                'additionalProperties': True},
+                                  'expected': ROUTE_ANY_OF_STRING_OBJECT,
+                                  'cost': ROUTE_ANY_OF_STRING_OBJECT,
+                                  'risk': ROUTE_ANY_OF_STRING_OBJECT,
+                                  'gated': {'type': 'string', 'nullable': True},
+                                  'blocked': {'type': 'string', 'nullable': True}},
+                              'additionalProperties': True}},
+    },
+    'additionalProperties': True,
+}
+
 SCHEMAS = {
     'files.json': {
         'description': 'Integrity index written beside every release bundle.',
@@ -207,6 +309,16 @@ SCHEMAS = {
             'manifest': {'type': 'string'},
             'registered': {'type': 'object'},
             'complete': {'type': 'boolean'},
+            'ok': {'type': 'boolean'},
+            'artifact_state': {'type': 'string',
+                              'enum': ['patched', 'pre_patch', 'unknown']},
+            'already_reverted': {'type': 'boolean'},
+            'forced': {'type': 'boolean'},
+            'dry_run': {'type': 'boolean'},
+            'atomic_replace': {'type': 'boolean'},
+            'bytes_copied': {'type': 'integer'},
+            'risks': {'type': 'array'},
+            'next': {'type': 'array'},
             'certified': {'type': 'integer'},
             'counts': {'type': 'object'},
             'rows': {'type': 'array'},
@@ -413,14 +525,63 @@ SCHEMAS = {
         'required': ['databases', 'param_stats', 'note'],
         'properties': {'databases': {'type': 'array'}, 'param_stats': {'type': 'object'},
                        'note': {'type': 'string'}}},
+    'reasoning-audit.command.json': {
+        'description': 'reasoning-audit contract: the measurement configuration, one status '
+                       'per row, and rates that carry numerator, denominator, measured count '
+                       'and every exclusion with its reason. A report in which nothing could be '
+                       'measured carries measured:false and no rate, never a zero.',
+        'type': 'object',
+        'required': ['schema', 'reasoning', 'rows_total', 'statuses', 'measured_rows',
+                     'excluded', 'excluded_rows', 'delivery', 'worst_case_delivery',
+                     'flagged', 'thresholds', 'measured', 'rows'],
+        'properties': {
+            'schema': {'const': 'jdewitt-reasoning-report-v1'},
+            'reasoning': {'type': 'object',
+                          'required': ['mode', 'temperature', 'seed', 'cap',
+                                       'trace_capture', 'digest'],
+                          'properties': {'mode': {'enum': ['on', 'off']},
+                                         'temperature': {'type': 'number'},
+                                         'seed': {'type': 'integer'},
+                                         'cap': {'nullable': True},
+                                         'trace_capture': {'type': 'boolean'},
+                                         'digest': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'}}},
+            'rows_total': {'type': 'integer'},
+            'statuses': {'type': 'object'},
+            'measured_rows': {'type': 'integer'},
+            'excluded': {'type': 'object'},
+            'excluded_rows': {'type': 'integer'},
+            'delivery': {'type': 'object', 'required': ['numerator', 'denominator', 'rate'],
+                         'properties': {'numerator': {'type': 'integer'},
+                                        'denominator': {'type': 'integer'},
+                                        'rate': {'nullable': True}}},
+            'worst_case_delivery': {'type': 'object'},
+            'flagged': {'type': 'object'},
+            'parity': {'type': 'object', 'nullable': True},
+            'thresholds': {'type': 'object'},
+            'answers': {'type': 'object',
+                        'required': ['path', 'sha256', 'rows'],
+                        'properties': {'path': {'type': 'string'},
+                                       'sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                       'rows': {'type': 'integer'}}},
+            'measured': {'type': 'boolean'},
+            'why_unmeasured': {'type': 'string'},
+            'next': {'type': ['string', 'null']},
+            'rows': {'type': 'array'}},
+        'additionalProperties': True},
     'quants-audit.command.json': {
-        'description': 'quants-audit output contract.',
+        'description': 'quants-audit output contract. port_unknown_dtypes is a first-class '
+                       'bucket: a dtype whose port support could not be MEASURED on this host '
+                       '(gguf missing, broken, or its probe erroring) is never published as '
+                       'unsupported, because "this build cannot dequantize Q4_K" is a '
+                       'capability claim and an infrastructure fault is not one. '
+                       'unsupported_dtypes carries the port\'s own reason per dtype.',
         'type': 'object',
         'required': ['file', 'dtypes_audited', 'per_dtype', 'decode_only_dtypes',
-                     'port_decode_only_dtypes', 'unsupported_dtypes', 'note'],
+                     'port_decode_only_dtypes', 'port_unknown_dtypes', 'unsupported_dtypes', 'note'],
         'properties': {'file': {'type': 'string'}, 'dtypes_audited': {'type': 'array'},
                        'per_dtype': {'type': 'object'}, 'decode_only_dtypes': {'type': 'object'},
                        'port_decode_only_dtypes': {'type': 'object'},
+                       'port_unknown_dtypes': {'type': 'object'},
                        'unsupported_dtypes': {'type': 'object'}, 'note': {'type': 'string'}}},
     'export-smoke.command.json': {
         'description': 'export-smoke output contract: one artifact, the recorded serve argv, '
@@ -912,23 +1073,110 @@ SCHEMAS = {
     'route.command.json': {
         'description': 'jdewitt route step contract: the stage, the resumable state, the '
                        'evidence for the decision, the risks, every option as a command, and '
-                       'the exact next command.',
+                       'the exact next command. Every block is typed, because a route report is '
+                       'what an agent branches on: `decision` used to be a bare object and `next` '
+                       'was an empty rule, so a document could satisfy this schema completely and '
+                       'still be unusable (F10).',
         'type': 'object',
-        'required': ['schema', 'command', 'step', 'ok', 'state', 'artifact', 'evidence',
-                     'risks', 'decision', 'next', 'history', 'elapsed_s'],
-        'properties': {'schema': {'const': 'jdewitt-route-step-v1'},
-                       'command': {'const': 'route'},
-                       'step': {'type': 'string'},
-                       'ok': {'type': 'boolean'},
-                       'state': {'type': 'object'},
-                       'artifact': {'type': 'object'},
-                       'evidence': {'type': 'object'},
-                       'risks': {'type': 'array'},
-                       'decision': {'type': 'object'},
-                       'contract': {'type': 'object'},
-                       'next': {},
-                       'history': {'type': 'array'},
-                       'elapsed_s': {'type': 'number'}}},
+        'required': ['schema', 'command', 'step', 'ok', 'reasoning', 'state', 'artifact',
+                     'evidence', 'risks', 'decision', 'contract', 'next', 'history', 'elapsed_s'],
+        'properties': {
+            'schema': {'const': 'jdewitt-route-step-v1'},
+            'command': {'const': 'route'},
+            'step': {'type': 'string',
+                     'enum': ['survey', 'plan', 'gate', 'apply', 'verify', 'certify', 'status']},
+            'ok': {'type': 'boolean'},
+            # The sampling identity this report was produced under. Thinking on and
+            # thinking off are not comparable, so the config travels with the result.
+            'reasoning': {'type': 'object',
+                          'required': ['mode', 'temperature', 'seed', 'cap', 'trace_capture',
+                                       'sampling', 'digest'],
+                          'properties': {'mode': {'type': 'string', 'enum': ['on', 'off']},
+                                         'temperature': {'type': 'number'},
+                                         'seed': {'type': 'integer'},
+                                         'cap': {'type': 'integer', 'nullable': True},
+                                         'trace_capture': {'type': 'boolean'},
+                                         'sampling': {'type': 'string',
+                                                      'enum': ['official', 'declared']},
+                                         'digest': {'type': 'string',
+                                                    'pattern': '^[0-9a-f]{64}$'}},
+                          'additionalProperties': True},
+            # The resumable state file. `stage` is where the route stands, `steps_done`
+            # is how it got there: a state block without them is a file an agent cannot
+            # resume from, which is the whole point of the workdir.
+            # The artifact identity is nullable on purpose: a workdir that has been
+            # created but not surveyed holds a state with no artifact in it yet, and
+            # that is a real state, not a violation. What must always be there is where
+            # the route stands and how it got there.
+            'state': {'type': 'object',
+                      'required': ['stage', 'workdir', 'inputs', 'settings', 'steps_done'],
+                      'properties': {'stage': {'type': 'string'},
+                                     'workdir': {'type': 'string'},
+                                     'artifact': {'type': 'string', 'nullable': True},
+                                     'artifact_sha256': {'type': 'string', 'nullable': True,
+                                                         'pattern': '^[0-9a-f]{64}$'},
+                                     'artifact_bytes': {'type': 'integer', 'nullable': True},
+                                     'inputs': {'type': 'object'},
+                                     'settings': {'type': 'object'},
+                                     'input_sha256': {'type': 'object'},
+                                     'steps_done': {'type': 'array',
+                                                    'items': {'type': 'string'}},
+                                     'gate': {'type': 'object', 'nullable': True},
+                                     'apply': {'type': 'object', 'nullable': True}},
+                      'additionalProperties': True},
+            'artifact': {'type': 'object',
+                         'required': ['path', 'bytes', 'architecture', 'layers', 'tensors',
+                                      'writeback_layers', 'source_types'],
+                         'properties': {'path': {'type': 'string'},
+                                        'bytes': {'type': 'integer'},
+                                        'architecture': {'type': 'string'},
+                                        'layers': {'type': 'integer'},
+                                        'tensors': {'type': 'integer'},
+                                        'writeback_layers': {'type': 'integer'},
+                                        'unmapped_writeback_width': {'type': 'array'},
+                                        'source_types': {'type': 'array'}},
+                         'additionalProperties': True},
+            # Per-step shape: the required keys of each step's evidence are declared in
+            # ROUTE_EVIDENCE_KEYS and checked next to this table, because JSON Schema
+            # cannot key a shape on the value of a sibling field.
+            'evidence': {'type': 'object'},
+            'risks': {'type': 'array',
+                      'items': {'type': 'object',
+                                'required': ['code', 'severity', 'detail'],
+                                'properties': {'code': {'type': 'string'},
+                                               'severity': {'type': 'string',
+                                                            'enum': ['high', 'medium', 'low']},
+                                               'detail': {'type': 'string'},
+                                               'next': {'type': 'string', 'nullable': True}},
+                                'additionalProperties': True}},
+            'decision': ROUTE_DECISION_SCHEMA,
+            'contract': {'type': 'object',
+                         'required': ['step', 'exact_command', 'expected_output',
+                                      'required_inputs', 'current_state', 'produces'],
+                         'properties': {'step': {'type': 'string'},
+                                        'exact_command': {'type': 'string'},
+                                        'expected_output': {'type': 'string'},
+                                        'required_inputs': {'type': 'object'},
+                                        'optional_inputs': {'type': 'object'},
+                                        'current_state': {'type': 'object'},
+                                        'required_now': {'type': 'array'},
+                                        'produces': {'type': 'array'},
+                                        'refusal_codes': {'type': 'array'},
+                                        'decision_contract': {'type': 'object'}},
+                         'additionalProperties': True},
+            'next': {'type': 'string', 'nullable': True},
+            'history': {'type': 'array',
+                        'items': {'type': 'object',
+                                  'required': ['step', 'at', 'ok', 'elapsed_s', 'options'],
+                                  'properties': {'step': {'type': 'string'},
+                                                 'at': {'type': 'string'},
+                                                 'ok': {'type': 'boolean'},
+                                                 'elapsed_s': {'type': 'number',
+                                                               'nullable': True},
+                                                 'options': {'type': 'array'}},
+                                  'additionalProperties': True}},
+            'elapsed_s': {'type': 'number'}},
+        'additionalProperties': True},
     'ablagent-import.command.json': {
         'description': 'Ablagent compiled-direction import contract: the source manifest '
                        'identity, the writer mapping, the axis file, the honesty labels and '
@@ -1756,6 +2004,10 @@ SCHEMAS = {
             'resume_tail_restored_ranges': {'type': 'integer'},
             'journal': {'type': 'string'},
             'revert_sidecar': {'type': 'string'},
+            'already_applied': {'type': 'boolean'},
+            'wrote_nothing': {'type': 'boolean'},
+            'notes': {'type': 'array'},
+            'next': {'type': 'array'},
             'tensors': {'type': 'array', 'items': {
                 'type': 'object',
                 'required': ['tensor', 'dtype', 'mode', 'changed_blocks', 'bytes_written',
@@ -1769,8 +2021,9 @@ SCHEMAS = {
                     'bytes_written': {'type': 'integer'},
                     'tile_elements': {'type': 'integer'},
                     'whole_tensor': {'type': 'boolean'},
-                    'rms_delta': {'type': 'number'},
-                    'relative_rms_delta': {'type': 'number'},
+                    'rms_delta': {'type': 'number', 'nullable': True},
+                    'relative_rms_delta': {'type': 'number', 'nullable': True},
+                    'measured': {'type': 'boolean', 'nullable': True},
                     'resumed': {'type': 'boolean'},
                     'patched_sha256': {'type': 'string'},
                     'pristine_sha256': {'type': 'string'}}}},
@@ -1795,7 +2048,8 @@ SCHEMAS = {
                        'rehashed to the pristine digest.',
         'type': 'object',
         'required': ['schema', 'command', 'artifact', 'revert_sidecar', 'ranges_restored',
-                     'ranges_checked', 'original_sha256', 'restored_sha256', 'byte_exact'],
+                     'ranges_checked', 'original_sha256', 'restored_sha256', 'byte_exact',
+                     'ok', 'complete', 'artifact_state', 'atomic_replace'],
         'properties': {
             'schema': {'const': 'jdewitt-stream-apply-v1'},
             'command': {'const': 'gguf-stream-revert'},
@@ -1807,8 +2061,19 @@ SCHEMAS = {
             'original_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'restored_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$', 'nullable': True},
+            'byte_exact': {'type': 'boolean', 'nullable': True},
             'complete': {'type': 'boolean'},
-            'byte_exact': {'type': 'boolean'}}},
+            'ok': {'type': 'boolean'},
+            'artifact_state': {'type': 'string',
+                              'enum': ['patched', 'pre_patch', 'unknown']},
+            'already_reverted': {'type': 'boolean'},
+            'forced': {'type': 'boolean'},
+            'dry_run': {'type': 'boolean'},
+            'atomic_replace': {'type': 'boolean'},
+            'bytes_copied': {'type': 'integer'},
+            'risks': {'type': 'array'},
+            'next': {'type': 'array'},
+            'reader_impact': {'type': 'object'}}},
     'gguf-inspect.command.json': {
         'description': ('gguf-inspect output contract: one header inventory of a single artifact, '
                         'or (with a second file) a before/after inventory plus the diff. Every '
@@ -1940,8 +2205,10 @@ SCHEMAS = {
         'description': ('verify output contract, in its two forms: the fingerprint recomputation '
                         'against pristine+edited, and the same-edit test between two edited files. '
                         '`verdict` is the whole answer: recomputes/same edit mean the comparison '
-                        'held (exit 0), mismatch/different edit mean it did not (exit 1), and '
-                        'unverifiable means there was nothing to compare (exit 3, not a failure).'),
+                        'held (exit 0), mismatch/different edit mean it did not (exit 1), '
+                        '`unverified edit` means the pair differs and nothing certified it '
+                        '(exit 4, EDIT_WITHOUT_CLAIM), and unverifiable means the pair is '
+                        'byte-identical and there was nothing to compare (exit 3, not a failure).'),
         'oneOf': [
             {'type': 'object',
              'required': ['pristine', 'edited', 'tensors_total', 'tensors_compared',
@@ -1967,8 +2234,13 @@ SCHEMAS = {
                  'metadata': {'type': 'object'},
                  'claim_source': {'type': 'string', 'nullable': True},
                  'comparison': {'type': 'object'},
+                 # `artifacts_identical` is what separates the two reads that used to share
+                 # one verdict: silence about an identical pair (exit 3) and silence about a
+                 # pair that differs (exit 4).
+                 'artifacts_identical': {'type': 'boolean'},
                  'verdict': {'type': 'string',
-                             'enum': ['recomputes', 'mismatch', 'unverifiable']},
+                             'enum': ['recomputes', 'mismatch', 'unverified edit',
+                                      'unverifiable']},
                  'reason': {'type': 'string'}}},
             {'type': 'object',
              'required': ['pristine', 'first', 'second', 'verdict', 'reason', 'threshold',
@@ -1996,24 +2268,57 @@ SCHEMAS = {
                  'tensors': {'type': 'array'}}},
         ]},
     'gguf-revert.command.json': {
-        'description': ('gguf-revert output contract: the ranges restored, both digests and the '
-                        'byte-exact verdict. `byte_exact` is only reported true when the restored '
-                        'file\'s sha256 equals the digest the sidecar recorded before the edit. '
-                        '`complete` is false for an interrupted patch whose log has no trailer.'),
+        'description': ('gguf-revert output contract: the ranges restored, the digest the '
+                        'restore actually reached, and the verdicts computed from it. '
+                        '`byte_exact` is true only when the restored file\'s sha256 equals '
+                        'the pre-edit digest the sidecar recorded, `ok`/the exit code follow '
+                        '`byte_exact`, and `checks` names every invariant with its outcome. '
+                        '`sidecar_consumed` is true only on a proven byte-exact restore, so a '
+                        'refusal always leaves the sidecar to retry with; `already_reverted` '
+                        'is the state where the artifact IS the pre-edit file and nothing was '
+                        'written; `atomic_replace` is true when the restore landed by rename '
+                        'over the artifact (the same inode semantics apply has) rather than '
+                        'into its live inode. `complete` is false for a log with no closing '
+                        'digest, which is a statement about the writer, not about the '
+                        'restore: `byte_exact` is what the restore proved.'),
         'type': 'object',
-        'required': ['artifact', 'sidecar', 'tiles_restored', 'restored_sha256', 'truncated_to',
-                     'format', 'complete'],
+        'required': ['schema', 'command', 'artifact', 'sidecar', 'format', 'tiles_restored',
+                     'restored_sha256', 'truncated_to', 'complete', 'ok',
+                     'artifact_sha256_before', 'artifact_state', 'already_reverted',
+                     'forced', 'dry_run', 'sidecar_consumed', 'sidecar_kept',
+                     'atomic_replace', 'bytes_copied'],
         'properties': {
+            'schema': {'const': 'jdewitt-revert-v1'},
+            'command': {'const': 'gguf-revert'},
             'artifact': {'type': 'string'},
             'sidecar': {'type': 'string'},
+            'format': {'type': 'string', 'enum': ['jdewitt-revert-log-v1', 'npz-tiles']},
             'tiles_restored': {'type': 'integer'},
             'restored_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'truncated_to': {'type': 'integer', 'nullable': True},
-            'format': {'type': 'string', 'enum': ['jdewitt-revert-log-v1', 'npz-tiles']},
             'complete': {'type': 'boolean'},
-            'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
-            'original_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
-            'byte_exact': {'type': 'boolean'},
+            'byte_exact': {'type': 'boolean', 'nullable': True},
+            'ok': {'type': 'boolean'},
+            'artifact_sha256_before': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'artifact_state': {'type': 'string',
+                              'enum': ['patched', 'pre_patch', 'unknown']},
+            'already_reverted': {'type': 'boolean'},
+            'forced': {'type': 'boolean'},
+            'dry_run': {'type': 'boolean'},
+            'sidecar_consumed': {'type': 'boolean'},
+            'sidecar_kept': {'type': 'boolean'},
+            'atomic_replace': {'type': 'boolean'},
+            'bytes_copied': {'type': 'integer'},
+            'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$',
+                               'nullable': True},
+            'original_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$',
+                                'nullable': True},
+            'previous_sidecar': {'type': 'string'},
+            'checks': {'type': 'array'},
+            'notes': {'type': 'array'},
+            'risks': {'type': 'array'},
+            'next': {'type': 'array'},
+            'reader_impact': {'type': 'object'},
             'expert_edit': {'type': 'object'},
             'router_edit': {'type': 'object'},
             'shared_expert_edit': {'type': 'object'},
@@ -2209,6 +2514,7 @@ EMIT_SCHEMAS = {
     'gguf-delta-pack': 'gguf-delta-pack.command.json',
     'suites-compare': 'suites-compare.command.json',
     'studies-compare': 'studies-compare.command.json',
+    'reasoning-audit': 'reasoning-audit.command.json',
     'quants-audit': 'quants-audit.command.json',
     'export-smoke': 'export-smoke.command.json',
     'export-lora': 'export-lora.command.json',
@@ -2745,6 +3051,44 @@ def board_v2_problems(document):
     return problems
 
 
+def route_problems(document):
+    """What a route report must state, beyond the shape every field already has.
+
+    Two rules, both of them a defect this project shipped:
+
+    * every option row carries the same keys. A row that drops `gated` or `cost` reads as
+      an option that has no such fact, and the per-field schema rules cannot notice an
+      omission - only a comparison across rows can (F10);
+    * the evidence block carries the keys its own step declares. An `apply` that loses
+      `output_sha256` is an apply record nobody can verify, and it still parses.
+    """
+    problems = []
+    decision = document.get('decision') if isinstance(document.get('decision'), dict) else {}
+    options = decision.get('options') if isinstance(decision.get('options'), list) else []
+    shapes = {frozenset(option) for option in options if isinstance(option, dict)}
+    if len(shapes) > 1:
+        first = options[0]
+        differing = {option.get('id'): sorted(set(first) - set(option))
+                     for option in options
+                     if isinstance(option, dict) and set(option) != set(first)}
+        problems.append('ROUTE_OPTION_KEYS_UNEVEN: decision.options[] must carry one key set on '
+                        'every row, or an agent comparing two options reads a missing fact; '
+                        f'{differing} drop keys that option {first.get("id")!r} states')
+    if decision.get('ranking') != 'no_options' and not decision.get('next'):
+        problems.append('ROUTE_NEXT_MISSING: decision.next must be populated unless the step '
+                        'offers no option at all, so a reader is never stranded '
+                        f'(ranking={decision.get("ranking")!r})')
+    required = ROUTE_EVIDENCE_KEYS.get(document.get('step'))
+    evidence = document.get('evidence')
+    if required and isinstance(evidence, dict):
+        absent = [key for key in required if key not in evidence]
+        if absent:
+            problems.append(f'ROUTE_EVIDENCE_INCOMPLETE: a {document.get("step")} report must '
+                            f'carry {absent} in its evidence block: the step measured them and '
+                            'dropping one leaves a record nobody can check')
+    return problems
+
+
 def _artifact_problems(name, document):
     """Facts that must hold for an artifact whose schema is shape-only.
 
@@ -2768,6 +3112,8 @@ def _artifact_problems(name, document):
         return board_v2_problems(document)
     if name == 'board-v1.command.json':
         return board_v1_problems(document)
+    if name == 'route.command.json':
+        return route_problems(document)
     return []
 
 

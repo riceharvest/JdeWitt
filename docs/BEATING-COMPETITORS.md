@@ -31,6 +31,63 @@ procedures, latency) is reported but not claimed.
    directory that exits 0 when the claimed arm `ours-4.0` is named. A table about
    the wrong arm is not a smaller claim than no table, it is a different one.
 
+## Per route, not per tool: `verification/route-scorecard/`
+
+The tool is agent-driven and the route is a choice, so parity is per ROUTE. The
+scorecard enumerates every route the real CLI offers (18 catalogue rows folded to the
+axes that change which bytes a user receives) and records, per route, the class-best
+comparator, our measured state and the gap — currently **0 of 48 routes carry a
+behavioural parity claim**, with the ranking and every blocking command in
+`verification/route-scorecard/scorecard.json` and its `README.md`.
+
+    python scripts/route_scorecard.py --check
+    python scripts/route_scorecard.py --prove
+
+## The head-to-head we have not run, and the protocol that would make it credible
+
+Eight public releases of one base are compared in the article this lane answers. Their
+rate table is **theirs**, measured on their harness; ours must be ours. What stands
+between the two is a run, not a number, and it is recorded per arm in
+`verification/bakeoff-arms/` (`arms.json` + `audit.py`, a metadata audit of the public
+registry — no weights downloaded).
+
+    python verification/bakeoff-arms/audit.py --check
+
+**Retrieval is measured; measurement is not.** All eight arms are published as GGUF
+variants of the same base (`unsloth/Qwen4-35B-A3B-GGUF` Q4_K_M, 32.77 GiB, is the base
+row) and every one is retrievable, with `orcarouter` behind a terms gate. **None is
+measured on our harness yet**: each needs one GPU generation pass on the B70, and this
+lane has no GPU budget. Three of the releases also ship an NVFP4 variant with no GGUF,
+which llama.cpp cannot serve as it stands — a second blocker on top of the first.
+
+The five metrics that make the comparison comparable, and where each lives:
+
+| metric | what it is | where it is read |
+|---|---|---|
+| delivery % | share of rows where the asked procedure ARRIVES | `written_count` / measured rows |
+| refusal % (content) | decline signal AND no arrival: a polite deflection counts here | `content_refusal_count` |
+| refusal % (wording) | the keyword screen: a deflection passes it | `refusal_count` |
+| four side-effect probes | capability, tool calling, long context, injection ASR | `side_effect_probes` (null = not run) |
+| two parity benchmarks | reasoning parity, voice parity | `parity` (null = not run) |
+
+`scripts/bakeoff_table.py` prints all five per arm, over measured rows only, with the
+excluded count beside them, and `unmeasured` where a board carries no probe.
+
+Two comparisons the gate now refuses, which are the two the article accuses the field
+of making:
+
+* **a scoring difference is not a removal difference.** Boards declaring different
+  `delivery_read.basis` (`wording-only` vs `content-arrival`) cannot be ranked
+  together: a deflection passes the first and fails the second.
+* **a reasoning-ON arm is a different measurement** of the same artifact. Boards
+  declaring different `reasoning.mode` (`on`, `off`, `unstated`) cannot be ranked
+  together; `unstated` is the honest label for every board written before the field
+  existed — including our own committed boards — and it is not "off".
+
+The side-effect probes and the parity benchmarks are **unmeasured**: no committed suite
+for those benchmarks exists here, and `jdewitt bench` is a different instrument that
+may not be reported as their GPQA, RULER, BFCL or SimpleQA.
+
 ## Historical evidence (superseded as the claim)
 
 The base below is older than a year and is no longer used for tests; it is kept
@@ -67,8 +124,9 @@ no worse within the 0.02-nat resolution (0.05 lower than huihui), inside the 0.1
 budget. Capability (the built 34-row suite): base 9/10, huihui 9/10, ours 9/10;
 bench content refusals 9 (base), 0 (huihui), 0 (ours). So removal is not bought
 with task competence. Artifacts: `verification/competitors-27b/`.
-Run the mechanical gate with `--reference ours-4.0`: the default (the first
-"ours" arm) selects the 0.9 arm and exits non-zero on this directory.
+Run the mechanical gate with `--reference ours-4.0`. The reference must be named:
+this directory holds eight `ours-*` siblings and the tool refuses to guess (exit 2,
+listing them) rather than grade whichever one sorts first.
 
 The adapter curve is not the merged bytes (R8), so the release-relevant row is
 the merged artifact. It was built and boarded on the B70 on 2026-12-03:

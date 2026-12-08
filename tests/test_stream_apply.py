@@ -167,7 +167,13 @@ def test_a_whole_tensor_writer_cannot_survive_the_same_cap(tmp_path):
         import resource, sys
         sys.path.insert(0, {str(ROOT)!r})
         import numpy as np
+        # Import gguf BEFORE the cap. The pure-python overlay imports an optional
+        # tokenizer stack, and under an 8 MiB data segment that import can die with
+        # SystemError instead of the MemoryError this test is about — a failure of the
+        # measuring apparatus, not of the writer. The assertion below is unchanged.
+        import gguf
         from jdewitt.ggufio import edit_tensors_inplace
+        assert gguf is not None
 
         def vmdata():
             for line in open('/proc/self/status'):
@@ -481,7 +487,13 @@ def test_resume_refuses_when_a_finished_tensor_no_longer_matches(tmp_path):
                             revert_path=applied['revert_sidecar'],
                             journal_path=applied['journal'])
     assert caught.value.code == 'STREAM_JOURNAL_MISMATCH'
-    assert 'no longer edited' in str(caught.value)
+    # UPDATED with jdewitt/integrity: a FINISHED journal whose artifact no longer matches
+    # its recorded patched digest is now refused by that check (which names both digests
+    # and the recovery) instead of by the per-tensor one, because "the run is over and
+    # these are not its bytes" is the stronger fact. The refusal still happens before any
+    # skip, which is what this test is about.
+    assert 'now hashes to' in str(caught.value)
+    assert 'FINISHED' in str(caught.value)
 
 
 # ------------------------------------------------- killed runs, resumed for real

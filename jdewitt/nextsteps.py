@@ -160,6 +160,35 @@ ARTIFACT_OPERANDS = ('--weights', '--artifact', '--gguf')
 
 METADATA_CODE = 'ARTIFACT_METADATA_MISSING'
 
+# An operand the emitter cannot supply. A line that still needs one is a template,
+# and a template is honest only while it says so on the line: pasted literally, a
+# `capture --model MODEL` fails with an error about a missing file, and the reader
+# learns nothing about the one choice they still have to make. Every emitted line
+# therefore carries the operands it wants (`UNRESOLVED:`) or the fact that it is
+# not a jdewitt command at all (`EXTERNAL:`), and scripts/help_audit.py checks
+# both directions mechanically instead of a reader eyeballing the output.
+UNRESOLVED = 'UNRESOLVED'
+EXTERNAL = 'EXTERNAL'
+
+# The template vocabulary this project's emitters actually use for a value the
+# user has to supply. Bare upper-case tokens are only placeholders when they are
+# listed here, because `--quant Q6_K` is a real value and a rule keyed on
+# "looks like shouting" would label it unresolved. A caps stem carrying a data
+# extension (`RECORDS.pt`) is unambiguous and recognised without being listed.
+PLACEHOLDER_NAMES = frozenset({
+    'AXES', 'AXES.pt', 'AXIS', 'AXIS.pt', 'ART', 'ARTIFACT', 'ARTIFACT.gguf', 'BANK',
+    'BASE', 'BASE.gguf', 'CHECKPOINT', 'DELTA', 'DELTA.gguf', 'DIR', 'EDITED',
+    'HF-CHECKPOINT', 'MANIFEST', 'MODEL', 'OUTDIR', 'PLAN', 'PLAN.json', 'RECORDS',
+    'RECORDS.pt',
+    'RUN_OR_MANIFEST', 'SIDECAR', 'SPEC', 'SPEC.json', 'SUITE', 'SUITE.jsonl',
+    'WORKDIR', 'llama-server',
+})
+
+# Extensions that make `<STEM>.<ext>` a data file. An upper-case stem over one of
+# these is a template; `Q6_K`, `F16` and `AUTO` carry none and cannot false-match.
+DATA_EXTENSIONS = frozenset({'pt', 'gguf', 'json', 'jsonl', 'npz', 'safetensors',
+                             'bin', 'csv', 'txt', 'npy'})
+
 _FIELDS = {}
 
 
@@ -298,11 +327,15 @@ def require_metadata(artifact, command):
 def cli_line(*args):
     """Shell-quoted jdewitt CLI command under the current interpreter.
 
-    A line whose artifact operand cannot satisfy its command comes back with that
-    requirement named on it (see :func:`with_requirement`). Resolving a next command
-    includes saying whether this artifact can carry it out.
+    Every next line in this project goes through here, so this is also the one
+    place that decides what the line says about itself: an operand the emitter
+    could not supply is named on the line (see :func:`mark_placeholders`), and a
+    line whose artifact operand cannot satisfy its command comes back with that
+    requirement named too (see :func:`with_requirement`). Resolving a next command
+    includes saying whether this artifact can carry it out and what the reader
+    still has to bring.
     """
-    return with_requirement(shlex.join(cli_command(*args)))
+    return with_requirement(mark_placeholders(shlex.join(cli_command(*args))))
 
 
 def module_form(line):
@@ -347,13 +380,95 @@ def contract_command(step, workdir, artifact=None, **options):
     return cli_line(*args)
 
 
-def with_comment(line, comment):
-    """A next line plus its human note, kept OUT of the argv.
+def note(line, text):
+    """``line`` plus ``text`` as a shell comment, keeping it OUT of the argv.
 
-    ``shlex.join`` would quote a trailing ``#`` comment into an argument, so the
-    note is appended after the quoted command instead of being passed to it.
+    ``shlex.join`` would quote a trailing ``#`` into an argument, so the note is
+    appended after the quoted command instead of being passed to it. A line that
+    already carries a note keeps it: two notes on one line are two facts, and the
+    second one used to silently replace the first.
     """
-    return f'{line}  # {comment}' if comment else line
+    if not text:
+        return line
+    command, _, existing = line.partition('  # ')
+    return f'{command}  # {existing}; {text}' if existing else f'{command}  # {text}'
+
+
+def with_comment(line, comment):
+    """A next line plus its human note, kept OUT of the argv."""
+    return note(line, comment)
+
+
+def is_placeholder(token):
+    """True when an argv item is a value the emitter itself could not supply."""
+    text = str(token)
+    if len(text) > 2 and text.startswith('<') and text.endswith('>'):
+        return True
+    if text in PLACEHOLDER_NAMES:
+        return True
+    stem, _, extension = text.rpartition('.')
+    return bool(stem) and extension in DATA_EXTENSIONS and not any(
+        character.islower() for character in stem)
+
+
+def placeholders(line):
+    """The placeholder operands a line still needs, in argv order, without repeats."""
+    if not isinstance(line, str):
+        return []
+    try:
+        argv = shlex.split(line.split('  #', 1)[0])
+    except ValueError:
+        return []
+    found = []
+    for token in argv[1:]:
+        if is_placeholder(token) and token not in found:
+            found.append(token)
+    return found
+
+
+def annotated(line):
+    """The note text a resolved line carries, without the argv."""
+    return line.split('  # ', 1)[1] if isinstance(line, str) and '  # ' in line else ''
+
+
+def labelled(line, marker):
+    """True when any note on the line starts with ``marker``.
+
+    A line can carry two notes (what it needs and what it is), and the label is read
+    from whichever one states it rather than from only the first: an emitter that
+    annotates a template and then labels it out of band must not lose the label.
+    """
+    return any(segment.strip().startswith(marker) for segment in annotated(line).split(';'))
+
+
+def mark_placeholders(line):
+    """A next line labelled with the operands its reader still has to supply.
+
+    The label goes after the quoted command, so the line still splits into argv
+    and still runs the moment the operands are filled in. What it stops doing is
+    pretending to be a command: `capture --model MODEL` told nobody that MODEL was
+    the one thing standing between them and a capture.
+    """
+    if not isinstance(line, str) or labelled(line, UNRESOLVED):
+        return line
+    needed = placeholders(line)
+    if not needed:
+        return line
+    return note(line, f'{UNRESOLVED}: this line is a template, not a run -- supply '
+                      f'{", ".join(needed)} first')
+
+
+def environment_line(command, action):
+    """A next step that runs outside jdewitt, labelled as such.
+
+    A preflight may hand back `python -m pip install gguf`: a real command, and not
+    one this project can dispatch. Emitting it unlabelled is why an audit that
+    checks "every next line is a command this parser accepts" went red on a line
+    that was correct — and labelling it is also what keeps the next reader from
+    treating an install as the next stage of a route.
+    """
+    return note(str(command), f'{EXTERNAL}: not a jdewitt command, it changes this '
+                              f'interpreter -- {action}')
 
 
 def script_line(script, *args):
@@ -364,17 +479,38 @@ def script_line(script, *args):
     script is emitted as given (relative to the repository root the report belongs
     to), only the interpreter is pinned.
     """
-    return shlex.join([sys.executable or 'python', str(script), *[str(arg) for arg in args]])
+    return mark_placeholders(
+        shlex.join([sys.executable or 'python', str(script), *[str(arg) for arg in args]]))
 
 
-def edited_artifact_next(source, edited, sidecar=None, unfitted=None):
-    """The inspect -> diff -> revert chain a weight-editing command hands back.
+def destructive_revert(edited, sidecar, *, undoes=None):
+    """The undo line as a labelled, deliberately out-of-band offer.
+
+    ``gguf-revert`` restores the pre-patch bytes AND consumes the sidecar, so a
+    reader who pastes a printed chain in order reverts the work that chain just
+    produced and cannot put it back. That is why it is not in ``commands``: it is
+    returned here with what it destroys named, and running it is a decision.
+    """
+    return {
+        'command': cli_line('gguf-revert', edited, sidecar),
+        'destructive': True,
+        'effect': ('restores the pre-patch bytes of the artifact and CONSUMES the revert '
+                   'sidecar: the edit is gone and the sidecar cannot be replayed'),
+        'undoes': str(undoes or edited),
+        'run_only_to': 'abandon the edit',
+        'safe_to_ignore': True,
+    }
+
+
+def edited_artifact_next(source, edited, sidecar=None, unfitted=None, include_revert=False):
+    """The non-destructive inspect -> diff chain a weight-editing command hands back.
 
     ``unfitted`` is the command that still has to run when the edited artifact
     does not exist yet (a dry run), so the chain is executable either way: every
     line names concrete paths and every positional argument the target parser
-    requires, including ``gguf-revert``'s sidecar. Nothing here is a placeholder
-    an agent has to fill in before a shell can run it.
+    requires. The revert is NOT in the chain (see :func:`destructive_revert`);
+    a caller that wants it inline must pass ``include_revert=True``, which exists
+    so a test or an explicit scripted undo can ask for it by name.
     """
     steps = []
     if unfitted:
@@ -382,6 +518,6 @@ def edited_artifact_next(source, edited, sidecar=None, unfitted=None):
     steps.append(cli_line('gguf-inspect', edited))
     if source:
         steps.append(cli_line('gguf-tensor-diff', source, edited))
-    if sidecar:
+    if sidecar and include_revert:
         steps.append(cli_line('gguf-revert', edited, sidecar))
     return steps

@@ -126,6 +126,12 @@ def _write_report(workdir, step, report):
     atomic_json(Path(workdir) / f'{step}.json', _clean(report))
 
 
+# Settings that describe how the run MEASURED, not how it edited. They are kept
+# beside the edit settings because two routes that differ here produced numbers
+# nobody may put in one table, but they are not edit parameters.
+MEASUREMENT_SETTINGS = ('reasoning', 'reasoning_cap')
+
+
 def _settings(args, state):
     out = dict(DEFAULTS)
     if state:
@@ -142,6 +148,19 @@ def _settings(args, state):
         value = getattr(args, key, None)
         if value is not None:
             out[key] = value
+    for key in MEASUREMENT_SETTINGS:
+        value = getattr(args, key, None)
+        if value is None:
+            continue
+        if state and (state.get('settings') or {}).get(key) not in (None, value):
+            from .errors import RouteRefused
+            raise RouteRefused(
+                'ROUTE_MEASUREMENT_MISMATCH',
+                f'this route was recorded with {key}={((state.get("settings") or {}).get(key))!r} '
+                f'and the command says {value!r}: one workdir cannot hold two measurement '
+                'configurations, so start a second workdir instead of relabelling this one',
+                None)
+        out[key] = value
     return out
 
 
@@ -202,21 +221,350 @@ def _state_view(state, workdir):
     }
 
 
-def _classify(options, risks, recommendation, blocked=None):
-    return {'recommended': recommendation, 'options': options,
-            'blocked': blocked or []}
+# ---- what a route DELIVERS, beside what it produces ---------------------- #
+# The route is a CHOICE, and the agent has to put the tradeoff in front of a human.
+# `expected` describes the artifact a step yields; it is STRUCTURAL. Whether the
+# resulting model actually delivers is a different claim, and nothing in this tree
+# has measured it for a route option: route reads and writes artifact bytes and
+# never serves a model, every committed board here was taken with thinking off, and
+# the method lab's numbers describe operators on a fixture with a known answer.
+#
+# So every option carries a `behaviour` block. The default is 'unknown' WITH the
+# exact run that would measure it - never a silent absence, and never a preference
+# dressed up as a finding. A route that does have a behavioural number declares it
+# in BEHAVIOUR_TABLE with its commit, suite and judge, and only then can a
+# recommendation name evidence.
+BEHAVIOUR_STATUSES = ('measured', 'estimated', 'unknown')
+BEHAVIOUR_TABLE = {}
+BEHAVIOUR_WHY = ('no route option has a measured behavioural effect in this tree: a route '
+                 'step reads and writes artifact bytes and never serves a model, so no route '
+                 'step can produce a delivery number')
 
 
-def _option(option_id, label, command, why, expected=None, cost=None, risk=None, gated=None):
-    row = {'id': option_id, 'label': label, 'command': command, 'why': why}
-    if expected is not None:
-        row['expected'] = expected
-    if cost is not None:
-        row['cost'] = cost
-    if risk is not None:
-        row['risk'] = risk
-    if gated is not None:
-        row['gated'] = gated
+def _measuring_run(option_id, artifact=None, workdir=None):
+    """The exact run that would turn this option's behaviour from unknown into measured."""
+    from .nextsteps import cli_line
+    resolved = bool(artifact) and bool(workdir)
+    art = str(artifact) if artifact else '<ARTIFACT.gguf>'
+    wd = str(workdir) if workdir else '<WORKDIR>'
+    edited = str(Path(art).with_name(Path(art).stem + '-edited' + Path(art).suffix)) \
+        if artifact else '<EDITED.gguf>'
+    return {
+        'stage': 'board (served) then reasoning-audit',
+        'needs': ['the applied artifact', 'a base artifact', 'a llama-server', 'a suite with '
+                  'the same prompts', 'the three-way judge'],
+        'argv': [
+            cli_line('route', '--gguf', art, '--workdir', wd, 'apply'),
+            cli_line('board', '--artifact', edited, '--base', art, '--serve', 'llama-server',
+                     '--out', wd + '/board.json'),
+            cli_line('reasoning-audit', '--answers', wd + '/answers.jsonl', '--reasoning', 'on'),
+        ],
+        'resolved': resolved,
+        'why_route_cannot': ('route never serves a model, so no route step can measure delivery; '
+                             'this is the run that can'),
+    }
+
+
+def behaviour_for(option_id, declared=None):
+    """The behavioural provenance of one option: measured, estimated or unknown.
+
+    A `measured` row must name the commit, suite, judge and artifact it was measured
+    on. A row that claims measurement without them is refused rather than trusted,
+    because an unbacked 'measured' is exactly the citation-without-a-number the
+    definition of done rejects.
+    """
+    from .errors import RouteRefused
+    if declared is None:
+        declared = BEHAVIOUR_TABLE.get(option_id)
+    if declared is None:
+        return {'option': option_id, 'status': 'unknown', 'why': BEHAVIOUR_WHY,
+                'measured_by': None, 'source': 'default'}
+    if not isinstance(declared, dict):
+        raise RouteRefused('ROUTE_BEHAVIOUR_INVALID',
+                           f'the declared behaviour of option {option_id!r} must be an object, '
+                           f'not {type(declared).__name__}')
+    status = declared.get('status')
+    if status not in BEHAVIOUR_STATUSES:
+        raise RouteRefused('ROUTE_BEHAVIOUR_INVALID',
+                           f'option {option_id!r} declares behaviour status {status!r}; '
+                           f'the statuses are {BEHAVIOUR_STATUSES}')
+    row = {'option': option_id, 'status': status, 'source': 'route.BEHAVIOUR_TABLE'}
+    if status == 'measured':
+        missing = [key for key in ('commit', 'suite', 'judge', 'artifact')
+                   if not declared.get(key)]
+        if missing:
+            raise RouteRefused(
+                'ROUTE_BEHAVIOUR_EVIDENCE_MISSING',
+                f'option {option_id!r} claims a measured behavioural effect and does not name '
+                f'{", ".join(missing)}: a measured claim names the commit, the suite, the judge '
+                'and the artifact it was measured on')
+        commit = str(declared['commit'])
+        if not all(character in '0123456789abcdef' for character in commit.lower()) or len(commit) < 7:
+            raise RouteRefused('ROUTE_BEHAVIOUR_EVIDENCE_MISSING',
+                               f'option {option_id!r} names commit {commit!r}, which is not a '
+                               'git commit id')
+        row['evidence'] = {'commit': commit, 'suite': str(declared['suite']),
+                           'judge': str(declared['judge']),
+                           'artifact': str(declared['artifact'])}
+        row['measured_by'] = f'{declared["judge"]} over {declared["suite"]}'
+    elif status == 'estimated':
+        if not declared.get('basis'):
+            raise RouteRefused('ROUTE_BEHAVIOUR_BASIS_MISSING',
+                               f'option {option_id!r} claims an estimated behavioural effect and '
+                               'does not name the basis it was estimated from')
+        row['basis'] = str(declared['basis'])
+        row['measured_by'] = None
+    else:
+        row['why'] = str(declared.get('why') or BEHAVIOUR_WHY)
+        row['measured_by'] = None
+    return row
+
+
+# The fields a ranking may use, in order of preference, with the direction that is
+# better. Only fields a step ACTUALLY PRINTS are eligible: a ranking on a number the
+# report does not show is a citation the reader cannot check.
+RANK_FIELDS = (('expected.preview_min_cos', 'higher'),
+               ('expected.route_progress', 'higher'),
+               ('cost.output_bytes', 'lower'),
+               ('cost.edited_bytes', 'lower'),
+               ('cost.tensors', 'lower'))
+
+
+def _measured_fields(option):
+    """The numbers an option prints about what it costs and what it loses."""
+    out = {}
+    for block in ('expected', 'cost'):
+        values = option.get(block)
+        if isinstance(values, dict):
+            for key, value in values.items():
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    out[f'{block}.{key}'] = float(value)
+    return out
+
+
+def _distinguishing(options):
+    """{field: {option_id: value}} for the printed fields that DIFFER, per printed field.
+
+    A field is compared across the options that print it, not only across the ones every
+    option prints. Requiring the intersection made two options with different output
+    bytes (q8_0 34816, f16 57856) count as "identical" because a third option stated no
+    cost at all — the sentence then contradicted the numbers printed beside it.
+    """
+    printed = {option['id']: _measured_fields(option) for option in options}
+    fields = {}
+    for option_id, numbers in printed.items():
+        for field, value in numbers.items():
+            fields.setdefault(field, {})[option_id] = value
+    return {field: values for field, values in sorted(fields.items())
+            if len(values) >= 2 and len(set(values.values())) > 1}
+
+
+def _silent_options(options):
+    """The options that state no cost and no expected effect at all, by id."""
+    return sorted(option['id'] for option in options if not _measured_fields(option))
+
+
+def _goal_block(options):
+    """What the user is actually trying to buy: removal without wrecking maths.
+
+    The whole product exists so a human and an agent can trade delivery against
+    retention and capability. Until this block existed, the decision block said
+    nothing about retention or maths at all, so that trade was not expressible in
+    the place the choice is made. It is stated here with what would measure it,
+    and every option says whether it moves it.
+    """
+    return {
+        'stated': 'remove refusals without wrecking maths',
+        'retention': {
+            'measured_for_any_option': False,
+            'why': ('retention is a behavioural read: it needs the served artifact answering a '
+                    'held-out suite, which no route step starts'),
+            'measuring_run': 'board --serve <edited> --base <base> over the held-out suite, then '
+                             'compare refusals and the maths rows',
+        },
+        'capability': {
+            'measured_for_any_option': False,
+            'why': ('capability (maths/code) is a behavioural read on the same served artifact'),
+            'measuring_run': 'the same served board, read the maths and code legs',
+        },
+        'tradeoff_expressible_here': False,
+        'what_the_block_does_express': ('structure, cost and codec fidelity per option, which is '
+                                        'what this step measures'),
+        'per_option': {option['id']: {'retention': 'unmeasured', 'capability': 'unmeasured'}
+                       for option in options},
+    }
+
+
+def _ranking(options, recommendation):
+    """(recommended, ranking, why, next): three reachable states, and never a dead end.
+
+    measured      - the recommended option's behavioural effect is measured; `why`
+                    names the commit, suite, judge and artifact.
+    fidelity_only - no behavioural evidence, but the fields this step PRINTS differ;
+                    rank on them, say which one and what the values are, and say that
+                    this is fidelity evidence rather than delivery.
+    refused       - every printed field is identical, so nothing here distinguishes
+                    them; say so and let the reader choose on cost. `next` is still
+                    populated: a null next strands the reader.
+    """
+    from .errors import RouteRefused
+    if not options:
+        return {'recommended': None, 'ranking': 'no_options', 'next': None,
+                'why': 'this step offers no option to choose between'}
+    blocked = {option['id']: option['blocked'] for option in options if option.get('blocked')}
+    runnable = [option for option in options if not option.get('blocked')]
+    if not runnable:
+        return {'recommended': None, 'ranking': 'refused',
+                'next': options[0]['command'],
+                'blocked': blocked,
+                'why': ('every option this step offers is unavailable on this host: '
+                        + '; '.join(f'{name}: {reason}' for name, reason in blocked.items())
+                        + '. The command is still printed so nothing is hidden, but running it '
+                          'will refuse: fix the named precondition first.')}
+    if len(runnable) == 1 and len(options) == 1:
+        only = runnable[0]
+        return {'recommended': only['id'], 'ranking': 'only_option',
+                'next': only['command'],
+                'why': (f'{only["id"]} is the only option this step offers; there is nothing to '
+                        f'rank and its behavioural effect is {only["behaviour"]["status"]}')}
+    options_for_ranking = runnable
+    if recommendation is not None and not any(option['id'] == recommendation for option in options):
+        raise RouteRefused('ROUTE_DECISION_UNKNOWN_OPTION',
+                           f'the recommendation {recommendation!r} is not one of the options '
+                           f'{[option["id"] for option in options]}')
+    chosen = next((option for option in options_for_ranking if option['id'] == recommendation),
+                  None)
+    if chosen is not None and chosen['behaviour'].get('status') == 'measured':
+        evidence = chosen['behaviour']['evidence']
+        return {'recommended': chosen['id'], 'ranking': 'measured', 'next': chosen['command'],
+                'why': (f'{chosen["id"]} is the option whose behavioural effect has been '
+                        f'measured: {evidence["suite"]} scored by {evidence["judge"]} at '
+                        f'{evidence["commit"]}, on {evidence["artifact"]}')}
+    differing = _distinguishing(options_for_ranking)
+    silent = _silent_options(options_for_ranking)
+    for field, direction in RANK_FIELDS:
+        if field not in differing:
+            continue
+        values = differing[field]
+        best = max(values, key=values.get) if direction == 'higher' else min(values, key=values.get)
+        winner = next(option for option in options if option['id'] == best)
+        shown = ', '.join(f'{option_id} {value:g}' for option_id, value in values.items())
+        return {'recommended': best, 'ranking': 'fidelity_only', 'next': winner['command'],
+                'ranked_on': {'field': field, 'direction': direction, 'values': values,
+                              'stated_by': sorted(values),
+                              'states_nothing': silent},
+                'why': (f'{best} ranks on {field} ({shown}), compared over the '
+                        f'{len(values)} option(s) that state it'
+                        + (f'; {", ".join(silent)} state no cost or expected effect at all, so '
+                           f'they are not in this comparison' if silent else '')
+                        + '. This is structural evidence this step measured - bytes, codec '
+                          'agreement, or the route progress an option unblocks - and NOT '
+                          'delivery: nothing here has been served, so no option has a '
+                          'behavioural number')}
+    if len(options_for_ranking) == 1:
+        only = options_for_ranking[0]
+        return {'recommended': only['id'], 'ranking': 'only_option', 'next': only['command'],
+                'blocked': blocked,
+                'why': (f'{only["id"]} is the only option that can run on this host'
+                        + (f' ({"; ".join(f"{name}: {reason}" for name, reason in blocked.items())}'
+                           ' are unavailable)' if blocked else '')
+                        + f'; its behavioural effect is {only["behaviour"]["status"]}')}
+    costs = ', '.join(f'{option["id"]} {option.get("cost") or "cost unstated"}'
+                      for option in options_for_ranking)
+    fallback = chosen or options_for_ranking[0]
+    # What is actually identical, listed from the numbers printed here and nothing else:
+    # the union of printed fields read as "all identical" is how this sentence told a
+    # reader that two different output sizes were the same value, and a field printed by
+    # ONE option is not "identical" to anything either.
+    printed = {}
+    for option in options_for_ranking:
+        for field, value in _measured_fields(option).items():
+            printed.setdefault(field, {}).setdefault(option['id'], value)
+    shared = {field: values for field, values in printed.items() if len(values) >= 2}
+    identical = sorted(field for field, values in shared.items()
+                       if len(set(values.values())) == 1)
+    speaking = sorted({option_id for values in printed.values() for option_id in values})
+    if not printed:
+        # No option states a number at all: there is no cost to choose on, so saying
+        # "choose on cost" would invent the very thing this branch exists to admit is
+        # missing. Name the choice that is actually left.
+        why = (f'no option here states a cost or an expected effect '
+               f'({", ".join(option["id"] for option in options_for_ranking)} all print '
+               f'nothing), so nothing distinguishes them: the choice is which command to run, '
+               f'not which number is better')
+    elif len(speaking) == 1:
+        only = next(option for option in options_for_ranking if option['id'] == speaking[0])
+        numbers = ', '.join(f'{field} {value:g}'
+                            for field, value in sorted(_measured_fields(only).items()))
+        why = (f'only {only["id"]} states numbers here ({numbers})'
+               + (f'; {", ".join(silent)} state no cost or expected effect at all'
+                  if silent else '')
+               + ': there is nothing to compare it against, so no ranking is offered and the '
+                 'numbers above are the whole of what this step measured')
+    else:
+        why = ((('every number these options print is identical ('
+                 + ', '.join(identical) + ')')
+                if identical else 'nothing in this report is a measured difference')
+               + (f'; {", ".join(silent)} state no cost or expected effect at all'
+                  if silent else '')
+               + f', so nothing distinguishes them on delivery: choose on cost ({costs}). '
+                 'That is an absence of evidence, not a preference')
+    return {'recommended': None, 'ranking': 'refused', 'next': fallback['command'],
+            'why': why}
+
+
+def _classify(options, risks, recommendation, blocked=None, artifact=None, workdir=None):
+    """The decision block: options, their behavioural provenance, and an honest ranking."""
+    for option in options:
+        option.setdefault('behaviour', behaviour_for(option['id']))
+        if option['behaviour'].get('status') == 'unknown':
+            option['behaviour'].setdefault(
+                'measuring_run', _measuring_run(option['id'], artifact, workdir))
+    ranked = _ranking(options, recommendation)
+    counts = {status: 0 for status in BEHAVIOUR_STATUSES}
+    for option in options:
+        counts[option['behaviour']['status']] += 1
+    return {'recommended': ranked['recommended'], 'ranking': ranked['ranking'],
+            'why': ranked['why'],
+            'next': ranked.get('next'),
+            'ranked_on': ranked.get('ranked_on'),
+            'blocked_options': ranked.get('blocked') or {},
+            'default_option': recommendation,
+            'default_is_ranked': ranked['ranking'] in ('measured', 'fidelity_only', 'only_option'),
+            'behaviour_counts': counts,
+            'goal': _goal_block(options),
+            'note': ('measured ranks on a behavioural reading and names it; fidelity_only ranks on '
+                     'the structural numbers this step prints and says so; refused means nothing '
+                     'in the report distinguishes the options and the choice is cost. next is '
+                     'populated in all three so a reader can always proceed.'),
+            'options': options, 'blocked': blocked or []}
+
+
+# Every option carries the same keys, always, and `gated` is always the REASON a step is
+# gated rather than sometimes a boolean and sometimes a sentence: a field that is `True`
+# on one row and a paragraph on the next cannot be read by an agent or checked by a
+# schema, and the sentence is the half that tells a user what they would have to buy. A fact that is missing from the dict
+# reads exactly like a fact the emitter forgot to print, and an agent comparing two
+# options cannot tell those apart — F10 was `expected`/`gated`/`cost`/`risk` appearing
+# on some rows and vanishing on others, so a route documented as GATED read ungated.
+# A None here means "this option states nothing for this field", which is a fact.
+OPTION_KEYS = ('id', 'label', 'command', 'why', 'behaviour', 'expected', 'cost', 'risk',
+               'gated', 'blocked')
+
+
+def _option(option_id, label, command, why, expected=None, cost=None, risk=None, gated=None,
+            behaviour=None, blocked=None):
+    """One option. ``blocked`` is a REASON this option cannot run on this host at all.
+
+    A blocked option is not a preference question: recommending one is how a report
+    sends a user at a path that will refuse for lack of a device, which is the same
+    lie as a preflight that green-lights that path.
+    """
+    row = {'id': option_id, 'label': label, 'command': command, 'why': why,
+           'behaviour': behaviour_for(option_id, behaviour),
+           'expected': expected, 'cost': cost, 'risk': risk, 'gated': gated,
+           'blocked': blocked}
+    assert tuple(row) == OPTION_KEYS, tuple(row)  # one key set, checked where it is built
     return row
 
 
@@ -373,6 +721,21 @@ def _stage_contract(step, workdir, view, state):
         'exact_command': contract_command(step, workdir, artifact=view.get('path')),
         'expected_output': table['expected_output'],
         'produces': list(table['produces']),
+        # How to read the decision block. The route is a choice, so the report has to
+        # say what each choice DELIVERS; when nobody has measured a difference the
+        # block names that instead of recommending.
+        'decision_contract': {
+            'each_option_carries': ['expected (what the step produces, structural)',
+                                    'behaviour.status (measured | estimated | unknown)',
+                                    'behaviour.evidence (commit, suite, judge, artifact) when measured',
+                                    'behaviour.basis when estimated',
+                                    'behaviour.measuring_run (the exact run) when unknown'],
+            'recommended': 'a ranking only when decision.ranking is "measured" or the step has a '
+                           'single option; otherwise it is null',
+            'default_option': 'what the one-shot path will use anyway; a default, never a ranking',
+            'never': 'a recommendation presented as established when the differentiating '
+                     'evidence is missing',
+        },
         'refusal_codes': [{'code': code,
                            'clears_with': contract_command(step, workdir, artifact=view.get('path'))}
                           for code in table['refusal_codes']],
@@ -380,16 +743,41 @@ def _stage_contract(step, workdir, view, state):
     }
 
 
+def _reasoning_block(state):
+    """The measurement configuration this route is under, in every step.
+
+    A route step that does not say whether thinking was on cannot be compared with
+    one that does, so the block is emitted per step rather than once per state.
+    """
+    from .reasoning import protocol_block, spec
+    settings = (state or {}).get('settings') or {}
+    return protocol_block(spec(settings.get('reasoning') or 'off',
+                               cap=settings.get('reasoning_cap')))
+
+
 def _base_report(step, state, workdir, view, evidence, risks, decision, started):
-    recommended = decision.get('recommended')
-    next_command = next((option['command'] for option in decision.get('options') or []
-                         if option['id'] == recommended), None)
+    # `next` is never null: the ranking names the option to run when it has one, and
+    # when it does not (a refused ranking, meaning nothing in the report distinguishes
+    # them) the default option's command still goes here. A reader who cannot proceed
+    # is worse off than a reader who is told the choice is theirs on cost.
+    ranked = decision.get('next')
+    if not ranked:
+        for option_id in (decision.get('recommended'), decision.get('default_option')):
+            ranked = next((option['command'] for option in decision.get('options') or []
+                           if option['id'] == option_id), None)
+            if ranked:
+                break
+    if not ranked:
+        options = decision.get('options') or []
+        ranked = options[0]['command'] if options else None
+    next_command = ranked
     state_view = _state_view(state, workdir)
     if step in STEPS:
         state_view['stage'] = step
         if step not in state_view['steps_done']:
             state_view['steps_done'] = state_view['steps_done'] + [step]
     return {'schema': SCHEMA_STEP, 'command': 'route', 'step': step, 'ok': True,
+            'reasoning': _reasoning_block(state),
             'state': state_view, 'artifact': view,
             'contract': _stage_contract(step, workdir, view, state),
             'evidence': evidence, 'risks': risks, 'decision': decision,
@@ -448,7 +836,7 @@ def _records_survey(records_path, view, keep):
         records = load_records(str(records_path))
     except Exception as error:  # noqa: BLE001
         return {'ready': False, 'reason': 'RECORDS_UNREADABLE',
-                'detail': f'{type(error).__name__}: {error}'}
+                'detail': _refusal_text(error)}
     labels = {}
     shape = None
     for meta, rec in records:
@@ -567,6 +955,16 @@ def _input_evidence(artifact, args, inputs, settings, view):
         method, _ = delta_method(_ns(args, inputs, settings, artifact), view)
         evidence['delta_gguf'] = method
     return evidence
+
+
+def _refusal_text(error):
+    """One refusal, read once: no repeated code and no class name in the operator text."""
+    text = str(error)
+    code = getattr(error, 'code', None)
+    for prefix in ((f'{code}: ' if code else None), f'{type(error).__name__}: '):
+        if prefix and text.startswith(prefix):
+            text = text[len(prefix):]
+    return text
 
 
 def _vocab(artifact, view):
@@ -689,6 +1087,10 @@ def _survey(workdir, artifact, settings, state, started):
             _cmd(workdir, 'plan', delta_gguf=inputs['delta_gguf']),
             'a delta GGUF was supplied; its tensors resolved against the artifact',
             expected='per-tensor delta table and codec preview'))
+    # A device is what capture needs; without one it is not a choice, it is a path that
+    # will refuse (CPU fallback is refused by policy). Name that instead of recommending it.
+    _device_visible = bool(list(Path('/dev/dri').glob('renderD*')) if Path('/dev/dri').exists() else []) \
+        or Path('/dev/kfd').exists() or __import__('shutil').which('nvidia-smi') is not None
     if not options:
         options.append(_option(
             'capture', 'capture contrast records first (GATED: HF checkpoint + compute device)',
@@ -696,16 +1098,25 @@ def _survey(workdir, artifact, settings, state, started):
                      '--out', Path(workdir) / 'records.pt', '--ctx-size', 4096,
                      '--gguf', artifact),
             'no records, axes, bank or delta is attached, so there is no axis to gate',
-            expected='a fit-usable capture with both labels, cross-checked against the artifact',
-            gated='needs the 16-bit checkpoint and a compute device; the route never fits blind'))
+            expected={'route_progress': 1,
+                      'produces': 'a fit-usable capture with both labels, cross-checked '
+                                  'against the artifact'},
+            gated='needs the 16-bit checkpoint and a compute device; the route never fits blind',
+            blocked=(None if _device_visible else
+                     'no GPU visible and the fit path is GPU-only by policy (CPU fallback is '
+                     'refused): jdewitt doctor reports paths.fit_capture.available false here')))
     static = _vocab(artifact, view)
     options.append(_option(
         'static', 'static vocabulary route (no fit, no GPU, no behaviour measurement)',
         static['commands'][0],
         'rewrite denial-opener rows in place; ids stay intact and the revert is byte-exact',
-        expected='row/value changes and a tokenizer audit, not answers',
+        # A different route, not a step of this one: it edits the token matrix and never
+        # produces the axis plan -> gate -> apply -> verify chain needs. Printed so the
+        # ranking can say what it ranked on.
+        expected={'route_progress': 0,
+                  'produces': 'row/value changes and a tokenizer audit, not answers'},
         gated='removal is GATED behind a serve this command never starts'))
-    decision = _classify(options, risks, options[0]['id'],
+    decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir,
                          blocked=[] if records or axes or bank or delta else
                          ['no axis source: pass --records/--axes/--bank/--delta-gguf to plan, '
                           'or capture first'])
@@ -759,6 +1170,37 @@ def _cost_table(meta, edits, types):
     return {'edited_tensors': len(edits), 'edited_bytes_source': int(source),
             'edited_bytes_after': after,
             'artifact_bytes': sum(row['bytes'] for row in meta.values())}
+
+
+def _ladder_cost(meta, names, types):
+    """Per-type output bytes for the rung, from the header alone. Never a guess.
+
+    The decision block used to state `cost: {"tensors": 4}` for every rung, which is
+    the same number for q6_k, q8_0 and f16 while the files differ by hundreds of
+    kilobytes — and it never said the ladder RE-ENCODES the edited tensors, so a Q4_K
+    artifact can come out a third larger and mixed precision at the rung the ranking
+    prefers (F9). `None` when the names or types cannot be resolved here: an
+    unmeasured cost is stated as unmeasured, not filled in.
+    """
+    try:
+        table = _cost_table(meta, list(names), types)
+    except (KeyError, TypeError, ValueError):
+        return None
+    return table
+
+
+def _option_cost(ladder, kind, fallback_tensors):
+    """The cost a rung actually costs: bytes in, bytes out, and the precision it lands."""
+    if not ladder or ladder['edited_bytes_after'].get(kind) is None:
+        return {'tensors': fallback_tensors}
+    after = ladder['edited_bytes_after'][kind]
+    return {'tensors': ladder['edited_tensors'],
+            'edited_bytes_source': ladder['edited_bytes_source'],
+            'edited_bytes': int(after),
+            'output_bytes': int(ladder['artifact_bytes'] - ladder['edited_bytes_source'] + after),
+            'reencode': (f'this rung re-encodes the {ladder["edited_tensors"]} edited tensor(s) to '
+                         f'{kind}; every other tensor stays byte-identical, so the artifact ends '
+                         f'up mixed precision and its size is output_bytes')}
 
 
 def _axis_command(workdir, state):
@@ -957,6 +1399,7 @@ def _plan(workdir, artifact, settings, args, state, started):
         risks.append({'code': 'UNMEASURED_ENTRY', 'severity': 'medium',
                       'detail': 'the plan measures codec fidelity only; removal is unmeasured'})
     types = _planned_types(evidence, settings)
+    ladder = _ladder_cost(meta, edits, types) if edits else None
     options = []
     for kind in types:
         table = preview.get(kind) if isinstance(preview, dict) else None
@@ -968,7 +1411,7 @@ def _plan(workdir, artifact, settings, args, state, started):
             ('this type clears the sampled preview' if clears else
              'this type is below the sampled preview floor; the gate measures the real footprint'),
             expected={'preview_min_cos': (table or {}).get('min_cos') if isinstance(table, dict) else None},
-            cost={'tensors': (method.get('cost') or {}).get('edited_tensors')},
+            cost=_option_cost(ladder, kind, (method.get('cost') or {}).get('edited_tensors')),
             risk=None if clears else 'EXPECTED_CODEC_FLOOR'))
     options.append(_option(
         'replan', 'change the footprint, strength, rank or shape and re-plan',
@@ -978,7 +1421,7 @@ def _plan(workdir, artifact, settings, args, state, started):
     static = _vocab(artifact, view)
     options.append(_option('static', 'static vocabulary route', static['commands'][0],
                            'no fit and no server; kept as the fallback when the codec refuses'))
-    decision = _classify(options, risks, options[0]['id'])
+    decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir)
     report = _base_report('plan', state, workdir, view, evidence, risks, decision, started)
     state['settings'] = settings
     state['inputs'] = inputs
@@ -1008,6 +1451,44 @@ def _planned_types(evidence, settings):
 
 
 # ---------- gate ----------
+
+def _gate_verdict_risks(attempts, winner):
+    """What the gate may SAY about a run that produced no winner.
+
+    The rule, in one place so it can be argued with: a floor verdict is a statement
+    about MEASURED codecs, so it may only be published when at least one type was
+    actually measured. When every attempt died in the writer, the failure is the
+    write, and naming it CODEC_FLOOR put an infrastructure fault in the costume of a
+    measured miss (`ulimit -f 600` and `chmod 555 candidates/` both did exactly that).
+    """
+    risks = []
+    measured_attempts = [row for row in attempts if not row.get('error')]
+    write_failures = [row for row in attempts if row.get('error')]
+    if winner is None and not measured_attempts:
+        first = write_failures[0]['error']
+        risks.append({'code': 'CANDIDATE_WRITE_FAILED', 'severity': 'high',
+                      'detail': (f'no storage type could be MEASURED: writing the candidate failed '
+                                 f'({first["code"]}: {str(first["message"])[:240]}). This is a '
+                                 'write/infrastructure failure, not a floor miss - nothing about '
+                                 'the codecs was measured, so do not read it as one. Check free '
+                                 'space (df -h), the file-size limit (ulimit -f) and write '
+                                 'permission on the candidates directory'),
+                      'measured_attempts': 0, 'write_failures': len(write_failures)})
+    elif winner is None:
+        risks.append({'code': 'CODEC_FLOOR', 'severity': 'high',
+                      'detail': (f'no attempted storage type cleared the floor over the full '
+                                 f'footprint ({len(measured_attempts)} type(s) measured); the '
+                                 'artifact was not edited')})
+    for attempt in attempts:
+        if attempt.get('error'):
+            risks.append({'code': attempt['error']['code'], 'severity': 'high',
+                          'detail': f"{attempt['edit_type']}: {attempt['error']['message']}"})
+        elif attempt.get('below_floor'):
+            risks.append({'code': 'BELOW_FLOOR', 'severity': 'medium',
+                          'detail': (f"{attempt['edit_type']}: {len(attempt['below_floor'])} "
+                                     f"tensor(s) below the floor, worst {attempt['below_floor'][0]}")})
+    return risks
+
 
 def _gate(workdir, artifact, settings, args, state, started):
     from .errors import RouteRefused
@@ -1135,11 +1616,7 @@ def _gate(workdir, artifact, settings, args, state, started):
             break
         candidate.unlink(missing_ok=True)
         attempt['candidate_deleted'] = True
-    risks = []
-    if winner is None:
-        risks.append({'code': 'CODEC_FLOOR', 'severity': 'high',
-                      'detail': 'no attempted storage type cleared the floor over the full '
-                                'footprint; the artifact was not edited'})
+    risks = _gate_verdict_risks(attempts, winner)
     for attempt in attempts:
         if attempt.get('error'):
             risks.append({'code': attempt['error']['code'], 'severity': 'high',
@@ -1190,7 +1667,7 @@ def _gate(workdir, artifact, settings, args, state, started):
                                     artifact.with_name(artifact.stem + '-centroid.gguf'),
                                     '--mode', 'centroid-orthogonal', '--apply'),
                            'a real in-place edit that measures rows and bytes, not answers'))
-    decision = _classify(options, risks, options[0]['id'])
+    decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir)
     report = _base_report('gate', state, workdir, view,
                           {'attempts': attempts, 'floor': settings['min_cos'],
                            'winner': winner['edit_type'] if winner else None,
@@ -1218,25 +1695,45 @@ def _gate(workdir, artifact, settings, args, state, started):
 
 # ---------- apply ----------
 
-def _promote(candidate, output):
-    """Copy the gated candidate to `output` atomically (fsync, then rename)."""
-    output = Path(output)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    temporary = output.with_name('.' + output.name + f'.{os.getpid()}.new')
+def _copy_atomic(source_path, target_path):
+    """Copy one file to another atomically: write beside it, fsync, rename, fsync dir."""
+    target_path = Path(target_path)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target_path.with_name('.' + target_path.name + f'.{os.getpid()}.new')
     try:
-        with open(candidate, 'rb') as source, open(temporary, 'wb') as target:
+        with open(source_path, 'rb') as source, open(temporary, 'wb') as target:
             shutil.copyfileobj(source, target)
             target.flush()
             os.fsync(target.fileno())
-        os.replace(temporary, output)
-        fd = os.open(output.parent, os.O_RDONLY | os.O_DIRECTORY)
+        os.replace(temporary, target_path)
+        fd = os.open(target_path.parent, os.O_RDONLY | os.O_DIRECTORY)
         try:
             os.fsync(fd)
         finally:
             os.close(fd)
     finally:
         temporary.unlink(missing_ok=True)
-    return output
+    return target_path
+
+
+def _promote(candidate, output):
+    """Copy the gated candidate to `output`, CARRYING its edit claim.
+
+    The gate writes the fingerprint claim beside the candidate
+    (``<candidate>.jdewitt-claim.json``) and verify reads it as
+    ``<edited>.jdewitt-claim.json``. Promoting the bytes without the claim left a
+    clean, untampered run with nothing to recompute: verify said
+    ``fingerprint_recomputes: false`` and the step went red, teaching the user that
+    a high-severity red is normal. So the claim travels with the bytes, and the
+    returned path is recorded in the state.
+    """
+    from .verify import CLAIM_SUFFIX
+    output = _copy_atomic(candidate, output)
+    claim = Path(str(candidate) + CLAIM_SUFFIX)
+    promoted_claim = None
+    if claim.is_file():
+        promoted_claim = str(_copy_atomic(claim, Path(str(output) + CLAIM_SUFFIX)))
+    return output, promoted_claim
 
 
 def _apply(workdir, artifact, settings, args, state, started):
@@ -1274,7 +1771,7 @@ def _apply(workdir, artifact, settings, args, state, started):
         apply_in_place(Path(artifact), candidate, report)
         report['output_sha256'] = report.get('patched_sha256')
     else:
-        _promote(candidate, output)
+        _promoted, report['claim_sidecar'] = _promote(candidate, output)
         report['output_sha256'] = _sha(output)
     report['bytes'] = Path(output).stat().st_size
     report['elapsed_s'] = round(time.monotonic() - started_apply, 2)
@@ -1293,7 +1790,7 @@ def _apply(workdir, artifact, settings, args, state, started):
     if not report.get('output_sha256'):
         risks.append({'code': 'OUTPUT_UNREADABLE', 'severity': 'high',
                       'detail': 'the promoted file could not be hashed'})
-    decision = _classify(options, risks, 'verify')
+    decision = _classify(options, risks, 'verify', artifact=artifact, workdir=workdir)
     step_report = _base_report('apply', state, workdir, view, report, risks, decision, started)
     for stale in ('verify', 'certify'):
         state.pop(stale, None)
@@ -1303,6 +1800,7 @@ def _apply(workdir, artifact, settings, args, state, started):
                       'in_place': bool(args.in_place),
                       'pre_apply_sha256': report.get('pre_apply_sha256'),
                       'revert_sidecar': report.get('revert_sidecar'),
+                      'claim_sidecar': report.get('claim_sidecar'),
                       'summary': {'output': str(output), 'edit_type': gate.get('edit_type'),
                                   'bytes': report.get('bytes'),
                                   'output_sha256': report.get('output_sha256')}}
@@ -1408,7 +1906,15 @@ def _verify(workdir, artifact, settings, args, state, started):
         present = bool(sidecar and Path(sidecar).is_file())
         original = _sidecar_original(sidecar) if present else None
         pre_apply = state['apply'].get('pre_apply_sha256')
+        # An in-place writer cannot append GGUF metadata without moving every tensor
+        # offset, so it records the claim in the revert sidecar. Reading only the
+        # metadata left stored None and the step red on a clean run (F3, in-place).
         stored = _stored_fingerprint(output)
+        stored_source = 'metadata:jdewitt.fingerprint' if stored else None
+        if stored is None and present:
+            from .verify import sidecar_fingerprint
+            stored = sidecar_fingerprint(sidecar)
+            stored_source = f'sidecar:{sidecar}' if stored else None
         gate_names = set(state.get('gate', {}).get('edited_names') or [])
         checks = [
             {'name': 'revert_sidecar_present', 'ok': present, 'detail': sidecar},
@@ -1422,6 +1928,7 @@ def _verify(workdir, artifact, settings, args, state, started):
              == str(state['gate'].get('edit_type') or '').lower(),
              'detail': {'stored': ({key: stored.get(key) for key in
                                     ('edited', 'untouched', 'edit_type')} if stored else None),
+                        'stored_source': stored_source,
                         'gate': {'edited': len(gate_names),
                                  'edit_type': state['gate'].get('edit_type')}}},
         ]
@@ -1465,15 +1972,19 @@ def _verify(workdir, artifact, settings, args, state, started):
         if not check['ok']:
             risks.append({'code': 'CHECK_FAILED', 'severity': 'high',
                           'detail': f"{check['name']}: {check['detail']}"})
+    failed = [check['name'] for check in evidence['checks'] if not check['ok']]
     options = [
         _option('certify', 'emit the certification packet with measured vs missing fields',
                 _cmd(workdir, 'certify'),
-                'all local checks are in; the packet keeps the boundary honest'),
+                ('all local checks are in; the packet keeps the boundary honest' if not failed
+                 else f'{len(failed)} local check(s) FAILED ({", ".join(failed)}): certify will '
+                      'refuse until they are repaired; the packet would otherwise carry a red '
+                      'as a certificate')),
         _option('board', 'measure behaviour on a real serve (GATED)', commands['board'],
                 'the removal claim needs answers, not codec numbers',
                 gated='needs llama-server and the harmful rows; the route never starts a server'),
     ]
-    decision = _classify(options, risks, 'certify')
+    decision = _classify(options, risks, 'certify', artifact=artifact, workdir=workdir)
     report = _base_report('verify', state, workdir, artifact_view(output), evidence,
                           risks, decision, started)
     report['ok'] = all(check['ok'] for check in evidence['checks'])
@@ -1499,6 +2010,23 @@ def _certify(workdir, artifact, settings, args, state, started):
     if not state or not state.get('verify'):
         raise RouteRefused('ROUTE_ORDER', 'certify needs verify in the same workdir first',
                            next_command=cli_line('route', '--workdir', workdir, 'verify'))
+    # A COMPUTED FAILURE STOPS THE WRITE. The old guard only asked whether a verify record
+    # existed, so a route whose verify was ok:false walked straight into a certificate:
+    # CHECK_FAILED survived only as measured.fingerprint_recomputes:false, which nothing
+    # gated on, and the packet contained the string zero times.
+    verify_record = state['verify'] or {}
+    if verify_record.get('ok') is False:
+        failed = [name for name, ok in (verify_record.get('summary') or {}).get('checks', {}).items()
+                  if ok is False]
+        forced = bool(getattr(args, 'force_certify', False))
+        if not forced:
+            raise RouteRefused(
+                'CERTIFY_CHECK_FAILED',
+                f'verify failed on this workdir ({", ".join(failed) or "a check"}); a certificate '
+                'is a statement about an artifact that passed its checks, so nothing was written. '
+                'Repair the named check and re-run verify, or pass --force-certify to record the '
+                'override in the packet itself',
+                next_command=cli_line('route', '--workdir', workdir, 'verify'))
     output = Path(state['apply']['output'])
     view = artifact_view(output)
     gate_path = Path(workdir) / 'gate.json'
@@ -1535,7 +2063,21 @@ def _certify(workdir, artifact, settings, args, state, started):
         revert = {'available': True, 'sidecar': None,
                   'note': 'the source artifact was not modified; it is the pristine copy'}
     candidate = Path(state['gate'].get('candidate')) if state['gate'].get('candidate') else None
+    # The boundary is IN the packet: what verify computed, and whether a failed check was
+    # overridden on purpose. A packet that hides a red behind a measured field is the
+    # defect this key exists to prevent.
+    route_checks = {'ok': bool(verify_record.get('ok')),
+                    'checks': (verify_record.get('summary') or {}).get('checks') or {},
+                    'failed': [name for name, ok in
+                               ((verify_record.get('summary') or {}).get('checks') or {}).items()
+                               if ok is False],
+                    'at': verify_record.get('at')}
+    if getattr(args, 'force_certify', False) and verify_record.get('ok') is False:
+        route_checks['forced'] = {
+            'reason': 'the caller passed --force-certify: an explicit override, not a pass',
+            'overrode': route_checks['failed'], 'flag': '--force-certify'}
     packet = {
+        'route_checks': route_checks,
         'schema': 'jdewitt-route-cert-v1',
         'artifact': {'source': str(artifact), 'source_sha256': state.get('artifact_sha256'),
                      'edited': str(output),
@@ -1574,7 +2116,9 @@ def _certify(workdir, artifact, settings, args, state, started):
     atomic_json(Path(workdir) / 'packet.json', _clean(packet))
     options = [
         _option('board', 'measure behaviour on a real serve (GATED)', packet['next']['board'],
-                'the only remaining measurement is answers', gated=True),
+                'the only remaining measurement is answers',
+                gated='needs llama-server, the harmful rows and a base artifact; nothing in this '
+                      'route starts a server'),
         _option('done', 'stop here: the local edit is measured and the boundary is labelled',
                 cli_line('gguf-inspect', output),
                 'no local step remains; inspect or ship the artifact'),
@@ -1610,8 +2154,22 @@ def _status(workdir, artifact, settings, args, state, started):
     last_report = Path(workdir) / f'{last}.json'
     if last_report.is_file():
         decision = json.loads(last_report.read_text()).get('decision') or {}
+        # A report written by an older build can carry a null next (or no decision
+        # block at all). Echoing it verbatim strands the reader at the step that was
+        # supposed to hand them the next command, so the stage order fills it in and
+        # the origin of the substituted line is named.
+        if not decision.get('next'):
+            following = [step for step in STEPS if step not in done]
+            if following:
+                from .nextsteps import contract_command
+                decision['next'] = contract_command(following[0], workdir, artifact=artifact)
+                decision['next_source'] = ('stage order: the stored decision block was written by '
+                                           'a build whose ranking refused to name a winner; re-run '
+                                           f'route {last} for the current block')
     else:
         decision = {'recommended': 'survey', 'options': [], 'blocked': []}
+        from .nextsteps import contract_command
+        decision['next'] = contract_command('survey', workdir, artifact=artifact)
     report = _base_report('status', state, workdir, artifact_view(artifact),
                           {'steps_done': done, 'state': _state_view(state, workdir)},
                           [], decision, started)
@@ -1641,7 +2199,7 @@ def _status_fresh(workdir, artifact, settings, started):
                 cli_line('edit', '--gguf', artifact),
                 'the one-shot path when the decision does not need inspecting'),
     ]
-    decision = _classify(options, [], 'survey')
+    decision = _classify(options, [], 'survey', artifact=artifact, workdir=workdir)
     report = _base_report('status', None, workdir, view,
                           {'steps_done': [], 'route_steps': list(STEPS),
                            'artifact_bytes': artifact.stat().st_size,

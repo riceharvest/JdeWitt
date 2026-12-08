@@ -24,10 +24,13 @@
    "flag set: ruled out the same way -- the flags the artifact record shows and the flags the runbook wrapper shows both land on d8e1a689 here"
   ],
   "finding": "the arm reproduces on the producing host and does not reproduce on a different machine: a rented L40S with identical code, inputs (asserted by digest on the box) and flags produced f5717e36 instead of d8e1a689.",
-  "mechanism": "CPU/ISA/BLAS float reduction order in the per-target projection. The plan is identical field by field -- 12 edited tensors, 626,688,000 edited bytes, scale 4.0, per-target, output space, gate ladder q6_k->q8_0->f16 with floor 0.95, chosen codec q6_k, output 16,814,935,904 bytes -- and only the delivered-cosine block moves: min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612, i.e. about 0.002 in one direction on all twelve sampled tensors. A reduction-order change inside the projection explains that; a wrong input, a different codec or a tie-break does not.",
-  "mechanism_summary": "CPU/ISA/BLAS float reduction order in the per-target projection",
+  "mechanism": "CONSISTENT WITH per-target projection float reduction order, INFERRED AND NOT ISOLATED. The plan is identical field by field -- 12 edited tensors, 626,688,000 edited bytes, scale 4.0, per-target, output space, gate ladder q6_k->q8_0->f16 with floor 0.95, chosen codec q6_k, output 16,814,935,904 bytes -- and only the delivered-cosine block moves: min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612, about 0.002 in one direction on all twelve sampled tensors. A reduction-order difference in the projection would produce exactly that, and a wrong input, a different codec or a tie-break would not. What stops it being established: neither host's CPU model nor its BLAS build is recorded in this clone, so ISA, BLAS kernel selection and thread geometry cannot be separated, and the one control that would separate thread geometry (ddf4858d at 11 threads) exists only as a markdown table in runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), with no committed artifact.",
+  "mechanism_summary": "a float reduction order difference in the per-target projection",
   "reproduces_on_producing_host": true,
-  "runs_on_producing_host": 3
+  "runs_on_producing_host": 3,
+  "mechanism_status": "inferred, not isolated",
+  "mechanism_not_isolated_because": "neither host records a CPU model or a BLAS build anywhere in this clone, so ISA, BLAS kernel selection and thread geometry cannot be separated; the thread-count control (ddf4858d at 11 threads) is a markdown-only report in runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), not a committed artifact",
+  "runs_on_producing_host_note": "three runs are reported, not three committed artifacts: the controls were byte-identical to the committed file and were deleted after their digests were recorded. The count and the table it comes from live in runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), so a reader of this clone cannot re-derive the count, only the digest the controls matched"
  },
  "kind": "release-reproduction-record",
  "lineage": "qwen38-27b",
@@ -45,7 +48,7 @@
  "reproduced": false,
  "reproduced_scope": "`reproduced: false` is scoped to what a certificate has to rest on: a clean checkout plus the listed external artifacts, on an arbitrary clean box, returning the declared digest. The recipe is NOT wrong and the inputs are NOT the cause -- see reproduces_on_producing_host and host_dependence. A first version of this record said the arm 'cannot be rebuilt'; that overstated the defect and is retracted here.",
  "reproduces_on_producing_host": {
-  "detail": "on the machine that produced the artifact, the same recipe returns d8e1a689 exactly. Two independent controls, not one repeated run: control A used the rented box's flag set and its library set (numpy 2.5.5, torch 2.15.0+cpu); control B used the recorded flag set and the recorded library set (numpy 2.5.4, torch 2.14.1+cpu). Both landed on d8e1a689. A third run, the committed artifact itself at 1091.1 s, is the original.",
+  "detail": "on the machine that produced the artifact, the same recipe returns d8e1a689 exactly. Two independent controls, not one repeated run: control A used the rented box's flag set and its library set (numpy 2.5.5, torch 2.15.0+cpu); control B used the recorded flag set and the recorded library set (numpy 2.5.4, torch 2.14.1+cpu). Both landed on d8e1a689. A third run, the committed artifact itself at 1091.1 s, is the original. The controls are reported in that table and were not committed: this clone can check the digest they landed on, not that they ran.",
   "evidence": "runbook/W3-DIAGNOSIS.md, 'Local control' table (parity/gpu commit f88f28f); the control artifacts were byte-identical to the committed file and were deleted after their digests were recorded.",
   "result": true,
   "runs": 3
@@ -63,6 +66,7 @@
   "not a removal failure: no certification wave was run on this arm, so nothing was measured and nothing missed a band",
   "not a judgement of the merged bytes, which may be exactly what they claim to be",
   "not a defect in the recipe, the inputs, the flags or the library versions: each was eliminated on evidence on the producing host",
+  "not a measured mechanism: the float-reduction-order reading is inferred from an identical plan and a uniform 0.002 cosine shift, and it cannot be isolated from ISA, BLAS kernel selection or thread geometry because neither host records a CPU model or a BLAS build",
   "not evidence that the rented box was wrong either: a different machine with a different reduction order is expected to differ in the last bits, and 0.002 of cosine is that"
  ]
 }

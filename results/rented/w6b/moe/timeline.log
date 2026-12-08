@@ -1,0 +1,8 @@
+[18:18:45] == job start budget 70 min (left 70 min)
+[18:18:45] == device (left 70 min)
+[18:18:47] == env (left 69 min)
+[18:20:09] == build (left 68 min)
+[18:23:58] == build-verified (left 64 min)
+[18:23:58] == model (left 64 min)
+[18:30:56] == model-verified (left 57 min)
+[18:30:56] == capture (left 57 min)

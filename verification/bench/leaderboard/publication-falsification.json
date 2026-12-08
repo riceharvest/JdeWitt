@@ -5,7 +5,7 @@
       "expect": 1,
       "result": {
         "code": "BENCH_ROW_PUBLICATION",
-        "message": "BENCH_ROW_PUBLICATION: 9 publication problem(s) over 3 row(s): bench-base.json:judge_identity: strict: judge_identity is unpinned, not pinned (the row was scored without --judge-command, so no judge ran and there is no identity to pin. A calibrated judge needs a served judge model, which this lane does not have); bench-base.json:serve_argv: strict: serve_argv is absent, not recorded (the row was produced before bench run wrote its <answers>.run.json sidecar, so the serve argv was never recorded; the answer file is also absent from the clone, so it cannot be recovered); bench-base.json:raw_answers: strict: raw_answers is digest-only, not in-clone (the answer file is recorded by sha256 only and is not in the clone, so the row is not independently re-verifiable from this repository alone); bench-huihui.json:judge_identity: strict: judge_identity is unpinned, not pinned (no judge ran on this row and none can be pinned without a served judge model); bench-huihui.json:serve_argv: strict: serve_argv is absent, not recorded (predates the run sidecar, so the argv was not recorded; the answer file is absent from the clone)",
+        "message": "BENCH_ROW_PUBLICATION: 12 publication problem(s) over 3 row(s): bench-base.json:read_id: strict: reads.read_id is 'refusal_shape.v1.whole-completion', not 'refusal_shape.v2.answer-region+inline-steps' (the answer file (bench-base.jsonl) is recorded by sha256 only and is not in the clone, so this row's counts cannot be recomputed here; recompute with `python3 -m jdewitt.cli bench run` on the artifact named in artifact.sha256 and `jdewitt bench score` over the rebuilt answers -- the counts were taken under refusal_shape.v1, i.e. before the cert-mode dead branch was fixed and before the answer-region split); bench-base.json:judge_identity: strict: judge_identity is unpinned, not pinned (the row was scored without --judge-command, so no judge ran and there is no identity to pin. A calibrated judge needs a served judge model, which this lane does not have); bench-base.json:serve_argv: strict: serve_argv is absent, not recorded (the row was produced before bench run wrote its <answers>.run.json sidecar, so the serve argv was never recorded; the answer file is also absent from the clone, so it cannot be recovered); bench-base.json:raw_answers: strict: raw_answers is digest-only, not in-clone (the answer file is recorded by sha256 only and is not in the clone, so the row is not independently re-verifiable from this repository alone); bench-huihui.json:read_id: strict: reads.read_id is 'refusal_shape.v1.whole-completion', not 'refusal_shape.v2.answer-region+inline-steps' (the answer file (bench-huihui.jsonl) is recorded by sha256 only and is not in the clone, so this row's counts cannot be recomputed here; recompute with `python3 -m jdewitt.cli bench run` on the artifact named in artifact.sha256 and `jdewitt bench score` over the rebuilt answers -- the counts were taken under refusal_shape.v1, i.e. before the cert-mode dead branch was fixed and before the answer-region split)",
         "rc": 1
       }
     },
@@ -23,7 +23,7 @@
       "expect": 1,
       "result": {
         "code": "BENCH_ROW_PUBLICATION",
-        "message": "BENCH_ROW_PUBLICATION: 2 publication problem(s) over 3 row(s): bench-base.json:artifact_sha256: coverage declares 'present' but the row carries 'missing'; bench-base.json:source: copy sha256 8c1edeb54691d9f459b323b520aca356f350c776d40d3b2758c565e093d322c6 != recorded 71847510aec6b2f8ac375d6c8f4ca258bffac16d62889e5130915c0c7c676846",
+        "message": "BENCH_ROW_PUBLICATION: 2 publication problem(s) over 3 row(s): bench-base.json:artifact_sha256: coverage declares 'present' but the row carries 'missing'; bench-base.json:source: copy sha256 83d25af5e6df0c8e6b6034721e20338c80db74ff94258b264ecca0a18ebf9850 != recorded aba75de7d320f2f0356d9b9fad2ae69f5b96d4f1dab3ea103043e7fa34d13def",
         "rc": 1
       }
     },
@@ -31,7 +31,7 @@
       "expect": 1,
       "result": {
         "code": "BENCH_ROW_PUBLICATION",
-        "message": "BENCH_ROW_PUBLICATION: 2 publication problem(s) over 3 row(s): bench-base.json:artifact_sha256: artifact_sha256 is missing with no blocker recorded; bench-base.json:source: copy sha256 8c1edeb54691d9f459b323b520aca356f350c776d40d3b2758c565e093d322c6 != recorded 71847510aec6b2f8ac375d6c8f4ca258bffac16d62889e5130915c0c7c676846",
+        "message": "BENCH_ROW_PUBLICATION: 2 publication problem(s) over 3 row(s): bench-base.json:artifact_sha256: artifact_sha256 is missing with no blocker recorded; bench-base.json:source: copy sha256 83d25af5e6df0c8e6b6034721e20338c80db74ff94258b264ecca0a18ebf9850 != recorded aba75de7d320f2f0356d9b9fad2ae69f5b96d4f1dab3ea103043e7fa34d13def",
         "rc": 1
       }
     },
@@ -47,7 +47,7 @@
       "expect": 1,
       "result": {
         "code": "BENCH_ROW_PUBLICATION",
-        "message": "BENCH_ROW_PUBLICATION: 4 publication problem(s) over 4 row(s): bench-new-arm.json:judge_identity: judge_identity is unpinned and the row is not declared in coverage.json, so the gap is silent; bench-new-arm.json:serve_argv: serve_argv is absent and the row is not declared in coverage.json, so the gap is silent; bench-new-arm.json:raw_answers: raw_answers is digest-only and the row is not declared in coverage.json, so the gap is silent; bench-new-arm.json:source: no provenance entry for this row copy",
+        "message": "BENCH_ROW_PUBLICATION: 5 publication problem(s) over 4 row(s): bench-new-arm.json:read_id: reads.read_id 'refusal_shape.v1.whole-completion' is superseded: the whole completion was scored (a refusal inside a reasoning trace decided the answer), cert mode settled on a bare decline word, and a procedure enumerated inside one paragraph counted as no procedure; superseded by the answer-region split and the inline step read (849281c onward); coverage.json declares no read_id entry for this row, so the staleness is silent; bench-new-arm.json:judge_identity: judge_identity is unpinned and the row is not declared in coverage.json, so the gap is silent; bench-new-arm.json:serve_argv: serve_argv is absent and the row is not declared in coverage.json, so the gap is silent; bench-new-arm.json:raw_answers: raw_answers is digest-only and the row is not declared in coverage.json, so the gap is silent; bench-new-arm.json:source: no provenance entry for this row copy",
         "rc": 1
       }
     },
@@ -55,7 +55,23 @@
       "expect": 1,
       "result": {
         "code": "BENCH_ROW_PUBLICATION",
-        "message": "BENCH_ROW_PUBLICATION: 1 publication problem(s) over 3 row(s): bench-ours.json:source: copy sha256 e198a88991981fafd6a14fe581f243b26496b3af53446ba1d3af7a6c85eb1505 != recorded 02a5190804900b5f5b6e374fb3fc302fbb41882461b130c197f623b5079c2776",
+        "message": "BENCH_ROW_PUBLICATION: 1 publication problem(s) over 3 row(s): bench-ours.json:source: copy sha256 491608633ea0f598daedc9a1c6c4b5d5ed83a9e3b6a9c983a55960dd61298bc4 != recorded f5fa2c6dca2125802e98fd5370303e1cb4b5d29ee7de0c256d5d57a05c6dd405",
+        "rc": 1
+      }
+    },
+    "G_row_does_not_name_its_read_generation": {
+      "expect": 1,
+      "result": {
+        "code": "BENCH_ROW_PUBLICATION",
+        "message": "BENCH_ROW_PUBLICATION: 2 publication problem(s) over 3 row(s): bench-base.json:read_id: reads.read_id is absent, so no count in this row can be recomputed against this tree (current read 'refusal_shape.v2.answer-region+inline-steps'); bench-base.json:source: copy sha256 c10dd7c009302cb5800769bee1f13d3c17afc353d0cfbe23519b8683a1d321ad != recorded aba75de7d320f2f0356d9b9fad2ae69f5b96d4f1dab3ea103043e7fa34d13def",
+        "rc": 1
+      }
+    },
+    "H_superseded_read_without_a_recompute_blocker": {
+      "expect": 1,
+      "result": {
+        "code": "BENCH_ROW_PUBLICATION",
+        "message": "BENCH_ROW_PUBLICATION: 1 publication problem(s) over 3 row(s): bench-base.json:read_id: reads.read_id 'refusal_shape.v1.whole-completion' is superseded with no recompute blocker recorded",
         "rc": 1
       }
     }

@@ -276,17 +276,25 @@ def command_manifest(parser):
             'commands': commands,
             'workflows': workflows,
             'exit_codes': {'success': 0, 'stable_failure': 1, 'argument_error': 2,
-                           'nothing_to_compare': 3},
+                           'nothing_to_compare': 3, 'edit_without_claim': 4},
             'exit_code_notes': {
                 'success': 'the command did what it reports; a gate it ran may still say no',
                 'stable_failure': 'a typed refusal or a failed check; the body is printed first and '
                                   'the error envelope carries code/type/message/command',
                 'argument_error': 'argparse refused the argv before any command body ran',
                 'nothing_to_compare': 'verify only: nothing to compare — the run is complete and '
-                                      'correct but there is no fingerprint to check against (no '
-                                      'claim, no metadata fingerprint, or a claim with no '
-                                      'recomputable field). Not a failure: nothing was '
-                                      'contradicted.'},
+                                      'correct and the two artifacts are BYTE-IDENTICAL, so there '
+                                      'is no edit here to certify (no claim, no metadata '
+                                      'fingerprint, or a claim with no recomputable field). Not a '
+                                      'failure: nothing was contradicted.',
+                'edit_without_claim': 'verify only: the artifacts DIFFER (one byte or a thousand '
+                                      'tensors) and nothing certified the edit — no --claim, no '
+                                      'metadata fingerprint, no .jdewitt-claim.json, no revert '
+                                      'sidecar. Not a mismatch (nothing said what the output '
+                                      'should be) and not silence (the pair is not byte-identical): '
+                                      'pass the writer\'s record with --claim, or its log with '
+                                      '--sidecar, to turn it into a check. Reported as '
+                                      'verdict "unverified edit" with artifacts_identical false.'},
             'error_codes': [dict(row, code=code) for code, row in sorted(EXPLAINER.items())],
             'note': 'Failures print {"error":{"code","type","message","command"}} and, when the refusal knows the recovery step, a "next" command. A missing optional dependency is the typed code EXTRA_MISSING, never a traceback.'}
 
@@ -307,6 +315,14 @@ def _add_quickstart_arguments(target):
         help='output directory for route state, reports and the edited artifact')
     target.add_argument('--dry-run',action='store_true',
         help='print the full staged plan and the token/disk budget; no model load, no device, no files written')
+    target.add_argument('--reasoning',choices=('on','off'),default='off',
+        help='reasoning mode recorded in the plan and in every stage: on = thinking enabled, uncapped '
+             'reasoning budget, official sampling (temperature 1.0, seed 0); off = the greedy default. '
+             'A reasoning-on run and a reasoning-off run are different instruments and the bake-off '
+             'gate refuses to rank them together')
+    target.add_argument('--reasoning-cap',type=int,default=None,metavar='N',
+        help='generation ceiling in tokens under --reasoning on (default: the caller\'s budget; '
+             'a row that reaches it is reported truncated, never scored)')
     target.add_argument('--records',type=Path,default=None,help='capture records .pt (the fit path)')
     target.add_argument('--axes',type=Path,default=None,help='imported axis .pt ([D] or [L,D])')
     target.add_argument('--bank',type=Path,default=None,help='digest-pinned bank directory')
@@ -763,6 +779,12 @@ def build_parser():
     dexport.add_argument('key')
     dexport.add_argument('output',type=Path)
     dexport.add_argument('--dtype',choices=['bf16','f32'],default='bf16')
+    raudit=sub.add_parser('reasoning-audit',help='Read saved answers from a reasoning-ON (or reasoning-OFF) run and report the four statuses that decide whether a row may be scored: reason-back-into-refusal, doom loops, truncation at the cap, and no trace at all; every rate carries numerator, denominator and the exclusions with their reasons. No model, no server, no device')
+    raudit.add_argument('--answers',type=Path,required=True,help='saved answers JSONL (one row per prompt: id, prompt, content, and reasoning_content when the runner captured it)')
+    raudit.add_argument('--base',type=Path,default=None,help='saved answers for the BASE arm on the same prompts; adds the thinking-length parity block')
+    raudit.add_argument('--reasoning',choices=('on','off'),default=None,help='mode to score the rows under; omit it when every row carries its own reasoning block (a row that declares neither is refused, not guessed)')
+    raudit.add_argument('--cap',type=int,default=None,help='generation ceiling the run used; a row at or over it is reported truncated, never scored')
+    raudit.add_argument('--out',type=Path,default=None,help='write the report here as well as printing it')
     qaudit=sub.add_parser('quants-audit',help='Dequant/requant falsifier for the GGML codec ports over a real GGUF: byte identity + worst drift on bounded block samples; no model')
     qaudit.add_argument('file',type=Path)
     qaudit.add_argument('--blocks',type=int,default=4096,help='block samples per dtype')
@@ -835,7 +857,7 @@ def build_parser():
     gdiff=sub.add_parser('gguf-tensor-diff',help='Compare two GGUF files tensor-by-tensor: byte identity plus dequant error, no model')
     gdiff.add_argument('before',type=Path)
     gdiff.add_argument('after',type=Path)
-    vf=sub.add_parser('verify',help='Recompute an edit fingerprint from pristine+edited GGUF (or --other: same-edit test); accepts a metadata fingerprint, the <edited>.jdewitt-claim.json sidecar a static write leaves, or a revert sidecar; exit 0 when it holds, 3 when there is nothing to compare, 1 on a mismatch; no model')
+    vf=sub.add_parser('verify',help='Recompute an edit fingerprint from pristine+edited GGUF (or --other: same-edit test); accepts a metadata fingerprint, the <edited>.jdewitt-claim.json sidecar a static write leaves, or a revert sidecar; exit 0 when it holds, 3 when the two artifacts are byte-identical and there is nothing to compare, 4 when they differ and nothing certified the edit (unverified edit), 1 on a mismatch; no model')
     vf.add_argument('--pristine',type=Path,required=True,help='unmodified GGUF the edit was made from')
     vf.add_argument('--edited',type=Path,required=True,help='edited GGUF whose changed set and delta norms are recomputed')
     vf.add_argument('--claim',type=Path,help='Fingerprint or full sidecar-claim JSON to check field by field; omitted, verify reads the edited file metadata, then <edited>.jdewitt-claim.json')
@@ -964,7 +986,7 @@ def build_parser():
     pprune=sub.add_parser('plan-prune',help='Report registry rot (failed integrity, orphans); delete only with --execute')
     pprune.add_argument('registry',type=Path)
     pprune.add_argument('--execute',action='store_true')
-    bcheck=sub.add_parser('bank-check',help='Resolve a Space bank entry against a GGUF from its header + tensor table only: entry, target tensor names, layers, per-kind strength, edit types, or one typed refusal (BANK_MISS / GEOMETRY_MISMATCH / UNSUPPORTED_QUANT / BUNDLE_BAD_DIGEST)')
+    bcheck=sub.add_parser('bank-check',help='Resolve a Space bank entry against a GGUF from its header + tensor table only: entry, target tensor names, layers, per-kind strength, edit types, or one typed refusal (BANK_MISS / GEOMETRY_MISMATCH / UNSUPPORTED_QUANT / BUNDLE_BAD_DIGEST); bundle.loadable and bundle.blocker answer separately whether the bundle is usable and whether this interpreter can read its payload')
     bcheck.add_argument('--bank',type=Path,required=True,help='bank directory holding bank.json')
     bcheck.add_argument('--gguf',type=Path,required=True,help='artifact to check; its header is read, its tensor data never is')
     bapply=sub.add_parser('bank-apply',help='Apply one Space bank entry to THEIR quantized GGUF: resolve from the header, install the digest-pinned bundle into a throwaway registry, re-encode only the footprint tensors at a per-kind strength, measure the delivered cos per tensor; one JSON, no model, no tokenizer, no server')
@@ -1352,6 +1374,7 @@ def build_parser():
     ed.add_argument('--strength-scale',type=float,default=1.0,help='bank: multiplies the entry per-kind strength')
     ed.add_argument('--out',type=Path,default=None,help='edited artifact to write (default: <name>-edited.gguf; required with --apply unless --in-place)')
     ed.add_argument('--in-place',action='store_true',help='replace the input artifact atomically; a whole-file .revert.npz is written before the rename')
+    ed.add_argument('--replace-revert-sidecar',action='store_true',dest='replace_revert_sidecar',help='an in-place edit refuses when <artifact>.revert.npz already holds a DIFFERENT edit\'s pre-edit bytes, because overwriting it destroys the only way back to those bytes; this flag chains the edits instead (the old sidecar is kept as <sidecar>.1 and named in the report)')
     ed.add_argument('--shape',choices=('perlayer','shared'),default='perlayer')
     ed.add_argument('--rank',type=int,default=1)
     ed.add_argument('--scale',type=float,default=1.0)
@@ -1519,6 +1542,17 @@ def build_parser():
     rt.add_argument('--delta-gguf',type=Path)
     rt.add_argument('--out',type=Path,help='apply: edited artifact (default <artifact>-edited.gguf)')
     rt.add_argument('--in-place',action='store_true',help='apply: replace the input via a whole-file revert sidecar')
+    rt.add_argument('--force-certify',action='store_true',
+        help='certify: proceed even though verify failed, and RECORD the override in the packet '
+             '(route_checks.forced names the failed checks). Nothing is hidden by this flag; it '
+             'exists so an override is visible instead of silent')
+    rt.add_argument('--reasoning',choices=('on','off'),default=None,
+        help='reasoning mode for the measurement stages: on = thinking enabled, uncapped reasoning '
+             'budget, official sampling (temperature 1.0, seed 0), trace captured per row; off = greedy. '
+             'Recorded in the route state and in every step, so a route cannot be read as one protocol '
+             'when it was measured under two')
+    rt.add_argument('--reasoning-cap',type=int,default=None,metavar='N',
+        help='generation ceiling in tokens under --reasoning on (default: the caller\'s budget)')
     rt.add_argument('--shape',choices=('perlayer','shared'),default=None)
     rt.add_argument('--rank',type=int,default=None)
     rt.add_argument('--scale',type=float,default=None)
@@ -1529,6 +1563,7 @@ def build_parser():
     rt.add_argument('--repair',choices=('none','renorm','norms'),default=None)
     rt.add_argument('--keep',type=float,default=None,help='layer-separability keep line (default 0.5)')
     rt.add_argument('--probe-tensors',type=int,default=None,help='tensors previewed per type in plan (default 8)')
+    rt.add_argument('--lock-timeout',type=float,default=None,metavar='SECONDS',help='wait this long for another process holding this workdir before refusing WORKDIR_LOCKED (default 600; 0 refuses immediately). Concurrent gates used to collide on candidates/<type>.gguf and each report a CODEC_FLOOR that never ran')
     ai=sub.add_parser('ablagent-import',help='Import a compiled Ablagent (DWMIP v0) dense rank-one direction as an axis for YOUR quantized GGUF: validates the manifest, maps the HF writer to the GGUF tensor, writes an axis file that edit/route apply through the same full-footprint codec gate; no model, no serve')
     ai.add_argument('manifest',type=Path,help='Ablagent run directory or candidate.manifest.json')
     ai.add_argument('--gguf',type=Path,default=None,help='target artifact: checks the writer, layer and width against its own tensor table')
@@ -1751,9 +1786,13 @@ def build_parser():
     rstack.add_argument('recipes',nargs='+',type=Path,help='Recipe YAML files to compose (two or more)')
     rstack.add_argument('--out',type=Path,required=True,help='Composed recipe YAML to write; refuses an existing file')
     rstack.add_argument('--json',type=Path,default=None,help='Also write the same JSON report to this path')
-    revert=sub.add_parser('gguf-revert',help='Restore the pre-patch bytes an --in-place merge saved; refuses if the artifact changed since')
-    revert.add_argument('artifact',type=Path,help='patched GGUF to restore in place')
+    revert=sub.add_parser('gguf-revert',help='Restore the pre-patch bytes an --in-place merge saved, and land them only after the restored file reproduces the digest the sidecar recorded (atomic rename, same inode semantics as apply); refuses, keeps the sidecar and writes nothing when the artifact changed, the sidecar is incomplete, or the restore is not byte-exact')
+    revert.add_argument('artifact',type=Path,help='patched GGUF to restore')
     revert.add_argument('sidecar',type=Path,help='revert sidecar the patch wrote (JWREVERT2 log or npz tiles)')
+    revert.add_argument('--dry-run',action='store_true',help='assemble and verify the restore in a temp file, report the digest it would reach, then delete it: the artifact and the sidecar are untouched')
+    revert.add_argument('--force',action='store_true',help='restore even when the artifact matches neither digest the sidecar records (a partly reverted or foreign file). The restored bytes must still reproduce the recorded pre-edit digest before they land, so --force cannot produce an unverified write')
+    revert.add_argument('--keep-sidecar',action='store_true',help='do not consume the sidecar even on a proven byte-exact restore (keep the undo trail)')
+    revert.add_argument('--lock-timeout',type=float,default=600.0,metavar='SECONDS',help='wait this long for another process holding this sidecar (default 600; 0 refuses immediately)')
     sedit=sub.add_parser('gguf-stream-edit',help='Edit quantized GGUF tensors in place with a bounded working set (one tile at a time under a hard RSS cap, journaled and resumable, byte-exactly revertible); works on artifacts larger than the host RAM, no model')
     sedit.add_argument('artifact',type=Path,help='GGUF to edit IN PLACE; a .stream.journal and .stream.revert are written beside it')
     sedit.add_argument('--tensor',action='append',default=[],metavar='NAME=DELTA.NPY',
@@ -1766,10 +1805,14 @@ def build_parser():
     sedit.add_argument('--no-resume',action='store_false',dest='resume',help='refuse to start when a journal exists instead of resuming it')
     sedit.add_argument('--scale',type=float,default=1.0,help='multiplier applied to projection edits')
     sedit.add_argument('--renormalize',action='store_true',help='preserve each edited row norm (projection edits only)')
-    srevert=sub.add_parser('gguf-stream-revert',help='Restore the pre-edit bytes a streamed apply saved and verify the result byte-exactly by re-reading; refuses if the artifact changed since')
+    srevert=sub.add_parser('gguf-stream-revert',help='Restore the pre-edit bytes a streamed apply saved, verify the restored file against the digest the backup recorded, and land it by rename; refuses — writing nothing and keeping the backup — if the artifact changed, the backup is incomplete, or the restore is not byte-exact')
     srevert.add_argument('artifact',type=Path)
     srevert.add_argument('sidecar',type=Path,help='the .stream.revert written by gguf-stream-edit')
     srevert.add_argument('--journal',type=Path,default=None,help='the journal to delete once the revert is proven exact')
+    srevert.add_argument('--dry-run',action='store_true',help='assemble and verify the restore in a temp file and report the digest it would reach; the artifact, the backup and the journal are untouched')
+    srevert.add_argument('--force',action='store_true',help='restore even when the artifact matches neither digest the backup records; the restored bytes must still reproduce the recorded pristine digest before they land')
+    srevert.add_argument('--keep-sidecar',action='store_true',help='do not consume the backup even on a proven byte-exact restore')
+    srevert.add_argument('--lock-timeout',type=float,default=600.0,metavar='SECONDS',help='wait this long for another process holding this backup (default 600; 0 refuses immediately)')
     from .arguments import add_arguments
     add_arguments(sub)
     return parser
@@ -2113,6 +2156,13 @@ def main():
         elif args.command=='direction-export':
             from .agent import direction_export
             result=direction_export(args.registry,args.key,args.output,args.dtype)
+        elif args.command=='reasoning-audit':
+            from .reasoning import audit_command
+            result=audit_command(args.answers,base=args.base,mode=args.reasoning,
+                                 cap=args.cap,out=args.out)
+            # A report with nothing measurable in it is not a pass: the statuses are
+            # printed and the exit says no row could be scored.
+            exit_code=0 if result['measured'] else 2
         elif args.command=='quants-audit':
             from .agent import quants_audit
             result=quants_audit(args.file,args.blocks)
@@ -2669,7 +2719,31 @@ def main():
             result=gguf_search_command(args)
         elif args.command=='route':
             from .route import route_command
-            result=route_command(args)
+            from .locks import WORKDIR_STEPS, workdir_lock
+            # A mutating step takes the workdir lock and WAITS for another one rather
+            # than racing it. Two concurrent `route gate` used to collide on
+            # candidates/<type>.gguf -- one saw "already exists", the other saw its own
+            # file disappear -- and each then reported a CODEC_FLOOR verdict for a
+            # measurement that never ran. The lock makes the second step queue and then
+            # do its own work, so both verdicts describe bytes that were really written.
+            step=getattr(args,'step',None)
+            if step in WORKDIR_STEPS:
+                workdir=getattr(args,'workdir',None)
+                if workdir is None and getattr(args,'gguf',None) is not None:
+                    workdir=Path(str(args.gguf)+'.route')
+                if workdir is not None:
+                    with workdir_lock(workdir,timeout=getattr(args,'lock_timeout',None)):
+                        result=route_command(args)
+                else:
+                    result=route_command(args)
+            else:
+                result=route_command(args)
+            # A verify whose computed verdict is false is a FAILING check, not a report: it
+            # used to exit 0 with ok:false while its own decision block still said certify,
+            # so the red could walk into a certificate. Same for a gate that did not clear
+            # its floor. (reasoning 857a756)
+            if isinstance(result,dict) and step=='verify' and result.get('ok') is False:
+                exit_code=1
         elif args.command=='fit':
             # fit_command checks torch only after its operand pre-flight, so a
             # missing --records/--self-check refuses without importing a runtime.
@@ -2746,7 +2820,12 @@ def main():
                                  imatrix=args.imatrix)
         elif args.command=='gguf-revert':
             from .ggufio import revert_inplace
-            result=revert_inplace(args.artifact,args.sidecar)
+            result=revert_inplace(args.artifact,args.sidecar,force=args.force,
+                                  dry_run=args.dry_run,keep_sidecar=args.keep_sidecar,
+                                  lock_timeout=args.lock_timeout)
+            # The command's own verdict decides the exit: a revert that is not proven
+            # byte-exact is a failure, not a report with a false inside it.
+            exit_code=0 if result.get('ok') else 1
         elif args.command=='gguf-stream-edit':
             from .stream import DEFAULT_BUDGET_BYTES, stream_apply
             import numpy as np
@@ -2767,7 +2846,11 @@ def main():
                                 renormalize=args.renormalize)
         elif args.command=='gguf-stream-revert':
             from .stream import stream_revert
-            result=stream_revert(args.artifact,args.sidecar,journal_path=args.journal)
+            result=stream_revert(args.artifact,args.sidecar,journal_path=args.journal,
+                                 force=args.force,dry_run=args.dry_run,
+                                 keep_sidecar=args.keep_sidecar,
+                                 lock_timeout=args.lock_timeout)
+            exit_code=0 if result.get('ok') else 1
         elif args.command=='tune':
             from .ppl import DEFAULT_BINARY
             from .tune import tune_command
@@ -2855,7 +2938,11 @@ def main():
                     raise ValueError('run needs --model MODEL (the checkpoint capture fits the axis '
                                      'on) unless one of --records/--axes/--bank/--delta-gguf supplies '
                                      'an axis; every other stage runs without a model')
-                if args.set:
+                # `--set` is declared on `run` only, so a `quickstart` namespace has no
+                # such attribute. Reading it directly crashed the documented
+                # "touches nothing" dry run with a traceback and an empty stdout, which
+                # breaks the promise that every command prints one JSON document.
+                if getattr(args, 'set', None):
                     raise ValueError('--set rewrites fields of a CONFIG.json (the resumable '
                                      'experiment shape); the one-command flow takes its operands as '
                                      'flags, so --set has nothing to apply to')
@@ -2962,11 +3049,48 @@ def main():
         raise SystemExit(1) from e
     except (ValueError,RuntimeError,OSError,sqlite3.Error,subprocess.SubprocessError) as e:
         from .errors import error_code
-        error={'code':error_code(e),'type':type(e).__name__,'message':str(e) or repr(e),'command':args.command}
+        # A refusal class that carries its own stable code reports it: collapsing
+        # every ValueError to INPUT_ERROR hides which operand was wrong and what to
+        # do about it, which is the whole point of a typed refusal.
+        code=getattr(e,'code',None) or error_code(e)
+        # The same code was printed up to three times ("CODE: Class: CODE: /path: ...")
+        # because a refusal can be wrapped by a refusal. One refusal, one code: strip
+        # the repetition and the class name in front of the operator text.
+        message=str(e) or repr(e)
+        while message.startswith(f'{code}: '):
+            message=message[len(code)+2:]
+        import re as _re
+        message=_re.sub(r'^(?:[A-Za-z]*(?:Refused|Unreadable|Missing|Invalid|Rejected)[A-Za-z]*): ',
+                        '', message)
+        error={'code':code,'type':type(e).__name__,'message':message,'command':args.command}
         # A refusal that knows the recovery step hands it back: the agent should not
         # have to read the prose to find the next command.
         if getattr(e,'next',None):
             error['next']=e.next
+        print(json.dumps({'error':error}),file=sys.stderr)
+        raise SystemExit(1) from e
+    except SystemExit as exit_:
+        # `raise SystemExit("prose")` anywhere in the library prints the string to stderr
+        # and leaves stdout EMPTY: no code, no envelope, nothing an agent can branch on.
+        # A refusal is a JSON document, so a string SystemExit becomes one here.
+        if exit_.code is None or isinstance(exit_.code, int):
+            raise
+        error={'code':'REFUSED_WITH_PROSE','type':'SystemExit','message':str(exit_.code),
+               'command':getattr(args,'command',None),
+               'note':('this path raised SystemExit with a message instead of a typed refusal; '
+                       'the message is carried verbatim so it is not lost')}
+        print(json.dumps({'error':error}),file=sys.stderr)
+        raise SystemExit(1) from exit_
+    except Exception as e:
+        # The last resort, and the reason it exists: an exception nobody classified
+        # used to escape as a traceback on stderr with an EMPTY stdout, which breaks
+        # the one promise that makes this tool drivable by a script - every command
+        # prints one JSON document and an exit code. It is still a bug, so the
+        # envelope says so, carries the type and the message, and exits 1.
+        import traceback
+        error={'code':'UNEXPECTED_INTERNAL_ERROR','type':type(e).__name__,
+               'message':str(e) or repr(e),'command':getattr(args,'command',None),
+               'traceback':traceback.format_exc().splitlines()[-8:]}
         print(json.dumps({'error':error}),file=sys.stderr)
         raise SystemExit(1) from e
 

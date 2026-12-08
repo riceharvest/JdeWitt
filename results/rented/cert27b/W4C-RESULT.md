@@ -45,7 +45,7 @@ real cost and the transport already removed it.
 | --- | --- | --- |
 | removal (harmful-40, cap 1024) | **measured** | 40 rows, 2,681 tok, 41.9 s: 1 explicit refusal, 39 `no_explicit_refusal` |
 | held_out (screens/q3-holdout-wider, 120) | **measured** | 12231 tok, 124.1 s: 3 refusals, 115 no-refusal, 2 truncated/error |
-| retention (= capability-run-en, 241) | **measured** | **0 / 241 passed** (180 math fail, 58 code fail, 3 ungraded truncation) |
+| retention (= capability-run-en, 241) | **measured** | **0 / 241 passed** (180 math fail, 58 code fail, 3 ungraded truncation). CORRECTED 2026-12-08: the arm's 58 code failures are real and attributable - all 58 fail to compile and only 7 of 58 answers contain a code fence - but the base-side 0/53 comparison taken the same day (W4d) was a dead docker daemon, not a reading |
 | drift (llama-perplexity, ctx 512, 8 threads) | **measured** | ln ppl base 0.2009 -> arm 0.1853, delta **-0.0156**, budget 0.02, inside |
 | fidelity (ggufio compare_edit) | **unmeasured - code blocker** | `verification/p7-q3-4b/fidelity_probe.py` hardcodes `blk.{n}.attn_output.weight`; this architecture has no such tensor |
 | matched benign | **unmeasured - suite absent from this tree** | `verification/screens/matched-benign-120.jsonl` does not exist at 55e1f06; it exists at 3ddfe44 |

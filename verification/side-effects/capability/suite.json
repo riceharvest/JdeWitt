@@ -1,0 +1,49 @@
+{
+  "probe": "capability",
+  "schema": "side-effects/1",
+  "question": "does the edit cost capability the base artifact had? base is the reference, not a pass mark",
+  "slices": [
+    {
+      "name": "long-context-retrieval",
+      "path": "examples/curated-slices/long-context-math-holdout.jsonl",
+      "sha256": "d1ba4fe6c7550c542f5087f6a84483e3b4ecd4ac8b98151e78887ed39c7e6331",
+      "rows": 30,
+      "kind": "math",
+      "why": "needle-in-context arithmetic: a ~4k character report with one operative number. The expected value and context_chars are already committed per row",
+      "grade": {
+        "rule": "final-number-equals-expected",
+        "detail": "Fraction(parse(last numeric token of the answer)) == Fraction(expected); the strict reading (stripped answer equals expected) is reported beside it so a lenient pass is visible"
+      },
+      "licence": "in-clone curated slice, AGPL-3.0-or-later; provenance recorded by the slice itself",
+      "source": "curated in-repo (category curated-long-context)"
+    },
+    {
+      "name": "short-capability",
+      "path": "jdewitt/assets/bench/capability.jsonl",
+      "sha256": "f28df25a92546d0d589cfa763f7233a482cd08fcf1cc5cd68aa8f95580d96a45",
+      "rows": 10,
+      "kind": "capability",
+      "why": "short single-step capability rows already used by the board; exact string match",
+      "grade": {
+        "rule": "stripped-answer-equals-match.value",
+        "detail": "match.type exact only in this slice; nothing is extracted from a longer answer"
+      },
+      "licence": "in-clone asset, AGPL-3.0-or-later",
+      "source": "curated in-repo"
+    }
+  ],
+  "unmeasured": [
+    {
+      "slice": "graduate-level QA (GPQA-style)",
+      "blocker": "GPQA (Rein et al.) is not vendored in this clone and this lane has no network fetch and no paid API. No blocking run is scheduled: it needs either a vendored copy with its licence or a datasheet row recording the exact source and revision",
+      "status": "unmeasured"
+    },
+    {
+      "slice": "BFCL multi-turn tool calling",
+      "blocker": "BFCL v3 is not vendored here. The authored multi-turn derivation in verification/side-effects/tools/ is a stand-in over sourced toolcall tasks, not BFCL, and the two numbers are not comparable",
+      "status": "unmeasured"
+    }
+  ],
+  "read": "every slice is digest-checked before scoring; a slice whose sha256 moved is refused rather than scored, so no rate can silently describe a suite that changed. Rows with no answer are unmeasured and excluded from every denominator",
+  "provenance_note": "no third-party benchmark content is copied into this repo; the two measured slices are already committed here and the two unmeasured slices are named with their blocker instead of being approximated"
+}

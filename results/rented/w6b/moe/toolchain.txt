@@ -1,0 +1,6 @@
+cpus=11
+               total        used        free      shared  buff/cache   available
+Mem:             222           2         220           0           1         220
+/usr/bin/g++
+/usr/bin/git
+/usr/local/cuda/bin/nvcc

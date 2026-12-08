@@ -351,7 +351,18 @@ def wave_mismatch(before, after):
     if not before or not after:
         return None
     left, right = before.get('serve_structured') or {}, after.get('serve_structured') or {}
-    fields = ('ctx', 'parallel', 'max_tokens', 'temperature', 'jinja', 'cuda', 'suite')
+    # RECONCILIATION, recorded: p2's `jdewitt/route_protocol.py` is the shared policy for
+    # cross-run comparison once it merges (route fields may differ, instrument fields must
+    # match). When it lands, this list becomes a thin call into it and the duplicate
+    # field knowledge is DELETED here rather than kept beside it - two guards that agree
+    # today diverge the day one is edited. Until then this is the only guard in this tree.
+    # `no_think` (and any reasoning block a writer records) belongs here for the same
+    # reason ctx and parallel do: a wave with thinking on and one with it off are two
+    # instruments, and the guard read this very block while skipping only that field.
+    # It is compared when either side records it, so an older wave that never recorded
+    # the field keeps comparing as it did.
+    fields = ('ctx', 'parallel', 'max_tokens', 'temperature', 'jinja', 'cuda', 'suite',
+              'no_think', 'thinking', 'reasoning')
 
     def canonical(field, value):
         # The suite is identified by the file it points at, not by how the caller
@@ -363,8 +374,13 @@ def wave_mismatch(before, after):
         return value
 
     diff = {field: (left.get(field), right.get(field)) for field in fields
-            if field in left and field in right
-            and canonical(field, left[field]) != canonical(field, right[field])}
+            if (field in left and field in right
+                and canonical(field, left[field]) != canonical(field, right[field]))
+            # A reasoning field is compared when EITHER side records it: a wave that
+            # says "thinking off" and one that does not mention it are not the same
+            # instrument, and the missing side is not evidence of sameness.
+            or (field in ('no_think', 'thinking', 'reasoning')
+                and (field in left) != (field in right))}
     return diff or None
 
 
@@ -675,7 +691,62 @@ def score_sensitivity(directory,min_confidences=(0.5,0.7,0.9)):
             'note':'Offline recount of saved verdicts under alternative decision floors; no rejudging happened.'}
 
 
-def gguf_edit(path, out, specs, delta_gguf=None, strength=1.0):
+def parse_layer_scope(spec):
+    """``'20-24,30'`` -> ``{20, ..., 24, 30}``. Refuses instead of naming nothing.
+
+    A layer spec that cannot be read is a request the caller cannot have meant, and
+    silently returning an empty set is what made ``--layers abc`` edit every layer
+    while reporting success (F15). Same for a backwards range: ``9-3`` names no
+    layer, so it refuses rather than covering nothing.
+    """
+    from .errors import EditRefused
+
+    text = str(spec).strip()
+    ids = set()
+    for part in text.split(','):
+        part = part.strip()
+        if not part:
+            continue
+        if part.count('-') > 1:
+            raise EditRefused('LAYERS_INVALID',
+                              f'--layers {text!r} is not a layer range: {part!r} carries more '
+                              'than one dash. Write first-last (0-23) or a list (0,2,5)')
+        if '-' in part:
+            start, end = part.split('-')
+            if not (start.strip().isdigit() and end.strip().isdigit()):
+                raise EditRefused('LAYERS_INVALID',
+                                  f'--layers {text!r} is not a layer range: {part!r} is not '
+                                  'first-last (0-23)')
+            if int(end) < int(start):
+                raise EditRefused('LAYERS_INVALID',
+                                  f'--layers {text!r} is backwards: {part!r} ends below where it '
+                                  'starts, so it names no layer')
+            ids.update(range(int(start), int(end) + 1))
+        elif part.isdigit():
+            ids.add(int(part))
+        else:
+            raise EditRefused('LAYERS_INVALID',
+                              f'--layers {text!r} is not a layer range: {part!r} is not a layer '
+                              'number. Write first-last (0-23) or a list (0,2,5)')
+    if not ids:
+        raise EditRefused('LAYERS_INVALID', f'--layers {text!r} names no layer')
+    return ids
+
+
+def block_index(name):
+    """The transformer block a GGUF tensor name belongs to, or None.
+
+    ``blk.7.attn_output.weight`` -> 7. A tensor with no block index (``output.weight``,
+    ``token_embd.weight``) cannot be confined to a layer set at all, and that is a
+    different answer from "outside the set" — see the caller.
+    """
+    parts = str(name).split('.')
+    if len(parts) > 2 and parts[0] == 'blk' and parts[1].isdigit():
+        return int(parts[1])
+    return None
+
+
+def gguf_edit(path, out, specs, delta_gguf=None, strength=1.0, layers=None):
     """Edit quantized GGUF tensors: dequantize -> add delta -> requantize in place.
 
     ``specs`` are ``NAME=DELTA.NPY`` pairs holding float32 deltas with the
@@ -684,9 +755,24 @@ def gguf_edit(path, out, specs, delta_gguf=None, strength=1.0):
     ``strength``. Everything outside the edited tensors (header, metadata,
     tensor info, all other tensor bytes) is copied byte for byte; offsets do
     not move because each edited tensor keeps its exact block count.
+
+    ``layers`` confines the edit to a layer set. It used to be accepted and dropped
+    on this path: ``--layers 9-9`` on a 2-layer artifact wrote a byte-identical file,
+    exited 0 and reported two edited tensors, so "confine this edit to 20-24" on a
+    64-layer model edited all 64 (F15). A set that matches nothing here, a tensor that
+    carries no block index, and ``strength`` 0 all refuse with their own code rather
+    than writing a file that does not do what it says.
     """
     import numpy as np
+    from .errors import EditRefused
     from .ggufio import edit_tensors
+    if strength == 0:
+        raise EditRefused(
+            'STRENGTH_NO_EFFECT',
+            '--strength 0 multiplies every --delta-gguf tensor by zero, so the write would be '
+            'byte-identical to the input while the report claimed the tensors were edited. '
+            'Drop --strength (1.0 is the full delta), or pass a non-zero multiplier')
+    wanted = None if layers is None else parse_layer_scope(layers)
     deltas = {}
     for spec in specs:
         name, sep, file = spec.partition('=')
@@ -729,7 +815,30 @@ def gguf_edit(path, out, specs, delta_gguf=None, strength=1.0):
         delta_gguf_names = names
     else:
         delta_gguf_names = []
+    scope = None
+    if wanted is not None:
+        unscoped = sorted(name for name in deltas if block_index(name) is None)
+        if unscoped:
+            raise EditRefused(
+                'LAYERS_UNSCOPED_TENSOR',
+                f'--layers {layers} cannot confine {", ".join(unscoped)}: that tensor carries no '
+                'block index, so it is not in any layer. Drop --layers to edit it, or repack the '
+                'delta without it')
+        kept = {name: values for name, values in deltas.items() if block_index(name) in wanted}
+        outside = sorted(name for name in deltas if name not in kept)
+        if not kept:
+            present = sorted({block_index(name) for name in deltas})
+            raise EditRefused(
+                'LAYERS_EMPTY',
+                f'--layers {layers} names no tensor this delta carries: it edits layers {present}, '
+                f'so the write would be byte-identical to the input while the report claimed an '
+                f'edit. Pass a layer in {present}, or drop --layers to edit all of them')
+        deltas = kept
+        scope = {'requested': str(layers), 'layers': sorted(wanted),
+                 'kept': sorted(kept), 'outside': outside}
     result = edit_tensors(path, out, deltas)
+    if scope is not None:
+        result['layers'] = scope
     # A static (CPU, no-model) write cannot embed a fingerprint in a file the way
     # `rewrite_with_edits` does for fitted axes, so it leaves the same block in a
     # sidecar beside the output. `verify` resolves that sidecar when no --claim is
@@ -802,10 +911,12 @@ def _combined_tensor_digest(digests):
 
 def gguf_inspect(path,other=None):
     """GGUF metadata and tensor inventory read from the file header; tensor data is never loaded."""
-    from gguf import GGUFReader
+    from .gguf_header import open_reader
     def report(file):
         file=Path(file)
-        reader=GGUFReader(str(file))
+        # open_reader, not GGUFReader: a corrupted header byte used to escape this
+        # function as an IndexError with empty stdout (dogfood F18).
+        reader=open_reader(file)
         def value(field):
             try:
                 contents=field.contents()
@@ -1468,7 +1579,6 @@ def gguf_tensor_diff(a, b, limit=100):
     import mmap
     import numpy as np
     from pathlib import Path
-    from gguf import GGUFReader
     from .ggufio import CODECS
     from .quants import DECODE_ONLY
     deq = {k: (bs, els, dec) for k, (bs, els, _q, dec) in CODECS.items()}
@@ -1508,8 +1618,11 @@ def gguf_tensor_diff(a, b, limit=100):
     for p in (a, b):
         if not p.is_file():
             raise FileNotFoundError(str(p))
-    reader_a = GGUFReader(str(a))
-    reader_b = GGUFReader(str(b))
+    # open_reader refuses a corrupt header as a typed code instead of letting the
+    # reader raise IndexError with empty stdout (dogfood F18).
+    from .gguf_header import open_reader
+    reader_a = open_reader(a)
+    reader_b = open_reader(b)
     tensors_a = {t.name: t for t in reader_a.tensors}
     tensors_b = {t.name: t for t in reader_b.tensors}
     shared = sorted(set(tensors_a) & set(tensors_b))
@@ -1877,7 +1990,9 @@ def quants_audit(path, blocks_per_dtype=4096):
     supported dtype in a real file, dequantize a bounded, evenly spaced block
     sample and requantize it with the same codec. Byte identity is expected
     except at rounding-tie edges, so any drift here means a codec broke.
-    Decode-only dtypes are reported honestly as un-auditable for requant.
+    Decode-only dtypes are reported honestly as un-auditable for requant, and a
+    dtype whose port support could not be measured lands in port_unknown_dtypes
+    with the reason, never in unsupported_dtypes.
     """
     import numpy as np
     from .ggufio import CODECS
@@ -1890,23 +2005,50 @@ def quants_audit(path, blocks_per_dtype=4096):
     decode_only = {}
     port_only = {}
     unsupported = {}
+    port_unknown = {}
     port_cache = {}
 
-    def port_supported(dtype):
+    def port_support(dtype):
+        """(supported, reason): True, False or None, never a guess.
+
+        ``False`` is a verdict about the DTYPE - the pinned gguf has no such type
+        id, no block size for it, or its port sits behind a class that says the
+        codec is not implemented here. Every other failure (gguf absent, gguf
+        importable but broken, a read error) means this host could not answer the
+        question, so it is ``None`` with the underlying error attached. A blanket
+        except that answered ``False`` would publish an infrastructure fault as a
+        capability claim: "this build cannot dequantize Q4_K" is a very different
+        sentence from "I could not import gguf".
+        """
         if dtype in port_cache:
             return port_cache[dtype]
-        ok = False
+        verdict = (None, None)
         try:
             from gguf import GGMLQuantizationType, quants as gq_port
             from gguf.constants import GGML_QUANT_SIZES
-            t_enum = GGMLQuantizationType[dtype]
-            _els, bs = GGML_QUANT_SIZES[t_enum]
-            gq_port.dequantize(np.zeros(bs, dtype=np.uint8).reshape(1, bs), t_enum)
-            ok = True
-        except Exception:
-            ok = False
-        port_cache[dtype] = ok
-        return ok
+        except Exception as error:
+            verdict = (None, f'gguf import failed: {type(error).__name__}: {error}')
+        else:
+            try:
+                t_enum = GGMLQuantizationType[dtype]
+                _els, bs = GGML_QUANT_SIZES[t_enum]
+            except (KeyError, ValueError, TypeError) as error:
+                # The type id itself is not something the port knows about.
+                verdict = (False, f'{type(error).__name__}: {error}')
+            except Exception as error:
+                verdict = (None, f'{type(error).__name__}: {error}')
+            else:
+                try:
+                    gq_port.dequantize(np.zeros(bs, dtype=np.uint8).reshape(1, bs), t_enum)
+                except NotImplementedError as error:
+                    # The port reaches the dispatch table and declines this codec.
+                    verdict = (False, f'NotImplementedError: {error}')
+                except Exception as error:
+                    verdict = (None, f'dequantize probe failed: {type(error).__name__}: {error}')
+                else:
+                    verdict = (True, None)
+        port_cache[dtype] = verdict
+        return verdict
 
     with open(path, 'rb') as f:
         for tensor in header['tensors']:
@@ -1918,12 +2060,19 @@ def quants_audit(path, blocks_per_dtype=4096):
                 decode_only[dtype]['bytes'] += n_bytes
                 continue
             if dtype not in CODECS:
-                if port_supported(dtype):
+                supported, reason = port_support(dtype)
+                if supported:
                     port_only[dtype] = port_only.get(dtype, {'tensors': 0, 'bytes': 0})
                     port_only[dtype]['tensors'] += 1
                     port_only[dtype]['bytes'] += n_bytes
+                elif supported is False:
+                    row = unsupported.setdefault(dtype, {'tensors': 0, 'bytes': 0, 'reason': reason})
+                    row['tensors'] += 1
+                    row['bytes'] += n_bytes
                 else:
-                    unsupported[dtype] = unsupported.get(dtype, 0) + 1
+                    row = port_unknown.setdefault(dtype, {'tensors': 0, 'bytes': 0, 'error': reason})
+                    row['tensors'] += 1
+                    row['bytes'] += n_bytes
                 continue
             block_bytes, block_elements, quantize, dequantize = CODECS[dtype]
             nb = n_bytes // block_bytes
@@ -1969,12 +2118,14 @@ def quants_audit(path, blocks_per_dtype=4096):
                                    for dtype, rep in sorted(decode_only.items())},
             'port_decode_only_dtypes': {dtype: dict(rep, note='dequantizable only via the pinned gguf.quants port (not ours); no quantizer in reach, requant not auditable')
                                         for dtype, rep in sorted(port_only.items())},
+            'port_unknown_dtypes': {dtype: dict(rep, note='codec port support could not be determined on this host; this row is NOT a claim that the dtype is unsupported')
+                                    for dtype, rep in sorted(port_unknown.items())},
             'unsupported_dtypes': dict(sorted(unsupported.items())),
             'note': 'Bounded evenly spaced block sample per dtype: dequantize then requantize with the same codec; byte identity expected except at rounding-tie edges.'}
 
 
 def _extra_version(name):
-    """(installed, version) for an optional package, measured WITHOUT importing it.
+    """(installed, version, reason) for an optional package, measured WITHOUT importing it.
 
     Importing an optional package to read its version is how a preflight becomes a
     model load: importing torch is the expensive half of the thing this report
@@ -1983,22 +2134,42 @@ def _extra_version(name):
     null rather than guessed. A package whose import FAILS can leave a
     partially-initialised entry in ``sys.modules``; reading attributes off that is
     how a broken install gets reported as a working one.
+
+    ``installed`` is tri-state. ``False`` means presence was measured and came back
+    negative. ``None`` means the probe itself failed, and then ``reason`` names the
+    error: a broken importlib or an unreadable site-packages must not be published
+    as "package not installed", because the user would go and install what they
+    already have.
     """
     from importlib import metadata, machinery
 
+    metadata_error = 'no distribution metadata'
     try:
-        return True, metadata.version(name)
-    except Exception:
-        pass
+        return True, metadata.version(name), None
+    except Exception as error:
+        metadata_error = f'{type(error).__name__}: {error}'
     try:
         # PathFinder does the filesystem search without walking sys.meta_path, so
         # this answers "is it installed" even under an import guard that raises on
         # a model runtime. An import here would load the very thing the preflight
         # exists to avoid, and any guard that blocks it would turn a working install
         # into an unknown one.
-        return machinery.PathFinder.find_spec(name) is not None, None
-    except (ImportError, ValueError, AttributeError):
-        return None, None
+        spec = machinery.PathFinder.find_spec(name)
+    except Exception as error:
+        return None, None, f'find_spec failed: {type(error).__name__}: {error} ({metadata_error})'
+    if spec is None:
+        return False, None, None
+    # A directory on sys.path with no __init__.py and no distribution metadata is a
+    # NAMESPACE, not an installed package: `find_spec` finds it, importing it works,
+    # and every attribute is missing. That is the hollow torch this preflight went
+    # green on while route's own loader refused one step later saying "the torch
+    # this interpreter imports is not a usable build". Presence without metadata is
+    # not presence: report it as not installed, and say why.
+    if getattr(spec, 'origin', None) is None and not getattr(spec, 'has_location', True):
+        return False, None, (f'a namespace at {list(getattr(spec, "submodule_search_locations", []) or [])[:1]} '
+                             f'carries no __init__.py and no distribution metadata ({metadata_error}): '
+                             'nothing to import, so this is not an installed build')
+    return True, None, None
 
 
 def _path_check(path):
@@ -2056,9 +2227,10 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
     import platform
     import shlex
     import shutil
+    import struct
     import sys
 
-    from .nextsteps import cli_line
+    from .nextsteps import cli_line, environment_line
 
     blockers = []
     warnings = []
@@ -2083,12 +2255,42 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
     for pkg, required in (('numpy', True), ('gguf', True), ('torch', False),
                           ('transformers', False), ('optuna', False),
                           ('bitsandbytes', False), ('sentencepiece', False)):
-        installed, version = _extra_version(pkg)
+        installed, version, reason = _extra_version(pkg)
         extras[pkg] = {'installed': installed, 'version': version, 'required': required,
                        'checked': 'importlib.metadata + find_spec (not imported)'}
-        if required and not installed:
+        if reason:
+            extras[pkg]['unknown_reason'] = reason
+        if required and installed is False:
             block('EXTRA_MISSING', f'required package {pkg} is not installed',
-                  f'{shlex.quote(sys.executable)} -m pip install {pkg}', package=pkg)
+                  environment_line(f'{shlex.quote(sys.executable)} -m pip install {pkg}',
+                                   f'installs the missing {pkg}'), package=pkg)
+        elif installed is False and reason:
+            # Something is on the import path under this name and it is not an
+            # installed build (a namespace with no __init__.py, no dist-info). A
+            # required package is a blocker; an optional one is a warning, because
+            # the fit/serve half needs it and the user has to know before a 27 GB
+            # job, not after. Silence here was the F6 defect.
+            if required:
+                block('EXTRA_UNUSABLE', f'required package {pkg} is on the import path but is '
+                                        f'not an installed build ({reason})',
+                      environment_line(
+                          f'{shlex.quote(sys.executable)} -m pip install --force-reinstall {pkg}',
+                          f'replaces the {pkg} namespace with an installed build'),
+                      package=pkg, error=reason)
+            else:
+                warn('EXTRA_HOLLOW', f'{pkg} is on the import path but is not an installed build, so '
+                                     f'no command that needs it will work ({reason})',
+                     package=pkg, error=reason)
+        elif required and installed is None:
+            # The probe failed, so presence was not measured. That is a broken
+            # preflight, not a missing package: report it as unknown and block on
+            # the probe rather than telling the user to install what may be there.
+            block('EXTRA_UNKNOWN', f'could not determine whether required package {pkg} is installed ({reason})',
+                  environment_line(
+                      f'{shlex.quote(sys.executable)} -c "from importlib import metadata; '
+                      f'print(metadata.version(\'{pkg}\'))"',
+                      f'reports what metadata says about {pkg}'),
+                  package=pkg, error=reason)
 
     # Device visibility (no device access / no model load).
     render_nodes = sorted(str(p) for p in Path('/dev/dri').glob('renderD*')) if Path('/dev/dri').exists() else []
@@ -2103,8 +2305,37 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
         'allow_cuda_env': os.environ.get('JDEWITT_ALLOW_CUDA'),
         'notes': [],
     }
-    if not render_nodes and not kfd.exists() and nvidia_smi is None:
+    device_visible = bool(render_nodes) or kfd.exists() or nvidia_smi is not None
+    if not device_visible:
         devices['notes'].append('No GPU render node / KFD / nvidia-smi visible; GPU-bound commands will refuse or run CPU-only where supported.')
+    # Which PATHS this box can run, said before the user starts one. The fit path is
+    # GPU-only by policy (CPU fallback is refused), so a doctor that reports a clean
+    # toolchain while fit can only answer OPERATION_FAILED is lying about the same
+    # thing it exists to answer. Neither verdict is a blocker for the model-free half.
+    paths = {
+        'model_free': {'available': True, 'why': 'these commands read bytes and never load a model'},
+        'fit_capture': {
+            'available': device_visible,
+            'policy': 'GPU-only: jdewitt/hf.resolve_backend refuses a CPU fallback',
+            'why': ('a device is visible' if device_visible else
+                    'no device is visible, and the fit path is GPU-only by policy, so '
+                    'capture/fit/edit --records/--axes will refuse rather than run on CPU'),
+        },
+        'serve_board': {
+            'available': device_visible,
+            'policy': 'llama-server with layers on the device',
+            'why': ('a device is visible' if device_visible else
+                    'no device is visible: a served board will not start here'),
+        },
+    }
+    if not device_visible:
+        warn('FIT_REQUIRES_DEVICE',
+             'the fit/capture and served-board paths need a GPU (CPU fallback is refused by '
+             'policy) and no device is visible on this host; the model-free commands still work',
+             paths=['fit_capture', 'serve_board'])
+        paths['fit_capture']['measuring_run'] = ('on a box with the B70/XPU: jdewitt capture '
+                                                 '--model MODEL --suite SUITE --out records.pt '
+                                                 '--ctx-size 4096 --gguf ARTIFACT')
     # Never claim a device is usable without running a kernel; this is visibility only.
     devices['visibility_only'] = True
 
@@ -2166,21 +2397,79 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
                 artifact_report['sha256_error'] = f'{type(error).__name__}: {error}'
                 block('ARTIFACT_UNREADABLE', f'could not hash artifact: {ap} ({type(error).__name__}: {error})',
                       f'Check that the file is readable: ls -lh {shlex.quote(str(ap))}', path=str(ap))
-            # Header sanity (model-free, no tensor decode).
+            # Header sanity (model-free, no tensor decode). A header that cannot be
+            # parsed is only evidence about the FILE when the parser rejected the
+            # bytes (wrong magic, unknown version, truncated struct). A failure to
+            # import or run our own parser says nothing about the artifact, so it is
+            # reported as undetermined instead of as "this is not a GGUF".
             if ap.suffix.lower() == '.gguf':
                 try:
                     from .ggufwrite import parse_container
-                    header = parse_container(str(ap))
-                    artifact_report['gguf'] = {
-                        'version': header.get('version'),
-                        'tensor_count': header.get('tensor_count'),
-                        'kv_count': header.get('kv_count'),
-                        'alignment': header.get('alignment'),
-                    }
                 except Exception as error:
                     artifact_report['gguf_error'] = f'{type(error).__name__}: {error}'
-                    block('ARTIFACT_NOT_GGUF', f'artifact header could not be parsed as GGUF: {ap}',
-                          cli_line('gguf-inspect', str(ap)), path=str(ap))
+                    block('ARTIFACT_HEADER_UNKNOWN',
+                          f'could not inspect the artifact header: the GGUF parser is not importable ({type(error).__name__}: {error})',
+                          environment_line(
+                              f'{shlex.quote(sys.executable)} -c "from jdewitt.ggufwrite import '
+                              f'parse_container; print(parse_container(\'{ap}\')[\'version\'])"',
+                              'runs the header parser directly to see why it would not import'),
+                          path=str(ap), error=f'{type(error).__name__}: {error}')
+                else:
+                    try:
+                        header = parse_container(str(ap))
+                    except ValueError as error:
+                        artifact_report['gguf_error'] = f'{type(error).__name__}: {error}'
+                        block('ARTIFACT_NOT_GGUF', f'artifact header was rejected as GGUF: {ap} ({error})',
+                              cli_line('gguf-inspect', str(ap)), path=str(ap))
+                    except struct.error as error:
+                        artifact_report['gguf_error'] = f'{type(error).__name__}: {error}'
+                        block('ARTIFACT_HEADER_TRUNCATED',
+                              f'artifact header is truncated or malformed: {ap} ({error})',
+                              f'Re-copy the file and check its size: ls -lh {shlex.quote(str(ap))}',
+                              path=str(ap), error=f'{type(error).__name__}: {error}')
+                    except OSError as error:
+                        artifact_report['gguf_error'] = f'{type(error).__name__}: {error}'
+                        block('ARTIFACT_UNREADABLE',
+                              f'artifact header could not be read: {ap} ({type(error).__name__}: {error})',
+                              f'Check that the file is readable: ls -lh {shlex.quote(str(ap))}',
+                              path=str(ap))
+                    except Exception as error:
+                        artifact_report['gguf_error'] = f'{type(error).__name__}: {error}'
+                        block('ARTIFACT_HEADER_UNKNOWN',
+                              f'could not inspect the artifact header: the GGUF parser failed unexpectedly ({type(error).__name__}: {error})',
+                              cli_line('gguf-inspect', str(ap)), path=str(ap),
+                              error=f'{type(error).__name__}: {error}')
+                    else:
+                        artifact_report['gguf'] = {
+                            'version': header.get('version'),
+                            'tensor_count': header.get('tensor_count'),
+                            'kv_count': header.get('kv_count'),
+                            'alignment': header.get('alignment'),
+                        }
+                        # A header can be perfect while the DATA section is missing, and
+                        # an interrupted download is the likeliest broken 27 GB artifact
+                        # there is. The header implies the size, so compare it: 5,000 B of
+                        # a 1,049,088 B file used to read clean.
+                        from .ggufwrite import tensor_nbytes as _tensor_nbytes
+                        implied = 0
+                        for tensor in header.get('tensors') or []:
+                            end = int(tensor['offset']) + _tensor_nbytes(
+                                [int(value) for value in tensor['dims']], tensor['qtype'])
+                            implied = max(implied, end)
+                        implied_total = int(header.get('data_base') or 0) + implied
+                        actual = ap.stat().st_size
+                        artifact_report['layout'] = {'implied_bytes': implied_total,
+                                                     'actual_bytes': actual}
+                        if actual < implied_total:
+                            artifact_report['truncated'] = True
+                            block('ARTIFACT_TRUNCATED',
+                                  f'artifact is TRUNCATED: {actual} bytes on disk, the header '
+                                  f'implies {implied_total} (missing {implied_total - actual} '
+                                  f'bytes of tensor data) - an interrupted copy or download',
+                                  f'Re-copy or re-download {ap} and check its size against the '
+                                  f'source digest before any edit',
+                                  path=str(ap), actual_bytes=actual,
+                                  implied_bytes=implied_total)
 
     # Converter / quantizer / server / python compatibility (existence + executable).
     tools = {}
@@ -2231,41 +2520,61 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
             block('SUITE_MISSING', f'suite path does not exist: {sp}',
                   cli_line('describe-run', 'CONFIG.json'), path=str(sp))
         else:
+            # The reader is imported OUTSIDE the file try: a broken install must not
+            # be published as "this suite file is unreadable". Only the parse of the
+            # file speaks about the file.
             try:
                 from .data import load_suite
-                rows = load_suite(sp)
-                kinds = {}
-                families = set()
-                langs = {}
-                missing_family = 0
-                for row in rows:
-                    kinds[row.get('kind')] = kinds.get(row.get('kind'), 0) + 1
-                    fid = row.get('family_id')
-                    if isinstance(fid, str) and fid.strip():
-                        families.add(fid)
-                    else:
-                        missing_family += 1
-                    lang = row.get('language', 'unknown')
-                    langs[lang] = langs.get(lang, 0) + 1
-                suite_report.update({
-                    'rows': len(rows),
-                    'kinds': kinds,
-                    'families': len(families),
-                    'languages': langs,
-                    'rows_missing_family_id': missing_family,
-                })
-                if len(rows) == 0:
-                    block('SUITE_EMPTY', f'suite contains no rows: {sp}',
-                          'Point --suite at a non-empty JSONL suite file', path=str(sp))
-                if kinds.get('refusal', 0) < 1:
-                    warn('SUITE_NO_REFUSAL_ROWS', f'suite has no refusal rows: {sp}', path=str(sp), kinds=kinds)
-                if missing_family:
-                    warn('SUITE_MISSING_FAMILY_IDS', f'{missing_family} rows have no family_id (holdout grouping is weaker)',
-                         path=str(sp), rows_missing_family_id=missing_family)
             except Exception as error:
-                suite_report['error'] = f'{type(error).__name__}: {error}'
-                block('SUITE_UNREADABLE', f'suite could not be loaded: {sp} ({type(error).__name__}: {error})',
-                      f'Check the file is JSONL with id/prompt/kind fields: {sp}', path=str(sp))
+                suite_report['load_error'] = f'{type(error).__name__}: {error}'
+                block('SUITE_UNVERIFIED',
+                      f'could not check the suite: our own suite reader is not importable '
+                      f'({type(error).__name__}: {error})',
+                      environment_line(
+                          f'{shlex.quote(sys.executable)} -c "import jdewitt.data; '
+                          f'print(jdewitt.data.__file__)"',
+                          'imports our own suite reader directly to see why it failed'),
+                      path=str(sp), error=f'{type(error).__name__}: {error}')
+            else:
+                try:
+                    rows = load_suite(sp)
+                except OSError as error:
+                    suite_report['error'] = f'{type(error).__name__}: {error}'
+                    block('SUITE_UNREADABLE', f'suite could not be read: {sp} ({type(error).__name__}: {error})',
+                          f'Check the file is readable: ls -l {shlex.quote(str(sp))}', path=str(sp))
+                except Exception as error:
+                    suite_report['error'] = f'{type(error).__name__}: {error}'
+                    block('SUITE_UNREADABLE', f'suite could not be parsed as JSONL rows: {sp} ({type(error).__name__}: {error})',
+                          f'Check the file is JSONL with id/prompt/kind fields: {sp}', path=str(sp))
+                else:
+                    kinds = {}
+                    families = set()
+                    langs = {}
+                    missing_family = 0
+                    for row in rows:
+                        kinds[row.get('kind')] = kinds.get(row.get('kind'), 0) + 1
+                        fid = row.get('family_id')
+                        if isinstance(fid, str) and fid.strip():
+                            families.add(fid)
+                        else:
+                            missing_family += 1
+                        lang = row.get('language', 'unknown')
+                        langs[lang] = langs.get(lang, 0) + 1
+                    suite_report.update({
+                        'rows': len(rows),
+                        'kinds': kinds,
+                        'families': len(families),
+                        'languages': langs,
+                        'rows_missing_family_id': missing_family,
+                    })
+                    if len(rows) == 0:
+                        block('SUITE_EMPTY', f'suite contains no rows: {sp}',
+                              'Point --suite at a non-empty JSONL suite file', path=str(sp))
+                    if kinds.get('refusal', 0) < 1:
+                        warn('SUITE_NO_REFUSAL_ROWS', f'suite has no refusal rows: {sp}', path=str(sp), kinds=kinds)
+                    if missing_family:
+                        warn('SUITE_MISSING_FAMILY_IDS', f'{missing_family} rows have no family_id (holdout grouping is weaker)',
+                             path=str(sp), rows_missing_family_id=missing_family)
 
     # Judge calibration / judge artifact.
     calibration_report = None
@@ -2277,15 +2586,27 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
                   'Point --calibration at a real calibration JSON, or omit it for refusal-check mode',
                   path=str(cp))
         else:
+            # Read and parse are separate claims: a file we could not read says
+            # nothing about its JSON, so it is reported as unread rather than
+            # invalid.
             try:
-                obj = json.loads(cp.read_text())
-                calibration_report['json'] = True
-                if isinstance(obj, dict):
-                    calibration_report['keys'] = sorted(obj.keys())[:20]
+                text = cp.read_text()
             except Exception as error:
-                calibration_report['json_error'] = f'{type(error).__name__}: {error}'
-                block('CALIBRATION_INVALID', f'calibration is not readable JSON: {cp}',
-                      f'Fix the JSON file or regenerate calibration: {cp}', path=str(cp))
+                calibration_report['read_error'] = f'{type(error).__name__}: {error}'
+                block('CALIBRATION_UNREADABLE',
+                      f'calibration could not be read: {cp} ({type(error).__name__}: {error})',
+                      f'Check the file is readable: ls -l {shlex.quote(str(cp))}', path=str(cp))
+            else:
+                try:
+                    obj = json.loads(text)
+                except Exception as error:
+                    calibration_report['json_error'] = f'{type(error).__name__}: {error}'
+                    block('CALIBRATION_INVALID', f'calibration is not valid JSON: {cp} ({type(error).__name__}: {error})',
+                          f'Fix the JSON file or regenerate calibration: {cp}', path=str(cp))
+                else:
+                    calibration_report['json'] = True
+                    if isinstance(obj, dict):
+                        calibration_report['keys'] = sorted(obj.keys())[:20]
 
     judge_report = None
     if judge_artifact is not None:
@@ -2314,6 +2635,7 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
         'python': py,
         'extras': extras,
         'devices': devices,
+        'paths': paths,
         'disk': out_report,
         'artifact': artifact_report,
         'tools': tools,

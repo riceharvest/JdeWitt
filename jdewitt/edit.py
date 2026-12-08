@@ -26,6 +26,7 @@ are always listed but never chosen over an artifact edit, and they carry
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shlex
 import time
@@ -93,13 +94,23 @@ def _digest_is_hex64(value):
         character in '0123456789abcdef' for character in value)
 
 
-def require_record_identity(report):
+def require_record_identity(report, extra_inputs=()):
     """Refuse a record that cannot name its inputs, its base or the bytes it wrote.
 
     This is the record contract, enforced where the record is made rather than
     documented and hoped for: a path-only record is worse than no record, because
     it reads as evidence. Raises ``RECORD_IDENTITY_MISSING`` naming every field
     that is absent, so a caller can fix all of them at once.
+
+    ``extra_inputs`` is how an operator *extends* this contract instead of running a
+    sibling check beside it: each entry is either ``'name'``, whose triple lives in
+    ``report['inputs']`` as ``name``/``name_sha256``/``name_bytes``, or
+    ``('block', 'name')``, whose triple lives in ``report[block]`` under those same
+    three keys. `edit --conditional-spec` passes ``(('conditional', 'spec'),)``, so
+    the spec bytes are required by the one contract rather than by a second function
+    in the CLI -- a parallel check leaves the shared one satisfiable by deleting the
+    field it was supposed to protect. The code and the wording stay this function's,
+    so a caller branches on one vocabulary.
     """
     from .errors import EditRefused
 
@@ -121,6 +132,24 @@ def require_record_identity(report):
             missing.append(f'inputs.{key}_sha256')
         if type(inputs.get(f'{key}_bytes')) is not int:
             missing.append(f'inputs.{key}_bytes')
+    for entry in extra_inputs or ():
+        if isinstance(entry, str):
+            block, key, prefix = inputs, entry, 'inputs.'
+        elif isinstance(entry, (tuple, list)) and len(entry) == 2:
+            block_name, key = entry
+            block, prefix = (report.get(block_name) or {}), f'{block_name}.'
+        else:
+            raise ValueError(
+                'extra_inputs takes a key or a (block, key) pair; '
+                f'{entry!r} is neither, so the record contract cannot be extended by it')
+        if block.get(key) is None:
+            # Same rule as a built-in operand: the path is what names the operand, and
+            # a digest without one would identify bytes nothing points at.
+            missing.append(f'{prefix}{key}')
+        if not _digest_is_hex64(block.get(f'{key}_sha256')):
+            missing.append(f'{prefix}{key}_sha256')
+        if type(block.get(f'{key}_bytes')) is not int:
+            missing.append(f'{prefix}{key}_bytes')
     runtime = report.get('runtime') or {}
     # Every field must be PRESENT and say something, including "unknown": an
     # absent distribution is None with the reason on the block, never guessed.
@@ -181,10 +210,13 @@ def _out_path(args, artifact_path):
 
 def _artifact_view(gguf):
     """Header-only facts an agent (and a refusal) can act on."""
-    from gguf import GGUFReader
     from .gguf_adapters import discover_writeback_targets, gguf_weight_shapes, inferred_hidden_width
+    from .gguf_header import open_reader
 
-    reader = GGUFReader(str(gguf))
+    # Not GGUFReader directly: a corrupted header byte makes it raise IndexError from
+    # inside its own walk, which reached the user as a traceback with empty stdout
+    # (dogfood F18). open_reader validates first and types whatever the reader raises.
+    reader = open_reader(gguf)
     field = reader.fields.get('general.architecture')
     architecture = None if field is None else field.contents()
     shapes = gguf_weight_shapes(gguf, reader=reader, include_experts=True)
@@ -871,10 +903,34 @@ def _delta_method(args, artifact):
         method['reason'] = 'INPUT_ERROR'
         method['detail'] = f'{path} carries no tensors'
         return method, None
+    # The plan states the confinement it will apply, and refuses a spec it cannot read
+    # or a set this delta cannot satisfy BEFORE the apply is asked to write anything:
+    # a plan that says "ready" and an apply that then refuses is the same disagreement
+    # in two steps that this table exists to prevent.
+    from .agent import block_index, parse_layer_scope
+    if getattr(args, 'layers', None):
+        wanted = parse_layer_scope(args.layers)
+        unscoped = sorted(name for name in names if block_index(name) is None)
+        if unscoped:
+            method['reason'] = 'LAYERS_UNSCOPED_TENSOR'
+            method['detail'] = (f'--layers {args.layers} cannot confine '
+                                f'{", ".join(unscoped)}: that tensor carries no block index')
+            return method, None
+        confined = [name for name in names if block_index(name) in wanted]
+        if not confined:
+            method['reason'] = 'LAYERS_EMPTY'
+            method['detail'] = (f'--layers {args.layers} names no tensor this delta carries: it '
+                                f'edits layers {sorted({block_index(name) for name in names})}')
+            return method, None
+        method['layers'] = {'requested': str(args.layers), 'kept': sorted(confined),
+                            'outside': sorted(name for name in names if name not in confined)}
+        names = confined
     method.update({'ready': True, 'tensors': len(names),
                    'cost': {'edited_tensors': len(names), 'edited_bytes': None}})
     command = _base_command(args, artifact) + ['--delta-gguf', str(path),
                                                '--strength', str(args.strength)]
+    if getattr(args, 'layers', None):
+        command += ['--layers', str(args.layers)]
     if args.in_place:
         command.append('--in-place')
     else:
@@ -1073,25 +1129,72 @@ def plan_edit(args):
     return report, state
 
 
-def apply_in_place(gguf, temp, report):
+def apply_in_place(gguf, temp, report, replace_sidecar=False):
     """Ship a layout-moving edit to the artifact's own path, atomically and reversibly.
 
     The original bytes go to a whole-file revert sidecar BEFORE the rename, so a
     crash between the two leaves the original untouched and a completed write is
     still undoable (`gguf-revert ART SIDECAR`).
+
+    ``replace_sidecar`` is ``--replace-revert-sidecar``: the sidecar path is per
+    artifact, so a SECOND in-place edit finds the first edit's sidecar there. It is
+    refused unless the caller says so, because overwriting it destroys the only copy of
+    the bytes that undo the earlier edit; when the caller does say so the old sidecar is
+    kept under ``<sidecar>.1`` and named in the report.
     """
-    from .ggufio import save_whole_file_revert
+    from .ggufio import _prepare_revert_sidecar, save_whole_file_revert
 
     sidecar = str(gguf) + '.revert.npz'
-    saved = save_whole_file_revert(gguf, temp, sidecar)
+    try:
+        _prepare_revert_sidecar(sidecar, _file_sha256(gguf),
+                                replace=replace_sidecar, apply=False)   # pre-flight
+        saved = save_whole_file_revert(gguf, temp, sidecar, replace=replace_sidecar)
+    except BaseException:
+        # A refused sidecar write must not leave the edit's temp copy behind: the next
+        # attempt then refuses "already exists" and the user is stuck behind the tool's
+        # own residue. (Seen while proving the R5 falsifier.)
+        Path(temp).unlink(missing_ok=True)
+        raise
     os.replace(temp, gguf)
+    # The claim the writer wrote describes the TEMP it wrote; after the rename it has to
+    # describe the artifact, or the documented `verify --edited <artifact>` finds no
+    # fingerprint for an in-place edit and reports a red it cannot explain.
+    temporary_claim = Path(str(temp) + '.jdewitt-claim.json')
+    if temporary_claim.is_file():
+        os.replace(temporary_claim, Path(str(gguf) + '.jdewitt-claim.json'))
     report['in_place'] = True
     report['output'] = str(gguf)
     report['revert_sidecar'] = sidecar
     report['revert_sidecar_bytes'] = saved['bytes']
     report['original_sha256'] = saved['original_sha256']
     report['patched_sha256'] = saved['patched_sha256']
+    if saved.get('revert_sidecar_replaced'):
+        report['revert_sidecar_replaced'] = saved['revert_sidecar_replaced']
+        report['revert_sidecar_note'] = saved['revert_sidecar_note']
     return report
+
+
+def _file_sha256(path):
+    """sha256 of a whole file, in bounded chunks (the artifact can be 27 GB)."""
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for piece in iter(lambda: handle.read(1 << 22), b''):
+            digest.update(piece)
+    return digest.hexdigest()
+
+
+def _in_place_sidecar_preflight(args):
+    """Refuse a doomed --in-place edit BEFORE the whole-file copy it would waste."""
+    if not getattr(args, 'in_place', False):
+        return
+    from .ggufio import _prepare_revert_sidecar
+
+    gguf = Path(str(args.gguf))
+    if not gguf.is_file():
+        return
+    _prepare_revert_sidecar(Path(str(gguf) + '.revert.npz'), _file_sha256(gguf),
+                            replace=bool(getattr(args, 'replace_revert_sidecar', False)),
+                            apply=False)
 
 
 def _apply_moe(args, state):
@@ -1127,6 +1230,8 @@ def _apply_moe(args, state):
         shutil.copyfile(source, target)
         sidecar = Path(str(target) + '.revert')
     report = project_tensors_inplace(str(target), edits, revert_path=str(sidecar),
+                                     replace_revert_sidecar=bool(
+                                         getattr(args, 'replace_revert_sidecar', False)),
                                      scale=float(args.scale),
                                      renormalize=bool(getattr(args, 'renormalize', False)
                                                       or args.repair != 'none'),
@@ -1177,7 +1282,9 @@ def _apply_fitted(args, state):
                 f'edit by {deviation:.3e} (floor 1e-4); refusing to ship an edit this check '
                 f'does not vouch for. The codec\'s own loss is reported separately as '
                 f'max_abs_error={report["roundtrip"]["max_abs_error"]}')
-    return apply_in_place(Path(args.gguf), target, report) if args.in_place else report
+    return (apply_in_place(Path(args.gguf), target, report,
+                          replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
+            if args.in_place else report)
 
 
 def _apply_bank(args, state):
@@ -1190,15 +1297,24 @@ def _apply_bank(args, state):
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
     report = bank_apply(args.bank, entry, args.gguf, target,
                         strength_scale=args.strength_scale)
-    return apply_in_place(Path(args.gguf), target, report) if args.in_place else report
+    return (apply_in_place(Path(args.gguf), target, report,
+                          replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
+            if args.in_place else report)
 
 
 def _apply_delta(args, state):
     from .agent import gguf_edit
 
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
-    report = gguf_edit(args.gguf, target, [], args.delta_gguf, args.strength)
-    return apply_in_place(Path(args.gguf), target, report) if args.in_place else report
+    # --layers travels with the delta: this writer used to accept the flag and drop it,
+    # writing every tensor the delta carries while the report said which tensors were
+    # edited (F15). gguf_edit refuses a set that matches nothing or a tensor it cannot
+    # confine, so a caller cannot believe an edit was confined when it was not.
+    report = gguf_edit(args.gguf, target, [], args.delta_gguf, args.strength,
+                       layers=getattr(args, 'layers', None))
+    return (apply_in_place(Path(args.gguf), target, report,
+                           replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
+            if args.in_place else report)
 
 
 def edit_command(args):
@@ -1228,6 +1344,10 @@ def edit_command(args):
                           f'{policy_from_args(args).flag_name} is wired into the fitted/imported axis writer '
                           f'only; the chosen method is {report["chosen"]!r}. Drop the flag or '
                           f'pick an axis method (--records/--axes).')
+    # One pre-flight for every apply path: an --in-place edit whose sidecar path already
+    # protects a DIFFERENT edit's pre-edit bytes is refused before the whole-file copy,
+    # not after it (27 GB of wasted disk, plus a leftover temp the next run tripped on).
+    _in_place_sidecar_preflight(args)
     if report['chosen'] == 'fitted-axis' or report['chosen'] == 'imported-axis':
         applied = _apply_fitted(args, state)
     elif report['chosen'] == 'moe-experts':

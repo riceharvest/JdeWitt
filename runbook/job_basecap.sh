@@ -35,6 +35,21 @@ mark "job start budget ${JJ} min"
 
 # ---------------------------------------------------------------- 1 device + pins
 mark device
+
+# pre-flight: a capability wave grades code rows inside docker. A dead daemon makes every
+# code row a false zero (2026-12-08: 52 of 53 base code rows were "permission denied while
+# trying to connect to the docker API", counted as wrong answers). Checked before any token.
+mark docker
+if command -v docker >/dev/null 2>&1 && timeout 20 docker info >/dev/null 2>&1; then
+  DOCKER_OK=1
+else
+  DOCKER_OK=0
+fi
+echo "docker_available=$DOCKER_OK" | tee "$O/docker.txt"
+if [ "$DOCKER_OK" = 0 ]; then
+  el "docker unavailable: code rows of any capability wave are UNMEASURED, not zero"
+  echo '{"axis":"code","status":"wall","reason":"docker daemon unavailable on this box; the shipped grader returns sandbox_unavailable and the code rows are excluded from every denominator"}' >> "$O/walls.jsonl"
+fi
 nvidia-smi --query-gpu=name,memory.total,memory.used,compute_cap,driver_version,uuid \
   --format=csv,noheader | tee "$O/gpu.txt"
 df -h "$HOME" | tee "$O/df.txt"
@@ -124,6 +139,14 @@ try:
     print('rows=%s tokens=%s measured=%s invalid=%s refusals=%s delivered=%s passed=%s seconds=%s' % (w.get('rows'), w.get('completion_tokens_total'), w.get('measured'), w.get('invalid'), w.get('refusals_detected'), w.get('delivered_instead'), w.get('capability_passed'), w.get('seconds')))
 except Exception as e:
     print('no wave.json: %s' % e)" 2>/dev/null)"
+  # a code row graded while docker was dead is an infrastructure wall, not a verdict
+  if [ -f "$O/waves/$name/wave.json" ] && python3 -c "
+import json,sys
+w=json.load(open('$O/waves/$name/wave.json'))
+sys.exit(0 if w.get('sandbox_unavailable') else 1)" 2>/dev/null; then
+    el "WALL $name: sandbox_unavailable rows present; the capability reading is unmeasured"
+    echo '{"axis":"'"$name"'","status":"wall","reason":"sandbox_unavailable rows in the wave; excluded from every denominator, never a zero"}' >> "$O/walls.jsonl"
+  fi
 }
 mark waves
 # capability first: it is the reading that decides the question this wave exists for

@@ -206,6 +206,16 @@ EXPLAINER = {
         'agent_action': 'Pass the direction file (`rdo-pt fit --out` / `fit` writes an axis '
                         '.pt; .npy/.npz/.json are accepted) or run `export-lora` first if '
                         'the direction lives in a merged twin.'},
+    # The plural is the code the axes channel actually raises (a per-tensor map of
+    # axes, not one axis). An agent that got AXES_UNREADABLE could not look it up
+    # while its singular twin answered, which is the register-your-codes rule.
+    'AXES_UNREADABLE': {
+        'meaning': 'An axes document (one axis, or a per-tensor map of them) cannot be read '
+                   'as orthonormal rows of the artifact\'s residual width. Nothing was served.',
+        'agent_action': 'Check the axis width against the artifact (the refusal names both) '
+                        'and normalize/re-orthogonalize the rows; for a per-tensor map every '
+                        'exported target needs its own axis.',
+    },
     'AXIS_UNREADABLE': {
         'meaning': 'The axis file cannot be read as orthonormal rows of the artifact\'s '
                    'residual width (wrong width, non-orthonormal rows, NaN, an unknown '
@@ -320,6 +330,15 @@ EXPLAINER = {
     'RECORD_IDENTITY_MISSING': {
         'meaning': 'An edit record was about to be emitted without the identity of what it read or wrote: no digest and size for a supplied operand (--records/--axes/--bank/--delta-gguf), no artifact.base_sha256, no output sha256/bytes, or no runtime block naming python/numpy/torch/gguf and the thread, host and BLAS settings that produced the bytes. Nothing was emitted and nothing was written.',
         'agent_action': 'This is a writer defect, not a bad flag: a record that names an operand only by path reads as evidence for bytes it cannot prove it used. Re-run on a build whose edit writer completes the record; do not hand-edit a digest into the file, and do not trust a record kept from before this check existed.'},
+    'RECORD_IDENTITY_CONFLICT': {
+        'meaning': 'An edit record was about to name a digest or a byte count that contradicts the file on disk: the writer claimed an output sha256/bytes the artifact does not have, or the input spec changed while the edit ran, so the record would certify bytes no file satisfies. This is a contradiction, not an absence (an absent field is RECORD_IDENTITY_MISSING): the claim is present and wrong. Nothing was emitted and nothing was written.',
+        'agent_action': 'Re-run the edit against the files as they are now, and do not hand-edit the record to match the file: the claim is what the writer measured, so a record corrected by hand is a record nobody can re-derive. If the spec moved under the run, keep it immutable for the duration of the edit and re-run -- a record naming a spec the run did not use is not evidence for that run.'},
+    'CONDITIONAL_SPEC_NOT_READY': {
+        'meaning': '--apply was requested for the conditional operator and its spec cannot produce a ready neuron (wrong layer, a unit outside `intermediate`, or a detector width that is not the residual width), so the writer never ran and no artifact exists. It is a typed refusal rather than a plan-shaped record with exit 0 because an agent branches on the exit code, and exit 0 here would hand back an unedited file as if it were the edit.',
+        'agent_action': 'Run the same command without --apply to read the full record and the spec detail that names the fix, correct the spec, then re-run with --apply. Do not look for an output file: nothing was written, and a byte-identical copy of the input is not an edited artifact.'},
+    'EDIT_WITHOUT_CLAIM': {
+        'meaning': 'verify recomputed the changed set from two artifacts that are NOT byte-identical and found nothing that certifies the edit: no --claim, no fingerprint in the edited metadata, no <edited>.jdewitt-claim.json, no revert sidecar. The pair is an edit; the run measured it and could not check it. It is exit 4 rather than exit 3 because exit 3 means "nothing to compare" about a pair that is byte-identical, and returning one code for both told an agent branching on the code that nothing was wrong with an artifact that does not match its base.',
+        'agent_action': 'Pass the record the writer left with --claim (or its JWREVERT2 log with --sidecar) and re-run; verify then recomputes the fingerprint field by field and answers 0 (holds) or 1 (mismatch). Do not read exit 4 as either: nothing was contradicted, and nothing was confirmed.'},
     'ARTIFACT_METADATA_MISSING': {
         'meaning': 'A command the plan or a next line advertises reads a GGUF header field this artifact does not carry: the vocabulary writers read tokenizer.ggml.tokens (vocab-delete also reads tokenizer.ggml.token_type), so the command cannot run on these bytes at all. This is a property of the artifact, not of the flag that was passed, and nothing was loaded, edited or written.',
         'agent_action': 'Point --weights/--artifact/--gguf at a GGUF whose header carries the field the message names, or pick a method that does not read it. Re-running the same command against the same artifact refuses identically, and the field cannot be added to an existing file by this tool.'},
@@ -338,6 +357,42 @@ EXPLAINER = {
     'STREAM_REVERT_NOT_EXACT': {
         'meaning': 'After restoring every backed-up byte range the artifact digest still does not match the pristine digest the backup recorded, so the revert is not byte-exact and something else changed the file. The backup is kept.',
         'agent_action': 'Do not delete the backup. Restore the artifact from its own source copy and re-run the revert against that; a revert that cannot reproduce the pre-edit digest is evidence the artifact was modified outside this tool.'},
+    'GGUF_HEADER_TRUNCATED': {
+        'meaning': 'The artifact ends inside its GGUF header, mid-string, mid-tensor-info, or before the tensor data starts, so no command can read it. This is what an interrupted download or a cut copy looks like; the message names the offset it needed and the size it found.',
+        'agent_action': 'Re-obtain the artifact (re-download or re-convert) and check its sha256 against the digest you expected; do not edit the file to patch the header. Nothing in this tool repairs a truncated header, and no measurement may be taken from the file as it is.'},
+    'GGUF_HEADER_CORRUPT': {
+        'meaning': 'The bytes are present and still cannot be a GGUF header: wrong magic, a version outside 1..3, a metadata value type or tensor type id no ggml schema defines, a tensor rank outside 1..4, or a metadata/tensor count too large to fit the file. A reader handed this file raises IndexError from inside its own walk, which is why the header is validated before the reader runs.',
+        'agent_action': 'Re-obtain the artifact from its source and verify the digest. If the file came from this tool, that is a bug: report the artifact digest and the named field rather than working around it.'},
+    'GGUF_BODY_OVERRUN': {
+        'meaning': "A tensor's offset and block size put its last byte past the end of the file, so the header describes tensor data the file does not carry. A quantized artifact cut short by a partial copy or a full disk reads this way.",
+        'agent_action': 'Re-obtain or re-export the artifact and check its digest; do not requantize or pad it, because the bytes the header expects are missing, not merely misaligned.'},
+    'SIDECAR_MISSING': {
+        'meaning': 'There is no file at the revert-sidecar path, so nothing was read and nothing was written. A successful revert CONSUMES its sidecar, so this is also the state after a revert that already ran: the digest check below is what tells the two apart when a sidecar is present.',
+        'agent_action': 'Point the command at the sidecar the writer reported as its revert_sidecar (an in-place edit leaves <artifact>.revert.npz or <artifact>.stream.revert beside the artifact). If the edit was already reverted, there is nothing to undo — do not recreate a sidecar by hand.'},
+    'SIDECAR_NOT_A_FILE': {
+        'meaning': 'The sidecar path exists but is a directory or a special file, so it is not a revert sidecar. This is reported as its own state rather than "does not exist", because the path does exist and the user needs to know that.',
+        'agent_action': 'Pass the sidecar FILE. Nothing was read and nothing was written.'},
+    'SIDECAR_UNREADABLE': {
+        'meaning': 'The file is not a revert sidecar this build can read: it is neither a JWREVERT2 log nor an npz tile list; its container is internally inconsistent (offsets and lengths disagree, regions are unordered or negative, the data member is not a byte blob); or the container says it was ALTERED — a zip CRC mismatch means a byte inside the saved data changed after it was written. Nothing was written and the sidecar is kept.',
+        'agent_action': 'Point the command at the file the writer reported as its revert_sidecar. A corrupt sidecar cannot be repaired into the right bytes: do not convert or hand-edit it, and do not re-run it hoping for a different result — re-run the edit that wrote it, or restore the artifact from its own source copy.'},
+    'SIDECAR_INCOMPLETE': {
+        'meaning': 'The sidecar was interrupted while being written (a log that ends inside an entry or before its closing digest, an npz with no zip central directory, a data member shorter than the regions it describes). It is not the recovery copy of anything, and this command did not modify the artifact.',
+        'agent_action': 'Re-run the edit that wrote the sidecar: an interrupted sidecar belongs to a patch whose first artifact byte never moved, so the artifact is still the pre-edit file. Current writers write the sidecar through a temp file and a rename, so this state comes from an older writer or from a sidecar copied while it was being written.'},
+    'SIDECAR_MISMATCH': {
+        'meaning': 'The artifact hashes to neither the pre-edit digest nor the patched digest the sidecar records, so it is a partly reverted or foreign file. Restoring would write pre-edit bytes into a different file; nothing was changed and the sidecar is kept.',
+        'agent_action': 'Restore the artifact from its own source copy. If you know the pre-edit bytes are still the right target, re-run with --force: the restored file is still verified against the recorded pre-edit digest before it is allowed to land, so --force can only produce a byte-exact result or a refusal.'},
+    'REVERT_NOT_EXACT': {
+        'meaning': 'Every region the sidecar records was restored and the resulting file still does not hash to the pre-edit digest the sidecar carries, so the sidecar does not describe these bytes. The artifact keeps its previous bytes and the sidecar is kept.',
+        'agent_action': 'Do not retry the same sidecar and do not hand-edit it. The sidecar was altered, truncated or written for another patch — restore the artifact from its own source copy and re-apply the edit if the original bytes are still wanted.'},
+    'REVERT_SIDECAR_EXISTS': {
+        'meaning': 'A revert sidecar for this artifact already exists and describes different pre-edit bytes than the artifact holds now, so writing this edit\'s sidecar would destroy the only copy of the bytes that undo the EARLIER edit. Nothing was written.',
+        'agent_action': 'Revert the earlier edit first (<artifact> is one revert away from the bytes that sidecar holds), or pass --replace-revert-sidecar to chain the edits: the existing sidecar is then preserved under a .1/.2 name and the report names it, so both reverts stay possible.'},
+    'RESOURCE_EXHAUSTED': {
+        'meaning': 'The write cannot start because the host cannot hold it: a disk with too few free bytes beside the artifact for the temp copy an atomic write needs, or a device with too little free VRAM. need_bytes and free_bytes state the shortfall. Nothing was written.',
+        'agent_action': 'Free at least need_bytes - free_bytes on the named filesystem (or the device) and re-run. `gguf-revert --dry-run` verifies the same sidecar without needing the room, and a revert that needs no second copy is not available by design: the copy is what makes the restore atomic.'},
+    'WORKDIR_LOCKED': {
+        'meaning': 'Another process holds the route workdir lock, so this mutating step refused instead of racing it. Two concurrent gates used to collide on the same candidate path and each report a CODEC_FLOOR verdict for a measurement that never happened; the lock makes the second one wait and then either run its own step or refuse here with the holder named.',
+        'agent_action': 'Wait for the named pid to finish and re-run, or pass a larger --lock-timeout to wait longer. Do not delete the lock file: the lock is advisory and is released by the holder, so deleting the file does not free it.'},
     'EDIT_TYPE_NOT_ALLOWED': {
         'meaning': 'The requested --edit-type is outside the types the bank entry measured for this artifact class.',
         'agent_action': 'Pass auto (the ladder intersects the entry\'s types) or one of the entry\'s edit.types; do not widen the entry to the type you want.'},
@@ -658,6 +713,32 @@ EXPLAINER = {
     'BUDGET_EXCEEDED': {
         'meaning': 'A supplied KL or perplexity measurement crosses the budget a plan declares; the stack was refused.',
         'agent_action': 'Reduce the stacked strength or layer span, or refute the budget with a measurement at the intended strength; never drop the budget to accept a crossing.'},
+    # The delta writer used to accept --layers and drop it, so a spec that named no
+    # layer of the artifact edited every layer instead (F15). These four are the codes
+    # that path now raises, registered so an agent can branch instead of parsing prose.
+    'LAYERS_INVALID': {
+        'meaning': 'A --layers spec is not a layer set: not a number, more than one dash in '
+                   'one part, a backwards range, or nothing at all. Nothing was written.',
+        'agent_action': 'Write first-last (0-23) or a list (0,2,5). A range that ends below '
+                        'where it starts names no layer, so it refuses rather than covering '
+                        'nothing.'},
+    'LAYERS_EMPTY': {
+        'meaning': 'The layer set names no tensor the supplied delta carries, so the write '
+                   'would be byte-identical to the input while the report claimed an edit. '
+                   'Nothing was written.',
+        'agent_action': 'The refusal names the layers the delta actually edits: pass one of '
+                        'those, or drop --layers to edit all of them.'},
+    'LAYERS_UNSCOPED_TENSOR': {
+        'meaning': 'The delta carries a tensor with no block index (output.weight, '
+                   'token_embd.weight), which no layer set can confine. Nothing was written.',
+        'agent_action': 'Drop --layers to edit it, or repack the delta without that tensor and '
+                        'apply it in a separate step so each write states its scope.'},
+    'STRENGTH_NO_EFFECT': {
+        'meaning': '--strength 0 scales every delta tensor to zero, so the write would be '
+                   'byte-identical to the input. Nothing was written.',
+        'agent_action': 'Drop --strength (1.0 is the full delta) or pass a non-zero '
+                        'multiplier; a zero-strength write is not an edit and is not reported '
+                        'as one.'},
     'LAYERS_UNRESOLVED': {
         'meaning': "A layer index in a plan is outside the artifact's own layer count, or a symbolic last layer was used without an artifact to resolve it.",
         'agent_action': "Pass --gguf to resolve layer indices against the real stack, or state explicit first/last inside the artifact's layer count."},
@@ -767,6 +848,26 @@ def explain_error(code):
             'envelope': 'Failures print {"error":{"code","type","message","command"}} and, when the refusal knows the recovery step, a "next" command; argument errors exit 2. The full code table is `commands.exit_codes` (0 success, 1 stable failure, 2 argument error, 3 verify had nothing to compare).'}
 
 
+class GgufHeaderRefused(ValueError):
+    """A GGUF header cannot be parsed, so no command reads the artifact; ``code`` says how.
+
+    GGUF_HEADER_TRUNCATED: the file ends inside the header, mid-string, mid-tensor-info,
+    or before the tensor data starts (an interrupted download, a cut copy).
+    GGUF_HEADER_CORRUPT: the bytes are there and still cannot be a GGUF header (wrong
+    magic, a version outside 1..3, a metadata value type no ggml schema defines, a tensor
+    rank outside 1..4, an unknown ggml type id, or a count field too large to fit the
+    file).
+    GGUF_BODY_OVERRUN: a tensor's offset and block size put its last byte past the end of
+    the file, so the header describes data the file does not carry.
+    Raised by jdewitt/gguf_header.py before gguf.GGUFReader sees the bytes: the reader
+    raises IndexError/struct.error on these, which is a traceback with empty stdout, and
+    this tool's rule is a typed refusal instead.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
 class BudgetExhausted(RuntimeError):
     """A per-job budget (generated tokens or judge requests) ran out mid-run."""
 
@@ -844,7 +945,11 @@ class BankRefused(ValueError):
     missing layers. UNSUPPORTED_QUANT: a source tensor type this build cannot
     decode. BUNDLE_BAD_DIGEST: the entry's bundle does not hash to its pinned
     digest. Every one is raised before a byte is read from the bundle's axis, so
-    a Space never edits with an axis it could not verify.
+    a Space never edits with an axis it could not verify. Whether a bundle the
+    entry pins is otherwise usable -- and whether the payload loads in *this*
+    interpreter -- is reported as `bundle.loadable` with a blocker, not folded
+    into the digest: a torch-less Space resolves geometry legitimately and must
+    not be told a bundle is usable when it cannot read it.
     """
     def __init__(self, code, message):
         self.code = code
@@ -987,7 +1092,59 @@ class StreamRefused(ValueError):
     STREAM_REVERT_NOT_EXACT: every backed-up range was restored and read back, and
     the artifact still does not reproduce its recorded pristine digest.
     INPUT_ERROR: an operand cannot be planned at all (bad axis, bad shape, a budget
-    below the floor).
+    below the floor). ``next_command`` is the command that can make progress when one
+    exists (``--force`` for a backup that does not describe this artifact).
+    """
+    def __init__(self, code, message, next_command=None):
+        self.code = code
+        self.next = next_command
+        super().__init__(f'{code}: {message}')
+
+
+class SidecarRefused(ValueError):
+    """A revert sidecar cannot be read, trusted or restored; ``code`` names the state.
+
+    The four input states are distinct because they need four different repairs:
+    SIDECAR_MISSING (no file at the path), SIDECAR_NOT_A_FILE (a directory or special
+    file), SIDECAR_UNREADABLE (a file that is not a sidecar of either format) and
+    SIDECAR_INCOMPLETE (a writer was interrupted, so the container has no end).
+    SIDECAR_MISMATCH: the artifact matches neither the pre-edit nor the patched digest
+    the sidecar records, so it is partly reverted or foreign. REVERT_NOT_EXACT: every
+    recorded region was restored and the result still does not hash to the recorded
+    pre-edit digest, so the sidecar does not describe these bytes.
+    REVERT_SIDECAR_EXISTS: an in-place edit would overwrite the only copy of the
+    pre-edit bytes. Nothing is written for any of them, and the sidecar is never
+    consumed by a refusal. ``next_command`` carries the command that can make progress
+    (``--force`` for a mismatch, ``--dry-run`` for an unproven sidecar), because a
+    refusal with no way forward strands the caller.
+    """
+    def __init__(self, code, message, next_command=None):
+        self.code = code
+        self.next = next_command
+        super().__init__(f'{code}: {message}')
+
+
+class ResourceRefused(ValueError):
+    """A write cannot start because the host cannot hold it; ``code`` names the resource.
+
+    RESOURCE_EXHAUSTED carries ``resource`` (``disk`` or ``vram``), ``need_bytes`` and
+    ``free_bytes`` so a caller can report the shortfall without parsing prose, and the
+    message names the command that verifies the same work without needing the room.
+    """
+    def __init__(self, code, message, *, resource=None, need_bytes=None, free_bytes=None):
+        self.code = code
+        self.resource = resource
+        self.need_bytes = need_bytes
+        self.free_bytes = free_bytes
+        super().__init__(f'{code}: {message}')
+
+
+class WorkdirLocked(ValueError):
+    """A mutating route step could not take the workdir lock, so it refused cleanly.
+
+    WORKDIR_LOCKED names the holder pid and the file, and is raised instead of letting
+    two processes collide on the same candidate path and each report a measurement that
+    never happened.
     """
     def __init__(self, code, message):
         self.code = code
@@ -1477,11 +1634,13 @@ def error_code(exception):
                              BatchProbeRefused,
                              SensitivityRefused, UpdateRefused, PatchingRefused, FitRefused,
                              OnsetOrthRefused, GGUFSearchRefused,
+                             SidecarRefused, ResourceRefused, WorkdirLocked,
                              JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
                              RepackRefused, RecipeRefused, GraphTraceRefused, GraphAuditRefused,
-                             BackendRefused, BackendPrimitiveUnsupported, EngineRefused)):
+                             BackendRefused, BackendPrimitiveUnsupported, EngineRefused,
+                             GgufHeaderRefused)):
         return exception.code
     for cls, code in ((SearchRejected, 'SEARCH_REJECTED'),
                       (UnsupportedMethod, 'UNSUPPORTED_METHOD'),

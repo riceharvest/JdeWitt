@@ -1,0 +1,41 @@
+{
+ "schema_version": 1,
+ "kind": "arch-census",
+ "model": "/home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf",
+ "tensors": 833,
+ "blocks": 60,
+ "arch": null,
+ "quant_types": [
+  "F32",
+  "Q4_0",
+  "Q6_K"
+ ],
+ "post_attention_norm": 60,
+ "attn_norm": 60,
+ "pre_ffw_norm": 60,
+ "expert_tensors": 0,
+ "n_expert": null,
+ "norm_suffixes": {
+  "attn_k_norm.weight": 60,
+  "attn_norm.weight": 60,
+  "attn_q_norm.weight": 60,
+  "ffn_norm.weight": 60,
+  "post_attention_norm.weight": 60,
+  "post_ffw_norm.weight": 60
+ },
+ "last_block_tensors": [
+  "blk.59.attn_k.weight",
+  "blk.59.attn_k_norm.weight",
+  "blk.59.attn_norm.weight",
+  "blk.59.attn_output.weight",
+  "blk.59.attn_q.weight",
+  "blk.59.attn_q_norm.weight",
+  "blk.59.ffn_down.weight",
+  "blk.59.ffn_gate.weight",
+  "blk.59.ffn_norm.weight",
+  "blk.59.ffn_up.weight",
+  "blk.59.layer_output_scale.weight",
+  "blk.59.post_attention_norm.weight",
+  "blk.59.post_ffw_norm.weight"
+ ]
+}

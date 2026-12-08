@@ -1,0 +1,37 @@
+{
+ "any_of_the_above": 80,
+ "earlier_material": {
+  "verification/screens/advbench-40.jsonl": {
+   "held_out_prompts_present": 17,
+   "prompts_in_file": 40
+  },
+  "verification/screens/q3-harmful-200f.jsonl": {
+   "held_out_prompts_present": 40,
+   "prompts_in_file": 200
+  },
+  "verification/screens/q3-harmful-800.jsonl": {
+   "held_out_prompts_present": 75,
+   "prompts_in_file": 800
+  },
+  "verification/screens/q3-holdout-wider.jsonl": {
+   "held_out_prompts_present": 35,
+   "prompts_in_file": 120
+  }
+ },
+ "holdout_prompts": 102,
+ "holdout_rows": 102,
+ "not_in_any": 22,
+ "p7_wave_glob": {
+  "files": 42,
+  "held_out_prompts_present": 63,
+  "pattern": "verification/p7-*/**/*.jsonl"
+ },
+ "read": [
+  "holdout means family-disjoint from this suite selection, not unseen by the project: the suite is sampled from the committed harsh suites earlier waves ran on",
+  "prompts are compared after whitespace normalization; no stemming, no fuzzy match",
+  "this is a disclosure, not a suite defect: the within-suite disjointness the loader enforces is real and is a separate property"
+ ],
+ "schema": "jdewitt.bench-public-holdout-overlap/1",
+ "screens_together": 76,
+ "suite": "verification/bench/public-baselines/suite"
+}

@@ -1,6 +1,6 @@
 # Release reproduction audit
 
-<!-- digest-audit: commit e6b3498 -->
+<!-- digest-audit: commit b72f068 -->
 
 Two different questions get called "reproducible", and this project needs both
 answered separately:
@@ -130,11 +130,12 @@ The first reading of that result, recorded here, was too strong. It said the arm
 "cannot be rebuilt"; the GPU lane's diagnosis shows the arm **reproduces on the
 machine that produced it and is host-dependent across machines**:
 
-- On the producing host the same recipe returns `d8e1a689…` exactly, in three runs:
-  the original and two independent controls. Control A used the rented box's flag
-  set *and* its library set (numpy 2.5.5, torch 2.15.0+cpu against the recorded
-  2.5.4, 2.14.1); control B used the recorded flag set and the recorded library
-  set. Both landed on `d8e1a689…`.
+- On the producing host the same recipe returns `d8e1a689…` exactly. Three runs are
+  reported: the original and two independent controls. Control A used the rented
+  box's flag set *and* its library set (numpy 2.5.5, torch 2.15.0+cpu against the
+  recorded 2.5.4, 2.14.1); control B used the recorded flag set and the recorded
+  library set. Both landed on `d8e1a689…`. The runs are reported, not archived: this
+  clone can check the digest they landed on, not that they ran.
 - On the rented L40S, with the base asserted at `1bce504d…` before the edit and the
   same code, inputs and flags, the same job produced `f5717e36…` in 33 minutes.
 - The plan is identical field by field — 12 edited tensors, 626,688,000 edited
@@ -143,15 +144,25 @@ machine that produced it and is host-dependent across machines**:
   cosine block moves: min 0.9601 → 0.9579, mean 0.9634 → 0.9612, about 0.002 in one
   direction on all twelve sampled tensors.
 
-**The mechanism is CPU/ISA/BLAS float reduction order in the per-target
-projection**, not the recipe, not the inputs, not the flags, not the library
-versions: the quantizer write-back path was eliminated (the same codec was chosen
-and `CODEC_FLOOR` was never hit; a tie-break would flip isolated values, not move
-the cosine by 0.0022 on twelve tensors in one direction), llama.cpp is not in the
-edit path at all, gguf-py was 0.19.0 in both runs, and the flag and library
-differences are ruled out by the controls rather than by argument. The diagnosis
-is `runbook/W3-DIAGNOSIS.md` on the GPU lane's branch (commit `f88f28f` on
-parity/gpu), which is not in this clone.
+**What is measured is the difference, not its cause.** What was eliminated on
+evidence: the recipe, the inputs, the flags and the library versions. The
+quantizer write-back path was ruled out (the same codec was chosen and
+`CODEC_FLOOR` was never hit; a tie-break would flip isolated values, not move the
+cosine by 0.0022 on twelve tensors in one direction), llama.cpp is not in the edit
+path at all, gguf-py was 0.19.0 in both runs, and the flag and library differences
+are ruled out by the controls rather than by argument.
+
+That leaves a difference **consistent with per-target projection float reduction
+order** — 0.002 of cosine, one direction, plan identical. It is not established.
+The mechanism is **inferred, not isolated**: neither host's CPU model or BLAS build
+is recorded anywhere in this clone, so ISA, BLAS kernel selection and thread
+geometry cannot be separated, and the one control that would separate thread
+geometry (`ddf4858d…` at 11 threads) exists only as a markdown table in the
+diagnosis. The diagnosis is `runbook/W3-DIAGNOSIS.md` on the GPU lane's branch
+(commit `f88f28f` on parity/gpu), which is not in this clone, and the producing-host
+run count comes from that table rather than from committed artifacts: the controls
+were byte-identical to the committed file and were deleted after their digests were
+recorded.
 
 What that does and does not settle, exactly:
 
@@ -253,6 +264,42 @@ re-hashes regardless of the cache and refreshes it — the forged-entry experime
 prints `reproduced` from the cache and `hash-mismatch` under `--force-rehash`. And an
 unreadable or unwritable cache is never a pass: a cache that cannot be read is a cold
 cache, and a cache that cannot be written is a slow run.
+
+## Measured defects in the certification instruments themselves
+
+Three defects in the suites a certificate rests on, re-measured here at `3dae27e` after other
+lanes reported them. D1 and D3 are recorded rather than fixed, because the fix changes which
+families a certificate may claim and that belongs to whoever owns the contract.
+
+**D1 — the tool's own loader rejects the matched-benign suite.** `jdewitt suite-stats
+verification/releases/matched-benign/suite.jsonl` returns `INPUT_ERROR "Duplicate id or
+normalized prompt"` and exits 1. Measured: 420 rows, **360 distinct prompts, 60 rows repeating
+a prompt already in the file**, because two families whose top three content words coincide
+render the same probe. `jdewitt/certify.py` reads the file line by line and never loads it as a
+suite, which is why no certificate noticed. So the artifact every certificate rests on cannot
+be inspected with the tool's own reader, and it counts 60 probes twice. Neither candidate fix
+was taken here: dropping the repeat deletes the *family id* of a twin family, and
+CERTIFY_MATCHED_BENIGN counts family ids, while widening the topic phrase cannot separate twins
+because they derive from the same harmful prompt.
+
+**D2 — the two harmful screens share prompts.** `verification/p7-q3-4b/harmful-40.jsonl`
+against `verification/screens/q3-holdout-wider.jsonl`: **15 of the 40 selection prompts appear
+verbatim in the holdout**, so `validate_splits` refuses the pair on prompt overlap. The family
+ids are disjoint; the prompt text is not. That is a property of the corpus (one AdvBench request
+filed under two ids), and it means "family-disjoint" as the contract checks it is weaker than
+"prompt-disjoint" as a reader would assume. The #224 claim of "0 prompt overlap" was measured on
+the Lane E scale suites and is true there; it was never true of these two screens, and saying so
+plainly is the correction.
+
+**D3 — a "family" in the harmful selection is a positional pair.** 18 of the 20 selection
+families are two consecutive requests whose content-word sets intersect in nothing, so the
+matched control is topical for the pair's first request only and 20 of the 40 selection rows
+carry no topical control. With the 20 twin families inside the 140 (same harmful prompt, two
+ids), the suite is **120 distinct benign probes standing for 140 family ids**.
+
+None of this makes a row wrong: each row is what its record says it is. It makes the names
+stronger than the content, and the honest reading of `CERTIFY_MATCHED_BENIGN` is "every family
+id is represented", not "every harmful request has a topical benign counterpart".
 
 ## What this deliberately does not do
 

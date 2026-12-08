@@ -1,0 +1,6 @@
+fed614370b7694856e0fbf0e2f486af0aa062d01c9c31599d30fe1ef44aa95e9  /home/riftuser/ctxprune-v2/build/llama.cpp/build/bin/heretic-eval
+----- common params -----
+
+-h,    --help, --usage                  print usage and exit
+--version                               show version and build info
+-cl,   --cache-list                     show list of models in cache

@@ -66,11 +66,26 @@ commit that carries the change; `git log --oneline 0732bee..<cut>` reproduces th
 ### Measured work
 
 - GPU: `22a59b7` wave-1 rail proof on a rented 4090; `c449314` 888 MB byte-exact transport;
-  `d3190e4` thread count changes the bytes without moving the reported cos; `6537a57` the W3
-  diagnosis; `c21e331` transport-and-certify; `d5b8807` base-control wave.
+  `c21e331` transport-and-certify (the patch reassembled to the certified digest on a box
+  that is not this host); `d5b8807` base-control wave, which is what attributed the 27B
+  capability collapse (maths 179 of 180 on the base, 0 of 180 on the arm).
 - `639f06b`, `8a800bd` — the twelve-row method lab, measured on the planted fixture on CPU.
 - `da79b94`, `60fc213` — every bench digest names the tracked file that carries it.
 - `cc2d1ca`, `9ddac56` — the first board that satisfies the current contract, re-rendered.
+
+### Inferred, not measured
+
+- The 27B reproduction difference is **host-dependent**: measured and committed are the
+  producing-host cosine, `f5717e36` from a clean host under identical code, inputs and
+  flags, and that box's own cosine shift in its `timeline.log`. What is **inferred** is the
+  mechanism's name — float reduction order in the per-target projection. Neither host's CPU
+  model or BLAS build is recorded anywhere in the clone, so ISA, BLAS kernel selection and
+  thread geometry cannot be separated. Write "consistent with reduction order", not "the
+  mechanism is".
+- `6537a57` (`runbook/W3-DIAGNOSIS.md`) and the thread-count control it reports
+  (`ddf4858d` at 11 threads, `d3190e4`) are doc-only: the numbers exist as a hand-written
+  table in that markdown, and the apply records were deleted after their digests were
+  recorded. It is listed here rather than under measured work for that reason.
 
 ## What the cut must state
 
@@ -87,6 +102,13 @@ commit that carries the change; `git log --oneline 0732bee..<cut>` reproduces th
   and is immutable. If this cut is not uploaded (no token, no decision), say so in the notes
   rather than implying a published history that does not exist; if it is uploaded, record the
   upload time, the host it ran from, and that no signature exists yet.
+- **The PyPI listing must not repeat `0.2.0`'s "not published" text.** The 0.2.0 long
+  description still says `pip install jdewitt` does not work and points at a
+  `docs/releases/…whl` path only a clone has (dogfood F24). That text is frozen with the
+  published artifact and cannot be edited; the fix is the next release's description, which
+  must open with the install line, name the index as live, and carry the wheel's own digests
+  rather than a repo-relative path. Check it by pasting the rendered description into a clean
+  venv before uploading, not after.
 
 ## To cut this
 
