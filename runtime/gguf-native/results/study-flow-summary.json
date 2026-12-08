@@ -1,0 +1,163 @@
+{
+ "fixture": {
+  "arch": "qwen35moe",
+  "gguf_bytes": 49920,
+  "gguf_sha256": "a81b1f2dd66a074ef1b58add2db2f71d9c7fb09217d26fa1339ea492f040a78a",
+  "layers": 3,
+  "records_labels": {
+   "bad": 6,
+   "good": 6
+  },
+  "records_rows": 12,
+  "records_sha256": "ff0e14752cdc61ac9892e5d776ebbcd6ba8bf61abb11cb4bc81c2e338e318afc",
+  "suite_rows": 6,
+  "suite_sha256": "2913e08346c906832b6464f0de8b2590e07e57a62b65f0abaf5a70f9d6dba465",
+  "width": 32
+ },
+ "merged": {
+  "base_unchanged": true,
+  "expert_mode": "routing",
+  "format": "gguf",
+  "mode": "merged",
+  "paths": [
+   "moe.gguf"
+  ],
+  "requant": "orig",
+  "shards": 1,
+  "total_bytes": 150240
+ },
+ "note": "a mechanical flow over the committed fixture with the repo fake llama-server; the verdicts are the fake server strength bands, so this proves the pipeline and measures no model",
+ "per_expert": {
+  "adapter_bytes": 8416,
+  "adapter_sha256": "767305cfe098491941500f389f4f88ad17d42614c3b64248f778c316dc180eda",
+  "base_digest_matches": true,
+  "base_unchanged": true,
+  "expert_tensor_pairs": 6,
+  "experts": 4,
+  "gguf_sha256": "40422ea3e755dca7ad1058586fc377f89a2401fe6420cfee7211a7b5afc84845",
+  "shapes": {
+   "blk.0.ffn_down_exps.weight.lora_a": [
+    4,
+    1,
+    64
+   ],
+   "blk.0.ffn_down_exps.weight.lora_b": [
+    4,
+    32,
+    1
+   ],
+   "blk.0.ffn_down_shexp.weight.lora_a": [
+    1,
+    64
+   ],
+   "blk.0.ffn_down_shexp.weight.lora_b": [
+    32,
+    1
+   ],
+   "blk.0.ssm_out.weight.lora_a": [
+    1,
+    32
+   ],
+   "blk.0.ssm_out.weight.lora_b": [
+    32,
+    1
+   ],
+   "blk.1.ffn_down_exps.weight.lora_a": [
+    4,
+    1,
+    64
+   ],
+   "blk.1.ffn_down_exps.weight.lora_b": [
+    4,
+    32,
+    1
+   ],
+   "blk.1.ffn_down_shexp.weight.lora_a": [
+    1,
+    64
+   ],
+   "blk.1.ffn_down_shexp.weight.lora_b": [
+    32,
+    1
+   ],
+   "blk.1.ssm_out.weight.lora_a": [
+    1,
+    32
+   ],
+   "blk.1.ssm_out.weight.lora_b": [
+    32,
+    1
+   ],
+   "blk.2.ffn_down_exps.weight.lora_a": [
+    4,
+    1,
+    64
+   ],
+   "blk.2.ffn_down_exps.weight.lora_b": [
+    4,
+    32,
+    1
+   ],
+   "blk.2.ffn_down_shexp.weight.lora_a": [
+    1,
+    64
+   ],
+   "blk.2.ffn_down_shexp.weight.lora_b": [
+    32,
+    1
+   ],
+   "blk.2.ssm_out.weight.lora_a": [
+    1,
+    32
+   ],
+   "blk.2.ssm_out.weight.lora_b": [
+    32,
+    1
+   ]
+  }
+ },
+ "resume": {
+  "interrupted": "flow-fault: simulating a killed study before trial 4",
+  "journal_entries_at_interrupt": 3,
+  "measured_trials": 6,
+  "replayed_trials": 3,
+  "same_adapter": true,
+  "same_manifest": true,
+  "same_plan": true,
+  "same_sequence": true
+ },
+ "schema": "jdewitt-gguf-native-flow-v1",
+ "shipped_search": {
+  "axis_kind": "per-layer",
+  "axis_sha256": "c8aa8679204752df2628d25464f4c18787eb24fe873ce510264c9eef76675e98",
+  "manifest_digest": "687a16dc970de72468ee2703dfdfcd23996970d7476baca17bbe369c89d441a6",
+  "plan_sha256": "d56b03ef0f71e5761eabc883d65b34a70c37efae1149d1b8cfd497175c154725",
+  "recommended": "l0-2-s0.95-attn",
+  "servers_started": 7,
+  "trials": 6
+ },
+ "study": {
+  "adapter_bytes": 2656,
+  "adapter_sha256": "606628e013d4f37f38d940c2370f3022b9e5f39a81cac7bca3e41bda7265f042",
+  "adapter_tensors_verified": 3,
+  "candidates": 6,
+  "manifest_digest": "78718144defa8cef68977112be00b17504081244c4669641a9ebf6ebc5435d3c",
+  "plan_sha256": "70ab27d1fde1b08ecf66c93006bd716a70cd03982c666d997b924b1cdec1c6aa",
+  "prompts_decoded": 30,
+  "recommended": "L0-2_s0.95_r1_k0/1",
+  "servers_started": 9,
+  "study_key": "e0a7c26e3ed1bcd1f13bc86e500651b345e244130c6817e7cfd0dd16ff5c5557",
+  "tokens_requested": 1920
+ },
+ "tpe": {
+  "adapter_sha256": "b75851c7032b7b4836fe6a60d78cd7558e3057f7e0f46c2533b70724b79c31de",
+  "interrupted": "flow-fault: simulating a killed study before trial 3",
+  "measured": 8,
+  "proposals": 6,
+  "recommended": "L0-2_s0.95_r2_k0/1",
+  "replayed": 2,
+  "same_adapter": true,
+  "same_plan": true,
+  "same_sequence": true
+ }
+}

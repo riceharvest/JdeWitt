@@ -1279,3 +1279,46 @@ def gguf_search_command(args):
         manifest_out=args.manifest_out, dry_run=args.dry_run,
         events_in_report=bool(args.events),
         axis_row=args.rank_row, dtype=args.dtype)
+
+
+# --------------------------------------------------- axis from capture (GGUF-native)
+# Appended as its own section rather than threaded into the loaders above: the search
+# below is unchanged, and this adds the one operand a caller with an artifact and suites
+# could not supply before -- the direction itself.
+
+def axis_from_records(records, *, gguf=None, method='mean', rank=1, kinds=None,
+                      out_path=None):
+    """Fit the search's axis from capture records, so no precomputed ``--axis`` is needed.
+
+    Phase 5 task 5.1/5.2 of the parity plan: ``gguf-search`` used to require an axis file
+    fitted somewhere else (on HF weights, by another tool). A capture fit produces the same
+    rows -- a GGUF capture off the artifact writes the same records contract the HF capture
+    writes -- so this bridge fits the axis through ``jdewitt.gguf_capture.fit_axis`` and
+    returns the ``AxisSource`` the loop already consumes, one direction per layer.
+
+    ``gguf`` is only used for the width check the command also performs, so a caller that
+    fits before naming the artifact still gets a usable source.
+    """
+    from . import gguf_capture
+
+    if records is None:
+        raise GGUFSearchRefused(
+            'RECORDS_UNREADABLE',
+            'no capture records: an axis is fitted from rows, and no rows were named')
+    fitted = gguf_capture.fit_axis(gguf_capture.load_records(records), method=method,
+                                   rank=rank, kinds=kinds, out_path=out_path)
+    rows = gguf_capture.axis_rows(fitted['payload'])
+    layers = {index: np.ascontiguousarray(rows[index]) for index in range(rows.shape[0])}
+    source = AxisSource(kind='per-layer', rank=int(rows.shape[1]), width=int(rows.shape[2]),
+                        path=str(out_path if out_path is not None else records),
+                        sha256=str(fitted['axis_sha256'] or '<unwritten>'),
+                        layers=layers)
+    if gguf is not None:
+        targets, width = lora_targets(gguf)
+        if int(source.width) != int(width):
+            raise GGUFSearchRefused(
+                'AXIS_UNREADABLE',
+                f'the fitted axis is {source.width}-wide but {gguf} writes a {width}-wide '
+                f'residual stream; the rows were captured at a different width',
+                layers=len(layers), targets=len(targets))
+    return source
