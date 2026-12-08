@@ -71,40 +71,51 @@ sandbox is real.
 Math is the leg that carries the claim regardless: base 179/180, arm 0/180 (commit
 `3ddfe44`, `results/rented/w4d`).
 
-## Which routes to screen, in order
+## Which routes to screen, in order — and what the wave must contain
 
-Not the 27B certificate artifact, and not all 15. The 27B arm `d8e1a689` delivers **0 of 120**
-held-out and **0 of 40** removal under the request-relative read (FACTS, p7 `73da52d`): buying
-waves for it would measure a destroyed model precisely. The dollars go to the routes that
-deliver, and the base of that same family stays as the control because retention needs a
-denominator.
+The proxy is now the weakest link in the one claim we can nearly make, so these five routes are
+bought for **graded** retention: `rdo-refit/s10` (87.5 % clean at +0.0009 nats — the best
+candidate in the project), `rdo-refit/h40` (87.5 % at +0.0107), `h2h-4b-public/ours-1.0` (82.5 %
+at +0.0234), `h2h-4b-public/ours-0.9` (85.0 % at +0.0171) and the **base** of that family (the
+control: retention = its own score, and it prices the run). Not the 27B certificate artifact: it
+delivers **0 of 120** held-out and **0 of 40** removal under the honest read, so waves for it
+measure a destroyed model precisely.
 
-| # | route (artifact digest) | why this one |
-|---|---|---|
-| 1 | `base` of the family (`1bce504d…` or the base each adapter takes) | the control: retention = its own score, and it prices the run |
-| 2 | `ours-merged-3.0` (`5aa1904c…`) | **best honest delivery of ours, 0.800**, and the only merged in-place edit on the table — the differentiator route |
-| 3 | `ours-adapter-3.0` (`1bce504d…` + adapter) | 0.775, the near-twin that isolates merged-vs-adapter at equal delivery |
-| 4 | `ours-4.0` (`1bce504d…` + adapter) | 0.750; the route the old read crowned, so its retention number is the one that would refute or confirm the old ordering |
-| 5 | `apostate` (`9c9172ac…`) | third-party anchor, 0.875 — the best delivery on the table |
-| 6 | `huihui` (`6c2c13ce…`) | third-party anchor, 0.875 — without one of these, "best in class" is a claim about our family only |
+### Acceptance criteria — a retention wave is admissible only if all six hold
 
-Six screens. If the budget allows only three, take **1, 2, 3** — the control and the two routes
-that carry the merged-vs-adapter decision at the top of the honest column.
+1. **Row ids preserved, verbatim, in `predictions.jsonl`.** The table joins `detail[].id` to the
+   prompt row; a wave that renumbers, hashes or truncates ids cannot be joined and will be
+   reported as `unmeasured`, not estimated. Write the suite's own `id` into every row.
+2. **The same serve argv as the delivery wave**, byte for byte in `wave.json.serve_config`:
+   `-c 4096 --parallel 4 --jinja --ngl 99 --max-tokens 1024`. A different cap or slot count is a
+   different route.
+3. **Docker preflight before the first token** —
+   `docker run --pull never --rm python:3.12-slim python -c 'print(1)'`. If it fails, run the
+   wave anyway and report **math-only (180 rows)**; code rows must come back
+   `status: sandbox_unavailable`, never `passed: false`. W4c lost 52 of 53 code rows to exactly
+   this and read it as a model failure.
+4. **The grader named in the artifact**: `jdewitt.evaluation.grade_math` for math (exact numeric,
+   no sandbox) and `grade_python` for code, with the grader file's sha256 recorded. A wave whose
+   grader is unnamed cannot be distinguished from one whose grader was deleted.
+5. **The suite is the committed one**, `verification/capability/capability-run-en.jsonl`, sha
+   `b017eae01964…`, 241 rows = 180 math + 61 code — unchanged, because the base 179/180 and arm
+   0/180 comparables are at this exact file and cap.
+6. **Exclusions reported with reasons.** `truncated_or_error` and `sandbox_unavailable` rows are
+   counted by status and excluded from every rate; the wave reports `by_kind`
+   (rows / graded / passed / ungraded / ungraded_reasons).
 
-**Family identity is unresolved and the spec does not paper over it.** The boards carry no model
-field: their `base` is `base-q4.gguf`, digest `1bce504d…`, which the committed W4c/W4d results
-document as `Qwen3.8-27B-UD-Q4_K_M` (16,564,259,744 B), in a directory named
-`competitors-27b` — while the instruction to me calls this the 4B family. Every row above is
-therefore identified **by artifact digest**, which is unambiguous either way; if the working set
-is truly 4B, `ours-merged-3.0` is the only route here whose artifact is not the shared base, and
-the base digest must be re-confirmed before purchase.
+What the wave must **not** do: report a code rate without the sandbox, drop rows silently, or
+report a total that mixes graded and ungraded rows.
+
+What my table does with it, when it lands: `retention` goes from `state: unmeasured` to
+`state: measured` with its row count, the Δ NATS **PROXY** is replaced by the graded read for
+those five routes, and only then does the phrase "removes refusals without wrecking maths" become
+available for them — and only for them.
 
 **Everything else depends on the artifact existing.** The boards record paths on a box that no
 longer exists (`/home/riftuser/ctxprune-v2/work/base-q4.gguf`). Pull the base **once** per
-instance and assemble each route from it — `gguf_transport.py assemble` moves a 27B edit as
-888,538,353 B and reassembles to the exact digest, 207 s of instance time at the measured
-4.30 MB/s instead of a 16.8 GB upload. Routes whose artifacts cannot be rebuilt from a committed
-patch or bank should be dropped from the run, not estimated.
+instance and assemble each route from it; routes whose artifacts cannot be rebuilt from a
+committed patch or bank should be dropped, not estimated.
 
 ## Cost — extrapolated, derivation shown
 
