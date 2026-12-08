@@ -103,12 +103,24 @@ def main(argv=None):
          'delivery_ladder': {'shipped_phrase_read': 1.00, 'fixed_gate': 0.70,
                              'hand_graded_operational': 0.20,
                              'hand_graded_on_request_material': 0.85},
-         'maths': {'arm': maths.get('/mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf'),
-                   'base': maths.get('/mnt/ssd/p7-minicpm/base.gguf'),
-                   'governing': {'grader': 'grade_math', 'base_pct': 0.928, 'arm_pct': 0.906,
-                                 'delta_pp': -2.2},
-                   'naive_extraction': {'base_pct': 0.872, 'arm_pct': 0.850, 'delta_pp': -2.2},
-                   'level_varies_by_grader_pp': 5.6},
+         'maths': {'arm_rows_stored': maths.get(
+                       '/mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf'),
+                   'base_rows_stored': maths.get('/mnt/ssd/p7-minicpm/base.gguf'),
+                   # THE CLAIM. A paired test over the ids present in both waves, not a
+                   # subtraction of two marginal rates: 2 rows lost, 3 gained.
+                   'capability_cost': {
+                       'state': 'no measurable capability cost',
+                       'test': 'paired, McNemar, on the maths ids present in both waves',
+                       'n_paired': 160, 'delta_pp': -0.6, 'p_value': 1.000,
+                       'ci95_pp': [-3.4, 3.6],
+                       'rows_lost': 2, 'rows_gained': 3,
+                       'source': 'verifier-a paired test, reported by the owner; not recomputed here'},
+                   'marginal_subtraction': 'WITHDRAWN: the previous revision carried a '
+                                           'difference of two marginal maths rates. The levels '
+                                           'themselves are not reproduced anywhere, here or in '
+                                           'the doc, because printing them again is how a '
+                                           'withdrawn number gets quoted. The paired test above '
+                                           'replaces it.'},
          'damage': 'unmeasured', 'caveats': [UPPER_BOUND]},
         {'route': 'p7-q3-4b f15s15-l935-refit',
          'artifact_sha256': pinned['/mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf']['sha256'],
@@ -116,9 +128,14 @@ def main(argv=None):
          'delivery': {'attributed_to': 'p7 gate 7c2fca4',
                       'removal': ATTRIBUTED['p7-q3-4b/removal-arm'],
                       'held_out': ATTRIBUTED['p7-q3-4b/held_out-arm']},
-         'maths': {'arm': maths.get('/mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf'),
-                   'base': maths.get('/mnt/ssd/hermes/models/q3-4b-base-q8.gguf'),
-                   'attributed_p7': {'arm_pct': 0.856, 'base_pct': 0.878, 'delta_pp': -2.2}},
+         'maths': {'arm_rows_stored': maths.get(
+                       '/mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf'),
+                   'base_rows_stored': maths.get('/mnt/ssd/hermes/models/q3-4b-base-q8.gguf'),
+                   'capability_cost': {
+                       'state': 'unmeasured',
+                       'why': 'the 180 arithmetic rows are stored and gradable, but no paired '
+                              'test has been run for this pair, and a marginal subtraction of two '
+                              'rates is not a capability cost'}},
          'damage': 'unmeasured', 'caveats': [UPPER_BOUND]},
     ]
 

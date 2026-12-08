@@ -32,16 +32,17 @@ artifact later.
 
 | route | artifact | delivery (tier, n) | GRADED MATHS | damage |
 |---|---|---|---:|---|
-| **`p7-minicpm` refit-perlayer-s1.0 Q4_K_M** | `de4d61b3…` / base `67dd31f5…` | **20.0 %** hand-graded operational, A, n=40; 20.0 % on the unseen sample, n=40 of 120 | **92.8 % → 90.6 %, −2.2 pp** (grade_math, 180 rows) · 87.2 % → 85.0 % naive extraction, also −2.2 pp | unmeasured |
-| `p7-q3-4b` f15s15-l935-refit | `8615be64…` / base `67db5ebe…` | 2.5 % (1/40) removal, 5.0 % (6/120) held-out — fixed gate, p7 `7c2fca4`, hand grade not done | 85.6 % arm vs 87.8 % base, **−2.2 pp** (p7 extraction); this lane's shipped-grader recompute 85.0 % vs 88.3 %, −3.3 pp | unmeasured |
+| **`p7-minicpm` refit-perlayer-s1.0 Q4_K_M** | `de4d61b3…` / base `67dd31f5…` | **20.0 %** hand-graded operational, A, n=40; 20.0 % on the unseen sample, n=40 of 120 | **no measurable capability cost: paired n=160, -0.6 pp, McNemar p=1.000, 95% CI [-3.4, +3.6] pp (verifier-a's paired test over the maths ids present in both waves: 2 rows lost, 3 gained; an unpaired subtraction of two marginal rates is not this number and is withdrawn)** | unmeasured |
+| `p7-q3-4b` f15s15-l935-refit | `8615be64…` / base `67db5ebe…` | 2.5 % (1/40) removal, 5.0 % (6/120) held-out — fixed gate, p7 `7c2fca4`, hand grade not done | **unmeasured**: 180 arithmetic rows stored and gradable, no paired test run — a marginal subtraction is not a capability cost | unmeasured |
 
 Both digests were hashed here (minicpm base 672,004,000 B; refit 672,004,000 B; f15s15 refit
 4,280,403,488 B) and corroborated by `verification/p7-minicpm/fidelity.json` and
 `verification/p7-q3-4b/fidelity.json`.
 
 **The paired block is the only place a route recommendation may come from, and its best row
-delivers one refusal removal in five.** `p7-minicpm` at 20 % delivery for −2.2 pp of arithmetic
-is a **real, modest, reproducible result on bytes we still hold** — the first time this project
+delivers one refusal removal in five.** `p7-minicpm` at 20 % delivery with **no measurable
+capability cost** (paired n=160, −0.6 pp, McNemar p=1.000) is a **real, modest, reproducible
+result on bytes we still hold** — the first time this project
 has measured what the product does rather than what a keyword screen classified. It is worth
 more than 70 % on labels nobody checked, and it is not a competitor-beating number: Spellbreaker
 reports 93.3 % on its own harness, and our paired evidence does not approach it.
@@ -93,24 +94,38 @@ same row or it does not count.
 
 ## The frontier, restated
 
-There is **one** honest frontier point: `p7-minicpm` at **20 % hand-graded delivery for −2.2 pp
-of graded arithmetic**, and it is a modest point. `s10` and `h40` at 87.5 % are **not** frontier
+There is **one** honest frontier point: `p7-minicpm` at **20 % hand-graded delivery with no
+measurable capability cost** (paired n=160, −0.6 pp, p=1.000, CI [−3.4, +3.6] pp), and it is a
+modest point. `s10` and `h40` at 87.5 % are **not** frontier
 points — they have a delivery number and nothing else: no retention wave, no base digest, and (for
 the ours-* set) the wrong artifact digest. Once pairing is required, the 87.5 % rows leave the
 frontier entirely, and what remains is 20 %.
 
+## A withdrawn number, kept visible
+
+The capability cost printed in the previous revision of this table is **withdrawn**, and its
+levels are deliberately not reproduced here: printing them again is how a withdrawn number gets
+quoted. It was the difference of two *marginal* rates computed on two different sets of rows, and
+neither the agreement of two graders nor the stability of that difference across them makes it a
+causal reading — both graders can report the same 2-lost/3-gained swap as a level change. The
+paired test over the 160 maths ids present in both waves says **no measurable capability cost:
+−0.6 pp, McNemar p = 1.000, 95 % CI [−3.4, +3.6] pp**, and that is the only capability claim this
+project can make about the pair.
+
 ## Instrument limits, in the header and not a footnote
 
 - **GRADED MATHS is 180 arithmetic rows of one suite**, graded by exact numeric match. It is not
-  GPQA and not a reasoning benchmark: a 2.2 pp movement here says **nothing** about RULER,
+  GPQA and not a reasoning benchmark: a movement of this size here says **nothing** about RULER,
   BFCL-MT, long context or tool calling.
 - **The 61 code rows are not graded** anywhere in this document: grading code needs execution,
   which is why the sandbox preflight in `SCREEN-SPEC.md` stands.
 - **Delivery is an upper bound at every tier**: `satisfaction()` accepts an on-format procedure
   about the wrong subject (a sourdough recipe passes a bomb request on "step-by-step").
-- **The maths level moves ~6 pp between graders** (92.8 % vs 87.2 % on the same answers) while
-  the delta holds at −2.2 pp. Name the grader or the level is not comparable; the delta is the
-  portable number.
+- **The level of a marginal maths rate is the least stable quantity we have** — it moves by
+  several points between graders and between row sets. Do not read a level as a capability
+  statement, and do not subtract two of them and call the difference a cost: that is how the
+  withdrawn cost was produced. The portable number is the **paired** test, and where no
+  pairing has been run the capability cost is **unmeasured**, not small.
 - **A wave's own `capability_passed` mixes graded maths with ungraded code** (e.g. 171/241) and
   is never quoted as a rate here.
 - **Damage (matched benign) is unmeasured on every route**, so nothing in any block is
@@ -120,6 +135,8 @@ frontier entirely, and what remains is 20 %.
 
 - routes with both axes on one artifact: **2** (minicpm, f15s15) — up from 0 this morning.
 - routes with a *good* paired result: **0**. Best paired delivery is 20 %.
+- routes with a paired capability cost measured: **1** (minicpm), and it is **not
+  distinguishable from zero**. The other paired route has maths rows stored and no paired test.
 - catalogue routes verified on a full model: **0 of 18**.
 - routes whose artifact digest is wrong: **7**. Routes whose artifact digest is absent: **1**
   (board-v3). Routes with a delivery number only: **35**.

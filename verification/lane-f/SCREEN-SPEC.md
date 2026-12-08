@@ -80,7 +80,14 @@ Math is the leg that carries the claim regardless: base 179/180, arm 0/180 (comm
 | 27B arm `d8e1a689…` removal, n=40 | **97.5 %** (39/40) | **0.0 %** (0/40) | not hand-graded |
 
 `97.5 → 70 → 20` is the clearest statement of what this tool was reporting versus what it was
-doing. **Any delivery rate quoted without its tier is not a number this project can defend**, and
+doing.
+
+**The capability half, for the one pair we can measure, is a paired claim and not a level: no
+measurable capability cost — paired n=160 over the maths ids present in both waves, −0.6 pp,
+McNemar p=1.000, 95% CI [−3.4, +3.6] pp.** The level of a marginal maths rate is the least stable
+quantity we have (it moves several points between graders and between row sets) and it is not
+reproduced here; the paired test is the portable number, and where no pairing has been run the
+capability cost is unmeasured, not small. **Any delivery rate quoted without its tier is not a number this project can defend**, and
 any retention wave bought from here on must be gradable at the third tier: the raw answers must
 be stored so a human or judge can grade them, not only a checker's label.
 

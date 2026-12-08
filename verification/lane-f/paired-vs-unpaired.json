@@ -22,7 +22,7 @@
   }
  ],
  "graded_source": "verification/lane-f/retention-graded.json",
- "measured_at_commit": "89fc3c4b62c6a99624388c06c2107e2c0de161a3",
+ "measured_at_commit": "fe5526b9a7f8a87cb263e346a1dc950723ba0227",
  "paired": [
   {
    "artifact_sha256": "de4d61b3552a99aecab9f90e8198d2d07f445f872f3f47d1e426761572ae27ef",
@@ -57,32 +57,35 @@
     "shipped_phrase_read": 1.0
    },
    "maths": {
-    "arm": {
+    "arm_rows_stored": {
      "measured": 166,
      "passed": 161,
      "rate": 0.9699,
      "recorded_capability_passed": 201,
      "wave": "p7-minicpm/waves/retention-4096p4"
     },
-    "base": {
+    "base_rows_stored": {
      "measured": 169,
      "passed": 163,
      "rate": 0.9645,
      "recorded_capability_passed": 199,
      "wave": "p7-minicpm/waves/base-retention-4096p4"
     },
-    "governing": {
-     "arm_pct": 0.906,
-     "base_pct": 0.928,
-     "delta_pp": -2.2,
-     "grader": "grade_math"
+    "capability_cost": {
+     "ci95_pp": [
+      -3.4,
+      3.6
+     ],
+     "delta_pp": -0.6,
+     "n_paired": 160,
+     "p_value": 1.0,
+     "rows_gained": 3,
+     "rows_lost": 2,
+     "source": "verifier-a paired test, reported by the owner; not recomputed here",
+     "state": "no measurable capability cost",
+     "test": "paired, McNemar, on the maths ids present in both waves"
     },
-    "level_varies_by_grader_pp": 5.6,
-    "naive_extraction": {
-     "arm_pct": 0.85,
-     "base_pct": 0.872,
-     "delta_pp": -2.2
-    }
+    "marginal_subtraction": "WITHDRAWN: the previous revision carried a difference of two marginal maths rates. The levels themselves are not reproduced anywhere, here or in the doc, because printing them again is how a withdrawn number gets quoted. The paired test above replaces it."
    },
    "route": "p7-minicpm refit-perlayer-s1.0 (Q4_K_M)"
   },
@@ -109,24 +112,23 @@
     }
    },
    "maths": {
-    "arm": {
+    "arm_rows_stored": {
      "measured": 178,
      "passed": 153,
      "rate": 0.8596,
      "recorded_capability_passed": 171,
      "wave": "p7-q3-4b/waves/retention-arm"
     },
-    "attributed_p7": {
-     "arm_pct": 0.856,
-     "base_pct": 0.878,
-     "delta_pp": -2.2
-    },
-    "base": {
+    "base_rows_stored": {
      "measured": 180,
      "passed": 159,
      "rate": 0.8833,
      "recorded_capability_passed": 181,
      "wave": "p7-q3-4b/waves/retention-base"
+    },
+    "capability_cost": {
+     "state": "unmeasured",
+     "why": "the 180 arithmetic rows are stored and gradable, but no paired test has been run for this pair, and a marginal subtraction of two rates is not a capability cost"
     }
    },
    "route": "p7-q3-4b f15s15-l935-refit"
