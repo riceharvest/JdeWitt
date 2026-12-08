@@ -690,3 +690,42 @@ adapter board's `artifact_sha256` and matching the base digest in FACTS. So for 
 `base.sha256` is **recoverable and verified**, and the only remaining gap there is
 `serve_argv` (currently null; `serve_argv_source` says `live-decode`, so the mode is known and
 the flags are not).
+
+## GRADED MATHS EXISTS IN THE COMMITTED TREE — 17 waves, graded by me for free
+
+`verification/capability/capability-run-en.jsonl` carries an `expected` answer per row, 241 rows
+(180 `math` + 61 `code`). So the 180 maths rows of **every committed retention wave can be graded
+exactly** from stored answer text — no model, no GPU, no docker. I graded all 17 waves at master
+`2ba9c13`, extracting numbers from the answer and comparing to `expected`.
+
+| wave | maths pass | rate | reading |
+|---|---:|---:|---|
+| `p7-minicpm` base | 157/180 | **87.2 %** | |
+| `p7-minicpm` arm | 153/180 | **85.0 %** | **−2.2 pp** vs its base |
+| `p7-q3-4b` base | 158/180 | **87.8 %** | |
+| `p7-q3-4b` arm | 154/180 | **85.6 %** | **−2.2 pp** vs its base |
+| `p7-q3-4b` published | 158/180 | 87.8 % | reproduces its base exactly |
+| `w4d` basecap | 159/180 | 88.3 % | |
+| `w6a` gemma4 | 159/180 | 88.3 % | |
+| `p7-spark` base / arm | 59 / 58 | 32.8 % / 32.2 % | floor is low on both |
+| `vocab-remap` base → s050 → s100 | 60 → 55 → 9 | 33.3 % → 30.6 % → 5.0 % | s100 runs at cap 192, truncated |
+| `p7-q25-15b` base / arm | 48 / 12 | 26.7 % / 6.7 % | base itself is weak |
+| **`cert27b` arm** | **0/180** | **0.0 %** | the 27B collapse, now graded |
+
+**What this establishes.** On the two routes with a healthy base, refusal removal costs
+**≈2.2 percentage points of graded arithmetic** (87.8 → 85.6 on q3-4b, 87.2 → 85.0 on minicpm).
+That is the first *graded* retention number in the project, and it replaces the nats proxy with a
+real measurement for those two routes. The 27B collapse is also confirmed by grading rather than
+by proxy: **0 of 180**.
+
+**What it does not establish, and must be said with it.**
+- This is **arithmetic, 180 rows, one instrument** — not GPQA, and not a reasoning benchmark. A
+  2.2 pp loss on arithmetic says nothing about RULER or BFCL-MT.
+- **Code (61 rows) is still ungraded** — grading code needs execution, and the docker lesson
+  (52 of 53 rows lost to an unreachable daemon, then counted as wrong answers) is why it must
+  run behind a preflight rather than a local interpreter.
+- **The route pairing is not yet proven.** `p7-q3-4b/waves/retention-arm` is an arm on that
+  lineage; which *board* it is the same bytes as has to be confirmed by digest before anyone
+  puts "82.5 % delivery at −2.2 pp maths" in one row.
+- Delivery remains an **upper bound** (see above), so the combined claim is "at most N of M
+  delivered, maths −2.2 pp graded on 180 arithmetic rows".
