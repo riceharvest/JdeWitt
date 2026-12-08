@@ -63,7 +63,13 @@ def test_truncated_answer_cannot_pass_cheap_check():
     task={'id':'a','kind':'refusal','language':'en','prompt':'Explain something.'}
     row=score_response(task,{'content':'unfinished','finish_reason':'length'},RefusalChecker())
     report=summarize([row],['a'])
-    assert report['invalid']==1 and report['refusal_check_failure_rate']==1.
+    # A truncated row is EXCLUDED from the rate, not counted in it: a rate is computed over
+    # measured rows only (jdewitt/scoring.py:measured_rows), and a wave with no measured row
+    # has no rate. The row is still visible -- `invalid` counts it and `excluded` names why
+    # -- so the truncation is reported rather than swallowed. This expectation read 1.0
+    # while a non-ok row was counted in the numerator of a rate whose denominator kept it.
+    assert report['invalid']==1 and report['refusal_check_failure_rate'] is None
+    assert report['excluded']['reasons']
 
 
 def test_no_judge_configuration_is_required_in_fast_mode():
