@@ -1,0 +1,7 @@
+7dfa38020ff67b339d21088d1ed141cd1166fa2d4475522b4b664ef0a8962e5a  /home/riftuser/ctxprune-v2/lcpp/llama-b12894.tar.gz
+server=/home/riftuser/ctxprune-v2/lcpp/llama-b12894/llama-server
+perplexity=/home/riftuser/ctxprune-v2/lcpp/llama-b12894/llama-perplexity
+12c5a737e421357824efa035f617d423bb8b738f2e454a42f9a9261c5fbf9c43  /home/riftuser/ctxprune-v2/lcpp/llama-b12894/llama-server
+92594986686a4bbe23a2834695792ce32f8b18b9d57bf3c50e0ac87aba715fdd  /home/riftuser/ctxprune-v2/lcpp/llama-b12894/llama-perplexity
+version: 1.1.0-dev (build 12894, commit ba16f3f8c)
+built with GNU 13.3.0 for Linux x86_64
