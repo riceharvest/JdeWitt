@@ -20,8 +20,11 @@ boards it asserted on into a fresh temp directory, whose path it echoes.
 | the contract refuses the stub | `schemas.enforce('board', report)` raises `BOARD_DEVICE_UNMEASURED`: a stand-in has no measured device selection, so it cannot be published as a live board |
 | real `screen.Server` | with only the socket replaced (`OfflineServer.complete`), the production `command_record()` writes the argv after a CUDA-OOM `-ngl` rewrite (`ngl_effective 0` vs `ngl 99`), the `--lora`, `-md`, `-c` and `--parallel` it was started with, the binary sha256, the `device_selection.env` the child received and its library paths; `enforce` accepts it |
 | the contract bites | the same report with `serve_argv` nulled is refused, naming `BOARD_SERVE_ARGV_MISSING` |
-| the contract is versioned | the board declares `board_contract: jdewitt-board-v2`, and the same report with that declaration stripped is refused as `BOARD_CONTRACT_NOT_CURRENT` (a v1 report cannot pass the current contract by omission) |
-| saved-answers | no server ran, so no argv and no binary digest, and `serve_argv_source` / `device_selection` say why in words; `enforce` accepts it |
+| the contract is versioned | the board declares `board_contract: jdewitt-board-v3`, and the same report with that declaration stripped is refused as `BOARD_CONTRACT_NOT_CURRENT` (an older report cannot pass the current contract by omission) |
+| saved-answers | no server ran, so `serve_argv` is **null**; the command that scored the recorded answers rides in `scoring_argv` rendered portably (an absolute answers path handed in comes out repo-relative), `serve_argv_source` names the saved-answers path, `serve_binary_sha256` is null and the device selection is unmeasured; `enforce` accepts it |
+| saved-answers with no scoring command | the same report with `scoring_argv` nulled is refused, naming `BOARD_SCORING_ARGV_MISSING` |
+| a host path in the scoring command | the same report with `/mnt/.../answers.jsonl` in `scoring_argv` is refused, naming `BOARD_SCORING_ARGV_HOST_PATH` |
+| a live board claiming a scoring command | the live report with a `scoring_argv` added is refused, naming `BOARD_LIVE_BOARD_HAS_SCORING_ARGV` — the two identities are exclusive in both directions |
 
 ## What it does not prove
 

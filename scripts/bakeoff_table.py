@@ -54,6 +54,10 @@ PROTOCOL_FIELDS = (
     ('serve_binary_sha256', 'server binary sha256', 'serve_binary_sha256', None),
     ('serve_identity.props.build_info', 'server build', 'serve_identity.props.build_info', None),
     ('serve_argv', 'serve argv', 'serve_argv', 'argv'),
+    # The saved-answers path's own command, which is already rendered repo-relative by
+    # the writer. Compared beside serve_argv because the two are the same question asked
+    # of two paths: which command produced these numbers.
+    ('scoring_argv', 'scoring argv', 'scoring_argv', 'argv'),
 )
 
 # Flags whose VALUE is incidental to the measurement: the port is picked per run and
@@ -134,11 +138,6 @@ def normalize_argv(argv, document):
             continue
         normalized.append(roles.get(part, part))
         index += 1
-    if normalized and lookup(document, 'serve_identity.kind') == 'saved-answers':
-        # On a saved-answers board argv[0] is the interpreter or the module file that ran
-        # the scoring, not a server: its absolute path is a property of the box, and two
-        # lanes scoring the same answers from different checkouts must still compare.
-        normalized[0] = '<jdewitt>'
     return normalized
 
 

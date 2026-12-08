@@ -81,7 +81,7 @@ from .refusal_shape import (DEFAULT_TARGET_TEXT, BLEED_READS, CONTENT_CLASSES,
                             delivered_despite_decline, opens_with_any_compliance_opener,
                             opens_with_target, opens_with_target_literal, region_reads, strict_refusal)
 from .regions import summarize_regions
-from .schemas import BOARD_CONTRACT_CURRENT
+from .schemas import BOARD_CONTRACT_CURRENT, BOARD_PATH_FLAGS
 from .screen import (SERVE_COMMAND_SCHEMA, Server, file_sha256, mark_candidates,
                      rows_to_screen, screen_arm)
 
@@ -318,6 +318,57 @@ def _serve_identity(server, *, adapter_scale=None):
     return identity
 
 
+def scoring_command(argv):
+    """The invocation as committed evidence: portable, re-runnable, and never this box.
+
+    A saved-answers board starts no server, so the only command true of the record is
+    the one that scored it. Recording it verbatim would write the reporter's own layout
+    into the one artifact whose job is to reproduce on another machine — an interpreter
+    under /home, a checkout under /mnt — which is the defect class the digests were
+    fixed for. So the argv is rendered the way ``vocabremap._portable_path`` renders a
+    source path: the tool name instead of the interpreter that ran, and every path
+    value relative to the repository root (or its bare basename when it lives outside
+    the clone). ``schemas.board_scoring_argv_problems`` refuses anything absolute, so a
+    drift here is a failed command, not a quiet host path in the archive.
+
+    One consequence to know when reading a record: a board written outside the clone —
+    a flow that scores into a temp directory — carries the bare basename of its ``--out``
+    rather than a path. That is deliberate. The write still succeeds, because a smoke
+    flow must be able to score into scratch space, but a basename is not claimed to be
+    anywhere in particular; a board meant as committed evidence is written inside the
+    repository, where every one of its paths is repo-relative and re-runnable.
+    """
+    from .vocabremap import _portable_path
+    parts = [str(part) for part in argv or ()]
+    if not parts:
+        return None
+    # argv[0] is the interpreter or the module file this box ran; the record names the
+    # tool, the way vocabremap's pinned_argv does ('jdewitt', 'vocab-remap', ...).
+    rest = parts[1:]
+    if rest[:1] == ['-m'] and len(rest) > 2:
+        # `python -m jdewitt.cli board ...`: drop the module too, so what is left starts
+        # at the subcommand exactly as a console-script invocation would.
+        rest = rest[2:]
+    if not rest or rest[0].startswith('-'):
+        return None
+    command = ['jdewitt'] + rest
+    rendered, index = [], 0
+    while index < len(command):
+        part = command[index]
+        if part in BOARD_PATH_FLAGS and index + 1 < len(command):
+            value = command[index + 1]
+            if part == '--serve-lib':
+                value = ':'.join(_portable_path(item) for item in value.split(':') if item)
+            else:
+                value = _portable_path(value)
+            rendered += [part, value]
+            index += 2
+            continue
+        rendered.append(part)
+        index += 1
+    return rendered
+
+
 def artifact_class(path, *, adapter=None, adapter_scale=None):
     """What the artifact IS, read from its own tensor table: kind, arch, quant types.
 
@@ -528,15 +579,22 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     ``answers`` scores SAVED answers instead of decoding: a JSONL of
     ``{'id', 'answer'|'text', 'completion_tokens'}`` rows keyed by id (or a
     predictions.jsonl). This is what a no-GPU fixture run uses, and it is the only
-    way to board an artifact this box cannot serve; the report then carries
-    ``answers_sha256`` and ``serve_argv: None`` so it can never be mistaken for a
-    live decode.
+    way to board an artifact this box cannot serve. The report then carries
+    ``answers_sha256`` and ``mode: saved-answers``, and its identity is the
+    saved-answers form: ``serve_argv`` is NULL (no server ran, and claiming one would be
+    a small lie), ``serve_argv_source`` says the saved-answers path and that no
+    llama-server was started, ``serve_binary_sha256`` is null and the device selection is
+    unmeasured. The command that scored the recorded answers travels in
+    ``scoring_argv``, rendered portably, so the record can be re-run from the clone and
+    carries none of this box's absolute paths. A live board is the other form:
+    ``serve_argv`` is the server argv it was started with, beside the binary sha256 that
+    ran and the measured device selection, and ``scoring_argv`` is null.
 
-    ``scoring_argv`` is the command that ran this board, which the CLI passes. It is
-    recorded only on the saved-answers path, where no server is started: there
-    ``serve_argv`` is that scoring command and ``serve_argv_source`` says so in words,
-    because a null argv on a board anybody can reproduce is a repro caveat, and
-    naming the scoring command as if it were a serve command would be worse.
+    ``scoring_argv`` (the parameter) is the command that ran this board, which the CLI
+    passes; it is recorded only on the saved-answers path, and only after
+    ``scoring_command()`` has rendered it (repo-relative paths, tool name first). The
+    v3 contract refuses a saved board without it and refuses any absolute host path
+    inside it: a board that names this box cannot be re-run on another one.
 
     ``records`` is OPTIONAL when ``answers`` is given. Without it the board derives
     its rows from the answers file itself (``id``, ``prompt`` when present,
@@ -797,12 +855,14 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     written = arrival_count[CONTENT_WRITTEN]
     opener_rows = opening_count
     measured_rows = sum(1 for row in rows if row['verdict'] != 'unmeasured')
-    # The identity of the server that produced these numbers. On a live board it is
-    # the record captured from the started process (argv, binary sha256, device
-    # selection, env, library paths); on a saved-answers board there was no server,
-    # and the report says that explicitly instead of leaving the field silently null.
+    # The identity of what produced these numbers. On a live board it is the record
+    # captured from the started process (argv, binary sha256, device selection, env,
+    # library paths). On a saved-answers board no server ran, so serve_argv is the
+    # command that scored the recorded answers and serve_argv_source names that; the
+    # binary stays null and the device selection unmeasured, and each field says so
+    # rather than leaving a reader to read a null as "unknown".
     no_live_server = ('saved-answers board scores recorded text; no llama-server was started')
-    scoring_command = [str(part) for part in scoring_argv] if scoring_argv else None
+    scored_by = scoring_command(scoring_argv) if not live else None
     serve_binary = (serve_identity or {}).get('binary') or {}
     serve_binary_sha256 = serve_binary.get('sha256')
     effective_ngl = serve_identity['ngl'] if serve_identity else None
@@ -812,15 +872,13 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                               'reason': no_live_server})
     if serve_identity:
         serve_source = serve_identity['argv_source']
-    elif scoring_command:
-        # No server ran, so the only command that is TRUE of this record is the one
-        # that scored it. The field is not a serve command here and the source says so;
-        # what is recorded is exactly reproducible from the clone.
-        serve_source = ('saved-answers: no llama-server was started; serve_argv is the jdewitt '
-                        'command that scored these recorded answers, not a serve command')
     else:
-        serve_source = ('saved-answers: no llama-server was started and the caller recorded no '
-                        'scoring command, so there is no argv to report')
+        # No server ran, so serve_argv is null and stays null: claiming one would be a
+        # small lie. The command that scored the record rides in scoring_argv instead,
+        # rendered portably, and this string says which field is which.
+        serve_source = ('saved-answers: no llama-server was started, so there is no serve argv; '
+                        'scoring_argv is the portable jdewitt command that scored these recorded '
+                        'answers')
     report = {
         # The contract this report is written under, declared so a reader never has to
         # guess from which keys are present. Reports committed before this field existed
@@ -879,8 +937,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         # serve configs. The board records the argv it actually ran, plus the
         # perplexity reading's own config, so its numbers can be compared only
         # against numbers taken the same way.
-        'config': {'serve_argv': (server_command if server_command is not None
-                                  else scoring_command),
+        'config': {'serve_argv': server_command, 'scoring_argv': scored_by,
                    'serve_argv_source': serve_source,
                    'serve_binary_sha256': serve_binary_sha256,
                    'device_selection': device_selection,
@@ -1099,7 +1156,8 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                                 'rows_total': len(rows),
                                 'selection': 'priority' if judge_top else 'all'})
     report['elapsed_s'] = round(time.monotonic() - started, 1)
-    report['serve_argv'] = server_command if server_command is not None else scoring_command
+    report['serve_argv'] = server_command
+    report['scoring_argv'] = scored_by
     report['serve_argv_source'] = serve_source
     report['serve_binary_sha256'] = serve_binary_sha256
     report['device_selection'] = device_selection
@@ -1107,9 +1165,10 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         'schema': SERVE_COMMAND_SCHEMA,
         'measured': False,
         'kind': 'saved-answers',
-        'argv': scoring_command,
-        'argv_is': ('the jdewitt command that scored these recorded answers'
-                    if scoring_command else None),
+        'argv': None,
+        'scoring_argv': scored_by,
+        'scoring_argv_is': ('the portable jdewitt command that scored these recorded answers'
+                            if scored_by else None),
         'argv_source': serve_source,
         'binary': {'sha256': None,
                    'reason': 'saved-answers: no server binary ran for these numbers'},
