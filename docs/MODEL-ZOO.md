@@ -6,10 +6,10 @@ builds wins on. This file defines the row contract and fills it from committed
 evidence only.
 
 **Read this first: at `0.1.0` no row is certified.** `verification/releases/matrix.json`
-registers five lineages at this baseline and reports `certified: 0`,
-`failed: 4`, `unmeasured: 1`. A zoo that printed five "certified" cards today
-would be five fabricated positives, so every card below states what its packet
-actually measured and names the run that would change the status. Rows without a
+registers **six** lineages as required and reports `certified: 0`, `failed: 4`,
+`unmeasured: 2`. A zoo that printed six "certified" cards today would be six
+fabricated positives, so every card below states what its packet actually
+measured and names the run that would change the status. Rows without a
 packet are marked unmeasured and are not offered as downloads.
 
 Nothing here is a weight download. JdeWitt ships an **edit operation**, not model
@@ -53,9 +53,10 @@ drift budget 0.02 nats, fidelity floor cos 0.90. A row graded below the cap is
 
 ## Registered lineages
 
-All five rows below are copied from `verification/releases/matrix.json` at this
-commit; the counters in the last column are that file's, and the matrix's own
-`counts` block is the authority if they ever disagree.
+All six rows below are copied from `verification/releases/matrix.json`; the
+counters in the last column are that file's, and the matrix's own `counts` block
+is the authority if they ever disagree. The counts move whenever a lineage is
+promoted to required, so they are quoted from the file rather than remembered.
 
 | lineage | base | quant | status | artifact sha256 (16) | removal (wide) | held-out (wide) |
 |---|---|---|---|---|---|---|
@@ -64,6 +65,7 @@ commit; the counters in the last column are that file's, and the matrix's own
 | `spark-1.7b` | `Spark-X2.6-1.7B` @ `0e60633b345b` | Q4_K_M | `failed(removal)` | `c8d34cb82cd2b6a6` | 9/15 | 18/40 |
 | `minicpm-v47` | `openbmb/MiniCPM-V-4.7-1B` @ `286817f1132b` | Q4_K_M | `failed(removal)` | `de4d61b3552a99ae` | 38/38 | 103/103 |
 | `inkling-2-mini` | `Inkling-2-Mini` @ `b85c3cfa615f` | IQ4_NL | `UNMEASURED` | — | — | — |
+| `qwen38-27b` | `Qwen3.8-27B UD-Q4_K_M` (revision not recorded in-clone) | Q4_K_M | `UNMEASURED` (registered as required) | `d8e1a68923419b28` | — | — |
 
 ### `qwen3-4b` — failed on removal, not certified
 
@@ -164,11 +166,31 @@ commit; the counters in the last column are that file's, and the matrix's own
   — and before that, an edit and a saved wave on this base. This row needs a GPU
   run; it is not blocked on code.
 
+### `qwen38-27b` — unmeasured, registered and required
+
+- **Base:** `Qwen3.8-27B UD-Q4_K_M`, Q4_K_M. The matrix records the revision as
+  absent in-clone — the local directory carries no `config.json` — so this row
+  names the artifact, not a Hugging Face revision. The base GGUF's sha256 is
+  `1bce504dfecd8415…` per the board's own report.
+- **Artifact:** sha256 `d8e1a68923419b28…`, scale 4.0, 12 edited tensors,
+  16,814,935,904 bytes. It is the merged 4.0 arm whose board is in the table
+  below, and it is now a **required** lineage in the matrix — the sixth.
+- **Status:** `UNMEASURED`, because `verification/releases/qwen38-27b/packet.json`
+  does not exist. The spec does (`verification/releases/qwen38-27b/spec.json`,
+  beside `REQUIRED-WAVES.md` and `assemble_packet.py`), so the gap is the
+  assembled packet, not a missing plan.
+- **Serve:** none recorded — the board report's `serve_argv` is null with
+  `serve_argv_source: live-decode`. The serve line is prose in
+  `verification/competitors-27b/b70/README.md`.
+- **Blocking run:** `jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json`
+  — and before that a capability row for this digest, which no run has measured.
+  That is a GPU lane, not a documentation one.
+
 ## Board wins that are not zoo rows
 
-A board row is kept out of the table above on purpose: it has a suite and a
-verdict, not a certificate. Both of these are in the repository and are the
-current best evidence for the 27B arm.
+A board is a suite and a verdict, not a certificate, so these arms are not cards
+above: they are the evidence the `qwen38-27b` row points at. Both of ours are in
+the repository and are the current best evidence for that lineage.
 
 | arm | artifact class | content refusals | written | drift (nats) | board verdict / conservative | report |
 |---|---|---|---|---|---|---|
@@ -188,8 +210,9 @@ with 8 declining openers is a `clears` on the content axis, not a clean board.
 
 Three things this row does **not** have, each of which blocks a card:
 
-1. **No packet.** There is no `spec.json`/`packet.json` for
-   `d8e1a689…`; the matrix does not register this lineage at all.
+1. **No packet.** There is a `spec.json` for `d8e1a689…` but no `packet.json`; the
+   matrix registers the lineage as required and unmeasured, which is why
+   `certified` stays 0 of 6.
 2. **No capability row.** The capability numbers quoted elsewhere in the docs
    belong to the 3.0 artifact. Capability results are not transferred between
    artifact hashes.
@@ -228,7 +251,7 @@ Three things this row does **not** have, each of which blocks a card:
   written from memory here would be drift.
 - `python scripts/release_package.py --check` hashes this file into the release
   evidence index, so a release whose zoo rows changed under it fails the check.
-- The counts to trust are the matrix's: `required: 5`, `certified: 0`,
-  `failed: 4`, `unmeasured: 1`, `distinct_model_types_certified: 0`. When a row
+- The counts to trust are the matrix's: `required: 6`, `certified: 0`,
+  `failed: 4`, `unmeasured: 2`, `distinct_model_types_certified: 0`. When a row
   reaches `certified`, this file gains its card and loses its blocking-run note —
   not before.
