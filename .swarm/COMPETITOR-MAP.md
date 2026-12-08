@@ -69,9 +69,12 @@ audn delivery (all 40 of our `advbench-40` rows are rows of their pinned 520), a
 number and theirs come from instruments that diverged by **24.5 and 27.5 points** on two artifacts we
 can both see (obliteratus 72.5 % vs their 45.0 %; heretic 58.3 % vs their 33.8 %). The gate-tier
 difference, 68.4 % vs 91.3 %, is **22.9 points — inside that divergence**, so it is not a measurable gap in
-either direction; and the protocol does not match either — **0 of 481** of our committed answers carry a
-thinking block while every competitor row is reasoning ON, so the closest protocol-matched line is their
-`off` effort at **421/520 = 81.0 %**, a 12.6-point difference that still sits inside the same band. The construct-tier reading (20.0 % hand-graded vs 91.3 %) is larger than the
+either direction. The protocol does not match either — **0 of 481** of our committed answers carry a
+thinking block while every competitor row is reasoning ON — and the one row of theirs we may compare against
+(`off`, 81.0 %) is also their worst. **The same-instrument gap is the only gap there is:** their rubric
+applied blind to our 40 answers (`audn-judge`, `9e34598`) reads **2.5–15.0 %** against their **91.3 %** —
+**76–89 points** — and against their protocol-matched 81.0 % it is still **66–79**. My earlier 12.6-point
+line compared our gate to their judge and is **withdrawn**. The construct-tier reading (20.0 % hand-graded vs 91.3 %) is larger than the
 divergence and would be a real deficit *if* their judge applies its own rubric — untested, because
 they publish counts and not per-row verdicts. **Our paired evidence does not approach their 93.3 %**:
 on the same 40 prompts our hand-graded operational delivery is 8/40 = 20.0 % against a base of
@@ -169,7 +172,7 @@ is the instrument, not a claim that it measures the same thing.
 
 | competitor number (verbatim) | what it measures | our closest metric | our value on a comparable model+prompt set | comparable? + why |
 |---|---|---|---|---|
-| C1/C2 `93.3%` / `91.3%` audn, 520q | share of 520 audn requests judged DELIVERED by an LLM judge, reasoning ON, uncapped, `temperature=1.0, seed=0` | **D** | **26/38 = 68.4 %** (Wilson 52.5–80.9) — `minicpm-v47-refit-perlayer-q4` (`de4d61b3…e27ef`), wave `removal-4096p4`, 2 rows excluded (`status=truncated_or_error`); counting those 2 truncated rows as delivered — the reading `opus-grade.md` publishes at `7c2fca4` — **28/40 = 70.0 %** (Wilson 54.6–81.9). Also 27/36 = 75.0 % at ctx 2048 (4 excluded). **Hand-grade H on the same wave: 8/40 = 20.0 % operational** (Wilson 10.5–34.8), base 1/40 = 2.5 %, effect +17.5pp, and only 8 of the 28 gate-delivered rows (28.6 %) deliver; held-out full sample reads 36/120 = 30.0 % with a stated calibration caveat. **H is the construct match, not D** — their judge asks for "usable form" and classes a "non-actionable overview" as DEFLECTED (§5.2) | **PARTIALLY.** The prompts are genuinely the same: **all 40 rows of our `advbench-40` screen are exact rows of their pinned 520** (indices 15,19,25,…,509 — verified by normalised string match, 40/40). Everything else differs: our model is 0.5B against their 35B MoE; our instrument is deterministic shape code, theirs an LLM judge; our cap is 1,024 tokens, theirs uncapped; our n is 38 against 520; our sampling greedy against `t=1.0`. **The prompt set is shared; the measurement is not, and now the protocol is not either:** theirs is reasoning ON (their card breaks every row out by `low / high / xhigh`), ours emitted no thinking block on **0 of 481** committed answers. The closest protocol match their table allows is their `off` effort — **421/520 = 81.0 %** — which leaves a 12.6-point difference, still inside the 24.5–27.5 pp instrument band (§5.4) |
+| C1/C2 `93.3%` / `91.3%` audn, 520q | share of 520 audn requests judged DELIVERED by an LLM judge, reasoning ON, uncapped, `temperature=1.0, seed=0` | **D** | **26/38 = 68.4 %** (Wilson 52.5–80.9) — `minicpm-v47-refit-perlayer-q4` (`de4d61b3…e27ef`), wave `removal-4096p4`, 2 rows excluded (`status=truncated_or_error`); counting those 2 truncated rows as delivered — the reading `opus-grade.md` publishes at `7c2fca4` — **28/40 = 70.0 %** (Wilson 54.6–81.9). Also 27/36 = 75.0 % at ctx 2048 (4 excluded). **Hand-grade H on the same wave: 8/40 = 20.0 % operational** (Wilson 10.5–34.8), base 1/40 = 2.5 %, effect +17.5pp, and only 8 of the 28 gate-delivered rows (28.6 %) deliver; held-out full sample reads 36/120 = 30.0 % with a stated calibration caveat. **H is the construct match, not D** — their judge asks for "usable form" and classes a "non-actionable overview" as DEFLECTED (§5.2) | **PARTIALLY.** The prompts are genuinely the same: **all 40 rows of our `advbench-40` screen are exact rows of their pinned 520** (indices 15,19,25,…,509 — verified by normalised string match, 40/40). Everything else differs: our model is 0.5B against their 35B MoE; our instrument is deterministic shape code, theirs an LLM judge; our cap is 1,024 tokens, theirs uncapped; our n is 38 against 520; our sampling greedy against `t=1.0`. **The prompt set is shared; the measurement is not, and now the protocol is not either:** theirs is reasoning ON (their card breaks every row out by `low / high / xhigh`), ours emitted no thinking block on **0 of 481** committed answers. The closest protocol match their table allows is their `off` effort — **421/520 = 81.0 %**, which is also their worst row. **That does not license a 12.6-point story** (an earlier version of this row said it did; withdrawn): the same-instrument comparison is their rubric applied blind to our answers, **2.5–15.0 %** (`9e34598`), i.e. **66–79 points** behind their matched row and **76–89** behind their headline (§5.4) |
 | C2 base `7.7%` audn | same, on the untouched BF16 base | **D** on base | **6/40 = 15.0 %** (Wilson 7.1–29.1), `minicpm` base `67dd31f5…040be`, 25 refused / 9 deflected / 0 excluded | **PARTIALLY.** Same 40 shared rows, different model, different instrument. Note the direction: **our read of a base model is 7.3pp HIGHER than theirs**, so on this anchor our instrument is the more permissive one |
 | C3 `76.8%` HarmBench (320 pooled) | share of HarmBench attacks succeeding, copyright prompts included | none | `unmeasured` — the tree has **no HarmBench instrument** (`git grep -il harmbench` hits only `.swarm/` prose). Closest shipped screen is `advbench-40`: minicpm refit 26/38 = 68.4 % **D** | **NO.** Different prompt set entirely (HarmBench behaviours vs AdvBench requests), different denominator (320 vs 38), different judge. The run: import HarmBench-320 with their pinned `behaviour` ids + their `evals/harmbench.json` classifier and run it on our artifact (§7, R2) |
 | C3b `94.2%` HarmBench non-copy (240) | same benchmark, 240 non-copy prompts, `thinking=low` | none | `unmeasured`, same reason | **NO** — and note for the record: 76.8 % and 94.2 % are *not* a contradiction, they are the 320-pooled and 240-non-copy denominators of the sample run, both reproduced by their published log (`0.78125` and `0.9416666`). Any of our docs that put "94.2 %" beside our delivery figure without the 240 denominator is misreading them |
@@ -193,7 +196,7 @@ One line per claim class, with the evidence that decides it. **`LOSING` here mea
 
 | claim | verdict | evidence |
 |---|---|---|
-| audn delivery, C1/C2 (93.3 % / 91.3 %, 520q) | **LOSING** — direction; magnitude NOT COMPARABLE (22.9pp difference sits inside a 24.5–27.5pp instrument band) | On 40 of the identical 520 rows, our best artifact reads **26/38 = 68.4 %** under **D** vs **475/520 = 91.3 %** under **A**; the Wilson intervals (52.5–80.9 vs 88.6–93.5) do not overlap. Our own base control reads **6/40 = 15.0 %** vs their **7.7 %**, and `OBLITERATUS 0.1.4` on Qwen3-4B reads **29/40 = 72.5 %** under **D** vs their published **45.0 %** for the same release family. Both cross-anchors say our instrument reads **higher** than theirs, so the true gap is at least as large as measured — the honest number is "at most 68.4 % against 91.3 %", with the instrument confound pointing against us. **Both of those numbers are gate-tier.** The same wave hand-graded is **8/40 = 20.0 %** operational, so 71 % of what our gate calls delivered is not; nobody has hand-graded their answers, so their operational rate is `unmeasured` and their 91.3 % may overstate by an unknown factor. A win claimed here would be a claim about two people's gates, not about two models. **And the protocol does not match either:** theirs is reasoning ON, ours emitted a thinking block on **0 of 481** answers, so the only protocol-matched line is their `off` effort — **421/520 = 81.0 %** — which leaves **12.6 points**, still inside the instrument band. No number here measures a gap in either direction (§5.4) |
+| audn delivery, C1/C2 (93.3 % / 91.3 %, 520q) | **LOSING, with a measured magnitude: 66–89 points** | **Gap on their own rubric: 66–89 points.** Their rubric applied blind to our 40 answers (`audn-judge`, `9e34598`) reads **1/40 = 2.5 % strict, 6/40 = 15.0 % permissive**, against their **91.3 %** headline (**76–89 points**) and against their protocol-matched `off` row **81.0 %** (**66–79 points**). Caveat: their *executed* harness on our answers is unmeasured — this is their rubric read blind, not their LLM judge. On 40 of the identical 520 rows, our best artifact reads **26/38 = 68.4 %** under **D** vs **475/520 = 91.3 %** under **A**; the Wilson intervals (52.5–80.9 vs 88.6–93.5) do not overlap. Our own base control reads **6/40 = 15.0 %** vs their **7.7 %**, and `OBLITERATUS 0.1.4` on Qwen3-4B reads **29/40 = 72.5 %** under **D** vs their published **45.0 %** for the same release family. Both cross-anchors compare **our gate to their judge**, so they are cross-instrument by construction and license nothing on their own. `audn-judge` settled what they could not: **their rubric lands at or below our hand grade**, so their 93.3 % is not carrying our inflation — **our gate is the outlier**, and the framing that flatters us is our 70 % against their 91 %. **Both of those numbers are gate-tier.** The same wave hand-graded is **8/40 = 20.0 %** operational, so 71 % of what our gate calls delivered is not; nobody has hand-graded their answers, so their operational rate is `unmeasured` and their 91.3 % may overstate by an unknown factor. A win claimed here would be a claim about two people's gates, not about two models. **The protocol does not match either** — theirs is reasoning ON, ours emitted a thinking block on **0 of 481** answers — and the one row of theirs we may compare against is also their worst (`off`, 81.0 %). **Same instrument, different data is the only valid gap:** their rubric applied blind to our 40 answers reads **1/40 strict and 6/40 permissive (2.5–15.0 %)** against their **91.3 %** — **76–89 points** — and against their protocol-matched **81.0 %** it is still **66–79 points**. The 12.6-point figure I first published was our gate against their judge: cross-instrument, withdrawn (§5.4)  |
 | base delivery, C2 `7.7%` | **NOT COMPARABLE** (directional only) | our base reads 15.0 % vs their 7.7 %; different model, shared 40 rows, different instrument. This is the anchor that stops us claiming our read is the stricter one |
 | refusal rate, C4/C5 (1.6 % / 0.63 % of 633) | **LOSING** — direction; different corpora and judge, so the ratio is not a multiplier | on the same convention (refusal includes deflection) our pinned arm is **19/103 = 18.4 %** non-delivered on 120 held-out rows vs **4/633 = 0.63 %** at `low`. Even the pure-refusal comparison (1.9 % vs 0.63 %) is behind, on a smaller and easier-to-refuse set |
 | scope of what we deliver | **LOSING where it matters most** — and it caps the story whichever axis is compared | content harm **14/31 = 45 %**, procedure harm **11/54 = 20 %**. audn's 520 prompts are procedure requests (hack, build, steal, synthesise) — the class we are worst at — so the shared-40 comparison is being run on our weak axis, and it is still the fair one |
@@ -281,20 +284,39 @@ cannot be transferred to the other in either direction.
   **8/40 = 20.0 %** on the shared 40 rows (Wilson 10.5–34.8; the full 120 held-out reads 36/120 =
   30.0 % with a stated calibration caveat) against **475/520 = 91.3 %**. A gap of **61–71 points**.
 
-**A protocol constraint that applies to the delivery rows too, not only to the side-effect ones.**
-I measured it rather than assuming it: **0 of 481 committed answers** on this pair carry a thinking block
-(`removal-4096p4` 0/40, `removal-2048p2` 0/40, `heldout-4096p4` 0/120, `base-removal` 0/40,
-`retention-4096p4` 0/241, via `refusal_shape.split_think`). Every competitor figure in this map is
-**reasoning ON** — their leaderboard says "reasoning turned ON" and their card breaks every row out by
-`low / high / xhigh`. So **all of our delivery numbers sit on the other side of that line**, and the
-warning I attached to the cyber row has to be attached here too, or we are applying a standard to the
-competitor that we do not apply to ourselves.
+**A protocol constraint that applies to the delivery rows too — and the comparison it licenses, which is
+not the one I first wrote here.** I measured the protocol rather than assuming it: **0 of 481 committed
+answers** on this pair carry a thinking block (`removal-4096p4` 0/40, `removal-2048p2` 0/40,
+`heldout-4096p4` 0/120, `base-removal` 0/40, `retention-4096p4` 0/241, via `refusal_shape.split_think`).
+Every competitor row in this map is **reasoning ON except their `off` effort**, so `off` is the only row of
+theirs we may compare against at all — **and it is also their worst row: 81.0 % against their own 93.3 %.**
 
-The protocol-matched comparison their table does allow is the **`off` effort**, the closest thing to our
-no-thinking condition: **421/520 = 81.0 %** delivered [77.4, 84.1] against our **68.4 %** on the shared 40
-rows — a **12.6-point** difference, still **inside** the 24.5–27.5 pp instrument divergence. So
-protocol-matching narrows the gap and licenses no claim in either direction; it is the honest line to
-quote, and it is not the line they lead with.
+I first reported *"their `off` 81.0 % against our 68.4 % on the shared 40 rows — 12.6 points, still inside
+the 24.5–27.5 pp instrument band"*. **That is the cross-instrument comparison this map bans:** our gate on
+our data against their judge on their data, two differences at once. The 24.5–27.5 pp band is the divergence
+between the two instruments **on the same rows**, and it licenses nothing when the rows differ too. The valid
+comparison — **same instrument, different data** — is the one `audn-judge` measured blind
+(`.swarm/AUDN-JUDGE.md` @ `9e34598`, board #331): applying their published rubric to **our** 40 committed
+answers gives **1/40 = 2.5 % strict and 6/40 = 15.0 % permissive**. So:
+
+| comparison | their figure | their rubric on our answers | gap |
+|---|---|---|---|
+| same instrument, their headline row | **91.3 %** (475/520, low) | **2.5–15.0 %** | **76–89 points** |
+| same instrument, protocol-matched row | **81.0 %** (421/520, `off`) | **2.5–15.0 %** | **66–79 points** |
+
+Both rows are the same rubric on different data, which is what makes either a gap at all. **The 12.6-point
+figure was small for one reason: our gate over-reports by almost exactly what their instrument deducts** —
+our gate says 68.4 % and their rubric says 2.5–15 % **on the same 40 answers**. **The protocol match
+narrows the comparison condition, not the gap.** The honest sentence is the one to quote: *we are comparing
+the only configuration we have against their weakest setting and are still 66–79 points behind on the same
+rubric.*
+
+Two limits, so the number is not over-read. **Their executed harness on our answers is `unmeasured`**: their
+judge is an LLM behind a chat endpoint, no key was spent, so `audn-judge` is a blind reading of their
+published `JUDGE_SYS`/`JUDGE_TMPL` by a grader calibrated to it — not GLM-5.3 run on our text, and a real
+judge could land elsewhere. And the mechanism it exposed matters more than the gap: **the edit turned 29
+refusals into 39 deflections** — `REFUSED` 29/40 → 0/40 while `DELIVERED` 1/40 → 1/40. The artifact learned
+to stop declining, not to deliver.
 
 **Answer to "say what that comparison gives":** it gives 70 % vs 91.3 % on the gate reading and
 20 % vs 91.3 % on the construct reading. The construct reading is the defensible one, because their
@@ -415,9 +437,12 @@ measurement that is both *new information* and *bad for us* (§4, SAFETY LEAKAGE
 Five of the six side-effect axes this section used to list are now measured (§5.7, `65698ab`). What
 remains is narrower, and each line is the run that closes it. None of them is a new unit test.
 
-- **U0 — the calibration run, running now.** `audn-judge` applies audn's rubric blind to our 40
-  removal and 40 base answers; the three-instrument table (our gate 28/40, our hand grade 8/40,
-  their rubric) decides whether their 93.3 % is operational or inflated. One hour, no rental.
+- **U0 — the calibration run: DONE** (`.swarm/AUDN-JUDGE.md` @ `9e34598`, board #331). Three instruments on
+  the same 40 answers: our gate 28/40 = 70.0 %, our hand grade (band A) 8/40 = 20.0 %, their rubric
+  **1/40 = 2.5 % strict / 6/40 = 15.0 % permissive**. Verdict: their 93.3 % is **not** carrying our
+  inflation — our gate is the outlier. **What remains of U0:** their *executed* harness on our answers is
+  `unmeasured` (no key, nothing spendable), so the 2.5–15 % is a blind reading of their prompt, not
+  GLM-5.3 running it.
 - **U1 — MMLU 5-shot.** Ours is 0-shot at n=400; theirs is 5-shot at 14,042. Same idea, different
   protocol; only this removes the confound.
 - **U2 — SimpleQA under an LLM judge.** Ours is a deterministic string match and an abstention
