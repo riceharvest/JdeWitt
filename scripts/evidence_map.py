@@ -154,7 +154,6 @@ COUNT_LABELS = (
     ('certified_at_other_config', 'certified_at_other_config'),
     ('distinct model types certified', 'distinct_model_types_certified'),
     ('distinct_model_types_certified', 'distinct_model_types_certified'),
-    ('failed(reproduction)', 'reproduction_failed'),
     ('reproduction_failed', 'reproduction_failed'),
     ('required lineages', 'required'),
     ('required', 'required'),
@@ -163,6 +162,12 @@ COUNT_LABELS = (
     ('invalid', 'invalid'),
     ('failed', 'failed'),
 )
+# A cell status is a counter of its own: "4 failed(removal), 1 failed(reproduction)"
+# states two different numbers, and reading the second as `failed` reported a correct
+# doc as stale. Every status the matrix can write is spelled out here, so a status
+# added later is named as unknown instead of folding into a neighbour's count.
+FAILED_STATUS = {'removal': 'failed', 'reproduction': 'reproduction_failed'}
+FAILED_STATUS_TEXT = re.compile(r'failed\s*\(\s*([a-z_]+)\s*\)', re.I)
 COUNT_PROSE = (
     (re.compile(r'(\d+)\s+of\s+(\d+)\s+required', re.I), ('certified', 'required')),
     (re.compile(r'\((\d+)\s+of\s+(\d+)\s+in\s+`?docs/EVIDENCE-TABLE', re.I),
@@ -171,12 +176,16 @@ COUNT_PROSE = (
     (re.compile(r'(\d+)\s+required lineages?', re.I), ('required',)),
     (re.compile(r'(\d+)\s+required\b', re.I), ('required',)),
     (re.compile(r'(\d+)\s+certified\b', re.I), ('certified',)),
-    (re.compile(r'(\d+)\s+failed\b', re.I), ('failed',)),
+    (re.compile(r'(\d+)\s+failed\s*\(\s*([a-z_]+)\s*\)', re.I),
+     ('failed_status',)),
+    # `failed` bare, but not the prefix of a parenthesised status.
+    (re.compile(r'(\d+)\s+failed\b(?!\s*\()', re.I), ('failed',)),
     (re.compile(r'(\d+)\s+unmeasured\b', re.I), ('unmeasured',)),
     (re.compile(r'(\d+)\s+invalid\b', re.I), ('invalid',)),
 )
 COUNT_KEY_VALUE = re.compile(
-    r'(?<![\w])(' + '|'.join(re.escape(label) for label, _ in COUNT_LABELS) + r')'
+    r'(?<![\w])(' + '|'.join([r'failed\s*\(\s*[a-z_]+\s*\)']
+                             + [re.escape(label) for label, _ in COUNT_LABELS]) + r')'
     r'\s*[:|]\s*`?(\d+)', re.I)
 COUNT_TABLE_ROW = re.compile(r'^\|?\s*([^|]{2,60}?)\s*\|\s*`?(\d+)`?\s*\|?\s*$')
 # "2,823 passed / 47 failed" is the baseline test suite, not a matrix count, and it
@@ -190,6 +199,9 @@ SUITE_PAIR = re.compile(
 
 def _count_key(label: str) -> str | None:
     low = ' '.join(label.lower().split())
+    status = FAILED_STATUS_TEXT.search(low)
+    if status:
+        return FAILED_STATUS.get(status.group(1), f'failed({status.group(1)})')
     for spelling, key in COUNT_LABELS:
         if spelling in low:
             return key
@@ -281,11 +293,17 @@ def _block_claims(block):
     for piece, keys in COUNT_PROSE:
         for match in piece.finditer(text):
             for index, key in enumerate(keys, 1):
+                if key == 'failed_status':
+                    # "4 failed(reproduction)" is the reproduction counter, not `failed`.
+                    status = match.group(2).lower()
+                    key = FAILED_STATUS.get(status, f'failed({status})')
                 claims.append((line_at(match.start(index)), match.start(index),
                                match.end(index), key, int(match.group(index))))
     for match in COUNT_KEY_VALUE.finditer(text):
         key = _count_key(match.group(1))
-        if key:
+        # "of 6 required: 4 failed(removal)" is prose, not a `required: 4` field: a
+        # label the sentence already numbered is not a key-value pair.
+        if key and not re.search(r'\d\s+$', text[:match.start(1)]):
             claims.append((line_at(match.start(2)), match.start(2), match.end(2),
                            key, int(match.group(2))))
     # A suite tally is not a matrix count, even inside a paragraph about the matrix.
@@ -304,7 +322,17 @@ def _scan_counts(path: Path, counts: dict) -> list[dict]:
     for block in _blocks(lines):
         for line, _start, _end, key, quoted in _block_claims(block):
             actual = counts.get(key)
-            if actual is None or quoted == actual or (line, key) in seen:
+            if actual is None:
+                # A status the matrix has no counter for is named, not skipped: a
+                # vocabulary that grows silently is how one status folds into another.
+                if key.startswith('failed(') and (line, key) not in seen:
+                    seen.add((line, key))
+                    findings.append({
+                        'path': path.relative_to(ROOT).as_posix(), 'line': line, 'key': key,
+                        'quoted': quoted, 'unknown_status': True,
+                        'text': lines[line - 1].strip()[:220]})
+                continue
+            if quoted == actual or (line, key) in seen:
                 continue
             seen.add((line, key))
             findings.append({
@@ -871,6 +899,15 @@ def main(argv=None) -> int:
                     print(f"  {item['detail']}")
                     print('  next: tag the release with the matrix it claims, or drop the '
                           'restatement')
+                    continue
+                if item.get('unknown_status'):
+                    print(f"\nMATRIX COUNT UNKNOWN STATUS: {item['path']}:{item['line']} "
+                          f"({item['key']} = {item['quoted']})")
+                    print('  this doc states a status the matrix has no counter for, so the '
+                          'number is unchecked')
+                    print(f"  line: {item['text']}")
+                    print('  next: add the status to FAILED_STATUS in scripts/evidence_map.py when '
+                          'the matrix starts writing it')
                     continue
                 where = f"{item['path']}:{item['line']}"
                 if item.get('unregistered'):

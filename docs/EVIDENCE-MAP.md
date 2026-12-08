@@ -108,6 +108,11 @@ correct records look stale -- v0.1.0 says 5 required and v0.2.0 says 2 unmeasure
 "fixing" them would rewrite history. A release record whose directory names no tag
 carrying a matrix is reported unresolvable rather than passed.
 
+Each cell status is its own counter: `failed(removal)` and `failed(reproduction)` are
+different numbers, and `4 failed(removal), 1 failed(reproduction)` states both. A status
+the matrix has no counter for is reported as unknown rather than folded into a
+neighbour, so the vocabulary cannot drift by accident.
+
 Test-suite tallies ("2,823 passed / 47 failed") are not matrix counts even inside a
 paragraph that mentions the matrix, and the check does not read them as one: a false
 positive there would teach readers to ignore the finding.
