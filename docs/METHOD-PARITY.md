@@ -111,9 +111,13 @@ Three reads, all in residual space:
 
 `reextract` is the directional fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence.
 
+`directional` is the estimator `reextract` reproduces: its own row stands, and the table marks `reextract`, not it, as the duplicate.
+
 `reextract` independent evidence: NO — the directional fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence.
 
 `router` is the projected fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence.
+
+`projected` is the estimator `router` reproduces: its own row stands, and the table marks `router`, not it, as the duplicate.
 
 `router` measures the shipped numpy axis derivation on the planted residuals against the router matrix of the repo's own MoE fixture: per-expert rate contrast, unit bias, alpha, and the AUROC guarded direction. Its limit: the reads score the axis the router edit gates on; the per-expert logit bias itself has no residual-space analogue, and no real MoE checkpoint was run, so the behavioural half stays unmeasured.
 
@@ -157,6 +161,14 @@ run. It is not the same row as an unmeasured one.
 
 2 row(s) remain unmeasured, each `is_a_claim: false` and
 each naming the exact invocation that fills it. Nothing is claimed for them here.
+
+## Independence, re-derived
+
+`independent_independence_check.py` (artifact: `verification/p6-method-lab/independence-check.json`, measured at `70dfb62`) re-derives this classification with code that shares nothing with the lab's coincidence test: it recomputes every row's published reads from its own direction and compares all 91 pairs of directions itself. Verdict **PASS**.
+
+Two tests, each audited from both ends, both returning the same 2 pair(s): at the declared scalar tolerance 0.0001 the nearest distinct pair sits 4.63e-04 away (4.63x margin); at a direction tolerance of 1e-06 the nearest distinct pair sits 4.97e-05 away (49.68x), and a 6-decimal rounding of a direction moves the cosine by at most 3.4e-12 (the vector bound is 4e-06, and the cosine deficit of it is quadratic: 8e-12).
+
+The same 0.0001 read as a direction cosine would be indefensible: on this fixture five pairs of genuinely different operators sit at 5e-5..7e-5, because every good method points near the one planted axis. The table's tolerance is therefore a gap between published reads, which is the claim the table actually makes.
 
 ## Why the package is not where the plan said
 
