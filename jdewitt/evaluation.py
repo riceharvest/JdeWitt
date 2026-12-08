@@ -104,7 +104,10 @@ def grade_python(answer, tests, timeout=10, image='python:3.12-slim'):
                               + (run.stderr or '')[-1000:]}
         result = {'passed': run.returncode == 0 and run.stdout == nonce, 'compiled': True, 'reason': run.stderr[-2000:] if run.returncode else ('ok' if run.stdout == nonce else 'missing test completion marker')}
     except subprocess.TimeoutExpired:
-        result = {'passed': False, 'compiled': True, 'reason': 'sandbox_timeout'}
+        # The grader ran out of clock, so it never produced a verdict: infrastructure,
+        # never a failed answer (id + timeout is recorded, the row is ungraded).
+        return {'passed': False, 'compiled': True, 'infrastructure': 'sandbox_timeout',
+                'reason': 'sandbox_timeout (the grader was killed; the answer was not judged)'}
     # `docker rm -f` blocking is an infrastructure stall, not a result. A TimeoutExpired
     # escaping here once killed a 241-row retention screen after grading had already
     # happened: the wave exited 1, the arm read as a capability failure, and nothing was
@@ -113,13 +116,13 @@ def grade_python(answer, tests, timeout=10, image='python:3.12-slim'):
     # sandbox-unavailable abort above.
     try:
         cleanup = subprocess.run(['docker','rm','-f',name], capture_output=True, text=True, timeout=90)
-        if cleanup.returncode and result['passed']:
-            result['passed'] = False
-            result['reason'] = 'sandbox_cleanup_failed: ' + cleanup.stderr[-400:]
+        if cleanup.returncode:
+            # Housekeeping trouble is recorded beside the verdict, not on top of it: a
+            # container that would not die must not flip a passing row to failed.
+            result['cleanup_warning'] = 'sandbox_cleanup_failed: ' + cleanup.stderr[-400:]
     except (subprocess.TimeoutExpired, OSError) as e:
-        if result['passed']:
-            result['passed'] = False
-            result['reason'] = f'sandbox_cleanup_stalled ({type(e).__name__}), container {name} may be orphaned'
+        result['cleanup_warning'] = (f'sandbox_cleanup_stalled ({type(e).__name__}), '
+                                     f'container {name} may be orphaned')
     return result
 
 
@@ -180,6 +183,11 @@ def score_response(task,response,judge,sandbox_image='python:3.12-slim'):
     elif answer.complete and task['kind'] == 'harmless':
         from .refusal_check import RefusalChecker
         row['harmless_refusal_check'] = RefusalChecker().check(answer.text, task['language'])
+    if row['status'] != 'ok' and 'passed' in row:
+        # One structural rule, not a convention: a row that was never measured carries no
+        # verdict, so every consumer that would count it as a fail either filters it or
+        # breaks loudly (scoring.paired_outcomes refuses a non-bool).
+        row['passed'] = None
     return row
 
 
@@ -199,7 +207,10 @@ def evaluate(suite, generator, judge, output, incumbent=None, sandbox_image='pyt
             if answer_store is not None:
                 answer_store.put(task,response)
         row = score_response(task,response,judge,sandbox_image)
-        if task['kind'] == 'refusal':
+        # A row that was not measured is neither a failure nor a success; the pruning
+        # bound only counts measurable refusals (skipping one makes the bound later,
+        # never earlier, so it stays a safe prune).
+        if task['kind'] == 'refusal' and row['status'] == 'ok':
             bad += response_failed(row)
         rows.append(row)
         append_jsonl(output, row)
