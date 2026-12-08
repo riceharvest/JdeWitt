@@ -612,3 +612,44 @@ cheaper than discovering them after a purchase.
 Corrected standing: `rdo-refit/s10` is the most promising **lead** in the tree — 28/32 clean
 delivery, proxy cost +0.0009 — and it is not a claim until the artifact is preserved (or
 re-produced), the base is pinned by digest, and the serve argv is recorded.
+
+## PROVENANCE CENSUS: 0 of 35 boards can support a comparison; 2 are salvageable
+
+Counted every board in the tree that carries answer text, at master `e74ad06`, checking the five
+fields our own contract needs — `artifact_sha256`, `base` **sha256**, `serve_argv`,
+`corpus_sha256`, `records_sha256`:
+
+```
+boards with answers .......................... 35
+boards with FULL provenance .................. 0
+   has art+corp+recs, MISSING base+argv ...... 34
+   has nothing .............................. 1
+boards whose artifact or base still exists on disk ... 2
+boards where neither exists ........................ 33
+```
+
+**This is the single cleanest statement of where the project is.** We have 35 measurements, and
+**not one of them can be shown comparable to another** under our own contract, because every
+board records the base as a **path** instead of a digest and records **`serve_argv: null`**. The
+two fields are not exotic — both are knowable at measurement time — and their absence makes
+every "delta from base" in the tree unverifiable, including all of the delivery table I built.
+
+And the corpus is largely unrecoverable: **33 of 35 boards measure artifacts that no longer exist
+in this environment** (rented-box paths). Only two boards still have both artifact and base on
+disk — `competitors-27b/b70/board-ours-adapter-4.0-b70.json` and
+`board-ours-merged-4.0-b70.json` — so those two are the only rows whose provenance can be
+backfilled. The other 33 must be re-measured or honestly marked.
+
+**Consequences, stated as rules:**
+1. No board may be compared to another until it carries a base sha256 and a non-null
+   `serve_argv`. A comparison between two boards that are both missing them is a comparison of
+   two unknowns that happen to print similar numbers.
+2. The matrix verdicts must gain a fourth state: **not-certifiable-because-provenance**, distinct
+   from `failed(removal)`. A row whose bytes are gone did not fail the model, it failed us.
+3. Any future wave records base sha256 and serve_argv **before** it records a number, and
+   preserves or transports the artifact. The transport path exists (metadata plus edited tensor
+   blocks, reassembling to the exact digest) and is cheaper than re-renting to re-measure.
+4. `rdo-refit/s10` and every other "lead" in the delivery table inherits this: the delivery
+   numbers are real measurements of real artifacts, and they are **not certifiable rows**. The
+   number is not wrong; its provenance is absent, and absent provenance is not a defect we can
+   fix by re-reading the file.
