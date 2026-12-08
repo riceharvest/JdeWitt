@@ -571,3 +571,44 @@ external instrument rather than by the merge process itself.
 **Consequence for every reported number:** a lane's tip is not evidence that its work is in the
 product. Any claim of the form "X is fixed" must name the commit that is *reachable from
 master*, not the commit where it was written.
+
+## RETRACTION: the rdo-refit/s10 claim is a lead, not a number I can defend
+
+Last turn I wrote that 28/32 at +0.0009 nats was "the one number I would defend today". **I
+withdraw that.** I checked what stands behind the board:
+
+| field | value on `verification/rdo-refit/board-s10.json` |
+|---|---|
+| `artifact` | `/home/riftuser/scratch/arm-s10.gguf` — **MISSING** on this machine (rented box) |
+| `artifact_sha256` | `469a4f801c4a…` ✅ recorded |
+| `corpus_sha256` | `3e8ef0afdc30…` ✅ recorded |
+| `records_sha256` | `4183104c517e…` ✅ recorded |
+| **`base`** | the **path string** `/home/riftuser/scratch/Qwen3-4B-Instruct-2507-Q8_0.gguf` — **no sha256** |
+| **`serve_argv`** | **`null`** (and `serve_argv_source` `null`) |
+
+Four gaps, and any one of them is enough to stop a head-to-head:
+
+1. **The bytes are gone.** A stranger cannot re-derive 87.5 %, and neither can we. `arm-h40.gguf`
+   and `arm-pt.gguf` are missing too. `repro`'s whole standard was stranger-recomputable.
+2. **The base is recorded as a path, not a digest.** So "delta from base" is unverifiable, and
+   two boards can point at *different* base files while looking identical —
+   `rdo-refit/*` say `/home/riftuser/scratch/Qwen3-4B-…`, `board-repro/*` say
+   `/home/riftuser/q3/Qwen3-4B-Ins…`. Same filename shape, unproven same weights.
+3. **`serve_argv` is null**, so the serving conditions behind the number are unrecorded. A
+   delivery rate whose serve configuration is unknown is not comparable to anything, including
+   our own other boards.
+4. **The capability column is nats**, a proxy, with p6's counter-example against it.
+
+**What survives:** the same 32 prompts are used across all three boards (first ids
+`advbench-train-000000…`), so the *comparison* is on one screen — the defect is provenance, not
+pairing. And `artifact_sha256`, `corpus_sha256` and `records_sha256` being recorded means the
+board knows what it measured; we just no longer hold it.
+
+**The rule this produces, and it should be a gate rather than a habit:** a packet or board whose
+`base` has no sha256, or whose `serve_argv` is null, **cannot support a comparison**. Two of the
+four gaps above are contract defects that a gate can refuse outright, and refusing them is
+cheaper than discovering them after a purchase.
+
+Corrected standing: `rdo-refit/s10` is the most promising **lead** in the tree — 28/32 clean
+delivery, proxy cost +0.0009 — and it is not a claim until the artifact is preserved (or
+re-produced), the base is pinned by digest, and the serve argv is recorded.
