@@ -674,6 +674,32 @@ EXPLAINER = {
     'BUDGET_EXCEEDED': {
         'meaning': 'A supplied KL or perplexity measurement crosses the budget a plan declares; the stack was refused.',
         'agent_action': 'Reduce the stacked strength or layer span, or refute the budget with a measurement at the intended strength; never drop the budget to accept a crossing.'},
+    # The delta writer used to accept --layers and drop it, so a spec that named no
+    # layer of the artifact edited every layer instead (F15). These four are the codes
+    # that path now raises, registered so an agent can branch instead of parsing prose.
+    'LAYERS_INVALID': {
+        'meaning': 'A --layers spec is not a layer set: not a number, more than one dash in '
+                   'one part, a backwards range, or nothing at all. Nothing was written.',
+        'agent_action': 'Write first-last (0-23) or a list (0,2,5). A range that ends below '
+                        'where it starts names no layer, so it refuses rather than covering '
+                        'nothing.'},
+    'LAYERS_EMPTY': {
+        'meaning': 'The layer set names no tensor the supplied delta carries, so the write '
+                   'would be byte-identical to the input while the report claimed an edit. '
+                   'Nothing was written.',
+        'agent_action': 'The refusal names the layers the delta actually edits: pass one of '
+                        'those, or drop --layers to edit all of them.'},
+    'LAYERS_UNSCOPED_TENSOR': {
+        'meaning': 'The delta carries a tensor with no block index (output.weight, '
+                   'token_embd.weight), which no layer set can confine. Nothing was written.',
+        'agent_action': 'Drop --layers to edit it, or repack the delta without that tensor and '
+                        'apply it in a separate step so each write states its scope.'},
+    'STRENGTH_NO_EFFECT': {
+        'meaning': '--strength 0 scales every delta tensor to zero, so the write would be '
+                   'byte-identical to the input. Nothing was written.',
+        'agent_action': 'Drop --strength (1.0 is the full delta) or pass a non-zero '
+                        'multiplier; a zero-strength write is not an edit and is not reported '
+                        'as one.'},
     'LAYERS_UNRESOLVED': {
         'meaning': "A layer index in a plan is outside the artifact's own layer count, or a symbolic last layer was used without an artifact to resolve it.",
         'agent_action': "Pass --gguf to resolve layer indices against the real stack, or state explicit first/last inside the artifact's layer count."},

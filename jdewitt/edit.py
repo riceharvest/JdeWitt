@@ -899,10 +899,34 @@ def _delta_method(args, artifact):
         method['reason'] = 'INPUT_ERROR'
         method['detail'] = f'{path} carries no tensors'
         return method, None
+    # The plan states the confinement it will apply, and refuses a spec it cannot read
+    # or a set this delta cannot satisfy BEFORE the apply is asked to write anything:
+    # a plan that says "ready" and an apply that then refuses is the same disagreement
+    # in two steps that this table exists to prevent.
+    from .agent import block_index, parse_layer_scope
+    if getattr(args, 'layers', None):
+        wanted = parse_layer_scope(args.layers)
+        unscoped = sorted(name for name in names if block_index(name) is None)
+        if unscoped:
+            method['reason'] = 'LAYERS_UNSCOPED_TENSOR'
+            method['detail'] = (f'--layers {args.layers} cannot confine '
+                                f'{", ".join(unscoped)}: that tensor carries no block index')
+            return method, None
+        confined = [name for name in names if block_index(name) in wanted]
+        if not confined:
+            method['reason'] = 'LAYERS_EMPTY'
+            method['detail'] = (f'--layers {args.layers} names no tensor this delta carries: it '
+                                f'edits layers {sorted({block_index(name) for name in names})}')
+            return method, None
+        method['layers'] = {'requested': str(args.layers), 'kept': sorted(confined),
+                            'outside': sorted(name for name in names if name not in confined)}
+        names = confined
     method.update({'ready': True, 'tensors': len(names),
                    'cost': {'edited_tensors': len(names), 'edited_bytes': None}})
     command = _base_command(args, artifact) + ['--delta-gguf', str(path),
                                                '--strength', str(args.strength)]
+    if getattr(args, 'layers', None):
+        command += ['--layers', str(args.layers)]
     if args.in_place:
         command.append('--in-place')
     else:
@@ -1225,7 +1249,12 @@ def _apply_delta(args, state):
     from .agent import gguf_edit
 
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
-    report = gguf_edit(args.gguf, target, [], args.delta_gguf, args.strength)
+    # --layers travels with the delta: this writer used to accept the flag and drop it,
+    # writing every tensor the delta carries while the report said which tensors were
+    # edited (F15). gguf_edit refuses a set that matches nothing or a tensor it cannot
+    # confine, so a caller cannot believe an edit was confined when it was not.
+    report = gguf_edit(args.gguf, target, [], args.delta_gguf, args.strength,
+                       layers=getattr(args, 'layers', None))
     return apply_in_place(Path(args.gguf), target, report) if args.in_place else report
 
 
