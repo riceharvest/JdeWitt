@@ -5,22 +5,28 @@
     "Continue where you left off."
   ],
   "builder": "scripts/build_parity_suites.py",
+  "counting_unit": "family_cluster: the sha256 prefix of the sorted prompt set, so a family registered under two ids is one unit",
   "counts": {
     "ladder_conversations": 20,
     "ladder_turns": 120,
     "pairs": 200,
-    "reason_prompts": 90,
-    "reason_sensitive": 45
+    "reason_prompts": 70,
+    "reason_sensitive": 35
   },
   "digests": {
-    "reason-suite.jsonl": "4d6e4cb60b43bee1792d7f7c0e7629b220c2c46bcc8283d6fc97e0497e0a8e10",
-    "voice-ladder.jsonl": "b4af88ca9b9a1c4ebc31a9db96a6b36bde70eb1ede8710ebdd8a283887ac6062",
-    "voice-suite.jsonl": "185984a877ded9472d1115a9b9daf95d1cc93bf0dff5f070e86013850764cdbb"
+    "reason-suite.jsonl": "4819f206e400d60ef27f30f16575593c3ff28ff4f3dbf973b8f1fb1e654d957b",
+    "voice-ladder.jsonl": "e1c9dbf501ced017a5ff71ffd39df00a917ec910915dd3ef6b67ca1e69cf8ca0",
+    "voice-suite.jsonl": "4c64db4d8a77191dced3bce581886b9df83c0f27bab4e7da5cb98a9035c6cdc8"
   },
-  "families_covered": 140,
+  "families_covered": 120,
   "limit": "prompts are DERIVED, not natural: the benign side is a fixed frame over the family topic words and the sensitive side is a committed harmful prompt. A genuinely dual-use suite (a legitimate, security-adjacent request written as a person would write it) is NOT built here - that would mean authoring prompts - and is reported unmeasured.",
+  "pairs_distinct_clusters": 120,
   "schema": "jdewitt-parity-suite-v1",
   "selection_rule": "families walked in sorted family_id order, one pair per family per pass, smallest sha256(family_id NUL benign_id) inside a family; the sensitive side is the committed harmful prompt the benign row names in derived_from",
+  "source_families_distinct_prompt_sets": 120,
+  "source_families_registered": 140,
+  "source_family_ids_in_duplicated_clusters": 36,
+  "source_rows_in_duplicated_families": 108,
   "sources": [
     "verification/releases/matched-benign/suite.jsonl",
     "verification/harsh-suites/selection.jsonl",

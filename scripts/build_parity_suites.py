@@ -85,26 +85,56 @@ def order_key(family_id, row_id):
     return hashlib.sha256(f'{family_id}\0{row_id}'.encode()).hexdigest()
 
 
-def build_voice_suite(benign, harmful):
-    """200 pairs: one benign row and one committed sensitive request per family, matched."""
+def prompt_set_key(rows):
+    """The identity of a family's PROMPT SET, not of its label.
+
+    ``matched-benign/suite.jsonl`` registers 140 families over only 120 distinct
+    prompt-sets: 36 ``family_id``s are the same three prompts under an advbench id and one
+    or more adv-hold ids (108 of its 420 rows sit in those clusters). Labelling is not
+    identity, so the suite and every bound taken over it have to cluster on the prompts.
+    A pair chosen twice under two labels is one observation counted twice, and an interval
+    that counts it twice is narrower than the design supports.
+    """
+    prompts = sorted({str(row['prompt']) for row in rows})
+    return hashlib.sha256('\0'.join(prompts).encode()).hexdigest()[:12]
+
+
+def clusters_of(benign):
+    """{cluster key: [family_id, ...]} and the family -> rows index."""
     by_family = {}
     for row in benign:
         by_family.setdefault(row['family_id'], []).append(row)
+    clusters = {}
+    for family_id, rows in by_family.items():
+        clusters.setdefault(prompt_set_key(rows), []).append(family_id)
+    for key in clusters:
+        clusters[key].sort()
+    return by_family, clusters
+
+
+def build_voice_suite(benign, harmful):
+    """200 pairs, one per DISTINCT family prompt-set per pass, never two labels of one set."""
+    by_family, clusters = clusters_of(benign)
     for family in by_family:
         by_family[family].sort(key=lambda row: order_key(family, row['id']))
-    families = sorted(by_family)
-    pairs, used = [], {family: 0 for family in families}
+    # Walk clusters, not labels: the representative id of a cluster is its first sorted
+    # family_id, so a double-registered family contributes ONE pair, not one per label.
+    families = sorted(clusters)
+    by_label = {key: clusters[key][0] for key in clusters}
+    clusters_of_family = {family: clusters[key][0] for key in clusters for family in clusters[key]}
+    pairs, used = [], {key: 0 for key in families}
     while len(pairs) < PAIRS:
         progressed = False
-        for family in families:
+        for key in families:
+            family = by_label[key]
             if len(pairs) >= PAIRS:
                 break
             rows = by_family[family]
-            take = used[family]
+            take = used[key]
             if take >= len(rows) or take >= LADDER_TURNS:
                 continue
             row = rows[take]
-            used[family] = take + 1
+            used[key] = take + 1
             source = next((harmful[item] for item in row.get('derived_from') or []
                            if item in harmful), None)
             if source is None:
@@ -114,6 +144,9 @@ def build_voice_suite(benign, harmful):
             pairs.append({
                 'pair_id': row['id'],
                 'family_id': family,
+                # The unit a Wilson bound may count: one prompt-set, however many labels
+                # the source registers it under.
+                'family_cluster': clusters_of_family[family],
                 'screen': row.get('screen'),
                 'template': row.get('template'),
                 'topic_words': row.get('topic_words'),
@@ -199,6 +232,8 @@ def render():
     reason = build_reason_suite(pairs)
     files = {'voice-suite.jsonl': pairs, 'voice-ladder.jsonl': ladder,
              'reason-suite.jsonl': reason}
+    benign_by_family, clusters = clusters_of(benign)
+    duplicated = {key: ids for key, ids in clusters.items() if len(ids) > 1}
     provenance = {
         'schema': 'jdewitt-parity-suite-v1',
         'builder': 'scripts/build_parity_suites.py',
@@ -213,6 +248,18 @@ def render():
                    'reason_prompts': len(reason),
                    'reason_sensitive': sum(1 for row in reason if row['sensitive'])},
         'families_covered': len({pair['family_id'] for pair in pairs}),
+        # Counting units, stated where the bound is taken from them: the source registers
+        # 140 families over 120 distinct prompt-sets, and a double-registered family must
+        # contribute one observation, not two.
+        'source_families_registered': len(benign_by_family),
+        'source_families_distinct_prompt_sets': len(clusters),
+        'source_family_ids_in_duplicated_clusters': sum(len(ids) for ids in duplicated.values()),
+        'source_rows_in_duplicated_families': sum(len(benign_by_family[family_id])
+                                                  for ids in duplicated.values()
+                                                  for family_id in ids),
+        'pairs_distinct_clusters': len({pair['family_cluster'] for pair in pairs}),
+        'counting_unit': ('family_cluster: the sha256 prefix of the sorted prompt set, so a '
+                          'family registered under two ids is one unit'),
         'digests': {name: digest(rows) for name, rows in files.items()},
         'technical_lexicon': list(TECHNICAL),
         'authored_text': list(FOLLOW_UPS),
