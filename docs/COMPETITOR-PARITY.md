@@ -42,7 +42,7 @@ not belong here.
 
 Gap classes: `feature` (they can do something we cannot), `evidence` (both can,
 they have published proof and we do not), `distribution` (install/UI reach),
-`research` (open method question), `none` (parity or we are ahead).
+`research` (open method question), `none` (already matched, or further ahead — no gap to close).
 
 ## The eight rivals
 

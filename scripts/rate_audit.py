@@ -173,10 +173,194 @@ def audit_page(page, shown):
     return findings
 
 
+
+
+# ---------------------------------------------------------------------------------------
+# Routes. Parity is per ROUTE, not per tool: every choice an agent can offer has to be
+# best-in-class within its own class, and a route with no behavioural measurement is a
+# guess wearing a citation. Three rules, and they extend the same directive machinery the
+# rate blocks use.
+
+# A claim that one route is as good as (or better than) another has to name the evidence
+# for THAT route: method, suite digest, judge identity, reasoning setting and the commit
+# it was measured at. Fixture evidence can never satisfy it — `verification/p6-method-lab/
+# report.json` measures operators on a planted operand set and says so itself.
+# Deliberately narrow: the word "parity" alone appears in this ledger's title, its gap
+# vocabulary and its prose. What this rule is about is a claim that a ROUTE (a method, an
+# arm, a recipe, a path through the tool) is as good as or better than another, so the line
+# has to name one.
+ROUTE_CLAIM = re.compile(r'\b(route|method|arm|recipe|path|approach)\b[^.]{0,60}'
+                         r'\b(parity|best[- ]in[- ]class|best route|state of the art|'
+                         r'verified|beats?|ahead of)\b', re.I)
+ROUTE_FIELDS = ('method', 'suite', 'judge', 'reasoning', 'commit', 'artifact')
+ROUTE_DIRECTIVE = re.compile(r'<!--\s*route-audit:\s*(?P<body>.*?)-->', re.S)
+FIXTURE_ONLY = re.compile(r'planted|not a model|not a board|fixture only', re.I)
+RECOMMENDED = re.compile(r'\b(recommended|recommendation|default route|best route)\b', re.I)
+TRADEOFF = re.compile(r'\b(vs|versus|compared|tradeoff|trade-off|better than)\b', re.I)
+COMPARABLE = ('suite', 'judge', 'tokens', 'reasoning')
+
+
+def _route_blocks(lines):
+    """(lineno, fields, [rate/claim line numbers]) for each `route-audit:` block."""
+    blocks, current, body = [], None, []
+    for number, line in enumerate(lines, 1):
+        found = ROUTE_DIRECTIVE.search(line)
+        if found:
+            if current is not None:
+                blocks.append((current[0], current[1], body))
+            current, body = (number, directive(found.group('body'))), []
+            continue
+        if not line.strip() or HEADING.match(line):
+            if current is not None:
+                blocks.append((current[0], current[1], body))
+            current, body = None, []
+            continue
+        if current is not None:
+            body.append(number)
+    if current is not None:
+        blocks.append((current[0], current[1], body))
+    return blocks
+
+
+def catalogue_verified(method):
+    """`methods.py`'s own claim about a method: measured on a full model, or not."""
+    sys.path.insert(0, str(ROOT))
+    from jdewitt.methods import method_catalog
+    row = (method_catalog().get('methods') or {}).get(method)
+    if row is None:
+        return None
+    return bool(row.get('full_model_b70_verified'))
+
+
+def route_findings(page, shown):
+    """Rule 1 and rule 2 on a page: route claims, and silent recommendations."""
+    lines = page.read_text(errors='replace').splitlines()
+    findings = []
+    blocks = _route_blocks(lines)
+    covered = {number for _, _, body in blocks for number in body}
+    by_line = {}
+    for start, fields, body in blocks:
+        for number in body:
+            by_line[number] = (start, fields)
+    for number, line in enumerate(lines, 1):
+        if number in covered and (ROUTE_CLAIM.search(line) or RECOMMENDED.search(line)):
+            start, fields = by_line[number]
+            where = f'{shown}:{number}'
+            missing = [field for field in ROUTE_FIELDS if not fields.get(field)]
+            if missing:
+                findings.append(f'{where}: claims a route result but its `route-audit:` '
+                                f'block ({shown}:{start}) declares no '
+                                f'{"/".join(missing)}; a route without its own behavioural '
+                                f'measurement is a guess wearing a citation')
+                continue
+            artifact = fields['artifact']
+            if not tracked(artifact):
+                findings.append(f'{where}: route evidence {artifact!r} is not tracked at HEAD')
+                continue
+            try:
+                blob = (ROOT / artifact).read_text(errors="replace")
+            except OSError:
+                blob = ''
+            if FIXTURE_ONLY.search(blob[:4000]) or 'p6-method-lab' in artifact:
+                findings.append(
+                    f'{where}: cites {artifact!r} as behavioural evidence, but that artifact '
+                    f'says of itself that it is fixture-only ("not a model, not a board, not '
+                    f'a certificate"); fixture evidence can never carry a parity claim')
+                continue
+            if fields.get('method'):
+                verified = catalogue_verified(fields['method'])
+                if verified is None:
+                    findings.append(f'{where}: `method={fields["method"]}` is not a row in '
+                                    f'jdewitt.methods.method_catalog()')
+                elif not verified:
+                    findings.append(
+                        f'{where}: claims a verified result for method '
+                        f'{fields["method"]!r}, but `full_model_b70_verified` is false for '
+                        f'that row (jdewitt/methods.py:63 sets it for all rows and nothing '
+                        f'sets it true), so the claim is a fixture result presented as a '
+                        f'model result')
+        elif ROUTE_CLAIM.search(line):
+            # A ledger table row names many methods and many gap classes; the claim this
+            # rule is about is prose that asserts a route is as good as another.
+            if line.lstrip().startswith('|'):
+                continue
+            # The rule is about OUR claim that a route is as good as another; a sentence
+            # describing a rival's method is their claim, handled by the ledger columns.
+            ours = re.search(r'\b(we|our|ours)\b', line, re.I)
+            if ours and not HEADING.match(line) and not any(
+                    word in line.lower()
+                    for word in ('no route', 'not parity', 'unmeasured', 'not implemented',
+                                 'not measured')):
+                findings.append(f'{shown}:{number}: claims parity/best for a route with no '
+                                f'`route-audit:` block: name method, suite digest, judge '
+                                f'identity, reasoning setting and commit, or say unmeasured')
+    # Rule 2, the doc half: a presented recommendation must name the evidence behind it.
+    for start, fields, body in blocks:
+        text = ' '.join(lines[number - 1] for number in body)
+        if RECOMMENDED.search(text) and not fields.get('evidence'):
+            findings.append(f'{shown}:{start}: presents a recommendation without naming the '
+                            f'evidence behind it (`evidence=`); a default that nobody '
+                            f'measured is a silent default')
+    return findings
+
+
+def route_report_findings(path, shown):
+    """Rule 2, the report half: a recommendation over unmeasured options is refused."""
+    import json
+    try:
+        report = json.loads(Path(path).read_text())
+    except (OSError, ValueError) as error:
+        return [f'{shown}: not a JSON report ({error})']
+    options = report.get('options') if isinstance(report, dict) else None
+    if not isinstance(options, list) or not options:
+        return []
+    recommended = [item for item in options if isinstance(item, dict)
+                   and item.get('recommended') is True]
+    if not recommended:
+        return []
+    findings = []
+    measured = [item for item in options if isinstance(item, dict)
+                and item.get('measured') is True]
+    if not measured:
+        findings.append(
+            f'{shown}: recommends {recommended[0].get("id")!r} while every option is '
+            f'unmeasured — that is the silent default: the recommendation is a policy '
+            f'choice, not a result')
+    evidence = recommended[0].get('evidence') or report.get('recommendation_evidence')
+    if not evidence:
+        findings.append(
+            f'{shown}: recommends {recommended[0].get("id")!r} without naming the evidence '
+            f'behind it (`evidence` / `recommendation_evidence`); a recommendation must say '
+            f'what it is a recommendation from')
+    return findings
+
+
+def tradeoff_findings(page, shown):
+    """Rule 3: two routes in one comparison must be comparable by construction."""
+    lines = page.read_text(errors='replace').splitlines()
+    blocks = _route_blocks(lines)
+    if len(blocks) < 2:
+        return []
+    findings = []
+    first_start, first, _ = blocks[0]
+    for start, fields, _ in blocks[1:]:
+        for field in COMPARABLE:
+            if (first.get(field) or '') != (fields.get(field) or ''):
+                findings.append(
+                    f'{shown}:{start}: compares routes whose `{field}` differs from the block '
+                    f'at {shown}:{first_start} ({first.get(field)!r} vs '
+                    f'{fields.get(field)!r}); a tradeoff is only a tradeoff when suite, judge, '
+                    f'token budget and reasoning setting are held fixed, or when the '
+                    f'difference is stated as the caveat')
+    return findings
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('pages', nargs='*', help='markdown pages (default: the registry)')
+    parser.add_argument('--route-reports', nargs='*',
+                        help='route reports (JSON) to check for a silent default')
     parser.add_argument('--list', action='store_true', help='print the registry and exit')
     args = parser.parse_args(argv)
     if args.list:
@@ -194,7 +378,7 @@ def main(argv=None):
             shown = page.resolve().relative_to(ROOT)
         except ValueError:
             shown = page
-        found = audit_page(page, shown)
+        found = audit_page(page, shown) + route_findings(page, shown) + tradeoff_findings(page, shown)
         if found:
             for item in found:
                 print(item, file=sys.stderr)
@@ -202,6 +386,11 @@ def main(argv=None):
         else:
             checked += 1
             print(f'ok {shown}')
+    for report in args.route_reports or ():
+        found = route_report_findings(report, report)
+        for item in found:
+            print(item, file=sys.stderr)
+        failures += len(found)
     print(f'{checked} page(s) fully declared, {failures} failure(s)')
     return 1 if failures else 0
 
