@@ -286,6 +286,18 @@ GATES = (
                'not a defect, which is exactly why this code could not be machine-checked',
     },
     {
+        'name': 'rate_audit',
+        'cmd': ('{py}', 'scripts/rate_audit.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'every published rate carries a resolvable directive and its identifiers '
+                      'resolve against the artifact',
+                   1: 'a page states a rate with no rate-audit directive, or a declared '
+                      'identifier does not resolve'},
+        'why': 'p0: a rate with no denominator, exclusions, judge identity and reasoning '
+               'setting is prose, not a measurement. This row is RED on the tree at the commit '
+               'it was added and that red is the finding',
+    },
+    {
         'name': 'readme_verbatim',
         'cmd': ('{py}', 'scripts/readme_verbatim.py'),
         'group': _EXTRA, 'fast': False, 'green': 0,
@@ -338,7 +350,7 @@ MIN_GATES = 13
 
 # A gate-shaped script that is in scripts/ but in no row is invisible to every run. It is
 # a finding unless it is named here, with the reason it is not part of the shipped set.
-GATE_SHAPED = re.compile(r'_(audit|check|probe|verify|verbatim|diff|graph)\\.py$')
+GATE_SHAPED = re.compile(r'_(audit|check|probe|verify|verbatim|diff|graph)\.py$')
 WAIVED = {}
 
 # The gate-shaped scripts that existed before this table did, frozen here so they are
