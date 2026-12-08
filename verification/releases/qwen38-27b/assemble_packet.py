@@ -50,6 +50,7 @@ from jdewitt.certify import (  # noqa: E402
     CERTIFICATION_CONTRACT, CertifyRefused, _identity_digest, certification_audit,
     inventory_digests, release_certify,
 )
+from jdewitt import route_protocol  # noqa: E402
 from jdewitt.data import digest  # noqa: E402
 
 SPEC = HERE / 'spec.json'
@@ -191,6 +192,23 @@ def audit(spec):
         path = ROOT / (suite.get('path') if isinstance(suite, dict) else suite)
         if not path.is_file():
             problems.append(f'suites.{axis}: {suite} is not in the checkout')
+    # The route axis is the unit of a parity claim, so a packet that cannot state which route
+    # and which instrument it measured is not assemblable: two such packets would be
+    # indistinguishable from two measurements of the same thing. The field list and the
+    # refusal rule live in jdewitt.route_protocol; this only checks that the spec supplied one.
+    identity = spec.get('route_identity')
+    if not isinstance(identity, dict) or not identity:
+        problems.append('route_identity: the spec declares no protocol identity, so a packet '
+                        'built from it could be compared to another route without saying which '
+                        'fields differed (scripts/route_compare.py)')
+    else:
+        missing = [name for name, _kind, _why in route_protocol.FIELDS
+                   if route_protocol._dig(identity, name) is None]
+        if missing:
+            problems.append('route_identity: unrecorded field(s) '
+                            + ', '.join(missing)
+                            + ' — a comparison refuses on an unrecorded field, so this packet '
+                              'could not be placed in a route table')
     inventory = (spec.get('inputs') or {}).get('wording_inventory') or {}
     shipped = inventory_digests()
     for name in ('shipped', 'wide'):
@@ -224,7 +242,9 @@ def audit(spec):
             'The recipe is not the defect: '
             + (f"the producing host returns the declared digest in "
                f"{host.get('runs_on_producing_host')} runs, two of them independent controls, and "
-               f"the divergence is {host.get('mechanism') or 'float reduction order'}"
+               f"the divergence is consistent with "
+               f"{host.get('mechanism_summary') or 'float reduction order'}, and the mechanism is "
+               f"{host.get('mechanism_status') or 'inferred, not isolated'}"
                if host.get('reproduces_on_producing_host') else
                'no producing-host control is recorded')
             + '. '
@@ -353,9 +373,14 @@ def main(argv=None) -> int:
         print(f'\nREFUSED by release-certify [{refusal.code}]: {refusal}', file=sys.stderr)
         return 1
     packet = _read_json(out)
+    # The packet carries the route's protocol identity, so a comparison between two route
+    # packets is a field comparison rather than a guess about how they were run.
+    packet['route_identity'] = spec['route_identity']
+    out.write_text(json.dumps(packet, indent=1, sort_keys=True) + '\n')
     manifest = {'schema_version': 1, 'kind': 'wave-manifest',
                 'spec': report['spec'], 'packet': str(out.relative_to(ROOT)),
                 'artifact_identity_digest': report['artifact_identity_digest'],
+                'route_identity': spec['route_identity'],
                 'packet_digest': digest(packet),
                 'waves': [{key: wave[key] for key in ('key', 'status', 'wave', 'contract')}
                           for wave in report['waves']],

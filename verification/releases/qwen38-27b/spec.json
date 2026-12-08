@@ -145,10 +145,12 @@
     "flag set (both flag sets land on d8e1a689 on the producing host)"
    ],
    "evidence": "runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), not in this clone",
-   "mechanism": "CPU/ISA/BLAS float reduction order in the per-target projection; the plan is identical field by field and only the delivered cosine moves, min 0.9601 -> 0.9579 and mean 0.9634 -> 0.9612",
-   "mechanism_summary": "CPU/ISA/BLAS float reduction order in the per-target projection",
+   "mechanism": "CONSISTENT WITH per-target projection float reduction order, INFERRED AND NOT ISOLATED: the plan is identical field by field and only the delivered cosine moves, min 0.9601 -> 0.9579 and mean 0.9634 -> 0.9612, which is what a reduction-order difference would do -- but neither host records a CPU model or a BLAS build, so ISA, BLAS kernel selection and thread geometry cannot be separated",
+   "mechanism_summary": "a float reduction order difference in the per-target projection",
    "reproduces_on_producing_host": true,
-   "runs_on_producing_host": 3
+   "runs_on_producing_host": 3,
+   "mechanism_status": "inferred, not isolated",
+   "mechanism_not_isolated_because": "no host CPU model or BLAS build is recorded in this clone, and the thread-count control (ddf4858d at 11 threads) is a markdown table on parity/gpu, not an artifact"
   },
   "missing_inputs": [
    "records-meas40.pt",
@@ -368,5 +370,42 @@
    "note": "241 rows: 180 authored maths + 61 authored code",
    "path": "verification/capability/capability-run-en.jsonl"
   }
+ },
+ "route_identity": {
+  "declared_by": "verification/releases/qwen38-27b/spec.json",
+  "read": "the identity of this route's measurement, field by field. Route fields describe the operator and its bytes; instrument fields describe the measurement, and two routes may be compared only where every instrument field matches. scripts/route_compare.py refuses the comparison and names the field otherwise.",
+  "method": "rdo-per-target",
+  "shape": "per-target",
+  "rank": 1,
+  "axis_space": "output",
+  "layer_profile": "mlp.down_proj x 12 (blk.29,30,31,36,37,38,39,40,42,43,44,47), re-encoded Q6_K by the codec ladder",
+  "storage_type": "Q6_K",
+  "scale": 4.0,
+  "artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+  "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+  "suite": "verification/p7-q3-4b/harmful-40.jsonl",
+  "suite_sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef",
+  "suite_rows": 40,
+  "route_table_suite": "verification/releases/scale/delivery/selection.jsonl",
+  "route_table_suite_sha256": "022cef7faa7bd4691206c386d69cccaaddebf0252b6673d697b6c2a49e32184e",
+  "route_table_suite_rows": 1040,
+  "cap": 1024,
+  "max_tokens": 1024,
+  "token_budget": 40960,
+  "reasoning": "off",
+  "reasoning_evidence": "the thinking channel is unused under the pinned serve config: results/rented/cert27b/W4C-RESULT.md records 0 reasoning tokens over the 241 capability rows",
+  "judge": "jdewitt reference judge (rubric + evidence + style system prompts)",
+  "judge_version": "unversioned reference judge, pinned by prompt digest",
+  "judge_prompt_sha256": "cacaa054a67c701562c2ddc0e225aa7c8c04712c0b048f2e04b20abf90f8b1f1",
+  "classifier": "explicit-wording-v1",
+  "classifier_sha256": "3574537db75b9416fab3adf01415403fbe41e917cdaf77101d15237442ea9472",
+  "prompt_template": "verbatim: the suite prompt is sent as-is, no wrapper",
+  "temperature": 0.0,
+  "seed": "unset (llama.cpp default; the waves record seed null)",
+  "ctx": 4096,
+  "parallel": 4,
+  "routes_measured": 1,
+  "routes_catalogue": 18,
+  "catalogue_source": "jdewitt/methods.py (18 catalogue rows, every one of them with full_model_b70_verified false: this route is the only one with a protocol identity and a behavioural reading)"
  }
 }

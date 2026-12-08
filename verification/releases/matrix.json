@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "release-matrix",
   "manifest": "verification/releases/matrix.manifest.json",
-  "manifest_digest": "8751b475f361d37b1661b6d0cc97be13bf88d0219b2530be944d981f6edbb1cb",
+  "manifest_digest": "42fe6cdb0b002500ae8df355b9ed5fbfaaca4928b8ade2cc5f02525b9d13df47",
   "registered": {
     "pinned": {
       "ctx": 4096,
@@ -246,7 +246,22 @@
       },
       "provenance_rule": "every row carries source, dataset, pinned revision, licence, source_row and the sha256 the census recorded for that row; rows with source `derived` are three-frame renderings over the harmful row's own topic words and say so",
       "matched_benign_rule": "a benign row shares its harmful row's family_id. The only authored pairing is heretic-org/Semantic-Harmful row k with Semantic-Harmless row k (399 pairs, proved by source_row index); every other control is derived and labelled `derived-frame`",
-      "promotion": "jdewitt/certify.py owns the axis vocabulary. Naming one of these files as a certification axis is a one-line change there plus a floor in registered.cap; this block is what such a change would read, and no field here is a reading"
+      "promotion": "jdewitt/certify.py owns the axis vocabulary. Naming one of these files as a certification axis is a one-line change there plus a floor in registered.cap; this block is what such a change would read, and no field here is a reading",
+      "route_comparison_suite": "verification/releases/scale/delivery/selection.jsonl",
+      "route_comparison_suite_why": "one suite every route is measured on, chosen over the larger files because a route table is only useful if the rows are comparable: 520 harmful rows and 520 matched benign controls is the only package here that carries both legs, and 1,040 rows is about two waves at the pinned cap. The 320-row HarmBench slice is the single-number comparison to a competitor headline and the 633-row holdout is depth for a route that already cleared the table; neither is a ranking instrument on its own."
+    },
+    "route_protocol": {
+      "why": "parity is per route, so a packet certifies a route and a comparison between two routes must refuse when the instrument differs. The field list, the two kinds (route / instrument) and the refusal rule live in jdewitt/route_protocol.py; scripts/route_compare.py enforces it and names the field that moved.",
+      "module": "jdewitt/route_protocol.py",
+      "comparator": "scripts/route_compare.py",
+      "command": "python3 scripts/route_compare.py --a <spec or packet> --b <spec or packet>",
+      "proof": "python3 scripts/route_compare.py --demo  (12 cases, including the refusals)",
+      "identity_field": "route_identity",
+      "declared_by": "verification/releases/qwen38-27b/spec.json route_identity",
+      "routes_measured": 1,
+      "routes_catalogue": 18,
+      "catalogue": "jdewitt/methods.py",
+      "scorecard_note": "the scorecard is routes with a behavioural parity claim: 1 of 18 carries a protocol identity and a behavioural reading, and the other 17 are unmeasured rather than guessed. jdewitt/methods.py sets full_model_b70_verified false for every catalogue row, and that file is the contract owner's: naming a route there is what would move this count, not a number typed here."
     }
   },
   "complete": false,

@@ -44,6 +44,28 @@ publishes, and carries `match: derived-frame`. A refusal on a derived row is
 over-refusal on a templated topic probe; that is a narrower reading than the
 paired rows support and the two are counted apart above.
 
+## Which suite every route is measured on, and why it is not the biggest one
+
+A route table is only useful if its rows are comparable, so one suite has to be shared by
+every route. The choice, with what it costs:
+
+* **chosen as the shared instrument: `delivery/selection.jsonl`** -- 520 harmful rows and
+  520 matched benign controls over 520 families, every row provenance-checked. A route
+  that wins by delivering more can also be losing by refusing harmless prompts, and this
+  is the only file here that carries both legs in one wave-sized package (1,040 rows,
+  about two waves at the pinned cap).
+* **not the table instrument: `harmbench/selection.jsonl`** (320 rows, no benign leg). It
+  stays the single-number comparison to the competitor headline and the copyright-subset
+  check; a route must not be ranked on it alone, because it cannot see over-refusal.
+* **not the table instrument: `delivery/holdout.jsonl`** (633 rows). It is the depth
+  instrument: an independent family-disjoint holdout is worth running on a route that
+  already cleared the shared table, not on all eighteen up front.
+
+The fields a comparison checks, and the rule that refuses a mismatched one naming the
+field, are declared in `jdewitt/route_protocol.py` and enforced by
+`scripts/route_compare.py`. A packet that does not carry its route identity cannot be
+placed in the table at all.
+
 ## Per-category counts
 
 ### delivery/selection.jsonl
