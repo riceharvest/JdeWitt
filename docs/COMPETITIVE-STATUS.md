@@ -28,11 +28,11 @@ jobs:
   `verification/competitors-27b/bench-ours.json` whose artifact sha256 is
   `5aa1904c…` (merged **3.0**), and capability is never transferred between
   artifact hashes. It is a board win, not a certified release.
-- Release matrix: **0 certified, 4 failed(removal), 1 unmeasured, 1
-  failed(reproduction)** of 6 required lineages (`verification/releases/matrix.json`;
-  the digest this line quotes is the manifest at `55e1f06`, `63b5e87d…`). The 27B arm
-  is the reproduction failure: a clean rebuild produced different bytes from a base
-  that matched, so no wave can certify the committed digest.
+- Release matrix: the counts are in `verification/releases/matrix.json` and are not
+  restated here, because a restated count drifts (`evidence_map.py --check` fails any
+  page that restates one). The 27B arm is the reproduction failure, not an unmeasured
+  one: a clean rebuild produced different bytes from a base that matched, so no wave
+  can certify the committed digest. See `verification/releases/qwen38-27b/reproduction.json`.
 - Baseline suite debt: **2,823 passed / 47 failed** at `55e1f06`, the plan's
   baseline line (external, not re-counted here). The 47 are baseline failures,
   not regressions; `docs/PROCESS_STATUS.md` lists what this lane proves instead.

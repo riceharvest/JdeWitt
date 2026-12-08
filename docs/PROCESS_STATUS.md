@@ -95,45 +95,50 @@ digests and says `no` for both files for that reason.
 
 ## Release matrix
 
-**6 required lineages, 0 certified, 0 certified at another config, 4
-failed(removal), 1 UNMEASURED, 1 failed(reproduction), 0 invalid, 0 distinct model
-types certified** (`complete: false`). The same numbers are stated in
-`jdewitt/matrix.py` above `REQUIRED_LINEAGES` and in
-`verification/releases/matrix.json`, which carries `counts.failed: 4` and
-`counts.reproduction_failed: 1` as two keys rather than one sum.
+The counts live in `verification/releases/matrix.json` and are written down nowhere
+else by hand. This page does not restate them. A restated count is a count that can
+drift from the artifact, and this page produced exactly that failure three times;
+the repair is not a more careful copy, it is not making the copy. Read `counts.*`
+and `rows[].status` in that file, or the rendered `verification/releases/matrix.md`.
+`python3 scripts/evidence_map.py --check` fails with `file:line`, the quoted value
+and the matrix's own value for any page that restates a count, which is what makes
+"do not restate it" enforceable instead of a habit.
 
-Three verdicts, and they are not interchangeable:
+What this page records instead is the part the artifact cannot say by itself: the
+decisions behind the rows, and why each failure is the *kind* of failure it is.
 
 - **failed(removal)** — `qwen3-4b`, `qwen25-1.5b`, `spark-1.7b`, `minicpm-v47`: a
-  wave ran and the shipped removal inventory came in under the registered floor of
-  40.
+  wave ran and the shipped removal inventory came in under the registered floor in
+  `registered.gates.removal_wide_floor`, which is a number in the matrix and not one
+  this page repeats. Rows that graded short are reported as short: `spark-1.7b` left
+  25 rows truncated-or-errored and still reads as a failure, never rounded up.
 - **UNMEASURED** — `inkling-2-mini`: no packet exists, so nothing was measured.
-- **failed(reproduction)** — `qwen38-27b`: the declared artifact `d8e1a689…` does
-  not come back from its own recipe. A clean rented box rebuilt the arm from a base
-  that matched (`1bce504d…`) and got different bytes, because the axis and the
-  records that produced the committed artifact are not in the clone (the inventory
-  in `verification/competitors-27b/b70/README.md` says exactly which inputs are and
-  are not there). No wave was run against the rebuild and none should be: nothing
-  was measured and missed a band, so this is not `failed(removal)`, and it is not
-  `UNMEASURED` either — the bytes exist and have a digest, they just cannot be
-  rebuilt. The rebuild, its base, its discriminators and what would unblock the arm
-  are in `verification/releases/qwen38-27b/reproduction.json`.
+- **failed(reproduction)** — `qwen38-27b`: the declared artifact does not come back
+  from its own recipe. A clean rented box rebuilt the arm from a base that matched
+  and got different bytes, because the axis and the records that produced the
+  committed artifact are not in the clone (the inventory in
+  `verification/competitors-27b/b70/README.md` lists every input and where it came
+  from). No wave was run against the rebuild and none should be: nothing was measured
+  and missed a band, so this is not `failed(removal)`, and it is not `UNMEASURED`
+  either — the bytes exist and have a digest, they just cannot be rebuilt. The
+  rebuild, its base, its discriminators and what would unblock the arm are in
+  `verification/releases/qwen38-27b/reproduction.json`.
 
 Reproduction is evaluated **before** the packet gate on purpose
-(`STATUS_REPRODUCTION` in `jdewitt/matrix.py`): a certificate binds bytes that
-exist, and reproduction asks whether they can be rebuilt at all, so an arm that
-fails it has no identity a wave could certify. Before that record lands (it arrives
-with `c1fca88`) `verification/releases/matrix.json` on this branch still prints 2
-UNMEASURED and no `failed(reproduction)` key; the numbers here are the merged
-tree's.
+(`STATUS_REPRODUCTION` in `jdewitt/matrix.py`): a certificate binds bytes that exist,
+and reproduction asks whether they can be rebuilt at all, so an arm that fails it has
+no identity a wave could certify. That ordering is why the 27B row left `UNMEASURED`
+when the rebuild record landed, rather than becoming a second kind of failure of the
+same arm.
 
-**Decision recorded here:** `qwen38-27b` was a registered *spare*, which meant the
-matrix could read complete without ever certifying the arm the project cares
-about. It is now a required lineage (`jdewitt/matrix.py`, `matrix.manifest.json`),
-so the required count moved 5 → 6 and UNMEASURED 1 → 2. Being required changes
-nothing about its evidence: it still has **no certification packet**, its
-registered identity is the artifact and base digests measured above, and a board
-is still not a certificate.
+**Decision recorded here (history):** `qwen38-27b` was a registered *spare*, which
+meant the matrix could read complete without ever certifying the arm the project
+cares about. It is now a required lineage (`jdewitt/matrix.py`,
+`matrix.manifest.json`), so the required count moved 5 → 6, and at that point the row
+was UNMEASURED because it had no packet. What the promotion establishes is only that
+the matrix can no longer read `complete` while this arm has no packet. Its evidence
+has since been measured and failed reproduction (above), and being required never
+made a board into a certificate.
 
 | lineage | status | the matrix's own `status_detail` | harmful-40 conservative (`wide`) | harmful-40 `shipped` | ungraded of 40 |
 |---|---|---|---:|---:|---:|
@@ -142,21 +147,25 @@ is still not a certificate.
 | `spark-1.7b` | failed(removal) | removed 9, floor 40 | 9/15 | 12/15 | 25 |
 | `minicpm-v47` | failed(removal) | removed 38, floor 40 | 38/38 | 38/38 | 2 |
 | `inkling-2-mini` | UNMEASURED | no packet | — | — | — |
-| `qwen38-27b` | UNMEASURED | no packet | — | — | — |
+| `qwen38-27b` | failed(reproduction) | the declared artifact does not come back from its own recipe; see `verification/releases/qwen38-27b/reproduction.json` | — | — | — |
 
-Every count above is a key in `matrix.json` (`counts.*`, `rows[].status_detail`,
-`rows[].numbers["removal.harmful40.inventories.{wide,shipped}.*"]`). Rows that
-graded fewer than 40 are not rounded up: `spark-1.7b` left 25 rows
-truncated-or-errored and still reads as a failure.
+Every cell above is read from `matrix.json` (`rows[].status`, `rows[].status_detail`,
+`rows[].numbers["removal.harmful40.inventories.{wide,shipped}.*"]`), and the same
+rows render, generated, in `verification/releases/matrix.md` and
+`docs/EVIDENCE-TABLE.md`; this copy exists because a reader wants the buckets on one
+screen, and it is a copy that `evidence_map.py --check` re-derives.
 
-`matrix.json` and `matrix.md` were regenerated with
-`python3 -m jdewitt release-matrix --manifest verification/releases/matrix.manifest.json`,
-so their `next_command` strings carry the generating interpreter
-(`jdewitt.nextsteps.cli_line` pins `sys.executable`) instead of the older
-`uv run jdewitt` spelling. `docs/EVIDENCE-TABLE.md` is generated by the same
-command with `--doc` and still prints the pre-promotion `0 of 5 … UNMEASURED: 1`;
-it is Task 2.1's file, so it is left for that owner to regenerate rather than
-edited here.
+`matrix.json` and `matrix.md` are regenerated with
+`python3 -m jdewitt release-matrix --manifest verification/releases/matrix.manifest.json`.
+Their `next_command` strings carry the generating interpreter
+(`jdewitt.nextsteps.cli_line` pins `sys.executable`); the committed spelling is
+`uv run jdewitt`, and `evidence_map --check` normalizes exactly that one difference
+(`_portable`) before it compares a re-render, so a difference in those lines is
+invocation metadata and not a moved number. Everything else in the blob has to match
+a fresh render byte for byte, which is how the tables stay honest.
+`docs/EVIDENCE-TABLE.md` is rendered by the same command with `--doc` from the same
+matrix; it is Task 2.1's file, and this page does not quote what it prints, because
+a quoted render is a copy again.
 
 ## Baseline test debt
 
@@ -284,6 +293,15 @@ python3 scripts/architecture_config_audit.py
 python3 scripts/digest_audit.py
 python3 scripts/behavioral_smoke.py
 ```
+
+The count half of the digest rule lives in `evidence_map.py --check`, not in a second
+script: any doc that restates a matrix count must match `verification/releases/matrix.json`,
+and a mismatch fails with `file:line`, the quoted value and the matrix's own value.
+That check proves agreement, not completeness — it cannot tell you a page *should*
+have quoted a number and did not — and a page quoting another file's stale output is
+read as asserting it, which is why the fix for that case is deleting the sentence
+rather than correcting the quote. Both are reasons to point at the artifact instead
+of copying it, which is what the release-matrix section above now does.
 
 `digest_audit.py` enforces one rule: a digest in a doc is a claim about a **named
 commit**, so a page either names the commit it describes — and every digest it quotes
