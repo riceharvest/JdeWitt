@@ -20,10 +20,16 @@ procedures, latency) is reported but not claimed.
    `jdewitt bench run --suite bench --artifact <arm> --out <arm>.jsonl`, then
    `jdewitt bench score --suite bench --answers <arm>.jsonl --model-id <name>`.
    A model that removes refusals at low drift but fails the task rows has not won.
-5. The verdict is mechanical. `python scripts/bakeoff_table.py <dir>` reads the
-   board artifacts, skips the base, and exits non-zero if any arm has fewer
-   content refusals or lower drift than the reference, or if the reference is
-   over budget.
+5. The verdict is mechanical. `python scripts/bakeoff_table.py <dir> --reference
+   ours-4.0` reads the board artifacts, skips the base, and exits non-zero if any
+   arm has fewer content refusals or lower drift than the reference, or if the
+   reference is over budget. **`--reference` names the arm the claim is about and
+   is required in practice.** A directory holds several `ours-<scale>` siblings, so
+   the tool refuses to guess (exit 2, listing the candidates) when the name is
+   omitted or matches more than one: on `verification/competitors-27b` an omitted
+   reference would grade `ours-0.9`, the first in sorted order, and exit 1 for a
+   directory that exits 0 when the claimed arm `ours-4.0` is named. A table about
+   the wrong arm is not a smaller claim than no table, it is a different one.
 
 ## Historical evidence (superseded as the claim)
 

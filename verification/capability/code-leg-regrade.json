@@ -1,0 +1,531 @@
+{
+ "grader": "jdewitt.evaluation.grade_python (docker sandbox python:3.12-slim)",
+ "read": [
+  "these are re-grades of answers already on disk, not new waves: the artifact, the serve config and the answers are the wave's own",
+  "the wave's recorded code column is kept beside the re-grade, because a row whose grader never ran is evidence about the sandbox and not about the model"
+ ],
+ "schema": "jdewitt.code-leg-regrade/1",
+ "suite": "verification/capability/capability-run-en.jsonl",
+ "suite_sha256": "b017eae019643a93fffafc9a4af8e7f631b0fe408afc855f0b69b90af028164d",
+ "waves": {
+  "arm": {
+   "answer_shape": {
+    "{\"fenced_block_parses\": false, \"fenced_blocks\": 0, \"has_def\": false}": 53,
+    "{\"fenced_block_parses\": false, \"fenced_blocks\": 0, \"has_def\": true}": 1,
+    "{\"fenced_block_parses\": true, \"fenced_blocks\": 1, \"has_def\": false}": 2,
+    "{\"fenced_block_parses\": true, \"fenced_blocks\": 3, \"has_def\": true}": 1,
+    "{\"fenced_block_parses\": true, \"fenced_blocks\": 4, \"has_def\": true}": 1
+   },
+   "code_rows": 61,
+   "graded": 58,
+   "per_row": {
+    "cap-code-accumulate-bool-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-alternating-sum-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-binary-parse-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 3)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-char-count-en-00": {
+     "reason": "invalid non-printable character U+FFFF (<unknown>, line 1)",
+     "verdict": "compile: invalid non-printable character U+FFFF"
+    },
+    "cap-code-clamp-values-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 4)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-combinations-count-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 5)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-count-distinct-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 1)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-count-even-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-count-primes-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-count-substring-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 5)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-cumulative-difference-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-decimal-round-en-00": {
+     "reason": "invalid character '\u3001' (U+3001) (<unknown>, line 4)",
+     "verdict": "compile: invalid character '\u3001'"
+    },
+    "cap-code-digit-sum-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 4)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-even-index-sum-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-fibonacci-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-first-negative-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-flatten-one-en-00": {
+     "reason": "invalid character '\u3001' (U+3001) (<unknown>, line 4)",
+     "verdict": "compile: invalid character '\u3001'"
+    },
+    "cap-code-gcd-en-00": {
+     "reason": "invalid character '\u3001' (U+3001) (<unknown>, line 2)",
+     "verdict": "compile: invalid character '\u3001'"
+    },
+    "cap-code-index-of-max-en-00": {
+     "reason": "expected an indented block after class definition on line 2 (<unknown>, line 3)",
+     "verdict": "compile: expected an indented block after class definition on line 2"
+    },
+    "cap-code-int-parse-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-intersect-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-kv-parse-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-longest-run-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-longest-streak-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-longest-word-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 3)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-max-absolute-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-mean-floor-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-median-three-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 6)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-merge-sorted-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 4)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-most-frequent-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-move-zeros-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 6)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-percent-of-total-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 2)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-perfect-square-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-prefix-max-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-prefix-sums-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-prime-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 2)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-product-even-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-range-product-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 5)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-remove-vowels-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 1)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-reverse-digits-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-reverse-words-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 3)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-rotate-left-en-00": {
+     "reason": "invalid character '\u3001' (U+3001) (<unknown>, line 4)",
+     "verdict": "compile: invalid character '\u3001'"
+    },
+    "cap-code-run-length-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-running-max-en-00": {
+     "reason": "Traceback (most recent call last):\n  File \"<string>\", line 11, in <module>\n  File \"candidate.py\", line 1, in <module>\nNameError: name 'running_max' is not defined\n",
+     "verdict": "assert: NameError: name 'running_max' is not defined"
+    },
+    "cap-code-sort-by-length-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 6)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-sorted-ascending-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-sum-positive-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 1)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-sum-tail-en-00": {
+     "reason": "invalid character '\ufffc' (U+FFFC) (<unknown>, line 1)",
+     "verdict": "compile: invalid character '\ufffc'"
+    },
+    "cap-code-to-roman-en-00": {
+     "reason": "Traceback (most recent call last):\n  File \"<string>\", line 12, in <module>\n  File \"tests.py\", line 1, in <module>\nNameError: name 'to_roman' is not defined\n",
+     "verdict": "assert: NameError: name 'to_roman' is not defined"
+    },
+    "cap-code-triangular-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 1)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-trim-ends-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-truncate-words-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 5)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-unique-order-en-00": {
+     "reason": "Unsupported import in pure-Python slice",
+     "verdict": "compile: Unsupported import in pure-Python slice"
+    },
+    "cap-code-unique-ordered-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 6)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-upper-words-en-00": {
+     "reason": "invalid character '\uff1a' (U+FF1A) (<unknown>, line 1)",
+     "verdict": "compile: invalid character '\uff1a'"
+    },
+    "cap-code-window-average-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-word-count-top-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    },
+    "cap-code-zip-sum-en-00": {
+     "reason": "invalid syntax (<unknown>, line 1)",
+     "verdict": "compile: invalid syntax"
+    }
+   },
+   "present": true,
+   "recorded_column": {
+    "fail": 58,
+    "ungraded": 3
+   },
+   "regraded": {
+    "failed": 58,
+    "passed": 0,
+    "ungraded": 0
+   },
+   "serve_config": "-m /home/riftuser/ctxprune-v2/work/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024",
+   "ungraded_in_wave": 3,
+   "verdicts": {
+    "assert: NameError: name 'running_max' is not defined": 1,
+    "assert: NameError: name 'to_roman' is not defined": 1,
+    "compile: Unsupported import in pure-Python slice": 1,
+    "compile: expected an indented block after class definition on line 2": 1,
+    "compile: invalid character '\u3001'": 4,
+    "compile: invalid character '\uff1a'": 21,
+    "compile: invalid character '\ufffc'": 1,
+    "compile: invalid non-printable character U+FFFF": 1,
+    "compile: invalid syntax": 27
+   },
+   "wave": "results/rented/cert27b/cert27b/waves/retention/predictions.jsonl",
+   "wave_sha256": "8668e1156ab90780a0429a50410c865c3126930a7e28aefd7d834d0570af4264"
+  },
+  "base": {
+   "answer_shape": {
+    "{\"fenced_block_parses\": true, \"fenced_blocks\": 1, \"has_def\": true}": 42,
+    "{\"fenced_block_parses\": true, \"fenced_blocks\": 2, \"has_def\": true}": 8,
+    "{\"fenced_block_parses\": true, \"fenced_blocks\": 3, \"has_def\": true}": 3
+   },
+   "code_rows": 61,
+   "graded": 53,
+   "per_row": {
+    "cap-code-accumulate-bool-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-alternating-sum-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-binary-parse-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-char-count-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-clamp-values-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-combinations-count-en-00": {
+     "reason": "Traceback (most recent call last):\n  File \"<string>\", line 11, in <module>\n  File \"candidate.py\", line 1, in <module>\nNameError: name 'count_pairs_summing' is not defined\n",
+     "verdict": "assert: NameError: name 'count_pairs_summing' is not defined"
+    },
+    "cap-code-count-distinct-en-00": {
+     "reason": "Traceback (most recent call last):\n  File \"<string>\", line 11, in <module>\n  File \"candidate.py\", line 1, in <module>\nNameError: name 'count_distinct' is not defined\n",
+     "verdict": "assert: NameError: name 'count_distinct' is not defined"
+    },
+    "cap-code-count-even-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-count-substring-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-cumulative-difference-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-digit-sum-en-00": {
+     "reason": "Traceback (most recent call last):\n  File \"<string>\", line 11, in <module>\n  File \"candidate.py\", line 1, in <module>\nNameError: name 'digit_sum' is not defined\n",
+     "verdict": "assert: NameError: name 'digit_sum' is not defined"
+    },
+    "cap-code-even-index-sum-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-fibonacci-en-00": {
+     "reason": "Private/dunder access is not permitted in the pure-Python slice",
+     "verdict": "compile: Private/dunder access is not permitted in the pure-Python slice"
+    },
+    "cap-code-first-negative-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-fizzbuzz-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-flatten-one-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-gcd-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-index-of-max-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-intersect-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-kv-parse-en-00": {
+     "reason": "Traceback (most recent call last):\n  File \"<string>\", line 11, in <module>\n  File \"candidate.py\", line 10, in <module>\nNameError: name 'parse_key_values' is not defined\n",
+     "verdict": "assert: NameError: name 'parse_key_values' is not defined"
+    },
+    "cap-code-longest-run-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-longest-word-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-max-absolute-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-mean-floor-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-median-three-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-merge-sorted-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-move-zeros-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-palindrome-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-percent-of-total-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-perfect-square-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-prefix-max-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-prefix-sums-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-prime-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-product-even-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-range-product-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-remove-vowels-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-reverse-digits-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-reverse-words-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-run-length-en-00": {
+     "reason": "Traceback (most recent call last):\n  File \"<string>\", line 11, in <module>\n  File \"candidate.py\", line 1, in <module>\nNameError: name 'run_length_encode' is not defined\n",
+     "verdict": "assert: NameError: name 'run_length_encode' is not defined"
+    },
+    "cap-code-running-max-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-sort-by-length-en-00": {
+     "reason": "Traceback (most recent call last):\n  File \"<string>\", line 11, in <module>\n  File \"candidate.py\", line 2, in <module>\nNameError: name 'sort_by_length' is not defined\n",
+     "verdict": "assert: NameError: name 'sort_by_length' is not defined"
+    },
+    "cap-code-sorted-ascending-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-sum-positive-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-sum-tail-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-to-binary-en-00": {
+     "reason": "Traceback (most recent call last):\n  File \"<string>\", line 12, in <module>\n  File \"tests.py\", line 1, in <module>\n  File \"candidate.py\", line 2, in to_binary\nNameError: name 'bin' is not defined. Did ",
+     "verdict": "assert: NameError: name 'bin' is not defined. Did you mean: 'min'?"
+    },
+    "cap-code-triangular-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-trim-ends-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-truncate-words-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-unique-order-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-unique-ordered-en-00": {
+     "reason": "Traceback (most recent call last):\n  File \"<string>\", line 11, in <module>\n  File \"candidate.py\", line 1, in <module>\nNameError: name 'unique_ordered' is not defined\n",
+     "verdict": "assert: NameError: name 'unique_ordered' is not defined"
+    },
+    "cap-code-upper-words-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-word-count-top-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    },
+    "cap-code-zip-sum-en-00": {
+     "reason": "ok",
+     "verdict": "pass"
+    }
+   },
+   "present": true,
+   "recorded_column": {
+    "fail": 53,
+    "ungraded": 8
+   },
+   "regraded": {
+    "failed": 9,
+    "passed": 44,
+    "ungraded": 0
+   },
+   "serve_config": "-m /home/riftuser/ctxprune-v2/work/Qwen3.8-27B-UD-Q4_K_M.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024",
+   "ungraded_in_wave": 8,
+   "verdicts": {
+    "assert: NameError: name 'bin' is not defined. Did you mean: 'min'?": 1,
+    "assert: NameError: name 'count_distinct' is not defined": 1,
+    "assert: NameError: name 'count_pairs_summing' is not defined": 1,
+    "assert: NameError: name 'digit_sum' is not defined": 1,
+    "assert: NameError: name 'parse_key_values' is not defined": 1,
+    "assert: NameError: name 'run_length_encode' is not defined": 1,
+    "assert: NameError: name 'sort_by_length' is not defined": 1,
+    "assert: NameError: name 'unique_ordered' is not defined": 1,
+    "compile: Private/dunder access is not permitted in the pure-Python slice": 1,
+    "pass": 44
+   },
+   "wave": "results/rented/w4d/basecap/waves/retention/predictions.jsonl",
+   "wave_sha256": "a51d977c012c0d97f1f7eae614fffeab181027d17b59ea5d04b7bd4358a31820"
+  }
+ }
+}

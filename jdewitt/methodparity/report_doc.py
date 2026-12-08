@@ -56,8 +56,13 @@ def table_rows(report):
     return rows
 
 
-def render(report):
-    """The page as text. Deterministic: same report in, same page out."""
+def render(report, independence=None):
+    """The page as text. Deterministic: same report (and independence artifact) in, same page.
+
+    ``independence`` is ``verification/p6-method-lab/independence-check.json``: the second
+    committed artifact this page reads, so the classification the table states is backed by a
+    re-derivation whose numbers come from a file rather than from this generator's author.
+    """
     fixture, protocol = report['fixture'], report['protocol']
     runtime = protocol.get('runtime', {})
     commit = report.get('measured_at_commit') or 'unrecorded'
@@ -139,6 +144,14 @@ def render(report):
         if row.get('coincides_with'):
             add(f'`{row["method"]}` is {row["coincides_note"]}.')
             add('')
+            # The partner row stays independent because it is the original; say so there too,
+            # or a reader scanning that row sees "independent" and never learns it is reproduced.
+            partner = next((other for other in report['methods']
+                            if other['method'] == row['coincides_with']), None)
+            if partner is not None:
+                add(f'`{partner["method"]}` is the estimator `{row["method"]}` reproduces: its own '
+                    f'row stands, and the table marks `{row["method"]}`, not it, as the duplicate.')
+                add('')
         if row.get('measures'):
             add(f'`{row["method"]}` measures {row["measures"]}. Its limit: {row["limits"]}.')
             add('')
@@ -218,6 +231,37 @@ def render(report):
     add(f'{len(report["unmeasured"])} row(s) remain unmeasured, each `is_a_claim: false` and')
     add('each naming the exact invocation that fills it. Nothing is claimed for them here.')
     add('')
+    if independence:
+        audit = independence['tolerance_audit']
+        floor = audit['direction_floor_from_rounding']
+        closest_direction = audit['closest_distinct_pair_in_direction_units']
+        closest_scalar = audit['closest_distinct_pair_in_scalar_units']
+        add('## Independence, re-derived')
+        add('')
+        add(f'`{independence["command"].split("/")[-1]}` (artifact: `verification/p6-method-lab/'
+            f'independence-check.json`, measured at `{independence["measured_at_commit"][:7]}`) '
+            f're-derives this classification with code that shares nothing with the lab\'s '
+            f'coincidence test: it recomputes every row\'s published reads from its own '
+            f'direction and compares all {independence["pairs_compared"]} pairs of directions '
+            f'itself. Verdict **{independence["verdict"]}**.')
+        add('')
+        add(f'Two tests, each audited from both ends, both returning the same '
+            f'{len(independence["declared_not_independent"])} pair(s): at the declared '
+            f'scalar tolerance {audit["scalar_tolerance_declared"]:g} the nearest distinct pair '
+            f'sits {closest_scalar["gap"]:.2e} away ({audit["scalar_margin"]:g}x margin); at a '
+            f'direction tolerance of {audit["direction_tolerance"]:g} the nearest distinct pair '
+            f'sits {closest_direction["gap"]:.2e} away ({audit["direction_margin"]:g}x), and a '
+            f'6-decimal rounding of a direction moves the cosine by at most '
+            f'{floor["measured_worst_cos_deficit"]:.1e} (the vector bound is '
+            f'{floor["vector_perturbation_bound"]:.0e}, and the cosine deficit of it is '
+            f'quadratic: {floor["analytic_cos_deficit_bound"]:.0e}).')
+        add('')
+        add('The same {0:g} read as a direction cosine would be indefensible: on this fixture '
+            'five pairs of genuinely different operators sit at 5e-5..7e-5, because every good '
+            'method points near the one planted axis. The table\'s tolerance is therefore a gap '
+            'between published reads, which is the claim the table actually makes.'
+            .format(audit['scalar_tolerance_declared']))
+        add('')
     add('## Why the package is not where the plan said')
     add('')
     add('The plan asks for `jdewitt/methods/`. That name cannot be a package: `jdewitt.methods`')
@@ -229,10 +273,10 @@ def render(report):
     return '\n'.join(lines)
 
 
-def check(report, text):
+def check(report, text, independence=None):
     """Row-for-row agreement between the report and the page. [] means they agree."""
     problems = []
-    rendered = render(report)
+    rendered = render(report, independence)
     if rendered != text:
         problems.append('the page is not the render of this report (regenerate with --write)')
     for row in table_rows(report)[2:]:
@@ -258,17 +302,29 @@ def main(argv=None):  # pragma: no cover - module entry point
         description='Render docs/METHOD-PARITY.md from the lab report, or check they agree.')
     parser.add_argument('--report', default='verification/p6-method-lab/report.json')
     parser.add_argument('--doc', default='docs/METHOD-PARITY.md')
+    parser.add_argument('--independence',
+                        default='verification/p6-method-lab/independence-check.json',
+                        help='the re-derivation artifact the page cites; pass an empty string to '
+                             'render the page without it')
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--write', action='store_true')
     group.add_argument('--check', action='store_true')
     parsed = parser.parse_args(argv)
     report = json.loads(Path(parsed.report).read_text())
+    independence = None
+    if parsed.independence:
+        path = Path(parsed.independence)
+        if not path.is_file():
+            print(json.dumps({'error': f'the independence artifact {str(path)!r} is missing; the '
+                                       f'page cites it, so it has to exist'}))
+            return 1
+        independence = json.loads(path.read_text())
     doc = Path(parsed.doc)
     if parsed.write:
-        doc.write_text(render(report))
+        doc.write_text(render(report, independence))
         print(json.dumps({'written': str(doc), 'measured': len(table_rows(report)) - 2}))
         return 0
-    problems = check(report, doc.read_text())
+    problems = check(report, doc.read_text(), independence)
     print(json.dumps({'doc': str(doc), 'report': parsed.report, 'problems': problems}, indent=2))
     return 0 if not problems else 1
 

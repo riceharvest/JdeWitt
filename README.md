@@ -39,7 +39,8 @@ pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"   # re
 pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"   # readme-verbatim: exempt needs-network — installs from an index and a git remote
 
 # Intel Arc / XPU: the +xpu torch wheel lives on pytorch's own index only.
-pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0" \   # readme-verbatim: exempt needs-network — installs from an index and a git remote
+# readme-verbatim: exempt needs-network — installs from an index and a git remote
+pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0" \
   --extra-index-url https://download.pytorch.org/whl/xpu
 # ... and under uv the index-strategy flag is required, because PyPI publishes an
 # unrelated `triton-xpu` and uv only reads the first index that carries a name:
@@ -78,20 +79,13 @@ The manifest is written to be scripted against: `tool` carries the version and t
 One route, one workdir, no hidden flags: each step prints its own `next` line, and the
 `decision` block names what to run when a step refuses. `records.pt` below is any capture
 from the same model (`jdewitt capture`, see the next block); an imported direction works
-just as well with `--axes axis.pt`, and a banked one with `--bank BANK --entry KEY`.
-
-`model.gguf` and `records.pt` are the committed 2-layer fixture; make them the two local
-names the block uses, from the repository root (both are regenerable by the scripts beside
-them):
-
-```sh
-cp verification/space/fixtures/fixture-2layer-f16.gguf model.gguf
-cp verification/space/fixtures/quickstart/records.pt records.pt
-```
-
-This block needs the `fit` extra — `route survey` reads `records.pt` through torch. Under
-the torch-free core install from above, line 1 runs and line 2 refuses with
-`EXTRA_MISSING`. Every line below was run verbatim in that order:
+just as well with `--axes axis.pt`, and a banked one with `--bank BANK --entry KEY` (both
+are torch documents, so reading either needs the `fit` extra -- the bank format pins a
+torch-saved `plan.pt`; only a GGUF `--delta-gguf` and the numpy interchange the other
+commands advertise need nothing beyond the core install). Every
+line here was run verbatim against the committed 2-layer fixture in
+`verification/space/fixtures/` (`fixture-2layer-f16.gguf` plus
+`quickstart/records.pt`, both regenerable by the scripts beside them).
 
 ```sh
 jdewitt route --gguf model.gguf                                        # status: where the route is, and the exact next command
@@ -107,6 +101,7 @@ a `llama-server` binary at the path you give, a GPU build running, and the model
 Without one it refuses `INPUT_ERROR: llama-server not found at /path/to/llama-server`.
 
 ```sh
+# readme-verbatim: exempt needs-serve — needs a llama-server binary and a served model
 jdewitt board --artifact edited.gguf --records records.pt --serve /path/to/llama-server --out board.json   # needs llama-server; --answers FILE scores saved answers on CPU instead
 ```
 
@@ -121,7 +116,9 @@ stops at `FILE_NOT_FOUND` on the suite, `rdo-pt fit` at `SUITE_PATH_MISSING` and
 `FILE_NOT_FOUND` on the base. `--ctx-size` is a required flag on `capture`, not a default:
 
 ```sh
+# readme-verbatim: exempt needs-hub — downloads Qwen/Qwen3-4B-Instruct-2507 and needs a device
 jdewitt capture --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --out records.pt --ctx-size 4096
+# readme-verbatim: exempt needs-hub — downloads the base and needs a device
 jdewitt rdo-pt fit --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --corpus retention.txt --layers 9-35 --kinds attn_output,ffn_down --steps 30 --lr 0.02 --beta 0.5 --seed 0 --out axis.pt --report fit-report.json
 jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours.gguf --apply
 ```

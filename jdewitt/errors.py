@@ -343,7 +343,7 @@ EXPLAINER = {
         'agent_action': 'Pass auto (the ladder intersects the entry\'s types) or one of the entry\'s edit.types; do not widen the entry to the type you want.'},
     'BUNDLE_REFUSED': {
         'meaning': 'A bank entry\'s bundle did not install, verify, or carry the key/geometry the entry claims; nothing is written.',
-        'agent_action': 'Re-import the bundle from the bank release and re-pin its sha256 in bank.json; a bundle that disagrees with its entry is not the axis that was measured.'},
+        'agent_action': 'Re-import the bundle from the bank release and re-pin its sha256 in bank.json; a bundle that disagrees with its entry is not the axis that was measured. If the detail names torch, the payload is the bundle\'s torch-saved plan.pt: install the fit extra (pip install "jdewitt[fit]") in this interpreter -- no bank payload is readable without it, and the refusal is raised before anything is written.'},
     'OUT_IS_INPUT': {
         'meaning': 'The requested --out is the input artifact; bank-apply never edits the file it read.',
         'agent_action': 'Write to a new path; the input must stay readable for the delivered-cos measurement.'},

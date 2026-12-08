@@ -78,8 +78,11 @@ def _import_torch(refusal, source):
         # saying so beats an AttributeError traceback out of a refusal path.
         raise refusal(_name(source),
                       f'the torch this interpreter imports is not a usable build '
-                      f'({getattr(torch, "__file__", None)}); install the "fit" extra or '
-                      f'convert the file to .npy/.npz')
+                      f'({getattr(torch, "__file__", None)}); install the "fit" extra with '
+                      f'`pip install "jdewitt[fit]"` -- this loader reads torch documents '
+                      f'only, and the .npy/.npz interchange is accepted by the commands '
+                      f'that advertise it (--moe-axes, --protect-basis, .npy deltas), not '
+                      f'by this path')
     return torch
 
 
@@ -146,7 +149,8 @@ def _load(source, refusal, map_location, mmap=False):
         raise refusal(_name(source),
                       f'this torch build cannot read a weights-only document '
                       f'({type(error).__name__}: {error}); no full-pickle fallback is '
-                      f'offered -- convert the file to .npy/.npz or upgrade torch') from error
+                      f'offered -- upgrade torch, or re-export the data as .npy/.npz for a '
+                      f'command that accepts that interchange (this loader does not)') from error
     except Exception as error:
         raise refusal(_name(source), f'{type(error).__name__}: {error}') from error
     try:

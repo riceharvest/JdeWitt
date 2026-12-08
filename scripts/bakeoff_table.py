@@ -15,11 +15,19 @@ reporting the config difference as a removal difference — so the gate exits 2 
 names the field instead of printing a table.
 
 Usage:
-    python scripts/bakeoff_table.py VERIFICATION_DIR [--reference ours-0.9]
+    python scripts/bakeoff_table.py VERIFICATION_DIR --reference ours-4.0
         [--max-nats 0.10] [--json OUT]
 
+`--reference` is required in practice: it names the arm the claim is about, and a
+directory of arms contains several `ours-<scale>` siblings, so the tool refuses to
+guess when an omitted or partial name matches more than one. Omitting it on
+`verification/competitors-27b` would otherwise grade `ours-0.9` — the first in
+sorted order — and exit 1 for a directory that passes when the claimed arm
+`ours-4.0` is named. A verdict about the wrong arm is worse than no verdict.
+
 Exit 0 when the reference beats every comparable arm, 1 when it does not, 2 when
-the arms cannot be compared (different protocol, missing reference, no boards).
+the arms cannot be compared (different protocol, ambiguous or missing reference,
+no boards).
 """
 from __future__ import annotations
 
@@ -219,7 +227,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('directory', type=Path)
     parser.add_argument('--reference', default=None,
-                        help='arm name containing this substring (default: the first "ours")')
+                        help='the arm the claim is about, as a substring of its name; '
+                             'required in practice, because several ours-<scale> arms '
+                             'match and refusing to guess beats grading the wrong one')
     parser.add_argument('--max-nats', type=float, default=0.10)
     parser.add_argument('--nats-tolerance', type=float, default=0.02,
                         help='drift within this many nats of the reference is a tie: perplexity '
@@ -240,12 +250,27 @@ def main(argv=None):
         print('no board-*.json reports found', file=sys.stderr)
         return 2
 
-    reference = None
-    wanted = args.reference or 'ours'
-    for arm in arms:
-        if wanted in arm['name']:
-            reference = arm
-            break
+    # The reference is never guessed. An arm name is a prefix match, and a directory of
+    # arms holds several `ours-<scale>` siblings: the first in sorted order is
+    # `ours-0.9`, so a default would grade the weakest arm and exit 1 on a directory
+    # whose claimed winner (`ours-4.0`) exits 0. A verdict that silently describes a
+    # different arm than the one being claimed is how a false loss — or a false win —
+    # gets published, so ambiguity is a usage error, not something to resolve quietly.
+    wanted = args.reference if args.reference is not None else 'ours'
+    matches = [arm for arm in arms if wanted in arm['name']]
+    if len(matches) > 1:
+        names = ', '.join(arm['name'] for arm in matches)
+        if args.reference is None:
+            print(f'--reference is required: {len(matches)} arms match the default '
+                  f'{wanted!r} ({names}), and grading the first of them in sorted order '
+                  f'would report a verdict about {matches[0]["name"]!r} rather than about '
+                  f'the arm the claim is made for. Name one of them explicitly.',
+                  file=sys.stderr)
+        else:
+            print(f'--reference {wanted!r} is ambiguous: it matches {len(matches)} arms '
+                  f'({names}). Name one of them exactly.', file=sys.stderr)
+        return 2
+    reference = matches[0] if matches else None
     if reference is None:
         print(f'no reference arm matching {wanted!r}', file=sys.stderr)
         return 2
