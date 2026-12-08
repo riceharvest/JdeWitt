@@ -317,6 +317,9 @@ EXPLAINER = {
     'BUNDLE_BAD_DIGEST': {
         'meaning': 'A bank entry\'s bundle is missing or does not hash to the digest the entry pins.',
         'agent_action': 'Restore the bundle from the bank release and re-verify its sha256; never apply an axis whose bytes are not the measured ones.'},
+    'RECORD_IDENTITY_MISSING': {
+        'meaning': 'An edit record was about to be emitted without the identity of what it read or wrote: no digest and size for a supplied operand (--records/--axes/--bank/--delta-gguf), no artifact.base_sha256, no output sha256/bytes, or no runtime block naming python/numpy/torch/gguf and the thread, host and BLAS settings that produced the bytes. Nothing was emitted and nothing was written.',
+        'agent_action': 'This is a writer defect, not a bad flag: a record that names an operand only by path reads as evidence for bytes it cannot prove it used. Re-run on a build whose edit writer completes the record; do not hand-edit a digest into the file, and do not trust a record kept from before this check existed.'},
     'ARTIFACT_METADATA_MISSING': {
         'meaning': 'A command the plan or a next line advertises reads a GGUF header field this artifact does not carry: the vocabulary writers read tokenizer.ggml.tokens (vocab-delete also reads tokenizer.ggml.token_type), so the command cannot run on these bytes at all. This is a property of the artifact, not of the flag that was passed, and nothing was loaded, edited or written.',
         'agent_action': 'Point --weights/--artifact/--gguf at a GGUF whose header carries the field the message names, or pick a method that does not read it. Re-running the same command against the same artifact refuses identically, and the field cannot be added to an existing file by this tool.'},

@@ -95,10 +95,16 @@ guessed from `--help`.
 Fit your own axis instead of using a banked one:
 
 ```sh
-jdewitt capture --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --out records.pt
+jdewitt capture --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --out records.pt --ctx-size 4096
 jdewitt rdo-pt fit --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --corpus retention.txt --layers 9-35 --kinds attn_output,ffn_down --steps 30 --lr 0.02 --beta 0.5 --seed 0 --out axis.pt --report fit-report.json
 jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours.gguf --apply
 ```
+
+`--ctx-size` is stated on the command line because capture treats it as a measurement
+input, not a tuning knob: a suite row whose prompt plus budget does not fit is refused
+with `prompt_plus_budget_exceeds_ctx` rather than silently truncated, and the value is
+written into the capture identity (`jdewitt/capture.py`, `identity.ctx_size`). 4096 is
+what the route's own `capture` line emits and what `board`, `bench` and `certify` pin.
 
 `rdo-pt self-check` runs the same fit code path on a planted fixture with an analytically known optimum, so the operator is provable without a checkpoint. `rdo-pt next-command --out axis.pt` re-derives the apply-and-board line for an axis already on disk.
 

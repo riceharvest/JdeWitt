@@ -55,6 +55,7 @@ from pathlib import Path
 import numpy as np
 
 from .nextsteps import cli_line, with_comment
+from .runtime_env import runtime_block
 
 SCHEMA = 'jdewitt-space-edit-v1'
 
@@ -489,6 +490,7 @@ def edit_artifact(src, out, *, axis=None, first=None, last=None, strength=1.0,
         'fingerprint': rewrite.get('fingerprint') or {},
         'bytes_in': rewrite.get('bytes_in'), 'bytes_out': rewrite.get('bytes_out'),
         'input_sha256': _sha256(src), 'output_sha256': _sha256(out),
+        'runtime': runtime_block(),
         'wall_seconds': round(time.monotonic() - started, 2),
         'removal_measured': False,
         'gated': GATED,
@@ -497,8 +499,16 @@ def edit_artifact(src, out, *, axis=None, first=None, last=None, strength=1.0,
                              'computed on CPU from the two GGUF files — a fact about bytes, not '
                              'about answers',
             'untouched_bytes': 'verified by re-reading both files, not asserted',
-            'determinism': 'same input bytes + same axis + same flags rewrite to the same output '
-                           'sha256; the writer emits no timestamps or paths into the artifact',
+            'determinism': 'same input bytes + same axis + same flags + same host + same BLAS '
+                           'build + same thread count rewrite to the same output sha256 (the '
+                           'writer emits no timestamps or paths into the artifact). '
+                           'NOT deterministic across hosts or thread counts: BLAS reduction '
+                           'order follows the thread count, so the same edit on another host, or '
+                           'the same host with a different OMP_NUM_THREADS/OPENBLAS_NUM_THREADS, '
+                           'writes a different digest while the delivered cos agrees to four '
+                           'decimals. Compare digests only within one runtime block; the runtime '
+                           'block below records the host, BLAS and threads this run used, so the '
+                           'claim is checkable rather than asserted.',
             'removal': 'not measured and not claimed: every served claim is GATED behind a real '
                        'serve config and a judge wave',
         },

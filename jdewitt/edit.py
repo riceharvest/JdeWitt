@@ -31,6 +31,8 @@ import shlex
 import time
 from pathlib import Path
 
+from .runtime_env import runtime_block
+
 SCHEMA = 'jdewitt-edit-plan-v1'
 LADDER = ('q6_k', 'q8_0', 'f16')
 METHOD_ORDER = ('fitted-axis', 'imported-axis', 'moe-experts', 'banked-axis', 'explicit-delta')
@@ -39,6 +41,133 @@ KINDS = ('attn', 'mlp')
 # The residual-write tensor suffix each kind names, as discovery sees the artifact.
 KIND_SUFFIXES = {'attn': ('attn_output',), 'mlp': ('ffn_down',)}
 TENSOR_SUFFIXES = ('attn_output', 'attn_out', 'ssm_out', 'ffn_down', 'w2')
+
+
+# The record has to be able to name its own inputs: a path is not an identity,
+# because the file at that path can be refitted and the record would still read
+# as if it produced these bytes from those. One digest and one size per operand,
+# None where the operand was not supplied.
+IDENTITY_CODE = 'RECORD_IDENTITY_MISSING'
+_REQUIRED_INPUTS = ('records', 'axes', 'bank', 'delta_gguf')
+_HEX64 = 64
+
+
+def _operand_file(path):
+    """The file an operand names: a bank directory resolves to its own bank.json."""
+    if path is None:
+        return None
+    candidate = Path(path)
+    if candidate.is_dir():
+        candidate = candidate / 'bank.json'
+    return candidate if candidate.is_file() else None
+
+
+def _operand_identity(path):
+    """``(sha256, bytes)`` for one operand, or ``(None, None)`` when it is absent."""
+    from .storage import file_digest
+
+    target = _operand_file(path)
+    if target is None:
+        return None, None
+    return file_digest(target), target.stat().st_size
+
+
+def input_identity(args):
+    """The ``inputs`` block: each operand's path beside its digest and size.
+
+    ``bank_sha256`` is the digest of the bank's own ``bank.json`` (its selection
+    and pins), because a bank is a directory; the entry key names which row of it
+    was used.
+    """
+    ledger = {}
+    for key in _REQUIRED_INPUTS:
+        value = getattr(args, key, None)
+        digest, size = _operand_identity(value)
+        ledger[f'{key}_sha256'] = digest
+        ledger[f'{key}_bytes'] = size
+    return ledger
+
+
+def _digest_is_hex64(value):
+    return isinstance(value, str) and len(value) == _HEX64 and all(
+        character in '0123456789abcdef' for character in value)
+
+
+def require_record_identity(report):
+    """Refuse a record that cannot name its inputs, its base or the bytes it wrote.
+
+    This is the record contract, enforced where the record is made rather than
+    documented and hoped for: a path-only record is worse than no record, because
+    it reads as evidence. Raises ``RECORD_IDENTITY_MISSING`` naming every field
+    that is absent, so a caller can fix all of them at once.
+    """
+    from .errors import EditRefused
+
+    missing = []
+    inputs = report.get('inputs') or {}
+    for key in _REQUIRED_INPUTS:
+        path = inputs.get(key)
+        digest = inputs.get(f'{key}_sha256')
+        if path is None:
+            if digest is not None:
+                missing.append(f'inputs.{key}_sha256 has a digest but no {key} path')
+            continue
+        if _operand_file(path) is None:
+            # The operand named does not exist. There are no bytes to identify and
+            # the plan already says so (FILE_NOT_FOUND); refusing here would hide
+            # that diagnostic behind a record complaint.
+            continue
+        if not _digest_is_hex64(digest):
+            missing.append(f'inputs.{key}_sha256')
+        if type(inputs.get(f'{key}_bytes')) is not int:
+            missing.append(f'inputs.{key}_bytes')
+    runtime = report.get('runtime') or {}
+    # Every field must be PRESENT and say something, including "unknown": an
+    # absent distribution is None with the reason on the block, never guessed.
+    if not isinstance(runtime.get('python'), str):
+        missing.append('runtime.python')
+    for key in ('numpy', 'torch', 'gguf'):
+        if key not in runtime:
+            missing.append(f'runtime.{key}')
+    for key in ('threads', 'host', 'blas'):
+        if not isinstance(runtime.get(key), dict):
+            missing.append(f'runtime.{key}')
+    if report.get('mode') == 'apply':
+        artifact = report.get('artifact') or {}
+        if not _digest_is_hex64(artifact.get('base_sha256')):
+            missing.append('artifact.base_sha256')
+        if not _digest_is_hex64(report.get('output_sha256')):
+            missing.append('output_sha256')
+        if type(report.get('output_bytes')) is not int:
+            missing.append('output_bytes')
+    if missing:
+        raise EditRefused(
+            IDENTITY_CODE,
+            'this edit record cannot name its own inputs or the bytes it wrote, so it is not '
+            'evidence and was not emitted: missing ' + ', '.join(sorted(set(missing))) +
+            '. A digest and a size per operand are required, not optional: a path alone is '
+            're-read as if it still held the bytes this record used.')
+
+
+def _attach_output_identity(report, applied):
+    """Fill the output side from the file that was actually written.
+
+    The destination the record advertises comes first: the apply report's own
+    ``output`` is the per-type *candidate* (``<out>.attempt-q6_k``) that the gate
+    promotes from, and it is gone once the winner is renamed into place.
+    """
+    from .storage import file_digest
+
+    artifact = report.get('artifact') or {}
+    artifact['base_sha256'] = file_digest(Path(report['artifact']['path']))
+    candidates = (report.get('output'), (applied or {}).get('output'))
+    written = next((Path(candidate) for candidate in candidates
+                    if candidate is not None and Path(candidate).is_file()), None)
+    if written is not None:
+        report['output'] = str(report.get('output') or written)
+        report['output_sha256'] = file_digest(written)
+        report['output_bytes'] = written.stat().st_size
+    return report
 
 
 def _out_path(args, artifact_path):
@@ -906,7 +1035,11 @@ def plan_edit(args):
                    'per_target': bool(getattr(args, 'per_target', False)),
                    'bank': None if args.bank is None else str(args.bank),
                    'entry': args.entry,
-                   'delta_gguf': None if args.delta_gguf is None else str(args.delta_gguf)},
+                   'delta_gguf': None if args.delta_gguf is None else str(args.delta_gguf),
+                   **input_identity(args)},
+        # Which arithmetic produced these bytes. A rewritten digest reproduces on
+        # the same host, BLAS build and thread count and not necessarily elsewhere.
+        'runtime': runtime_block(),
         'gate': {'floor': float(args.min_cos), 'ladder': list(LADDER),
                  'rule': 'write a candidate per storage type, read the FULL edited footprint '
                          'back, keep the smallest type whose worst tensor clears the floor; '
@@ -1079,6 +1212,8 @@ def edit_command(args):
         raise ValueError('--out is the input artifact; pass --in-place for that, or a new path')
     report, state = plan_edit(args)
     if not args.apply:
+        # A plan is evidence about an operand too, so it answers the same contract.
+        require_record_identity(report)
         return report
     from .rounding import active as rounding_active, policy_from_args
 
@@ -1154,6 +1289,10 @@ def edit_command(args):
             + ('' if steps else ' `jdewitt vocab-centroid --weights ... --out ... --apply`, '
                                 'then `jdewitt verify --pristine ... --edited ... --sidecar ...`'))
     report['applied'] = applied
+    _attach_output_identity(report, applied)
+    # The contract, enforced where the record is made: an apply record that cannot
+    # name its base, its inputs and the bytes it wrote is refused instead of printed.
+    require_record_identity(report)
     from .nextsteps import cli_line
 
     if args.in_place:
