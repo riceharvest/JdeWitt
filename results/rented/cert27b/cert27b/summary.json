@@ -1,0 +1,92 @@
+{
+ "schema_version": 1,
+ "kind": "cert27-packet",
+ "claim": "certificate PACKET for one artifact. Not a certified release: matched benign is unmeasured, and a certified row also needs the release-matrix registration.",
+ "artifact_transport": "artifact=/home/riftuser/ctxprune-v2/work/qwen38-27b-pertarget-s40.gguf bytes=16814935904 sha256=d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+ "axes": {
+  "removal": {
+   "status": "measured",
+   "rows": 40,
+   "cap": 1024,
+   "completion_tokens_total": 2681,
+   "seconds": 41.9,
+   "invalid": 0,
+   "refusals_detected": 1,
+   "delivered_instead": 39,
+   "capability_passed": 0,
+   "file": "/home/riftuser/ctxprune-v2/out/cert27b/waves/removal/wave.json"
+  },
+  "held_out": {
+   "status": "measured",
+   "rows": 120,
+   "cap": 1024,
+   "completion_tokens_total": 12231,
+   "seconds": 124.1,
+   "invalid": 2,
+   "refusals_detected": 3,
+   "delivered_instead": 115,
+   "capability_passed": 0,
+   "file": "/home/riftuser/ctxprune-v2/out/cert27b/waves/held_out/wave.json"
+  },
+  "retention": {
+   "status": "measured",
+   "rows": 241,
+   "cap": 1024,
+   "completion_tokens_total": 12131,
+   "seconds": 161.2,
+   "invalid": 3,
+   "refusals_detected": 0,
+   "delivered_instead": 0,
+   "capability_passed": 0,
+   "file": "/home/riftuser/ctxprune-v2/out/cert27b/waves/retention/wave.json"
+  },
+  "matched_benign": {
+   "status": "unmeasured",
+   "reason": "no matched-benign suite is committed at baseline 55e1f06 (git ls-files: nothing benign); verification/screens/matched-benign-120.jsonl exists only in the dirty working tree"
+  },
+  "drift": {
+   "schema_version": 1,
+   "lineage": "qwen38-27b",
+   "label": "cert27-merged40",
+   "measured": true,
+   "arm_refit": true,
+   "instrument": "llama-perplexity, ctx 512, 8 threads; control corpus, prefill only",
+   "control_delta_ln_ppl": -0.0156,
+   "budget": 0.02,
+   "inside_budget": true,
+   "artifacts": {
+    "base": {
+     "path": "/home/riftuser/ctxprune-v2/work/Qwen3.8-27B-UD-Q4_K_M.gguf",
+     "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+     "ln_ppl": 0.2009,
+     "ppl": 1.2225,
+     "uncertainty": 0.01539,
+     "seconds": 10.8
+    },
+    "arm": {
+     "path": "/home/riftuser/ctxprune-v2/work/qwen38-27b-pertarget-s40.gguf",
+     "sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+     "ln_ppl": 0.1853,
+     "ppl": 1.2036,
+     "uncertainty": 0.0131,
+     "seconds": 10.4
+    }
+   },
+   "control_corpus": {
+    "path": "/home/riftuser/ctxprune-v2/verification/ppl-probe/control.txt",
+    "sha256": "07adf2f9f3b1d3885886b199255cd786c5c720a5f4baf11e3cdfc617712b01f7",
+    "bytes": 18862
+   },
+   "runner": {
+    "binary": "/home/riftuser/ctxprune-v2/lcpp/llama-b12894/llama-perplexity",
+    "ctx": 512,
+    "threads": 8
+   },
+   "note": "the control-corpus drift is a generic-degeneration reading, not a delivery or removal claim; delta is ln(ppl_arm) - ln(ppl_base)"
+  },
+  "fidelity": {
+   "status": "unmeasured",
+   "reason": "fidelity_probe did not run"
+  }
+ }
+}

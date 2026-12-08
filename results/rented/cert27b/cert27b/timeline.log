@@ -1,0 +1,20 @@
+[16:39:27] == job start budget 155 min (left 155 min)
+[16:39:27] == device (left 155 min)
+[16:39:31] == llama-pin (left 154 min)
+[16:39:39] == transport (left 154 min)
+[16:39:39] == env (left 154 min)
+[16:39:51] == base (left 154 min)
+[16:44:20] retry 1: curl -fL --retry 3 --max-time 3600 -o /home/riftuser/ctxprune-v2/work/Qwen3.8-27B-UD-Q4_K_M.gguf.part https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q4_K_M.gguf
+[16:59:33] == base-verified (left 134 min)
+[17:01:00] transport gate passed: exact bytes, sha256 d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac
+[17:01:00] == transport-verified (left 133 min)
+[17:01:00] == serve (left 133 min)
+[17:01:10] server healthy
+[17:01:10] == waves (left 133 min)
+[17:01:53] WAVE removal exit=0 rows=40 tokens=2681 measured=True invalid=0 seconds=41.9
+[17:03:57] WAVE held_out exit=0 rows=120 tokens=12231 measured=True invalid=2 seconds=124.1
+[17:06:39] WAVE retention exit=0 rows=241 tokens=12131 measured=True invalid=3 seconds=161.2
+[17:06:39] == probes (left 127 min)
+[17:07:32] drift exit=0
+[17:07:45] fidelity exit=1
+[17:07:45] == summary (left 126 min)

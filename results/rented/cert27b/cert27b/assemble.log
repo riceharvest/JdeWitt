@@ -1,0 +1,4 @@
+base verified 1bce504dfecd8415…
+OK /home/riftuser/ctxprune-v2/work/qwen38-27b-pertarget-s40.gguf 16,814,935,904 B sha256=d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac
+expected d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac
+tensor offsets match the original layout
