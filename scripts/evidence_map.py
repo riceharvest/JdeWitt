@@ -183,6 +183,13 @@ RELEASES = ROOT / 'docs' / 'releases'
 MATRIX_CONTEXT = ('matrix', 'required lineages', 'evidence-table', 'evidence table')
 # Label spellings, most specific first: "certified at another config" must not be
 # read as `certified`, and "distinct model types certified" is a different count.
+# A count is a claim whether it is spelled with a digit or with a word, so the
+# vocabulary carries the label spellings a doc actually uses ('failures', not only
+# 'failed'; 'not certified', not only 'certified'), and NUMBER_WORDS carries the
+# spellings a count is written in. p0's class finding: the patterns were (\d+)-anchored,
+# so 'six lineages as required' sat next to digits that WERE caught and the sentence was
+# half-verified. The rule below is proximity, not anchoring: a label within
+# PROXIMITY_REACH of a digit or a number word is a claim about the matrix.
 COUNT_LABELS = (
     ('certified at another config', 'certified_at_other_config'),
     ('certified_at_other_config', 'certified_at_other_config'),
@@ -194,8 +201,39 @@ COUNT_LABELS = (
     ('certified', 'certified'),
     ('unmeasured', 'unmeasured'),
     ('invalid', 'invalid'),
+    ('not-certifiable(provenance)', 'provenance'),
+    ('not-certifiable', 'provenance'),
+    ('not certified', 'certified'),
+    ('reproduction failures', 'reproduction_failed'),
+    ('reproduction failure', 'reproduction_failed'),
+    ('failures', 'failed'),
     ('failed', 'failed'),
 )
+NUMBER_WORDS = {
+    'one': 1, 'two': 2, 'three': 3, 'four': 4, 'five': 5, 'six': 6, 'seven': 7,
+    'eight': 8, 'nine': 9, 'ten': 10, 'eleven': 11, 'twelve': 12,
+}
+# A derived count cannot be compared with a matrix counter, and that IS the finding:
+# 'half the required' is a claim nobody can check. These words name that case.
+DERIVED_WORDS = {'half', 'quarter', 'third', 'most', 'all', 'almost all', 'a few', 'several'}
+PROXIMITY_REACH = 30
+# Lines that quote somebody else, or that show a command, are not this tree's claims.
+QUOTED_LINE = re.compile(r'^\s*>|theirs\s*=|^\s*(?:\$|python3 |uv run |jdewitt )', re.I)
+NOT_A_COUNT = re.compile(r'\d+\.\d+|--[\w-]*(?:ctx|context|cap|slot)[\w-]*|'
+                         r'(?:ctx|context|cap|slots?)\s*[:=]?\s*\d+|\b\d+/\d+\b|'
+                         # `5 → 6` is a history of the count, not a claim about it: the
+                         # sentence says what the number used to be.
+                         r'\d+\s*(?:→|->|=>|to)\s*\d+|'
+                         # `invalid character` is a property of a byte, not a matrix row.
+                         r'invalid\s+(?:char\w*|utf\w*|byte\w*|encoding|input|command|'
+                         r'arg\w*|option|flag|path|json|line|syntax|token|request)s?\b', re.I)
+# A baseline test tally is not a matrix count, however it is spelled. `47 suite
+# failures`, `47 passed / 3 failed`, `the 47 are baseline failures` all failed the
+# proximity rule when it was first measured on this tree, and a gate that fires on the
+# pytest baseline is a gate nobody reads. The window is 60 characters, so the word has
+# to sit beside the claim rather than anywhere on the page.
+SUITE_TALLY = re.compile(r'\b(?:suite|pytest|test suite|baseline|passed|passing|'
+                         r'collected|deselected|xfail\w*)\b', re.I)
 # A cell status is a counter of its own: "4 failed(removal), 1 failed(reproduction)"
 # states two different numbers, and reading the second as `failed` reported a correct
 # doc as stale. Every status the matrix can write is spelled out here, so a status
@@ -229,6 +267,108 @@ COUNT_TABLE_ROW = re.compile(r'^\|?\s*([^|]{2,60}?)\s*\|\s*`?(\d+)`?\s*\|?\s*$')
 # "N passed" pair is a suite tally.
 SUITE_PAIR = re.compile(
     r'(?:\d[\d,]*\s+passed|passed\s*[:=]?\s*\d[\d,]*)\s*[,/]?\s*(?:and\s+)?$', re.I)
+
+
+def _proximity_claims(text: str, line_at) -> list[tuple]:
+    """Every count stated by proximity: a label within reach of a digit or a number word.
+
+    This is the class fix rather than four instance fixes. It does not care whether the
+    number is a digit or a word (p0's `six lineages as required` survived the digit-anchored
+    patterns next to digits that were caught), nor whether the label is spelled 'failed' or
+    'failures'. Three shapes are read, and nothing else is:
+
+    * a DIGIT within PROXIMITY_REACH on either side of the label -- `0 certified`,
+      `certified: 0`, `3 of the 6 failed`;
+    * a NUMBER WORD that QUANTIFIES the label, i.e. sits at most two words before it --
+      `six lineages as required`. A number word that merely shares a sentence is not a
+      count: `no lineage is certified yet. Three files hold the current state` is a claim
+      about files, and `a certified packet for one route` is a claim about routes;
+    * a DERIVED word immediately before the label -- `half the required`. A derived word
+      anywhere else (`the behavioural half stays unmeasured`) counts nothing.
+
+    The position matters because the false positives here are real sentences from this
+    tree, and a gate that fails them is a gate readers learn to ignore.
+    """
+    claims = []
+    low = text.lower()
+    taken = []
+    for spelling, key in COUNT_LABELS:
+        for match in re.finditer(r'(?<![\w-])' + re.escape(spelling) + r'(?![\w-])', low):
+            # `4 failed(reproduction)` belongs to the status counter, not to `failed`,
+            # and a label inside a longer label ('certified' in 'not certified') is one
+            # claim, not two.
+            if re.match(r'\s*\(', low[match.end():]) or \
+                    any(start <= match.start() and match.end() <= end for start, end in taken):
+                continue
+            # `"certified"` in quotes is a word being discussed, not a status being counted:
+            # 'a zoo that printed six "certified" cards' claims nothing about six rows.
+            if match.start() and low[match.start() - 1] == '"' and \
+                    low[match.end():match.end() + 1] == '"':
+                continue
+            taken.append((match.start(), match.end()))
+            window = low[max(0, match.start() - PROXIMITY_REACH):
+                         match.end() + PROXIMITY_REACH]
+            if NOT_A_COUNT.search(window) or SUITE_TALLY.search(window):
+                continue
+            before = low[max(0, match.start() - PROXIMITY_REACH):match.start()]
+            # A digit inside a name is a name: `inkling-2-mini` is one lineage, not two
+            # unmeasured ones, and `spark-1.7b` is a model, not a version of a count.
+            digits = list(re.finditer(r'(?<![\w.-])(\d{1,4})(?![\w.-])', window))
+            # The nearest number to the label is the one the label counts.
+            position = match.start() - max(0, match.start() - PROXIMITY_REACH)
+            candidates = [(abs(found.start() - position), int(found.group(1)), found.start())
+                          for found in digits]
+            # `3 of the 6 failed` counts the 3, not the 6: when the label is the end of a
+            # ratio the numerator is the claim. `1 unmeasured of 6 required` is not a ratio
+            # (a word sits between the digits), so `required` still reads its own 6.
+            ratio = re.search(r'(\d+)\s+of\s+(?:the\s+)?(\d+)\s+(?:[\w-]+[\s,]+){0,2}$',
+                              before)
+            if ratio:
+                start = match.start() - len(before) + ratio.start(1)
+                claims.append((line_at(start), start, start, key, int(ratio.group(1))))
+                continue
+            quantified = _quantifier(before)
+            if quantified:
+                # `six lineages as required and reports certified: 0` states one count
+                # about `required`; the digit after `certified` belongs to `certified`.
+                _distance, quoted, offset = quantified
+                start = max(0, match.start() - PROXIMITY_REACH) + offset
+                claims.append((line_at(start), start, start, key, quoted))
+                continue
+            if candidates:
+                _distance, quoted, offset = min(candidates)
+                start = max(0, match.start() - PROXIMITY_REACH) + offset
+                claims.append((line_at(start), start, start, key, quoted))
+                continue
+            derived = _derived(before)
+            if derived:
+                distance, word, offset = derived
+                start = max(0, match.start() - PROXIMITY_REACH) + offset
+                claims.append((line_at(start), start, start, key, word))
+    return claims
+
+
+def _quantifier(before: str) -> tuple[int, int, int] | None:
+    """The number word that quantifies a label: at most two words before it, or None."""
+    best = None
+    for word, value in NUMBER_WORDS.items():
+        for found in re.finditer(r'(?<![\w-])' + word + r'(?![\w-])', before):
+            gap = before[found.end():]
+            if len(gap.split()) <= 2 and not re.search(r'\d', gap):
+                candidate = (len(before) - found.start(), value, found.start())
+                if best is None or candidate < best:
+                    best = candidate
+    return best
+
+
+def _derived(before: str) -> tuple[int, str, int] | None:
+    """A derived word that directly quantifies a label: `half the required`, or None."""
+    for word in DERIVED_WORDS:
+        found = re.search(r'(?<![\w-])' + re.escape(word) + r'\s+(?:of\s+)?(?:the\s+)?$',
+                          before)
+        if found:
+            return (len(before) - found.start(), word, found.start())
+    return None
 
 
 def _count_key(label: str) -> str | None:
@@ -271,6 +411,12 @@ def tag_counts(tag: str) -> dict | None:
         return None
 
 
+def _tag_exists(tag: str) -> bool:
+    completed = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', '--verify', '--quiet',
+                                f'refs/tags/{tag}'], capture_output=True, text=True)
+    return completed.returncode == 0
+
+
 def _blocks(lines: list[str]):
     """Group lines into the units a count is stated in: a paragraph, or one bullet/row.
 
@@ -305,7 +451,12 @@ def _block_claims(block):
         if text:
             text += ' '
         marks.append((len(text), number))
-        text += line
+        # `2. mark the inkling row unmeasured` is the second item of a list, not a count:
+        # the marker is numbering, and reading it as `2 unmeasured` was a false positive.
+        # Emphasis is markup, not wording: `**six** lineages as required` quantifies
+        # `required` exactly like the unemphasised sentence does, and leaving the
+        # asterisks in made the gap look like three words instead of two.
+        text += re.sub(r'[*_~`]', '', re.sub(r'^\s*(?:\d+[.)]|[-*+])\s+', '', line))
 
     def line_at(position: int) -> int:
         found = marks[0][1]
@@ -322,8 +473,9 @@ def _block_claims(block):
             if key:
                 claims.append((block[0][0], 0, len(text), key, int(row.group(2))))
             return claims
-    if not any(word in text.lower() for word in MATRIX_CONTEXT):
-        return claims
+    # The proximity pass is unconditional: p0's 'six lineages as required' survived
+    # precisely because it sat in a block that the digit patterns could not see.
+    claims.extend(_proximity_claims(text, line_at))
     for piece, keys in COUNT_PROSE:
         for match in piece.finditer(text):
             for index, key in enumerate(keys, 1):
@@ -349,12 +501,29 @@ def _block_claims(block):
             if not (claim[3] == 'certified' and claim[1] in specific)]
 
 
-def _scan_counts(path: Path, counts: dict) -> list[dict]:
+def _scan_counts(path: Path, counts: dict, context_required: bool = False) -> list[dict]:
     findings = []
     lines = path.read_text(encoding='utf-8').splitlines()
     seen = set()
     for block in _blocks(lines):
+        block_text = ' '.join(text for _number, text in block).lower()
         for line, _start, _end, key, quoted in _block_claims(block):
+            if context_required and not any(word in block_text for word in MATRIX_CONTEXT):
+                continue
+            # A blockquote is somebody else's sentence, and a command is not a claim: a
+            # rival's marketing quoted in our docs must not become our count.
+            if QUOTED_LINE.search(lines[line - 1]):
+                continue
+            if not isinstance(quoted, int):
+                # 'half the required' cannot be compared with a counter, and that is the
+                # point: a derived count is a claim no reader can check.
+                if (line, key) not in seen:
+                    seen.add((line, key))
+                    findings.append({
+                        'path': path.relative_to(ROOT).as_posix(), 'line': line, 'key': key,
+                        'quoted': quoted, 'derived': True,
+                        'text': lines[line - 1].strip()[:220]})
+                continue
             actual = counts.get(key)
             if actual is None:
                 # A status the matrix has no counter for is named, not skipped: a
@@ -392,10 +561,18 @@ def matrix_count_drift() -> list[dict]:
     exempt = {path.resolve() for path in registered}
     exempt |= {(ROOT / entry['path']).resolve() for entry in GENERATED}
     exempt.add(DOC.resolve())
-    for path in sorted((ROOT / 'docs').glob('*.md')):
-        if path.resolve() in exempt:
+    # The surface is every markdown page a reader can land on, not one directory and one
+    # level: p0's finding was that runbook/*.md, README.md, PUBLISH.md and anything below
+    # docs/ one level down were scanned by nobody. A count stated there is still a claim.
+    surface = list((ROOT / 'docs').glob('*.md'))
+    surface += [path for path in (ROOT / 'docs').rglob('*.md')
+                if path.parent != (ROOT / 'docs') and RELEASES not in path.parents]
+    surface += [ROOT / 'README.md', ROOT / 'PUBLISH.md']
+    surface += sorted((ROOT / 'runbook').glob('*.md')) if (ROOT / 'runbook').is_dir() else []
+    for path in surface:
+        if not path.is_file() or path.resolve() in exempt:
             continue
-        for item in _scan_counts(path, counts):
+        for item in _scan_counts(path, counts, context_required=True):
             findings.append({**item, 'unregistered': True})
     # Release records: docs/releases/<tag>/** is a claim about <tag>, so it is read
     # against the matrix at that tag and not against the working tree.
@@ -404,6 +581,19 @@ def matrix_count_drift() -> list[dict]:
             tag = path.relative_to(RELEASES).parts[0]
             reference = tag_counts(tag)
             if reference is None:
+                if not _tag_exists(tag):
+                    # A directory for a version nobody has tagged yet is a DRAFT, not a
+                    # release record: it is a claim about the tree it would be cut from, so
+                    # that is what it is checked against, and it becomes tag-scoped the
+                    # moment the tag exists. Failing it as unresolvable would make the
+                    # version bump itself a red gate.
+                    # A draft is not one of the declared matrix-restating docs, so it is
+                    # held to the context rule the unregistered surface uses: `the other 17
+                    # routes are unmeasured` is a claim about routes, `the release matrix
+                    # reads 0 certified` is a claim about the matrix.
+                    findings.extend({**item, 'tag': tag, 'draft': True}
+                                    for item in _scan_counts(path, counts, context_required=True))
+                    continue
                 findings.append({
                     'path': path.relative_to(ROOT).as_posix(), 'status': 'unresolvable',
                     'tag': tag,
@@ -744,6 +934,45 @@ def render_doc(doc: dict) -> str:
     return render_table(doc) + (footer if footer else '\n')
 
 
+def _summary_line(claims: int, checked: int, mismatches: list, doc_lag, generated: list,
+                  counts: list) -> str:
+    """One machine-readable line, printed LAST so `tail -1` cannot hide a finding count.
+
+    p0 read `tail -3` of this check, saw one complaint and concluded it was the only one.
+    A gate whose output has to be read in full, and is habitually tailed, gets misread;
+    so the count of findings arrives in a form that survives a tail.
+    """
+    def kind(item: dict) -> str:
+        if item.get('status') == 'missing':
+            return 'matrix-count-uncheckable'
+        if item.get('status') == 'unresolvable':
+            return 'matrix-count-unresolvable'
+        if item.get('unknown_status'):
+            return 'matrix-count-unknown-status'
+        if item.get('unregistered'):
+            return 'matrix-count-unregistered'
+        if item.get('derived'):
+            return 'matrix-count-derived'
+        if item.get('draft'):
+            return 'matrix-count-draft-stale'
+        return 'matrix-count-stale'
+
+    tally = {'readme-mismatch': len(mismatches),
+             'doc-lag': 0 if doc_lag is None else 1,
+             'generated-doc-stale': sum(1 for item in generated
+                                        if item.get('status') == 'stale'),
+             'generated-doc-unchecked': sum(1 for item in generated
+                                            if item.get('status') != 'stale'),
+             'broken-status': 0}
+    for item in counts:
+        tally[kind(item)] = tally.get(kind(item), 0) + 1
+    # `broken-status` is counted by the caller's own list; it is one of the mismatches.
+    total = sum(tally.values())
+    parts = ', '.join(f'{value} {name}' for name, value in tally.items() if value)
+    return (f'findings: {total} ({parts or "none"}) claims={claims} numbers_checked={checked} '
+            f'rc={1 if total else 0}')
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--check', action='store_true',
@@ -877,8 +1106,12 @@ def main(argv=None) -> int:
     command = 'python scripts/evidence_map.py --json'
     if not ok:
         command = next((m['command'] for m in mismatches if m['command']),
-                       generated[0]['command'] if generated
-                       else 'python scripts/evidence_map.py --check')
+                       # A generated-doc entry that could not be re-rendered at all carries
+                       # no command, and indexing it crashed the whole check on a tree where
+                       # one generator is unavailable. A gate that dies instead of reporting
+                       # is worse than a finding.
+                       next((item['command'] for item in generated if item.get('command')),
+                            'python scripts/evidence_map.py --check'))
 
     if args.json:
         out = {'ok': ok and doc_lag is None, 'claims': len(claims), 'numbers_checked': checked,
@@ -953,6 +1186,15 @@ def main(argv=None) -> int:
                     print('  next: add it to MATRIX_COUNT_DOCS in scripts/evidence_map.py, or drop '
                           'the restatement and point at docs/EVIDENCE-TABLE.md')
                     continue
+                if item.get('draft'):
+                    print(f"\nMATRIX COUNT DRAFT MISMATCH: {where} (draft {item['tag']})")
+                    print(f"  {item['key']}: quoted {item['quoted']}, the working tree says "
+                          f"{item['actual']}")
+                    print(f"  line: {item['text']}")
+                    print(f"  next: this directory names {item['tag']}, which is not tagged yet, so "
+                          'the record is checked against the tree it would be cut from; correct '
+                          'the number before the tag exists')
+                    continue
                 scope = f" (against tag {item['tag']})" if item.get('tag') else ''
                 source = (f'verification/releases/matrix.json at tag {item["tag"]}'
                           if item.get('tag') else 'verification/releases/matrix.json')
@@ -966,12 +1208,15 @@ def main(argv=None) -> int:
                     print('  next: correct the number, or drop the restatement and point at '
                           'docs/EVIDENCE-TABLE.md, which is generated and re-rendered by this check')
         if mismatches or doc_lag is not None or generated or counts:
+            print('\n' + _summary_line(len(claims), checked, mismatches, doc_lag, generated,
+                                      counts))
             return 1
         print('\nAll artifacts named by the map are present and tracked; every README number '
               'recomputes; docs/EVIDENCE-MAP.md is in sync; every generated doc in the registry '
               f'({len(GENERATED)}) re-renders to the committed bytes; every matrix count restated '
               f'in the {len(MATRIX_COUNT_DOCS)} registered docs agrees with the matrix; every '
               'release record under docs/releases/ agrees with the matrix at its own tag.')
+        print(_summary_line(len(claims), checked, mismatches, doc_lag, generated, counts))
     return 0
 
 

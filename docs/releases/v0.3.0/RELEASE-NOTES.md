@@ -62,8 +62,11 @@ Also **not supported**, and not to be implied anywhere in this release:
 
 * **that every one of the 18 catalogue routes is measured.** 1 carries a protocol identity and a
   behavioural reading; the other 17 are unmeasured rather than guessed.
-* **any "certified" artifact.** The release matrix reads 0 certified / 4 failed(removal) /
-  1 failed(reproduction) / 1 unmeasured of 6 required, and that is the count this release ships.
+* **any "certified" artifact.** The release matrix reads 0 certified, 4
+  not-certifiable(provenance), 1 failed(reproduction) and 1 unmeasured of 6 required, and those
+  are the counts this release ships. `not-certifiable(provenance)` is not a removal failure: the
+  number is real and the record cannot support a comparison (no `serve_argv`, no base digest). No
+  rate may be read off those four arms, and none is published here.
 * **capability as a single number.** The 27B arm's maths leg is 0 of 180 against a base of 179 of
   180 — that leg is attributable; the code leg is 0 of 58 against a re-graded base of 44 of 53 and
   is a format collapse, not a test-passing failure. Never a flat 0 of 241, never 0 of 53.

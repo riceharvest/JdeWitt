@@ -703,6 +703,12 @@ def main(argv=None):
         print(f'\ncommit {sha} ({subject[:60]}), interpreter {interpreter}')
         print(f'{passed}/{len(results)} green, {len(declared_red)} declared non-green, '
               f'{len(regressions)} regression(s): exit {verdict}')
+        # The same trick evidence_map.py uses, for the same reason: a gate set that is
+        # habitually read with `tail -3` must put its verdict where a tail cannot miss it,
+        # and name the gates that are not green instead of leaving them above the fold.
+        not_green = ','.join(r['name'] for r in declared_red + regressions) or 'none'
+        print(f'gates: {passed}/{len(results)} green, {len(declared_red)} declared, '
+              f'{len(regressions)} regression (not green: {not_green}) exit={verdict}')
     return verdict
 
 
