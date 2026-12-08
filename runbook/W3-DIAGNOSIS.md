@@ -10,6 +10,15 @@ projection — not the recipe, not the inputs, not the flags, not the library ve
 
 The five suspects the coordinator named, one at a time, with the evidence that settles each.
 
+> **Status of this section (corrected 2026-12-08).** The main line used to read
+> "The mechanism, measured". It is not measured. What is measured is that the
+> digest moves with the host and with the thread count while the delivered cos
+> does not; *why* it moves - ISA, runtime BLAS kernel selection, or thread
+> geometry - is inference, because until now neither host recorded a CPU model
+> or a BLAS build. The zero-cost evidence for the move is now committed beside
+> the digests in `runbook/controls/` (see the last section), and the CPU/BLAS
+> record that separates the candidates is in `runbook/controls/host-*.txt`.
+
 ## 1. Is the axis file the same one, by digest, as the artifact used?
 
 **Same file: yes by path and by the local control; NOT provable from the artifact record.**
@@ -147,7 +156,7 @@ until the suite is committed.
 - This wave also closes the reproduction question for the certificate: it proves the bytes we
   serve are the bytes we claim, with the sha asserted on the box.
 
-## The mechanism, measured (thread-count control, $0)
+## The mechanism: consistent with per-target projection float reduction order - INFERRED, not measured ($0)
 
 Same command, same inputs, same libraries (numpy 2.5.5, torch 2.15.0+cpu, gguf 0.19.0), same
 machine, only the BLAS thread count pinned:

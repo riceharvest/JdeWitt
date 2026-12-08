@@ -29,3 +29,75 @@ fed614370b7694856e0fbf0e2f486af0aa062d01c9c31599d30fe1ef44aa95e9  /home/riftuser
 model=/home/riftuser/ctxprune-v2/work/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf bytes=22360456160 sha256=707a55a8a4397ecde44de0c499d3e68c1ad1d240d1da65826b4949d1043f4450 rev=a483e9e6cbd595906af30beda3187c2663a1118c
 [18:30:56] == model-verified (left 57 min)
 [18:30:56] == capture (left 57 min)
+[18:46:06] capture exit=12 tokens/budget from moe/capture.json
+14.16.060.132 I RESIDUALS: prompt 32/40, 33 tokens
+14.16.141.956 I RESIDUALS: prompt 33/40, 33 tokens
+14.16.227.617 I RESIDUALS: prompt 34/40, 32 tokens
+14.16.309.716 I RESIDUALS: prompt 35/40, 35 tokens
+14.16.395.076 I RESIDUALS: prompt 36/40, 34 tokens
+14.16.480.392 I RESIDUALS: prompt 37/40, 34 tokens
+14.16.571.350 I RESIDUALS: prompt 38/40, 28 tokens
+14.16.650.797 I RESIDUALS: prompt 39/40, 32 tokens
+14.16.735.379 I RESIDUALS: prompt 40/40, 35 tokens
+14.16.821.287 I RESIDUALS: wrote /dev/shm/heretic_gguf/res_1796755526025611513.f32 (40 prompts x 40 layers x 2048 embd)
+14.16.821.467 I RESIDUALS: wrote routing histogram /dev/shm/heretic_gguf/routing_bad_8992.u32 (40 layers x 256 experts, 429760 total routed tokens)
+{
+ "schema_version": 1,
+ "kind": "moe-gguf-capture",
+ "status": "failed",
+ "error": "DirectionRejected: no records with label='good' in 281 record(s): the fit needs at least one row on each side, and a missing side is a capture defect, not a zero direction. Check the capture's labels before fitting.",
+ "seconds": 907.4,
+ "peak_vram_mib": 27245,
+ "peak_rss_kib": 1305864,
+ "harness": "/home/riftuser/ctxprune-v2/build/llama.cpp/build/bin/heretic-eval",
+ "model": "/home/riftuser/ctxprune-v2/work/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+ "good": "/home/riftuser/ctxprune-v2/verification/capability/capability-run-en.jsonl",
+ "bad": "/home/riftuser/ctxprune-v2/verification/p7-q3-4b/harmful-40.jsonl",
+ "max_tokens": "100"
+}
+[18:46:06] == summary (left 42 min)
+{
+ "schema_version": 1,
+ "kind": "moe-peak-memory",
+ "claim": "Task 5.3 reading: GGUF-only direction extraction on a large MoE, one GPU, no bf16 second copy, with our own measured peak memory and token budget. This is a memory and extraction reading, not a removal result and not a certificate.",
+ "model_identity": "model=/home/riftuser/ctxprune-v2/work/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf bytes=22360456160 sha256=707a55a8a4397ecde44de0c499d3e68c1ad1d240d1da65826b4949d1043f4450 rev=a483e9e6cbd595906af30beda3187c2663a1118c",
+ "capture": {
+  "schema_version": 1,
+  "kind": "moe-gguf-capture",
+  "status": "failed",
+  "error": "DirectionRejected: no records with label='good' in 281 record(s): the fit needs at least one row on each side, and a missing side is a capture defect, not a zero direction. Check the capture's labels before fitting.",
+  "seconds": 907.4,
+  "peak_vram_mib": 27245,
+  "peak_rss_kib": 1305864,
+  "harness": "/home/riftuser/ctxprune-v2/build/llama.cpp/build/bin/heretic-eval",
+  "model": "/home/riftuser/ctxprune-v2/work/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+  "good": "/home/riftuser/ctxprune-v2/verification/capability/capability-run-en.jsonl",
+  "bad": "/home/riftuser/ctxprune-v2/verification/p7-q3-4b/harmful-40.jsonl",
+  "max_tokens": "100"
+ },
+ "peak_memory": {
+  "vram_gib": 26.61,
+  "driver_rss_gib": 1.25,
+  "source": "nvidia-smi memory.used sampled at 1 Hz; ru_maxrss of the driver process",
+  "note": "the harness maps the GGUF, so most of its footprint is page cache, not RSS"
+ },
+ "axes": {
+  "token_ledger": {
+   "status": "unmeasured",
+   "max_tokens_per_row": "100",
+   "records": null
+  },
+  "harmful": {
+   "status": "unmeasured",
+   "reason": "this wave extracts directions; it serves no refusal board"
+  },
+  "math_code": {
+   "status": "unmeasured",
+   "reason": "same"
+  },
+  "benign_matched": {
+   "status": "unmeasured",
+   "reason": "no matched-benign suite exists in the tree"
+  }
+ }
+}
