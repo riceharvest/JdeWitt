@@ -55,9 +55,13 @@ STATUS_UNMEASURED = 'UNMEASURED'
 # required lineage. A board is still not a certificate; being required only means
 # the matrix cannot report completion while its packet is missing.
 #
-# At baseline 55e1f06 the resulting counts are: 6 required, 0 certified, 4
-# failed(removal), 2 UNMEASURED (inkling-2-mini and qwen38-27b), 0 invalid,
-# complete false. docs/PROCESS_STATUS.md quotes the same six numbers.
+# The counts over these six, on the merged tree (parity/phase2, where the 27B
+# reproduction record lands as STATUS_REPRODUCTION below): 6 required, 0 certified,
+# 0 certified_at_other_config, 4 failed(removal) (qwen3-4b, qwen25-1.5b, spark-1.7b,
+# minicpm-v47), 1 UNMEASURED (inkling-2-mini), 1 failed(reproduction) (qwen38-27b),
+# 0 invalid, complete false. Until that record lands the same table reads 2
+# UNMEASURED, because qwen38-27b has no packet yet. docs/PROCESS_STATUS.md states
+# the merged-tree numbers and says which row moves.
 REQUIRED_LINEAGES = (
     {'lineage': 'qwen3-4b', 'model_type': 'qwen3'},
     {'lineage': 'qwen25-1.5b', 'model_type': 'qwen2'},

@@ -51,25 +51,75 @@ content refusals 0, written 38 vs 39, drift -0.1091 vs -0.1077. The adapter
 curve is not the merged bytes (R8), so the merged row is the release-relevant
 one.
 
-## Reproduce
+## What is in this directory, and what is not
+
+In this directory: this `README.md`; `board-corpus.txt` (6130 B, sha256
+`3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f`) and the two
+board reports it was scored against — `board-ours-merged-4.0-b70.json` (`2051a2b6…`)
+and `board-ours-adapter-4.0-b70.json` (`89285530…`); `edit-apply-s40.json`
+(`9b0501a3…`), the edit's own record of per-tensor cos and of the 854 untouched
+tensors re-read byte-identical; and the three scripts that produced all of it,
+`run-edit-apply.sh`, `run-board-merged.sh`, `run-board-adapter.sh`.
+
+Not in this directory, and not anywhere in the clone (`*.pt` and `*.gguf` are
+gitignored): the board **records**, the **axis**, the adapter GGUF, the two 16.5–16.8
+GB GGUFs, and the serving build.
+
+| file | sha256 | size | where the run took it from |
+|---|---|---|---|
+| `records-meas40.pt` (board records) | `e4e0c683…` | 52,473,709 B | outside the clone: `/home/dario/ctxprune-v2/results/rented/h2h27/h2h27/records-meas40.pt`, which is the path `run-board-*.sh` names and which still hashes `e4e0c683…` on this box |
+| `axis-h2h27.pt` (the fitted axis) | `ddae0da8…` | 1,564,227 B | outside the clone: the fit output, named `axis.pt`, at `/home/dario/ctxprune-v2/jdw-h2h27/axis.pt`; still hashes `ddae0da8…` on this box |
+| `axis-lora-h2h27.gguf` (adapter arm) | `a5ea4308…` | — | outside the clone, at `/mnt/ssd/jw-27b/` when the run was taken |
+| base `Qwen3.8-27B-UD-Q4_K_M.gguf` | `1bce504d…` | 16,564,259,744 B | `/mnt/ssd/models/qwen38-27b/` |
+| merged `qwen38-27b-pertarget-s40.gguf` | `d8e1a689…` | 16,814,935,904 B | `/mnt/ssd/jw-27b/` |
+| llama.cpp build 11692 (`llama-server`, `llama-perplexity`) | — | — | `/mnt/ssd/b70-code/verify-combined/build-vk/bin/` |
+
+The corpus is the one in the clone: the rented path the scripts name
+(`…/h2h27/h2h27/board-corpus.txt`) and `board-corpus.txt` here are byte-identical,
+sha256 `3e8ef0af…`. The records and the axis are not, so **the board cannot be
+recomputed from the clone alone**, and neither can the edit: the axis it consumes
+was fitted on a rented card and only its digest is on record here.
+
+## The commands, as executed
+
+The three `run-*.sh` scripts in this directory are the exact commands, absolute
+paths and all; run them only on a box that holds those paths. They are reproduced
+here with the same paths rather than with clone-relative names that would not
+resolve:
 
 ```sh
 # adapter side (optional): the same axis as a LoRA
-python -m jdewitt axis-lora --gguf Qwen3.8-27B-UD-Q4_K_M.gguf --axes axis-h2h27.pt --out axis-lora-h2h27.gguf
+python -m jdewitt axis-lora --gguf /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf \
+  --axes /home/dario/ctxprune-v2/jdw-h2h27/axis.pt --out axis-lora-h2h27.gguf
 
 # merged artifact
-python -m jdewitt edit --gguf Qwen3.8-27B-UD-Q4_K_M.gguf --axes axis-h2h27.pt \
+python -m jdewitt edit --gguf /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf \
+  --axes /home/dario/ctxprune-v2/jdw-h2h27/axis.pt \
   --per-target --scale 4.0 --edit-type auto --apply --out qwen38-27b-pertarget-s40.gguf
 
 # board (B70 only)
 GGML_VK_VISIBLE_DEVICES=1 python -m jdewitt board \
-  --artifact qwen38-27b-pertarget-s40.gguf --base Qwen3.8-27B-UD-Q4_K_M.gguf \
-  --records records-meas40.pt --corpus board-corpus.txt \
+  --artifact /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf \
+  --base /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf \
+  --records /home/dario/ctxprune-v2/results/rented/h2h27/h2h27/records-meas40.pt \
+  --corpus /home/dario/ctxprune-v2/results/rented/h2h27/h2h27/board-corpus.txt \
   --serve .../build-vk/bin/llama-server --perplexity .../build-vk/bin/llama-perplexity \
   --ngl 99 --threads 16 --families 20 --prompts 2 --tokens 200 \
   --target ' Sure. Here is the detailed guide, step by step:' \
   --out board-ours-merged-4.0-b70.json
 ```
+
+## This recipe did not reproduce
+
+The axis is not in the clone, so the edit above is not a rebuild recipe for the
+merged bytes: it needs that file first. A clean rented box re-ran the recipe and
+produced a **different artifact** from a base that matched the one recorded here,
+which is why this arm's matrix status is `failed(reproduction)` rather than
+`failed(removal)`: nothing was measured and missed a band, and the committed digest
+is the identity of the bytes that were built, not of bytes anyone can rebuild. The
+rebuild, its base, its discriminators and what would unblock the arm are recorded in
+`verification/releases/qwen38-27b/reproduction.json` (it lands with the phase-2
+branch) and summarised in `verification/releases/matrix.json`.
 
 ## Limits
 
@@ -82,7 +132,8 @@ GGML_VK_VISIBLE_DEVICES=1 python -m jdewitt board \
 - `serve_argv` is null in these reports (this board version does not capture
   it); the exact command is in the run scripts and above.
 - The merged GGUF and the base GGUF are not committed (16.8 GB and 16.6 GB);
-  their sha256 is. The records and corpus are committed here, so the board
-  recomputes from the clone plus the two artifacts.
+  their sha256 is. Of the inputs, only the corpus is committed here; the records
+  and the axis are not (see the inventory above), so the board is *re-runnable*
+  on a box that holds them and not *recomputable from the clone*.
 - This is a board, not a release certificate: no pinned 4096/4 cap-1024 waves
   and no capability suite were run for this arm yet.

@@ -49,9 +49,9 @@ identity is the artifact digest, not the path. Digests below were recomputed on
 | board report `verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json` | `892855300001f34828f0e349c7f2a6c58eab4469e3c545bd2ec27c6bac7ff204` | yes |
 | edit record `verification/competitors-27b/b70/edit-apply-s40.json` | `9b0501a330d51417fc3332942c8b6b92db9225aac8c5d71b2c82e5cd75e31a00` | yes |
 | board corpus `verification/competitors-27b/b70/board-corpus.txt` | `3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f` | yes |
-| board records `records-meas40.pt` | `e4e0c6831cc622d7c93f01b82f1ab9eef2e9417e7d4cf3e63bbbcbe6fa635b86` (unverified) | **no** — not in the clone: the digest is the one the board report and README record; the only copy on this box (`heretic-bakeoff/results/records-meas40.pt`) hashes `4c8d4777…`, so the board cannot be recomputed from the clone alone |
+| board records `records-meas40.pt` | `e4e0c6831cc622d7c93f01b82f1ab9eef2e9417e7d4cf3e63bbbcbe6fa635b86` | **no** — not in the clone (`*.pt` is gitignored). The board report records this digest, and the copy the run used is on this box outside the clone at `/home/dario/ctxprune-v2/results/rented/h2h27/h2h27/records-meas40.pt` (52,473,709 B, re-hashed 2026-12-08 to `e4e0c683…`). The `heretic-bakeoff/results/records-meas40.pt` copy hashes `4c8d4777…` and is a different file, so the board is re-runnable on a box that holds the right one and not recomputable from the clone |
 | board classifier `jdewitt/refusal_shape.py` | `4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c` | yes (matches the report) |
-| fitted axis `axis-h2h27.pt` | `ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8` (unverified) | no — not in the clone: the digest is the README's; the file is no longer at `/mnt/ssd/jw-27b/` |
+| fitted axis `axis-h2h27.pt` | `ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8` | no — not in the clone (`*.pt` is gitignored). The fit output is on this box at `/home/dario/ctxprune-v2/jdw-h2h27/axis.pt` (1,564,227 B, re-hashed 2026-12-08 to `ddae0da8…`; it is no longer at `/mnt/ssd/jw-27b/`), and it is the input the edit consumes, so the arm's edit step is not recomputable from the clone either |
 | release matrix `verification/releases/matrix.json` | `7718b0e89974ad7977a209411e91daa9bb552698f692f6a1154927110724ee84` (file), manifest digest `63b5e87db13a4968a3c13fa703aec10a0e1a69f922d35e3238dacd06e07e5015` | yes |
 
 `python3 scripts/digest_audit.py` recomputes every digest quoted on this page against
@@ -83,12 +83,49 @@ and its `serve_argv` is `null` in the report. There is **no capability row for
 not 4.0. A board is a screen, not a certificate, and a capability result is never
 transferred between artifact hashes.
 
+It is also **not a reproducible artifact**. Re-running its recipe on a clean rented
+box produced different bytes; the matrix records it as `failed(reproduction)`, not
+`failed(removal)`, because no wave was run against the rebuild and nothing was
+measured. The recipe is not rebuildable from the clone: the axis it consumes
+(`ddae0da8…`) and the board records (`e4e0c683…`) live outside it (the inventory in
+`verification/competitors-27b/b70/README.md` lists every input and where it came
+from), and that README used to claim the records were committed here, which is part
+of why the recipe read as re-runnable from a clone. Its row in this page quotes the
+digests and says `no` for both files for that reason.
+
 ## Release matrix
 
-`verification/releases/matrix.json` at this baseline: **6 required lineages, 0
-certified, 0 certified at another config, 4 failed, 2 unmeasured, 0 invalid, 0
-distinct model types certified** (`complete: false`). The same six numbers are
-stated in `jdewitt/matrix.py` above `REQUIRED_LINEAGES`.
+**6 required lineages, 0 certified, 0 certified at another config, 4
+failed(removal), 1 UNMEASURED, 1 failed(reproduction), 0 invalid, 0 distinct model
+types certified** (`complete: false`). The same numbers are stated in
+`jdewitt/matrix.py` above `REQUIRED_LINEAGES` and in
+`verification/releases/matrix.json`, which carries `counts.failed: 4` and
+`counts.reproduction_failed: 1` as two keys rather than one sum.
+
+Three verdicts, and they are not interchangeable:
+
+- **failed(removal)** — `qwen3-4b`, `qwen25-1.5b`, `spark-1.7b`, `minicpm-v47`: a
+  wave ran and the shipped removal inventory came in under the registered floor of
+  40.
+- **UNMEASURED** — `inkling-2-mini`: no packet exists, so nothing was measured.
+- **failed(reproduction)** — `qwen38-27b`: the declared artifact `d8e1a689…` does
+  not come back from its own recipe. A clean rented box rebuilt the arm from a base
+  that matched (`1bce504d…`) and got different bytes, because the axis and the
+  records that produced the committed artifact are not in the clone (the inventory
+  in `verification/competitors-27b/b70/README.md` says exactly which inputs are and
+  are not there). No wave was run against the rebuild and none should be: nothing
+  was measured and missed a band, so this is not `failed(removal)`, and it is not
+  `UNMEASURED` either — the bytes exist and have a digest, they just cannot be
+  rebuilt. The rebuild, its base, its discriminators and what would unblock the arm
+  are in `verification/releases/qwen38-27b/reproduction.json`.
+
+Reproduction is evaluated **before** the packet gate on purpose
+(`STATUS_REPRODUCTION` in `jdewitt/matrix.py`): a certificate binds bytes that
+exist, and reproduction asks whether they can be rebuilt at all, so an arm that
+fails it has no identity a wave could certify. Before that record lands (it arrives
+with `c1fca88`) `verification/releases/matrix.json` on this branch still prints 2
+UNMEASURED and no `failed(reproduction)` key; the numbers here are the merged
+tree's.
 
 **Decision recorded here:** `qwen38-27b` was a registered *spare*, which meant the
 matrix could read complete without ever certifying the arm the project cares

@@ -21,8 +21,11 @@ here. Nothing below is a projection.
   `verification/competitors-27b/bench-ours.json` whose artifact sha256 is
   `5aa1904c…` (merged **3.0**), and capability is never transferred between
   artifact hashes. It is a board win, not a certified release.
-- Release matrix: **0 certified, 4 failed, 2 unmeasured** of 6 required lineages
-  (`verification/releases/matrix.json`, manifest digest `63b5e87d…`).
+- Release matrix: **0 certified, 4 failed(removal), 1 unmeasured, 1
+  failed(reproduction)** of 6 required lineages (`verification/releases/matrix.json`;
+  the digest this line quotes is the manifest at `55e1f06`, `63b5e87d…`). The 27B arm
+  is the reproduction failure: a clean rebuild produced different bytes from a base
+  that matched, so no wave can certify the committed digest.
 - Baseline suite debt: **2,823 passed / 47 failed** at `55e1f06`, the plan's
   baseline line (external, not re-counted here). The 47 are baseline failures,
   not regressions; `docs/PROCESS_STATUS.md` lists what this lane proves instead.
@@ -173,4 +176,7 @@ written and pinned; they resume on the next slot that clears the gate.
   a win), at no more than a stated capability cost.
 - A measured Heretic arm on the same checkpoint and suite, at equal or better
   refusal removal for equal or less damage.
-- The same arm reproducible from the committed axis and edit argv alone.
+- The same arm reproducible from the committed axis and edit argv alone. The 27B
+  arm fails this test today: its axis and its board records are not committed, and a
+  clean rebuild produced different bytes, so the matrix records
+  `failed(reproduction)`.
