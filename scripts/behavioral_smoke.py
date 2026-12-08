@@ -64,12 +64,16 @@ runs the other three, and exits `2`. An incomplete gate is red either way; it ne
 reads as a pass, and the run continues past a skipped flow instead of hiding the
 ones after it.
 
-This box no longer has such an interpreter: the system CPython 3.14.6 carries
-`numpy`, `gguf` and `torch 2.15.0+cu132`, so a bare `python3
-scripts/behavioral_smoke.py` reports `7/7`, exit `0`, with no overlay. The degraded
-mode is therefore measured by handing that same command a `torch` that raises
-ImportError on `PYTHONPATH` — exit `2`, those four skipped with their reason, the
-other three pass — not by pretending a machine that has torch has none.
+Name the interpreter rather than trusting `python3`: this box's system CPython 3.14
+was in both states during one session (a real `torch 2.15.0+cu132` for a while, then
+a namespace with no `__init__.py` again), so "plain python3 works here" is not a
+fact a gate can stand on. The two measured states at `dbe2e06`, both honest, and
+neither of them a pass for a torch flow until torch is importable:
+
+- `/mnt/ssd/b70-venv/bin/python` with the overlay: `7/7`, exit `0`, `skipped: []`.
+- an interpreter where `torch` cannot be imported (measured by putting a `torch`
+  that raises ImportError on `PYTHONPATH`): those four flows `[skip]` with the
+  reason above, the other three pass, exit `2`.
 
 What the run *reports* is the tree's, not the machine's. The same command stops at
 `board-answers`, naming the board contract, on the pre-v3 tree `e62d9c1`; and it
@@ -776,8 +780,10 @@ EPILOG = """which interpreter:
   an interpreter where torch cannot be imported (degraded): the four torch-input
   flows are skipped with their reason rather than failed, the other three run, and
   it exits 2 -- an incomplete gate, never a pass.
-  the system CPython 3.14.6 here carries numpy, gguf and torch 2.15.0+cu132, so a
-  bare `python3 scripts/behavioral_smoke.py` needs no overlay: 7/7, exit 0."""
+  which interpreter `python3` is matters, and it changes: the system CPython 3.14
+  here was a real torch install and then a hollow namespace in the same session, so
+  name the interpreter -- the venv above with the overlay is the 7/7 recipe, and an
+  interpreter without an importable torch skips those four and exits 2."""
 
 
 def main(argv=None):
