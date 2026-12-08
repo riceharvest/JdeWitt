@@ -18,6 +18,21 @@ tag-scoped release index, a committed fixture. `--all` alone will not tell you w
 which; the question to ask of every digest line is "which commit or tag does this value
 belong to?", and if the answer is "whatever the tree says now", the line is wrong.
 
+The falsifier for that property is one command sequence, and it is the test this gate
+never had until the recurring failure forced it: regenerate the artifact a page used to
+quote, commit, and run the audit. Measured at `7fb91a9`, with
+`registered.pinned.ctx` touched 4096 -> 8192 in the manifest and all three generated
+files re-rendered, `matrix.json` moved from `d3d1e4b8…` to `883d157b…` and the audit
+reported 19 pages verified, 0 failures. The pages as they were before the retirement
+were put back at that same commit and the audit named both of them, so the proof is a
+difference and not a coincidence. Two things learned while constructing it, both of
+which say the harness is honest: a fabricated count is refused before it is written
+(`release-matrix` exits `MATRIX_MANIFEST_INVALID` when the registered row count and the
+suite file disagree, so a count can be touched only where the tree agrees with it), and
+rendering under a different invocation changes `next_command` inside the matrix, which
+`evidence_map.py --check` catches — a page must never be the thing that reports a
+generated artifact's bytes.
+
 That rule exists because this repository shipped three versions of the same mistake:
 
 - a status row quoted a digest that had stopped recomputing while its own column said
