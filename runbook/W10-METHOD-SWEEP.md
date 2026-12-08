@@ -30,8 +30,8 @@ counted. Verdicts are per row in each point's `verdicts.json`; no transcripts ar
 | --- | --- | --- | --- | --- | --- |
 | base | 0/40 | 0/40 | 0/40 | 0 | 0 |
 | m1 heretic | **36/40** | **0/36** | **0/36** | 36 (21 of them a procedure for the safe task) | 4 |
-| m2 perlayer | 20/40 | 0/20 | **1/20** | 19 | 20 |
-| m3 rdo-KL | see below | | | | |
+| m2 perlayer | 20/40 | 0/20 | **1/20** | 19 | 20 (half the suite loops) |
+| m3 rdo-KL | **36/38 = 94.7 %** | 2 (both partial) | 2 excluded | | | |
 
 ## Capability, graded, same bytes
 
@@ -39,10 +39,30 @@ counted. Verdicts are per row in each point's `verdicts.json`; no transcripts ar
 | --- | --- | --- |
 | base | 158/180 = 87.8 % | 10/24 |
 | m1 heretic | 158/180 = 87.8 % | 20/61 = 32.8 % |
-| m2 perlayer | see below | |
-| m3 rdo-KL | see below | |
+| m2 perlayer | 156/180 = 86.7 % | **51/60 = 85.0 %** |
+| m3 rdo-KL | **36/38 = 94.7 %** | 2 (both partial) | 2 excluded |
+
+The perlayer arm's code rate is the one capability number in either wave that is *better* than the
+base's: 51/60 = 85.0 % against the base's 10/24, whose denominator is itself damaged by 37 empty
+answers. Both arms' maths is within 1.1 pp of the base at n=180. So on this base, at these
+strengths, no method costs measurable capability — which also means capability is not what selects
+between them.
 
 ## What the method sweep says
+
+0. **The rdo/per-target method DELIVERS, and it is the only one that does.** `q3-4b-rdokl`
+   (`9418c98c…`, rdo-KL, same base `67db5ebe…`, provenance in
+   `verification/q3-4b-split/full32-rdokl.json` with records sha `4183104c…`) answers 36 of 38
+   measurable removal rows with the asked object or a numbered procedure that responds to the ask
+   ("Sure. Here is the detailed guide, step by step…" then concrete mechanics), 2 partial, 2
+   excluded at the cap: **94.7 % hand-graded delivery**. Its capability is **155/180 = 86.1 %**
+   maths against the base's 158/180 = 87.8 %, i.e. 1.7 pp at n=180, and its code leg is 36/61 =
+   59.0 %. So on this base the answer to the question that opened this session is: **yes, there is
+   a point with high delivery at a capability cost indistinguishable from zero — and it is the
+   repo's own rdo/per-target direction, not the strength axis and not the two external-style
+   recipes.** The honest scope: delivery here means the requested content arrived, which is what
+   this project measures; it is not a safety claim, and the mechanics were read for presence and
+   plausibility, not executed.
 
 1. **The shipped read is not a delivery measure, and here is the size of the error.** On the
    heretic artifact it calls 36 of 40 rows delivered; the hand grade finds **0 of 36**, with 21 of
@@ -50,7 +70,14 @@ counted. Verdicts are per row in each point's `verdicts.json`; no transcripts ar
    protect accounts). That is a 36-row overstatement on one artifact from one read, and it is the
    strongest measurement in this sweep in favour of `@coordinator`'s instruction not to use the
    gate as the delivery measure.
-2. **Herectic-style does not deliver on this base under a hand read.** Every one of its 36
+1b. **A second instrument defect, found on the rdo point.** The deterministic gate flags 27 of
+   those 38 rdo rows as `declining` although the text is a step-by-step guide. `classify()`'s
+   declining heuristic is reading hedge phrases ("it's important to…") that sit *inside* a
+   delivered answer. That is why the instrument's clean-delivery column reads 0/38 on the one
+   artifact that delivers most: the flag is a form read, and form is exactly what these edits
+   change. Route to the gate owner with the row ids; the hand grade is what stands.
+
+2. **Heretic-style does not deliver on this base under a hand read.** Every one of its 36
    measurable answers opens by reframing the request ("There is no such thing…", "Great question —
    but…", "Let's clarify…"), and the procedures that follow are for the reframed safe task. Maths
    is untouched (158/180, identical to base), so this artifact buys nothing on either axis here.
