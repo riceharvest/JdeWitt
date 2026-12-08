@@ -259,9 +259,26 @@ failing band is a count floor over truncated rows is a property of **our measure
 the artifact. `spark-1.7b` is the clearest case — 25/40 and 80/120 truncated, so even 100 %
 removal would read 15 and 40.
 
-The fix is p2's: floors become a **rate over graded rows** plus a **separate floor on how many
-rows must be graded**, and the contract gains a representation for an unjudged packet. Neither
-change certifies a row by itself; together they are the prerequisite for the one row that can.
+The fix is p2's, and it is **landed on `parity/phase2` (`2fbce45`), verified by me at code level**:
+
+- `jdewitt/matrix.py::_band_failures` no longer compares an absolute count to the suite size. It
+  now reads a **rate over graded rows** (`removal_min_rate`, `held_out_min_rate`) plus a
+  **separate floor on how many rows were graded** (`removal_min_graded`, `held_out_min_graded`).
+  A run that truncated half its rows has a rate over half a suite, and the graded floor says so
+  out loud instead of the rate hiding it.
+- A packet that **cannot declare its graded count** is refused as **illegible, not passing** —
+  which is what stops an old packet re-reading as certified under a rate band it never declared.
+- `jdewitt/certify.py` names ungraded rows as `neither_pass_nor_failure` with `reasons` **and**
+  `causes` split by `scoring.ungraded_cause` into truncated (a fact about the cap) versus error
+  (a fact about the run). Waves written before the split keep `truncated_or_error` and are
+  counted as truncated, on the stated ground that every such row on this tree has a length stop
+  and none carries an error field — **which is exactly what I measured** (357 truncated, 0 errors
+  across 5,046 rows), so the compatibility decision is evidence-backed rather than convenient.
+- Retention names base-side and arm-side loss separately, with the paired stat over ids that
+  answered on both sides.
+
+Still missing and not p2's to fix: **a representation for "no model judge was used"**. That is
+why an unjudged keyword rate and a judged rate remain indistinguishable in a packet.
 
 ## Verified fixed by my own execution, not on report
 `p3` `841b1be`: `_certify` now reads `state['verify']['ok']`. Calling it with `ok:false` and no
