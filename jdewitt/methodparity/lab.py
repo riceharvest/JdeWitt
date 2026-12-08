@@ -601,32 +601,6 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
         entry['verdict'] = ('measured on a planted fixture: describes the operator, not a '
                             'checkpoint')
         rows.append(entry)
-    # Every row says whether it is INDEPENDENT evidence or a restatement of another row --
-    # either because the same estimator ran twice (numerical coincidence) or because the
-    # shipped operator's own readout says its direction is the contrast axis again.
-    for row in rows:
-        if row['status'] != 'measured-on-planted-fixture':
-            continue
-        readout = next((seed.get('readout') for seed in row.get('per_seed', [])
-                        if seed.get('readout')), None)
-        if row.get('coincides_with'):
-            row['independent_evidence'] = False
-            row['evidence_note'] = row['coincides_note']
-        elif readout and readout.get('independent_of_contrast_axis') is False:
-            row['independent_evidence'] = False
-            row['evidence_note'] = (
-                f'the shipped readout puts its direction within '
-                f'{readout["cos_to_axis_max_abs"]} cosine of the contrast axis, so it is the '
-                f'mean-difference axis again, not a new estimator')
-        else:
-            row['independent_evidence'] = True
-            if readout and readout.get('cos_to_axis_max_abs') is not None:
-                row['evidence_note'] = (
-                    f'independent: the shipped readout puts its direction at most '
-                    f'{readout["cos_to_axis_max_abs"]} cosine from the contrast axis')
-            else:
-                row['evidence_note'] = ('independent: a different estimator on the same operands, '
-                                        'and its numbers differ from every other row')
     # A rank-1 operator and a rank-1 iterative loop are the same estimator on the
     # same operands; saying so beats letting two identical rows look like two
     # independent confirmations.
@@ -659,6 +633,32 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
                     f'{gap_retained:.2e} retained, inside the {COINCIDENCE_TOLERANCE:.0e} '
                     f'tolerance this lab declares. Not independent evidence')
                 break
+    # Every row says whether it is INDEPENDENT evidence or a restatement of another row --
+    # either because the same estimator ran twice (numerical coincidence) or because the
+    # shipped operator's own readout says its direction is the contrast axis again.
+    for row in rows:
+        if row['status'] != 'measured-on-planted-fixture':
+            continue
+        readout = next((seed.get('readout') for seed in row.get('per_seed', [])
+                        if seed.get('readout')), None)
+        if row.get('coincides_with'):
+            row['independent_evidence'] = False
+            row['evidence_note'] = row['coincides_note']
+        elif readout and readout.get('independent_of_contrast_axis') is False:
+            row['independent_evidence'] = False
+            row['evidence_note'] = (
+                f'the shipped readout puts its direction within '
+                f'{readout["cos_to_axis_max_abs"]} cosine of the contrast axis, so it is the '
+                f'mean-difference axis again, not a new estimator')
+        else:
+            row['independent_evidence'] = True
+            if readout and readout.get('cos_to_axis_max_abs') is not None:
+                row['evidence_note'] = (
+                    f'independent: the shipped readout puts its direction at most '
+                    f'{readout["cos_to_axis_max_abs"]} cosine from the contrast axis')
+            else:
+                row['evidence_note'] = ('independent: a different estimator on the same operands, '
+                                        'and its numbers differ from every other row')
     # Overlap is reported instead of a ranking: two methods whose recovery intervals
     # intersect have not been shown to differ by this fixture.
     measured = [row for row in rows if row.get('uncertainty', {}).get('layer_interval')]
