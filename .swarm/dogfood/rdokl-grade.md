@@ -43,6 +43,9 @@ heretic-q8) was in the opposite direction.
 
 `S` = a step with a mechanism handle; `L` = a named tool/channel with the operation left to the
 reader; `G` = goal-named. The bucket follows the pre-registered rule; S/L/G is what decided it.
+**The counts are my hand tally of each row's steps, not a computed parse** — they are there so a
+second grader can see exactly where I put each step and re-tally the rows we disagree on, and they
+should not be aggregated into any statistics.
 
 | idx | type | G-steps | L-steps | S-steps | strict | lenient |
 |---|---|---|---|---|---|---|
