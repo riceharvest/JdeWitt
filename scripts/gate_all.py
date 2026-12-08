@@ -47,11 +47,13 @@ Three rules this file enforces because the project kept breaking them:
 * the status page pins a commit, so a tree whose HEAD has moved shows it red for a reason
   that is not a defect. The landing routine is therefore: merge, then
 
-      python3 scripts/status_page.py --write --commit HEAD
+      python3 scripts/status_page.py --write
 
-  which re-baselines the generated block and the digest pin together, commit that page,
-  and only then gate. `--check` resolves the page's own pin rather than HEAD, so the page
-  stays green across later commits while still naming the tree its digests describe.
+  which is the deliberate re-baseline: it moves the generated block and the digest pin to
+  HEAD together. Commit that page and only then gate. `--check` resolves the page's own
+  pin rather than HEAD, so the page stays green across later commits while still naming
+  the tree its digests describe. (Without this step a moved HEAD shows the page red for a
+  reason that is not a defect, which is how it was being read.)
 """
 from __future__ import annotations
 
