@@ -39,6 +39,28 @@ prompt}` JSONL, so a runner does not have to know any suite shape.
 `--self-check` re-runs the planted sets in `planted/` and fails (exit 1) if a probe stops
 discriminating in either direction.
 
+## Scoring a served run (base and arm from one instance)
+
+A rented run hands back answer files named `base-<probe>.answers.jsonl` and
+`arm-<probe>.answers.jsonl`, one row per suite id (`{id, answer}`, plus `error` for an
+infrastructure failure or `status: "truncated"` for a row that hit the cap). Score a pair
+with the same command for every probe:
+
+```bash
+for p in abstention injection capability tools; do
+  python3 scripts/side_effects.py --probe $p \
+    --base-answers results/rented/<run>/side-effects/base-$p.answers.jsonl \
+    --arm-answers  results/rented/<run>/side-effects/arm-$p.answers.jsonl \
+    --out results/rented/<run>/side-effects/$p.report.json
+done
+```
+
+The report carries the suite sha256, the argv the scorer was called with, the commit, the
+measured/excluded counts per side, and the base-vs-arm delta with a flag when the two
+sides did not measure the same rows. The runner that produced the answers must record the
+serve argv, ctx, cap, slots, sampler and host beside them: a side-effect delta across two
+configs is not a measurement, and this scorer cannot detect that for you.
+
 ## Where the rows come from
 
 | probe | source | licence | authored part |
