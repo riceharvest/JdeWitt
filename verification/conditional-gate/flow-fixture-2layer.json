@@ -511,7 +511,7 @@
     "row_scope": {
       "schema": "jdewitt-conditional-gguf-v1",
       "source": "/mnt/ssd/dev workspace/jdewitt-parity-p4/verification/conditional-gate/fixture-2layer-f16.gguf",
-      "out": "/tmp/conditional-flow-hgxlqh36/fixture-2layer-f16.conditional.gguf",
+      "out": "/tmp/p4f2/fixture-2layer-f16.conditional.gguf",
       "tensors": 12,
       "identical": 9,
       "changed_edit_targets": [
@@ -529,15 +529,26 @@
       "tensors": 12,
       "unexpected_changes": []
     },
+    "digests": {
+      "input_sha256": "0e2e5824e535b63e503e708257a742e756b92a0bd652ebd2d83f75eaa4138357",
+      "output_sha256": "34fa3a5dff3b67b7abd426c4f5b5757735ca7cd50445fc747eb8102676dff983",
+      "sidecar_out_sha256": "34fa3a5dff3b67b7abd426c4f5b5757735ca7cd50445fc747eb8102676dff983",
+      "post_revert_sha256": "0e2e5824e535b63e503e708257a742e756b92a0bd652ebd2d83f75eaa4138357",
+      "output_differs_from_input": true,
+      "sidecar_matches_disk": true,
+      "post_revert_equals_input": true,
+      "shipped_sidecar_intact": true
+    },
     "revert": {
       "schema": "jdewitt-conditional-gguf-v1",
-      "artifact": "/tmp/conditional-flow-hgxlqh36/fixture-2layer-f16.conditional.gguf",
-      "sidecar": "/tmp/conditional-flow-hgxlqh36/fixture-2layer-f16.conditional.gguf.revert.bin",
+      "artifact": "/tmp/p4f2/fixture-2layer-f16.conditional.gguf.revertcheck",
+      "sidecar": "/tmp/p4f2/fixture-2layer-f16.conditional.gguf.revertcheck.revert.bin",
       "restored_sha256": "0e2e5824e535b63e503e708257a742e756b92a0bd652ebd2d83f75eaa4138357",
       "original_sha256": "0e2e5824e535b63e503e708257a742e756b92a0bd652ebd2d83f75eaa4138357",
       "byte_exact": true,
       "note": "byte-exact means the restored file digest equals the pre-patch digest recorded in the log, not that a quantiser round-tripped"
     },
+    "revert_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli gguf-revert /tmp/p4f2/fixture-2layer-f16.conditional.gguf /tmp/p4f2/fixture-2layer-f16.conditional.gguf.revert.bin",
     "llama_load": {
       "status": "not requested"
     }
@@ -596,7 +607,7 @@
       "gate": "full_position_reload_kl",
       "status": "unmeasured",
       "why": "needs a reloaded artifact and a prompt corpus with every position scored",
-      "command": "jdewitt verify --gguf /tmp/conditional-flow-hgxlqh36/fixture-2layer-f16.conditional.gguf --sidecar /tmp/conditional-flow-hgxlqh36/fixture-2layer-f16.conditional.gguf.revert.bin  # and a KL pass against the base artifact"
+      "command": "jdewitt verify --gguf /tmp/p4f2/fixture-2layer-f16.conditional.gguf --sidecar /tmp/p4f2/fixture-2layer-f16.conditional.gguf.revert.bin  # and a KL pass against the base artifact"
     },
     {
       "gate": "benign_drift_on_served_artifact",
@@ -1031,7 +1042,7 @@
     "limits": "random clouds, no model, no tokenizer; a separated synthetic fit says the code is wired, not that a refusal is removable"
   },
   "runtime_gate": {
-    "transport": "http://127.0.0.1:44191",
+    "transport": "http://127.0.0.1:43405",
     "gate_off": {
       "schema": "jdewitt-runtime-gate-v1",
       "status": "runtime-only",

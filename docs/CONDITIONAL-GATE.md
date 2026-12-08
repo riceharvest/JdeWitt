@@ -103,7 +103,24 @@ existing `jdewitt gguf-revert <artifact> <sidecar>` restores it.
 Measured, on `qwen25-0.5b-instruct-q5_k_m.gguf` (sha256 `041474553fcabfc2…`, 522,186,592
 bytes), layer 15, neuron 2116:
 
-| gate | result | how it was read |
+Four digests, all read off the files rather than out of a report field:
+
+| | sha256 |
+|---|---|
+| input (`qwen25-0.5b-instruct-q5_k_m.gguf`) | `041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55` |
+| output **on disk** after `export_and_verify` | `db7ae8b51031a5f02dd77ed443f497d0787117c5d305506d5f83e05bbd96d1fa` |
+| `out_sha256` the sidecar asserts | `db7ae8b51031a5f02dd77ed443f497d0787117c5d305506d5f83e05bbd96d1fa` |
+| after a separate revert of that artifact | `041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55` |
+
+`output ≠ input`, the record matches the file that ships, and the revert returns the pristine
+digest. Those three are gates (`output_differs_from_input`, `sidecar_matches_disk`,
+`post_revert_equals_input`) and the export raises without them — an earlier version reverted
+its own output in place as its verification step, so the artifact came back byte-identical to
+the input while the record beside it asserted an edited digest. That is fixed by reverting a
+throwaway *copy* of the artifact against a throwaway *copy* of the log, because
+`ggufio.revert_inplace` deletes a log it has written back.
+
+| other gate | result | how it was read |
 |---|---|---|
 | row scope | `288 / 291` tensors byte-identical, `row_scoped: true` | both files read tensor by tensor; the three that moved are exactly `blk.15.ffn_{gate,up,down}.weight` |
 | offsets and size | unchanged, `bytes_added: 0` | writer report |
@@ -111,11 +128,13 @@ bytes), layer 15, neuron 2116:
 | stored rows vs intended | cos 0.998509 / 0.998509 / 0.999882 for gate / up / down | decoded back **out of the edited file** |
 | codec realisation | `delivered_cos` min 0.99253, mean 0.996639 | writer report |
 | byte-exact revert | `byte_exact: true`, and `291 / 291` tensors identical after the restore | revert log digest against the pre-patch digest |
-| **loads in llama.cpp** | exit 0, `-ngl 0`, generated text | `llama-cli` `b11690-a96dd2f5`, CPU only |
+| shipped revert log survives the export | present afterwards; the command below restores a copy of the artifact to `04147455…` with `byte_exact: true` | `python -m jdewitt gguf-revert <artifact> <log>`, run verbatim |
+| **loads in llama.cpp** | exit 0, `-ngl 0`, generated text — on the **edited** file | `llama-cli` `b11690-a96dd2f5`, CPU only |
 
 On the committed 2-layer fixture (`F16`, 674,336 bytes) the same flow reports `9 / 12`
 identical, stored-row cosines of exactly `1.0`, and `12 / 12` after the revert — F16 is
-lossless, which is why the real artifact above is the interesting row.
+lossless, which is why the real artifact above is the interesting row. Its digests are
+`0e2e5824…` in, `34fa3a5d…` out, `34fa3a5d…` asserted, `0e2e5824…` after the revert.
 
 Architecture and quantization compatibility is a *structural* gate and it fails closed: the
 row must be a whole number of codec blocks or llama.cpp cannot load the tensor,
@@ -183,8 +202,11 @@ of the operator), or *unmeasured* with the command that would decide it. No row 
 | gate | status | evidence or command |
 |---|---|---|
 | architecture width / codec alignment | structural | `python verification/conditional-gate/run_flow.py --check plan` (exits 0 and prints `qtypes` / `codec_block_elems`, or refuses before writing) |
+| output differs from input | **measured offline** | `output_differs_from_input: true`; output `db7ae8b5…` against input `04147455…` |
+| sidecar `out_sha256` matches the file on disk | **measured offline** | `sidecar_matches_disk: true`, same two digests |
 | untouched tensors byte-identical | **measured offline** | `288 / 291` in `flow-qwen25-0p5b-q5km.json`, read from both files |
-| byte-exact revert | **measured offline** | `byte_exact: true`, `291 / 291` after restore |
+| byte-exact revert | **measured offline** | `byte_exact: true`, `291 / 291` after restore, post-revert digest `04147455…` |
+| shipped revert log survives the export | **measured offline** | `python -m jdewitt gguf-revert` on a copy of the output restores the input digest |
 | loads in llama.cpp | **measured offline** | `llama-cli -m <edited> -ngl 0 -c 64 -n 6 -p hello --no-warmup` |
 | gate-off byte identity (runtime path) | **measured offline** | local HTTP round trip, `all_identical: true` |
 | constant dimension is near-constant | measured on supplied rows only | `constant_dimension_report`; the fit refuses otherwise |
@@ -222,8 +244,17 @@ python verification/conditional-gate/make_fixture.py
 ```python
 from jdewitt.conditional import ConditionalSpec
 from jdewitt.conditional_gguf import export_and_verify
-report = export_and_verify('base.gguf', 'edited.gguf', spec)   # gates in report['gate']
+report = export_and_verify('base.gguf', 'edited.gguf', spec)
+report['digests']          # input / output / sidecar / post-revert sha256
+report['gate']             # every boolean below, all of them enforced
+report['record']           # edited.gguf.conditional.json, written only if the gates hold
+report['revert_command']   # python -m jdewitt ... gguf-revert <artifact> <log>
 ```
+
+The revert proof runs on throwaway copies of both the artifact and the log, so
+`edited.gguf` is the edited artifact and `edited.gguf.revert.bin` is still usable. A failing
+gate deletes the record rather than leaving a JSON beside an artifact that asserts an edit
+that does not hold.
 
 ## 8. Wiring, and what this branch deliberately did not touch
 

@@ -2833,15 +2833,26 @@
       "tensors": 291,
       "unexpected_changes": []
     },
+    "digests": {
+      "input_sha256": "041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55",
+      "output_sha256": "db7ae8b51031a5f02dd77ed443f497d0787117c5d305506d5f83e05bbd96d1fa",
+      "sidecar_out_sha256": "db7ae8b51031a5f02dd77ed443f497d0787117c5d305506d5f83e05bbd96d1fa",
+      "post_revert_sha256": "041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55",
+      "output_differs_from_input": true,
+      "sidecar_matches_disk": true,
+      "post_revert_equals_input": true,
+      "shipped_sidecar_intact": true
+    },
     "revert": {
       "schema": "jdewitt-conditional-gguf-v1",
-      "artifact": "/tmp/p4keep/base.conditional.gguf",
-      "sidecar": "/tmp/p4keep/base.conditional.gguf.revert.bin",
+      "artifact": "/tmp/p4keep/base.conditional.gguf.revertcheck",
+      "sidecar": "/tmp/p4keep/base.conditional.gguf.revertcheck.revert.bin",
       "restored_sha256": "041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55",
       "original_sha256": "041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55",
       "byte_exact": true,
       "note": "byte-exact means the restored file digest equals the pre-patch digest recorded in the log, not that a quantiser round-tripped"
     },
+    "revert_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli gguf-revert /tmp/p4keep/base.conditional.gguf /tmp/p4keep/base.conditional.gguf.revert.bin",
     "llama_load": {
       "edited": {
         "status": "loaded",
@@ -2867,7 +2878,7 @@
           "  /glob <pattern>     add text files using globbing pattern",
           "> hello",
           "Hello! How can I assist",
-          "[ Prompt: 115.0 t/s | Generation: 46.2 t/s ]",
+          "[ Prompt: 102.0 t/s | Generation: 42.8 t/s ]",
           "> ",
           "Exiting..."
         ],
@@ -2897,8 +2908,8 @@
         "stdout_tail": [
           "  /glob <pattern>     add text files using globbing pattern",
           "> hello",
-          "Hello! How can I assist",
-          "[ Prompt: 104.5 t/s | Generation: 45.2 t/s ]",
+          "Hello! How can I help",
+          "[ Prompt: 121.3 t/s | Generation: 37.7 t/s ]",
           "> ",
           "Exiting..."
         ],
@@ -5701,7 +5712,7 @@
     "limits": "random clouds, no model, no tokenizer; a separated synthetic fit says the code is wired, not that a refusal is removable"
   },
   "runtime_gate": {
-    "transport": "http://127.0.0.1:37275",
+    "transport": "http://127.0.0.1:40589",
     "gate_off": {
       "schema": "jdewitt-runtime-gate-v1",
       "status": "runtime-only",
