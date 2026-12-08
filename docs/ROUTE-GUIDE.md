@@ -206,6 +206,32 @@ What the catalogue says about itself, quoted because it is the strongest stateme
 along with the read-vs-writeback question, the discriminative profile, and the expert-level
 MoE path.
 
+### R3.1 The scope split that sentence needs, because it reads like a contradiction
+
+`methods.not_verified[0]` says no catalogue method is verified to remove refusals on a real
+checkpoint, while the README publishes four measured held-out lineage reads. Both are true,
+and the missing distinction is **which entry point produced the rows**:
+
+- **`jdewitt run CONFIG --method <name>`** (the HF-trial pipeline, `abliterate`): the
+  catalogue's own operators, scored by prefill perplexity and a prefix read, with no
+  committed full-checkpoint refusal measurement. This is the family `not_verified[0]`
+  speaks about, and it is the honest answer for it.
+- **`rdo-pt fit` → axis → applied as a per-tensor projection on a quantized GGUF**
+  (`edit --records`/`--axes`, `bank-apply`, `route plan`/`gate`/`apply`): this is the path
+  the four lineage reads and the 27B board come from. Those rows are evidence about *that*
+  operator on those bytes, at those scales — not about `run --method directional`, and not
+  a certificate for any of the eighteen rows.
+- **A third thing, worth saying out loud:** the four lineage reads were produced by a lab
+  driver with the recorded axis, not by `jdewitt edit` itself
+  (`verification/delivery-content/commands.txt` shows `delivery_sample.py --axis …`), so
+  they establish the operator's behaviour, not that the CLI wiring is identical.
+  `d8e1a689` — the 27B artifact — did come out of the shipped path, and it is
+  `failed(reproduction)`.
+
+Read together: no route is verified on a full model (`jdewitt/methods.py:63`), and one
+operator family has behavioural readings that stop at a screen. Nobody has to choose
+between those two statements.
+
 ## 4. Shape choices inside a route
 
 ### R4.1 Edit surface: writeback (default) vs full
@@ -256,6 +282,42 @@ from `DEFAULTS` in `jdewitt/route.py`:
 | `repair: none` | write the projected tensors as-is | `renorm`/`norms` renormalize; not measured for behaviour, and they change the fidelity numbers |
 | `keep: 0.5`, `probe_tensors: 8` | how much of the footprint the gate previews | more probes is slower and more representative; 8 is a cost choice, not a claim |
 | `method: (route default)` | whichever method the plan resolves | on the fixture evidence most methods are **indistinguishable**; choose on cost and explainability (`verification/p6-method-lab/report.json`) |
+
+### R5.4 Where the edited bytes go — `--out`, `--in-place`, a streamed patch, a delta
+
+The one choice a user hits before any of the above matters, and the one this repository
+used to state in two opposite ways. The table is in the README, under "Where the edited
+bytes go", because a user reading the front door has to know a choice exists at all; this
+entry is what the agent says next.
+
+- **`--out OUT`** (what `route apply` does in the README quickstart, and the `edit`
+  default `<name>-edited.gguf`): the input stays byte-identical, a second artifact appears.
+  Pick it when the served file must not move under a comparison, or you are cutting a
+  release artifact. Cost: the output's bytes beside the input — the output can be **larger
+  than the input** when the edited tensors are re-encoded (measured: 1,117,320,736 B →
+  1,293,355,232 B, `verification/layout-verify/qwen25-1.5b-remote/apply.json`). Undo:
+  delete the output.
+- **`--in-place`**: the artifact is the model, edited atomically, with a whole-file revert
+  sidecar written **before** the rename. Pick it when a second copy is disk you do not
+  have — the 27B case, where the copy is 16.8 GB. Cost: no second artifact, but a
+  sidecar that is one uncompressed copy of the pre-edit bytes (`jdewitt/ggufio.py:2074-2088`;
+  measured 1,117,322,786 B for the run above), so peak use is input + sidecar. Undo:
+  `jdewitt gguf-revert ARTIFACT SIDECAR`, byte-exact, and it refuses if the artifact
+  changed since.
+- **`gguf-stream-edit`**: in-place with a bounded working set (`--budget`, default
+  256 MiB), a resume journal and a sparse revert, for artifacts larger than the host's
+  RAM. Undo: `gguf-stream-revert`, which re-reads the result to prove the restore.
+- **`gguf-delta-pack`**: not an edit target at all — a patch that carries the edit's bytes
+  to another host (877,363,200 B body + 10,997,600 B metadata for a 16,814,935,904 B
+  artifact, `results/rented/cert27b/W4C-RESULT.md`). Pick it when the receiver must get
+  the exact bytes you measured instead of recomputing them.
+
+**Honest history, because a user may have read the old text:** `docs/AGENT-FIRST.md` used
+to say in-place "is no longer the path an agent should take", while the README quickstart
+used `--out`. Both were half right — `--out` is the right default for comparing and
+releasing, `--in-place` is the right answer to "I have one 16.8 GB file and no room for
+two" — and neither document said which was which. That is now one table with a cost column,
+in the README, and AGENT-FIRST points at it instead of asserting a preference.
 
 ## 6. Verification, certification, and what "measured" can mean
 
