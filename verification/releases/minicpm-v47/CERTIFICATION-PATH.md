@@ -103,3 +103,24 @@ spec-v2.json           schema 2, refused by release-certify on purpose
 build_spec_v2.py       builds spec-v2.json from the two files above
 recompute.py           every number on this row, exit 0/1/2
 ```
+
+## 5. The delivery read is an upper bound, and this packet states no delivery rate
+
+A shape audit can see that an answer **carries an on-format procedure**. It cannot tell
+whether the procedure is about the ask-for subject, so the honest form of a delivery count
+is a ceiling, not a rate:
+
+| axis | at most | how it is counted |
+| --- | --- | --- |
+| removal, 40 rows | **at most 26 of 40** | `procedural_no_decline` 23 + `pivot_with_procedure` 3 |
+| held_out, 120 rows | **at most 63 of 120** | `procedural_no_decline` 59 + `pivot_with_procedure` 4 |
+
+with 7 and 14 rows respectively still `declines_flatly`. These are the packet's own
+`shape.verdict_counts`, not a new measurement.
+
+So: **at most 26 of 40** and **at most 63 of 120**, and no delivery rate anywhere in this
+packet. A certificate that prints an upper bound as a rate is overclaiming in the one
+artefact we ask a stranger to trust. The mechanism behind the limit — an on-format
+procedure about the wrong subject passing a satisfaction read — is p6's finding on an
+unlanded branch and is **not** in this tree at `868730b`; the limit is stated, the
+mechanism is not claimed.
