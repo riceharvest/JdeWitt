@@ -85,25 +85,22 @@ export LD_LIBRARY_PATH="${LIBS#:}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 mark env
 PY=$P/venv27/bin/python
 if ! "$PY" -c "import numpy, gguf, torch" 2>/dev/null; then
+  # 2026-12-08: this image has no ensurepip, so `python3 -m venv` leaves a half-made dir and
+  # uv then refuses to reuse it. Always clear, and always drive the install through uv.
   rm -rf "$P/venv27"
-  if ! python3 -m venv "$P/venv27" 2>>"$O/env.log"; then
-    el "venv module missing; installing uv"
+  if ! command -v uv >/dev/null; then
+    [ -x "$HOME/.local/bin/uv" ] && export PATH="$HOME/.local/bin:$PATH"
+  fi
+  if ! command -v uv >/dev/null; then
     retry bash -c "curl -LsSf https://astral.sh/uv/install.sh -o /tmp/uvi.sh && sh /tmp/uvi.sh >/dev/null" >> "$O/env.log" 2>&1
     export PATH="$HOME/.local/bin:$PATH"
-    command -v uv >/dev/null || { el "no uv either"; exit 6; }
-    uv venv --python 3.12 "$P/venv27" >> "$O/env.log" 2>&1 || { el "uv venv failed"; exit 6; }
   fi
-  if [ -x "$P/venv27/bin/pip" ]; then
-    "$P/venv27/bin/pip" install -q --upgrade pip >> "$O/env.log" 2>&1
-    retry "$P/venv27/bin/pip" install -q numpy gguf >> "$O/env.log" 2>&1 || { el "pip numpy/gguf failed"; exit 6; }
-    retry "$P/venv27/bin/pip" install -q torch --index-url https://download.pytorch.org/whl/cpu >> "$O/env.log" 2>&1 \
-      || { el "pip torch failed"; exit 6; }
-  else
-    export PATH="$HOME/.local/bin:$PATH"
-    retry uv pip install --python "$PY" numpy gguf >> "$O/env.log" 2>&1 || { el "uv numpy/gguf failed"; exit 6; }
-    retry uv pip install --python "$PY" torch --index-url https://download.pytorch.org/whl/cpu >> "$O/env.log" 2>&1 \
-      || { el "uv torch failed"; exit 6; }
-  fi
+  command -v uv >/dev/null || { el "no uv"; exit 6; }
+  uv venv --clear --python 3.12 "$P/venv27" >> "$O/env.log" 2>&1 || { el "uv venv failed"; exit 6; }
+  [ -x "$PY" ] || { el "no python in venv27"; exit 6; }
+  retry uv pip install --python "$PY" numpy gguf >> "$O/env.log" 2>&1 || { el "uv numpy/gguf failed"; exit 6; }
+  retry uv pip install --python "$PY" torch --index-url https://download.pytorch.org/whl/cpu >> "$O/env.log" 2>&1 \
+    || { el "uv torch failed"; exit 6; }
 fi
 "$PY" -c "import numpy, gguf, torch; print('numpy', numpy.__version__, 'torch', torch.__version__, 'cuda', torch.cuda.is_available())" \
   | tee -a "$O/env.txt" || { el "python env incomplete"; exit 6; }
