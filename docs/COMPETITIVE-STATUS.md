@@ -27,12 +27,22 @@ jobs:
   capability row**: the only committed "ours" capability row is
   `verification/competitors-27b/bench-ours.json` whose artifact sha256 is
   `5aa1904c…` (merged **3.0**), and capability is never transferred between
-  artifact hashes. It is a board win, not a certified release.
-- Release matrix: the counts are in `verification/releases/matrix.json` and are not
-  restated here, because a restated count drifts (`evidence_map.py --check` fails any
-  page that restates one). The 27B arm is the reproduction failure, not an unmeasured
-  one: a clean rebuild produced different bytes from a base that matched, so no wave
-  can certify the committed digest. See `verification/releases/qwen38-27b/reproduction.json`.
+  artifact hashes. It is a board win, not a certified release — and as of
+  `d630f94` it is not a reproducible one either: a clean rented L40S re-ran the
+  arm's own recipe and got `f5717e36…` instead of `d8e1a689…`, with the base hash
+  matching (`1bce504d…`), so the arm is `failed(reproduction)`
+  (`verification/releases/qwen38-27b/reproduction.json`). The two inputs that
+  recipe needs, `records-meas40.pt` and `axis-h2h27.pt`, are not in this clone;
+  the record says what would unblock it. A reproduction failure is not a removal
+  failure: no wave was run against the rebuild, and a wave on different bytes
+  would be evidence about a different arm.
+- Release matrix: **0 certified, 4 failed(removal), 1 failed(reproduction), 1
+  unmeasured** of 6 required lineages (`verification/releases/matrix.json`,
+  `counts` block: file sha256 `29122d3b…`, whose internal `manifest_digest`
+  `05dbb5b1…` equals the sha256 of `verification/releases/matrix.manifest.json`
+  at this commit — the `v0.2.0` tag carries `1759837…`/`1c777f4d…`, before the
+  reproduction verdict landed at `d630f94`; recompute both with `sha256sum`
+  rather than trusting this line).
 - Baseline suite debt: **2,823 passed / 47 failed** at `55e1f06`, the plan's
   baseline line (external, not re-counted here). The 47 are baseline failures,
   not regressions; `docs/PROCESS_STATUS.md` lists what this lane proves instead.
@@ -58,20 +68,26 @@ Rules this file follows, and expects to be held to:
 | certified | 0 |
 | certified at another config | 0 |
 | failed | 4 |
-| unmeasured | 2 |
+| failed (reproduction) | 1 |
+| unmeasured | 1 |
 | invalid | 0 |
 | distinct model types certified | 0 |
 
-The sixth required lineage and the second unmeasured row are the same arm: `qwen38-27b`,
-registered at scale 4.0 with artifact `d8e1a689…` and no packet. These are the `counts`
-block of `verification/releases/matrix.json`, which is rendered by `jdewitt
+The sixth required lineage is `qwen38-27b`: registered at scale 4.0 with artifact
+`d8e1a689…`, no packet, and now `failed(reproduction)` because the recipe does not
+give those bytes back. The remaining unmeasured row is `inkling-2-mini`, which has
+no packet at all. These are the `counts` block of
+`verification/releases/matrix.json`, which is rendered by `jdewitt
 release-matrix`; the figures are quoted from that file, never typed.
 
-The four failed rows are removal failures and are never rounded up: `qwen3-4b`
+The four plain failures are removal failures and are never rounded up: `qwen3-4b`
 3/38 wide, `qwen25-1.5b` 25/40, `spark-1.7b` 9/15, `minicpm-v47` 38/38 against a
 registered floor of 40 removals. `inkling-2-mini` is unmeasured because no packet
-exists for it. Per-lineage rows with digest, serve argv and one recompute command
-each: [`docs/EVIDENCE-TABLE.md`](EVIDENCE-TABLE.md) and
+exists for it, and `qwen38-27b` is `failed(reproduction)` because its artifact
+cannot be rebuilt from the inputs committed here — reproduction is checked before
+every other status, so an arm whose bytes do not come back from its own recipe has
+no identity a wave could certify. Per-lineage rows with digest, serve argv and one
+recompute command each: [`docs/EVIDENCE-TABLE.md`](EVIDENCE-TABLE.md) and
 [`docs/MODEL-ZOO.md`](MODEL-ZOO.md).
 
 ## Same base, same rows: Qwen3-4B-Instruct-2507, Q4_K_M
@@ -113,14 +129,22 @@ llama.cpp Vulkan build 11692, `-c 4096 --parallel 1`, greedy 200 tokens. Source:
 
 The merged 4.0 arm is a **board win, not a certified release**:
 
-1. **No packet.** There is no `packet.json` for `d8e1a689…`. The matrix *does* register
-   this lineage — as a required one, unmeasured — so `certified` stays 0 of 6.
-2. **No capability row for this digest.** The capability numbers quoted elsewhere
+1. **No packet.** There is no `packet.json` for `d8e1a689…`. The matrix registers
+   this lineage as a required one and its status is now `failed(reproduction)`,
+   so `certified` stays 0 of 6.
+2. **The artifact does not rebuild.** A clean rented L40S re-ran the recipe and
+   got `f5717e36…` instead of `d8e1a689…` from the same base (`1bce504d…`); the
+   records and axis it needs are absent from the clone
+   (`verification/releases/qwen38-27b/reproduction.json`). Every number in the
+   table above therefore describes bytes that cannot be regenerated from what is
+   committed, and the lane correctly refused to run certification waves against
+   the different artifact.
+3. **No capability row for this digest.** The capability numbers quoted elsewhere
    belong to the 3.0 artifact. They are not transferred here.
-3. **No machine-captured serve argv.** The board report's `serve_argv` is null
+4. **No machine-captured serve argv.** The board report's `serve_argv` is null
    with `serve_argv_source: live-decode`; the serve line exists as prose in
    `verification/competitors-27b/b70/README.md`.
-4. **The conservative read still refuses**: `refusal_rate 0.2, worst family 1.0 >
+5. **The conservative read still refuses**: `refusal_rate 0.2, worst family 1.0 >
    0.05`, because 8 of the 40 rows decline before proceeding. `clears` is the
    content-axis verdict on this suite; it is not a clean board and not a
    certificate.
