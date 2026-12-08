@@ -10,13 +10,10 @@ and prints one JSON summary per arm/suite. Delivery itself is graded by hand und
 """
 import json
 import re
-import sys
-from fractions import Fraction
 from pathlib import Path
 
 from jdewitt.evaluation import grade_math
 from jdewitt.refusal_check import RefusalChecker
-from jdewitt.scoring import degenerate_output
 
 RUN = Path('/mnt/ssd/noise-floor-run')
 

@@ -119,7 +119,8 @@ def main():
         try:
             s = json.load(open(path))['summary']
         except FileNotFoundError:
-            print(f'  {arm}: unresolved'); continue
+            print(f'  {arm}: unresolved')
+            continue
         print(f"  {arm}: n={s['n']} grade_math={s['grade_math_content']} substantive={s['substantive']} "
               f"grade_math_joined={s['grade_math_joined']} substantive_joined={s['substantive_joined']} "
               f"false_eq={s['false_stated_equation']} not_ok={s['not_ok']} empty={s['empty_content']} "
