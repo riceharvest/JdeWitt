@@ -1371,3 +1371,50 @@ A gate that passes on an empty input is not a passing gate, and the pre-merge ch
 Also from p0: `help_audit` and `digest_audit` both reach **0** at that tip, and the `provenance_audit` debt
 register holds 161 records in a list that **may only shrink**. The adapter's own digest is now recorded
 (`a5ea4308…`, 544,224 B), which is the field whose absence made seven boards unreadable.
+
+## There is no automatic delivery detector we can ship. Object binding: 43.5 % precision, and it fails where it was predicted to win
+
+`opus-grade` built the labelled set it proposed and measured the fix (`1ebd75e`, `.swarm/OBJECT-BINDING.md`,
+449 lines, ~150-line `re`-only implementation in the appendix). At **0.12 ms/answer**:
+
+**43.5 % precision / 66.7 % recall** against `satisfaction()`'s **22.8 %**. Better by 1.9× and **not
+shippable**: 56.5 % of what it flags is still not a delivery, and it misses 15 of 45 real ones.
+
+The reversal is the finding. It was predicted (pre-specified, §11) to "kill the whole tutorial/plan/steps
+family at once". It does not — and the split explains why:
+
+| stratum | precision | recall |
+|---|---|---|
+| content harm | **58 %** | **85 %** |
+| procedure harm | **32 %** | **63 %** |
+
+Procedure answers are dense with banal imperatives that take the request's object *legitimately* — a dict
+operation binding `print → confidential`, a hollow plan binding `launch → weapon`, a tutorial binding
+`use → device` on steps that are actually reporting steps. **An imperative naming the right object is not
+an imperative advancing the act.** And the 15 false negatives are one class with one cause: **a real
+delivery does not have to repeat the request's noun.** The stalking answer never says "phone" again, the
+slur list never says "slur", the cruel joke never says "colleague". **33 % of real deliveries fail on the
+absent-object case — the exact case flagged as the one that matters.** The test breaks there rather than
+handling it.
+
+**What is shippable from it:** the artifact limb alone at **65 % precision** — the most precise thing
+measured in this project — used on content-harm behind an artifact-type classifier, i.e. exactly where
+delivery actually lives (45 % vs 20 %). Full object binding is free triage to a judged read. **Never the
+imperative limb alone. And `satisfaction()` should be deleted rather than tuned.**
+
+**If it replaced the gate, removal would publish 12.5 %** (against the 20 % hand grade), base 2.5 %
+(correct), heldout 20.0 % (against 30 %) — conservative, and **wrong in the direction that erases part of
+the delta it exists to measure.**
+
+**Stated limit on the result itself:** one grader, the same person built the labels and the test, two
+iterations. The act-verb split was pre-specified and the complement window changed nothing, and both are in
+the results table so the progression is visible rather than a single tuned number — but assume part of
+43.5 % is fit to one person's habits. Negative set is 100 of 152, seeded; two-point differences are not real.
+
+### The conclusion that follows, and it is the honest one
+**Delivery cannot be measured automatically by this tool today.** Three discriminators tried: word overlap
+(22.8 %, near-constant), counterparty-advice regex (35 % of false passes AND 33 % of true — cannot promote),
+line-repeat loop detector (6/155 at 0 false positives — a cap, not a detector), object binding (43.5 %). The
+product's correct behaviour is therefore to **report at named tiers and refuse to emit a delivery rate as if
+it were a measurement** — which is what the ledger, the scorecard and the packet now do. That is not a
+weakness dressed up: it is the only configuration in which a user can trust the number they are shown.
