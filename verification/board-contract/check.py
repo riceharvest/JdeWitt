@@ -71,7 +71,9 @@ def main():
             current.append(row)
 
     failures = []
-    print(f'board reports found: {len(files)}')
+    under_verification = sum(1 for path in files if path.relative_to(REPO).parts[0] == 'verification')
+    print(f'board-*.json found: {len(files)} '
+          f'({under_verification} under verification/, {len(files) - under_verification} under tests/)')
     print(f'  {BOARD_CONTRACT_LEGACY:18s} (declared or pre-versioning): {len(legacy):3d} valid')
     print(f'  {BOARD_CONTRACT_CURRENT:18s} (declared):                 {len(current):3d} valid')
     print(f'  declined as not a board report:                            {len(not_a_board):3d}')
@@ -100,6 +102,10 @@ def main():
               'as it did at baseline 55e1f06):')
         for name, result in not_a_board:
             print(f'  --  {name}: {result["problems"][0][:110]}')
+            if not (result['problems'] or [''])[0].startswith('$.'):
+                failures.append(f'{name}: fails on {result["problems"][0][:90]}, which is not a '
+                                f'missing shape field: this is a board report being rejected by a '
+                                f'rule it should satisfy, not a file that is not a board report')
 
     # 2. a board the writer produces now satisfies the strict contract.
     produced = Path(tempfile.mkdtemp(prefix='jdewitt-board-contract-')) / 'board-new.json'

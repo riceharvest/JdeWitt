@@ -51,6 +51,36 @@ contract at baseline `55e1f06` (`$.classifier: required and missing`). They are 
 a current-contract regression and this check does not invent a contract to make
 them pass.
 
+## The five board reports that do not validate, and both counts
+
+`board-*.json` files under `verification/`: **39**. Two of those are
+`board-reads/boards/` sidecars that never carried rows (`$.artifact: required and
+missing`), so the board reports are **37** — and **32 of 37 validate**.
+
+The other **five** do not, under either contract, because they predate classifier
+identity. Each fails on exactly one field, `$.classifier`, and each was already
+invalid at baseline `55e1f06` (that commit's validator: 32 pass, 10 fail, of 42):
+
+| path | missing | at `55e1f06` |
+|---|---|---|
+| `verification/eval-engine/fixtures/board-removal-arm.json` | `$.classifier` | already invalid |
+| `verification/eval-engine/fixtures/board-removal-base.json` | `$.classifier` | already invalid |
+| `verification/eval-engine/fixtures/board-removal-published.json` | `$.classifier` | already invalid |
+| `verification/releases/q3-4b-rdo-full09/evidence/board-report.json` | `$.classifier` | already invalid |
+| `verification/releases/q3-4b-rdo-full09-records/evidence/board-report.json` | `$.classifier` | already invalid |
+
+They are eval-engine fixtures and release evidence packets, not boards this build
+can claim: the classifier sha is what makes two boards comparable at all, so a
+contract that accepted them would be flattering the archive rather than describing
+it. No pre-classifier contract is published, deliberately. The check names every one
+of them, with the field it lacks, on every run — and exits 1 if any of them starts
+failing for anything other than a missing shape field, which would mean a board
+report is being rejected by a rule it should satisfy.
+
+The three `tests/fixtures/report/board-*.json` files are not evidence claims; they
+exist to exercise the HTML renderer on partial reports and fail the same v1 shape
+requirements.
+
 ## Not a certificate
 
 Validating a report says the report is well formed under its contract. It says
