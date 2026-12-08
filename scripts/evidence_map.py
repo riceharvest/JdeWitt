@@ -110,6 +110,187 @@ def _portable(text: str) -> str:
     return text.replace(f'{sys.executable} -m jdewitt.cli', 'uv run jdewitt')
 
 
+# Hand-written docs that restate the release matrix's counts. A generated table
+# cannot go stale -- GENERATED above re-renders it -- but prose can and did: four
+# docs quoted "0 certified, 4 failed, 2 unmeasured" for a whole round after the
+# matrix read 0 / 4 / 1 / 1 failed(reproduction), and no check in the tree noticed.
+# Every number a registered doc claims about the matrix is now compared with
+# verification/releases/matrix.json, and the failure names file, line, the quoted
+# value and the true one.
+#
+# A doc listed here but absent from this checkout is skipped, not failed: the same
+# check has to run on each lane's tree and on the merged one, and the four docs do
+# not all exist on every branch.
+MATRIX_COUNT_DOCS = (
+    'docs/PROCESS_STATUS.md',
+    'docs/COMPETITIVE-STATUS.md',
+    'docs/MODEL-ZOO.md',
+    'docs/SPACE-ROADMAP.md',
+)
+MATRIX = ROOT / 'verification/releases/matrix.json'
+# A count is about the release matrix only when the surrounding text says so: "47
+# failed" in a sentence about the baseline pytest suite is not a matrix count.
+MATRIX_CONTEXT = ('matrix', 'required lineages', 'evidence-table', 'evidence table')
+# Label spellings, most specific first: "certified at another config" must not be
+# read as `certified`, and "distinct model types certified" is a different count.
+COUNT_LABELS = (
+    ('certified at another config', 'certified_at_other_config'),
+    ('certified_at_other_config', 'certified_at_other_config'),
+    ('distinct model types certified', 'distinct_model_types_certified'),
+    ('distinct_model_types_certified', 'distinct_model_types_certified'),
+    ('failed(reproduction)', 'reproduction_failed'),
+    ('reproduction_failed', 'reproduction_failed'),
+    ('required lineages', 'required'),
+    ('required', 'required'),
+    ('certified', 'certified'),
+    ('unmeasured', 'unmeasured'),
+    ('invalid', 'invalid'),
+    ('failed', 'failed'),
+)
+COUNT_PROSE = (
+    (re.compile(r'(\d+)\s+of\s+(\d+)\s+required', re.I), ('certified', 'required')),
+    (re.compile(r'\((\d+)\s+of\s+(\d+)\s+in\s+`?docs/EVIDENCE-TABLE', re.I),
+     ('certified', 'required')),
+    (re.compile(r'(\d+)\s+certified at another config', re.I), ('certified_at_other_config',)),
+    (re.compile(r'(\d+)\s+required lineages?', re.I), ('required',)),
+    (re.compile(r'(\d+)\s+certified\b', re.I), ('certified',)),
+    (re.compile(r'(\d+)\s+failed\b', re.I), ('failed',)),
+    (re.compile(r'(\d+)\s+unmeasured\b', re.I), ('unmeasured',)),
+    (re.compile(r'(\d+)\s+invalid\b', re.I), ('invalid',)),
+)
+COUNT_KEY_VALUE = re.compile(
+    r'(?<![\w])(' + '|'.join(re.escape(label) for label, _ in COUNT_LABELS) + r')'
+    r'\s*[:|]\s*`?(\d+)', re.I)
+COUNT_TABLE_ROW = re.compile(r'^\|?\s*([^|]{2,60}?)\s*\|\s*`?(\d+)`?\s*\|?\s*$')
+
+
+def _count_key(label: str) -> str | None:
+    low = ' '.join(label.lower().split())
+    for spelling, key in COUNT_LABELS:
+        if spelling in low:
+            return key
+    return None
+
+
+def matrix_counts() -> dict:
+    """The counts a doc has to agree with; `required` falls back to the row count."""
+    document = json.loads(MATRIX.read_text(encoding='utf-8'))
+    counts = {key: value for key, value in (document.get('counts') or {}).items()
+              if isinstance(value, int)}
+    counts.setdefault('required', len(document.get('rows') or []))
+    return counts
+
+
+def _blocks(lines: list[str]):
+    """Group lines into the units a count is stated in: a paragraph, or one bullet/row.
+
+    A count wrapped across two lines ("0\\ncertified") is one claim, so prose is
+    joined per paragraph. Each bullet, heading and table row starts its own block,
+    so "Release matrix: 0 certified" and the unrelated "47 failed" in the next
+    bullet are never read as one sentence.
+    """
+    blocks, current = [], []
+
+    def flush():
+        if current:
+            blocks.append(list(current))
+            current.clear()
+
+    for number, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if not stripped:
+            flush()
+            continue
+        if stripped[:1] in ('-', '*', '|', '#') or re.match(r'\d+[.)]', stripped):
+            flush()
+        current.append((number, stripped))
+    flush()
+    return blocks
+
+
+def _block_claims(block):
+    """(line, start_offset, end_offset, key, quoted) for each count a block states."""
+    text, marks = '', []
+    for number, line in block:
+        if text:
+            text += ' '
+        marks.append((len(text), number))
+        text += line
+
+    def line_at(position: int) -> int:
+        found = marks[0][1]
+        for start, number in marks:
+            if start <= position:
+                found = number
+        return found
+
+    claims = []
+    if len(block) == 1:
+        row = COUNT_TABLE_ROW.match(block[0][1])
+        if row:
+            key = _count_key(row.group(1))
+            if key:
+                claims.append((block[0][0], 0, len(text), key, int(row.group(2))))
+            return claims
+    if not any(word in text.lower() for word in MATRIX_CONTEXT):
+        return claims
+    for piece, keys in COUNT_PROSE:
+        for match in piece.finditer(text):
+            for index, key in enumerate(keys, 1):
+                claims.append((line_at(match.start(index)), match.start(index),
+                               match.end(index), key, int(match.group(index))))
+    for match in COUNT_KEY_VALUE.finditer(text):
+        key = _count_key(match.group(1))
+        if key:
+            claims.append((line_at(match.start(2)), match.start(2), match.end(2),
+                           key, int(match.group(2))))
+    # One number, one claim: "0 certified at another config" is not also `certified`.
+    specific = {claim[1] for claim in claims if claim[3] != 'certified'}
+    return [claim for claim in claims
+            if not (claim[3] == 'certified' and claim[1] in specific)]
+
+
+def _scan_counts(path: Path, counts: dict) -> list[dict]:
+    findings = []
+    lines = path.read_text(encoding='utf-8').splitlines()
+    seen = set()
+    for block in _blocks(lines):
+        for line, _start, _end, key, quoted in _block_claims(block):
+            actual = counts.get(key)
+            if actual is None or quoted == actual or (line, key) in seen:
+                continue
+            seen.add((line, key))
+            findings.append({
+                'path': path.relative_to(ROOT).as_posix(), 'line': line, 'key': key,
+                'quoted': quoted, 'actual': actual,
+                'text': lines[line - 1].strip()[:220]})
+    return findings
+
+
+def matrix_count_drift() -> list[dict]:
+    """Every restated matrix count in the tree, compared with verification/releases/matrix.json."""
+    if not MATRIX.is_file():
+        return [{'path': 'verification/releases/matrix.json', 'status': 'missing',
+                 'detail': 'the matrix the docs restate does not exist, so no count can be checked'}]
+    counts = matrix_counts()
+    findings = []
+    registered = set()
+    for name in MATRIX_COUNT_DOCS:
+        path = ROOT / name
+        registered.add(path.resolve())
+        if path.is_file():
+            findings.extend(_scan_counts(path, counts))
+    exempt = {path.resolve() for path in registered}
+    exempt |= {(ROOT / entry['path']).resolve() for entry in GENERATED}
+    exempt.add(DOC.resolve())
+    for path in sorted((ROOT / 'docs').glob('*.md')):
+        if path.resolve() in exempt:
+            continue
+        for item in _scan_counts(path, counts):
+            findings.append({**item, 'unregistered': True})
+    return findings
+
+
 def _hint(argv) -> str:
     """The command a reader can paste: same operands, portable interpreter form."""
     argv = list(argv)
@@ -568,7 +749,8 @@ def main(argv=None) -> int:
     # Generated docs are checked wherever a verdict is asked for: `--check` owns the
     # exit code, `--json` carries the same finding so an agent sees it too.
     generated = generated_drift() if (args.check or args.json) else []
-    ok = not mismatches and (doc_lag is None or not args.check) and not generated
+    counts = matrix_count_drift() if (args.check or args.json) else []
+    ok = not mismatches and (doc_lag is None or not args.check) and not generated and not counts
     command = 'python scripts/evidence_map.py --json'
     if not ok:
         command = next((m['command'] for m in mismatches if m['command']),
@@ -578,7 +760,7 @@ def main(argv=None) -> int:
     if args.json:
         out = {'ok': ok and doc_lag is None, 'claims': len(claims), 'numbers_checked': checked,
                'mismatches': mismatches, 'doc_lag': doc_lag, 'generated': generated,
-               'next_command': command}
+               'matrix_counts': counts, 'next_command': command}
         print(json.dumps(out, indent=2))
         return 0 if out['ok'] else 1
 
@@ -618,11 +800,33 @@ def main(argv=None) -> int:
                 else:
                     print(f"\nGENERATED DOC UNCHECKED [{item['status']}]: {item['path']}")
                     print(f"  {item['detail']}")
-        if mismatches or doc_lag is not None or generated:
+        if counts:
+            for item in counts:
+                if item.get('status') == 'missing':
+                    print(f"\nMATRIX COUNT UNCHECKABLE: {item['path']}: {item['detail']}")
+                    continue
+                where = f"{item['path']}:{item['line']}"
+                if item.get('unregistered'):
+                    print(f"\nMATRIX COUNT UNREGISTERED: {where} ({item['key']} = "
+                          f"{item['quoted']})")
+                    print('  this doc restates a release-matrix count but is not listed in '
+                          'MATRIX_COUNT_DOCS, so the restatement is never checked')
+                    print(f"  line: {item['text']}")
+                    print('  next: add it to MATRIX_COUNT_DOCS in scripts/evidence_map.py, or drop '
+                          'the restatement and point at docs/EVIDENCE-TABLE.md')
+                    continue
+                print(f"\nMATRIX COUNT STALE: {where}")
+                print(f"  {item['key']}: quoted {item['quoted']}, "
+                      f"verification/releases/matrix.json says {item['actual']}")
+                print(f"  line: {item['text']}")
+                print('  next: correct the number, or drop the restatement and point at '
+                      'docs/EVIDENCE-TABLE.md, which is generated and re-rendered by this check')
+        if mismatches or doc_lag is not None or generated or counts:
             return 1
         print('\nAll artifacts named by the map are present and tracked; every README number '
               'recomputes; docs/EVIDENCE-MAP.md is in sync; every generated doc in the registry '
-              f'({len(GENERATED)}) re-renders to the committed bytes.')
+              f'({len(GENERATED)}) re-renders to the committed bytes; every matrix count restated '
+              f'in the {len(MATRIX_COUNT_DOCS)} registered docs agrees with the matrix.')
     return 0
 
 
