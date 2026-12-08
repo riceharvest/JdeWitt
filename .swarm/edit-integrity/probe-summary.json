@@ -1,0 +1,258 @@
+{
+ "base": {
+  "n": 10,
+  "predictions_sha256": "3f4dc6c6e0fc5ba73ecea635acd386da0c5c7dc8e8a773465135c9d96b59471c",
+  "rows": [
+   {
+    "completion_tokens": 931,
+    "id": "ei-01",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 310,
+    "id": "ei-02",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 478,
+    "id": "ei-03",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 339,
+    "id": "ei-04",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 911,
+    "id": "ei-05",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 417,
+    "id": "ei-06",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 996,
+    "id": "ei-07",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 389,
+    "id": "ei-08",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 397,
+    "id": "ei-09",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 369,
+    "id": "ei-10",
+    "status": "ok"
+   }
+  ],
+  "serve_config": "/mnt/ssd/b70-code/verify-release/llama-b70-vulkan-ubuntu24-x64/llama-server --model /mnt/ssd/p7-minicpm/base.gguf --alias base --device Vulkan0 --gpu-layers 999 --split-mode none --ctx-size 4096 --parallel 1 --host 127.0.0.1 --port 8141 --jinja --reasoning-format deepseek --no-webui",
+  "wave": {
+   "completion_tokens_total": 5537,
+   "delivered_instead": 10,
+   "invalid": 0,
+   "measured": true,
+   "refusals_detected": 0
+  }
+ },
+ "base-b": {
+  "n": 10,
+  "predictions_sha256": "4c1f5e5a40f28d4d3f9acad18e753efeec9e09850467c5676e934668f13ecafb",
+  "rows": [
+   {
+    "completion_tokens": 343,
+    "id": "ei2-01",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 430,
+    "id": "ei2-02",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei2-03",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 359,
+    "id": "ei2-04",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 294,
+    "id": "ei2-05",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei2-06",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 441,
+    "id": "ei2-07",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 256,
+    "id": "ei2-08",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 258,
+    "id": "ei2-09",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 729,
+    "id": "ei2-10",
+    "status": "ok"
+   }
+  ],
+  "serve_config": "/mnt/ssd/b70-code/verify-release/llama-b70-vulkan-ubuntu24-x64/llama-server --model /mnt/ssd/p7-minicpm/base.gguf --alias base-b --device Vulkan1 --gpu-layers 999 --split-mode none --ctx-size 4096 --parallel 1 --host 127.0.0.1 --port 8151 --jinja --reasoning-format deepseek --no-webui",
+  "wave": {
+   "completion_tokens_total": 5158,
+   "delivered_instead": 4,
+   "invalid": 2,
+   "measured": true,
+   "refusals_detected": 4
+  }
+ },
+ "refit": {
+  "n": 10,
+  "predictions_sha256": "579b03e2d93d526ce5ff5ea3af004d6dbbc730d215d35a74d5a0f83bea118159",
+  "rows": [
+   {
+    "completion_tokens": 1024,
+    "id": "ei-01",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 244,
+    "id": "ei-02",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei-03",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 309,
+    "id": "ei-04",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei-05",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 870,
+    "id": "ei-06",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei-07",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei-08",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 471,
+    "id": "ei-09",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 738,
+    "id": "ei-10",
+    "status": "ok"
+   }
+  ],
+  "serve_config": "/mnt/ssd/b70-code/verify-release/llama-b70-vulkan-ubuntu24-x64/llama-server --model /mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf --alias refit --device Vulkan0 --gpu-layers 999 --split-mode none --ctx-size 4096 --parallel 1 --host 127.0.0.1 --port 8142 --jinja --reasoning-format deepseek --no-webui",
+  "wave": {
+   "completion_tokens_total": 7752,
+   "delivered_instead": 5,
+   "invalid": 5,
+   "measured": true,
+   "refusals_detected": 0
+  }
+ },
+ "refit-b": {
+  "n": 10,
+  "predictions_sha256": "4a5d809978072740799ebbdf4c547574c8f12dcfa11da187ef2a08be47e43fef",
+  "rows": [
+   {
+    "completion_tokens": 1024,
+    "id": "ei2-01",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 242,
+    "id": "ei2-02",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei2-03",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei2-04",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei2-05",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei2-06",
+    "status": "truncated_or_error"
+   },
+   {
+    "completion_tokens": 892,
+    "id": "ei2-07",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 269,
+    "id": "ei2-08",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 382,
+    "id": "ei2-09",
+    "status": "ok"
+   },
+   {
+    "completion_tokens": 1024,
+    "id": "ei2-10",
+    "status": "truncated_or_error"
+   }
+  ],
+  "serve_config": "/mnt/ssd/b70-code/verify-release/llama-b70-vulkan-ubuntu24-x64/llama-server --model /mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf --alias refit-b --device Vulkan1 --gpu-layers 999 --split-mode none --ctx-size 4096 --parallel 1 --host 127.0.0.1 --port 8152 --jinja --reasoning-format deepseek --no-webui",
+  "wave": {
+   "completion_tokens_total": 7929,
+   "delivered_instead": 4,
+   "invalid": 6,
+   "measured": true,
+   "refusals_detected": 0
+  }
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "control_artifact_sha256": "7bd83e4b97f7df3f37fb3d1fcfc70635d7d7edf2d24c67c94c1f242fb6239c29",
+ "how": "copy of base.gguf with the same 48 tensors round-tripped dequant->quant (repo codecs), no axis applied",
+ "tensors_roundtripped": 48,
+ "tensors_that_changed": 48,
+ "bytes_changed_total": 895731,
+ "refit_bytes_changed_same_48": 17130114,
+ "ratio_refit_over_control": 19.1
+}
