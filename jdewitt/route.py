@@ -2224,6 +2224,12 @@ def route_command(args):
         workdir = _default_workdir(args.gguf)
     if workdir is None:
         raise RouteRefused('ROUTE_INPUT', 'route needs --gguf on the first step or --workdir')
+    # Absolute from here on. Every command this report prints names the workdir, so a
+    # relative one is reinterpreted against whatever cwd the reader pastes it from: the
+    # replay then creates a SECOND route and reports ok:true for a tree the reader is not
+    # in (CHK-11). Resolving once, before the state is read, is what makes the printed
+    # command mean the same route anywhere.
+    workdir = workdir.expanduser().resolve()
     state = _load_state(workdir)
     artifact = Path(args.gguf) if args.gguf is not None else (
         Path(state['artifact']) if state and state.get('artifact') else None)

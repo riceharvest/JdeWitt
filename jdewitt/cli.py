@@ -9,7 +9,20 @@ import sqlite3
 
 class AgentParser(argparse.ArgumentParser):
     def error(self,message):
-        print(json.dumps({'error':{'code':'ARGUMENT_ERROR','type':'ArgumentError','message':message}}),file=sys.stderr)
+        # The envelope names the command it is about. An ARGUMENT_ERROR with no command
+        # leaves an agent unable to tell which of its calls was wrong, and every other
+        # envelope in this tool names one (CHK-04). `prog` is the parser that raised - a
+        # subparser's prog is '<root> <command>' - and an `invalid choice` names the token
+        # the user actually typed, which is the only command in sight when the name is
+        # unknown.
+        import re as _re
+        parts=str(self.prog or '').replace('__main__.py','').strip().split()
+        command=parts[-1] if len(parts)>1 else None
+        match=_re.search(r"invalid choice: '([^']+)'",message)
+        if match and (command is None or command.startswith('-')):
+            command=match.group(1)
+        print(json.dumps({'error':{'code':'ARGUMENT_ERROR','type':'ArgumentError',
+                                   'message':message,'command':command}}),file=sys.stderr)
         raise SystemExit(2)
 
 
@@ -2000,11 +2013,16 @@ def main():
                 result={'preset':behavior_presets.summarize(behavior_presets.load_document(args.name)),
                         'scorers':behavior_presets.scorer_names()}
             elif args.form=='check':
-                from .schemas import SCHEMAS,validate_against
+                from .schemas import HOUSE_SCHEMAS,SCHEMAS,validate_against
                 result=behavior_presets.check(args.name)
-                # Validated HERE, not through EMIT_SCHEMAS: `presets` answers three
-                # shapes and only `check` has a published contract, so a global
-                # mapping would apply the check schema to list/show.
+                # The report names ITS OWN contract (`schema`), and the preset FILE
+                # contract it applied travels as `preset_schema`. Both used to share one
+                # key, so a reader could not tell which document `jdewitt-behavior-preset-v1`
+                # described. Validated HERE as well as through EMIT_SCHEMAS, because the
+                # check form has its own shape.
+                result['preset_schema']=result.pop('schema',behavior_presets.SCHEMA_ID)
+                result['schema']=HOUSE_SCHEMAS['presets']
+                result['command']='presets'
                 problems=validate_against(result,SCHEMAS['presets-check.command.json'])
                 if problems:
                     raise ValueError('presets check output violates presets-check.command.json: '
@@ -2957,7 +2975,27 @@ def main():
                 if before!=sha256_file(args.judge_artifact):
                     raise ValueError('Judge changed during evaluation')
             atomic_json(args.output/'evaluation-metadata.json',{'artifact_sha256':sha256_file(args.model),'judge_sha256':before,'suite_digest':digest(suite),'settings':{k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()},'report':result})
-        from .schemas import EMIT_SCHEMAS, SCHEMAS, enforce, validate_against
+        from .schemas import EMIT_SCHEMAS, HOUSE_SCHEMAS, SCHEMAS, enforce, validate_against
+        if isinstance(result,dict):
+            house=HOUSE_SCHEMAS.get(args.command)
+            if house is not None:
+                # A success document names its own contract. These reports were generated
+                # by hand and carried neither key, so no published schema could be applied
+                # to them and a rename inside them could not fail (CHK-12). `presets` used
+                # to put the PRESET FILE contract in `schema`, which made a report and a
+                # file indistinguishable; that value now travels as `preset_schema`.
+                if args.command=='presets' and 'preset_schema' not in result and 'schema' in result:
+                    result['preset_schema']=result['schema']
+                result['schema']=house
+                result['command']=args.command
+        if isinstance(result,dict):
+            # Every command this report hands back is declared where a PROGRAM can read
+            # it: `next_is_template` / `next_requires`, `command_requires`,
+            # `next_requires_metadata`. A note appended to the command string is argv to
+            # anyone who splits it, which is how the tool's own next step became
+            # un-followable (CHK-07/CHK-08).
+            from .nextsteps import declare
+            declare(result)
         emitted=args.command
         if args.command=='run' and result is not None and 'schema' in result \
                 and result.get('schema')=='jdewitt-quickstart-v1':
@@ -3023,6 +3061,8 @@ def main():
         # have to read the prose to find the next command.
         if getattr(e,'next',None):
             error['next']=e.next
+            from .nextsteps import declare
+            declare(error)
         print(json.dumps({'error':error}),file=sys.stderr)
         raise SystemExit(1) from e
     except SystemExit as exit_:

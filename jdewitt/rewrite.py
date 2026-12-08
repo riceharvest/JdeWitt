@@ -411,7 +411,7 @@ def edit_next_steps(source, output, records=None):
     """
     from .nextsteps import cli_line
 
-    hint = records if records is not None else '<records.pt from capture>'
+    hint = records if records is not None else 'records.pt'
     return [
         cli_line('verify', '--pristine', source, '--edited', output),
         cli_line('gguf-tensor-diff', source, output),

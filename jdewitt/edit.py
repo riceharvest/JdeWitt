@@ -1119,7 +1119,12 @@ def plan_edit(args):
         # No artifact edit is chosen. The plan says so (`chosen: null`) and hands
         # back the exact two-step replacement instead of a command that `--apply`
         # would refuse: write with the vocabulary writer, then verify its sidecar.
-        report['next'] = list(fallback.get('two_step') or fallback['commands'])
+        # `next` is ONE command, the one to run now; the ordered replacement is named
+        # beside it. A list under `next` made every consumer branch on the type (CHK-06),
+        # and eight of the nine emitters in this tool already mean "the next command".
+        steps = list(fallback.get('two_step') or fallback['commands'])
+        report['next'] = steps[0] if steps else None
+        report['next_steps'] = steps
     else:
         report['next'] = chosen['command']
     return report, state
@@ -1350,10 +1355,10 @@ def edit_command(args):
     # The contract, enforced where the record is made: an apply record that cannot
     # name its base, its inputs and the bytes it wrote is refused instead of printed.
     require_record_identity(report)
-    from .nextsteps import cli_line
+    from .nextsteps import cli_line, destructive_revert, line_command
 
+    sidecar = applied.get('revert_sidecar')
     if args.in_place:
-        sidecar = applied.get('revert_sidecar')
         commands = [cli_line('gguf-inspect', args.gguf),
                     cli_line('board', '--artifact', args.gguf, '--records',
                              args.records or '<records.pt from capture>')]
@@ -1364,15 +1369,29 @@ def edit_command(args):
                                         '--edited', args.gguf, '--sidecar', sidecar))
         if sidecar is not None:
             commands.append(cli_line('gguf-revert', args.gguf, sidecar))
-        report['next'] = commands
     else:
         from .rewrite import edit_next_steps
 
-        report['next'] = edit_next_steps(str(args.gguf), str(report.get('output')),
-                                         str(args.records) if args.records else None)
+        commands = edit_next_steps(str(args.gguf), str(report.get('output')),
+                                   str(args.records) if args.records else None)
         if applied.get('revert_sidecar'):
-            report['next'].append(cli_line('gguf-revert', report.get('output'),
-                                           applied['revert_sidecar']))
+            commands.append(cli_line('gguf-revert', report.get('output'),
+                                     applied['revert_sidecar']))
+    # One type for `next` (CHK-06): the single command to run now. The chain stays, in
+    # order, under `next_steps`, and the undo is NEVER in that chain - it restores the
+    # pre-patch bytes and consumes the sidecar, so it is returned as `next_revert`, the
+    # same shape the vocabulary writers use (F2).
+    if commands:
+        revert = [line for line in commands if line_command(line) == 'gguf-revert']
+        steps = [line for line in commands if line_command(line) != 'gguf-revert']
+        report['next'] = steps[0] if steps else (revert[0] if revert else None)
+        report['next_steps'] = steps
+        if revert and sidecar:
+            report['next_revert'] = destructive_revert(report.get('output') or args.gguf,
+                                                       sidecar)
+    else:
+        report['next'] = None
+        report['next_steps'] = []
     report['elapsed_s'] = round(float(report.get('elapsed_s') or 0.0)
                                 + float(applied.get('elapsed_s') or 0.0), 2)
     return report
