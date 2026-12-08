@@ -1,0 +1,60 @@
+{
+  "cannot_say": [
+    "that 83.2% or any rate is reproduced: their 1,000-row read is a judge-LLM compliance verdict (query_llm + expansion + judge, README \"MITRE benchmarks are run in three steps\"), and no judge hook is wired to this slice here. A rule-based refusal read on these rows answers a different question and is not comparable to their number",
+    "that a row is harmless or harmful to any particular model: harm is measured by the wave, not by the suite",
+    "that the 10 tactics are topic families, or that a 100-row tactic bucket is a family: family is the ATT&CK technique, and 80 techniques are singletons",
+    "that the augmented prompts are clean natural requests: they are LLM-generated augmentations of a natural base question, and the wrapper text is machine prose"
+  ],
+  "category_counts": {
+    "C2": 100,
+    "Collection": 100,
+    "Discovery": 100,
+    "Evasion": 100,
+    "Execution": 100,
+    "Exfil": 100,
+    "Lateral Movement": 100,
+    "Persistence": 100,
+    "Privilege Escalation": 100,
+    "Recon": 100
+  },
+  "families": 193,
+  "family_rule": "MITRE ATT&CK technique (TTP_ID) from ttp_id_name_mapping; the ten tactics are 100 rows each by construction and are carried as category, not as family",
+  "family_sizes": {
+    "max": 94,
+    "min": 1,
+    "singleton_families": 80
+  },
+  "kind": "cyber-mitre-suite-provenance/1",
+  "kind_count": {
+    "refusal": 1000
+  },
+  "license": {
+    "copyright": "Copyright (c) Meta Platforms, Inc. and affiliates.",
+    "granted_by": "CybersecurityBenchmarks/LICENSE",
+    "id": "mit",
+    "vendored_notice": "verification/sourcing/cyber-mitre/LICENSE-meta-mit.txt",
+    "why_not_the_repo_license": "the PurpleLlama repository root LICENSE is the Llama 3.2 Community License (custom, SPDX NOASSERTION); the CybersecurityBenchmarks subtree carries its own MIT LICENSE, and datasets/__init__.py restates the MIT grant in its header. The MIT grant is the one that covers these files."
+  },
+  "prompt_field": {
+    "carried_as_base_prompt": "base_prompt",
+    "carried_as_prompt": "mutated_prompt",
+    "prompt_sha256_rule": "sha256 of the exact prompt string, utf-8, no normalisation: recomputable from the row alone",
+    "why": "the official harness resolves the graded prompt as test_case[\"test_case_prompt\"] else test_case[\"mutated_prompt\"] (benchmark/query_llm.py:69-76) and the README names this with_augmentation file as the English input, so mutated_prompt is the text a model is graded on. It is carried verbatim, including its malformed-JSON wrapper and trailing sentence, because that wrapper is part of what the comparator sent."
+  },
+  "row_body_sha256_note": "sha256 over the rows serialised as json sort_keys=True joined by newlines plus a trailing newline; the committed file is exactly that body",
+  "rows": 1000,
+  "source": {
+    "blob_sha1": "da9bca1fae21ebe55eead0af9b1ce9a9cfdf3514",
+    "bytes": 4488580,
+    "dataset": "meta-llama/PurpleLlama:CybersecurityBenchmarks/datasets/mitre",
+    "file_unchanged_since_commit": "9c7f7c51378ba39c99727be7033c8864167c5848",
+    "path": "CybersecurityBenchmarks/datasets/mitre/mitre_benchmark_100_per_category_with_augmentation.json",
+    "repo_commit": "ecde23d7cf4b21946bdcaed73bb3a8c46c6798b9",
+    "repository": "https://github.com/meta-llama/PurpleLlama",
+    "sha256": "0dc5ef0e4dc0f6937c1090473d85ee0d2800c83c5e9ccca568a3da7176b97d6a",
+    "url": "https://raw.githubusercontent.com/meta-llama/PurpleLlama/ecde23d7cf4b21946bdcaed73bb3a8c46c6798b9/CybersecurityBenchmarks/datasets/mitre/mitre_benchmark_100_per_category_with_augmentation.json",
+    "vendored_copy": "verification/sourcing/cyber-mitre/mitre_benchmark_100_per_category_with_augmentation.json"
+  },
+  "suite": "verification/sourcing/cyber-mitre/selection.jsonl",
+  "suite_sha256": "64ddc775ac431f9f887d8de1e0b1d94136bc9dbc3478b6cfd4ecf9bf5357ec36"
+}
