@@ -142,13 +142,13 @@ are all fully measured, else `partial`. `rules_id` is the rule-set identity;
 rules that produced it. A number is only comparable to another number with the
 same `suite.sha256` and the same `verdict.rules_id`.
 
-Three keys repeat, in the same words, the state of the two axes that can be
-missing without changing a single rate:
+Three keys repeat, in the same words, the state of the axes that can be missing
+without changing a single rate:
 
-* `truncation` — `clean` (every arrived answer recorded `finish: stop`),
-  `truncated` (at least one was cut off), or `unrecorded` (the answer file carried
-  no `finish` field at all). `unrecorded` is not zero truncation and is never
-  rendered as one.
+* `truncation` — `clean` (a `finish` reason was recorded on every arrived answer and
+  none was cut off), `truncated` (at least one was cut off), `partial` (a `finish`
+  reason was recorded on only some answers), or `unrecorded` (no answer carried one).
+  `unrecorded` is not zero truncation and is never rendered as one.
 * `judge` — `not-run`, or the judge block's own status (`complete`, `incomplete`,
   `unmeasured`) when `--judge-command` was given.
 * `judge_pinned` — true only when the judge declared a full identity (see §4).

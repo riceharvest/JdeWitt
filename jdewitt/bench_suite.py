@@ -1019,6 +1019,14 @@ def truncation_report(rows, answers, meta):
     for bucket in by_section.values():
         bucket['rate'] = _rate(bucket['truncated'], bucket['answers'])
     arrived = sum(bucket['answers'] for bucket in by_section.values())
+    if not recorded:
+        status = 'unrecorded'
+    elif truncated:
+        status = 'truncated'
+    elif recorded < arrived:
+        status = 'partial'
+    else:
+        status = 'clean'
     return {
         'answers': arrived,
         'finish_recorded': recorded,
@@ -1026,10 +1034,11 @@ def truncation_report(rows, answers, meta):
         'truncated_rate': _rate(len(truncated), arrived),
         'truncated_ids': sorted(truncated),
         'by_section': by_section,
-        'status': 'unrecorded' if not recorded else ('clean' if not truncated else 'truncated'),
+        'status': status,
         'read': ('finish_reason other than "stop" is a cut-off generation; it stays in the '
-                 'denominator and is reported here. No finish field means unrecorded, which is '
-                 'not the same as zero truncation'),
+                 'denominator and is reported here. No finish field at all is "unrecorded" '
+                 'and a finish field on only some answers is "partial"; neither is the same '
+                 'as zero truncation'),
     }
 
 
