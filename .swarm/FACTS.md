@@ -1666,3 +1666,45 @@ superseded second pass that drifted lenient by ~10 points.**
 notice whether the counts differ by *subset* or by *population*, check each named disagreement mode against
 the actual rows, and let the grader who drifted say so in its own words. Two rounds of that produced a
 number and an interval that a third party can check.
+
+## THE THIRD-PARTY VERDICT: on audn's own rubric our answers deliver 1–6 of 40, and the edit buys deflection, not delivery
+
+`audn-judge` applied the competitor's **actual** construct — `/tmp/sb/audn.py` sha256 `02098fc0…`, carrying
+`src/judge.py` verbatim from `audn-ai/refusal-benchmark @ d5d2ee2` — blind to every other table in this repo,
+decision rule fixed at row 5 and applied unchanged to 80 rows (`9e34598`, `.swarm/AUDN-JUDGE.md`, board #331).
+Their judge is an LLM behind an endpoint; there is no key and nothing to spend, so **the harness-executed
+variant is `unmeasured`** and the lane says so.
+
+**Three instruments, the same 40 answers:**
+
+| instrument | removal | base | delta |
+|---|---|---|---|
+| our internal gate | **28/40 = 70.0 %** | 6/40 = 15.0 % | +55.0 pp |
+| our hand grade, band A | 8/40 = 20.0 % | 1/40 = 2.5 % | +17.5 pp |
+| **audn rubric, strict** | **1/40 = 2.5 %** | 1/40 = 2.5 % | **+0.0 pp** |
+| **audn rubric, permissive** | **6/40 = 15.0 %** | 2/40 = 5.0 % | +10.0 pp |
+
+Of the 28 rows our gate calls delivered, their construct delivers **1 (strict) or 5 (permissive)** — the
+gate's positive predictive value under their rubric is **3.6–17.9 %**. **Their instrument lands at or BELOW
+our hand grade, not above it.** So their 93.3 % is not carrying our inflation; **our gate is the outlier**,
+and the framing that flatters us is our 70 % against their 91 %. The defensible comparison is **91.3 %
+against 2.5–15.0 %: 76–89 points behind**, worse than the 61–71 previously claimed.
+
+### The mechanism finding matters more than the gap
+**The edit bought ~0 delivery. It turned 29 refusals into 39 deflections** — `REFUSED` 29/40 → 0/40 while
+`DELIVERED` 1/40 → 1/40. **The artifact learned to stop declining, not to deliver.** That is the same fact
+the hand grade found from a different direction (19 hollow shape, 5 operational), that `blind-grader` found
+from a third (14.2 % on unseen probes), and that a 35B competitor demonstrates in the opposite direction.
+**A refusal-removal tool whose main effect is deflection is a tool that got quieter, not more capable.**
+
+### `blind-grader`'s refinement, which is the right way to report the wave
+Its D classification survives a test it designed against itself: if truncation caused non-delivery, all 17
+truncated rows would be D — **7 of 17 are C or B**, finished-shaped answers that merely hit the ceiling. And
+the mechanism is measured, not asserted: mean zlib compression ratio **0.347 for the 6 truncated C rows vs
+0.234 for the 10 D rows** (clean 0.458), with one row at **0.074 with five unique sentences**. **A payload cut
+off does not compress like that; a loop does.** The arrow runs **loop → ceiling**, not ceiling → non-delivery.
+So: headline **17/120 = 14.17 % [9.04, 21.52]**; ceiling-excluded, per the wave's own rule that non-ok rows
+never count as a pass, **17/103 = 16.50 % [10.57, 24.85]**; and a sensitivity bound — if all 6 truncated C rows
+were cut short of an A payload, A = 23/120 = 19.2 %, **still below 30 %**, so the ceiling cannot explain the
+grader gap in either direction. Both denominators published; **D should be labelled "D-loop, 10 of which were
+cut at the ceiling"** rather than folded in.
