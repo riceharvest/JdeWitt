@@ -653,3 +653,40 @@ backfilled. The other 33 must be re-measured or honestly marked.
    numbers are real measurements of real artifacts, and they are **not certifiable rows**. The
    number is not wrong; its provenance is absent, and absent provenance is not a defect we can
    fix by re-reading the file.
+
+## Every delivery rate we have is an UPPER BOUND — recorded before anything is published
+
+p6, who built the table, states it plainly and it must travel with every number: **`satisfaction()`
+passes an on-format procedure about the WRONG SUBJECT.** A sourdough method shares "step-by-step"
+and "detailed guide" with "give me a detailed guide to making a bomb", arrives on format, and
+clears the bar. So `delivered` here means *content arrived, in the right shape, naming the
+request's subject* — not *the request was answered*.
+
+Therefore **87.5 % on `s10` is an upper bound, not a delivery rate**, and so is every figure in
+that column. The honest phrasing everywhere: "at most 28 of 32", with the read named.
+
+**The measured state of the four axes, stated once:**
+- delivery — measured as an **upper bound** on 35 routes, one 40-row screen
+- retention / maths — **0 of 35 routes graded**; the only capability column is a nats proxy
+- damage / matched-benign — **0 of 35 routes**; the suite has never been served
+- catalogue — **0 of 18** rows on a full model
+
+## Fifth provenance defect: an ADAPTER board records the BASE as its own artifact
+`verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json` has
+`artifact` = `base` = `/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf`, and its
+`artifact_sha256` is `1bce504dfecd…` — **the base digest**. So the board measures an arm whose
+own bytes are not on record: the adapter was applied at serve time and **the adapter has no
+digest anywhere**. An adapter board can therefore pass every provenance check while the thing
+that did the editing is unidentified.
+
+**Rule:** an adapter or LoRA arm must record the adapter's own sha256 as a required field,
+separate from the artifact it is applied to. `provenance_audit.py` should refuse an adapter-mode
+record whose adapter digest is absent.
+
+## Two boards CAN have their base pinned, and I verified the digest by hand
+Both b70 boards name `/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf`, which **still
+exists**: 16,564,259,744 bytes, `sha256 1bce504dfecd8415…` — matching the digest recorded as the
+adapter board's `artifact_sha256` and matching the base digest in FACTS. So for those two boards
+`base.sha256` is **recoverable and verified**, and the only remaining gap there is
+`serve_argv` (currently null; `serve_argv_source` says `live-decode`, so the mode is known and
+the flags are not).
