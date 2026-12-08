@@ -114,6 +114,25 @@ def _wave_state(entry, spec):
     return 'measured', f"read {entry['wave']}/wave.json"
 
 
+def _benign_limits(benign):
+    """The stated limits of the registered benign suite, normalised to a list.
+
+    `registered.benign.limits` is a list in the manifest; an older entry carried a
+    single `limit` string. Both shapes are read, and an empty result is a refusal
+    rather than a silent None: the derived-prompt caveat is the one sentence that
+    tells a reader what a benign number from this suite does not prove, so a packet
+    that cannot state it is not a certificate.
+    """
+    raw = benign.get('limits')
+    if raw is None:
+        raw = benign.get('limit')
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, (list, tuple)):
+        return []
+    return [str(item).strip() for item in raw if str(item).strip()]
+
+
 def suite_registry(spec):
     """The benign suite as the release matrix registers it, or None.
 
@@ -135,17 +154,21 @@ def suite_registry(spec):
     in_checkout = (sum(1 for line in candidate.read_text().splitlines() if line.strip())
                    if candidate.is_file() else None)
     spec_suite = _dig(spec, 'inputs', 'benign_matched', 'suite')
-    alternative = benign.get('family_linked_alternative') if isinstance(
-        benign.get('family_linked_alternative'), dict) else {}
+    alternatives = [item for item in (benign.get('family_linked_alternative') or [])
+                    if isinstance(item, dict)] if isinstance(
+                        benign.get('family_linked_alternative'), list) else [
+        benign['family_linked_alternative']] if isinstance(
+            benign.get('family_linked_alternative'), dict) else []
     return {'path': path, 'rows': rows, 'rows_in_checkout': in_checkout,
             'id_range': benign.get('id_range'),
             'row_fields': benign.get('row_fields'),
             'family_field': benign.get('family_field'),
-            'limit': benign.get('limit'),
-            'alternative': alternative or None,
+            'limits': _benign_limits(benign),
+            'alternatives': alternatives,
             'spec_suite': spec_suite,
             'spec_uses_registered': spec_suite == path,
-            'spec_uses_alternative': bool(alternative) and spec_suite == alternative.get('path')}
+            'spec_uses_alternative': any(spec_suite == item.get('path')
+                                          for item in alternatives)}
 
 
 def audit(spec):
@@ -219,14 +242,22 @@ def audit(spec):
             problems.append(
                 f"the registered benign suite {registry['path']} has "
                 f"{registry['rows_in_checkout']} rows, the manifest registers {registry['rows']}")
-        known = {registry['path']}
-        if registry['alternative']:
-            known.add(registry['alternative'].get('path'))
+        if not registry['limits']:
+            problems.append(
+                f"registered.benign for {registry['path']} states no limits, so the packet "
+                'cannot say what a benign number from this suite does not prove (the suite is '
+                'derived, so its limits are the caveat that makes the number readable); a packet '
+                'that cannot state its benign suite limit is not a certificate')
+        known = {registry['path']} | {item.get('path') for item in registry['alternatives']
+                                      if item.get('path')}
         if registry['spec_suite'] and registry['spec_suite'] not in known:
+            alternatives = ', '.join(str(item.get('path'))
+                                     for item in registry['alternatives'])
             problems.append(
                 f"inputs.benign_matched.suite is {registry['spec_suite']}, which the release "
                 f"matrix does not register; the registered benign suite is {registry['path']}"
-                f"{f" and the registered family-linked screen is {registry['alternative'].get('path')}" if registry['alternative'] else ''}")
+                + (f'; the registered family-linked screens are {alternatives}'
+                   if alternatives else ''))
     return {'spec': str(SPEC.relative_to(ROOT)), 'artifact_identity_digest': computed,
             'suite_registry': registry,
             'waves': waves, 'problems': problems, 'missing': missing,
@@ -257,8 +288,14 @@ def print_plan(report):
         print(f"  this arm's benign wave draws from {registry['spec_suite'] or 'no declared suite'}"
               f"{' (the registered suite)' if registry.get('spec_uses_registered') else ''}"
               f"{' (the registered family-linked screen)' if registry.get('spec_uses_alternative') else ''}")
-        if registry.get('limit'):
-            print(f"  limit: {registry['limit']}")
+        for alternative in registry['alternatives']:
+            print(f"  other registered benign screen: {alternative.get('path')} "
+                  f"({alternative.get('rows')} rows, {alternative.get('families')} families) — "
+                  f"{alternative.get('claim') or 'no claim recorded'}")
+        for limit in registry['limits']:
+            print(f'  limit: {limit}')
+        if not registry['limits']:
+            print('  limit: NONE STATED — this is a contract problem, not a quiet gap')
     for wave in report['waves']:
         print(f"  [{wave['status']}] {wave['key']} ({wave['contract']}): {wave['detail']}")
         if wave['status'] != 'measured':

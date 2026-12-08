@@ -2,7 +2,7 @@
 
 One row per registered lineage, bound to its artifact, its serve argv and one command that recomputes it. The losses and the cells with no packet are in this file too: a roadmap that lists only wins is marketing, and this repository treats marketing as a bug.
 
-Source: `verification/releases/matrix.json`, rendered from manifest `verification/releases/matrix.manifest.json` (digest `021a95789766ff30a611a6e828b3a85b9999e690046935477abf076dedc44e61`) and the registered loss ledger `verification/releases/loss-ledger.json` (digest `87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249`).
+Source: `verification/releases/matrix.json`, rendered from manifest `verification/releases/matrix.manifest.json` (digest `b7024e4b38fa7f1f6dddc9347ff9bad46ea35cd067ad4596c4e937f65f002f96`) and the registered loss ledger `verification/releases/loss-ledger.json` (digest `87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249`).
 
 `complete`: false    certified (claims): 0 of 6 required lineages    certified_at_other_config: 0    UNMEASURED: 1    invalid: 0    failed: 4    failed(reproduction): 1    distinct model types certified: 0
 
