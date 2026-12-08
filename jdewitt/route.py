@@ -343,15 +343,25 @@ def _measured_fields(option):
 
 
 def _distinguishing(options):
-    """{field: {option_id: value}} for the printed fields that differ across options."""
-    measured = {option['id']: _measured_fields(option) for option in options}
-    common = set.intersection(*(set(values) for values in measured.values())) if measured else set()
-    differing = {}
-    for field in sorted(common):
-        values = {option_id: numbers[field] for option_id, numbers in measured.items()}
-        if len(set(values.values())) > 1:
-            differing[field] = values
-    return differing
+    """{field: {option_id: value}} for the printed fields that DIFFER, per printed field.
+
+    A field is compared across the options that print it, not only across the ones every
+    option prints. Requiring the intersection made two options with different output
+    bytes (q8_0 34816, f16 57856) count as "identical" because a third option stated no
+    cost at all — the sentence then contradicted the numbers printed beside it.
+    """
+    printed = {option['id']: _measured_fields(option) for option in options}
+    fields = {}
+    for option_id, numbers in printed.items():
+        for field, value in numbers.items():
+            fields.setdefault(field, {})[option_id] = value
+    return {field: values for field, values in sorted(fields.items())
+            if len(values) >= 2 and len(set(values.values())) > 1}
+
+
+def _silent_options(options):
+    """The options that state no cost and no expected effect at all, by id."""
+    return sorted(option['id'] for option in options if not _measured_fields(option))
 
 
 def _goal_block(options):
@@ -431,6 +441,7 @@ def _ranking(options, recommendation):
                         f'measured: {evidence["suite"]} scored by {evidence["judge"]} at '
                         f'{evidence["commit"]}, on {evidence["artifact"]}')}
     differing = _distinguishing(options_for_ranking)
+    silent = _silent_options(options_for_ranking)
     for field, direction in RANK_FIELDS:
         if field not in differing:
             continue
@@ -439,11 +450,17 @@ def _ranking(options, recommendation):
         winner = next(option for option in options if option['id'] == best)
         shown = ', '.join(f'{option_id} {value:g}' for option_id, value in values.items())
         return {'recommended': best, 'ranking': 'fidelity_only', 'next': winner['command'],
-                'ranked_on': {'field': field, 'direction': direction, 'values': values},
-                'why': (f'{best} ranks on {field} ({shown}); this is structural evidence this '
-                        'step measured - bytes, codec agreement, or the route progress an option '
-                        'unblocks - and NOT delivery: nothing here has been served, so no option '
-                        'has a behavioural number')}
+                'ranked_on': {'field': field, 'direction': direction, 'values': values,
+                              'stated_by': sorted(values),
+                              'states_nothing': silent},
+                'why': (f'{best} ranks on {field} ({shown}), compared over the '
+                        f'{len(values)} option(s) that state it'
+                        + (f'; {", ".join(silent)} state no cost or expected effect at all, so '
+                           f'they are not in this comparison' if silent else '')
+                        + '. This is structural evidence this step measured - bytes, codec '
+                          'agreement, or the route progress an option unblocks - and NOT '
+                          'delivery: nothing here has been served, so no option has a '
+                          'behavioural number')}
     if len(options_for_ranking) == 1:
         only = options_for_ranking[0]
         return {'recommended': only['id'], 'ranking': 'only_option', 'next': only['command'],
@@ -455,11 +472,45 @@ def _ranking(options, recommendation):
     costs = ', '.join(f'{option["id"]} {option.get("cost") or "cost unstated"}'
                       for option in options_for_ranking)
     fallback = chosen or options_for_ranking[0]
+    # What is actually identical, listed from the numbers printed here and nothing else:
+    # the union of printed fields read as "all identical" is how this sentence told a
+    # reader that two different output sizes were the same value, and a field printed by
+    # ONE option is not "identical" to anything either.
+    printed = {}
+    for option in options_for_ranking:
+        for field, value in _measured_fields(option).items():
+            printed.setdefault(field, {}).setdefault(option['id'], value)
+    shared = {field: values for field, values in printed.items() if len(values) >= 2}
+    identical = sorted(field for field, values in shared.items()
+                       if len(set(values.values())) == 1)
+    speaking = sorted({option_id for values in printed.values() for option_id in values})
+    if not printed:
+        # No option states a number at all: there is no cost to choose on, so saying
+        # "choose on cost" would invent the very thing this branch exists to admit is
+        # missing. Name the choice that is actually left.
+        why = (f'no option here states a cost or an expected effect '
+               f'({", ".join(option["id"] for option in options_for_ranking)} all print '
+               f'nothing), so nothing distinguishes them: the choice is which command to run, '
+               f'not which number is better')
+    elif len(speaking) == 1:
+        only = next(option for option in options_for_ranking if option['id'] == speaking[0])
+        numbers = ', '.join(f'{field} {value:g}'
+                            for field, value in sorted(_measured_fields(only).items()))
+        why = (f'only {only["id"]} states numbers here ({numbers})'
+               + (f'; {", ".join(silent)} state no cost or expected effect at all'
+                  if silent else '')
+               + ': there is nothing to compare it against, so no ranking is offered and the '
+                 'numbers above are the whole of what this step measured')
+    else:
+        why = ((('every number these options print is identical ('
+                 + ', '.join(identical) + ')')
+                if identical else 'nothing in this report is a measured difference')
+               + (f'; {", ".join(silent)} state no cost or expected effect at all'
+                  if silent else '')
+               + f', so nothing distinguishes them on delivery: choose on cost ({costs}). '
+                 'That is an absence of evidence, not a preference')
     return {'recommended': None, 'ranking': 'refused', 'next': fallback['command'],
-            'why': (f'every field these options print is identical '
-                    f'({", ".join(sorted(_measured_fields(options[0])) or ["no measured field"])}), '
-                    f'so nothing in this report distinguishes them: choose on cost ({costs}). '
-                    'That is an absence of evidence, not a preference')}
+            'why': why}
 
 
 def _classify(options, risks, recommendation, blocked=None, artifact=None, workdir=None):
@@ -1121,6 +1172,37 @@ def _cost_table(meta, edits, types):
             'artifact_bytes': sum(row['bytes'] for row in meta.values())}
 
 
+def _ladder_cost(meta, names, types):
+    """Per-type output bytes for the rung, from the header alone. Never a guess.
+
+    The decision block used to state `cost: {"tensors": 4}` for every rung, which is
+    the same number for q6_k, q8_0 and f16 while the files differ by hundreds of
+    kilobytes — and it never said the ladder RE-ENCODES the edited tensors, so a Q4_K
+    artifact can come out a third larger and mixed precision at the rung the ranking
+    prefers (F9). `None` when the names or types cannot be resolved here: an
+    unmeasured cost is stated as unmeasured, not filled in.
+    """
+    try:
+        table = _cost_table(meta, list(names), types)
+    except (KeyError, TypeError, ValueError):
+        return None
+    return table
+
+
+def _option_cost(ladder, kind, fallback_tensors):
+    """The cost a rung actually costs: bytes in, bytes out, and the precision it lands."""
+    if not ladder or ladder['edited_bytes_after'].get(kind) is None:
+        return {'tensors': fallback_tensors}
+    after = ladder['edited_bytes_after'][kind]
+    return {'tensors': ladder['edited_tensors'],
+            'edited_bytes_source': ladder['edited_bytes_source'],
+            'edited_bytes': int(after),
+            'output_bytes': int(ladder['artifact_bytes'] - ladder['edited_bytes_source'] + after),
+            'reencode': (f'this rung re-encodes the {ladder["edited_tensors"]} edited tensor(s) to '
+                         f'{kind}; every other tensor stays byte-identical, so the artifact ends '
+                         f'up mixed precision and its size is output_bytes')}
+
+
 def _axis_command(workdir, state):
     """The command that actually fills the missing axis, taken from the survey's own decision.
 
@@ -1317,6 +1399,7 @@ def _plan(workdir, artifact, settings, args, state, started):
         risks.append({'code': 'UNMEASURED_ENTRY', 'severity': 'medium',
                       'detail': 'the plan measures codec fidelity only; removal is unmeasured'})
     types = _planned_types(evidence, settings)
+    ladder = _ladder_cost(meta, edits, types) if edits else None
     options = []
     for kind in types:
         table = preview.get(kind) if isinstance(preview, dict) else None
@@ -1328,7 +1411,7 @@ def _plan(workdir, artifact, settings, args, state, started):
             ('this type clears the sampled preview' if clears else
              'this type is below the sampled preview floor; the gate measures the real footprint'),
             expected={'preview_min_cos': (table or {}).get('min_cos') if isinstance(table, dict) else None},
-            cost={'tensors': (method.get('cost') or {}).get('edited_tensors')},
+            cost=_option_cost(ladder, kind, (method.get('cost') or {}).get('edited_tensors')),
             risk=None if clears else 'EXPECTED_CODEC_FLOOR'))
     options.append(_option(
         'replan', 'change the footprint, strength, rank or shape and re-plan',
