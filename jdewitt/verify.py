@@ -155,6 +155,27 @@ def fingerprint_claim(pristine, edited):
     }
 
 
+# The revert log a range-patching writer leaves beside the artifact it patched.
+# `gguf-revert` accepts both this format and the legacy `.npz` tile list, detected
+# by this magic; `verify` used to hand every `--sidecar` to `np.load`, so the log
+# the repository's own writer produced could not be read by the subcommand that is
+# asked to verify it.
+REVERT_LOG_MAGIC = b'JWREVERT2\n'
+
+
+def revert_log_magic(path):
+    """True when ``path`` is a ``JWREVERT2`` revert log rather than an npz tile list.
+
+    A total function on purpose: a file that cannot be read is not a revert log, and
+    the caller's own missing-file check reports that case with a better message.
+    """
+    try:
+        with open(path, 'rb') as handle:
+            return handle.read(len(REVERT_LOG_MAGIC)) == REVERT_LOG_MAGIC
+    except OSError:
+        return False
+
+
 def sidecar_fingerprint(path):
     """The ``fingerprint`` JSON block a revert sidecar recorded, or None.
 
@@ -162,7 +183,14 @@ def sidecar_fingerprint(path):
     offsets, so the claim travels in the sidecar under ``fingerprint``. The
     sidecar is also a valid input to ``--pristine``: :func:`_pristine_from_sidecar`
     rebuilds the pre-edit bytes when no pristine copy was kept (an in-place edit).
+
+    A ``JWREVERT2`` revert log carries byte regions and two file digests, not a
+    writer fingerprint block, so it answers None here instead of reaching
+    ``np.load`` and failing with a pickle error; :func:`_pristine_from_revert_log`
+    is the path that reads it.
     """
+    if revert_log_magic(path):
+        return None
     with np.load(Path(path), allow_pickle=False) as payload:
         if 'fingerprint' not in payload:
             return None
@@ -176,13 +204,82 @@ def sidecar_fingerprint(path):
     return block
 
 
+def _throwaway(edited, suffix):
+    """An empty temp file beside the artifact, so the copy stays on one filesystem."""
+    import tempfile
+
+    handle, path = tempfile.mkstemp(prefix='jdewitt-verify-', suffix=suffix,
+                                    dir=str(Path(edited).parent))
+    os.close(handle)
+    return path
+
+
+def _pristine_from_revert_log(edited, log):
+    """Rebuild the pre-edit artifact from a ``JWREVERT2`` revert log, on copies only.
+
+    ``ggufio.revert_inplace`` restores a log's regions into the artifact in place and
+    then deletes the log, so both are copied to throwaways first: the shipped artifact
+    keeps its bytes and the shipped log survives the check. Returns
+    ``(temporary pristine path, the revert report)``; the report is the log's own
+    statement — ``original_sha256`` (what the pre-edit file hashed to),
+    ``patched_sha256`` (what it was patched to), ``byte_exact``, ``complete`` — and is
+    what lets this check say which artifact a log belongs to instead of assuming.
+
+    A log that was interrupted before its trailer names no patched digest, and one
+    whose regions do not restore to its own pristine digest is a corrupt snapshot.
+    Neither can be certified against the file it is offered with, so both refuse and
+    say so, naming the format and the command that reverts one.
+    """
+    import shutil
+
+    from .ggufio import revert_inplace
+
+    pristine, log_copy = _throwaway(edited, '.gguf'), _throwaway(edited, '.revertlog')
+    shutil.copy2(edited, pristine)
+    shutil.copy2(log, log_copy)
+    try:
+        facts = revert_inplace(pristine, log_copy)
+    except ValueError as problem:
+        Path(pristine).unlink(missing_ok=True)
+        # The refusal comes from the restore, which names the copy it was given; the
+        # caller needs the artifact it actually passed.
+        detail = str(problem).replace(str(pristine), str(edited))
+        raise ValueError(
+            f'{log} is a JWREVERT2 revert log that does not describe {edited}: {detail}. '
+            f'`jdewitt gguf-revert` reverts a log like this one and refuses it on the same '
+            f'grounds, so the log and the artifact are not from the same patch') from problem
+    finally:
+        Path(log_copy).unlink(missing_ok=True)
+    if not facts.get('complete'):
+        Path(pristine).unlink(missing_ok=True)
+        raise ValueError(
+            f'{log} is a JWREVERT2 revert log with no trailer: the patch that wrote it did '
+            f'not finish, so the log cannot be bound to {edited} and nothing is verified from '
+            f'it. `jdewitt gguf-revert` reverts such a log and reports complete: false')
+    if facts.get('byte_exact') is False:
+        Path(pristine).unlink(missing_ok=True)
+        raise ValueError(
+            f'{log} is a JWREVERT2 revert log whose regions do not restore to the pristine '
+            f'digest it recorded ({str(facts.get("original_sha256"))[:16]}...): the log is '
+            f'corrupt or was written over a different file, so no pristine is rebuilt from '
+            f'it. `jdewitt gguf-revert` restores the same regions and prints the digest it '
+            f'actually reached')
+    return pristine, facts
+
+
 def _pristine_from_sidecar(edited, sidecar):
     """Rebuild the pre-edit artifact from an in-place/range revert sidecar.
 
     Returns a temporary GGUF path. The caller deletes it. This makes the printed
     ``verify --pristine <sidecar> --edited <artifact>`` command runnable after an
     in-place edit, where no second copy of the original was kept.
+
+    Both sidecar formats are accepted, detected by magic like ``gguf-revert`` does:
+    the ``JWREVERT2`` log (restored on copies by :func:`_pristine_from_revert_log`)
+    and the legacy ``.npz`` tile list.
     """
+    if revert_log_magic(sidecar):
+        return _pristine_from_revert_log(edited, sidecar)[0]
     import tempfile
 
     with np.load(Path(sidecar), allow_pickle=False) as payload:
@@ -515,7 +612,25 @@ def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.9
         if not isinstance(block, dict):
             raise ValueError(f'{claim} is not a fingerprint JSON object')
     temporary = None
-    if Path(pristine).suffix == '.npz':
+    revert_log = None
+    log = next((str(candidate) for candidate in (pristine, sidecar)
+                if candidate is not None and revert_log_magic(candidate)), None)
+    if log is not None:
+        # Both sidecar formats are accepted, detected by magic like `gguf-revert`
+        # does. A `JWREVERT2` log is a rollback plus two file digests, not a
+        # fingerprint block, so it cannot be read by `sidecar_fingerprint`: the
+        # pre-edit artifact is rebuilt from it on copies, which is the same
+        # recomputation a `--pristine <copy>` run gives and which also proves the
+        # log can still roll the artifact back.
+        offered = None if revert_log_magic(pristine) else str(pristine)
+        temporary, revert_log = _pristine_from_revert_log(edited, log)
+        pristine = temporary
+        sidecar = None
+        if offered is not None:
+            revert_log['pristine_argument'] = offered
+            revert_log['pristine_argument_matches_log'] = (
+                _file_sha256(offered) == revert_log.get('original_sha256'))
+    elif Path(pristine).suffix == '.npz':
         # An in-place edit kept the only pristine copy in its sidecar. Rebuild it
         # for the length of this check so `verify` is runnable after `--in-place`.
         sidecar_path = str(pristine)
@@ -524,7 +639,23 @@ def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.9
         if sidecar is None:
             sidecar = sidecar_path
     try:
-        return verify_pair(pristine, edited, block, sidecar=sidecar)
+        report = verify_pair(pristine, edited, block, sidecar=sidecar)
+        if revert_log is not None:
+            # The log's statement, kept apart from the fingerprint comparison: it
+            # certifies which bytes were patched and that the rollback is exact, not
+            # what the edit was, so it cannot turn a `nothing to compare` verdict
+            # into a held one.
+            report['revert_log'] = {'log': log, **revert_log}
+            if report['verdict'] in NOTHING:
+                # The resolved-claim reason says `no revert sidecar`, which is wrong
+                # for the one caller that did hand one over: a JWREVERT2 log carries
+                # regions and two file digests, no writer fingerprint, so what is
+                # missing is the fingerprint, not the log.
+                report['reason'] = (
+                    f"{report['reason']}; the JWREVERT2 revert log {log} was read and its "
+                    f"regions restore {edited} to {str(revert_log.get('restored_sha256'))[:16]}"
+                    f"..., but a log carries no writer fingerprint to compare field by field")
+        return report
     finally:
         if temporary is not None:
             Path(temporary).unlink(missing_ok=True)
