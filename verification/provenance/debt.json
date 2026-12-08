@@ -74,28 +74,20 @@
   "verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json": {
    "kind": "board",
    "missing": [
-    "base_sha256",
-    "adapter_sha256",
     "serve_argv"
    ],
-   "recoverable": [
-    "base_sha256",
-    "adapter_sha256"
-   ],
-   "tier": "partly-recoverable",
-   "why": "some fields are recoverable from a file still on this machine; the rest need a re-serve"
+   "recoverable": [],
+   "tier": "unrecoverable",
+   "why": "the artifact this record measures is named by path only and the file is not on this machine, so the digest cannot be computed without serving it again"
   },
   "verification/competitors-27b/b70/board-ours-merged-4.0-b70.json": {
    "kind": "board",
    "missing": [
-    "base_sha256",
     "serve_argv"
    ],
-   "recoverable": [
-    "base_sha256"
-   ],
-   "tier": "partly-recoverable",
-   "why": "some fields are recoverable from a file still on this machine; the rest need a re-serve"
+   "recoverable": [],
+   "tier": "unrecoverable",
+   "why": "the artifact this record measures is named by path only and the file is not on this machine, so the digest cannot be computed without serving it again"
   },
   "verification/competitors-27b/board-apostate.json": {
    "kind": "board",
