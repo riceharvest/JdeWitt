@@ -7,11 +7,10 @@ an exact serve command — the format the competitor with thousands of published
 builds wins on. This file defines the row contract and fills it from committed
 evidence only.
 
-**Read this first: at `0.2.0` no row is certified.** `verification/releases/matrix.json`
-registers **six** lineages as required and reports `certified: 0`, `failed: 4`,
-`failed(reproduction): 1`, `unmeasured: 1`. A zoo that printed six "certified" cards
-today would be six fabricated positives, so every card below states what its packet
-actually measured and names the run that would change the status. Rows without a
+**Read this first: at `0.2.0` no row is certified.** How many lineages are registered
+and how many are certified is a count, and the counts live in one place — `docs/EVIDENCE-TABLE.md`, rendered from `verification/releases/matrix.json` by `release-matrix --doc` and diffed by `scripts/evidence_map.py --check` on every run; they are not restated here, because a restated count is a count that drifts. A zoo that printed "certified" cards today would be printing fabricated positives, so
+every card below states what its packet actually measured and names the run that would
+change the status. Rows without a
 packet are marked unmeasured and are not offered as downloads; a row is marked
 `failed(reproduction)` when an **arbitrary clean host** does not return its declared
 digest — a statement about reproducibility on someone else's machine, not about a
@@ -322,7 +321,5 @@ exist and came back bad:
   longer matches what the tag recorded fails the check. Edits made after a release
   are reported as the tree moving on, not as a failed release; the next release
   re-records them.
-- The counts to trust are the matrix's: `required: 6`, `certified: 0`,
-  `failed: 4`, `failed(reproduction): 1`, `unmeasured: 1`,
-  `distinct_model_types_certified: 0`. When a row reaches `certified`, this file
-  gains its card and loses its blocking-run note — not before.
+- The counts to trust are the matrix's, and they are published in one place — `docs/EVIDENCE-TABLE.md`, rendered from `verification/releases/matrix.json` by `release-matrix --doc` and diffed by `scripts/evidence_map.py --check` on every run; they are not restated here, because a restated count is a count that drifts. When a row reaches `certified`, this file gains its card and loses
+  its blocking-run note — not before.
