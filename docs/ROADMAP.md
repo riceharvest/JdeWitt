@@ -98,7 +98,9 @@ the requantisation cost to the arm instead of leaving it to the user.
   GGUF, re-encoding only the edited tensors; `gguf-revert` restores exact bytes;
   `preview_edit` reports cos(realized, intended) per tensor in ~7 s, zero tokens.
 - Byte-exact codecs for every GGML type against the pinned C (`scripts/ggml_ref/`),
-  including the IQ family and Q2_0, which published gguf cannot even open.
+  including all nine IQ types and Q2_0. Q2_0 is the one the pinned `gguf` reader
+  refuses outright — type id 42, recorded in `docs/PLAN-NEXT.md` — so this
+  repository's container paths parse and edit it where `gguf-inspect` still cannot.
 - Token economy: prefill-only ppl ladder ranks arms at ZERO generated tokens;
   `tune` finishes an arm choice in ~1,940/2,000 tokens and 70 s on a 1.7B;
   row-halving (eliminate on one row, confirm the survivor) took the same
@@ -107,10 +109,17 @@ the requantisation cost to the arm instead of leaving it to the user.
 - Certification by shape, not wording: the word check is screening; removal is
   a content verdict from an agent reading an evidence packet. The retraction in
   the README exists because we ran that instrument on our own best arm.
-- Honesty gates nobody else has: `/props` identity before a wave, adapter-vs-
-  merged ratio with an explicit validity flag, drift gate calibrated to the
-  instrument's noise, evidence map that fails a claim with no file behind it,
-  chained claims ledger, ed25519 release signing.
+- Honesty gates, and which of them are actually ours: `/props` identity before a
+  wave, adapter-vs-merged ratio with an explicit validity flag, drift gate
+  calibrated to the instrument's noise, evidence map that fails a claim with no
+  file behind it, chained claims ledger, ed25519 release signing. Reproducibility
+  is **parity**, not a lead — Heretic ships `reproduce.json` with hash verify,
+  Abliterix a schema-v2 manifest with exact replay, Ablagent a lineage that keeps
+  rejected trials and skipped stages (`docs/COMPETITOR-PARITY.md`), and the
+  functional audit already scored that row `parity`. The narrow claim is about
+  these specific gates: the evidence map that fails a claim with no file behind
+  it, the chained claims ledger, ed25519 release signing and the `/props` check
+  before a wave have no recorded rival equivalent, and that is the whole of it.
 - Discovery: capture finds the decoder stack and the residual-write projections
   from the module tree; `spanfit targets` reads the artifact's real suffixes.
   No tensor tables, no hand-typed names.
