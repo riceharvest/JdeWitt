@@ -60,6 +60,74 @@ def cli_command(*args):
     return module_command(ENTRY_MODULE, *args)
 
 
+# The canonical spelling of a command that is RECORDED INSIDE a generated artifact.
+#
+# Two different jobs, and they need two different forms. A ``next_step`` printed at a
+# terminal has to run in the interpreter that printed it, so it names that interpreter
+# (the module docstring above is about exactly that). A command *stored in an artifact*
+# has to be the same bytes whoever generated the artifact, so it may not name an
+# interpreter at all: `release-matrix` run under ``uv run jdewitt`` and under
+# ``/mnt/ssd/.../python -m jdewitt.cli`` must re-render ``matrix.json`` byte for byte,
+# and while the recorded command carried ``sys.executable`` it did not. That is the same
+# defect as an absolute host path in a board's scoring argv, one layer down: a generated
+# artifact whose bytes depend on how it was generated is not reproducible.
+ARTIFACT_PREFIX = ('uv', 'run', 'jdewitt')
+
+
+def artifact_command(*args):
+    """A command recorded inside an artifact: canonical, interpreter-free, re-runnable.
+
+    ``uv run jdewitt`` is the form every committed packet and matrix row already carries
+    (``verification/p7-q3-4b/packet.json``, ``verification/releases/matrix.json``), so a
+    generator emitting anything else is the thing that has to change, not the records.
+    """
+    return [*ARTIFACT_PREFIX, *[str(arg) for arg in args]]
+
+
+def artifact_line(*args):
+    """Shell-quoted form of :func:`artifact_command`."""
+    return shlex.join(artifact_command(*args))
+
+
+def canonical_command(line):
+    """Re-render a command COPIED from a record into the one artifact-safe form.
+
+    A generator that copies a command out of a packet or a reproduction record inherits
+    whatever spelling that record used — ``python3 scripts/...``, ``/usr/bin/python3 -m
+    jdewitt.cli ...``, a bare ``jdewitt ...``. Storing any of those in `matrix.json` makes
+    the artifact's bytes a function of the box that wrote the record, so a copy is passed
+    through here first: interpreter or console-script entry becomes ``uv run``, a
+    ``-m jdewitt.cli`` becomes ``uv run jdewitt``, a ``-m jdewitt.something`` keeps its
+    module under ``uv run python -m``. Anything already canonical, and anything whose
+    entry is not an interpreter or `jdewitt`, comes back unchanged — this rewrites the
+    entry and never the arguments, so a command it does not recognise is left alone
+    rather than approximated.
+    """
+    if not isinstance(line, str) or not line.strip():
+        return line
+    body, separator, tail = line.partition('  #')
+    parts = shlex.split(body)
+    if not parts:
+        return line
+    head, rest = parts[0], parts[1:]
+    base = head.rsplit('/', 1)[-1]
+    if tuple(parts[:3]) == ARTIFACT_PREFIX:
+        rendered = parts
+    elif head == 'jdewitt':
+        rendered = [*ARTIFACT_PREFIX, *rest]
+    elif base.startswith('python') or base == 'uv':
+        if rest[:1] == ['-m'] and len(rest) > 1 and rest[1] == ENTRY_MODULE:
+            rendered = [*ARTIFACT_PREFIX, *rest[2:]]
+        elif rest[:1] == ['-m'] and len(rest) > 1 and rest[1].startswith('jdewitt'):
+            rendered = ['uv', 'run', 'python', *rest]
+        else:
+            rendered = ['uv', 'run', 'python', *rest]
+    else:
+        return line
+    rewritten = shlex.join(rendered)
+    return f'{rewritten}  #{tail}' if separator else rewritten
+
+
 # Which artifact metadata field a command's own reader needs. This is the one place
 # that says "this command cannot apply to that artifact", so the advertisement, the
 # refusal and the audit read the same table instead of guessing at each other. Only
