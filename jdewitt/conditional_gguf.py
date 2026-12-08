@@ -226,6 +226,59 @@ def realise_conditional_rows(path, spec, tensor_names=None):
     }
 
 
+def verification_claim(src, out):
+    """The recomputable fingerprint block: what a verifier checks instead of our word.
+
+    ``apply_conditional_gguf`` reports ``all_other_bytes_verbatim`` about its own write,
+    and a writer's self-report is not a check. This block is in the ``jdewitt-claim-v1``
+    shape `jdewitt verify --claim` already reads — a full-claim object carrying
+    ``pristine`` and ``edited`` records plus a ``fingerprint`` — so the untouched-tensor
+    guarantee is recomputed from the two files instead of believed:
+
+    * ``pristine.sha256`` / ``edited.sha256`` bind the block to this exact file pair, and
+      `verify` checks them before it compares any field, so a block lifted from another
+      run, or a file that changed after the claim, is a mismatch and not a pass;
+    * ``fingerprint`` holds the four fields `verify.compare_claim` recomputes from the
+      bytes: ``edited`` (how many tensors differ), ``untouched`` (how many are identical),
+      the layers those tensors sit in, and the stored types of the changed ones.
+
+    What the fingerprint covers, stated rather than left to be discovered. For every
+    tensor named in the base header it compares the stored type, the dims and the stored
+    bytes; a tensor that is missing, retyped, reshaped or changed in any single byte is
+    counted as edited, so one flipped byte inside a tensor this edit did not touch is
+    visible as ``untouched`` dropping below the claim. It covers **tensor bytes only**:
+    the GGUF header and KV-metadata region and any bytes after the last tensor are not
+    tensor data and no per-tensor compare sees them. That part of the file is covered by
+    the whole-file digests above instead, which `verify` checks first through
+    ``claim_binding`` — a flipped byte there is a mismatch at binding time, before the
+    fingerprint is even consulted. The ``coverage`` field says all of this in the record
+    so a reader is not left to infer it.
+    """
+    from .storage import file_digest
+    from .verify import CLAIM_SCHEMA, fingerprint_claim
+
+    src, out = Path(src), Path(out)
+    return {
+        'schema': CLAIM_SCHEMA,
+        'pristine': {'path': str(src), 'sha256': file_digest(src),
+                     'bytes': src.stat().st_size},
+        'edited': {'path': str(out), 'sha256': file_digest(out),
+                   'bytes': out.stat().st_size},
+        'fingerprint': fingerprint_claim(src, out),
+        'coverage': {
+            'fingerprint': ('stored type, dims and bytes of every tensor named in the base '
+                            'header; a single changed, retyped or reshaped tensor is counted'),
+            'not_covered_by_fingerprint': ['GGUF header and KV-metadata bytes',
+                                           'bytes after the last tensor'],
+            'covered_instead_by': ('pristine.sha256 / edited.sha256, whole-file digests that '
+                                   'verify checks before it compares any field'),
+            'recomputed_by': ('jdewitt verify --claim <record> --pristine <base> --edited '
+                              '<edited>'),
+            'fields_recomputed': ['edited', 'untouched', 'layers', 'edit_type'],
+        },
+    }
+
+
 def apply_conditional_gguf(src, out, spec, *, sidecar=None, tensor_names=None, record=None):
     """Apply a diode spec to ``src`` and write ``out`` plus a revert log.
 
@@ -431,6 +484,12 @@ def export_and_verify(src, out, spec, *, sidecar=None, record=None, tensor_names
     report['row_scope'] = scope
     report['row_scope_after_revert'] = {key: after[key] for key in
                                         ('identical', 'tensors', 'unexpected_changes')}
+    # The untouched-tensor guarantee as a check, not a self-report: the same block
+    # `jdewitt verify --claim <this record>` recomputes from the two files. It goes in
+    # the record so the artifact ships with the claim a verifier needs, and it is taken
+    # here — after the revert proof, on the bytes that ship — so it describes this
+    # artifact and no other.
+    report['claim'] = verification_claim(src, out)
     report['stored_rows'] = stored['rows']
     report['revert_proof'] = restored
     report['gate_unmeasured'] = {

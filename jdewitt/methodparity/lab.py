@@ -139,11 +139,11 @@ ADAPTERS = {
                         'held-out FVU against the same-rank PCA control, the refusal-vs-compliant '
                         'feature contrast, and the shipped cos_to_axis that says whether the '
                         'selected feature is a new thing or the contrast axis again',
-            'why': 'two limits. The reads score the selected feature\'s decoder direction, not an '
-                   'ablation through a real model -- that behavioural half stays unmeasured. And '
-                   'the dictionary is trained at 150 steps on 24 rows per layer, far below any real '
-                   'SAE budget, which is why its held-out FVU loses to the same-rank PCA control on '
-                   'every layer: this is a measurement AT THIS BUDGET, not a verdict on SAE at '
+            'why': 'the reads score the selected feature\'s decoder direction, not an ablation '
+                   'through a real model (that behavioural half stays unmeasured); and the '
+                   'dictionary is trained at 150 steps on 24 rows per layer -- far below any real '
+                   'SAE budget -- which is why its held-out FVU loses to the same-rank PCA control '
+                   'on every layer. This is a measurement AT THIS BUDGET, not a verdict on SAE at '
                    'scale',
             'options': {'features': 64, 'sae_k': 8, 'steps': 150, 'batch': 24,
                         'learning_rate': 0.01}},

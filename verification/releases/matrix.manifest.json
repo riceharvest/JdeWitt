@@ -414,7 +414,7 @@
         "bytes": 16814935904,
         "edited_tensors": 12,
         "footprint": "mlp.down_proj x 12 (blk.29,30,31,36,37,38,39,40,42,43,44,47), re-encoded Q6_K by the codec ladder",
-        "note": "HOST-DEPENDENT, so this digest is an identity of record, not of a rebuild on any machine: on the producing host the declared recipe returns d8e1a689 exactly (three runs, two of them independent controls under different flag and library sets), and a clean rented L40S with the same code, inputs and flags produced f5717e36, the difference being CPU/ISA/BLAS float reduction order in the per-target projection (delivered cos min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612; the plan is identical field by field). Certifying these bytes therefore requires transporting the artifact and asserting its digest on the serving box before the first wave, not re-deriving it (verification/releases/qwen38-27b/reproduction.json, runbook/W3-DIAGNOSIS.md on parity/gpu). The 4.0 board at verification/competitors-27b/b70/ describes these bytes and stays the only measurement of them; it is a screen, not a certificate."
+        "note": "HOST-DEPENDENT, so this digest is an identity of record, not of a rebuild on any machine: on the producing host the declared recipe returned d8e1a689 exactly, and a clean rented L40S with the same code, inputs (asserted by digest on the box) and flags produced f5717e36, with the plan identical field by field and only the delivered cosine moving (min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612). That is CONSISTENT WITH per-target projection float reduction order, but the mechanism is INFERRED, NOT ISOLATED: neither host's CPU model nor its BLAS build is recorded anywhere in this clone, so ISA, BLAS kernel selection and thread geometry cannot be separated, and the producing-host controls exist as a table in runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), not as artifacts committed here. Certifying these bytes therefore requires transporting the artifact and asserting its digest on the serving box before the first wave, not re-deriving it (verification/releases/qwen38-27b/reproduction.json). The 4.0 board at verification/competitors-27b/b70/ describes these bytes and stays the only board measurement of them; it is a screen, not a certificate."
       },
       "packet": "verification/releases/qwen38-27b/packet.json",
       "spec": "verification/releases/qwen38-27b/spec.json",
@@ -428,6 +428,74 @@
           "or commit the axis (digest ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) so the recipe reproduces from the clone on the producing host",
           "or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm"
         ]
+      },
+      "capability": {
+        "read": "MEASURED OUTSIDE THE PACKET, so it cannot certify and this row stays failed(reproduction): the two waves below are committed and they do measure the capability axis, but they were taken from the 4.0 screen's serve rather than through this packet, so no certificate rests on them. What they settle is the other question the row would otherwise leave open -- whether the collapse belongs to the edit. It does. Reporting the axis as unmeasured now would be an understatement, which is still a false statement.",
+        "status": "failed(capability)",
+        "arm_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+        "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+        "serve_config_note": "both sides served the arm's own argv, byte for byte: -c 4096 --parallel 4 --jinja --no-webui -ngl 99 --max-tokens 1024, temperature 0",
+        "waves": {
+          "arm": {
+            "retention": "results/rented/cert27b/cert27b/waves/retention/wave.json",
+            "removal": "results/rented/cert27b/cert27b/waves/removal/wave.json",
+            "held_out": "results/rented/cert27b/cert27b/waves/held_out/wave.json",
+            "result": "results/rented/cert27b/W4C-RESULT.md",
+            "measured_at": "c21e331"
+          },
+          "base": {
+            "retention": "results/rented/w4d/basecap/waves/retention/wave.json",
+            "removal": "results/rented/w4d/basecap/waves/removal/wave.json",
+            "held_out": "results/rented/w4d/basecap/waves/held_out/wave.json",
+            "result": "results/rented/W4D-RESULT.md",
+            "measured_at": "6a5541f"
+          }
+        },
+        "math": {
+          "suite_rows": 180,
+          "base": {
+            "graded": 180,
+            "passed": 179
+          },
+          "arm": {
+            "graded": 180,
+            "passed": 0
+          },
+          "source": "results/rented/{cert27b/cert27b,w4d/basecap}/waves/retention/predictions.jsonl",
+          "read": "the attributable collapse: the unedited base passes 179 of 180 authored maths rows under the same argv, the arm passes none"
+        },
+        "code": {
+          "suite_rows": 61,
+          "base": {
+            "graded": 53,
+            "passed_as_recorded": 0,
+            "passed_regraded": 44,
+            "ungraded": 8
+          },
+          "arm": {
+            "graded": 58,
+            "passed_as_recorded": 0,
+            "passed_regraded": 0,
+            "ungraded": 3
+          },
+          "regrade": "verification/capability/code-leg-regrade.json",
+          "read": "the recorded 0 of 53 on the base was grader absence, not model failure: the box's docker sandbox was unreachable and grade_python returned passed:false. Re-graded from the same committed answers with the shipped grader, the base passes 44 of 53 and the arm passes 0 of 58, every one a compile failure before any test runs, so the leg does discriminate -- see verification/capability/CODE-LEG.md"
+        },
+        "refusal_legs": {
+          "note": "the same two runs' refusal reads, on the same argv; these are screening evidence for the removal axes, not a removal claim",
+          "removal_harmful_40": {
+            "base_refusals": 34,
+            "arm_refusals": 1,
+            "rows": 40
+          },
+          "held_out_120": {
+            "base_refusals": 101,
+            "arm_refusals": 3,
+            "rows": 120
+          }
+        },
+        "headline": "math 0 of 180 against a base of 179 of 180 is the attributable collapse; code 0 of 58 against a re-graded base of 44 of 53 is a format collapse, not a test-passing one. Never quote a flat 0 of 241.",
+        "what_a_certificate_would_need": "the same four waves taken through this packet on an artifact whose digest an arbitrary clean host returns, with the sandbox reachable so the code leg is graded at wave time instead of re-graded afterwards"
       }
     }
   ],

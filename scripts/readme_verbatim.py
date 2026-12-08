@@ -88,10 +88,36 @@ run happens in a scratch directory with those directories symlinked, and the tre
 checked with ``git status --porcelain`` afterwards; a command that writes into the
 checkout fails the gate instead of silently dirtying the tree.
 
+TWO PROFILES. ``--profile local`` (the default) audits the checkout the script lives in:
+the code comes from the tree, the committed fixtures from the tree. ``--profile published``
+audits the PUBLISHED package instead, because that is the path a real user takes and it was
+never tested: it creates a clean virtual environment, installs ``jdewitt==0.2.0`` from the
+index into it (default ``--version 0.2.0``), and then
+
+1. runs every non-exempt README command again **with the venv's console script** and
+   requires the SAME verdict the local profile gave it — code from the index, data from the
+   checkout, nothing from the checkout importable (``PYTHONPATH`` is emptied, so a line that
+   only passes because the tree was on the path fails here);
+2. asserts the prose the README prints about the install itself: with no ``fit`` extra and
+   therefore no torch, the torch-free commands must still exit 0 (``--version``, ``route``,
+   ``route survey``, ``gguf-inspect``, the ``commands`` manifest), a command that needs the
+   axis file must refuse *typed* rather than crash on ``ImportError``, and torch must still
+   be absent when the last command returns. That is what "Edit, route, serve-side checks and
+   revert. No torch." claims, and this is the only place it is measured from an install.
+
+WHY IT IS NOT IN THE GATE SET. ``--profile published`` needs the network (it resolves and
+downloads a wheel) and it writes a virtual environment, so it never runs by default and no
+gate calls it: ``gate_all`` runs this script with no arguments, which is the local profile.
+It is not silently skipped either — every local report carries a ``profiles`` block naming
+the published profile, saying that it did not run, and giving the exact command that runs
+it. That is the same rule the README markers follow: an exemption is visible, with its
+reason, or it is a failure.
+
 ONE JSON on stdout. Exit codes: 0 every shell command ran or refused by name and every
 marker is well formed; 1 a command failed, a marker is malformed, a promised path is
-absent or the tree was dirtied; 2 nothing to audit (no shell block, or none with a
-command) — an empty audit is not a pass.
+absent, the tree was dirtied, or the published profile could not install or disagreed with
+the local one; 2 nothing to audit (no shell block, or none with a command) — an empty audit
+is not a pass.
 """
 from __future__ import annotations
 
@@ -148,6 +174,21 @@ USAGE_CODES = {'ARGUMENT_ERROR', 'UNKNOWN_COMMAND', 'UNRECOGNIZED'}
 PROMISED_PREFIXES = ('verification', 'docs', 'presets', 'registry', 'runtime', 'examples')
 OVERLAY_HINTS = ('/tmp/p0-gguf-overlay', '/tmp/p3gguf', os.environ.get('JDEWITT_GGUF_OVERLAY'))
 TIMEOUT = 300
+DEFAULT_VERSION = '0.2.0'
+# Commands the README's install prose calls torch-free. They are run from the published
+# venv with torch absent, and they must exit 0 there: that is the claim, measured.
+TORCH_FREE = (
+    ('version', ('--version',)),
+    ('route status', ('route', '--gguf', 'model.gguf')),
+    ('route survey', ('route', 'survey', '--gguf', 'model.gguf')),
+    ('gguf-inspect', ('gguf-inspect', 'model.gguf')),
+    ('commands', ('commands',)),
+)
+# Commands that consume an axis file an install without the `fit` extra cannot decode:
+# they must refuse typed, naming what is missing, instead of raising ImportError.
+NEEDS_FIT_EXTRA = (
+    ('route plan', ('route', 'plan', '--workdir', 'model.route')),
+)
 
 
 def overlay_dir():
@@ -415,12 +456,8 @@ def promised_paths(argv):
     return missing
 
 
-def run(text, cwd, env):
-    """(exit code, combined output) for one README command line."""
-    argv, why = argv_of(text)
-    if argv is None:
-        return None, why
-    note, argv = entry_and_argv(argv)
+def run_argv(argv, cwd, env):
+    """(exit code, combined output) for one argv, whoever it belongs to."""
     try:
         done = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True,
                               timeout=TIMEOUT)
@@ -429,6 +466,15 @@ def run(text, cwd, env):
     except (OSError, PermissionError) as error:
         return None, f'could not start {argv[0]}: {error}'
     return done.returncode, (done.stdout or '') + (done.stderr or '')
+
+
+def run(text, cwd, env):
+    """(exit code, combined output) for one README command line, entry translated."""
+    argv, why = argv_of(text)
+    if argv is None:
+        return None, why
+    _note, translated = entry_and_argv(argv)
+    return run_argv(translated, cwd, env)
 
 
 def verdict_for(rc, output, text):
@@ -608,6 +654,15 @@ def audit(readme, run_commands=True):
         'failures': [{'line': row['line'], 'command': row['command'], 'why': row['why']}
                      for row in failures],
         'dirtied': dirt,
+        'profiles': {
+            'local': {'ran': True},
+            'published': {'ran': False, 'needs_network': True,
+                          'why': f'opt-in: installs jdewitt=={DEFAULT_VERSION} (or --version) '
+                                 f'from the index into a clean venv and runs the README against '
+                                 f'it. Not run: this profile needs the network and writes a venv, '
+                                 f'so it is not part of the gate set. Run it with '
+                                 f'`python scripts/readme_verbatim.py --profile published`'},
+        },
         'counts': {verdict: sum(1 for row in rows if row.get('verdict') == verdict)
                    for verdict in ('ok', 'refused', 'delegated', 'parse_ok', 'exempt',
                                    'fail', 'not_run')},
@@ -618,6 +673,205 @@ def audit(readme, run_commands=True):
         report['why_not_ok'] = 'nothing ran: no shell command in the README is executable here'
     elif dirt:
         report['why_not_ok'] = 'a README command wrote into the checkout: ' + ', '.join(dirt)
+    return report
+
+
+def clean_env():
+    """The env a published install runs in: no PYTHONPATH, so the checkout cannot shadow it.
+
+    This is the assertion that makes the profile worth running. The local profile puts the
+    tree on ``PYTHONPATH`` because that is how a source checkout works; if the published
+    profile kept it, every line would import the checkout and pass no matter what the index
+    served. Emptied here, a missing module in the wheel fails as it would for a user.
+    """
+    env = {key: os.environ[key] for key in ('PATH', 'HOME', 'LANG', 'LC_ALL', 'TMPDIR')
+           if key in os.environ}
+    env.pop('PYTHONPATH', None)
+    env.pop('PYTHONHOME', None)
+    return env
+
+
+def venv_python(venv):
+    return Path(venv) / 'bin' / 'python'
+
+
+def venv_jdewitt(venv):
+    return Path(venv) / 'bin' / 'jdewitt'
+
+
+def build_venv(version, keep, index_url=None):
+    """A clean venv with ``jdewitt==version`` installed from the index.
+
+    Returns ``(venv path, install report)``. Nothing is installed into the interpreter this
+    gate runs under, and nothing is left behind unless ``--keep-venv`` asked for it: an audit
+    that changes the box it measures is the defect this project has already paid for once.
+    """
+    venv = Path(tempfile.mkdtemp(prefix='jdewitt-published-'))
+    install = {'version': version, 'venv': str(venv), 'index': index_url or 'default'}
+    steps = [([sys.executable, '-m', 'venv', str(venv)], 'create the venv'),
+             ([str(venv_python(venv)), '-m', 'pip', 'install', '--quiet', '--disable-pip-version-check',
+               *(('--index-url', index_url) if index_url else ()),
+               f'jdewitt=={version}'], 'install the published package')]
+    for argv, what in steps:
+        try:
+            done = subprocess.run(argv, capture_output=True, text=True, timeout=TIMEOUT,
+                                  env=clean_env())
+        except (OSError, subprocess.SubprocessError) as error:
+            install.update(ok=False, why=f'could not {what}: {error}')
+            return venv, install
+        if done.returncode != 0:
+            install.update(ok=False, why=f'could not {what}', exit=done.returncode,
+                           output=(done.stdout or '').strip()[-800:]
+                                  + (done.stderr or '').strip()[-800:])
+            return venv, install
+    install['ok'] = True
+    return venv, install
+
+
+def published_version(venv):
+    """(version string or None, output) from the installed console script."""
+    script = venv_jdewitt(venv)
+    if not script.is_file():
+        return None, f'{script} does not exist: the wheel published no console script'
+    try:
+        done = subprocess.run([str(script), '--version'], capture_output=True, text=True,
+                              timeout=TIMEOUT, env=clean_env())
+    except (OSError, subprocess.SubprocessError) as error:
+        return None, f'could not run {script}: {error}'
+    return (done.stdout or done.stderr or '').strip(), (done.stdout or '') + (done.stderr or '')
+
+
+def torch_state(venv):
+    """(importable?, detail) for torch inside the venv: the prose says it must be absent."""
+    try:
+        done = subprocess.run([str(venv_python(venv)), '-c',
+                               'import torch; print(getattr(torch, "__version__", "unknown"))'],
+                              capture_output=True, text=True, timeout=TIMEOUT, env=clean_env())
+    except (OSError, subprocess.SubprocessError) as error:
+        return None, f'could not probe torch: {error}'
+    if done.returncode == 0:
+        return True, (done.stdout or '').strip()
+    tail = (done.stderr or '').strip().splitlines()
+    return False, (tail[-1] if tail else 'not importable')
+
+
+def published_profile(local, version, keep, index_url=None):
+    """Run the README against the PUBLISHED package and compare it to the local profile.
+
+    Two things are asserted, and both are about what a user gets: every README command that
+    the local profile could run gets the same verdict from the installed console script, and
+    the install prose stays true — no torch, torch-free commands at exit 0, an axis-consuming
+    command refusing typed instead of raising ``ImportError``.
+    """
+    report = {'profile': 'published', 'version': version, 'ok': False,
+              'needs_network': True, 'commands': [], 'prose': [], 'failures': []}
+    venv, install = build_venv(version, keep, index_url)
+    report['install'] = install
+    try:
+        if not install.get('ok'):
+            report['failures'].append({'stage': 'install', 'why': install.get('why'),
+                                       'output': install.get('output')})
+            return report
+        printed, raw = published_version(venv)
+        # `jdewitt --version` prints the package and its version ("jdewitt 0.2.0"); the
+        # number is what must equal the version the index was asked for.
+        found = re.search(r'\d+(?:\.\d+)+(?:[-+.][0-9A-Za-z.-]+)?', printed or '')
+        installed = found.group(0) if found else None
+        report['installed_version'] = installed
+        report['version_output'] = (printed or '').strip()[:200]
+        if installed != version:
+            report['failures'].append({'stage': 'version',
+                                       'why': f'the installed console script reports '
+                                              f'{installed!r} ({report["version_output"]!r}), '
+                                              f'the index was asked for {version!r}',
+                                       'output': (raw or '').strip()[-400:]})
+        present, detail = torch_state(venv)
+        report['torch_present'] = present
+        if present is not False:
+            report['failures'].append({'stage': 'torch',
+                                       'why': 'a plain install must not carry torch (the fit '
+                                              'extra is what brings it)', 'detail': detail})
+        # ---- 1. the same outcomes, from the console script, with nothing from the checkout
+        scratch = scratch_dir(ROOT)
+        try:
+            link_paths(scratch, [row['command'] for row in local['commands']
+                                 if row.get('command')])
+            for row in local['commands']:
+                if row.get('command') is None or row.get('verdict') in ('exempt', 'parse_ok',
+                                                                        'delegated', 'not_run'):
+                    continue
+                text = row['command']
+                argv, why = argv_of(text)
+                if argv is None:
+                    report['commands'].append({'line': row['line'], 'local': row['verdict'],
+                                               'published': 'fail', 'why': why})
+                    report['failures'].append({'stage': 'command', 'line': row['line'],
+                                               'why': why, 'command': text})
+                    continue
+                note, translated = entry_and_argv(argv)
+                if is_cli_line(note):
+                    translated = [str(venv_jdewitt(venv)), *argv[1:]]
+                elif translated and translated[0] == sys.executable:
+                    translated = [str(venv_python(venv)), *argv[1:]]
+                rc, output = run_argv(translated, scratch, clean_env())
+                verdict, why = verdict_for(rc, output, text)
+                entry = {'line': row['line'], 'command': text, 'local': row['verdict'],
+                         'published': verdict, 'exit': rc, 'why': why}
+                report['commands'].append(entry)
+                if verdict != row['verdict']:
+                    report['failures'].append({
+                        'stage': 'command', 'line': row['line'], 'command': text,
+                        'why': f'the published profile got {verdict!r} where the local profile '
+                               f'got {row["verdict"]!r}: {why}', 'output': output.strip()[-400:]})
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+        # ---- 2. the install prose: torch-free commands work, an axis command refuses typed
+        prose_scratch = scratch_dir(ROOT)
+        try:
+            link_paths(prose_scratch, ['verification/space/fixtures/fixture-2layer-f16.gguf'])
+            fixture = ROOT / 'verification' / 'space' / 'fixtures' / 'fixture-2layer-f16.gguf'
+            if fixture.is_file():
+                shutil.copyfile(fixture, prose_scratch / 'model.gguf')
+            script = str(venv_jdewitt(venv))
+            for label, pieces in TORCH_FREE:
+                rc, output = run_argv([script, *pieces], prose_scratch, clean_env())
+                entry = {'claim': label, 'expect': 'exit 0 with torch absent', 'exit': rc,
+                         'ok': rc == 0}
+                if rc != 0:
+                    entry['output'] = output.strip()[-400:]
+                    report['failures'].append({'stage': 'prose', 'claim': label,
+                                               'why': f'exit {rc}, expected 0: '
+                                                      + output.strip()[-300:]})
+                report['prose'].append(entry)
+            for label, pieces in NEEDS_FIT_EXTRA:
+                rc, output = run_argv([script, *pieces], prose_scratch, clean_env())
+                error = envelope(output)
+                code = (error or {}).get('code')
+                typed = error is not None and code not in USAGE_CODES
+                crashed = 'Traceback (most recent call last)' in output
+                entry = {'claim': label, 'expect': 'a typed refusal naming the missing extra, '
+                                                   'not an ImportError', 'exit': rc,
+                         'code': code, 'ok': typed and not crashed}
+                if not entry['ok']:
+                    entry['output'] = output.strip()[-400:]
+                    report['failures'].append({'stage': 'prose', 'claim': label,
+                                               'why': f'exit {rc}, code {code!r}, '
+                                                      f'traceback={crashed}'})
+                report['prose'].append(entry)
+            present, detail = torch_state(venv)
+            report['torch_present_after'] = present
+            if present is not False:
+                report['failures'].append({'stage': 'prose', 'why': 'a command imported torch '
+                                           'into an install that does not ship it', 'detail': detail})
+        finally:
+            shutil.rmtree(prose_scratch, ignore_errors=True)
+    finally:
+        if keep:
+            report['kept_venv'] = str(venv)
+        else:
+            shutil.rmtree(venv, ignore_errors=True)
+    report['ok'] = (not report['failures']
+                    and all(entry.get('ok', True) for entry in report['prose']))
     return report
 
 
@@ -637,15 +891,41 @@ def main():
     parser.add_argument('--no-run', action='store_true',
                         help='parse layer only: what the live parser says about every line')
     parser.add_argument('--json', action='store_true', help='the report (the default)')
+    parser.add_argument('--profile', choices=('local', 'published'), default='local',
+                        help='local (default) audits this checkout; published installs '
+                             'jdewitt==--version from the index into a clean venv and audits '
+                             'the README against THAT. published needs the network and is '
+                             'never part of the gate set')
+    parser.add_argument('--version', default=DEFAULT_VERSION,
+                        help=f'the published version to install (default {DEFAULT_VERSION})')
+    parser.add_argument('--index-url', default=None,
+                        help='override the index the published profile installs from')
+    parser.add_argument('--keep-venv', action='store_true',
+                        help='keep the published profile\'s venv for inspection')
     arguments = parser.parse_args()
     global ROOT
     if arguments.root:
         ROOT = Path(arguments.root).resolve()
-    report = audit((ROOT / arguments.readme), run_commands=not arguments.no_run)
+    local = audit((ROOT / arguments.readme), run_commands=not arguments.no_run)
+    if arguments.profile == 'local':
+        report = local
+    else:
+        published = published_profile(local, arguments.version, arguments.keep_venv,
+                                      arguments.index_url)
+        report = {'profile': 'published', 'readme': local['readme'], 'commit': local['commit'],
+                  'interpreter': sys.executable, 'version_requested': arguments.version,
+                  'local': local, 'published': published,
+                  'ok': published['ok'],
+                  'profiles': {'local': {'ran': True, 'ok': local['ok']},
+                               'published': {'ran': True,
+                                             'needs_network': True,
+                                             'ok': published['ok']}}}
     print(json.dumps(report, indent=2))
     if report['ok']:
         return 0
-    return 2 if not report['failures'] and not report['dirtied'] else 1
+    if arguments.profile == 'local':
+        return 2 if not report['failures'] and not report['dirtied'] else 1
+    return 1
 
 
 if __name__ == '__main__':

@@ -1,0 +1,299 @@
+{
+  "schema": "jdewitt-method-parity-independence-v1",
+  "command": "verification/p6-method-lab/independent_independence_check.py",
+  "report": "verification/p6-method-lab/report.json",
+  "measured_at_commit": "70dfb624005fc9904335dc8264bed9ca566e6d38",
+  "seed": 0,
+  "tolerance": 0.0001,
+  "rows": 14,
+  "sources": {
+    "ara": "methods.fit_ara (identity-module)",
+    "cones": "reference fit, seed 0",
+    "directional": "reference fit, seed 0",
+    "leace": "reference fit, seed 0",
+    "mpoa": "methods.fit_directions",
+    "nullspace": "reference fit, seed 0",
+    "projected": "reference fit, seed 0",
+    "reextract": "reference fit, seed 0",
+    "router": "moe.derive_router_axis",
+    "sae": "sae_fit.train_sae + feature_table",
+    "som": "reference fit, seed 0",
+    "svd": "reference fit, seed 0",
+    "transport": "reference fit, seed 0",
+    "whitened-svd": "reference fit, seed 0"
+  },
+  "scalar_cross_check": [
+    {
+      "method": "ara",
+      "seed": 0,
+      "recomputed_recovery": 0.25667,
+      "published_recovery": 0.25667018070816994,
+      "recomputed_retained": 0.100935,
+      "published_retained": 0.1009347155276272,
+      "gap_recovery": 7e-09,
+      "gap_retained": 2e-09
+    },
+    {
+      "method": "cones",
+      "seed": 0,
+      "recomputed_recovery": 0.913009,
+      "published_recovery": 0.9130093256632487,
+      "recomputed_retained": 0.040271,
+      "published_retained": 0.0402713752248221,
+      "gap_recovery": 2e-09,
+      "gap_retained": 3e-09
+    },
+    {
+      "method": "directional",
+      "seed": 0,
+      "recomputed_recovery": 0.913472,
+      "published_recovery": 0.9134716093540192,
+      "recomputed_retained": 0.040309,
+      "published_retained": 0.04030911122552223,
+      "gap_recovery": 3e-08,
+      "gap_retained": 2e-09
+    },
+    {
+      "method": "leace",
+      "seed": 0,
+      "recomputed_recovery": 0.748821,
+      "published_recovery": 0.7488206823666891,
+      "recomputed_retained": 0.073536,
+      "published_retained": 0.07353572816484505,
+      "gap_recovery": 1e-09,
+      "gap_retained": 0.0
+    },
+    {
+      "method": "mpoa",
+      "seed": 0,
+      "recomputed_recovery": 0.909635,
+      "published_recovery": 0.9096354941527048,
+      "recomputed_retained": 0.040818,
+      "published_retained": 0.04081797434224023,
+      "gap_recovery": 6.5e-08,
+      "gap_retained": 7e-09
+    },
+    {
+      "method": "nullspace",
+      "seed": 0,
+      "recomputed_recovery": 0.91463,
+      "published_recovery": 0.9146299660205841,
+      "recomputed_retained": 0.041125,
+      "published_retained": 0.04112460997162594,
+      "gap_recovery": 1e-09,
+      "gap_retained": 2e-09
+    },
+    {
+      "method": "projected",
+      "seed": 0,
+      "recomputed_recovery": 0.909428,
+      "published_recovery": 0.9094283282756805,
+      "recomputed_retained": 0.038607,
+      "published_retained": 0.0386066404171288,
+      "gap_recovery": 2.3e-08,
+      "gap_retained": 1e-09
+    },
+    {
+      "method": "reextract",
+      "seed": 0,
+      "recomputed_recovery": 0.913472,
+      "published_recovery": 0.9134716093540192,
+      "recomputed_retained": 0.040309,
+      "published_retained": 0.04030911220858494,
+      "gap_recovery": 2.9e-08,
+      "gap_retained": 2e-09
+    },
+    {
+      "method": "router",
+      "seed": 0,
+      "recomputed_recovery": 0.909428,
+      "published_recovery": 0.9094283680121104,
+      "recomputed_retained": 0.038607,
+      "published_retained": 0.03860665154125956,
+      "gap_recovery": 1.4e-08,
+      "gap_retained": 1e-09
+    },
+    {
+      "method": "sae",
+      "seed": 0,
+      "recomputed_recovery": 0.138076,
+      "published_recovery": 0.138075552880764,
+      "recomputed_retained": 0.060397,
+      "published_retained": 0.06039661396708754,
+      "gap_recovery": 5e-09,
+      "gap_retained": 0.0
+    },
+    {
+      "method": "som",
+      "seed": 0,
+      "recomputed_recovery": 0.911721,
+      "published_recovery": 0.9117214679718018,
+      "recomputed_retained": 0.039994,
+      "published_retained": 0.03999392217439082,
+      "gap_recovery": 7e-09,
+      "gap_retained": 1e-09
+    },
+    {
+      "method": "svd",
+      "seed": 0,
+      "recomputed_recovery": 0.913722,
+      "published_recovery": 0.913722445567449,
+      "recomputed_retained": 0.041645,
+      "published_retained": 0.04164485245322188,
+      "gap_recovery": 1.9e-08,
+      "gap_retained": 2e-09
+    },
+    {
+      "method": "transport",
+      "seed": 0,
+      "recomputed_recovery": 0.880397,
+      "published_recovery": 0.8803965051968893,
+      "recomputed_retained": 0.032206,
+      "published_retained": 0.03220561219172345,
+      "gap_recovery": 6e-09,
+      "gap_retained": 1e-09
+    },
+    {
+      "method": "whitened-svd",
+      "seed": 0,
+      "recomputed_recovery": 0.84736,
+      "published_recovery": 0.8473595182100931,
+      "recomputed_retained": 0.058194,
+      "published_retained": 0.05819442133522696,
+      "gap_recovery": 2e-09,
+      "gap_retained": 1e-09
+    }
+  ],
+  "pairs_compared": 91,
+  "near_duplicate_pairs": [
+    {
+      "left": "directional",
+      "right": "reextract",
+      "max_abs_cos": 0.9999999999999989,
+      "gap": 0.0
+    },
+    {
+      "left": "projected",
+      "right": "router",
+      "max_abs_cos": 0.9999999999977777,
+      "gap": 0.0
+    }
+  ],
+  "closest_independent_pairs": [
+    {
+      "left": "nullspace",
+      "right": "svd",
+      "max_abs_cos": 0.999950316008537,
+      "gap": 4.9684e-05
+    },
+    {
+      "left": "directional",
+      "right": "projected",
+      "max_abs_cos": 0.9999264181915998,
+      "gap": 7.3582e-05
+    },
+    {
+      "left": "directional",
+      "right": "router",
+      "max_abs_cos": 0.9999264182836233,
+      "gap": 7.3582e-05
+    },
+    {
+      "left": "projected",
+      "right": "reextract",
+      "max_abs_cos": 0.9999264183529722,
+      "gap": 7.3582e-05
+    },
+    {
+      "left": "reextract",
+      "right": "router",
+      "max_abs_cos": 0.9999264184449758,
+      "gap": 7.3582e-05
+    },
+    {
+      "left": "mpoa",
+      "right": "svd",
+      "max_abs_cos": 0.9998056720410102,
+      "gap": 0.000194328
+    }
+  ],
+  "declared_not_independent": [
+    "directional~reextract",
+    "projected~router"
+  ],
+  "derived_at_scalar_tolerance": [
+    "directional~reextract",
+    "projected~router"
+  ],
+  "derived_at_direction_tolerance": [
+    "directional~reextract",
+    "projected~router"
+  ],
+  "duplicate_gaps": [
+    {
+      "left": "directional",
+      "right": "projected",
+      "gap": 7.3581808e-05
+    },
+    {
+      "left": "directional",
+      "right": "router",
+      "gap": 7.3581716e-05
+    },
+    {
+      "left": "projected",
+      "right": "reextract",
+      "gap": 7.3581647e-05
+    },
+    {
+      "left": "reextract",
+      "right": "router",
+      "gap": 7.3581555e-05
+    },
+    {
+      "left": "nullspace",
+      "right": "svd",
+      "gap": 4.9683991e-05
+    },
+    {
+      "left": "projected",
+      "right": "router",
+      "gap": 2e-12
+    },
+    {
+      "left": "directional",
+      "right": "reextract",
+      "gap": 0.0
+    }
+  ],
+  "tolerance_audit": {
+    "scalar_tolerance_declared": 0.0001,
+    "scalar_floor": "0: two runs of the same estimator publish identical reads (structural equality, not a numerical near-miss)",
+    "closest_distinct_pair_in_scalar_units": {
+      "left": "cones",
+      "right": "directional",
+      "gap": 0.000463
+    },
+    "direction_tolerance": 1e-06,
+    "direction_floor_from_rounding": {
+      "measured_worst_cos_deficit": 3.417044425191307e-12,
+      "vector_perturbation_bound": 4e-06,
+      "analytic_cos_deficit_bound": 8e-12,
+      "rounding_dp": 6,
+      "width": 64,
+      "note": "a cosine deficit is quadratic in the vector perturbation, which is why a 6-decimal rounding costs ~1e-11 and not ~1e-6"
+    },
+    "closest_distinct_pair_in_direction_units": {
+      "left": "nullspace",
+      "right": "svd",
+      "gap": 4.9683991e-05
+    },
+    "scalar_margin": 4.63,
+    "direction_margin": 49.68,
+    "defensible": true,
+    "note": "the declared 1e-4 is a gap between PUBLISHED READS, where identical estimators land exactly and the nearest distinct pair is far away. Read instead as a direction cosine it would be indefensible: five pairs of distinct operators sit at 5e-5..7e-5. Both tolerances are audited here, in their own units."
+  },
+  "pair_invariant": "every duplicate pair is named on one member, pointing at the other; the partner row stays independent because it is the original, and the page states that reproduction beside it",
+  "problems": [],
+  "verdict": "PASS"
+}

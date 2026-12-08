@@ -388,6 +388,42 @@ def _xpu_kernel_check():
             'note':CUDA_SECONDARY_NOTE if backend['rank']!='primary' else 'B70 primary backend; CUDA is second-rank and was not used here.'}
 
 
+def _is_digest(value):
+    """A sha256 as this project spells it: 64 lowercase hex characters."""
+    return isinstance(value, str) and len(value) == 64 and all(
+        character in '0123456789abcdef' for character in value)
+
+
+def _require_spec_identity(report):
+    """The spec is this operator's input, so the record must name its bytes.
+
+    `edit.require_record_identity` holds the record to the artifact, the runtime block and
+    the bytes written; it cannot know that this operator also consumes a spec, so
+    `conditional.spec_sha256` and `spec_bytes` were decorative — both could be deleted and
+    the record still passed, which means two runs with different specs emit identical-looking
+    records. They are required here, with the contract's own code and wording, so a caller
+    branches on one vocabulary and an absent spec identity refuses exactly as an absent
+    output digest does.
+    """
+    from .errors import EditRefused
+
+    block = report.get('conditional') or {}
+    missing = []
+    if block.get('spec') is None:
+        missing.append('conditional.spec')
+    if not _is_digest(block.get('spec_sha256')):
+        missing.append('conditional.spec_sha256')
+    if type(block.get('spec_bytes')) is not int:
+        missing.append('conditional.spec_bytes')
+    if missing:
+        raise EditRefused(
+            'RECORD_IDENTITY_MISSING',
+            'this conditional edit record cannot name the spec it ran, so it is not evidence: '
+            'missing ' + ', '.join(missing) + '. A spec path alone is re-read as if it still '
+            'held the bytes this record used, and two different specs would emit records that '
+            'look the same.')
+
+
 def _conditional_edit(args):
     """`edit --conditional-spec SPEC`: the MLP-neuron diode, not an axis projection.
 
@@ -409,7 +445,9 @@ def _conditional_edit(args):
     """
     from .edit import (CONDITIONAL_METHOD, artifact_view, conditional_edit,
                        conditional_method, plan_edit, require_record_identity)
+    from .errors import EditRefused
     from .nextsteps import cli_line, module_form
+    from .storage import file_digest
 
     spec = getattr(args, 'conditional_spec', None)
     conflicting = [flag for flag, name in (('--records', 'records'), ('--axes', 'axes'),
@@ -429,6 +467,13 @@ def _conditional_edit(args):
                              'reason': method['reason'], 'detail': method.get('detail'),
                              'spec': str(spec), 'gate': method.get('gate'),
                              'plan': method.get('plan')}
+    # The spec's identity belongs to every record this operator emits, plan or apply: a plan
+    # is evidence about an operand too, and a plan record that cannot name the spec it read is
+    # the same defect one step earlier. Measured here, once, from the file.
+    spec_path = Path(str(spec))
+    spec_sha256, spec_bytes = file_digest(spec_path), spec_path.stat().st_size
+    report['conditional']['spec_sha256'] = spec_sha256
+    report['conditional']['spec_bytes'] = spec_bytes
     if method.get('ready'):
         report['chosen'] = CONDITIONAL_METHOD
         # The diode has no storage type to choose: the writer keeps every tensor in
@@ -438,7 +483,6 @@ def _conditional_edit(args):
                                   str(spec), '--apply', '--out',
                                   str(report.get('output') or 'OUT.gguf'))
         if args.apply:
-            from .storage import file_digest
             # The record contract, on the only path that was exempt from it. Every other
             # apply path ends in `edit.require_record_identity` and refuses a record that
             # cannot name its base, its inputs and the bytes it wrote; this operator
@@ -448,8 +492,6 @@ def _conditional_edit(args):
             # the half of the contract that can be enforced before a byte moves.
             base_path = Path(str(args.gguf))
             base_sha256, base_bytes = file_digest(base_path), base_path.stat().st_size
-            spec_path = Path(str(spec))
-            spec_sha256, spec_bytes = file_digest(spec_path), spec_path.stat().st_size
             applied = conditional_edit(args, artifact, spec)
             # The writer must leave the EDITED bytes on disk. `export_and_verify`
             # reverts as part of its own check, so an output that hashes to the input
@@ -493,18 +535,36 @@ def _conditional_edit(args):
             # `output_sha256: null`: the writer's own identity was written into a nested
             # block no consumer reads. `artifact` is the header view built above, with the
             # base digest added; both digests are the ones already taken from the files.
-            claimed = applied.get('output_sha256')
-            if claimed is not None and claimed != after:
-                raise ValueError(
-                    f'the conditional-diode writer named {str(claimed)[:16]}... for {written} but '
-                    f'the file on disk hashes to {after[:16]}...: this record would certify bytes '
-                    f'that are not there, so nothing is reported as applied')
+            # BOTH halves of the identity, not just the digest. A writer that names the true
+            # digest with the wrong byte count would leave `output_bytes: 674336` beside
+            # `applied.output_bytes: 674335` in one record, and a record whose two size fields
+            # disagree certifies something no file satisfies.
+            after_bytes = written.stat().st_size
+            for key, measured in (('output_sha256', after), ('output_bytes', after_bytes)):
+                claimed = applied.get(key)
+                if claimed is None:
+                    continue
+                if claimed != measured:
+                    raise EditRefused(
+                        'RECORD_IDENTITY_CONFLICT',
+                        f'the conditional-diode writer named {key} {claimed!r} for {written}, '
+                        f'but the file on disk measures {measured!r}: this record would certify '
+                        f'bytes nothing satisfies, so nothing is reported as applied')
             report['artifact'] = {**artifact, 'base_sha256': base_sha256, 'bytes': base_bytes}
             report['output_sha256'] = after
-            report['output_bytes'] = written.stat().st_size
-            report['conditional']['spec'] = str(spec)
-            report['conditional']['spec_sha256'] = spec_sha256
-            report['conditional']['spec_bytes'] = spec_bytes
+            report['output_bytes'] = after_bytes
+            # The spec is small and is this operator's real input, so it is measured again
+            # here: a record must name the spec bytes the run used, not the ones that were on
+            # disk when the plan started. (The base is not re-hashed — it can be tens of GB,
+            # and the caller's own digest guard compares the base to the output.)
+            spec_after = file_digest(spec_path)
+            spec_bytes_after = spec_path.stat().st_size
+            if (spec_after, spec_bytes_after) != (spec_sha256, spec_bytes):
+                raise EditRefused(
+                    'RECORD_IDENTITY_CONFLICT',
+                    f'the spec {spec_path} changed while the edit ran ({spec_sha256[:16]}... '
+                    f'{spec_bytes} B -> {spec_after[:16]}... {spec_bytes_after} B): the record '
+                    f'would name a spec the run did not use, so nothing is reported as applied')
             report['gate'] = applied['gate']
             report['notes'] = [row for row in report.get('notes') or []] + [
                 'conditional-diode: no codec-floor ladder ran - the writer keeps every '
@@ -523,20 +583,24 @@ def _conditional_edit(args):
         report['chosen'] = None
         report['next'] = None
         if args.apply:
-            # `--apply` was asked for and nothing was written, so the record says `plan`
-            # rather than claiming a write it did not make: `mode` describes what happened,
-            # and the contract below is only satisfiable by a record that admits this.
-            report['mode'] = 'plan'
-            report['notes'] = [row for row in report.get('notes') or []] + [
-                'conditional-diode: --apply was requested and nothing was written - the spec '
-                'is not ready, so this record is a plan and its `conditional.ready` names the '
-                'reason']
+            # --apply that returns exit 0 here tells a caller that an artifact exists when
+            # the writer never ran: an agent reads the exit code, not the notes. So the apply
+            # refuses, typed, with the same reason the plan prints and the destination named
+            # as not written. Plan mode (no --apply) still reports the record, because reading
+            # the reason must not require a flag that writes.
+            raise EditRefused(
+                'CONDITIONAL_SPEC_NOT_READY',
+                f'--apply was requested and nothing was written: {method.get("detail") or method.get("reason")}. '
+                f'An artifact that does not exist must not be reported as applied, so this '
+                f'refuses instead of returning a plan-shaped record with exit 0; run the same '
+                f'command without --apply to read the full record, or fix the spec and re-run')
     # The record contract, on every record this operator emits — plan, applied, or
     # apply-requested-but-not-ready. It was the one apply path that never asked
     # `edit.require_record_identity` whether its record could name its own inputs and the
     # bytes it wrote, so it shipped records the axis paths refuse to print. A check that
     # only one writer runs is not a contract.
     require_record_identity(report)
+    _require_spec_identity(report)
     return report
 
 

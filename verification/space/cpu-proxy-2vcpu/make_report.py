@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Assemble `verification/space/cpu-proxy-2vcpu.json` from two timed bank-apply runs.
 
-The measurement is a CPU PROXY, not a Space run: the edit path is numpy-only and a
-ZeroGPU Space still gets the 2-vCPU default, so the number the §4 rule needs is the
+The measurement is a CPU PROXY, not a Space run: the edit arithmetic is numpy (the
+bundle's plan.pt read needs torch, installed on the box and not the part measured) and
+a ZeroGPU Space still gets the 2-vCPU default, so the number the §4 rule needs is the
 wall clock of `bank-apply` on two cores of this host. This script reads the two
 `/usr/bin/time -v` transcripts and the two bank-apply reports, sums the edited
 parameters from the artifact's own tensor table, applies the §4 verdict rule and
