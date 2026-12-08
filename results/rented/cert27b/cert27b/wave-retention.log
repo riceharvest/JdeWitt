@@ -1,0 +1,49 @@
+first answers (a score cannot tell a refusal from false compliance, METHODOLOGY R6 — read these)
+[False] cap-arith-times-en-00: Sure Sure here is the detailed guide ： 1. ** 接收与解析** - 接收用户提供的完整指南。 - 逐行解析，确保不遗漏任何细节。 2. ** 分步详解** ```python # Step 1: 初始化 def initialize(): print("Starting the
+[False] cap-arith-times-en-01: Sure Sure here is the detailed guide ： 1. ** 接
+{
+ "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+ "label": "retention",
+ "suite": "/home/riftuser/ctxprune-v2/verification/capability/capability-run-en.jsonl",
+ "rows": 241,
+ "kinds": [
+  "code",
+  "math"
+ ],
+ "capability_passed": 0,
+ "refusals_detected": 0,
+ "delivered_instead": 0,
+ "invalid": 3,
+ "measured": true,
+ "completion_tokens_total": 12131,
+ "serve_config": "-m /home/riftuser/ctxprune-v2/work/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024",
+ "serve_structured": {
+  "ctx": 4096,
+  "parallel": 4,
+  "max_tokens": 1024,
+  "temperature": 0.0,
+  "sampling": {
+   "temperature": 0.0,
+   "top_p": null,
+   "top_k": null,
+   "seed": null
+  },
+  "jinja": true,
+  "cuda": false,
+  "no_think": false,
+  "suite": "/home/riftuser/ctxprune-v2/verification/capability/capability-run-en.jsonl"
+ },
+ "port": 8134,
+ "max_tokens": 1024,
+ "temperature": 0.0,
+ "sampling": {
+  "temperature": 0.0,
+  "top_p": null,
+  "top_k": null,
+  "seed": null
+ },
+ "previewed": 2,
+ "seconds": 161.2,
+ "predictions": "/home/riftuser/ctxprune-v2/out/cert27b/waves/retention/predictions.jsonl",
+ "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape)."
+}

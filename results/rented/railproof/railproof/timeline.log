@@ -1,0 +1,9 @@
+[14:22:26] == job start budget 70 min (left 70 min)
+[14:22:26] == device (left 70 min)
+[14:22:29] == llama-pin (left 69 min)
+[14:23:42] == model (left 68 min)
+[14:24:47] == serve (left 67 min)
+[14:24:51] server healthy
+[14:24:51] == generate (left 67 min)
+[14:25:10] == stop (left 67 min)
+[14:25:13] == done (left 67 min)
