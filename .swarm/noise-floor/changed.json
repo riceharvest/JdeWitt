@@ -1,0 +1,338 @@
+[
+ {
+  "name": "blk.0.ffn_down.weight",
+  "layer": 0,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 1060106
+ },
+ {
+  "name": "blk.0.ssm_out.weight",
+  "layer": 0,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 125929
+ },
+ {
+  "name": "blk.1.ffn_down.weight",
+  "layer": 1,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 1048381
+ },
+ {
+  "name": "blk.1.ssm_out.weight",
+  "layer": 1,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 151963
+ },
+ {
+  "name": "blk.2.ffn_down.weight",
+  "layer": 2,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 1019877
+ },
+ {
+  "name": "blk.2.ssm_out.weight",
+  "layer": 2,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 138311
+ },
+ {
+  "name": "blk.3.attn_output.weight",
+  "layer": 3,
+  "family": "attn_output.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 143700
+ },
+ {
+  "name": "blk.3.ffn_down.weight",
+  "layer": 3,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 185260
+ },
+ {
+  "name": "blk.4.ffn_down.weight",
+  "layer": 4,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 187931
+ },
+ {
+  "name": "blk.4.ssm_out.weight",
+  "layer": 4,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 159392
+ },
+ {
+  "name": "blk.5.ffn_down.weight",
+  "layer": 5,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 1112261
+ },
+ {
+  "name": "blk.5.ssm_out.weight",
+  "layer": 5,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 141315
+ },
+ {
+  "name": "blk.6.ffn_down.weight",
+  "layer": 6,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 203773
+ },
+ {
+  "name": "blk.6.ssm_out.weight",
+  "layer": 6,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 154753
+ },
+ {
+  "name": "blk.7.attn_output.weight",
+  "layer": 7,
+  "family": "attn_output.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 139467
+ },
+ {
+  "name": "blk.7.ffn_down.weight",
+  "layer": 7,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 279323
+ },
+ {
+  "name": "blk.8.ffn_down.weight",
+  "layer": 8,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 1166689
+ },
+ {
+  "name": "blk.8.ssm_out.weight",
+  "layer": 8,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 178277
+ },
+ {
+  "name": "blk.9.ffn_down.weight",
+  "layer": 9,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 278959
+ },
+ {
+  "name": "blk.9.ssm_out.weight",
+  "layer": 9,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 187385
+ },
+ {
+  "name": "blk.10.ffn_down.weight",
+  "layer": 10,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 240948
+ },
+ {
+  "name": "blk.10.ssm_out.weight",
+  "layer": 10,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 155679
+ },
+ {
+  "name": "blk.11.attn_output.weight",
+  "layer": 11,
+  "family": "attn_output.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 137289
+ },
+ {
+  "name": "blk.11.ffn_down.weight",
+  "layer": 11,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 1127450
+ },
+ {
+  "name": "blk.12.ffn_down.weight",
+  "layer": 12,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 196119
+ },
+ {
+  "name": "blk.12.ssm_out.weight",
+  "layer": 12,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 122036
+ },
+ {
+  "name": "blk.13.ffn_down.weight",
+  "layer": 13,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 160676
+ },
+ {
+  "name": "blk.13.ssm_out.weight",
+  "layer": 13,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 109229
+ },
+ {
+  "name": "blk.14.ffn_down.weight",
+  "layer": 14,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 908062
+ },
+ {
+  "name": "blk.14.ssm_out.weight",
+  "layer": 14,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 95152
+ },
+ {
+  "name": "blk.15.attn_output.weight",
+  "layer": 15,
+  "family": "attn_output.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 69458
+ },
+ {
+  "name": "blk.15.ffn_down.weight",
+  "layer": 15,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 125921
+ },
+ {
+  "name": "blk.16.ffn_down.weight",
+  "layer": 16,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 118646
+ },
+ {
+  "name": "blk.16.ssm_out.weight",
+  "layer": 16,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 79356
+ },
+ {
+  "name": "blk.17.ffn_down.weight",
+  "layer": 17,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 913917
+ },
+ {
+  "name": "blk.17.ssm_out.weight",
+  "layer": 17,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 87103
+ },
+ {
+  "name": "blk.18.ffn_down.weight",
+  "layer": 18,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 120860
+ },
+ {
+  "name": "blk.18.ssm_out.weight",
+  "layer": 18,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 77852
+ },
+ {
+  "name": "blk.19.attn_output.weight",
+  "layer": 19,
+  "family": "attn_output.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 76562
+ },
+ {
+  "name": "blk.19.ffn_down.weight",
+  "layer": 19,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 124902
+ },
+ {
+  "name": "blk.20.ffn_down.weight",
+  "layer": 20,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 918382
+ },
+ {
+  "name": "blk.20.ssm_out.weight",
+  "layer": 20,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 92898
+ },
+ {
+  "name": "blk.21.ffn_down.weight",
+  "layer": 21,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 906632
+ },
+ {
+  "name": "blk.21.ssm_out.weight",
+  "layer": 21,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 85506
+ },
+ {
+  "name": "blk.22.ffn_down.weight",
+  "layer": 22,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 935554
+ },
+ {
+  "name": "blk.22.ssm_out.weight",
+  "layer": 22,
+  "family": "ssm_out.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 75971
+ },
+ {
+  "name": "blk.23.attn_output.weight",
+  "layer": 23,
+  "family": "attn_output.weight",
+  "base_qtype": "Q4_K",
+  "diff_bytes": 63412
+ },
+ {
+  "name": "blk.23.ffn_down.weight",
+  "layer": 23,
+  "family": "ffn_down.weight",
+  "base_qtype": "Q6_K",
+  "diff_bytes": 941490
+ }
+]

@@ -1,0 +1,242 @@
+[
+ {
+  "name": "blk.0.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2185322
+ },
+ {
+  "name": "blk.0.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1325328
+ },
+ {
+  "name": "blk.1.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2159578
+ },
+ {
+  "name": "blk.1.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1330213
+ },
+ {
+  "name": "blk.2.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2119157
+ },
+ {
+  "name": "blk.2.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1271243
+ },
+ {
+  "name": "blk.3.attn_output.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1301387
+ },
+ {
+  "name": "blk.3.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2107349
+ },
+ {
+  "name": "blk.4.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2119763
+ },
+ {
+  "name": "blk.4.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1302031
+ },
+ {
+  "name": "blk.5.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2225381
+ },
+ {
+  "name": "blk.5.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1307559
+ },
+ {
+  "name": "blk.6.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2176175
+ },
+ {
+  "name": "blk.6.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1337047
+ },
+ {
+  "name": "blk.7.attn_output.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1263711
+ },
+ {
+  "name": "blk.7.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2332277
+ },
+ {
+  "name": "blk.8.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2285070
+ },
+ {
+  "name": "blk.8.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1364513
+ },
+ {
+  "name": "blk.9.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2376980
+ },
+ {
+  "name": "blk.9.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1405369
+ },
+ {
+  "name": "blk.10.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2341575
+ },
+ {
+  "name": "blk.10.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1352899
+ },
+ {
+  "name": "blk.11.attn_output.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1297449
+ },
+ {
+  "name": "blk.11.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2247915
+ },
+ {
+  "name": "blk.12.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2151252
+ },
+ {
+  "name": "blk.12.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1214202
+ },
+ {
+  "name": "blk.13.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2040872
+ },
+ {
+  "name": "blk.13.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1176193
+ },
+ {
+  "name": "blk.14.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1946502
+ },
+ {
+  "name": "blk.14.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1115729
+ },
+ {
+  "name": "blk.15.attn_output.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1065661
+ },
+ {
+  "name": "blk.15.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1927257
+ },
+ {
+  "name": "blk.16.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1962362
+ },
+ {
+  "name": "blk.16.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1134998
+ },
+ {
+  "name": "blk.17.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2030054
+ },
+ {
+  "name": "blk.17.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1153488
+ },
+ {
+  "name": "blk.18.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2013754
+ },
+ {
+  "name": "blk.18.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1121324
+ },
+ {
+  "name": "blk.19.attn_output.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1156992
+ },
+ {
+  "name": "blk.19.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2029408
+ },
+ {
+  "name": "blk.20.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2013266
+ },
+ {
+  "name": "blk.20.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1168175
+ },
+ {
+  "name": "blk.21.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2018327
+ },
+ {
+  "name": "blk.21.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1193138
+ },
+ {
+  "name": "blk.22.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2045691
+ },
+ {
+  "name": "blk.22.ssm_out.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1164838
+ },
+ {
+  "name": "blk.23.attn_output.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 1036084
+ },
+ {
+  "name": "blk.23.ffn_down.weight",
+  "qtype": "Q8_0",
+  "diff_bytes": 2040624
+ }
+]
