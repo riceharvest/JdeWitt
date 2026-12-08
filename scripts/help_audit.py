@@ -28,6 +28,13 @@ One JSON on stdout:
                         subcommand, and parse_args
   next_unparsable       [{command, next, why}] for the lines that do not parse, split or resolve
   next_checked          how many produced next lines were checked
+  next_requirement_checked  produced lines whose command needs an artifact metadata field
+  next_annotated        [{command, at, next, missing, artifact}] lines that carry a note naming
+                        the field their own operand cannot supply
+  next_unsatisfiable    lines that cannot run on the artifact they name and do not say so — or
+                        that claim a missing field the artifact's header does carry. Parsing is
+                        not running: a next line this project advertises must be executable
+                        against the artifact in front of it, or name what is absent.
 
 Every probe runs in a fresh subprocess with the same meta-path blocker
 tests/test_agent_interface.py installs, so a model import on a help path raises
@@ -499,6 +506,50 @@ def flatten_strings(obj):
             yield from flatten_strings(item)
 
 
+def header_fields(path):
+    """The GGUF header's metadata field names, read here rather than borrowed.
+
+    Independent of `nextsteps`, so the audit checks the annotation instead of
+    re-running the code that wrote it. ``None`` when the question cannot be answered
+    (absent file, not a GGUF, gguf-py missing): an unanswerable header is not evidence
+    of a missing field.
+    """
+    try:
+        from gguf import GGUFReader
+        return set(GGUFReader(str(path)).fields)
+    except Exception:
+        return None
+
+
+def line_requirement_problem(line):
+    """Why an advertised line cannot run on the artifact it names, or None.
+
+    Two directions, because both are defects: a line that needs a field the header
+    does not carry and does not say so (the user pastes a command that refuses), and a
+    line that cries wolf about a field the header does carry (the note stops meaning
+    anything).
+    """
+    from jdewitt.nextsteps import METADATA_REQUIREMENTS, line_artifact, line_command
+
+    command, artifact = line_command(line), line_artifact(line)
+    required = METADATA_REQUIREMENTS.get(command, ())
+    if not required or artifact is None:
+        return None
+    fields = header_fields(artifact)
+    if fields is None:
+        return None
+    note = line.split('  #', 1)[1] if '  #' in line else ''
+    missing = [name for name in required if name not in fields]
+    unnamed = [name for name in missing if name not in note]
+    if unnamed:
+        return (f'{command} reads {", ".join(unnamed)} from {artifact}, which does not carry '
+                f'it, and the advertised line does not say so')
+    if not missing and note:
+        return (f'{command} carries a requirement note on {artifact}, but its header carries '
+                f'every field the command reads')
+    return None
+
+
 def next_line_problem(line, parser):
     """Why a produced next line does not run, or None when it does.
 
@@ -647,6 +698,7 @@ def main():
     from jdewitt.cli import build_parser
     parser = build_parser()
     next_lines, next_unparsable = [], []
+    next_annotated, next_unsatisfiable, requirement_checked = [], [], 0
     with tempfile.TemporaryDirectory() as tmp:
         for label, argv in PRODUCERS:
             result = probe(CLI, *[piece.format(tmp=tmp) for piece in argv])
@@ -669,6 +721,20 @@ def main():
                 if why:
                     next_unparsable.append({'command': label, 'at': where,
                                             'next': line, 'why': why})
+                # Parsing is half of "parses and runs": the advertised command also
+                # has to be executable against the artifact its own line names.
+                from jdewitt.nextsteps import METADATA_REQUIREMENTS, line_artifact, line_command
+                if METADATA_REQUIREMENTS.get(line_command(line)) and line_artifact(line):
+                    requirement_checked += 1
+                    if '  #' in line:
+                        next_annotated.append({'command': label, 'at': where, 'next': line,
+                                               'artifact': line_artifact(line),
+                                               'missing': METADATA_REQUIREMENTS[
+                                                   line_command(line)]})
+                    unmet = line_requirement_problem(line)
+                    if unmet:
+                        next_unsatisfiable.append({'command': label, 'at': where,
+                                                   'next': line, 'why': unmet})
 
     report = {'subparsers': len(top),
               'help_ok': help_ok,
@@ -686,7 +752,10 @@ def main():
               'entry_points_missing': entry_points_missing,
               'next_checked': len(next_lines),
               'next_lines': next_lines,
-              'next_unparsable': next_unparsable}
+              'next_unparsable': next_unparsable,
+              'next_requirement_checked': requirement_checked,
+              'next_annotated': next_annotated,
+              'next_unsatisfiable': next_unsatisfiable}
     print(json.dumps(report, indent=2))
     clean = (report['help_ok'] == report['subparsers'] == report['commands_covered']
              and not report['help_failed'] and not report['commands_extra']
@@ -695,7 +764,8 @@ def main():
              and not report['next_bare_prefixes']
              and not report['arguments_missing']
              and not report['entry_points_missing']
-             and not report['next_unparsable'])
+             and not report['next_unparsable']
+             and not report['next_unsatisfiable'])
     raise SystemExit(0 if clean else 1)
 
 
