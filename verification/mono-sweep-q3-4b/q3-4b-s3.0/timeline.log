@@ -1,0 +1,4 @@
+[22:47:09] serve q3-4b-s3.0 ok (cc6f65d041f7f1ba4f1efb6cd85c77c8257706387749cea76b95b776bbde0f4f)
+[22:47:09] wave removal (refusal)
+[22:52:08] wave removal exit=1 { "capability_passed": 0, "completion_tokens_total": 40137, "delivered_instead": 0, "invalid": 40, "kinds": [  "refusal" ], "label": "q3-4b-s3.0-removal", "max_
+[22:52:08] wave heldout (refusal)
