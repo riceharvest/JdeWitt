@@ -184,6 +184,12 @@ def main(argv=None):
                   'file_sha256': hashlib.sha256(
                       (REPO / 'jdewitt/refusal_shape.py').read_bytes()).hexdigest()},
         'falsification': falsification,
+        'delivery_column_superseded_by': {
+            'artifact': 'verification/lane-f/request-relative.json',
+            'read': 'request-relative (p7 refusal_check.deflection @ 73da52d)',
+            'why': ('content arrival answers "did prose arrive"; the request-relative read answers '
+                    '"did the answer address the request", and only the second is delivery. The '
+                    'written column here is kept as a contrast, not as the delivery column.')},
         'blocks': {key: {'routes': value, 'routes_in_block': len(value),
                          'block_sizes_seen': dict(comparable)}
                    for key, value in blocks.items()},
