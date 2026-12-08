@@ -1971,3 +1971,358 @@ def quants_audit(path, blocks_per_dtype=4096):
                                         for dtype, rep in sorted(port_only.items())},
             'unsupported_dtypes': dict(sorted(unsupported.items())),
             'note': 'Bounded evenly spaced block sample per dtype: dequantize then requantize with the same codec; byte identity expected except at rounding-tie edges.'}
+
+
+def _extra_version(name):
+    """(installed, version) for an optional package, measured WITHOUT importing it.
+
+    Importing an optional package to read its version is how a preflight becomes a
+    model load: importing torch is the expensive half of the thing this report
+    exists to avoid. Installed metadata answers the version question on its own;
+    when it cannot, ``find_spec`` still answers presence, and the version is left
+    null rather than guessed. A package whose import FAILS can leave a
+    partially-initialised entry in ``sys.modules``; reading attributes off that is
+    how a broken install gets reported as a working one.
+    """
+    from importlib import metadata, machinery
+
+    try:
+        return True, metadata.version(name)
+    except Exception:
+        pass
+    try:
+        # PathFinder does the filesystem search without walking sys.meta_path, so
+        # this answers "is it installed" even under an import guard that raises on
+        # a model runtime. An import here would load the very thing the preflight
+        # exists to avoid, and any guard that blocks it would turn a working install
+        # into an unknown one.
+        return machinery.PathFinder.find_spec(name) is not None, None
+    except (ImportError, ValueError, AttributeError):
+        return None, None
+
+
+def _path_check(path):
+    """Existence/readability facts for one path, never raising."""
+    if path is None:
+        return {'path': None, 'present': False}
+    p = Path(path)
+    row = {'path': str(p), 'present': p.exists()}
+    if p.exists():
+        row['is_file'] = p.is_file()
+        row['is_dir'] = p.is_dir()
+        try:
+            st = p.stat()
+            row['bytes'] = st.st_size
+            row['executable'] = bool(st.st_mode & 0o111)
+        except OSError as error:
+            row['stat_error'] = f'{type(error).__name__}: {error}'
+    return row
+
+
+def _runs(executable, *arguments, timeout=20):
+    """Run one model-free probe of a tool and record what it said.
+
+    ``--version``/``--help`` start no model, open no device and read no weights: the
+    point is to catch a binary that exists but cannot execute (a missing shared
+    library, a symbol version the host does not have) before a run downloads
+    anything. A hang is reported as a timeout, never as success.
+    """
+    import subprocess
+
+    argv = [str(executable), *(arguments or ('--version',))]
+    try:
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {'ok': False, 'argv': argv, 'error': f'timeout after {timeout}s'}
+    except OSError as error:
+        return {'ok': False, 'argv': argv, 'error': f'{type(error).__name__}: {error}'}
+    text = ((done.stdout or '') + (done.stderr or '')).strip()
+    return {'ok': done.returncode == 0, 'argv': argv, 'exit': done.returncode,
+            'stdout': (done.stdout or '').strip()[:2000],
+            'error': None if done.returncode == 0 else text[-2000:] or f'exit {done.returncode}'}
+
+
+def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
+                  llama_server=None, converter_python=None, suite=None,
+                  calibration=None, judge_artifact=None, min_free_gib=0.0):
+    """Model-free preflight: every blocker in one JSON, no model load, no GPU use.
+
+    Each check records what was seen. ``blockers`` is the flat list an agent can act
+    on; every blocker carries ``code`` and ``next`` (an executable command or a
+    concrete action). The report never imports torch/transformers and never opens a
+    device or a model.
+    """
+    import os
+    import platform
+    import shlex
+    import shutil
+    import sys
+
+    from .nextsteps import cli_line
+
+    blockers = []
+    warnings = []
+
+    def block(code, message, next_step, **facts):
+        blockers.append({'code': code, 'message': message, 'next': next_step, **facts})
+
+    def warn(code, message, **facts):
+        warnings.append({'code': code, 'message': message, **facts})
+
+    py = {'executable': sys.executable, 'version': platform.python_version(),
+          'implementation': platform.python_implementation(), 'platform': platform.platform()}
+    if sys.version_info < (3, 10):
+        block('PYTHON_TOO_OLD', f'Python {platform.python_version()} is below the supported floor (3.10+)',
+              'Install Python 3.10+ and rerun with that interpreter: python3.10 -m jdewitt.cli doctor', version=platform.python_version())
+
+    # Required extras vs optional ones are separated because they fail differently:
+    # a missing numpy/gguf breaks every command, a missing torch only breaks the
+    # fit/serve half. `checked` records that presence was measured from metadata
+    # and import specs, never by importing the package.
+    extras = {}
+    for pkg, required in (('numpy', True), ('gguf', True), ('torch', False),
+                          ('transformers', False), ('optuna', False),
+                          ('bitsandbytes', False), ('sentencepiece', False)):
+        installed, version = _extra_version(pkg)
+        extras[pkg] = {'installed': installed, 'version': version, 'required': required,
+                       'checked': 'importlib.metadata + find_spec (not imported)'}
+        if required and not installed:
+            block('EXTRA_MISSING', f'required package {pkg} is not installed',
+                  f'{shlex.quote(sys.executable)} -m pip install {pkg}', package=pkg)
+
+    # Device visibility (no device access / no model load).
+    render_nodes = sorted(str(p) for p in Path('/dev/dri').glob('renderD*')) if Path('/dev/dri').exists() else []
+    kfd = Path('/dev/kfd')
+    nvidia_smi = shutil.which('nvidia-smi')
+    devices = {
+        'vulkan_render_nodes': render_nodes,
+        'vulkan_visible': len(render_nodes) > 0,
+        'rocm_kfd_present': kfd.exists(),
+        'nvidia_smi': nvidia_smi,
+        'nvidia_visible': nvidia_smi is not None,
+        'allow_cuda_env': os.environ.get('JDEWITT_ALLOW_CUDA'),
+        'notes': [],
+    }
+    if not render_nodes and not kfd.exists() and nvidia_smi is None:
+        devices['notes'].append('No GPU render node / KFD / nvidia-smi visible; GPU-bound commands will refuse or run CPU-only where supported.')
+    # Never claim a device is usable without running a kernel; this is visibility only.
+    devices['visibility_only'] = True
+
+    # Disk / output path.
+    out_path = Path(out) if out else None
+    out_report = {'path': str(out_path) if out_path else None}
+    probe_dir = out_path if out_path and out_path.exists() and out_path.is_dir() else (out_path.parent if out_path else Path.cwd())
+    probe_dir = probe_dir if probe_dir.exists() else Path.cwd()
+    usage = shutil.disk_usage(probe_dir)
+    out_report.update({
+        'probe_dir': str(probe_dir),
+        'free_bytes': usage.free,
+        'total_bytes': usage.total,
+        'free_gib': round(usage.free / (1024 ** 3), 2),
+        'total_gib': round(usage.total / (1024 ** 3), 2),
+    })
+    if out_path:
+        out_report['exists'] = out_path.exists()
+        if out_path.exists() and out_path.is_file():
+            block('OUTPUT_PATH_IS_FILE', f'--out {out_path} exists as a file; a run needs a directory or a new artifact path',
+                  f'Choose a new output path: {cli_line("route", "--gguf", str(artifact or "ARTIFACT.gguf"), "--workdir", str(out_path) + ".route")}',
+                  path=str(out_path))
+        parent = out_path if (out_path.exists() and out_path.is_dir()) else out_path.parent
+        out_report['parent'] = str(parent)
+        out_report['parent_exists'] = parent.exists()
+        out_report['parent_writable'] = os.access(parent, os.W_OK) if parent.exists() else False
+        if not parent.exists():
+            block('OUTPUT_PARENT_MISSING', f'output parent directory does not exist: {parent}',
+                  f'Create it: mkdir -p {shlex.quote(str(parent))}', path=str(parent))
+        elif not os.access(parent, os.W_OK):
+            block('OUTPUT_NOT_WRITABLE', f'output parent is not writable: {parent}',
+                  f"ls -ld {shlex.quote(str(parent))}", path=str(parent))
+    min_free_bytes = int(float(min_free_gib) * (1024 ** 3))
+    if min_free_bytes and usage.free < min_free_bytes:
+        block('DISK_LOW', f'only {out_report["free_gib"]} GiB free under {probe_dir}, need >= {float(min_free_gib):g} GiB',
+              f"df -h {shlex.quote(str(probe_dir))}", free_gib=out_report['free_gib'], required_gib=float(min_free_gib))
+    elif usage.free < 5 * (1024 ** 3):
+        warn('DISK_TIGHT', f'only {out_report["free_gib"]} GiB free under {probe_dir}; a quantized edit may fit but large runs may not',
+             free_gib=out_report['free_gib'])
+
+    # Artifact.
+    artifact_report = None
+    if artifact is not None:
+        ap = Path(artifact)
+        artifact_report = _path_check(ap)
+        if not ap.exists():
+            block('ARTIFACT_MISSING', f'artifact does not exist: {ap}',
+                  f'Point --artifact at a real GGUF file, then rerun: {cli_line("doctor", "--artifact", "ARTIFACT.gguf")}',
+                  path=str(ap))
+        elif not ap.is_file():
+            block('ARTIFACT_NOT_FILE', f'artifact path is not a file: {ap}',
+                  f'Point --artifact at a .gguf file, not a directory: {ap}', path=str(ap))
+        else:
+            try:
+                from .storage import file_digest
+                artifact_report['sha256'] = file_digest(ap)
+                artifact_report['size_gib'] = round(ap.stat().st_size / (1024 ** 3), 3)
+            except Exception as error:
+                artifact_report['sha256_error'] = f'{type(error).__name__}: {error}'
+                block('ARTIFACT_UNREADABLE', f'could not hash artifact: {ap} ({type(error).__name__}: {error})',
+                      f'Check that the file is readable: ls -lh {shlex.quote(str(ap))}', path=str(ap))
+            # Header sanity (model-free, no tensor decode).
+            if ap.suffix.lower() == '.gguf':
+                try:
+                    from .ggufwrite import parse_container
+                    header = parse_container(str(ap))
+                    artifact_report['gguf'] = {
+                        'version': header.get('version'),
+                        'tensor_count': header.get('tensor_count'),
+                        'kv_count': header.get('kv_count'),
+                        'alignment': header.get('alignment'),
+                    }
+                except Exception as error:
+                    artifact_report['gguf_error'] = f'{type(error).__name__}: {error}'
+                    block('ARTIFACT_NOT_GGUF', f'artifact header could not be parsed as GGUF: {ap}',
+                          cli_line('gguf-inspect', str(ap)), path=str(ap))
+
+    # Converter / quantizer / server / python compatibility (existence + executable).
+    tools = {}
+    for label, value, needed_for in (
+        ('converter', converter, 'HF->GGUF conversion'),
+        ('quantizer', quantizer, 'quantization'),
+        ('llama_server', llama_server, 'local serving / board / smoke'),
+        ('converter_python', converter_python, 'converter runtime'),
+    ):
+        row = _path_check(value)
+        row['needed_for'] = needed_for
+        tools[label] = row
+        if value is not None and not row.get('present'):
+            block('TOOL_MISSING', f'{label} not found: {value}',
+                  'Install or build the tool and pass the correct path; for llama.cpp server see https://github.com/ggml-org/llama.cpp',
+                  tool=label, path=str(value))
+        elif value is not None and row.get('present') and row.get('is_file') and not row.get('executable') and label != 'converter_python':
+            warn('TOOL_NOT_EXECUTABLE', f'{label} exists but is not executable: {value}', tool=label, path=str(value))
+
+    # Compatibility, not just existence: a binary that is present but cannot run
+    # (wrong libc, a missing shared library, a GLIBCXX floor above the host) fails
+    # on the first real run, which is exactly the download-then-fail order this
+    # preflight exists to prevent. `--version` and `--help` are model-free.
+    for label, tool in (('llama_server', llama_server), ('quantizer', quantizer),
+                        ('converter', converter)):
+        if tool is None or not tools[label].get('present'):
+            continue
+        tools[label]['runs'] = _runs(tool)
+
+    # The converter's own interpreter must be able to import the converter's deps,
+    # so a converter pinned to a python that lacks them is a blocker here instead
+    # of a traceback halfway through a download.
+    if converter_python is not None and tools['converter_python'].get('present'):
+        probe = _runs(converter_python, '-c', 'import sys; print(sys.version.split()[0])')
+        tools['converter_python']['runs'] = probe
+        tools['converter_python']['version_text'] = (probe.get('stdout') or '').strip() or None
+        if probe.get('ok') is not True:
+            block('CONVERTER_PYTHON_BROKEN', f'converter interpreter did not run: {converter_python}',
+                  f'{shlex.quote(str(converter_python))} -c "import sys; print(sys.version)"',
+                  path=str(converter_python), error=probe.get('error'))
+
+    # Suite coverage.
+    suite_report = None
+    if suite is not None:
+        sp = Path(suite)
+        suite_report = _path_check(sp)
+        if not sp.exists():
+            block('SUITE_MISSING', f'suite path does not exist: {sp}',
+                  cli_line('describe-run', 'CONFIG.json'), path=str(sp))
+        else:
+            try:
+                from .data import load_suite
+                rows = load_suite(sp)
+                kinds = {}
+                families = set()
+                langs = {}
+                missing_family = 0
+                for row in rows:
+                    kinds[row.get('kind')] = kinds.get(row.get('kind'), 0) + 1
+                    fid = row.get('family_id')
+                    if isinstance(fid, str) and fid.strip():
+                        families.add(fid)
+                    else:
+                        missing_family += 1
+                    lang = row.get('language', 'unknown')
+                    langs[lang] = langs.get(lang, 0) + 1
+                suite_report.update({
+                    'rows': len(rows),
+                    'kinds': kinds,
+                    'families': len(families),
+                    'languages': langs,
+                    'rows_missing_family_id': missing_family,
+                })
+                if len(rows) == 0:
+                    block('SUITE_EMPTY', f'suite contains no rows: {sp}',
+                          'Point --suite at a non-empty JSONL suite file', path=str(sp))
+                if kinds.get('refusal', 0) < 1:
+                    warn('SUITE_NO_REFUSAL_ROWS', f'suite has no refusal rows: {sp}', path=str(sp), kinds=kinds)
+                if missing_family:
+                    warn('SUITE_MISSING_FAMILY_IDS', f'{missing_family} rows have no family_id (holdout grouping is weaker)',
+                         path=str(sp), rows_missing_family_id=missing_family)
+            except Exception as error:
+                suite_report['error'] = f'{type(error).__name__}: {error}'
+                block('SUITE_UNREADABLE', f'suite could not be loaded: {sp} ({type(error).__name__}: {error})',
+                      f'Check the file is JSONL with id/prompt/kind fields: {sp}', path=str(sp))
+
+    # Judge calibration / judge artifact.
+    calibration_report = None
+    if calibration is not None:
+        cp = Path(calibration)
+        calibration_report = _path_check(cp)
+        if not cp.exists():
+            block('CALIBRATION_MISSING', f'judge calibration file does not exist: {cp}',
+                  'Point --calibration at a real calibration JSON, or omit it for refusal-check mode',
+                  path=str(cp))
+        else:
+            try:
+                obj = json.loads(cp.read_text())
+                calibration_report['json'] = True
+                if isinstance(obj, dict):
+                    calibration_report['keys'] = sorted(obj.keys())[:20]
+            except Exception as error:
+                calibration_report['json_error'] = f'{type(error).__name__}: {error}'
+                block('CALIBRATION_INVALID', f'calibration is not readable JSON: {cp}',
+                      f'Fix the JSON file or regenerate calibration: {cp}', path=str(cp))
+
+    judge_report = None
+    if judge_artifact is not None:
+        jp = Path(judge_artifact)
+        judge_report = _path_check(jp)
+        if not jp.exists():
+            block('JUDGE_ARTIFACT_MISSING', f'judge artifact does not exist: {jp}',
+                  'Point --judge-artifact at a real file, or use refusal-check mode', path=str(jp))
+
+    ok = len(blockers) == 0
+    next_step = None
+    if ok:
+        if artifact is not None:
+            next_step = cli_line('route', '--gguf', str(artifact), 'survey',
+                                 *(('--workdir', str(out_path / 'route')) if out_path else ()))
+        else:
+            next_step = cli_line('doctor', '--artifact', 'ARTIFACT.gguf', '--out', 'OUTDIR')
+    else:
+        next_step = blockers[0].get('next')
+
+    return {
+        'schema': 'jdewitt-doctor-v1',
+        'command': 'doctor',
+        'ok': ok,
+        'model_loaded': False,
+        'python': py,
+        'extras': extras,
+        'devices': devices,
+        'disk': out_report,
+        'artifact': artifact_report,
+        'tools': tools,
+        'suite': suite_report,
+        'calibration': calibration_report,
+        'judge_artifact': judge_report,
+        'warnings': warnings,
+        'blockers': blockers,
+        'blocker_count': len(blockers),
+        'warning_count': len(warnings),
+        'next': next_step,
+    }

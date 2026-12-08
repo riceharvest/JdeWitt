@@ -817,6 +817,73 @@ SCHEMAS = {
                        'next': {},
                        'elapsed_s': {'type': 'number'},
                        'applied': {'type': 'object'}}},
+    'quickstart.command.json': {
+        'description': 'jdewitt run/quickstart contract: the staged plan from a quantized '
+                       'artifact to an edited one, the token/disk budget, the blockers and '
+                       'the exact next command. Dry-run writes nothing.',
+        'type': 'object',
+        'required': ['schema', 'command', 'mode', 'ok', 'model', 'artifact', 'out',
+                     'stages', 'blockers', 'next'],
+        'properties': {
+            'schema': {'const': 'jdewitt-quickstart-v1'},
+            'command': {'const': 'run'},
+            'mode': {'enum': ['dry-run', 'execute']},
+            'ok': {'type': 'boolean'},
+            # null when a records/axes/bank/delta axis source makes the flow
+            # model-free: no checkpoint was named and none is needed.
+            'model': {'type': 'string', 'nullable': True},
+            'artifact': {'type': 'string'},
+            'out': {'type': 'string'},
+            'workdir': {'type': 'string'},
+            'edited_artifact': {'type': 'string'},
+            'stages': {'type': 'array', 'items': {
+                'type': 'object',
+                'required': ['stage', 'status', 'command', 'why'],
+                'properties': {'stage': {'type': 'string'},
+                               'status': {'type': 'string'},
+                               'command': {'type': 'string'},
+                               'why': {'type': 'string'},
+                               'requires': {'type': 'array'},
+                               'produces': {'type': 'array'},
+                               'blocks': {'type': 'array', 'nullable': True},
+                               'next': {'type': 'string', 'nullable': True}},
+                'additionalProperties': True}},
+            'budget': {'type': 'object'},
+            'blockers': {'type': 'array'},
+            'blocker_count': {'type': 'integer'},
+            'executed': {'type': 'array'},
+            'artifacts': {'type': 'object'},
+            'next': {'type': 'string', 'nullable': True},
+        },
+        'additionalProperties': True},
+    'doctor.command.json': {
+        'description': 'jdewitt doctor contract: every preflight blocker in one JSON, with a '
+                       'next command per blocker. model_loaded is always false: the report is '
+                       'built from package metadata, file reads and tool --version probes.',
+        'type': 'object',
+        'required': ['schema', 'command', 'ok', 'model_loaded', 'python', 'extras',
+                     'devices', 'disk', 'blockers', 'blocker_count', 'next'],
+        'properties': {
+            'schema': {'const': 'jdewitt-doctor-v1'},
+            'command': {'const': 'doctor'},
+            'ok': {'type': 'boolean'},
+            'model_loaded': {'const': False},
+            'python': {'type': 'object'},
+            'extras': {'type': 'object'},
+            'devices': {'type': 'object'},
+            'disk': {'type': 'object'},
+            'artifact': {'type': 'object', 'nullable': True},
+            'tools': {'type': 'object'},
+            'suite': {'type': 'object', 'nullable': True},
+            'calibration': {'type': 'object', 'nullable': True},
+            'judge_artifact': {'type': 'object', 'nullable': True},
+            'warnings': {'type': 'array'},
+            'blockers': {'type': 'array'},
+            'blocker_count': {'type': 'integer'},
+            'warning_count': {'type': 'integer'},
+            'next': {'type': 'string', 'nullable': True},
+        },
+        'additionalProperties': True},
     'route.command.json': {
         'description': 'jdewitt route step contract: the stage, the resumable state, the '
                        'evidence for the decision, the risks, every option as a command, and '
@@ -833,6 +900,7 @@ SCHEMAS = {
                        'evidence': {'type': 'object'},
                        'risks': {'type': 'array'},
                        'decision': {'type': 'object'},
+                       'contract': {'type': 'object'},
                        'next': {},
                        'history': {'type': 'array'},
                        'elapsed_s': {'type': 'number'}}},
@@ -2060,6 +2128,10 @@ EMIT_SCHEMAS = {
     'verify': 'verify.command.json',
     'gguf-revert': 'gguf-revert.command.json',
     'board': 'board.command.json',
+    # Onboarding: the one-command flow and the preflight both hand an agent a JSON
+    # it must be able to parse without reading prose, so both writers are gated.
+    'quickstart': 'quickstart.command.json',
+    'doctor': 'doctor.command.json',
 }
 
 # The commands an agent walks the inspect -> edit -> verify -> revert loop through.
