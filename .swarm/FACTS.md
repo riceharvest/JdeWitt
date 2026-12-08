@@ -1490,3 +1490,34 @@ because it rewrites four living pages at once; `evidence_map --check` on `docs/S
 (p8); `provenance_audit` on **one new** record, `verification/judge/board-delivery-audit.json`, which names
 no base and no serve argv (p7) — and a **new anonymous board failing the register is the rule working**,
 since the debt list may only shrink.
+
+## 0.3.0 IS NOT READY, and the reason is worth more than a green list
+
+`p2` measured the artifact, not the tree (`.swarm/p2/RELEASE-READINESS-0.3.0.md`, board #319), at master
+`6ec4d2a`:
+
+**The gate is in the built wheel — proven from the wheel.** Built from a clean `git archive` export
+(`setuptools.build_meta`, 1,951,999 B, 224 members): `jdewitt/refusal_check.py` read out of the wheel is
+**610 lines**, with `def deflection`, `def satisfaction`, `arrival` ×18, `DELIVERY_SHAPE`, six
+`DEFLECTION_CLASSES`, plus `judge.py`, `judge_hook.py`, `grounded_judge.py`, `style_judge.py`. The
+published 0.2.0 wheel is **87 lines with zero of those**, so the 0.2.0 finding reproduces exactly.
+**One trap for anyone re-running my check:** `satisfaction` is a module-level function and `deflection` is a
+`RefusalChecker` method, so `hasattr(RefusalChecker(), 'satisfaction')` is **False on a correct build**.
+
+**Contract gate, 17 checks:** tree **9/8/0** (digest `d13eb439`) and the built wheel's install **9/8/0, the
+same digest** — *the tree and the artifact are now indistinguishable*, which is the cleanest demonstration of
+what changed this session. The published 0.2.0 wheel scores **0/15/2**. Master still fails **8 of 17**:
+CHK-04,06,07,08,11,12,14,17.
+
+**The hazard that outranks every gate:** `pyproject.toml:7` and `jdewitt/__init__.py` still say **0.2.0**,
+so a build today produces `jdewitt-0.2.0-py3-none-any.whl` — **the same filename as the published PyPI
+release with different content.** A user, a mirror or a cache cannot tell them apart, and if anyone uploaded
+it the meaning of the published version would be ambiguous permanently. p2 owns the bump to 0.3.0. Nothing is
+built, tagged or published from here.
+
+**What the release notes may and may not say** (p2 against the ledger at `f499c91`): supported — the gate,
+deflection, satisfaction shipping, "a deflection is never a pass or a delivery", the route-protocol tooling.
+**Not supported** — any delivery rate at any tier, route parity as measured (1 of 18 routes), any "certified"
+figure. Capability is **two-legged**: math 0/180 against base 179/180 and code 0/58 against 44/53 re-graded —
+**never 0/241, never 0/53**, because an aggregate would overstate the damage by folding a floor difference
+into a capability claim.
