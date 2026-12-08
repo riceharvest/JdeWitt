@@ -3,6 +3,13 @@
 v2, 2026-11-22. Supersedes the 2026-11-21 phases for ordering; the CODE/GATED
 discipline and the ordering rule are unchanged.
 
+**Where the current numbers live.** This is a plan, and its competitor survey and
+"where we are short" list are dated 2026-11-22. The current status is
+`docs/PROCESS_STATUS.md` (audit baseline, release-matrix counts), the sourced
+capability ledger is `docs/COMPETITOR-PARITY.md`, and the measured head-to-head
+tables are `docs/COMPETITIVE-STATUS.md`. Where a line below has been overtaken —
+a gap that closed, a claim a rival now matches — those three win.
+
 North star: the tool whose removal actually lands in the artifact you serve, and
 whose every number survives someone else re-running it. Not the tool with the
 most methods, and not the one with the most downloads — the one whose release
@@ -71,11 +78,19 @@ direction through a temporary hook before touching weights, blacklist layers,
 MSE-harmless loss. Its real contribution is the selector — score a candidate
 axis by token-logit margin (`Sure` vs `cannot`) on prefill, zero generation.
 
-What none of them have, and we do: editing the Quantized artifact in place,
-per-tensor minimum surgery, every other tensor byte-identical, exact revert,
-and a codec layer proved byte-exact against the compiled C for all 35 GGML
-types. They all edit 16-bit and hand the user a requantization problem they
-then measure nothing about.
+What is still ours, as of this revision: editing the Quantized artifact in
+place with per-tensor minimum surgery, every other tensor byte-identical, exact
+revert, and a codec layer proved byte-exact against the compiled C for all 35
+GGML types — plus the measurement that says whether the stored edit survived the
+re-encode at all.
+
+Opening a GGUF is **not** the differentiator any more, and this section claimed
+it was when it was written: OBLITERATUS 0.9.0 ships `obliteratus gguf
+inspect|plan|apply|verify|audit|optimize`, and heretic-gguf runs its search
+trials directly on a GGUF as llama.cpp LoRAs. The gap that remains there is
+narrower and worth naming exactly: they open and write a GGUF, we gate the write
+per tensor on codec fidelity, prove untouched tensors byte-identical, and charge
+the requantisation cost to the arm instead of leaving it to the user.
 
 ## Where we lead (measured, checkable in this clone)
 
@@ -117,10 +132,14 @@ then measure nothing about.
    coverage, delta_br 0.215 on the adapter against 0.119 on merged bytes
    (ratio 0.553), and an arm the adapter screen cleared refused on the merged
    artifact's first row. The merged screen exists but costs ~9 min per arm.
-4. Sizeable method gaps: RDO, SAE feature ablation and router/pre-bias
-   interventions are researched-not-implemented; bias-term projection is absent
-   entirely. Layer selection is a searched bell or a measured profile, never a
-   causality score.
+4. Method gaps, as the shipped manifest still reports them: `jdewitt methods`
+   lists `rdo`, `sae` and `router-prebias` as researched-not-implemented and
+   bias-term projection is absent from the list entirely. That table is behind the
+   code — `jdewitt rdo-pt fit` exists, produced the 27B axis whose merged artifact
+   is the current 27B board winner, and `sae_ablate`/`sae_train` are in
+   `scripts/` — so the honest reading is that the **manifest needs refreshing**,
+   not that the methods are missing. Layer selection is a searched bell or a
+   measured profile, never a causality score (real, unchanged).
 5. The behaviour axis is unestablished for the whole class. On a hand read of
    the same 24 held-out families our arm delivers the asked-for content on 5/24
    and the published build on 4/24; the unedited base itself reaches 1/24; on the
@@ -370,8 +389,13 @@ loud before spending the next thousand GPU minutes on tuning.
 
 ## Explicit non-goals
 
+Hosting boundary, stated once: the CPU-only bank-edit Space in `spaces/` exists
+and runs no inference — it reads a header, applies a banked direction to the
+visitor's own file and hands it back with a card and checksums. What stays out of
+scope is hosting the *edit compute* (GPU/cloud jobs), a chat surface, and uploads
+of model weights by us.
+
 Diffusion samplers, MLX/Apple, Windows, multi-GPU, remote uploads of models,
-cloud/Space hosting, telemetry or crowd-harvested datasets, pre-quantized model
-releases, claiming certification of checkpoints the tool never ran on,
+telemetry or crowd-harvested datasets, pre-quantized model releases, claiming certification of checkpoints the tool never ran on,
 marketing-version name guessing, and quoting a number whose artifact is not in
 the clone. No CI. No new test suites.

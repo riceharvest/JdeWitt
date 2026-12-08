@@ -9,14 +9,43 @@ description = "B70 ablation with answer-level judging and quantized release gate
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
 license = "AGPL-3.0-or-later"
+license-files = ["LICENSE", "NOTICE"]
 dependencies = ["numpy>=2", "gguf>=0.19"]
+keywords = ["abliteration", "refusal-removal", "gguf", "quantized", "llama.cpp", "model-editing"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+
+[project.urls]
+Homepage = "https://github.com/riceharvest/JdeWitt"
+Repository = "https://github.com/riceharvest/JdeWitt"
+Documentation = "https://github.com/riceharvest/JdeWitt/blob/master/docs/METHODOLOGY.md"
+Changelog = "https://github.com/riceharvest/JdeWitt/blob/master/docs/releases/v0.1.0/RELEASE-NOTES.md"
+"Model zoo" = "https://github.com/riceharvest/JdeWitt/blob/master/docs/MODEL-ZOO.md"
 
 [project.optional-dependencies]
 # Capture/fit/train paths: HF checkpoints, residuals, searches. The GGUF edit,
 # route, bank and revert paths install and run without any of these.
 fit = ["transformers>=5.19,<6", "accelerate>=1", "torch>=2.6", "optuna>=4,<6",
        "bitsandbytes>=0.50", "sentencepiece>=0.2", "protobuf>=5"]
-# The lab's Intel Arc stack (uv resolves this index).
+# The lab's Intel Arc stack. The `+xpu` torch wheel lives on pytorch's own index
+# (never on PyPI), so this extra is only resolvable with that index supplied:
+#   pip install "jdewitt[xpu]" --extra-index-url https://download.pytorch.org/whl/xpu
+#   uv pip install "jdewitt[xpu]" --index-url https://download.pytorch.org/whl/xpu \
+#       --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
+# The `--index-strategy unsafe-best-match` flag is required for uv, not optional:
+# PyPI publishes an unrelated `triton-xpu` (3.3.0b1 and older), and uv only
+# considers the first index that carries a name, so the plain command resolves
+# triton-xpu to 3.3.0b1 and then fails the >=3.8 pin. pip merges the indexes and
+# needs no flag. `triton-xpu==3.8.x` is what torch 2.14.1+xpu itself requires.
 xpu = ["torch>=2.14.1,<2.15",
        "triton-xpu>=3.8,<3.9; sys_platform == 'linux' and platform_machine == 'x86_64'"]
 test = ["pytest>=8", "pytest-xdist>=3", "ruff>=0.14"]
@@ -41,8 +70,10 @@ markers = ["xpu: requires the actual B70; never falls back to CPU"]
 [tool.uv.sources]
 # Deliberately no global torch source pin: a CUDA box installing ".[fit]" must
 # resolve a CUDA torch. The xpu extra is installed with
-#   uv pip install ".[xpu]" --index-url https://download.pytorch.org/whl/xpu
-# and this block used to force that index for everyone, which broke every
+#   uv pip install ".[xpu]" --index-url https://download.pytorch.org/whl/xpu \
+#       --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
+# (see the `xpu` extra for why the index strategy flag cannot be dropped) and
+# this block used to force that index for everyone, which broke every
 # non-XPU install with an unresolvable torch.
 
 [[tool.uv.index]]
