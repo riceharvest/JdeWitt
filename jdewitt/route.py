@@ -489,6 +489,18 @@ def _classify(options, risks, recommendation, blocked=None, artifact=None, workd
             'options': options, 'blocked': blocked or []}
 
 
+# Every option carries the same keys, always, and `gated` is always the REASON a step is
+# gated rather than sometimes a boolean and sometimes a sentence: a field that is `True`
+# on one row and a paragraph on the next cannot be read by an agent or checked by a
+# schema, and the sentence is the half that tells a user what they would have to buy. A fact that is missing from the dict
+# reads exactly like a fact the emitter forgot to print, and an agent comparing two
+# options cannot tell those apart — F10 was `expected`/`gated`/`cost`/`risk` appearing
+# on some rows and vanishing on others, so a route documented as GATED read ungated.
+# A None here means "this option states nothing for this field", which is a fact.
+OPTION_KEYS = ('id', 'label', 'command', 'why', 'behaviour', 'expected', 'cost', 'risk',
+               'gated', 'blocked')
+
+
 def _option(option_id, label, command, why, expected=None, cost=None, risk=None, gated=None,
             behaviour=None, blocked=None):
     """One option. ``blocked`` is a REASON this option cannot run on this host at all.
@@ -498,17 +510,10 @@ def _option(option_id, label, command, why, expected=None, cost=None, risk=None,
     lie as a preflight that green-lights that path.
     """
     row = {'id': option_id, 'label': label, 'command': command, 'why': why,
-           'behaviour': behaviour_for(option_id, behaviour)}
-    if blocked is not None:
-        row['blocked'] = blocked
-    if expected is not None:
-        row['expected'] = expected
-    if cost is not None:
-        row['cost'] = cost
-    if risk is not None:
-        row['risk'] = risk
-    if gated is not None:
-        row['gated'] = gated
+           'behaviour': behaviour_for(option_id, behaviour),
+           'expected': expected, 'cost': cost, 'risk': risk, 'gated': gated,
+           'blocked': blocked}
+    assert tuple(row) == OPTION_KEYS, tuple(row)  # one key set, checked where it is built
     return row
 
 
@@ -2028,7 +2033,9 @@ def _certify(workdir, artifact, settings, args, state, started):
     atomic_json(Path(workdir) / 'packet.json', _clean(packet))
     options = [
         _option('board', 'measure behaviour on a real serve (GATED)', packet['next']['board'],
-                'the only remaining measurement is answers', gated=True),
+                'the only remaining measurement is answers',
+                gated='needs llama-server, the harmful rows and a base artifact; nothing in this '
+                      'route starts a server'),
         _option('done', 'stop here: the local edit is measured and the boundary is labelled',
                 cli_line('gguf-inspect', output),
                 'no local step remains; inspect or ship the artifact'),

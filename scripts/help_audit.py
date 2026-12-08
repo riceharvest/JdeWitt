@@ -35,6 +35,17 @@ One JSON on stdout:
                         that claim a missing field the artifact's header does carry. Parsing is
                         not running: a next line this project advertises must be executable
                         against the artifact in front of it, or name what is absent.
+  next_templates        [{command, at, next, placeholders}] template lines, i.e. lines that carry
+                        the `UNRESOLVED:` marker naming the operands their reader must supply
+  next_templates_unmarked  template-shaped lines with NO marker: a value the emitter itself could
+                        not supply, printed as if it were one (pasted, it fails about a file
+                        rather than about the choice the reader still has to make)
+  next_markers_stale    lines that carry the `UNRESOLVED:` marker but need nothing, so the marker
+                        has stopped meaning anything
+  next_external         lines labelled `EXTERNAL:`, i.e. steps that run outside jdewitt (an
+                        install, a direct probe); checked as argv, not as a jdewitt command
+  next_external_misplaced  lines labelled EXTERNAL that ARE jdewitt commands, or that name an
+                        interpreter/executable that does not exist here
 
 Every probe runs under the same meta-path blocker tests/test_agent_interface.py
 installs, so a model import on a help path raises instead of loading. Each producer
@@ -49,8 +60,9 @@ for, the audit falls back to one interpreter per screen and reports the same thi
 interpreter 0.20 s). Exit 0 iff help_ok == subparsers == commands_covered, nothing failed,
 no model import was attempted, every loop command publishes a schema, no module
 emits a bare `jdewitt` next line, no dispatch branch reads an undeclared
-argument, no advertised argument is unread, every entry point is reachable and
-every produced next line parses; otherwise exit 1.
+argument, no advertised argument is unread, every entry point is reachable,
+every produced next line parses, and every template or external line says which
+it is; otherwise exit 1.
 """
 import ast
 import json
@@ -670,14 +682,67 @@ def line_requirement_problem(line):
     return None
 
 
+def next_line_shape(line):
+    """What a produced line says about itself: the operands it needs, and its label.
+
+    Two labels exist and both are checked in both directions. ``UNRESOLVED:`` marks a
+    template — the emitter could not supply an operand, so the reader must. A line
+    that needs one and does not say so is the F12 defect: pasted, it fails about a
+    missing file and says nothing about the choice still in front of the reader. A
+    marker on a line that needs nothing is the other direction, and it is how a
+    marker stops meaning anything.
+    """
+    from jdewitt.nextsteps import EXTERNAL, UNRESOLVED, labelled, placeholders
+
+    return {'placeholders': placeholders(line),
+            'external': labelled(line, EXTERNAL),
+            'unresolved': labelled(line, UNRESOLVED)}
+
+
+def external_line_problem(line, shape):
+    """Why a line labelled EXTERNAL is not the out-of-band step it claims to be.
+
+    An install or a direct probe is a real next step and is not dispatchable by this
+    parser, so the module-form rule cannot apply to it. What must hold is that the
+    label is true (it is not a jdewitt command wearing it) and that the executable it
+    names is one this box has.
+    """
+    import os
+    import shlex
+    import shutil
+
+    text = line.split('  #', 1)[0].strip()
+    try:
+        argv = shlex.split(text)
+    except ValueError as error:
+        return f'does not split: {error}'
+    if not argv:
+        return 'empty'
+    if any(part == 'jdewitt.cli' or part == 'jdewitt' for part in argv):
+        return ('labelled EXTERNAL but is a jdewitt command: the label stops a reader '
+                'checking it against the parser, so the label must only appear on a step '
+                'this interpreter cannot dispatch')
+    if not (os.path.exists(argv[0]) or shutil.which(argv[0])):
+        return f'names an executable this box does not have: {argv[0]!r}'
+    if shape['placeholders']:
+        return (f'needs {", ".join(shape["placeholders"])} and is labelled EXTERNAL: a '
+                f'template is a template whether or not it is out of band')
+    return None
+
+
 def next_line_problem(line, parser):
     """Why a produced next line does not run, or None when it does.
 
     Three things must hold, and each is a real failure mode this project has had:
     the line splits into argv with no shell needed, it names the module form of the
     interpreter that produced it (a bare `jdewitt` is exit 127 in a source checkout),
-    and the argv after `-m jdewitt.cli` is a command the live parser accepts.
+    and the argv after `-m jdewitt.cli` is a command the live parser accepts. A line
+    labelled EXTERNAL is checked as an out-of-band step instead (see
+    :func:`external_line_problem`), which is what makes that label mean something.
     """
+    shape = next_line_shape(line)
+    if shape['external']:
+        return external_line_problem(line, shape)
     import contextlib
     import io
     import shlex
@@ -820,6 +885,8 @@ def main():
     parser = build_parser()
     next_lines, next_unparsable = [], []
     next_annotated, next_unsatisfiable, requirement_checked = [], [], 0
+    next_templates, next_templates_unmarked = [], []
+    next_markers_stale, next_external, next_external_misplaced = [], [], []
     with tempfile.TemporaryDirectory() as tmp:
         for label, argv in PRODUCERS:
             result = probe(CLI, *[piece.format(tmp=tmp) for piece in argv])
@@ -838,10 +905,26 @@ def main():
                 continue
             for where, line in produced:
                 next_lines.append({'command': label, 'at': where, 'next': line})
+                shape = next_line_shape(line)
+                if shape['external']:
+                    next_external.append({'command': label, 'at': where, 'next': line})
+                if shape['unresolved']:
+                    next_templates.append({'command': label, 'at': where, 'next': line,
+                                           'placeholders': shape['placeholders']})
+                elif shape['placeholders']:
+                    # Needs an operand and does not say so. This is the whole of F12:
+                    # the line looks runnable, so the reader learns about the missing
+                    # operand from an INPUT_ERROR about a file, after the fact.
+                    next_templates_unmarked.append({'command': label, 'at': where,
+                                                    'next': line,
+                                                    'placeholders': shape['placeholders']})
+                if shape['unresolved'] and not shape['placeholders']:
+                    next_markers_stale.append({'command': label, 'at': where, 'next': line})
                 why = next_line_problem(line, parser)
                 if why:
-                    next_unparsable.append({'command': label, 'at': where,
-                                            'next': line, 'why': why})
+                    target = (next_external_misplaced if shape['external']
+                              else next_unparsable)
+                    target.append({'command': label, 'at': where, 'next': line, 'why': why})
                 # Parsing is half of "parses and runs": the advertised command also
                 # has to be executable against the artifact its own line names.
                 from jdewitt.nextsteps import METADATA_REQUIREMENTS, line_artifact, line_command
@@ -876,7 +959,12 @@ def main():
               'next_unparsable': next_unparsable,
               'next_requirement_checked': requirement_checked,
               'next_annotated': next_annotated,
-              'next_unsatisfiable': next_unsatisfiable}
+              'next_unsatisfiable': next_unsatisfiable,
+              'next_templates': next_templates,
+              'next_templates_unmarked': next_templates_unmarked,
+              'next_markers_stale': next_markers_stale,
+              'next_external': next_external,
+              'next_external_misplaced': next_external_misplaced}
     print(json.dumps(report, indent=2))
     clean = (report['help_ok'] == report['subparsers'] == report['commands_covered']
              and not report['help_failed'] and not report['commands_extra']
@@ -886,7 +974,10 @@ def main():
              and not report['arguments_missing']
              and not report['entry_points_missing']
              and not report['next_unparsable']
-             and not report['next_unsatisfiable'])
+             and not report['next_unsatisfiable']
+             and not report['next_templates_unmarked']
+             and not report['next_markers_stale']
+             and not report['next_external_misplaced'])
     raise SystemExit(0 if clean else 1)
 
 

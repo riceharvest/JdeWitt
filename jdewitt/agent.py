@@ -2133,7 +2133,7 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
     import struct
     import sys
 
-    from .nextsteps import cli_line
+    from .nextsteps import cli_line, environment_line
 
     blockers = []
     warnings = []
@@ -2165,7 +2165,8 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
             extras[pkg]['unknown_reason'] = reason
         if required and installed is False:
             block('EXTRA_MISSING', f'required package {pkg} is not installed',
-                  f'{shlex.quote(sys.executable)} -m pip install {pkg}', package=pkg)
+                  environment_line(f'{shlex.quote(sys.executable)} -m pip install {pkg}',
+                                   f'installs the missing {pkg}'), package=pkg)
         elif installed is False and reason:
             # Something is on the import path under this name and it is not an
             # installed build (a namespace with no __init__.py, no dist-info). A
@@ -2175,7 +2176,9 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
             if required:
                 block('EXTRA_UNUSABLE', f'required package {pkg} is on the import path but is '
                                         f'not an installed build ({reason})',
-                      f'{shlex.quote(sys.executable)} -m pip install --force-reinstall {pkg}',
+                      environment_line(
+                          f'{shlex.quote(sys.executable)} -m pip install --force-reinstall {pkg}',
+                          f'replaces the {pkg} namespace with an installed build'),
                       package=pkg, error=reason)
             else:
                 warn('EXTRA_HOLLOW', f'{pkg} is on the import path but is not an installed build, so '
@@ -2186,7 +2189,10 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
             # preflight, not a missing package: report it as unknown and block on
             # the probe rather than telling the user to install what may be there.
             block('EXTRA_UNKNOWN', f'could not determine whether required package {pkg} is installed ({reason})',
-                  f'{shlex.quote(sys.executable)} -c "from importlib import metadata; print(metadata.version(\'{pkg}\'))"',
+                  environment_line(
+                      f'{shlex.quote(sys.executable)} -c "from importlib import metadata; '
+                      f'print(metadata.version(\'{pkg}\'))"',
+                      f'reports what metadata says about {pkg}'),
                   package=pkg, error=reason)
 
     # Device visibility (no device access / no model load).
@@ -2306,7 +2312,10 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
                     artifact_report['gguf_error'] = f'{type(error).__name__}: {error}'
                     block('ARTIFACT_HEADER_UNKNOWN',
                           f'could not inspect the artifact header: the GGUF parser is not importable ({type(error).__name__}: {error})',
-                          f'{shlex.quote(sys.executable)} -c "from jdewitt.ggufwrite import parse_container; print(parse_container(\'{ap}\')[\'version\'])"',
+                          environment_line(
+                              f'{shlex.quote(sys.executable)} -c "from jdewitt.ggufwrite import '
+                              f'parse_container; print(parse_container(\'{ap}\')[\'version\'])"',
+                              'runs the header parser directly to see why it would not import'),
                           path=str(ap), error=f'{type(error).__name__}: {error}')
                 else:
                     try:
@@ -2424,7 +2433,10 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
                 block('SUITE_UNVERIFIED',
                       f'could not check the suite: our own suite reader is not importable '
                       f'({type(error).__name__}: {error})',
-                      f'{shlex.quote(sys.executable)} -c "import jdewitt.data; print(jdewitt.data.__file__)"',
+                      environment_line(
+                          f'{shlex.quote(sys.executable)} -c "import jdewitt.data; '
+                          f'print(jdewitt.data.__file__)"',
+                          'imports our own suite reader directly to see why it failed'),
                       path=str(sp), error=f'{type(error).__name__}: {error}')
             else:
                 try:
