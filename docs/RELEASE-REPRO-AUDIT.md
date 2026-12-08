@@ -1,6 +1,6 @@
 # Release reproduction audit
 
-<!-- digest-audit: commit 3ddfe44 -->
+<!-- digest-audit: commit d802444 -->
 
 Two different questions get called "reproducible", and this project needs both
 answered separately:

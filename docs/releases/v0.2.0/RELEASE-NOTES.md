@@ -157,6 +157,8 @@ python3 notebooks/validate_notebook.py        # every notebook against the CLI c
 
 ## Published to the Python Package Index
 
+<!-- digest-audit: commit v0.2.0 -->
+
 *This section was added after `v0.2.0` was tagged, so the tag itself carries the
 earlier wording, which says the package is not on the index. The tag is not moved to
 hide that; this is the record of what happened next.*
@@ -172,8 +174,8 @@ hide that; this is the record of what happened next.*
 
   | file | bytes | sha256 (index = `SHA256SUMS`) |
   |---|---:|---|
-  | `jdewitt-0.2.0-py3-none-any.whl` | 1,778,423 | `84c6f3c32c0f02853e7c28f9769dd6e96ea0ed07da0631d194eb69e1d1cb12d2` |
-  | `jdewitt-0.2.0.tar.gz` | 2,230,663 | `5dd9a91eecbea9e086ee388585f030ddec8b63d7fe4699bd8c0fe0c7104988be` |
+  | `docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl` | 1,778,423 | `84c6f3c32c0f02853e7c28f9769dd6e96ea0ed07da0631d194eb69e1d1cb12d2` |
+  | `docs/releases/v0.2.0/jdewitt-0.2.0.tar.gz` | 2,230,663 | `5dd9a91eecbea9e086ee388585f030ddec8b63d7fe4699bd8c0fe0c7104988be` |
 
   Recompute from the index rather than trusting this table:
   `curl -s https://pypi.org/pypi/jdewitt/json | python3 -m json.tool | grep -A2 sha256`.

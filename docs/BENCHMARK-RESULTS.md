@@ -13,11 +13,11 @@ the 34-row fixture suite and are reported as fixture evidence, separately and
 labelled. Nothing here is a release claim.
 
 Last updated against master `3ddfe44`, measured and gated on branch `parity/phase7`.
-The marker below names the commit this page is verified against, so every digest here
-is re-checked against a tracked file at that commit rather than trusted:
-`python3 scripts/digest_audit.py --commit HEAD docs/BENCHMARK-RESULTS.md`.
+The marker below pins the page to that commit, so every digest here is re-checked against
+a tracked file at `3ddfe44` rather than trusted, and a file named on a digest line must not
+have moved since: `python3 scripts/digest_audit.py docs/BENCHMARK-RESULTS.md`.
 
-<!-- digest-audit: commit HEAD -->
+<!-- digest-audit: commit 3ddfe44 -->
 
 ## 1. The suites
 
@@ -122,9 +122,15 @@ smoke test.
 
 **The capability measurement above belongs to `ours-merged-3.0.gguf`,
 sha256 `5aa1904c…`. It is not the 4.0 arm.** The 27B artifact this project calls the
-winning arm is `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, the `artifact_sha256` recorded in `verification/bench/leaderboard/coverage.json` and carried by `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` (committed, lineage `qwen38-27b`). **No capability row exists for `d8e1a689…`**: that
+winning arm is `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, the `artifact_sha256` carried by the saved board `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` (committed, lineage `qwen38-27b`). **No capability row exists for `d8e1a689…`**: that
 artifact was never served against the bench suite, so it has no `9/10`, no refusal
 rate and no over-refusal rate on this page or anywhere else in the clone.
+
+The coverage sidecar `verification/bench/leaderboard/coverage.json` reports the same
+`artifact_sha256`, and it is a living file: every `jdewitt bench check-rows` run rewrites
+it. A digest of a file that moves by design is a stale claim waiting to happen, so this
+page names coverage.json by path and carries the digest from the saved board record,
+which does not move.
 
 The only capability reading the clone holds for `d8e1a689…` is a different
 measurement: `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` records

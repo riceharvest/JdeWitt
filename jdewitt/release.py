@@ -1408,6 +1408,13 @@ AUDIT_SCHEMA = 1
 # "not measured here" can never be mistaken for "green".
 AUDIT_EXIT = {'pass': 0, 'fail': 1, 'error': 2, 'incomplete': 3}
 
+# The exit codes above are the published contract and stay as they are, but they are not
+# a severity order: 3 (incomplete) is numerically above 1 (fail), so aggregating several
+# records with `max` let a failing record hide inside an incomplete one. Severity is a
+# separate, explicit statement, and `fail` outranks `incomplete` because "this digest did
+# not reproduce" is worse news than "this record is short of evidence".
+AUDIT_SEVERITY = {'pass': 0, 'incomplete': 1, 'fail': 2, 'error': 3}
+
 # A string under one of these keys is prose (a label, a human note, a command),
 # not a path a checkout has to contain: a '/' inside it declares no input.
 _AUDIT_PROSE_KEYS = {'label', 'note', 'method', 'recipe', 'command', 'argv', 'scope',

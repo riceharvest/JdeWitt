@@ -20,10 +20,19 @@ exercised here with a stand-in in place of a GPU process:
      binary sha256 is the file on disk, the adapter, draft, context, parallel slots
      and the device env the child received are all in the record, and
      `schemas.enforce('board', report)` accepts it.
-  3. SAVED-ANSWERS board: no server, so no argv and no binary digest, and the
-     report says why in words. Also accepted by the contract.
-  4. The contract BITES: the case-2 report with its argv nulled is refused, naming
-     the field.
+  3. SAVED-ANSWERS board: no server, so `serve_argv` is NULL, `serve_argv_source` says
+     the saved-answers path, the binary stays null and the device selection unmeasured,
+     and the command that SCORED the recorded answers rides in `scoring_argv` rendered
+     portably (an absolute path handed in comes out repo-relative). Also accepted by
+     the contract.
+  4. The contract BITES: the case-2 report with its argv nulled is refused naming
+     `BOARD_SERVE_ARGV_MISSING`; a saved-answers report with no `scoring_argv` is refused
+     naming `BOARD_SCORING_ARGV_MISSING`; and an absolute host path in `scoring_argv` is
+     refused naming `BOARD_SCORING_ARGV_HOST_PATH`, because a board that names this box
+     cannot be re-run on another; and the case-2 report claiming a `scoring_argv` is
+     refused naming `BOARD_LIVE_BOARD_HAS_SCORING_ARGV`, since a served board's numbers
+     come from decoding, not from an answers file. The two identities are exclusive in
+     both directions.
 
 **This is not a live board.** No llama.cpp process starts, no model is loaded and
 nothing here measures removal. A live board re-run on a GPU box (@gpu) is still
@@ -281,11 +290,15 @@ def main():
     failures += problems('a report declaring no contract is not a current board',
                          declare_failures)
 
-    # ---- 4. a saved-answers board names the command that scored it --------------
-    # No server starts, so the only argv true of the record is the scoring command.
-    # The contract requires it and requires the source to say it is not a serve command.
-    scoring = ['jdewitt', 'board', '--answers', 'verification/eval-engine/fixtures/'
-               'loop-answers.jsonl', '--tokens', '32']
+    # ---- 4. a saved-answers board: no serve argv, a PORTABLE scoring argv ---------
+    # No server starts, so serve_argv is null and the only command true of the record
+    # is the scoring one — which must therefore be portable, or the board cannot be
+    # re-run on the machine a reader has. The absolute ANSWERS path below is on purpose:
+    # the writer has to render it repo-relative.
+    scoring = ['/usr/bin/python3', '-m', 'jdewitt.cli', 'board',
+               '--answers', str(ANSWERS), '--tokens', '32']
+    expected = ['jdewitt', 'board', '--answers',
+                'verification/eval-engine/fixtures/loop-answers.jsonl', '--tokens', '32']
     saved = board_module.board(None, None, answers=str(ANSWERS), serve='unused',
                                families=1, prompts=8, tokens=32,
                                perplexity_binary=str(tmp / 'no-such-llama-perplexity'),
@@ -293,33 +306,74 @@ def main():
     (tmp / 'saved.json').write_text(json.dumps(saved, indent=2))
     saved = json.loads((tmp / 'saved.json').read_text())
     saved_failures = []
-    if saved['serve_argv'] != scoring:
-        saved_failures.append(f'serve_argv {saved["serve_argv"]!r} is not the scoring command')
+    if saved['serve_argv'] is not None:
+        saved_failures.append(f'a saved-answers board claimed a serve argv: {saved["serve_argv"]!r}')
     if saved['serve_binary_sha256'] is not None:
         saved_failures.append('a saved-answers board named a server binary that never ran')
+    if saved['scoring_argv'] != expected:
+        saved_failures.append(f'scoring_argv {saved["scoring_argv"]!r} is not the portable '
+                              f'rendering {expected!r}')
     if 'saved-answers' not in str(saved['serve_argv_source']):
         saved_failures.append(f'serve_argv_source does not name the saved-answers path: '
                               f'{saved["serve_argv_source"]!r}')
-    if 'not a serve command' not in str(saved['serve_argv_source']):
-        saved_failures.append('serve_argv_source does not say the argv is not a serve command')
     if (saved['device_selection'] or {}).get('measured') is not False:
         saved_failures.append('a saved-answers board claims a measured device selection')
     try:
         enforce('board', saved)
     except ValueError as error:
         saved_failures.append(f'a saved-answers board violates its own contract: {error}')
-    # ... and a saved board that reports no scoring command is refused.
-    anonymous = dict(saved, serve_argv=None)
-    refused_anonymous = None
-    try:
-        enforce('board', anonymous)
-    except ValueError as error:
-        refused_anonymous = str(error)
-    if refused_anonymous is None or 'BOARD_SAVED_ANSWERS_ARGV_MISSING' not in refused_anonymous:
-        saved_failures.append(f'a saved-answers board with no argv was accepted: '
-                              f'{refused_anonymous!r}')
-    failures += problems('saved-answers board -> the scoring command, named as such',
+    failures += problems('saved-answers board -> no serve argv, a portable scoring argv',
                          saved_failures)
+
+    # 4a. the scoring command is required, not optional.
+    no_scoring = dict(saved, scoring_argv=None)
+    refused_missing = None
+    try:
+        enforce('board', no_scoring)
+    except ValueError as error:
+        refused_missing = str(error)
+    missing_failures = []
+    if refused_missing is None:
+        missing_failures.append('a saved-answers board with no scoring_argv was accepted')
+    elif 'BOARD_SCORING_ARGV_MISSING' not in refused_missing:
+        missing_failures.append(f'refused for another reason: {refused_missing}')
+    failures += problems('a saved-answers board with no scoring command is refused',
+                         missing_failures)
+
+    # 4b. a host path in the scoring command is refused: that is the reproduce-elsewhere
+    # defect this field exists to close.
+    host_path = dict(saved, scoring_argv=['jdewitt', 'board', '--answers',
+                                          str(tmp / 'artifact.jsonl')])
+    refused_host = None
+    try:
+        enforce('board', host_path)
+    except ValueError as error:
+        refused_host = str(error)
+    host_failures = []
+    if refused_host is None:
+        host_failures.append('an absolute host path in scoring_argv was accepted')
+    elif 'BOARD_SCORING_ARGV_HOST_PATH' not in refused_host:
+        host_failures.append(f'refused for another reason: {refused_host}')
+    failures += problems('an absolute host path in scoring_argv is refused', host_failures)
+
+    # 4c. the two identities are exclusive in both directions: a board that a server
+    # answered for cannot also claim it was scored from recorded answers, because a
+    # live board's numbers come from decoding, not from an answers file.
+    live_scoring = json.loads(json.dumps(live_report))
+    live_scoring['scoring_argv'] = ['jdewitt', 'board', '--answers', 'answers.jsonl',
+                                    '--out', 'board.json']
+    refused_live = None
+    try:
+        enforce('board', live_scoring)
+    except ValueError as error:
+        refused_live = str(error)
+    live_scoring_failures = []
+    if refused_live is None:
+        live_scoring_failures.append('a live board claiming a scoring_argv was accepted')
+    elif 'BOARD_LIVE_BOARD_HAS_SCORING_ARGV' not in refused_live:
+        live_scoring_failures.append(f'refused for another reason: {refused_live}')
+    failures += problems('a live board claiming a scoring command is refused',
+                         live_scoring_failures)
 
     print()
     if failures:

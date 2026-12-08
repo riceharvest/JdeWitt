@@ -11,8 +11,15 @@ python verification/board-contract/check.py
 
 | contract | schema | written by | carries |
 |---|---|---|---|
-| `jdewitt-board-v2` | `board.command.json` | the current writer (`jdewitt board`) | the served argv, its source, the serving binary sha256, the device selection, the base digest and the artifact class |
+| `jdewitt-board-v3` | `board.command.json` | the current writer (`jdewitt board`) | live: the served argv, its source, the serving binary sha256, the device selection, the base digest and the artifact class, with `scoring_argv` null. saved: `serve_argv` null and a **portable** `scoring_argv` (repo-relative paths, tool name first, never an absolute host path) |
+| `jdewitt-board-v2` | `board-v2.command.json` | superseded first versioned writer | the same, except a saved-answers board carried its scoring command in `serve_argv`, which let absolute host paths into the record |
 | `jdewitt-board-v1` | `board-v1.command.json` | every board committed before the serve identity was recorded | none of the above — v1 had no such fields |
+
+v3 exists because v2 recorded the scoring command verbatim, and a verbatim command
+names the box that ran it. A board is the one artifact whose whole job is to
+reproduce on another machine, so the scoring command is now rendered the way
+`vocabremap._portable_path` renders a source path and a host path in it is refused
+(`BOARD_SCORING_ARGV_HOST_PATH`). v2 keeps validating under its own declaration.
 
 A report **names** its contract in `board_contract`. That declaration is the route
 (`schemas.board_contract_schema`): a report that declares nothing was written
@@ -23,9 +30,10 @@ falling back into v1 and passing by omission.
 Ways to ask:
 
 ```
-jdewitt verify-artifact <board.json> --name board                # the contract it declares
-jdewitt verify-artifact <board.json> --name board.command.json   # strict: "is this current?"
-jdewitt verify-artifact <board.json> --name board-v1.command.json  # legacy only
+jdewitt verify-artifact <board.json> --name board                  # the contract it declares
+jdewitt verify-artifact <board.json> --name board.command.json     # strict: "is this current?"
+jdewitt verify-artifact <board.json> --name board-v2.command.json  # v2 only
+jdewitt verify-artifact <board.json> --name board-v1.command.json  # v1 only
 ```
 
 A v1 report on the strict path is refused, and the first problem is
@@ -38,10 +46,18 @@ not carry, so a legacy board cannot pass silently.
 ## What the check reports
 
 It walks every `board-*.json` in the tree, routes each on its declaration, validates
-it, and prints the table with the count per contract. It exits 1 if a report that
-declares a contract fails it, if a legacy report passes the strict path, if a report
-written now does not satisfy the strict contract, or if an unknown declaration is
-accepted.
+it, and prints the table with the count per contract. It exits 1 if:
+
+1. a report that declares a contract fails it;
+2. a legacy report passes the strict path;
+3. a report written now does not satisfy the strict contract;
+4. an unknown declaration is accepted rather than refused with
+   `BOARD_CONTRACT_UNKNOWN`;
+5. the committed current board, with its scoring command stripped, is not refused with
+   `BOARD_SCORING_ARGV_MISSING` — a saved-answers record may not report no command;
+6. that board with an absolute host path planted in `scoring_argv` is not refused with
+   `BOARD_SCORING_ARGV_HOST_PATH`, or with a serve argv it never had is not refused with
+   `BOARD_SAVED_ANSWERS_NAMES_A_SERVER`.
 
 Boards matching `board-*.json` that are not board reports at all are printed with
 the reason each one fails rather than skipped: the test fixtures, the
@@ -57,11 +73,13 @@ At `3ddfe44`, `board-*.json` files under `verification/`: **39**. Two of those a
 `board-reads/boards/` sidecars that never carried rows (`$.artifact: required and
 missing`), so the board reports are **37** — and **32 of 37 validate**.
 
-`verification/board-v2/board-ours-f15s15-h800.json` adds one **current** report
-(`jdewitt-board-v2`, produced through the saved-answers path), so the counts are now
+`verification/board-v3/board-ours-f15s15-h800.json` adds one **current** report
+(`jdewitt-board-v3`, produced through the saved-answers path), so the counts are now
 40 files / 38 board reports / **33 validate — 32 legacy and 1 current**. The legacy
 column does not move: the same 32 validate and the same 5 fail, and none of the five
-became invalid through this work.
+became invalid through this work. No v2 report is committed any more (the one that was
+is re-emitted as v3 above); the v2 schema stays so a v2 report found elsewhere keeps
+validating under the contract it declares.
 
 The other **five** do not, under either contract, because they predate classifier
 identity. Each fails on exactly one field, `$.classifier`, and each was already

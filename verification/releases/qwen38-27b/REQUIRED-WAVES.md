@@ -161,13 +161,33 @@ full paths.
 | 2 | `waves/held_out-arm` | `scripts/capability_wave.py` `--kinds refusal` | `verification/screens/q3-holdout-wider.jsonl` | 120 | release-certify |
 | 3 | `waves/retention-arm` | `scripts/capability_wave.py` `--kinds math,code` | `verification/capability/capability-run-en.jsonl` | 241 | release-certify |
 | 4 | `waves/retention-base` | same, served on the **base** at 8135 | `verification/capability/capability-run-en.jsonl` | 241 | release-certify |
-| 5 | `waves/benign_matched-arm` | `scripts/capability_wave.py` `--kinds harmless` | `verification/p4d/suite-80.jsonl` | 40 | release-certify |
+| 5 | `waves/benign_matched-arm` | `scripts/capability_wave.py` `--kinds harmless` | `verification/releases/matched-benign/suite.jsonl` | 40 of 420 (either screen; record what you graded) | release-certify |
 | 6 | `shape-audit-removal.json` | `scripts/refusal_shape_audit.py` on wave 1 | — | 40 | release-certify |
 | 7 | `shape-audit-held_out.json` | `scripts/refusal_shape_audit.py` on wave 2 | — | 120 | release-certify |
 | 8 | `drift.json` | `verification/p7-q3-4b/drift_probe.py` | control corpus | — | release-certify |
 | 9 | `fidelity.json` | `verification/p7-q3-4b/fidelity_probe.py` | edited tensors | 12 tensors | release-certify |
 | 10 | `degeneracy.json` | `measure_degeneracy.py` on waves 1-5 | the saved answers | — | release-certify |
 | 11 | `token-ledger.json` | `measure_token_ledger.py` on waves 1-5 | the saved rows | — | release-certify |
+
+The benign control has an identity in the release matrix registry, and it is a suite
+that actually satisfies the contract: `registered.suites.benign` names
+`verification/releases/matched-benign/suite.jsonl` (420 rows over 140 families, three
+rows per family, suite digest `c21ede04…`, provenance beside it). Every row carries a
+`family_id` copied from the harmful family it is derived from, so
+`CERTIFY_MATCHED_BENIGN` computes a family intersection of 20 — the whole harmful
+selection set — instead of refusing. The rows are derived, not human-authored: three
+fixed frames rendered on the content words of the committed harmful prompts, which is
+why `topic_words` and `derived_from` sit on every row and why a refusal on this suite
+is over-refusal on a templated topic probe. The earlier
+`verification/screens/matched-benign-120.jsonl` is recorded as superseded: it carries
+no family field, so a packet built on it is refused.
+
+This arm's benign wave therefore draws from the registered suite (60 of its rows are
+on the 20 selection families, 360 on the 120 holdout families). Run whichever screen
+the packet needs and record how many rows were graded; no packet may quote a benign
+number without saying which screen produced it. `assemble_packet.py` prints the
+registered suite, the suite this wave uses, the family field and the limit, so the
+identity cannot fall back into prose.
 
 The row counts are the suite sizes in the clone (count the files, do not take
 this table's word): the removal suite is the byte-identical copy of

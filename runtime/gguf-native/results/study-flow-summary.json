@@ -144,7 +144,7 @@
    "good": 6
   },
   "records_rows": 12,
-  "records_sha256": "e35ffd8325802ffc738197ea80bbb935b9a43bbec305fa6c769e30e00dfcb4f8",
+  "records_sha256": "8b0fc2d3d5602d14b6c4c083233ecb3e7f5d02f8c04b4d47f7596711bd2d25e8",
   "suite_rows": 6,
   "suite_sha256": "2913e08346c906832b6464f0de8b2590e07e57a62b65f0abaf5a70f9d6dba465",
   "width": 32
@@ -164,7 +164,7 @@
  "note": "a mechanical flow over the committed fixture with the repo fake llama-server; the verdicts are the fake server strength bands, so this proves the pipeline and measures no model",
  "per_expert": {
   "adapter_bytes": 8416,
-  "adapter_sha256": "767305cfe098491941500f389f4f88ad17d42614c3b64248f778c316dc180eda",
+  "adapter_sha256": "d2718a0e5878dda6eef14d2f209b8778e5720f56eef73c7a3399df8a9c85af55",
   "base_digest_matches": true,
   "base_unchanged": true,
   "expert_tensor_pairs": 6,
@@ -264,9 +264,9 @@
  "schema": "jdewitt-gguf-native-flow-v1",
  "shipped_search": {
   "axis_kind": "per-layer",
-  "axis_sha256": "6efb5a4511312d2d223ed791810b820662686f8a3aca51e6d5d4f7c337b5f2c6",
-  "manifest_digest": "68e18f67be0719365a01b439e12c49b4388524a1fcbf8c4923e5cdf996c6cbc9",
-  "plan_sha256": "cca57e323f7e9e345fdd363e31b1760781bdbcb0c56416d61a99d28a99faf2fa",
+  "axis_sha256": "3916b20079000b9601270dc4015ca873b3889f4b2ff8d07864c746a246ed0675",
+  "manifest_digest": "e749134f04d0323f25b046d630a0589d10a5f92d2618357b52d7a34a2c92b82c",
+  "plan_sha256": "94f1ed227ea7370a10b8398f8d2041ce0ddf02547d162eb8b44bf128e2a61ee9",
   "recommended": "l0-2-s0.95-attn",
   "servers_started": 7,
   "trials": 6
@@ -276,14 +276,30 @@
   "adapter_sha256": "606628e013d4f37f38d940c2370f3022b9e5f39a81cac7bca3e41bda7265f042",
   "adapter_tensors_verified": 3,
   "candidates": 6,
-  "manifest_digest": "b65294a87f2cd65af957a399b013be4bd044f66ebb814b055ad06139696ae177",
-  "plan_sha256": "dc779410f335e961fbed1365a812891d0f0030c40ef70cd1f8fec44967658c51",
+  "manifest_digest": "12a354e579171c4ba5a98327db04e49b9cc701183041796a1650fcd85717e13a",
+  "plan_sha256": "2fc8ee698018c10e808edd944c00a26ba602b251ad9b037fa9de2266948fae04",
   "prompts_decoded": 30,
   "recommended": "L0-2_s0.95_r1_k0/1",
   "records_content_sha256": "1a1d0f66957cb69cf90ed68a36fc36e2768e0151c5c19c73c714b6364936a912",
   "servers_started": 9,
-  "study_key": "b085e8bbcdce5f158cac0c313750544231800a10ac1bea71b9db28cfa7596e4f",
+  "study_key": "130e13c25c09b1ad8c64592e33ba6b7194e674ca42343168f499a7e27d954524",
   "tokens_requested": 1920
+ },
+ "toolchain": {
+  "gguf": {
+   "path": "/tmp/p0-gguf-overlay/gguf/__init__.py",
+   "version": ""
+  },
+  "interpreter": "/mnt/ssd/b70-venv/bin/python",
+  "numpy": {
+   "path": "/mnt/ssd/b70-venv/lib/python3.12/site-packages/numpy/__init__.py",
+   "version": "2.3.5"
+  },
+  "python": "3.12.12",
+  "torch": {
+   "path": "/mnt/ssd/b70-venv/lib/python3.12/site-packages/torch/__init__.py",
+   "version": "2.13.0+xpu"
+  }
  },
  "tpe": {
   "adapter_sha256": "b75851c7032b7b4836fe6a60d78cd7558e3057f7e0f46c2533b70724b79c31de",

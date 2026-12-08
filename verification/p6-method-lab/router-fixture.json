@@ -1,0 +1,11 @@
+{
+  "fixture": "verification/p6-method-lab/router-fixture.npy",
+  "sha256": "6a010813aa40a6f66e010e8efa877cacec64ae4baf655a9ef9722bc8a752e46c",
+  "tensor": "blk.0.ffn_gate_inp.weight",
+  "shape": [
+    4,
+    64
+  ],
+  "generated_by": "python3 scripts/moe_fixture.py build() -> jdewitt.ggufio.dequantize_tensor",
+  "note": "the repo's own tiny MoE fixture router, dequantised to float32; committed so the lab reads it with numpy alone and needs no gguf at measure time"
+}

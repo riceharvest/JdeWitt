@@ -36,10 +36,17 @@ One JSON on stdout:
                         not running: a next line this project advertises must be executable
                         against the artifact in front of it, or name what is absent.
 
-Every probe runs in a fresh subprocess with the same meta-path blocker
-tests/test_agent_interface.py installs, so a model import on a help path raises
-instead of loading, and a module already imported by an earlier probe cannot
-mask it. Exit 0 iff help_ok == subparsers == commands_covered, nothing failed,
+Every probe runs under the same meta-path blocker tests/test_agent_interface.py
+installs, so a model import on a help path raises instead of loading. Each producer
+(and the parser enumeration, and the `commands` manifest) runs in its own fresh
+subprocess, so a module an earlier probe imported cannot mask a later one's attempt.
+The help screens are the one batched probe: `--help` is argparse printing strings and
+does not dispatch, so all 158 of them render in one interpreter — the blocker's
+raise is caught inside the turn of the command that caused it, which keeps the
+attribution per command. If that batch does not answer for exactly the screens asked
+for, the audit falls back to one interpreter per screen and reports the same thing
+(measured on one tree, same box: 158 help screens as 158 processes 21.05 s, as one
+interpreter 0.20 s). Exit 0 iff help_ok == subparsers == commands_covered, nothing failed,
 no model import was attempted, every loop command publishes a schema, no module
 emits a bare `jdewitt` next line, no dispatch branch reads an undeclared
 argument, no advertised argument is unread, every entry point is reachable and
@@ -55,6 +62,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+# Parsed sources, kept for the life of the process. The dispatch chain in
+# jdewitt/cli.py has 262 branches and many of them call the same handler; parsing
+# that 262 KB module once per branch was this audit's whole cost (verified: 81 s of
+# wall clock, 46.9 s of it in handler_reads). Caching the PARSE and the per-function
+# reads keeps every answer the same — only the number of times the text is read
+# changes — and the caches are keyed by what the answer depends on, so a run cannot
+# see one file's tree under another's name.
+_TREES = {}
+_TEXTS = {}
+_READS = {}
+_SOURCES = {}
+
 from jdewitt.schemas import LOOP_COMMANDS  # noqa: E402  (import needs ROOT on the path)
 TIMEOUT = 120
 ATTEMPT = re.compile(r'Model runtime imported by metadata command: ([\w.]+)')
@@ -68,6 +87,33 @@ sys.meta_path.insert(0,NoModels())
 '''
 
 CLI = BLOCKER + 'from jdewitt.cli import main\nmain()\n'
+
+# Every help screen in one interpreter. `--help` is argparse printing strings: the
+# parse cost is paid once (`build_parser`), and the JSON on stdout is one entry per
+# command, so a failure still belongs to the command it happened on. The blocker is
+# the same meta-path finder a single-screen probe installs, and its AssertionError is
+# caught inside that command's turn — which is what keeps model-import attribution
+# per command rather than per batch. If anything else goes wrong the probe returns
+# nothing and the caller falls back to one interpreter per screen.
+BATCH_HELP = BLOCKER + '''import contextlib, io, json, sys
+from jdewitt.cli import build_parser
+parser = build_parser()
+rendered = {}
+for path in json.loads(sys.argv[1]):
+    label = ' '.join(path) or '(root)'
+    stdout, stderr = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            parser.parse_args([*path, '--help'])
+        code = 0
+    except AssertionError as error:
+        rendered[label] = {'exit': 1, 'stdout': '', 'stderr': str(error)}
+        continue
+    except SystemExit as error:
+        code = error.code if isinstance(error.code, int) else (0 if error.code is None else 1)
+    rendered[label] = {'exit': code, 'stdout': stdout.getvalue(), 'stderr': stderr.getvalue()}
+print(json.dumps(rendered))
+'''
 
 ENUMERATE = BLOCKER + '''import argparse, json
 from jdewitt.cli import build_parser
@@ -129,11 +175,91 @@ def probe(code, *arguments):
     return {'exit': result.returncode, 'stdout': result.stdout, 'stderr': result.stderr}
 
 
+def help_screens(paths):
+    """{label: {exit, stdout, stderr}} for the root and every subcommand help screen.
+
+    One interpreter instead of one per screen: measured 158 process starts for output
+    that is argparse printing strings. Returns None when the batch probe did not
+    answer for exactly the screens asked, so the caller can fall back to a process per
+    screen rather than trust a partial answer.
+    """
+    asked = [()] + [list(path) for path in paths]
+    batch = probe(BATCH_HELP, json.dumps(asked))
+    if batch['exit'] != 0 or not batch['stdout'].strip():
+        return None
+    try:
+        rendered = json.loads(batch['stdout'])
+    except ValueError:
+        return None
+    if set(rendered) != {' '.join(path) or '(root)' for path in asked}:
+        return None
+    return rendered
+
+
 def attempts(*probes):
     found = set()
     for result in probes:
         found.update(ATTEMPT.findall(result['stderr'] or ''))
     return sorted(found)
+
+
+def parsed(source):
+    """ast.parse memoised on the source text itself."""
+    if source not in _SOURCES:
+        _SOURCES[source] = ast.parse(source)
+    return _SOURCES[source]
+
+
+def module_text(module):
+    """The text of jdewitt/<module>.py, read once."""
+    if module not in _TEXTS:
+        path = ROOT / 'jdewitt' / (module.replace('.', '/') + '.py')
+        try:
+            _TEXTS[module] = path.read_text()
+        except OSError:
+            _TEXTS[module] = None
+    return _TEXTS[module]
+
+
+def module_tree(module):
+    """The parsed tree of jdewitt/<module>.py, or None when it is not a module file."""
+    if module not in _TREES:
+        text = module_text(module)
+        if text is None:
+            _TREES[module] = None
+        else:
+            try:
+                _TREES[module] = ast.parse(text)
+            except SyntaxError:
+                _TREES[module] = None
+    return _TREES[module]
+
+
+def function_reads(module, function):
+    """(dests read, dests stored, functions called with `args`) for one function.
+
+    Keyed by (module, function) and cached for the process: the answer is a property
+    of the source, not of the branch that asked. Every definition with that name is
+    merged, which is what the uncached walk did, so a redefined handler reports the
+    same reads as before.
+    """
+    key = (module, function)
+    if key in _READS:
+        return _READS[key]
+    reads, stored, callees = set(), set(), []
+    tree = module_tree(module)
+    for node in (tree.body if tree is not None else ()):
+        if not isinstance(node, ast.FunctionDef) or node.name != function:
+            continue
+        reads |= dests_read(node)
+        stored |= dests_stored(node)
+        for sub_node in ast.walk(node):
+            if isinstance(sub_node, ast.Call) and isinstance(sub_node.func, ast.Name) \
+                    and any(isinstance(argument, ast.Name) and argument.id == 'args'
+                            for argument in sub_node.args):
+                callees.append(sub_node.func.id)
+    _READS[key] = (reads, stored, callees)
+    return _READS[key]
 
 
 def handler_modules(source, step):
@@ -143,7 +269,7 @@ def handler_modules(source, step):
     this script: the branch that handles the command names the module that
     builds its report.
     """
-    tree = ast.parse(source)
+    tree = parsed(source)
     entry = next((node for node in tree.body
                   if isinstance(node, ast.FunctionDef) and node.name == 'main'), None)
     modules = []
@@ -171,8 +297,23 @@ def commands_matched(test):
     return names
 
 
+_NEXT_DOCUMENTED = {}
+
+
 def documents_next(path):
-    """True when the module emits a dict/subscript key literally named 'next'."""
+    """True when the module emits a dict/subscript key literally named 'next'.
+
+    Memoised per path: the same module answers the same question for every agent
+    step that dispatches to it, and the answer is a property of the file.
+    """
+    key = str(path)
+    if key in _NEXT_DOCUMENTED:
+        return _NEXT_DOCUMENTED[key]
+    _NEXT_DOCUMENTED[key] = _emits_next(path)
+    return _NEXT_DOCUMENTED[key]
+
+
+def _emits_next(path):
     try:
         tree = ast.parse(path.read_text())
     except (OSError, SyntaxError):
@@ -272,7 +413,6 @@ def handler_reads(pairs):
     through a variable key (`getattr(args, key)` in a loop) is invisible to this,
     which makes the audit under-report rather than invent a problem.
     """
-    trees = {}
     found = set()
     stored = set()
     todo = list(pairs)
@@ -282,25 +422,10 @@ def handler_reads(pairs):
         if (module, function) in seen:
             continue
         seen.add((module, function))
-        if module not in trees:
-            path = ROOT / 'jdewitt' / (module.replace('.', '/') + '.py')
-            try:
-                trees[module] = ast.parse(path.read_text())
-            except (OSError, SyntaxError):
-                trees[module] = None
-        tree = trees[module]
-        if tree is None:
-            continue
-        for node in tree.body:
-            if not isinstance(node, ast.FunctionDef) or node.name != function:
-                continue
-            found |= dests_read(node)
-            stored |= dests_stored(node)
-            for sub in ast.walk(node):
-                if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name) \
-                        and any(isinstance(argument, ast.Name) and argument.id == 'args'
-                                for argument in sub.args):
-                    todo.append((module, sub.func.id))
+        reads, writes, callees = function_reads(module, function)
+        found |= reads
+        stored |= writes
+        todo.extend((module, callee) for callee in callees)
     # A value the handler itself puts on the namespace (`args.plan_operands = ...`)
     # and reads back is derived, not an operand the parser must declare.
     return found - stored
@@ -313,7 +438,7 @@ def branch_reads(source):
     branch's orelse, so each branch's own body is what belongs to it. The final
     `else` is the eval path, which has no test of its own.
     """
-    tree = ast.parse(source)
+    tree = parsed(source)
     entry = main_function(tree)
     if entry is None:
         return []
@@ -393,9 +518,8 @@ def module_entry_points():
     """[(module, function)] for module-level `X_command(args)` handlers."""
     found = []
     for path in sorted((ROOT / 'jdewitt').glob('*.py')):
-        try:
-            tree = ast.parse(path.read_text())
-        except SyntaxError:
+        tree = module_tree(path.stem)
+        if tree is None:
             continue
         for node in tree.body:
             if not isinstance(node, ast.FunctionDef) or not node.name.endswith('_command'):
@@ -416,15 +540,11 @@ def unregistered_entry_points(source):
     another module cli.py dispatches to), or the function's own module wires it to
     its own `main()`/`build_parser()` so `python -m jdewitt.<module>` runs it.
     """
-    tree = ast.parse(source)
+    tree = parsed(source)
     entry = main_function(tree)
     roots = imported_jdewitt_modules(entry) | {'cli'} if entry else {'cli'}
-    trees = {}
-    for path in sorted((ROOT / 'jdewitt').glob('*.py')):
-        try:
-            trees[path.stem] = ast.parse(path.read_text())
-        except SyntaxError:
-            continue
+    trees = {path.stem: module_tree(path.stem)
+             for path in sorted((ROOT / 'jdewitt').glob('*.py'))}
     reachable = set(roots)
     frontier = list(roots)
     while frontier:
@@ -611,21 +731,22 @@ def main():
         for depth in range(1, len(node['path']) + 1):
             dests.setdefault(node['path'][depth - 1], set()).update(node['dests'])
 
-    root_help = probe(CLI, '--help')
+    rendered = help_screens(paths)
     help_failed = []
-    if root_help['exit'] != 0 or not root_help['stdout'].strip():
-        help_failed.append({'command': '(root)', 'exit': root_help['exit'],
-                            'error': root_help['stderr'].strip()[-2000:]})
     help_ok = 0
-    probed = [enumeration, root_help]
-    for path in paths:
-        result = probe(CLI, *path, '--help')
+    probed = [enumeration]
+    for path in [()] + paths:
+        label = ' '.join(path) or '(root)'
+        if rendered is None:
+            result = probe(CLI, *path, '--help')
+        else:
+            result = rendered[label]
         probed.append(result)
         good = result['exit'] == 0 and bool(result['stdout'].strip())
         if good and len(path) == 1:
             help_ok += 1
         elif not good:
-            help_failed.append({'command': ' '.join(path), 'exit': result['exit'],
+            help_failed.append({'command': label, 'exit': result['exit'],
                                 'error': (result['stderr'] or result['stdout']).strip()[-2000:]})
 
     manifest_result = probe(CLI, 'commands')

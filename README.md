@@ -26,20 +26,21 @@ JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the m
 ```sh
 # From the index. 0.2.0 was published on 2026-12-08 and is unsigned; the wheel
 # carries the package and its assets, and nothing else is fetched.
-pip install jdewitt==0.2.0
+pip install jdewitt==0.2.0   # readme-verbatim: exempt needs-network — installs from an index and a git remote
 
-# Or from the tagged release: the same wheel checked into the tag, with its
-# sdist, SHA256SUMS and evidence index beside it — no index and no network for
-# the package itself, and the file you get is the file the index serves.
-pip install docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl
+# From the tagged release: a wheel checked into the tag, with its sdist,
+# SHA256SUMS and evidence index beside it. No account, no index, no network
+# for the package itself.
+pip install docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl   # readme-verbatim: exempt needs-network — installs from an index and a git remote
 
 # Or from git, pinned to this tag. Edit, route, serve-side checks and revert: no torch.
-pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"
+pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"   # readme-verbatim: exempt needs-network — installs from an index and a git remote
 
 # Capture and fit. Needs torch and a device.
-pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"
+pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"   # readme-verbatim: exempt needs-network — installs from an index and a git remote
 
 # Intel Arc / XPU: the +xpu torch wheel lives on pytorch's own index only.
+# readme-verbatim: exempt needs-network — installs from an index and a git remote
 pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0" \
   --extra-index-url https://download.pytorch.org/whl/xpu
 # ... and under uv the index-strategy flag is required, because PyPI publishes an
@@ -108,6 +109,7 @@ a `llama-server` binary at the path you give, a GPU build running, and the model
 Without one it refuses `INPUT_ERROR: llama-server not found at /path/to/llama-server`.
 
 ```sh
+# readme-verbatim: exempt needs-serve — needs a llama-server binary and a served model
 jdewitt board --artifact edited.gguf --records records.pt --serve /path/to/llama-server --out board.json   # needs llama-server; --answers FILE scores saved answers on CPU instead
 ```
 
@@ -122,7 +124,9 @@ stops at `FILE_NOT_FOUND` on the suite, `rdo-pt fit` at `SUITE_PATH_MISSING` and
 `FILE_NOT_FOUND` on the base. `--ctx-size` is a required flag on `capture`, not a default:
 
 ```sh
+# readme-verbatim: exempt needs-hub — downloads Qwen/Qwen3-4B-Instruct-2507 and needs a device
 jdewitt capture --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --out records.pt --ctx-size 4096
+# readme-verbatim: exempt needs-hub — downloads the base and needs a device
 jdewitt rdo-pt fit --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --corpus retention.txt --layers 9-35 --kinds attn_output,ffn_down --steps 30 --lr 0.02 --beta 0.5 --seed 0 --out axis.pt --report fit-report.json
 jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours.gguf --apply
 ```

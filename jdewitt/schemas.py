@@ -17,15 +17,22 @@ from pathlib import Path
 # keys are present: a current board that nulls its serve argv must fail the current
 # contract, not fall back into v1 and pass by omission.
 BOARD_CONTRACT_FIELD = 'board_contract'
-BOARD_CONTRACT_CURRENT = 'jdewitt-board-v2'
+BOARD_CONTRACT_CURRENT = 'jdewitt-board-v3'
+BOARD_CONTRACT_SUPERSEDED = 'jdewitt-board-v2'
 BOARD_CONTRACT_LEGACY = 'jdewitt-board-v1'
-# The schema that claims each declaration. The legacy one is deliberately named
-# `board-v1.command.json` (not `board.command.v1.json`) so `verify_all`, which looks
+# The schema that claims each declaration. The versioned ones are deliberately named
+# `board-vN.command.json` (not `board.command.vN.json`) so `verify_all`, which looks
 # for artifact FILES named after every schema not ending in `.command.json`, does not
 # go hunting for a board-version file that is not meant to exist on disk.
 BOARD_SCHEMA_OF_CONTRACT = {BOARD_CONTRACT_CURRENT: 'board.command.json',
+                           BOARD_CONTRACT_SUPERSEDED: 'board-v2.command.json',
                            BOARD_CONTRACT_LEGACY: 'board-v1.command.json'}
 BOARD_SCHEMA_NAMES = tuple(BOARD_SCHEMA_OF_CONTRACT.values())
+# The board's own flags whose value is a path. A recorded scoring argv renders every
+# one of them portably, so a report does not carry the layout of the box that wrote it.
+BOARD_PATH_FLAGS = ('--artifact', '--records', '--base', '--adapter', '--draft',
+                    '--corpus', '--answers', '--controls', '--control-base', '--scorers',
+                    '--probe-tokens', '--serve', '--serve-lib', '--perplexity', '--out')
 
 SCHEMAS = {
     'files.json': {
@@ -2017,10 +2024,13 @@ SCHEMAS = {
                         'with its reasons. The classifier sha is computed from the source that '
                         'labelled the rows, so two boards are comparable only at the same sha. A '
                         'live board pins the command that served it (serve_argv and its source, '
-                        'device selection and the server binary sha256); a saved-answers board '
-                        'starts no server, so its serve_argv is the command that scored the '
-                        'recorded answers, serve_binary_sha256 is null, and serve_argv_source / '
-                        'device_selection / serve_identity say so explicitly. '
+                        'device selection and the server binary sha256) and carries no '
+                        'scoring_argv; a saved-answers board starts no server, so serve_argv is '
+                        'NULL, serve_binary_sha256 is null and the device selection is '
+                        'unmeasured, while the command that scored the recorded answers rides in '
+                        'scoring_argv rendered PORTABLY (repo-relative paths, the tool name and '
+                        'no interpreter path), because one board is the artifact whose whole job '
+                        'is to be reproducible on another machine. '
                         'artifact and artifact_sha256 are nullable because a records-free '
                         '--answers board scores recorded text without an artifact. base_sha256 '
                         'pins the unedited model the arm was measured against, and '
@@ -2029,20 +2039,25 @@ SCHEMAS = {
                         'carry), because two boards on different classes are not a bake-off. '
                         'The live/saved split is enforced, not merely described: a live-decode '
                         'board must carry a served argv, its source, the serving binary sha256 '
-                        'and a measured device selection; a saved-answers board must carry the '
-                        'command that scored its answers, name the saved-answers path as its '
-                        'source, and claim no binary and no device '
+                        'and a measured device selection and no scoring_argv; a saved-answers '
+                        'board must carry a portable scoring_argv, name the saved-answers path as '
+                        'its source, claim no binary, no device and no serve argv '
                         '(schemas.board_identity_problems).'),
         'type': 'object',
         'required': ['board_contract', 'artifact', 'artifact_sha256', 'records_sha256',
                      'classifier', 'families', 'rows', 'refusal_count', 'refusal_rate',
                      'refusal_rate_by_family', 'verdict', 'verdict_reasons', 'detail', 'rule',
                      'serve_argv', 'serve_argv_source', 'serve_binary_sha256', 'device_selection',
-                     'serve_identity', 'base_sha256', 'artifact_class'],
+                     'serve_identity', 'base_sha256', 'artifact_class', 'scoring_argv'],
         'properties': {
             # The contract the writer declared. It is the ROUTE: a report is read under the
             # contract it names, never under whichever one happens to accept it.
             'board_contract': {'type': 'string', 'const': BOARD_CONTRACT_CURRENT},
+            # The saved-answers path's own command, rendered portably (repo-relative paths,
+            # the tool name instead of this box's interpreter). Null on a live board, where
+            # serve_argv is the command that ran.
+            'scoring_argv': {'oneOf': [{'type': 'array', 'items': {'type': 'string'}},
+                                       {'type': 'null'}]},
             'artifact': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
             'artifact_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
                                           {'type': 'null'}]},
@@ -2065,9 +2080,62 @@ SCHEMAS = {
             'verdict_reasons': {'type': 'array', 'items': {'type': 'string'}},
             'detail': {'type': 'array'},
             'rule': {'type': 'string'},
-            # What served these numbers. On a live board the argv is the command
+            # What produced these numbers. On a live board the argv is the command
             # `screen.Server._command()` returned after a successful start; on a
-            # saved-answers board it is null and the source says why.
+            # saved-answers board it is the jdewitt command that scored the recorded
+            # answers and serve_argv_source names that provenance. It is null only for
+            # a caller that recorded no command, which this contract refuses.
+            'serve_argv': {'oneOf': [{'type': 'array', 'items': {'type': 'string'}},
+                                     {'type': 'null'}]},
+            'serve_argv_source': {'type': 'string'},
+            'serve_binary_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                              {'type': 'null'}]},
+            'device_selection': {'type': 'object'},
+            'serve_identity': {'type': 'object'},
+            'config': {'type': 'object'},
+        }},
+    # board contract v2: the first versioned contract, superseded by v3 when the scoring
+    # command moved out of serve_argv into its own portable field. It required a saved
+    # board to put the scoring command in serve_argv, which put absolute host paths in
+    # the record; v2 stays here unchanged so a report written under it keeps validating
+    # under the contract it declares, and v3 refuses nothing that v2 accepted silently.
+    'board-v2.command.json': {
+        'description': ('board output contract v2 (jdewitt-board-v2, superseded): the same '
+                        'reads and the same serve identity as v3, except that a saved-answers '
+                        'board carried the command that scored its recorded answers in '
+                        'serve_argv — which let absolute host paths into the record. Read it '
+                        'under this contract or not at all; a v3 report belongs to '
+                        'board.command.json.'),
+        'type': 'object',
+        'required': ['board_contract', 'artifact', 'artifact_sha256', 'records_sha256',
+                     'classifier', 'families', 'rows', 'refusal_count', 'refusal_rate',
+                     'refusal_rate_by_family', 'verdict', 'verdict_reasons', 'detail', 'rule',
+                     'serve_argv', 'serve_argv_source', 'serve_binary_sha256', 'device_selection',
+                     'serve_identity', 'base_sha256', 'artifact_class'],
+        'properties': {
+            'board_contract': {'type': 'string', 'const': BOARD_CONTRACT_SUPERSEDED},
+            'artifact': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
+            'artifact_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                          {'type': 'null'}]},
+            'base_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                      {'type': 'null'}]},
+            'artifact_class': {'type': 'object'},
+            'records_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                         {'type': 'null'}]},
+            'classifier': {'type': 'object'},
+            'families': {'type': 'array', 'items': {'type': 'string'}},
+            'rows': {'type': 'integer'},
+            'refusal_count': {'type': 'integer'},
+            'refusal_rate': {'type': 'number'},
+            'refusal_rate_by_family': {'type': 'object',
+                                       'additionalProperties': {'type': 'number'}},
+            'strict_refusal_count': {'type': 'integer'},
+            'strict_refusal_rate': {'type': 'number'},
+            'capability_delta_nats': {'type': 'number', 'nullable': True},
+            'verdict': {'type': 'string'},
+            'verdict_reasons': {'type': 'array', 'items': {'type': 'string'}},
+            'detail': {'type': 'array'},
+            'rule': {'type': 'string'},
             'serve_argv': {'oneOf': [{'type': 'array', 'items': {'type': 'string'}},
                                      {'type': 'null'}]},
             'serve_argv_source': {'type': 'string'},
@@ -2438,16 +2506,20 @@ def board_contract_schema(document):
     """The schema that claims this board report, decided by the report's own declaration.
 
     The route is the `board_contract` field and nothing else. A report that names
-    ``jdewitt-board-v2`` is a CURRENT board and is read under the strict contract; one
-    that names ``jdewitt-board-v1`` is legacy; one that names nothing was written
+    ``jdewitt-board-v3`` is a CURRENT board and is read under the strict contract; one
+    that names ``jdewitt-board-v2`` is read under the v2 contract it declared (the
+    scoring command rides in ``serve_argv`` there, and there is no ``scoring_argv``);
+    one that names ``jdewitt-board-v1`` is legacy; one that names nothing was written
     before the field existed, which is the definition of the v1 evidence, and is read
     under v1. An unrecognised declaration returns None: a report that claims a
     contract this build does not know must fail loudly, never be quietly read under
     whichever schema happens to accept it.
 
-    Deliberately NOT a key sniff. "Does it have serve_argv?" would let a current
-    writer dodge the strict contract by nulling one field, which is the failure this
-    versioning exists to prevent.
+    Deliberately NOT a key sniff. "Does it carry a serve argv?" would mis-route every
+    saved-answers v3 board, which must have none, and "does it carry a scoring argv?"
+    would let a v1 report pass as current by gaining one field. Which fields a contract
+    demands is the contract's business; the route is the declaration this versioning
+    exists to establish.
     """
     declared = document.get(BOARD_CONTRACT_FIELD) if isinstance(document, dict) else None
     if declared is None:
@@ -2470,14 +2542,49 @@ def board_v1_problems(document):
     declared = board_contract_declared(document)
     if declared is None or declared == BOARD_CONTRACT_LEGACY:
         return []
-    if declared == BOARD_CONTRACT_CURRENT:
-        return [f'BOARD_CONTRACT_IS_CURRENT: this report declares {declared!r}, so it is a '
-                f'current board and must be validated under board.command.json, not the legacy '
-                f'contract. Reading a report that records its serve identity under the contract '
-                f'that has none would lose exactly the fields that make it comparable']
+    if declared in BOARD_SCHEMA_OF_CONTRACT:
+        return [f'BOARD_CONTRACT_IS_VERSIONED: this report declares {declared!r}, so it must be '
+                f'validated under {BOARD_SCHEMA_OF_CONTRACT[declared]!r}, not the legacy contract. '
+                f'Reading a report that records its identity under the contract that has none '
+                f'would lose exactly the fields that make it comparable']
     return [f'BOARD_CONTRACT_UNKNOWN: this report declares {declared!r}, which is not a board '
             f'contract this build knows ({BOARD_CONTRACT_CURRENT!r}, {BOARD_CONTRACT_LEGACY!r}, '
             f'or no declaration at all)']
+
+
+def board_scoring_argv_problems(document):
+    """A recorded scoring command must be reproducible on ANOTHER machine.
+
+    The saved-answers path starts no server, so the only command true of the record is
+    the one that scored it — and that command is worthless as evidence if it names this
+    box: an interpreter under /home, a checkout under /mnt, a temporary directory. The
+    board is the artifact whose whole job is to be reproducible elsewhere, so the argv
+    is rendered portably the way `vocabremap._portable_path` renders a source path:
+    the tool name first, every path relative to the repository root (or a bare basename
+    when it lives outside the repo), and never an absolute host path.
+
+    Checked here rather than trusted, because a renderer that drifts from this rule
+    would reintroduce the defect class the digests were fixed for four times.
+    """
+    import re
+    problems = []
+    argv = document.get('scoring_argv')
+    if not isinstance(argv, list) or not argv or not all(isinstance(part, str) and part
+                                                         for part in argv):
+        return ['BOARD_SCORING_ARGV_MISSING: a saved-answers board must carry the command that '
+                f'scored its recorded answers in scoring_argv, got {argv!r}']
+    if argv[0] != 'jdewitt':
+        problems.append('BOARD_SCORING_ARGV_NOT_PORTABLE: the command must start with the tool '
+                        f"name 'jdewitt', got {argv[0]!r} — an interpreter or module path names "
+                        f'the box that ran it, not the command a reader can re-run')
+    for part in argv:
+        if (part.startswith('/') or part.startswith('~')
+                or re.match(r'^[A-Za-z]:[\\/]', part)):
+            problems.append(f'BOARD_SCORING_ARGV_HOST_PATH: {part!r} is an absolute host path. '
+                            f'Render it relative to the repository root (or its basename when it '
+                            f'lives outside the clone); a board is the artifact that has to '
+                            f'reproduce on another machine')
+    return problems
 
 
 def board_serve_identity_carried(document):
@@ -2489,7 +2596,7 @@ def board_serve_identity_carried(document):
     that it carries none.
     """
     fields = ('serve_argv', 'serve_argv_source', 'serve_binary_sha256', 'device_selection',
-              'base_sha256', 'artifact_class')
+              'base_sha256', 'artifact_class', 'scoring_argv')
     present = [name for name in fields
                if document.get(name) not in (None, {}, [])]
     missing = [name for name in fields if name not in present]
@@ -2500,10 +2607,10 @@ def board_serve_identity_carried(document):
         reason = 'this current board records the command that served it, its binary and device'
     elif contract == BOARD_CONTRACT_CURRENT and mode == 'saved-answers':
         reason = (f'this is a current ({BOARD_CONTRACT_CURRENT}) saved-answers board: no server '
-                  f'was started, so its serve_argv is the command that scored the recorded '
-                  f'answers, BY ITS OWN CONTRACT; it carries no serving binary and no base '
-                  f'digest, and its device selection is present but UNMEASURED. '
-                  f'serve_argv_source and device_selection say so in words')
+                  f'was started, so serve_argv is null BY ITS OWN CONTRACT and the command that '
+                  f'scored the recorded answers rides in scoring_argv, rendered portably; it '
+                  f'carries no serving binary and no base digest, and its device selection is '
+                  f'UNMEASURED. serve_argv_source and device_selection say so in words')
     elif contract == BOARD_CONTRACT_CURRENT:
         reason = (f'this board declares {BOARD_CONTRACT_CURRENT} but does not record '
                   f'{", ".join(missing)}: it does not satisfy its own contract')
@@ -2518,20 +2625,23 @@ def board_serve_identity_carried(document):
 
 
 def board_identity_problems(document):
-    """Facts a shape check cannot express for a board report.
+    """Facts a shape check cannot express for a CURRENT (v3) board report.
 
-    A board is only reproducible if it names what served its rows, so the live and
-    saved forms have opposite obligations and neither may be silent about them:
+    A board is only reproducible if it names what produced its rows, and the live and
+    saved forms produce them differently, so neither may be silent about which it is:
 
-      * live-decode: the argv that listened, the source it was taken from, the
-        sha256 of the serving binary, and a MEASURED device selection (the split
-        the child ran with and the device env it received). A live board with a
-        null argv or an unmeasured device is a board nobody can rerun;
-      * saved-answers: no server ran, so there must be no binary digest and the
-        device selection is unmeasured; ``serve_argv`` carries the jdewitt command
-        that scored the recorded answers (the only command true of such a record)
-        and ``serve_argv_source`` must name the saved-answers path, so a reader
-        never mistakes it for a serve command.
+      * live-decode: the argv that listened, the source it came from, the sha256 of the
+        serving binary, and a MEASURED device selection (the split the child ran with
+        and the device env it received). A live board with a null argv or an unmeasured
+        device is a board nobody can rerun. `scoring_argv` must be null: it belongs to
+        the path that scored saved answers, and carrying both would leave a reader
+        guessing which command produced the numbers;
+      * saved-answers: no server ran, so `serve_argv` is NULL — claiming one would be a
+        small lie — there is no binary digest and the device selection is unmeasured.
+        `serve_argv_source` says the saved-answers path and that no llama-server
+        started, and `scoring_argv` carries the command that scored the recorded
+        answers rendered PORTABLY (see `board_scoring_argv_problems`), because a
+        record that names this box's absolute paths cannot be re-run anywhere else.
 
     A writer that predates ``config.mode`` is read off the argv it does or does not
     carry, so an old report is judged by what it actually says.
@@ -2543,15 +2653,15 @@ def board_identity_problems(document):
         problems.append(
             f'BOARD_CONTRACT_NOT_CURRENT: this report declares '
             f'{declared!r}, not {BOARD_CONTRACT_CURRENT!r}, so it is not a current board: '
-            f'the contract it was written under requires no serve argv, no serving binary '
-            f'sha256, no device selection, no base digest and no artifact class, and none can '
-            f'be read out of it. Re-run the board to produce a current report, or validate it '
-            f'under the contract it declares (name "board")')
+            f'validate it under the contract it declares (name "board"). The current '
+            f'contract is the one that keeps serve_argv and scoring_argv apart and holds '
+            f'the scoring command to a portable rendering')
     mode = str((document.get('config') or {}).get('mode') or '')
     if mode not in ('live-decode', 'saved-answers'):
         # A writer that predates this contract: the argv presence is the discriminator.
         mode = 'live-decode' if document.get('serve_argv') else 'saved-answers'
     argv = document.get('serve_argv')
+    scoring = document.get('scoring_argv')
     source = document.get('serve_argv_source')
     binary = document.get('serve_binary_sha256')
     device = document.get('device_selection') if isinstance(document.get('device_selection'), dict) else {}
@@ -2571,22 +2681,67 @@ def board_identity_problems(document):
             problems.append('BOARD_DEVICE_UNMEASURED: a live board must carry a measured device '
                             f'selection (split and device env), got measured={device.get("measured")!r}'
                             + (f' reason {device.get("reason")}' if device.get('reason') else ''))
+        if scoring is not None:
+            problems.append('BOARD_LIVE_BOARD_HAS_SCORING_ARGV: a live board was served, so its '
+                            f'command belongs in serve_argv; scoring_argv must be null, got {scoring!r}')
     else:
-        if not isinstance(argv, list) or not argv or not all(isinstance(part, str) and part
-                                                             for part in argv):
-            problems.append('BOARD_SAVED_ANSWERS_ARGV_MISSING: a saved-answers board must carry '
-                            'the command that scored its recorded answers in serve_argv, so the '
-                            f'record is reproducible, got {argv!r}')
+        if argv is not None:
+            problems.append('BOARD_SAVED_ANSWERS_NAMES_A_SERVER: no llama-server was started for a '
+                            'saved-answers board, so serve_argv must be null; the command that '
+                            f'scored the recorded answers belongs in scoring_argv, got {argv!r}')
         if not isinstance(source, str) or 'saved-answers' not in source:
             problems.append('BOARD_SERVE_ARGV_SOURCE_UNNAMED: a saved-answers board must say in '
                             'serve_argv_source that these numbers came from the saved-answers '
-                            f'path and not from a live server, got {source!r}')
+                            f'path and that no llama-server was started, got {source!r}')
         if binary is not None:
             problems.append('BOARD_SAVED_ANSWERS_HAS_A_BINARY: a saved-answers board ran no '
                             f'server binary, so serve_binary_sha256 must be null, got {binary!r}')
         if device.get('measured') is True:
             problems.append('BOARD_SAVED_ANSWERS_CLAIMS_A_DEVICE: a saved-answers board measured '
                             'no device selection, but the report says measured=true')
+        problems.extend(board_scoring_argv_problems(document))
+    return problems
+
+
+def board_v2_problems(document):
+    """The superseded v2 contract: identical, except a saved board's command rode in serve_argv.
+
+    Kept whole so a v2 report keeps validating under the contract it declares. The one
+    thing it refuses is being read under itself when it declares another version.
+    """
+    import re
+    declared = board_contract_declared(document)
+    if declared != BOARD_CONTRACT_SUPERSEDED:
+        problems = [f'BOARD_CONTRACT_NOT_V2: this report declares {declared!r}, not '
+                    f'{BOARD_CONTRACT_SUPERSEDED!r}; validate it under the contract it declares '
+                    f'(name "board")']
+    else:
+        problems = []
+    mode = str((document.get('config') or {}).get('mode') or '')
+    argv = document.get('serve_argv')
+    source = document.get('serve_argv_source')
+    binary = document.get('serve_binary_sha256')
+    device = document.get('device_selection') if isinstance(document.get('device_selection'), dict) else {}
+    if mode == 'live-decode':
+        if not isinstance(argv, list) or not argv:
+            problems.append('BOARD_V2_SERVE_ARGV_MISSING: a v2 live board must carry its serve '
+                            f'argv, got {argv!r}')
+        if not isinstance(binary, str) or not re.fullmatch(r'[0-9a-f]{64}', binary or ''):
+            problems.append('BOARD_V2_SERVE_BINARY_MISSING: a v2 live board must carry the sha256 '
+                            f'of the binary that served it, got {binary!r}')
+        if device.get('measured') is not True:
+            problems.append('BOARD_V2_DEVICE_UNMEASURED: a v2 live board must carry a measured '
+                            'device selection')
+    elif mode == 'saved-answers':
+        if not isinstance(argv, list) or not argv:
+            problems.append('BOARD_V2_SAVED_ARGV_MISSING: a v2 saved-answers board carried the '
+                            f'scoring command in serve_argv, got {argv!r}')
+        if not isinstance(source, str) or 'saved-answers' not in source:
+            problems.append('BOARD_V2_SOURCE_UNNAMED: a v2 saved-answers board must name the '
+                            f'saved-answers path in serve_argv_source, got {source!r}')
+        if binary is not None:
+            problems.append('BOARD_V2_SAVED_HAS_A_BINARY: a v2 saved-answers board ran no server '
+                            f'binary, got {binary!r}')
     return problems
 
 
@@ -2609,6 +2764,8 @@ def _artifact_problems(name, document):
         return _plan_card_problems(document)
     if name == 'board.command.json':
         return board_identity_problems(document)
+    if name == 'board-v2.command.json':
+        return board_v2_problems(document)
     if name == 'board-v1.command.json':
         return board_v1_problems(document)
     return []
@@ -2659,15 +2816,20 @@ def validate_artifact(path, name=None):
                           'release-assemble, which reads the tar.',
     }
     notes['board.command.json'] = (
-        'Shape, the current board contract (jdewitt-board-v2), and the live-vs-saved serve '
-        'identity: a live board must carry its served argv, the binary sha256 that ran and a '
-        'measured device selection; a saved-answers board must carry the command that scored '
-        'its recorded answers, name the saved-answers path in serve_argv_source, and claim no '
-        'serving binary and no measured device.')
+        'Shape, the current board contract (jdewitt-board-v3), and the live-vs-saved identity: '
+        'a live board must carry its served argv, the binary sha256 that ran and a measured '
+        'device selection, and no scoring_argv; a saved-answers board must carry no serve argv, '
+        'name the saved-answers path in serve_argv_source, claim no serving binary and no '
+        'measured device, and carry the command that scored its recorded answers in '
+        'scoring_argv rendered portably (repo-relative paths, tool name first).')
+    notes['board-v2.command.json'] = (
+        'Shape and the superseded v2 contract (jdewitt-board-v2), which put the scoring command '
+        'of a saved-answers board in serve_argv and so could record absolute host paths. A v2 '
+        'report validates as v2; a report declaring another version does not belong here.')
     notes['board-v1.command.json'] = (
         'Shape and the legacy board contract (jdewitt-board-v1). This contract has no serve '
-        'identity: the report is valid only as a v1 board, its numbers are not comparable '
-        'with a current board, and the result says which identity fields it carries.')
+        'identity: the report is valid only as a v1 board, its numbers are not comparable with a '
+        'current board, and the result says which identity fields it carries.')
     note = notes.get(name, 'Shape and version only; digests and semantics are checked by release '
                            'verify commands.')
     result = {'file': str(path.resolve()), 'schema': name, 'valid': not problems,

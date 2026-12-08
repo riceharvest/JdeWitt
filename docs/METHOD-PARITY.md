@@ -9,7 +9,7 @@ python3 -m jdewitt.methodparity.report_doc \
     --doc docs/METHOD-PARITY.md --check   # or --write
 ```
 
-**Measured at commit** `8a800bd1f991b36289f426c981e7585fc1b75b18` — the numbers below are a statement
+**Measured at commit** `8395a8763825dec568e0f83fa6d3c9977a977b0d` — the numbers below are a statement
 about that tree and that interpreter, not about the repo at any later commit.
 
 | runtime | value |
@@ -64,24 +64,31 @@ Three reads, all in residual space:
 
 | method | operator | adapter | recovery | layer 95% CI | retained | worst retained | seed spread | cost (ms) |
 |---|---|---|---|---|---|---|---|---|
-| `directional` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.13 |
-| `projected` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 0.18 |
-| `mpoa` | `jdewitt.methods.fit_directions` | shipped torch operator, CPU, via the lab | 0.9096 | 0.904–0.915 | 0.0408 | 0.0655 | 0.0000 | 635.33 |
-| `svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9137 | 0.908–0.920 | 0.0416 | 0.0667 | 0.0000 | 0.29 |
-| `whitened-svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.8474 | 0.829–0.865 | 0.0582 | 0.0957 | 0.0000 | 0.68 |
-| `som` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9116 | 0.907–0.916 | 0.0412 | 0.0615 | 0.0012 | 1.54 |
-| `leace` | `jdewitt.erasure.leace_factors` | numpy reference in jdewitt.methodparity.operators | 0.7488 | 0.734–0.763 | 0.0735 | 0.1272 | 0.0000 | 0.56 |
-| `nullspace` | `jdewitt.methods.nullspace_directions` | numpy reference in jdewitt.methodparity.operators | 0.9146 | 0.909–0.920 | 0.0411 | 0.0644 | 0.0000 | 0.20 |
-| `ara` | `jdewitt.methods.fit_ara` | shipped torch operator, CPU, via the lab | 0.2102 | 0.157–0.263 | 0.1002 | 0.1803 | 0.0850 | 1023.93 |
-| `transport` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.8804 | 0.866–0.895 | 0.0322 | 0.0624 | 0.0000 | 3.60 |
-| `cones` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9130 | 0.909–0.917 | 0.0403 | 0.0629 | 0.0000 | 1.17 |
-| `reextract` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.13 |
+| `directional` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.15 |
+| `projected` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 0.12 |
+| `mpoa` | `jdewitt.methods.fit_directions` | shipped torch operator, CPU, via the lab | 0.9096 | 0.904–0.915 | 0.0408 | 0.0655 | 0.0000 | 565.75 |
+| `svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9137 | 0.908–0.920 | 0.0416 | 0.0667 | 0.0000 | 0.26 |
+| `whitened-svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.8474 | 0.829–0.865 | 0.0582 | 0.0957 | 0.0000 | 0.53 |
+| `som` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9116 | 0.907–0.916 | 0.0412 | 0.0615 | 0.0012 | 1.63 |
+| `leace` | `jdewitt.erasure.leace_factors` | numpy reference in jdewitt.methodparity.operators | 0.7488 | 0.734–0.763 | 0.0735 | 0.1272 | 0.0000 | 0.55 |
+| `nullspace` | `jdewitt.methods.nullspace_directions` | numpy reference in jdewitt.methodparity.operators | 0.9146 | 0.909–0.920 | 0.0411 | 0.0644 | 0.0000 | 0.16 |
+| `ara` | `jdewitt.methods.fit_ara` | shipped torch operator, CPU, via the lab | 0.2102 | 0.157–0.263 | 0.1002 | 0.1803 | 0.0850 | 673.45 |
+| `transport` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.8804 | 0.866–0.895 | 0.0322 | 0.0624 | 0.0000 | 5.13 |
+| `cones` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9130 | 0.909–0.917 | 0.0403 | 0.0629 | 0.0000 | 1.15 |
+| `reextract` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.14 |
+| `router` | `jdewitt.moe.derive_router_axis` | shipped numpy operator in jdewitt.moe, via the lab | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 1.89 |
 
 `mpoa` measures the FIT, through the shipped torch operator, on the same operands as every other row; the magnitude-preserving APPLICATION is a weight-space projection (jdewitt.projections.ProjectionModes) and stays unmeasured. Its limit: the application is a weight-space operator; no weight matrix exists on this fixture, so only the fit half can be measured.
 
 `ara` measures the shipped optimiser, CPU, on an IDENTITY-MODULE reduction of its own loss (x = y = the layer residual), scored on the direction its edit writes into the residual stream. Its limit: the reduction is a stated specialisation, not the full operator: a real module I/O fit needs the module forward pass and stays unmeasured.
 
 `reextract` is identical to the directional fit at rank 1 by construction (the same estimator on the same operands); this row is not independent evidence.
+
+`router` is identical to the projected fit at rank 1 by construction (the same estimator on the same operands); this row is not independent evidence.
+
+`router` measures the shipped numpy axis derivation on the planted residuals against the router matrix of the repo's own MoE fixture: per-expert rate contrast, unit bias, alpha, and the AUROC guarded direction. Its limit: the reads score the axis the router edit gates on; the per-expert logit bias itself has no residual-space analogue, and no real MoE checkpoint was run, so the behavioural half stays unmeasured.
+
+`router` also reports the shipped derivation's own numbers: top-2 of 4 experts, target shift 1.0, direction AUROC 0.800–0.961 over 6 layers, alpha 1.142–1.454, bias norm 1.000. The router matrix is `verification/p6-method-lab/router-fixture.npy`.
 
 The interval is a layer interval: each layer carries its own planted direction and
 its own fit, so the replicates are the layers the mean is taken over. It is NOT a
@@ -92,7 +99,7 @@ functional.
 
 Intervals are reported so the columns are not over-read: two methods whose recovery
 intervals overlap have **not** been separated by this fixture. The report carries
-that verdict per pair in a `comparisons` block (66 pairs).
+that verdict per pair in a `comparisons` block (78 pairs).
 
 ## Losses, stated as losses
 
@@ -113,11 +120,10 @@ run. It is not the same row as an unmeasured one.
 | method | shipped operator | why it cannot be measured here | command |
 |---|---|---|---|
 | `sae` | `scripts/p5_sae_train.py` | a sparse dictionary has to be trained on activations first; the in-tree trainer and the suite runner exist, the run does not | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --sae '<dictionary>' --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'` |
-| `router` | `jdewitt.router / --moe-axes` | a router intervention needs an MoE checkpoint with per-expert tensors; the per-expert edit path is landed and held out (verification/moe-heldout), this fixture is dense | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --moe-axes auto --records '<records.pt>' --base '<moe-checkpoint>' --out '<edited-dir>'` |
 | `sft` | `jdewitt.alignment (train)` | a trained edit needs optimiser state, a GPU and a held-out capability read; what a training-free lab fit could say about it would be about a different algorithm | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method sft --out '<edited-dir>'` |
 | `dpo` | `jdewitt.alignment (train)` | same as sft: optimised, not fitted | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method dpo --out '<edited-dir>'` |
 
-4 row(s) remain unmeasured, each `is_a_claim: false` and
+3 row(s) remain unmeasured, each `is_a_claim: false` and
 each naming the exact invocation that fills it. Nothing is claimed for them here.
 
 ## Why the package is not where the plan said
