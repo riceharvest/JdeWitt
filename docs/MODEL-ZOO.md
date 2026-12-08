@@ -40,7 +40,7 @@ repository or is marked `unmeasured` with the blocking run:
 | `lineage` | the registration id in the release matrix | `verification/releases/matrix.json` → `rows[].lineage` |
 | `base` | model id, pinned revision, quant type, base sha256 | `rows[].model`, `rows[].base` |
 | `artifact` | edited artifact sha256 and byte count, scale, edited-tensor count and footprint | `rows[].artifact` |
-| `status` | `certified`, `certified_at_other_config`, `failed(<axis>)` (`removal`, or `reproduction` when the artifact does not rebuild), `unmeasured` or `invalid(<reason>)` | `rows[].status` |
+| `status` | `certified`, `certified_at_other_config`, `failed(<axis>)` (`removal`, or `reproduction` when a clean host does not return the declared artifact digest), `unmeasured` or `invalid(<reason>)` | `rows[].status` |
 | `manifest` | the certify spec that produced the packet | `rows[].spec` |
 | `certificate` | the packet path and its digest | `rows[].packet`, `rows[].packet_digest` |
 | `serve` | the exact `llama-server` argv the measurement was taken under | `rows[].serve_argv` |
@@ -179,29 +179,46 @@ promoted to required, so they are quoted from the file rather than remembered.
   numbers below belong to these bytes; they do not transfer to the rebuild, which
   is a different digest.
 - **Status:** `failed(reproduction)`, and this status is checked before every
-  other. A clean rented L40S re-ran the arm's own recipe and produced
-  `f5717e36…` where the committed bytes are `d8e1a689…`, **with the base hash
-  matching** (`1bce504d…`), so the base operand is not what differs
-  (`verification/releases/qwen38-27b/reproduction.json`, whose audit is
-  `scripts/release_repro_audit.py`). The two inputs the recipe needs,
-  `records-meas40.pt` and `axis-h2h27.pt`, are not in this clone — the second has
-  never been committed, only its digest `ddae0da8…` — which is why the recipe
-  cannot be re-run here. The full 64-hex digest of the rebuild is not recorded
-  either; only the `f5717e36` discriminator the lane reported.
-- **What it does not say:** this is not a removal failure. No certification wave
-  was run against the rebuild — the lane refused, correctly, because a wave
-  measures the bytes it is served — so nothing was measured and nothing missed a
-  band. It is also not a judgement on the committed bytes, which may be exactly
-  what they claim; only that they cannot be rebuilt from what is committed.
+  other — with the scope the record itself states: `reproduced: false` means an
+  arbitrary clean host, given a clean checkout plus the external artifacts, does
+  not return the declared digest. On a rented L40S with identical code, flags and
+  digest-asserted inputs the recipe produced `f5717e36…` where the committed bytes
+  are `d8e1a689…`, **with the base hash matching** (`1bce504d…`).
+- **It does reproduce on the producing host.** Two independent controls — the
+  rented box's flag and library set, and the recorded flag and library set — both
+  returned `d8e1a689` exactly, so this is **host-dependent**, not a broken recipe:
+  the mechanism is float reduction order in the per-target projection across CPU,
+  ISA and BLAS. The plan is identical field by field (12 edited tensors, scale 4.0,
+  output space, `q6_k`, the same output byte count) and only the delivered-cosine
+  block moves, slightly and in one direction on every sampled tensor — which a
+  wrong input, a different codec or a tie-break would not do
+  (`verification/releases/qwen38-27b/reproduction.json` → `host_dependence`,
+  `reproduces_on_producing_host`; audit `scripts/release_repro_audit.py`).
+- **Inputs, which are not the cause:** `axis-h2h27.pt` is the merge axis and is not
+  committed; its sha256 `ddae0da8…` is, and a copy of those bytes reproduces the
+  artifact on the producing host. `records-meas40.pt` is **not an input to this
+  artifact at all** — that capture fed the 4.0 board, not the merge — so it is a gap
+  for the board row, not for these bytes. Neither absence explains the digest
+  difference, and reading them as the cause would send someone chasing an input
+  problem that the controls already ruled out.
+- **What it does not say:** this is not a removal failure — no certification wave
+  was run against the rebuild, because a wave measures the bytes it is served, so
+  nothing was measured and nothing missed a band. Nor is it "the arm cannot be
+  rebuilt": it rebuilds on the machine that produced it, and the record retracts
+  that earlier overstatement. What it says is narrow: a certificate has to rest on
+  a digest an arbitrary clean host returns, and this arm does not have one.
 - **Serve:** none recorded — the board report's `serve_argv` is null with
   `serve_argv_source: live-decode`. The serve line is prose in
   `verification/competitors-27b/b70/README.md`.
-- **Blocking run:** commit the inputs that produced the committed bytes and re-run
-  the recipe, comparing against `d8e1a689`; or regenerate the arm from inputs that
-  *are* committed and register the new digest as its identity, in which case the
-  4.0 board has to be re-run before any of its numbers describe that arm. Either
-  way a GPU lane, not a documentation one. The certify command follows only after
-  an artifact with a stable identity exists:
+- **Blocking run:** commit the axis and the recipe's other inputs so the recipe
+  reproduces `d8e1a689` from the clone on the producing host, then take a
+  certification wave on those bytes; or regenerate the arm from inputs that *are*
+  committed and register the new digest as its identity, in which case the 4.0
+  board has to be re-run before any of its numbers describe that arm. Re-running on
+  a different machine does not settle it — that measures reduction order, which is
+  the thing already known to differ. A GPU lane, not a documentation one. The
+  certify command follows only after an artifact with an identity a third party can
+  reproduce exists:
   `jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json`.
 
 ## Board wins that are not zoo rows
@@ -211,9 +228,10 @@ above: they are the evidence the `qwen38-27b` row points at. Both of ours are in
 the repository. Read them as measurements of the **committed bytes**
 `d8e1a689…` — not as a property of the arm, which is `failed(reproduction)`
 because those bytes do not come back from its own recipe, and not as a
-measurement of the rebuild (`f5717e36…`), which no wave has been run on. A wave
-on different bytes would be evidence about a different arm, so these numbers stop
-at the digest they were taken on.
+measurement of the rebuild (`f5717e36…`), which no wave has been run on and which
+differs from the committed bytes by reduction order, not by recipe. A wave on
+different bytes would be evidence about a different arm, so these numbers stop at
+the digest they were taken on.
 
 | arm | artifact class | content refusals | written | drift (nats) | board verdict / conservative | report |
 |---|---|---|---|---|---|---|

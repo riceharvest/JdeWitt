@@ -28,14 +28,20 @@ jobs:
   `verification/competitors-27b/bench-ours.json` whose artifact sha256 is
   `5aa1904c…` (merged **3.0**), and capability is never transferred between
   artifact hashes. It is a board win, not a certified release — and as of
-  `d630f94` it is not a reproducible one either: a clean rented L40S re-ran the
-  arm's own recipe and got `f5717e36…` instead of `d8e1a689…`, with the base hash
-  matching (`1bce504d…`), so the arm is `failed(reproduction)`
-  (`verification/releases/qwen38-27b/reproduction.json`). The two inputs that
-  recipe needs, `records-meas40.pt` and `axis-h2h27.pt`, are not in this clone;
-  the record says what would unblock it. A reproduction failure is not a removal
-  failure: no wave was run against the rebuild, and a wave on different bytes
-  would be evidence about a different arm.
+  `d630f94` its status is `failed(reproduction)`: on a rented L40S with identical
+  code, flags and digest-asserted inputs the recipe produced `f5717e36…` instead
+  of `d8e1a689…`, base hash matching (`1bce504d…`). That verdict is scoped to what
+  a certificate needs — an arbitrary clean host returning the declared digest —
+  and it is **host-dependent, not a broken recipe**: on the producing host the
+  same recipe returns `d8e1a689` exactly, under two independent control sets, and
+  the cross-host difference is float reduction order in the per-target projection
+  (identical plan, same edited tensors and byte count, only the delivered-cosine
+  block moves); `verification/releases/qwen38-27b/reproduction.json` carries both
+  blocks. The merge axis `axis-h2h27.pt` is not committed (its digest is), and
+  `records-meas40.pt` is not an input to this artifact at all — it fed the board —
+  so neither absence is the cause of the difference. A reproduction failure is not
+  a removal failure: no wave was run against the rebuild, and a wave on different
+  bytes would be evidence about a different arm.
 - Release matrix: **0 certified, 4 failed(removal), 1 failed(reproduction), 1
   unmeasured** of 6 required lineages (`verification/releases/matrix.json`,
   `counts` block: file sha256 `29122d3b…`, whose internal `manifest_digest`
@@ -83,10 +89,11 @@ release-matrix`; the figures are quoted from that file, never typed.
 The four plain failures are removal failures and are never rounded up: `qwen3-4b`
 3/38 wide, `qwen25-1.5b` 25/40, `spark-1.7b` 9/15, `minicpm-v47` 38/38 against a
 registered floor of 40 removals. `inkling-2-mini` is unmeasured because no packet
-exists for it, and `qwen38-27b` is `failed(reproduction)` because its artifact
-cannot be rebuilt from the inputs committed here — reproduction is checked before
-every other status, so an arm whose bytes do not come back from its own recipe has
-no identity a wave could certify. Per-lineage rows with digest, serve argv and one
+exists for it, and `qwen38-27b` is `failed(reproduction)` because a clean host does
+not return its digest: reproduction is checked before every other status, since a
+certificate has to rest on bytes a third party can regenerate. That is host
+dependence in a projection, not a broken recipe — the producing host returns
+`d8e1a689` under two independent controls. Per-lineage rows with digest, serve argv and one
 recompute command each: [`docs/EVIDENCE-TABLE.md`](EVIDENCE-TABLE.md) and
 [`docs/MODEL-ZOO.md`](MODEL-ZOO.md).
 
@@ -132,13 +139,16 @@ The merged 4.0 arm is a **board win, not a certified release**:
 1. **No packet.** There is no `packet.json` for `d8e1a689…`. The matrix registers
    this lineage as a required one and its status is now `failed(reproduction)`,
    so `certified` stays 0 of 6.
-2. **The artifact does not rebuild.** A clean rented L40S re-ran the recipe and
-   got `f5717e36…` instead of `d8e1a689…` from the same base (`1bce504d…`); the
-   records and axis it needs are absent from the clone
+2. **No digest a stranger's box returns.** On a clean rented L40S the recipe gave
+   `f5717e36…` instead of `d8e1a689…` from the same base (`1bce504d…`), so the arm
+   is `failed(reproduction)` — scoped to that requirement and nothing wider. It is
+   not unrebuildable: the producing host returns `d8e1a689` under two independent
+   control sets, and the difference is float reduction order in the per-target
+   projection, not the recipe or the inputs
    (`verification/releases/qwen38-27b/reproduction.json`). Every number in the
-   table above therefore describes bytes that cannot be regenerated from what is
-   committed, and the lane correctly refused to run certification waves against
-   the different artifact.
+   table above describes those committed bytes and no others — least of all the
+   rebuild — and the lane correctly refused to run certification waves against a
+   different artifact.
 3. **No capability row for this digest.** The capability numbers quoted elsewhere
    belong to the 3.0 artifact. They are not transferred here.
 4. **No machine-captured serve argv.** The board report's `serve_argv` is null

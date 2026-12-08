@@ -201,12 +201,12 @@ Two facts follow, and both are uncomfortable:
    and the refit reproduces the plan key `1d29cd9feda0cf41` — so the committed bundle is provably
    that fit (`verification/space/qwen3-4b-refit/`, `spaces/bank/qwen3-4b-instruct-2507/`). A refit
    carries the *recipe*, not the certificate, which is why the entry ships `banked_unmeasured`.
-2. There is **no certified-at-pinned-config removal row for any lineage** — 0 certified of 6
-   required lineages, 4 failed(removal), 1 failed(reproduction) and 1 unmeasured, the `counts`
-   block of `verification/releases/matrix.json` and the summary line of
-   `docs/EVIDENCE-TABLE.md`, both rendered by `jdewitt release-matrix` so the figures follow
-   that file and not this sentence —
-   and the Qwen2.5-1.5B removal numbers are **retracted** (6/40, 11/24,
+2. There is **no certified-at-pinned-config removal row for any lineage**. Quoting the
+   `counts` block of `verification/releases/matrix.json` (also the summary line of
+   `docs/EVIDENCE-TABLE.md`, both rendered by `jdewitt release-matrix`, so the figures follow
+   that file and not this sentence): `required: 6`, `certified: 0`, `failed: 4`,
+   `failed(reproduction): 1`, `unmeasured: 1`. The Qwen2.5-1.5B removal numbers are
+   **retracted** (6/40, 11/24,
    34/120 under the wide inventory). So the Space's first covered model does not inherit a
    "refusals removed" label from anywhere. It starts at `banked_unmeasured` and earns the label
    only from the transfer card's own wave on the exact artifact class.
