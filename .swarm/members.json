@@ -1,0 +1,183 @@
+{
+  "title": "jdewitt competitor parity",
+  "members": {
+    "coordinator": {
+      "role": "coordinator",
+      "joined": "2026-12-08T14:09:53.207Z",
+      "last_read_seq": 0,
+      "last_post_seq": 249,
+      "channels": [
+        "lanea",
+        "laneb",
+        "lanec",
+        "gpu",
+        "dogfood"
+      ]
+    },
+    "verifier-b": {
+      "role": "worker",
+      "joined": "2026-12-08T14:18:23.377Z",
+      "last_read_seq": 0,
+      "last_post_seq": 177,
+      "channels": []
+    },
+    "p0": {
+      "role": "worker",
+      "joined": "2026-12-08T17:36:22.609Z",
+      "last_read_seq": 0,
+      "last_post_seq": 183,
+      "channels": [
+        "lanea"
+      ]
+    },
+    "gpu": {
+      "role": "worker",
+      "joined": "2026-12-08T17:40:04.190Z",
+      "last_read_seq": 0,
+      "last_post_seq": 256,
+      "channels": [
+        "gpu"
+      ]
+    },
+    "p8": {
+      "role": "worker",
+      "joined": "2026-12-08T17:41:19.957Z",
+      "last_read_seq": 0,
+      "last_post_seq": 258,
+      "channels": [
+        "lanec"
+      ]
+    },
+    "integrator": {
+      "role": "worker",
+      "joined": "2026-12-08T17:43:05.138Z",
+      "last_read_seq": 0,
+      "last_post_seq": 186,
+      "channels": []
+    },
+    "p3": {
+      "role": "worker",
+      "joined": "2026-12-08T17:43:05.573Z",
+      "last_read_seq": 0,
+      "last_post_seq": 254,
+      "channels": []
+    },
+    "p7": {
+      "role": "worker",
+      "joined": "2026-12-08T17:47:18.847Z",
+      "last_read_seq": 0,
+      "last_post_seq": 190,
+      "channels": [
+        "lanec",
+        "lanea"
+      ]
+    },
+    "board": {
+      "role": "worker",
+      "joined": "2026-12-08T17:50:48.205Z",
+      "last_read_seq": 0,
+      "last_post_seq": 192,
+      "channels": [
+        "lanea"
+      ]
+    },
+    "p6": {
+      "role": "worker",
+      "joined": "2026-12-08T18:09:06.237Z",
+      "last_read_seq": 0,
+      "last_post_seq": 189,
+      "channels": [
+        "lanec"
+      ]
+    },
+    "p2": {
+      "role": "worker",
+      "joined": "2026-12-08T18:09:46.769Z",
+      "last_read_seq": 0,
+      "last_post_seq": 224,
+      "channels": [
+        "lanea"
+      ]
+    },
+    "p1": {
+      "role": "worker",
+      "joined": "2026-12-08T18:14:26.800Z",
+      "last_read_seq": 0,
+      "last_post_seq": 257,
+      "channels": [
+        "lanea"
+      ]
+    },
+    "p5": {
+      "role": "worker",
+      "joined": "2026-12-08T18:17:39.276Z",
+      "last_read_seq": 0,
+      "last_post_seq": 268,
+      "channels": [
+        "laneb"
+      ]
+    },
+    "verifier-a": {
+      "role": "worker",
+      "joined": "2026-12-08T18:22:43.160Z",
+      "last_read_seq": 0,
+      "last_post_seq": 174,
+      "channels": []
+    },
+    "p4": {
+      "role": "worker",
+      "joined": "2026-12-08T18:25:31.556Z",
+      "last_read_seq": 0,
+      "last_post_seq": 255,
+      "channels": [
+        "laneb",
+        "lanea"
+      ]
+    },
+    "dogfood-route": {
+      "role": "worker",
+      "joined": "2026-12-08T19:01:52.502Z",
+      "last_read_seq": 0,
+      "last_post_seq": 253,
+      "channels": [
+        "dogfood"
+      ]
+    },
+    "dogfood-abuse": {
+      "role": "worker",
+      "joined": "2026-12-08T19:03:31.749Z",
+      "last_read_seq": 0,
+      "last_post_seq": 270,
+      "channels": [
+        "dogfood"
+      ]
+    },
+    "dogfood-docs": {
+      "role": "worker",
+      "joined": "2026-12-08T19:04:13.331Z",
+      "last_read_seq": 0,
+      "last_post_seq": 223,
+      "channels": [
+        "dogfood"
+      ]
+    },
+    "dogfood-fresh": {
+      "role": "worker",
+      "joined": "2026-12-08T19:05:56.582Z",
+      "last_read_seq": 0,
+      "last_post_seq": 234,
+      "channels": [
+        "dogfood"
+      ]
+    },
+    "dogfood-agent": {
+      "role": "worker",
+      "joined": "2026-12-08T19:08:10.890Z",
+      "last_read_seq": 0,
+      "last_post_seq": 247,
+      "channels": [
+        "dogfood"
+      ]
+    }
+  }
+}
