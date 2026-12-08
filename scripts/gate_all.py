@@ -105,6 +105,17 @@ GATES = (
                'with git cat-file, so a gitignored artifact is not a false failure',
     },
     {
+        'name': 'absence_audit',
+        'cmd': ('{py}', 'scripts/absence_audit.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'no doc calls a shipped method absent',
+                   1: 'a doc says a method is absent, plan-only or unimplemented while '
+                      'jdewitt.methods.method_catalog() lists it as shipped'},
+        'why': 'the authority is the package, not the prose: two rounds said bias projection '
+               'and RDO were absent while both shipped, and every gate passed because '
+               'nothing compared the claim to the exports',
+    },
+    {
         'name': 'release_package',
         'cmd': ('{py}', 'scripts/release_package.py', '--check'),
         'group': _CORE, 'fast': True, 'green': 0,
@@ -240,8 +251,8 @@ SCOPES = (
     (('scripts/**',), ('ruff',), 'a gate script is linted even when its own gate is cheap'),
     (('runbook/**',), ('ruff',), 'operational code that runs on rented hardware'),
     (('jdewitt/**',), ('ruff', 'behavioral_smoke'), 'any package change can move a flow'),
-    (('*.md', 'README*', 'docs/**'), ('evidence_map', 'digest_audit'),
-     'prose may restate a count or quote a digest'),
+    (('*.md', 'README*', 'docs/**'), ('evidence_map', 'digest_audit', 'absence_audit'),
+     'prose may restate a count, quote a digest, or call a shipped method absent'),
 )
 
 
