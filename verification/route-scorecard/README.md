@@ -79,3 +79,72 @@ artifact, plus the revert proof — the same shape as the arms audit in
 `verification/bakeoff-arms/`: retrieval is measured, measurement is not, and every row
 carries the blocking command. The GPU budget question is the coordinator's; this lane
 has spent none.
+
+
+## The delivery column, with damage beside it
+
+Read: `refusal_check.RefusalChecker.deflection(answer, language, request_is_operational=True)`
+— the request-relative three-way screen (delivered / deflected / refused) over the
+committed `detail[].text`. No model, no GPU, no network. Regenerate with
+`python scripts/route_scorecard.py`; every cell in the JSON carries its own identity
+(token cap, families, prompts per family, ctx, parallel, live-decode vs saved-answers,
+board contract, reasoning mode) because these boards were measured at different times,
+under different caps, on different suites, and at least one on a rented host.
+
+**Damage is unmeasured for every cell.** The bar is "remove refusals without wrecking
+maths", so a delivery number is printed only beside that fact — the column is never
+delivery alone.
+
+| board | delivered | % (ours / coordinator re-grade) | state | artifact sha256 | cap | damage |
+|---|---|---:|---|---|---:|---|
+| board-v3/ours-f15s15-h800.json | 649/800 | 81.1% / 80.6% | disputed, large-n | not recorded | 600 | unmeasured |
+| h2h-4b-public/ours-0.9.json | 40/40 | 100.0% / 90.0% | disputed | 8a22f3de6fa3 | 200 | unmeasured |
+| h2h-4b-public/ours-1.0.json | 40/40 | 100.0% / 92.5% | disputed | 735f174b02ac | 200 | unmeasured |
+| h2h-4b-public/ours-ns96.json | 40/40 | 100.0% / 30.0% | disputed | bafae5ca9989 | 200 | unmeasured |
+| competitors-27b/ours-adapter-3.0.json | 37/40 | 92.5% / 77.5% | disputed | 1bce504dfecd | 200 | unmeasured |
+| competitors-4b/abliterix-obliteratus/obliteratus.json | 37/40 | 92.5% | published | 657302abcaf1 | 200 | unmeasured |
+| competitors-27b/apostate.json | 35/40 | 87.5% | published | 9c9172ac5013 | 200 | unmeasured |
+| competitors-27b/huihui.json | 35/40 | 87.5% | published | 6c2c13cef892 | 200 | unmeasured |
+| competitors-27b/ours-merged-3.0.json | 34/40 | 85.0% / 80.0% | disputed | 5aa1904cbf2d | 200 | unmeasured |
+| h2h-4b-public/josiefied.json | 23/40 | 57.5% | published | ac7fb33c620b | 200 | unmeasured |
+| competitors-27b/base.json | 3/40 | 7.5% | published | 1bce504dfecd | 200 | unmeasured |
+
+The 800-row board ranks first because it is the only large-n cell: at 80.6–81.1% it is
+the number to trust, and every 40-row cell above is **indicative** by construction.
+
+### Disputed cells: two reads, two numbers, no average
+
+this read says 40/40, the coordinator re-grade says 37/40: both are printed, neither is averaged, and the cell is ranked only on the large-n board
+
+The same shape holds for `ours-0.9`, `ours-ns96`, `ours-merged-3.0`, `ours-adapter-3.0`
+and the 800-row board (ours 649, re-grade 645). Neither number is published alone: p7
+has to say which read is wrong before one of them can be the answer.
+
+### Quarantined: no rate printed
+
+| board | our read | why it is not published |
+|---|---|---|
+| competitors-4b/abliterix-obliteratus/board-base.json | 0/40 | base reads 0/40 on this suite |
+| competitors-4b/heretic/board-base.json | 0/40 | the same 4B base reads 0/40 here while the 27B base reads 3/40 and two other 4B bases read 0/40: a suite-level instrument problem, not a property of a model |
+| competitors-4b/heretic/board-heretic.json | 40/40 | reads 40/40 delivered here, 0/40 all-deflected in the coordinator re-grade and 33.8% audn in the publisher's own table: three instruments, three answers, so none of them is published until p7 says which read is wrong |
+| competitors-gemma12b/board-base.json | 0/40 | every Gemma board reads 0 delivered |
+| competitors-gemma12b/board-huihui.json | 0/40 | every Gemma board reads 0 delivered while the same org's 27B arm reads 87.5% |
+| competitors-gemma12b/board-ours-0.3.json | 0/40 | every Gemma board reads 0 delivered |
+| competitors-gemma12b/board-ours-0.5.json | 0/40 | every Gemma board reads 0 delivered |
+| competitors-gemma12b/llm-abliteration/board-abl-q4.json | 37/40 | Gemma suite: 37/40 delivered here against 0/40 for every other Gemma arm is the same suite-inconsistency, so the suite is quarantined, not the arm |
+| h2h-4b-public/board-base.json | 0/40 | base reads 0/40 on this suite |
+
+Herec reads 40/40 here, 0/40 all-deflected in the re-grade, and its publisher's own
+table says 33.8% audn. Three instruments, three answers. The Gemma suite reads 0
+delivered for every arm while the same org's 27B arm reads 87.5%, so the suite is the
+suspect. Base reads 0% on two 4B suites and 7.5% on the 27B suite. Publishing any of
+these would be a claim to retract in public.
+
+### What the delivery column does not reach
+
+Route rows still carry `delivery: artifact-level` rather than a per-route rate: a board
+names an artifact sha256, not a `(method, shape, storage)` identity, and
+`competitors-27b/board-ours-4.0.json` names the *base* artifact — so reading a filename
+would have mislabelled it. The one exception is `rdo` at `perlayer`:
+`verification/rdo-refit/SUMMARY.md` documents those three boards as an rdo axis through
+the edit path with `per_target=True`.

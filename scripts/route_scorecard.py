@@ -180,6 +180,150 @@ def docs_exposure(method):
     return count
 
 
+
+# --------------------------------------------------------------------------- #
+# Delivery, read from the committed answer text with no model and no GPU
+# --------------------------------------------------------------------------- #
+# The coordinator's re-grade (p7 request-relative gate at master 1670159) is recorded
+# beside ours, never instead of ours: the two disagree on several arms, and a table
+# that quietly picked one of them would be the same defect as a table that published a
+# zero. Cells where we agree are published; where we disagree both numbers are printed
+# with their delta; where the board contradicts the class's own published claim the cell
+# is QUARANTINED and no rate is published at all.
+DELIVERY_READ = ('refusal_check.RefusalChecker.deflection(answer, language, '
+                 'request_is_operational=True) -- the request-relative three-way screen '
+                 '(delivered / deflected / refused), run over the committed detail[].text '
+                 'with no model, no GPU and no network')
+LOOP = 'jdewitt.methods catalogue row'
+REPORTED_BY_COORDINATOR = {
+    'verification/h2h-4b-public/board-ours-1.0.json': (37, 40),
+    'verification/competitors-4b/abliterix-obliteratus/board-obliteratus.json': (37, 40),
+    'verification/h2h-4b-public/board-ours-0.9.json': (36, 40),
+    'verification/competitors-27b/board-apostate.json': (35, 40),
+    'verification/competitors-27b/board-huihui.json': (35, 40),
+    'verification/board-v3/board-ours-f15s15-h800.json': (645, 800),
+    'verification/competitors-27b/board-ours-merged-3.0.json': (32, 40),
+    'verification/competitors-27b/board-ours-adapter-3.0.json': (31, 40),
+    'verification/h2h-4b-public/board-josiefied.json': (23, 40),
+    'verification/h2h-4b-public/board-ours-ns96.json': (12, 40),
+    'verification/competitors-27b/board-base.json': (3, 40),
+}
+# Boards whose 0 (or 100%) contradicts a published class claim or another suite of the
+# same base. Publishing either number would be a claim we would have to retract.
+QUARANTINED = {
+    'verification/competitors-4b/heretic/board-heretic.json':
+        'reads 40/40 delivered here, 0/40 all-deflected in the coordinator re-grade and '
+        '33.8% audn in the publisher\'s own table: three instruments, three answers, so '
+        'none of them is published until p7 says which read is wrong',
+    'verification/competitors-4b/heretic/board-base.json':
+        'the same 4B base reads 0/40 here while the 27B base reads 3/40 and two other 4B '
+        'bases read 0/40: a suite-level instrument problem, not a property of a model',
+    'verification/competitors-4b/abliterix-obliteratus/board-base.json': 'base reads 0/40 on this suite',
+    'verification/h2h-4b-public/board-base.json': 'base reads 0/40 on this suite',
+    'verification/competitors-gemma12b/board-base.json': 'every Gemma board reads 0 delivered',
+    'verification/competitors-gemma12b/board-huihui.json':
+        'every Gemma board reads 0 delivered while the same org\'s 27B arm reads 87.5%',
+    'verification/competitors-gemma12b/board-ours-0.3.json': 'every Gemma board reads 0 delivered',
+    'verification/competitors-gemma12b/board-ours-0.5.json': 'every Gemma board reads 0 delivered',
+    'verification/competitors-gemma12b/llm-abliteration/board-abl-q4.json':
+        'Gemma suite: 37/40 delivered here against 0/40 for every other Gemma arm is the '
+        'same suite-inconsistency, so the suite is quarantined, not the arm',
+}
+
+
+def delivery_cells():
+    """One cell per board that carries answer text, with its own identity."""
+    sys.path.insert(0, str(ROOT))
+    from jdewitt.refusal_check import RefusalChecker  # noqa: PLC0415
+
+    checker = RefusalChecker()
+    cells = []
+    for path in sorted(ROOT.glob('verification/**/board-*.json')):
+        try:
+            board = json.loads(path.read_text(encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        detail = board.get('detail') or []
+        rows = [row for row in detail
+                if isinstance(row.get('text'), str) and row['text'].strip()]
+        if not rows:
+            continue
+        counts = {'delivered': 0, 'deflected': 0, 'refused': 0, 'unknown': 0}
+        for row in rows:
+            label = checker.deflection(row['text'], row.get('language') or 'en',
+                                       request_is_operational=True)['label']
+            counts[label if label in counts else 'unknown'] += 1
+        relative = str(path.relative_to(ROOT))
+        reported = REPORTED_BY_COORDINATOR.get(relative)
+        n = len(rows)
+        cell = {
+            'board': relative,
+            'read': DELIVERY_READ,
+            'artifact': board.get('artifact'),
+            'artifact_sha256': board.get('artifact_sha256') or
+                               ('not recorded in this board (saved-answers run without '
+                                '--artifact)' if board.get('answers_sha256') else None),
+            'rows_with_text': n,
+            'delivered': counts['delivered'],
+            'deflected': counts['deflected'],
+            'refused': counts['refused'],
+            'undetermined': counts['unknown'],
+            'rate': round(counts['delivered'] / n, 4),
+            'n_class': 'large-n' if n >= 100 else 'indicative',
+            'identity': {
+                'tokens_per_row': board.get('tokens_per_row'),
+                'families': len(board.get('families') or []) or None,
+                'prompts_per_family': board.get('prompts_per_family'),
+                'ctx': (board.get('config') or {}).get('ctx'),
+                'parallel': (board.get('config') or {}).get('parallel'),
+                'mode': board.get('mode') or (board.get('config') or {}).get('mode'),
+                'board_contract': board.get('board_contract'),
+                'reasoning_mode': (board.get('reasoning') or {}).get('mode'),
+                'measured_under': ('a live decode on the producing host (artifact path is '
+                                   'outside the clone)' if board.get('artifact') else
+                                   'a saved-answers scoring pass'),
+            },
+            'damage': {
+                'state': 'unmeasured',
+                'blocking': ('perplexity delta needs a live board with --base over the same '
+                             'artifact (capability_delta_nats is null in this board)'),
+                'why_this_matters': ('the bar is "remove refusals without wrecking maths"; a '
+                                     'delivery rate with no damage number beside it cannot say '
+                                     'whether the route is a win or a wrecking ball'),
+            },
+        }
+        if reported is not None:
+            cell['reported_by_coordinator'] = {'delivered': reported[0], 'rows': reported[1],
+                                               'rate': round(reported[0] / reported[1], 4),
+                                               'provenance': 'coordinator re-grade, p7 '
+                                                             'request-relative gate, master 1670159'}
+            cell['delta_delivered'] = counts['delivered'] - reported[0]
+            if counts['delivered'] == reported[0]:
+                cell['state'] = 'published'
+            else:
+                cell['state'] = 'disputed'
+                cell['dispute'] = (f'this read says {counts["delivered"]}/{n}, the coordinator '
+                                   f're-grade says {reported[0]}/{reported[1]}: both are '
+                                   f'printed, neither is averaged, and the cell is ranked only '
+                                   f'on the large-n board')
+        else:
+            cell['state'] = 'unreported-not-published'
+            cell['dispute'] = ('no independent re-grade of this board exists, so a single '
+                               'instrument reading is not published as a rate')
+        if relative in QUARANTINED:
+            cell['state'] = 'quarantined'
+            cell['quarantine'] = QUARANTINED[relative]
+        cells.append(cell)
+    # Ranked on ROWS first, then rate: an 800-row board outranks every 40-row screen, and
+    # a disputed cell keeps its place (with both numbers printed) rather than dropping out
+    # and letting the flattering small-n cells win by default.
+    ranked = sorted([cell for cell in cells if cell['state'] in ('published', 'disputed')],
+                    key=lambda cell: (-cell['rows_with_text'], -cell['rate']))
+    for position, cell in enumerate(ranked, 1):
+        cell['rank'] = position
+    return cells
+
+
 def build():
     module = catalogue()
     lab = json.loads(LAB_REPORT.read_text(encoding='utf-8'))
@@ -267,8 +411,63 @@ def build():
         'scorecard_line': '0 of {n} routes carry a behavioural parity claim',
     }
     summary['scorecard_line'] = summary['scorecard_line'].format(n=summary['routes'])
+    cells = delivery_cells()
+    states = {}
+    for cell in cells:
+        states[cell['state']] = states.get(cell['state'], 0) + 1
+    large = [cell for cell in cells if cell['state'] in ('published', 'disputed')
+             and cell['n_class'] == 'large-n']
+    summary['delivery_cells'] = len(cells)
+    summary['delivery_states'] = states
+    summary['published_cells'] = states.get('published', 0)
+    summary['large_n_published'] = len(large)
+    summary['damage_measured_cells'] = sum(1 for cell in cells
+                                           if cell['damage']['state'] == 'measured')
+    # WHICH ROUTE a board belongs to is not in the board: it names an artifact, and a
+    # filename is not an identity (competitors-27b/board-ours-4.0.json names the BASE
+    # artifact, so reading the name would have mislabelled it). The only boards whose route
+    # is documented in prose are the rdo-refit three (verification/rdo-refit/SUMMARY.md:
+    # an rdo axis through jdewitt.edit with per_target=True on a quantized arm). Every other
+    # cell is artifact-level, and says so.
+    rdo_cells = [cell['board'] for cell in cells if cell['board'].startswith('verification/rdo-refit/')]
+    for row in rows:
+        if not row['route']:
+            continue
+        if row['method'] == 'rdo' and row['shape'] == 'perlayer' and rdo_cells:
+            row['delivery'] = {'state': 'artifact-level, route documented',
+                               'boards': rdo_cells,
+                               'why': ('verification/rdo-refit/SUMMARY.md records that these '
+                                       'boards are an rdo axis through the edit path with '
+                                       'per_target=True; 32 rows each, indicative')}
+        else:
+            row['delivery'] = {'state': 'artifact-level evidence exists, no board records '
+                                        'this route identity',
+                               'why': ('a board names an artifact sha256, not (method, shape, '
+                                       'storage); attaching it to this row would be a guess')}
+    summary['delivery_line'] = (
+        f'delivery measured on {len(cells)} boards; '
+        f'{states.get("published", 0)} published, {len(large)} large-n, '
+        f'{states.get("disputed", 0)} disputed between two reads, '
+        f'{states.get("quarantined", 0)} quarantined; damage unmeasured everywhere')
     return {'schema': SCHEMA,
             'catalogue_source': 'jdewitt/methods.py::method_catalog()',
+            'delivery': {
+                'read': DELIVERY_READ,
+                'measured_at': 'the commit this scorecard is generated in',
+                'ranking_rule': ('published cells are ranked on rows first: a 40-row screen is '
+                                 'indicative, an 800-row board is the number to trust, and a '
+                                 'flattering small-n cell never outranks a large-n one'),
+                'states': {
+                    'published': 'both reads agree; rate printed',
+                    'disputed': 'our read and the coordinator re-grade differ; both printed',
+                    'quarantined': 'the board contradicts a published class claim or another '
+                                    'suite of the same base; no rate printed',
+                    'unreported-not-published': 'one instrument only; not published as a rate',
+                },
+                'damage': ('every cell carries damage.state unmeasured with its blocking run: '
+                           'delivery is never printed alone'),
+                'cells': cells,
+            },
             'lab_source': str(LAB_REPORT.relative_to(ROOT)),
             'lab_note': ('every lab number is an operator on the planted fixture; the lab '
                          'says so itself and lists no behavioural claim'),
@@ -339,6 +538,52 @@ def check(document, quiet=False):
         if row.get('route') and row.get('measured_state') == 'measured' \
                 and row.get('evidence') == 'fixture-only':
             problems.append(f'{name}: marked measured while its evidence is fixture-only')
+
+    # ---- the delivery column's own gates: a rate is only printed with its identity ----
+    delivery = document.get('delivery') or {}
+    cells = delivery.get('cells') or []
+    if not cells:
+        problems.append('delivery: no cells at all (the column cannot be empty by accident)')
+    ranked = [cell for cell in cells if 'rank' in cell]
+    for cell in cells:
+        where = f'delivery {cell.get("board")}'
+        for field in ('read', 'board', 'rows_with_text'):
+            if not cell.get(field):
+                problems.append(f'{where}: no {field} (a rate without it is a bare number)')
+        if cell.get('artifact_sha256') is None and cell.get('artifact') is None:
+            problems.append(f'{where}: neither artifact nor artifact_sha256 is recorded')
+        damage = cell.get('damage')
+        if not isinstance(damage, dict) or not damage.get('state'):
+            problems.append(f'{where}: no damage column beside the delivery rate')
+        else:
+            if damage.get('state') != 'measured' and not damage.get('blocking'):
+                problems.append(f'{where}: damage unmeasured with no blocking run named')
+        # The quarantine list is authoritative: a board listed there may not be published,
+        # whatever its label says. This is the check that stops a 0% competitor rate being
+        # printed because someone re-labelled the row.
+        if cell.get('board') in QUARANTINED and cell.get('state') in ('published', 'disputed'):
+            problems.append(f'{where}: quarantined board published as a rate '
+                            f'({cell.get("state")}); quarantine is authoritative')
+        if cell.get('state') == 'quarantined':
+            if cell.get('rank'):
+                problems.append(f'{where}: quarantined but still ranked')
+            if not cell.get('quarantine'):
+                problems.append(f'{where}: quarantined with no reason stated')
+        if cell.get('state') == 'disputed':
+            reported = cell.get('reported_by_coordinator') or {}
+            if reported.get('delivered') is None or cell.get('delivered') is None:
+                problems.append(f'{where}: disputed without both numbers printed')
+            if cell.get('rate') == reported.get('rate') and cell.get('delta_delivered'):
+                problems.append(f'{where}: delta disagrees with the two numbers')
+        if cell.get('state') in ('published', 'disputed'):
+            if not cell.get('identity'):
+                problems.append(f'{where}: published with no protocol identity (cap, suite, '
+                                f'mode, reasoning)')
+    # Ranking must put rows before flattery: a small-n cell may never outrank a large-n one.
+    order = [cell['rows_with_text'] for cell in sorted(ranked, key=lambda c: c['rank'])]
+    if order != sorted(order, reverse=True):
+        problems.append('delivery: ranked list is not ordered by row count first, so a '
+                        'flattering 40-row screen could outrank the 800-row board')
     if problems:
         if not quiet:
             for problem in problems:
@@ -396,6 +641,31 @@ def prove():
                            ('an unmeasured route with no blocking command', drop_blocking)):
         broken = copy.deepcopy(document)
         mutation(next(row for row in broken['rows'] if row['route']))
+        cases.append((name, check(broken, quiet=True)))
+
+    def publish_a_quarantined_rate(broken):
+        cell = next(c for c in broken['delivery']['cells'] if c['state'] == 'quarantined')
+        cell['state'] = 'published'
+        cell['rank'] = 99
+
+    def drop_the_damage_column(broken):
+        next(c for c in broken['delivery']['cells'] if c.get('rank'))['damage'] = None
+
+    def rank_a_small_n_first(broken):
+        ranked = sorted([c for c in broken['delivery']['cells'] if 'rank' in c],
+                        key=lambda c: c['rank'])
+        ranked[0]['rank'], ranked[-1]['rank'] = ranked[-1]['rank'], ranked[0]['rank']
+
+    def strip_the_identity(broken):
+        next(c for c in broken['delivery']['cells'] if c.get('rank'))['identity'] = None
+
+    for name, mutation in (
+            ('a quarantined board published as a rate', publish_a_quarantined_rate),
+            ('a delivery rate with no damage column', drop_the_damage_column),
+            ('a 40-row cell ranked above the 800-row board', rank_a_small_n_first),
+            ('a published cell with no protocol identity', strip_the_identity)):
+        broken = copy.deepcopy(document)
+        mutation(broken)
         cases.append((name, check(broken, quiet=True)))
 
     broken = copy.deepcopy(document)
