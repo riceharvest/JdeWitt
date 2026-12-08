@@ -323,7 +323,11 @@ is the chat template, the batching, or the sampling — **unmeasured**.
 - **Toolchain pin:** `jdewitt` copied out of the tree at `beee55f` (identical package code to
   `f632014`) into a pinned directory; digest of all its `.py` files
   `1266abe7f4e4adf586f4052309cc8f2ffaf794e2d124c36dadc9a8f711b9a2a6`. Every number here was produced
-  by that copy, not by the shared checkout that other lanes keep committing to.
+  by that copy, not by the shared checkout that other lanes keep committing to. **A note on the
+  branch:** this branch was cut from `f632014` inside the shared canonical checkout, which is being
+  committed to by other lanes concurrently, so commits by other lanes are interleaved with mine in
+  its history. My two commits are `0c7205b` (this report) and `3a147c1` (a lint pass on the scripts);
+  the measurement does not depend on either, because it ran against the pinned copy above.
 - Nothing was pushed, no tag moved, no CI run, no test added. Cost: **0 USD**.
 
 ## Appendix — files beside this document
