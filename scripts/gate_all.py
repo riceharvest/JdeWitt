@@ -298,6 +298,21 @@ GATES = (
                'outside the table is invisible to every run',
     },
     {
+        'name': 'pytest_ratchet',
+        'cmd': ('{py}', 'scripts/pytest_ratchet.py'),
+        'group': _EXTRA, 'fast': False, 'green': 0,
+        'expect': {0: 'failed+errors at or under the recorded ratchet, and collected has not '
+                      'shrunk',
+                   1: 'the failure count grew, or tests were deleted/skipped to hide one',
+                   2: 'the suite could not be measured at all (no summary, crash, or a path '
+                      'with a space in it)'},
+        'why': 'release-0.3: pytest was in NO table, which is how 84 failing tests and 8 import '
+               'errors coexisted with a green report. A ratchet, not a full pass, because a row '
+               'that cannot be green is a row everyone learns to ignore. Runs from a git-archive '
+               'copy under /tmp because a space in the worktree path corrupts judge readings; '
+               'about 4.5 minutes, so --fast skips it',
+    },
+    {
         'name': 'rate_audit',
         'cmd': ('{py}', 'scripts/rate_audit.py'),
         'group': _CORE, 'fast': True, 'green': 0,
