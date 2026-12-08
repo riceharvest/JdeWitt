@@ -1677,7 +1677,12 @@ def _audit_artifact(name, declaration, supplied, root, force_rehash=False):
     if isinstance(declared_bytes, int) and actual_bytes != declared_bytes:
         problems.append(f'bytes expected {declared_bytes}, got {actual_bytes}')
     if problems:
-        record.update(status='hash-mismatch', detail='; '.join(problems))
+        # Name the size the resolved file has: a declared digest that is absent and a
+        # declared digest that is WRONG are different findings, and the size is what tells
+        # them apart when the contract declares one. A reader comparing 4,280,403,392 with
+        # 4,280,403,488 learns the input was replaced; without the number they learn nothing.
+        record.update(status='hash-mismatch',
+                      detail='; '.join(problems) + f' (resolved file is {actual_bytes} bytes)')
     else:
         record.update(status='reproduced',
                       detail=f'reproduced from bytes: {actual[:16]}...')

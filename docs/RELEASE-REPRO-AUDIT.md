@@ -114,6 +114,28 @@ something else the contract declares is absent.
   already carries this row as `failed(removal)` for other reasons; the audit
   reports the identity defects beside it rather than dropping them.
 
+### That base-digest divergence is a replaced input, not a wrong digest
+
+Measured at 9a37fae, and it settles which digest is which instead of moving one
+to match the other:
+
+- the arm's own committed release record
+  (`verification/releases/q3-4b-rdo-full09/evaluation.json:34-35`) names the base
+  it was measured against: sha256 `dc4ae266…ebc32e73`, **4,280,403,392 bytes**;
+- the file that path resolves to today,
+  `/mnt/ssd/hermes/models/q3-4b-base-q8.gguf`, is **4,280,403,488 bytes** with
+  sha256 `67db5ebe21965b6b…` — 96 bytes larger;
+- a 96-byte difference means it is not the same byte stream, so neither digest is
+  an error: the input was replaced at that path between the two runs. The later
+  refit (`verification/p7-q3-4b/spec.json`) declares `67db5ebe…` and reproduces
+  from those bytes, which is why the new one is the base present here.
+
+Consequence, and it is the reason the spec must not be "fixed": rewriting the
+recorded prefix to `67db5ebe…` would claim the arm was measured on bytes it never
+saw. The arm's number is **historical** — produced against an input that is no
+longer in the clone or on this box — and the audit keeps failing closed. Restoring
+the row would take the original 4,280,403,392-byte base, not a new digest.
+
 
 `--all` is not a gate that someone can leave red and ignore: it exits non-zero
 while any contract is not `pass`, and the three `incomplete` rows are waiting on

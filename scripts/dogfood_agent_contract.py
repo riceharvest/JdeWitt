@@ -201,6 +201,7 @@ class Result:
     queue: str
     failures: list[str] = field(default_factory=list)
     skipped: str | None = None
+    notes: list[str] = field(default_factory=list)
 
     @property
     def status(self) -> str:
@@ -281,6 +282,10 @@ class Gate:
         res = Result(cid, title, queue)
         self.results[cid] = res
         return res
+
+    def note(self, cid: str, text: str) -> None:
+        """A pass with a caveat recorded: a silent skip hides the case, a note does not."""
+        self.results[cid].notes.append(text)
 
     def fail(self, cid: str, where: str = "", field_name: str = "", expected="", got="") -> None:
         bits = [f"{self.results[cid].check}"]
@@ -553,19 +558,41 @@ class Gate:
         seen_subs = set()
         for source, where, command in self.emitted:
             field_name = f"{source}.{where}"
+            # The product marks a template and then explains it in a trailing `# ...` comment:
+            # `capture --model '<MODEL>' ... # UNRESOLVED: this line is a template, not a run`.
+            # That comment is prose, not argv -- reading it as argv reported `--` (from the
+            # English "not a run -- supply") as an unknown flag of `capture`.
+            body = command.split(" #", 1)[0].rstrip()
             try:
-                argv = shlex.split(command)
+                argv = shlex.split(body)
             except ValueError as exc:
                 self.fail("CHK-07", field_name, "command", "shell-parseable", exc)
                 continue
-            placeholders = PLACEHOLDER.findall(command)
-            if placeholders:
+            marked = PLACEHOLDER.findall(body)
+            # The convention: a template is marked by angle brackets, and this product does
+            # mark every one of them (`'<MODEL>'`, `'<SUITE.jsonl>'`). An angle-bracket
+            # placeholder is therefore the DECLARED form and cannot be the failure. What
+            # fails is a bare all-caps operand -- `--model MODEL` -- which reads as if it
+            # were a path and which no reader can tell from a value.
+            if marked and not getattr(self, "_template_noted", False):
+                self.note(
+                    "CHK-07",
+                    f"{field_name} is a marked template ({', '.join(f'<{m}>' for m in marked)}); "
+                    "its subcommand and flags are still checked below",
+                )
+                self._template_noted = True
+            bare = sorted({
+                tok.strip("'\"") for tok in argv
+                if re.fullmatch(r"[A-Z][A-Z0-9_.\-]{2,}", tok.strip("'\""))
+                and not tok.startswith("-")
+            })
+            if bare:
                 self.fail(
                     "CHK-07",
                     field_name,
                     "command",
                     "an executable command or a marked template",
-                    "unmarked placeholder(s) " + ", ".join(placeholders),
+                    "unmarked placeholder(s) " + ", ".join(sorted(set(bare))),
                 )
             # locate the subcommand after the interpreter/module prefix
             sub = None
@@ -611,9 +638,31 @@ class Gate:
         if not nxt:
             return  # a refusal with no next is allowed; silence is progress
         if PLACEHOLDER.search(nxt):
-            self.fail("CHK-08", "route plan", "error.next", "a runnable next", "unmarked placeholder")
+            # A marked template is a legitimate `next` when the refusal NAMES every operand it
+            # needs: the agent cannot supply model weights the tool does not know, and a
+            # command that pretends otherwise would be a lie rather than a remedy. What fails
+            # is a template whose operands go unnamed, which leaves the reader stuck.
+            names = PLACEHOLDER.findall(nxt)
+            comment = nxt.split(" #", 1)[1] if " #" in nxt else ""
+            explained = " ".join([str(plan.envelope.get("message") or ""), comment]).lower()
+            unnamed = [name for name in names if name.lower() not in explained]
+            if unnamed:
+                self.fail(
+                    "CHK-08",
+                    "route plan",
+                    "error.next",
+                    "a runnable next, or a marked template whose operands the refusal names",
+                    "unnamed operand(s) " + ", ".join(unnamed),
+                )
+            else:
+                self.note(
+                    "CHK-08",
+                    "route plan's next is a marked template and the refusal names every operand "
+                    f"({', '.join(f'<{name}>' for name in names)}); there is nothing to follow "
+                    "until the user supplies them, so the chain terminates here by design",
+                )
             return
-        follow_argv = shlex.split(nxt)
+        follow_argv = shlex.split(nxt.split(" #", 1)[0])
         table = {row["command"] for row in self.commands_doc.get("commands", [])}
         for i, tok in enumerate(follow_argv):
             if tok in table:
@@ -1142,6 +1191,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"     skipped: {r.skipped}")
             for line in r.failures:
                 print(f"     FAIL {line}")
+            for line in r.notes:
+                print(f"     NOTE {line}")
         print()
         print(
             "dogfood-agent-contract: {p} pass, {f} fail, {s} skip · matrix v{m} · measured {name} "

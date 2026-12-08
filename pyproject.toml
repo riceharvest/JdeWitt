@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "jdewitt"
-version = "0.2.0"
+version = "0.3.0"
 description = "B70 ablation with answer-level judging and quantized release gates"
 readme = "README.md"
 requires-python = ">=3.12,<3.15"
