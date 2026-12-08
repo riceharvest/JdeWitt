@@ -92,9 +92,15 @@ def is_saved_answers(document) -> bool:
 
 
 def measurements(document) -> bool:
-    """Does this record carry a number at all?"""
+    """Does this record carry a number at all?
+
+    A packet keeps its rows inside `measured_axes[<axis>]` rather than at the top level,
+    so a packet that measured three axes used to read as a record with no numbers — and
+    therefore as a record that needs no artifact digest. The counting is the whole point
+    of the rule, so the axis blocks count.
+    """
     return bool(document.get('rows') or document.get('detail') or document.get('measured_rows')
-                or document.get('predictions'))
+                or document.get('predictions') or document.get('measured_axes'))
 
 
 def missing(document, kind: str | None = None) -> list[dict]:
@@ -170,35 +176,132 @@ def missing(document, kind: str | None = None) -> list[dict]:
                         'why': ('saved-answers board that does not pin the text it scored: the '
                                 'only identity a saved board can inherit is the answers file'),
                         'recoverable': False})
-    elif argv is None:
-        out.append({'field': 'serve_argv',
-                    'why': ('null: the command that produced these rows is not on record, so the '
-                            'configuration cannot be reproduced or shown comparable'),
-                    'recoverable': False})
-    elif isinstance(argv, list) and not argv:
-        out.append({'field': 'serve_argv', 'why': 'empty list: no command recorded',
-                    'recoverable': False})
+    elif argv is None or (isinstance(argv, list) and not argv):
+        commands = serve_commands(document)
+        if not commands:
+            out.append({'field': 'serve_argv',
+                        'why': ('no serve command under any name a record may use (serve_argv, '
+                                'configs.<axis>, measured_axes.<axis>.serve_config, or a '
+                                'pinned_cert_argv whose pinned_cert_match holds for every axis): '
+                                'the configuration cannot be reproduced or shown comparable'),
+                        'recoverable': False})
+        else:
+            missing_axes = uncovered_axes(document, commands)
+            if missing_axes:
+                out.append({'field': 'serve_argv',
+                            'why': (f'commands are recorded for some axes but not for '
+                                    f'{", ".join(missing_axes)}: those rows cannot be shown '
+                                    f'comparable to anything'),
+                            'recoverable': False})
     return out
 
 
+def _model_in_command(text):
+    """The model path a recorded serve command names, or None.
+
+    Handles both flag spellings (`-m`, `--model`) and a bare ``*.gguf`` token, because
+    the records in this tree write the command three ways: a flag list, a `model` key,
+    and the plain shell line the wave writer saved.
+    """
+    parts = str(text).split()
+    for index, token in enumerate(parts[:-1]):
+        if token in ('-m', '--model'):
+            return parts[index + 1]
+    for token in parts:
+        if token.endswith('.gguf'):
+            return token
+    return None
+
+
 def _argv_model(document):
-    """The model path a wave names inside its serve config, if it names one."""
+    """The model path a wave names inside its serve config, if it names one.
+
+    A serve config arrives as a dict (see above) *or* as the shell line itself. Reading
+    only the dict shape made nine waves in this tree report "the file is not on this
+    machine" while the path sat in the string and the file was on disk, so the debt
+    register carried a claim the tree refuted: a classification nobody can falsify is
+    not a classification.
+    """
     config = document.get('serve_config') or document.get('config') or {}
+    if isinstance(config, str):
+        return _model_in_command(config)
+    if isinstance(config, list):
+        return _model_in_command(' '.join(str(item) for item in config))
     if not isinstance(config, dict):
         return None
     for key in ('model', 'model_path'):
         if isinstance(config.get(key), str):
             return config[key]
     for value in config.values():
-        if isinstance(value, str) and value.endswith('.gguf'):
-            return value
+        if isinstance(value, str):
+            found = _model_in_command(value)
+            if found:
+                return found
         if isinstance(value, list):
-            parts = [str(item) for item in value]
-            if '-m' in parts:
-                index = parts.index('-m') + 1
-                if index < len(parts):
-                    return parts[index]
+            found = _model_in_command(' '.join(str(item) for item in value))
+            if found:
+                return found
     return None
+
+
+def serve_commands(document) -> list:
+    """Every serve command a record states, under the name it states it under.
+
+    A board states one (`serve_argv`). A *packet* spans axes that were served at
+    different flags, so it records one command per axis (`configs`, and the same
+    command again in `measured_axes[<axis>].serve_config`) plus a pinned certificate
+    argv that the record asserts matched every axis (`pinned_cert_argv` with every
+    `pinned_cert_match` value true). Each of those is a recorded command; what this
+    refuses is a record that states none, or states one for some axes and nothing for
+    the rest, because then the unnamed axes cannot be shown comparable.
+    """
+    out = []
+    argv = document.get('serve_argv')
+    if isinstance(argv, str) and argv.strip():
+        out.append({'field': 'serve_argv', 'command': argv})
+    elif isinstance(argv, list) and argv:
+        out.append({'field': 'serve_argv', 'command': ' '.join(str(part) for part in argv)})
+    configs = document.get('configs')
+    if isinstance(configs, dict):
+        for axis in sorted(configs):
+            command = configs[axis]
+            if isinstance(command, str) and command.strip():
+                out.append({'field': f'configs.{axis}', 'command': command})
+    axes = document.get('measured_axes')
+    if isinstance(axes, dict):
+        for axis in sorted(axes):
+            block = axes[axis]
+            command = block.get('serve_config') if isinstance(block, dict) else None
+            if isinstance(command, str) and command.strip():
+                out.append({'field': f'measured_axes.{axis}.serve_config', 'command': command})
+    match = document.get('pinned_cert_match')
+    pinned = document.get('pinned_cert_argv')
+    if (isinstance(pinned, str) and pinned.strip() and isinstance(match, dict) and match
+            and all(bool(value) for value in match.values())):
+        out.append({'field': 'pinned_cert_argv', 'command': pinned})
+    return out
+
+
+def uncovered_axes(document, commands) -> list:
+    """Axes that carry a number but no recorded command.
+
+    A certificate argv that matched every axis, or a single board-level argv, covers
+    them all; anything else has to name each axis in its own right.
+    """
+    axes = document.get('measured_axes')
+    if not isinstance(axes, dict) or not axes:
+        return []
+    covering = any(entry['field'] in ('serve_argv', 'pinned_cert_argv') for entry in commands)
+    named = set()
+    for entry in commands:
+        field = entry['field']
+        if field.startswith('configs.'):
+            named.add(field.split('.', 1)[1])
+        elif field.startswith('measured_axes.'):
+            named.add(field.split('.')[1])
+    if covering:
+        return []
+    return sorted(set(axes) - named)
 
 
 def census(records) -> dict:

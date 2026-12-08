@@ -975,7 +975,11 @@
     }
   ],
   "boards_delivered_while_declining": 0,
-  "read": "honest_delivered = delivered AND NOT declining AND NOT strict_refusal, computed over measured rows; the gate guarantees it by construction, so any board with delivered_while_declining > 0 is a gate defect, not a judgement",
+  "evidence_gaps": [
+  "base_sha256: this file is an audit summary over the boards it lists, not a board record: each entry in `boards` carries its own artifact_sha256, and the summary measures no artifact of its own to pin",
+  "serve_argv: no server was started by this audit; it reads the committed board records it names, so there is no command of its own to record"
+ ],
+ "read": "honest_delivered = delivered AND NOT declining AND NOT strict_refusal, computed over measured rows; the gate guarantees it by construction, so any board with delivered_while_declining > 0 is a gate defect, not a judgement",
   "schema": "jdewitt-board-delivery-audit-v1",
   "script": "board_delivery_audit.py",
   "suite": "verification/public-corpus-suites",

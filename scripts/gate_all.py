@@ -34,6 +34,9 @@ dirty, so no claim this run makes is about a commit.
 
 Three rules this file enforces because the project kept breaking them:
 
+* a row may carry its own ``timeout`` (seconds) when its cost is known: the 900 s default
+  is a budget for cheap rows, and a slow row that borrows it reports contention as a
+  regression. ``pytest_ratchet`` carries 2400.
 * it prints the commit it ran at, and refuses to run on a dirty tree — a green run that
   does not name a commit is the defect that cost this session four rounds;
 * a gate's interpreter is stated, not inherited, because `b70-venv` has no `gguf` and a
@@ -269,7 +272,7 @@ GATES = (
     {
         'name': 'methodparity_report',
         'cmd': ('{py}', '-m', 'jdewitt.methodparity.report_doc', '--check'),
-        'group': _EXTRA, 'fast': True, 'green': 0,
+        'group': _CORE, 'fast': True, 'green': 0,
         'expect': {0: 'METHOD-PARITY.md re-renders to the committed bytes',
                    1: 'the page drifts from verification/p6-method-lab/report.json'},
         'why': 'p6 generates the method page; a hand-edited row is invisible without this',
@@ -277,7 +280,7 @@ GATES = (
     {
         'name': 'assemble_packet_check',
         'cmd': ('{py}', 'verification/releases/qwen38-27b/assemble_packet.py', '--check'),
-        'group': _EXTRA, 'fast': True, 'green': 0,
+        'group': _CORE, 'fast': True, 'green': 0,
         'expect': {0: 'every required wave is present and measured',
                    1: 'a required wave is present but has a measured problem',
                    2: 'the release spec is missing or is not a JSON object',
@@ -298,6 +301,26 @@ GATES = (
                'outside the table is invisible to every run',
     },
     {
+        'name': 'pytest_ratchet',
+        'cmd': ('{py}', 'scripts/pytest_ratchet.py'),
+        # 4.4 min alone, but a shared box running another suite at the same time took it
+        # past the global 900 s and the row reported a timeout that was contention, not a
+        # regression. A row whose cost is known gets its own budget instead of borrowing
+        # the default; the default stays 900 s for everything cheap.
+        'timeout': 2400,
+        'group': _CORE, 'fast': False, 'green': 0,
+        'expect': {0: 'failed+errors at or under the recorded ratchet, and collected has not '
+                      'shrunk',
+                   1: 'the failure count grew, or tests were deleted/skipped to hide one',
+                   2: 'the suite could not be measured at all (no summary, crash, or a path '
+                      'with a space in it)'},
+        'why': 'release-0.3: pytest was in NO table, which is how 84 failing tests and 8 import '
+               'errors coexisted with a green report. A ratchet, not a full pass, because a row '
+               'that cannot be green is a row everyone learns to ignore. Runs from a git-archive '
+               'copy under /tmp because a space in the worktree path corrupts judge readings; '
+               'about 4.5 minutes, so --fast skips it',
+    },
+    {
         'name': 'rate_audit',
         'cmd': ('{py}', 'scripts/rate_audit.py'),
         'group': _CORE, 'fast': True, 'green': 0,
@@ -312,13 +335,14 @@ GATES = (
     {
         'name': 'readme_verbatim',
         'cmd': ('{py}', 'scripts/readme_verbatim.py'),
-        'group': _EXTRA, 'fast': False, 'green': 0,
+        'group': _CORE, 'fast': False, 'green': 0,
         'expect': {0: 'every fenced README command either runs or is marked exempt',
                    1: 'a fenced command failed, or a network/hub/device command is unmarked'},
-        'why': 'p3: the README is run, not read. Registered as extended rather than core '
-               'because its own state is red at the commit this row was added - the '
-               'exemptions were written against an older README than the one that landed, '
-               'so four lines still need marking. Extended keeps it visible and runnable '
+        'why': 'p3: the README is run, not read - the only gate that treats documentation '
+               'as an executable claim, and it found a command that had never worked. It is '
+               'CORE and it is RED until the schema fix lands: a red that is true beats a '
+               'green that never ran. Earlier this row sat in extended because its own state '
+               'was red, and four lines still need marking. Preceding note kept for history: '
                'without pretending it passes',
     },
     {
@@ -545,6 +569,24 @@ def selection(args):
     return [gate for gate in chosen if gate['group'] == _CORE]
 
 
+def describe_selection(args) -> str:
+    """The scope of this run, in words, so a green can never be quoted without it.
+
+    Five declared rows sat behind --extended and never ran in a round that was reported as
+    "15/15 green". A count without its selection is not a weaker claim, it is a different
+    one, so every run prints this line and the JSON carries it.
+    """
+    if args.paths:
+        return f'--paths {len(args.paths)} path(s)'
+    if args.since:
+        return f'--since {args.since}'
+    if args.extended:
+        return '--extended (every declared row)'
+    if args.fast:
+        return '--fast (core rows that are cheap)'
+    return 'core (default; the slow and 33 GB rows are NOT included)'
+
+
 def resolved(cmd, interpreter):
     return [part.replace('{py}', interpreter) for part in cmd]
 
@@ -645,9 +687,19 @@ def main(argv=None):
               file=sys.stderr)
         return 5
     env = child_env(overlay)
+    scope = describe_selection(args)
+    declared = [gate['name'] for gate in GATES]
+    skipped = [gate['name'] for gate in GATES if gate not in chosen]
     if not args.json:
         print(f'== interpreter {interpreter} [{deps}]')
         print(f'== commit {sha} ({subject[:70]})')
+        print(f'== selection {scope}: {len(chosen)} of {len(declared)} declared rows run')
+        if skipped:
+            print(f'== NOT RUN this round ({len(skipped)}): '
+                  + ', '.join(f'{name} [{next(g["group"] for g in GATES if g["name"] == name)}]'
+                              for name in skipped))
+            print('   an unrun gate is not a green gate; the verdict below is scoped to the '
+                  'selection, not to the table')
 
     results = []
     fresh = [name for name in unregistered() if name not in KNOWN_UNREGISTERED]
@@ -660,11 +712,12 @@ def main(argv=None):
     for gate in chosen:
         cmd = resolved(gate['cmd'], interpreter)
         try:
+            budget = min(args.timeout, gate['timeout']) if gate.get('timeout') else args.timeout
             done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env,
-                                  stdin=subprocess.DEVNULL, timeout=args.timeout)
+                                  stdin=subprocess.DEVNULL, timeout=budget)
             rc, out = done.returncode, (done.stdout or '') + (done.stderr or '')
         except subprocess.TimeoutExpired:
-            rc, out = 'timeout', f'{gate["name"]}: exceeded {args.timeout}s and was killed\n'
+            rc, out = 'timeout', f'{gate["name"]}: exceeded {budget}s and was killed\n'
         except FileNotFoundError:
             rc, out = 127, f'{cmd[0]}: not found on PATH\n'
         tolerated_codes = TOLERATED.get(gate['name'], ())
@@ -705,6 +758,9 @@ def main(argv=None):
 
     if args.json:
         print(json.dumps({'commit': sha, 'subject': subject, 'dirty': dirty,
+                          'selection': scope, 'declared_rows': len(declared),
+                          'rows_run': [gate['name'] for gate in chosen],
+                          'rows_not_run': skipped,
                           'interpreter': interpreter, 'core_deps': list(CORE_DEPS),
                           'overlay': overlay, 'environment': deps, 'probes': probes,
                           'gates': results,
