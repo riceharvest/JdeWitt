@@ -1,10 +1,14 @@
 # jdewitt — draft release note for the next cut
 
 **Status: draft. This is not a tag, it names no version, and it must not be uploaded or
-tagged as it stands.** `pyproject.toml` and `jdewitt/__init__.py` still say `0.2.0`, and
-PyPI `0.2.0` is still unpublished (blocked on an API token, measured 2026-12-08), so cutting
-`0.3.0` before `0.2.0` is uploaded would orphan it. Fill the version in, follow "To cut this"
-at the bottom, and delete this paragraph.
+tagged as it stands.** `pyproject.toml` and `jdewitt/__init__.py` still say `0.2.0`. Fill the
+version in, follow "To cut this" at the bottom, and delete this paragraph.
+
+**`0.2.0` is published and immutable** (PyPI, 2026-12-08T18:31Z, from the maintainer host,
+unsigned — see `docs/releases/v0.2.0/RELEASE-NOTES.md`). Two consequences for this cut:
+the next version is a *new* version, never a re-upload of `0.2.0`; and `v0.2.0` keeps meaning
+exactly the bytes the index serves, which is the assumption `scripts/release_package.py
+--check` already makes when it resolves that directory's evidence index at its tag.
 
 Why a file and not a directory: `scripts/evidence_map.py` reads every
 `docs/releases/<directory>/*.md` as a claim about the tag `<directory>`, resolved with
@@ -79,8 +83,10 @@ commit that carries the change; `git log --oneline 0732bee..<cut>` reproduces th
 - The artifacts are new bytes. `0.2.0`'s wheel is frozen at tag `v0.2.0` (`0732bee`); the
   sdist and wheel for the next cut must be rebuilt from the cut commit and their digests
   recorded in a fresh `SHA256SUMS` and `EVIDENCE-INDEX.md`, not copied forward.
-- If PyPI `0.2.0` is still unpublished at cut time, say so in the notes rather than implying
-  a published history that does not exist.
+- The index history: `0.2.0` was published on 2026-12-08 from the maintainer host, unsigned,
+  and is immutable. If this cut is not uploaded (no token, no decision), say so in the notes
+  rather than implying a published history that does not exist; if it is uploaded, record the
+  upload time, the host it ran from, and that no signature exists yet.
 
 ## To cut this
 

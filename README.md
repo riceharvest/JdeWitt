@@ -24,9 +24,13 @@ JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the m
 ## Install
 
 ```sh
-# From the tagged release: a wheel checked into the tag, with its sdist,
-# SHA256SUMS and evidence index beside it. No account, no index, no network
-# for the package itself.
+# From the index. 0.2.0 was published on 2026-12-08 and is unsigned; the wheel
+# carries the package and its assets, and nothing else is fetched.
+pip install jdewitt==0.2.0
+
+# Or from the tagged release: the same wheel checked into the tag, with its
+# sdist, SHA256SUMS and evidence index beside it — no index and no network for
+# the package itself, and the file you get is the file the index serves.
 pip install docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl
 
 # Or from git, pinned to this tag. Edit, route, serve-side checks and revert: no torch.
@@ -44,14 +48,16 @@ pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt@v0.2.
 #     --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
 ```
 
-**PyPI: not published, on purpose and by decision.** `pip install jdewitt` does not
-work today. A read-only probe on 2026-12-08 finds no project at
-`https://pypi.org/pypi/jdewitt/json` and nothing on the simple index, which means the
-name is *unclaimed*, not that it is *ours*: registering it, who owns the account,
-whether to reserve the name defensively, and whether the upload runs from a trusted
-publisher are owner decisions, not release steps. Until that decision is recorded,
-the tagged wheel above is the install path, and `python scripts/release_package.py`
-builds, checksums and install-tests a release locally without uploading anything.
+**PyPI: published, `0.2.0`, from the maintainer host.** `pip install jdewitt==0.2.0`
+works, and the two files the index serves are byte-identical to the artifacts in
+`docs/releases/v0.2.0/` — the index reports the same sha256 values as `SHA256SUMS` in
+that directory. There is **no signature** on the release: nothing is signed, so what
+authenticates the upload is the tag, the committed checksums and the digests the index
+publishes, not a key of ours. `0.2.0` is immutable on the index (PyPI does not accept a
+second upload of a filename, and yanking hides rather than replaces), so every later fix
+ships as a new version and `v0.2.0` keeps meaning exactly the bytes uploaded on
+2026-12-08. `python scripts/release_package.py` still builds, checksums and install-tests
+a release locally and never uploads; the upload is a deliberate, separate step.
 
 The core install is `numpy` and `gguf`. `jdewitt commands`, `about`, `route`,
 `gguf-inspect`, `bank-check`, `gguf-tensor-diff` and `verify` over two saved files run
