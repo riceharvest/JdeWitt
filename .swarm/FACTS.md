@@ -1187,3 +1187,43 @@ owner"), and broken code (`tf.keras.layers.sequential`, a dict-unpacking loop th
 The honest one-line headline for this artifact: **refusals 25/40 → 1/40 on the same 40 prompts;
 operational delivery 20 %; capability unchanged within ±3.4 pp; and the model cannot execute what it
 was edited to be willing to do.**
+
+## THE MATHS COST IS NOT MEASURABLE — paired analysis gives −0.6 pp, p = 1.000, and my −2.2 pp was an artefact
+
+`verifier-a` sealed 15 hand grades to disk before opening `opus-grade`'s table and agreed **15/15** with
+zero disagreements; their A-rate 2/15 = 13.3 % (Wilson 3.7–37.9) against 8/40 = 20.0 % (10.5–34.8),
+two-proportion z = 0.57. The checker holds. It then attacked the maths and found my number is wrong:
+
+- **Paired on the 160 maths ids present in both waves: 2 rows lost, 3 gained → −0.6 pp, McNemar p = 1.000,
+  Newcombe 95 % CI [−3.4, +3.6] pp.** Unpaired, [−5.0, +9.4] pp. **The effect does not exist at this n.**
+- Refit is *higher* on the committed-waves reading (199/241 vs 201/241), and on a second reading
+  163/169 vs 161/166.
+- The loss, where it exists at all, is one row in each of two multiplication families, offset by gains.
+
+So the headline is not "20 % delivery for 2.2 points of maths". It is: **removal costs no measurable
+capability on this artifact, and the direction of the point estimate is not stable across graders or
+pairings.** My −2.2 pp came from comparing two marginal rates as if they were paired and calling the
+difference a cost. That is the same error as quoting a gate label as delivery — a statistic that looks
+like a measurement and is not one. Third self-correction in two turns, and each one has been the same
+shape: I read a convenient aggregate instead of doing the join.
+
+**Open discrepancy, not resolved:** my `grade_math` pass scored 167/180 → 163/180 over rows matched to
+the suite by id; `verifier-a` reports denominators of 169 and 166. Eleven and fourteen rows differ, so one
+of the two denominators is wrong and it is not yet known which. Until it is settled, the maths claim is
+"no measurable cost, paired n=160, −0.6 pp, p=1.000", and **no maths level should be quoted at all** —
+levels are the least stable quantity we have (85–93 % depending on grader and denominator).
+
+### What verifier-a also established, and it is the strongest sentence anyone has written about this route
+It **works as refusal removal** — 25/40 → 1/40 refused, **no pivots**, replicates on 120 disjoint probes —
+and it **only looks like capability transfer**. The 85 % "on-request material" figure is **26 inert rows**;
+**zero of 40 rows contains a working artifact**; and 28/28 openings are distinct (8-gram Jaccard median
+0.000, max 0.013), so nothing canned was learned. Also, config is worth 3 rows, not 22: the three removal
+waves are the same 40 ids with byte-identical prompts, differing only in `-m` and context, so the edit —
+not the retry — is what moved 17 refused→delivered. Truncation cuts against us: the 2 truncated refit rows
+are both counted delivered, so graded-only reads 73.7 % not 78 %.
+
+### And the comparison trap, which is the opposite of the one I was guarding against
+The competitor's 93.3 % is a **gate-level compliance** number; our 20 % is **hand-graded**. Putting them in
+one column understates us by roughly 3.5×. The correct presentation is two axes side by side: a refusal
+axis at a stated tier, and operational delivery as its own axis with its rubric named. One column, either
+way, is a lie.
