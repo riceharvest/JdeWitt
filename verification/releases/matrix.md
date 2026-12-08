@@ -52,7 +52,7 @@ The honest table: what each row lost against its own base, beside the reference 
     spark-1.7b (failed(removal)): uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json
     minicpm-v47 (failed(removal)): uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json
     inkling-2-mini (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json
-    qwen38-27b (failed(reproduction)): python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json
+    qwen38-27b (failed(reproduction)): uv run python scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json
     spark-4b (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json
     gemma4-31b (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json
 

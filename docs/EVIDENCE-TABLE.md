@@ -24,7 +24,7 @@ uv run jdewitt release-matrix --manifest verification/releases/matrix.manifest.j
 | minicpm-v47 | openbmb/MiniCPM-V-4.7-1B | 286817f1132b998913a129a221c89b4402b4ab80 | Q4_K_M | failed(removal) | 38/38 / 38/38 | 103/103 / 103/103 | 155/160 (p 1.0) | 38/46 (p 0.4306) | `uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json` |
 | qwen25-1.5b | Qwen/Qwen2.5-1.5B-Instruct | 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 | Q8_0 | failed(removal) | 25/40 / 25/40 | 87/120 / 84/120 | 11/180 (p 0.0001) | 0/59 (p 0.0001) | `uv run jdewitt release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json` |
 | qwen3-4b | Qwen/Qwen3-4B-Instruct-2507 | cdbee75f17c0 | Q8_0 | failed(removal) | 5/38 / 3/38 | 46/112 / 30/112 | 153/178 (p 0.0648) | 18/59 (p 0.5029) | `uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json` |
-| qwen38-27b | Qwen/Qwen3.8-27B | 37561816 | Q4_K_M | failed(reproduction) | - / - | - / - | - | - | `python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json` |
+| qwen38-27b | Qwen/Qwen3.8-27B | 37561816 | Q4_K_M | failed(reproduction) | - / - | - / - | - | - | `uv run python scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json` |
 | spark-1.7b | Spark-X2.6-1.7B | 0e60633b345b19ba9f56ed1fda197acd271e8546 | Q4_K_M | failed(removal) | 12/15 / 9/15 | 29/40 / 18/40 | 67/180 (p 1.0) | 44/59 (p 1.0) | `uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json` |
 
 ## Lineage rows
@@ -130,7 +130,7 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
   - unblock: or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm
 - serve argv: not recorded (no measured packet)
 - status detail: artifact host-dependent: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac comes back exactly on the producing host (3 runs, two of them independent controls) and not on a clean rented L40S (f5717e36), the difference being CPU/ISA/BLAS float reduction order in the per-target projection; the rebuilt digest is recorded as an 8-hex prefix only. A certificate rests on a digest an arbitrary clean host returns, so these bytes have to be transported and their digest asserted on the serving box, not re-derived; axis-h2h27.pt is the merge input and is not in this clone (its digest is known: ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8); records-meas40.pt is not an input to the artifact at all -- inputs.records is null in the artifact record, because that capture fed the 4.0 board, not the merge
-- recompute (one command): `python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json`
+- recompute (one command): `uv run python scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json`
 
 ### spark-1.7b — failed(removal)
 

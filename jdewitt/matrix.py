@@ -31,13 +31,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shlex
 import re
 from pathlib import Path
 from typing import Any, NoReturn
 
 from .answers import atomic_json
 from .errors import MatrixRefused
-from .nextsteps import cli_line
+from .nextsteps import artifact_line, canonical_command
 
 SCHEMA_VERSION = 1
 AXES = ('removal', 'held_out', 'retention')
@@ -362,13 +363,20 @@ def _loss_line(lineage: str, axis: str, ours: dict, reference: dict | None) -> s
 
 
 def _certify_command(entry) -> str:
+    """The command that re-derives this row's packet, in the canonical artifact form.
+
+    ``artifact_line`` and not ``cli_line``: this string is stored in `matrix.json`, so it
+    must not name the interpreter that generated the file (see
+    `jdewitt.nextsteps.artifact_command`). The row is evidence a reader re-runs, not a
+    next step for the process that wrote it.
+    """
     spec = entry.get('spec')
     packet = entry.get('packet')
     if not packet:
-        return cli_line('release-matrix', '--manifest', 'MANIFEST.json',
-                        '--out', 'matrix.json', '--table', 'matrix.md')
+        return artifact_line('release-matrix', '--manifest', 'MANIFEST.json',
+                             '--out', 'matrix.json', '--table', 'matrix.md')
     spec = spec or str(Path(packet).with_name('spec.json'))
-    return cli_line('release-certify', '--spec', spec, '--out', packet)
+    return artifact_line('release-certify', '--spec', spec, '--out', packet)
 
 
 def _model_type_problem(entry, model_type) -> str | None:
@@ -595,6 +603,40 @@ def _band_failures(packet: dict, registered) -> list[dict]:
     return failures
 
 
+def _command_problems(rows) -> list:
+    """Recorded commands that would make the artifact depend on its own generation.
+
+    A command stored in `matrix.json` is evidence a reader re-runs, so it belongs to the
+    file, not to this process: the canonical `uv run jdewitt ...` form, repo-relative
+    operands. A generator that emits its own interpreter path makes the bytes a function
+    of how it was invoked, which is the defect this guard exists to keep out — the same
+    rule as `BOARD_SCORING_ARGV_HOST_PATH` one artifact over, and it fires before anything
+    is written rather than after a page quotes the wrong digest.
+    """
+    problems = []
+    for row in rows:
+        for field in ('next_command', 'recompute_command'):
+            command = row.get(field)
+            if not command:
+                continue
+            parts = shlex.split(command.split('  #', 1)[0])
+            # `uv run jdewitt ...` for a CLI verb, `uv run python ...` for a script or a
+            # module: both are uv-anchored and name no interpreter path. Anything else
+            # (`python3`, an absolute interpreter, a bare console script) is a command
+            # whose meaning depends on the reader's PATH, which is what this refuses.
+            if tuple(parts[:2]) != ('uv', 'run') or parts[2:3] not in (['jdewitt'], ['python']):
+                problems.append({'lineage': row.get('lineage'), 'field': field,
+                                 'command': command,
+                                 'why': 'does not start with the canonical `uv run jdewitt` '
+                                        'or `uv run python`'})
+            for part in parts:
+                if part.startswith('/') or part.startswith('~'):
+                    problems.append({'lineage': row.get('lineage'), 'field': field,
+                                     'command': command,
+                                     'why': f'{part!r} is an absolute host path'})
+    return problems
+
+
 def _row(entry, registered, expected_type=None) -> dict:
     lineage = entry.get('lineage')
     packet_path = entry.get('packet')
@@ -666,7 +708,10 @@ def _row(entry, registered, expected_type=None) -> dict:
                 f'not re-derived'
                 f'{f"; {reproduction["missing_inputs_scope"]}" if reproduction.get("missing_inputs_scope") else f"; the inputs are not in this clone ({absent})" if absent else ""}')
             row['reproduction'] = reproduction
-            row['recompute_command'] = (reproduction.get('audit_command')
+            # A copy of a record's command is canonicalised on the way in: the record
+            # may spell it `python3 scripts/...`, and the matrix must not inherit a form
+            # that depends on the box that wrote it.
+            row['recompute_command'] = (canonical_command(reproduction.get('audit_command'))
                                         or _certify_command(entry))
             row['next_command'] = row['recompute_command']
             return row
@@ -721,7 +766,7 @@ def _row(entry, registered, expected_type=None) -> dict:
     if problems:
         row['status'] = f'invalid({problems[0]["code"]})'
         row['status_detail'] = problems[0]['message']
-        row['next_command'] = cli_line(
+        row['next_command'] = artifact_line(
             'release-matrix',
             '--manifest', entry.get('manifest_path',
                                     'verification/releases/matrix.manifest.json'),
@@ -746,9 +791,9 @@ def _row(entry, registered, expected_type=None) -> dict:
     else:
         row['status'] = STATUS_CERTIFIED
         row['status_detail'] = 'every axis measured at the pinned serve config and inside its floor'
-        verify = packet.get('next_command')
-        row['next_command'] = verify or cli_line('verify-artifact', packet_path,
-                                                '--name', 'packet.json')
+        verify = canonical_command(packet.get('next_command'))
+        row['next_command'] = verify or artifact_line('verify-artifact', packet_path,
+                                                      '--name', 'packet.json')
     row['problems'] = problems
     return row
 
@@ -1041,7 +1086,7 @@ def _evidence_table(matrix) -> str:
     counts = matrix['counts']
     rows = sorted(matrix['rows'], key=lambda row: row['lineage'])
     ledger = matrix.get('loss_ledger') or {'entries': []}
-    render_command = cli_line('release-matrix', '--manifest', matrix['manifest'],
+    render_command = artifact_line('release-matrix', '--manifest', matrix['manifest'],
                               '--out', 'verification/releases/matrix.json',
                               '--table', 'verification/releases/matrix.md',
                               '--doc', 'docs/EVIDENCE-TABLE.md')
@@ -1495,6 +1540,15 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
                 for row in rows + spares for problem in row.get('problems') or []]
     invalid_rows = [row['lineage'] for row in rows + spares
                     if row['status'].startswith('invalid(')]
+    recorded = _command_problems(rows + spares)
+    if recorded:
+        first = recorded[0]
+        raise MatrixRefused(
+            'MATRIX_COMMAND_NOT_PORTABLE',
+            f'{first["lineage"]}:{first["field"]} {first["why"]}: {first["command"]!r}. A '
+            f'recorded command belongs to the artifact, so it is rendered with '
+            f'`nextsteps.artifact_line` (canonical `uv run jdewitt ...`, repo-relative '
+            f'operands) and never with the interpreter that happened to generate the file')
     result = {
         'schema_version': SCHEMA_VERSION,
         'kind': 'release-matrix',
@@ -1513,7 +1567,7 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
         'refusals': refusals,
         'valid': not invalid_rows,
         'invalid_rows': invalid_rows,
-        'next_command': cli_line('release-matrix', '--manifest', manifest_path,
+        'next_command': artifact_line('release-matrix', '--manifest', manifest_path,
                                  '--out', 'matrix.json', '--table', 'matrix.md',
                                  '--doc', 'docs/EVIDENCE-TABLE.md'),
         'note': ('One row per registered lineage, one status per row from a closed vocabulary. '

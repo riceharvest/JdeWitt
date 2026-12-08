@@ -2020,8 +2020,8 @@
       "gaps": [],
       "numbers": {},
       "losses": {},
-      "next_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
-      "recompute_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
+      "next_command": "uv run python scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
+      "recompute_command": "uv run python scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
       "reproduction": {
         "arm": "merged-pertarget-s4.0",
         "audit": "scripts/release_repro_audit.py",
