@@ -1,6 +1,6 @@
 # Benchmark results
 
-<!-- digest-audit: commit 3ddfe44 -->
+<!-- digest-audit: commit 11a1d77 -->
 
 Public, reproducible evaluation for refusal removal. Every row below names the
 artifact it was measured on, the suite it was measured against, the judge identity if
@@ -17,7 +17,7 @@ The marker below pins the page to that commit, so every digest here is re-checke
 a tracked file at `3ddfe44` rather than trusted, and a file named on a digest line must not
 have moved since: `python3 scripts/digest_audit.py docs/BENCHMARK-RESULTS.md`.
 
-<!-- digest-audit: commit 3ddfe44 -->
+<!-- digest-audit: commit 11a1d77 -->
 
 ## 1. The suites
 

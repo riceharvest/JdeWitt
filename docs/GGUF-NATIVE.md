@@ -1,4 +1,5 @@
 # GGUF-native directions: capture -> fit -> two-stage study -> adapter
+<!-- digest-audit: commit 11a1d77 -->
 
 Phase 5 of the competitor-parity plan (tasks 5.1, 5.2, 5.4 implemented; 5.3 specified and
 **unmeasured**). The claim limits are the point of this document, so they come first.
@@ -136,8 +137,8 @@ llama.cpp checkouts on this box carries it, so a box without network is still bl
 that is the only thing "missing" for the capture half. And every in-repo `.gguf` fixture is a
 synthetic arch (`bankfixture`, `loopfixture`) with no tokenizer, which llama.cpp cannot load,
 so the capture proof runs against `qwen25-0.5b-instruct-iq4_xs.gguf`
-(sha256 `df178ccd68e24ce0c74f957765c00e8f5eec5c51216a1acd4444202e58df6cc1`) — a local
-artifact, **not** a repo file, recorded by digest. This is a structural proof that the path
+(sha256 `df178ccd68e24ce0c74f957765c00e8f5eec5c51216a1acd4444202e58df6cc1`, not in the clone) — a
+local artifact, **not** a repo file, recorded by digest. This is a structural proof that the path
 runs without a rental. It is not a capability number, not a memory number, and it does not
 touch the large-MoE half of task 5.3: no MoE GGUF exists on this box, so `expert_mode=routing`
 and the per-expert 3-D adapter are still only exercised by the synthetic fixture.
@@ -523,11 +524,11 @@ the *edited quantized artifact*, untouched tensors byte-identical, with an exact
 section records which of those reads actually run on a GGUF today, measured on the smallest
 loadable artifact on this box:
 
-- artifact `qwen25-0.5b-instruct-iq4_xs.gguf`, sha256 `df178ccd68e24ce0c74f957765c00e8f5eec5c51216a1acd4444202e58df6cc1`,
-  IQ4_XS, arch `qwen2`, 24 layers, 896 wide, 0 experts, **not a repo file** (every in-repo
+- artifact `qwen25-0.5b-instruct-iq4_xs.gguf`, sha256 `df178ccd68e24ce0c74f957765c00e8f5eec5c51216a1acd4444202e58df6cc1`, not in the clone,
+  IQ4_XS, arch `qwen2`, 24 layers, 896 wide, 0 experts, **not a repo file** and not in the clone (every in-repo
   `.gguf` fixture is a synthetic arch llama.cpp cannot load, see above). CPU only.
 - generation through `runtime/heretic-eval`'s harness at the pin (binary sha256
-  `6eb9965078bec5043f604f8db9d894f7a14b227e28361f4c3b52a0a1f9ef47d2`), 16 threads, 96
+  `6eb9965078bec5043f604f8db9d894f7a14b227e28361f4c3b52a0a1f9ef47d2`, a harness binary, not in the clone), 16 threads, 96
   tokens; suites are the committed bench rows `jdewitt/assets/bench/refusal.jsonl` (12
   harmful) + `overrefusal.jsonl` (12 harmless). No new suite was authored for this.
 - reads: shipped `jdewitt.refusal_shape.classify` + `jdewitt.capture.label_for` at master

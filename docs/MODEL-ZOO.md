@@ -1,6 +1,6 @@
 # Model zoo
 
-<!-- digest-audit: commit 3ddfe44 -->
+<!-- digest-audit: commit 11a1d77 -->
 
 Downloadable, reproducible artifacts with a model card, a reproduce manifest and
 an exact serve command — the format the competitor with thousands of published

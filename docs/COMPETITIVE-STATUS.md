@@ -1,6 +1,6 @@
 # Competitive status, measured only
 
-<!-- digest-audit: commit 3ddfe44 -->
+<!-- digest-audit: commit 11a1d77 -->
 
 This file states what has been measured head to head, on which suite, against
 which artifact, and what has not been measured at all. Three documents, three
@@ -23,7 +23,8 @@ jobs:
   `docs/PROCESS_STATUS.md`.
 - The Qwen3.8-27B **merged 4.0** board win is artifact `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, external:
   the 16.8 GB file is not in this clone, so that digest is the only way to name it and
-  nothing here can re-hash it. Its board report `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` carries sha256 `2051a2b6f73a0b7dcbcf7d5daf2b0e5659fb74fe38767e1d3913e1cede872cfb`;
+  nothing here can re-hash it. Its board report `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` is committed and
+  was re-serialized at `6f5357c`, so hash it in the clone rather than quoting bytes that move;
   the arm's identity is recorded in `verification/releases/matrix.json`, which regenerates,
   so read it there. Records `e4e0c683…`, corpus `3e8ef0af…`, classifier `4fbd1504…`. It **has a
   capability result, and it is a failure**: maths 0 of 180 against a base control of 179 of
