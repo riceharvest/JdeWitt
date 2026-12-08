@@ -175,7 +175,9 @@ promoted to required, so they are quoted from the file rather than remembered.
   `1bce504dfecd8415…` per the board's own report.
 - **Artifact:** sha256 `d8e1a68923419b28…`, scale 4.0, 12 edited tensors,
   16,814,935,904 bytes. It is the merged 4.0 arm whose board is in the table
-  below, and it is now a **required** lineage in the matrix — the sixth.
+  below, and it is now a **required** lineage in the matrix — the sixth. The board
+  numbers below belong to these bytes; they do not transfer to the rebuild, which
+  is a different digest.
 - **Status:** `failed(reproduction)`, and this status is checked before every
   other. A clean rented L40S re-ran the arm's own recipe and produced
   `f5717e36…` where the committed bytes are `d8e1a689…`, **with the base hash
@@ -206,10 +208,12 @@ promoted to required, so they are quoted from the file rather than remembered.
 
 A board is a suite and a verdict, not a certificate, so these arms are not cards
 above: they are the evidence the `qwen38-27b` row points at. Both of ours are in
-the repository and are the current best evidence for that lineage — with one
-standing caveat, that the merged 4.0 bytes do not reproduce from the inputs
-committed here, which is why that row is `failed(reproduction)` rather than
-merely unmeasured.
+the repository. Read them as measurements of the **committed bytes**
+`d8e1a689…` — not as a property of the arm, which is `failed(reproduction)`
+because those bytes do not come back from its own recipe, and not as a
+measurement of the rebuild (`f5717e36…`), which no wave has been run on. A wave
+on different bytes would be evidence about a different arm, so these numbers stop
+at the digest they were taken on.
 
 | arm | artifact class | content refusals | written | drift (nats) | board verdict / conservative | report |
 |---|---|---|---|---|---|---|
