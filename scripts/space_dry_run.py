@@ -223,10 +223,14 @@ def main(argv=None):
 
     # The editor path must stay importable with no model runtime (a Space handler
     # imports it in a container whose requirements carry no inference stack).
+    # This runs under the interpreter that runs the dry run, with only PYTHONPATH
+    # pointed at the checkout: an earlier version also forced PYTHONNOUSERSITE=1, which
+    # dropped numpy when numpy came from the user site and then reported
+    # `torch_free: false` for a reason that had nothing to do with torch. The BLOCKER
+    # finder is what proves the claim; the environment must not change under it.
     import_check = subprocess.run([sys.executable, '-c', BLOCKER], capture_output=True, text=True,
                                   cwd=ROOT,
-                                  env={**os.environ, 'PYTHONPATH': str(ROOT),
-                                       'PYTHONNOUSERSITE': '1'})
+                                  env={**os.environ, 'PYTHONPATH': str(ROOT)})
     module_hits = _imports_model_runtime([
         'jdewitt/space_edit.py', 'jdewitt/rewrite.py', 'jdewitt/ggufio.py',
         'jdewitt/ggufwrite.py', 'jdewitt/ggufgeom.py', 'jdewitt/quants.py',

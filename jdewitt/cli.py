@@ -2127,7 +2127,7 @@ def main():
             from .release import verify_signature
             result=verify_signature(args.directory,args.public)
         elif args.command=='doctor':
-            from .pipeline import configure_compiler_paths
+            from .compiler_paths import configure_compiler_paths
             import os
             configure_compiler_paths()
             import torch
