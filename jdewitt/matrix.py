@@ -54,6 +54,10 @@ STATUS_UNMEASURED = 'UNMEASURED'
 # can reproduce exactly on the machine that produced it and still fail here, which is
 # why the detail below says host-dependent when the record carries the evidence.
 STATUS_REPRODUCTION = 'failed(reproduction)'
+# A row whose NUMBER is real but whose RECORD cannot support a comparison: the base has no
+# digest, or the serve argv was never written down, or the bytes are gone. That is not the
+# model failing — it is us — and the matrix must not report it as a model failure.
+STATUS_PROVENANCE = 'not-certifiable(provenance)'
 
 # The six lineages the roadmap counts, and the checkpoint model_type that makes
 # each one distinct. A manifest row may not rename these; a duplicate model_type
@@ -759,6 +763,34 @@ def _row(entry, registered, expected_type=None) -> dict:
     if head:
         row['head_to_head'] = head
         row['reference_losses'] = _reference_losses(side)
+
+    # Provenance is checked BEFORE any verdict is attributed to the model: a packet whose
+    # base has no digest, or whose serve argv is unrecorded, cannot be shown comparable to
+    # anything, so calling its number a pass or a failure would be blaming the model for
+    # our record-keeping. scripts/provenance_audit.py is the same rule as a standalone gate.
+    provenance = []
+    base = packet.get('base_sha256') or (packet.get('base') or {}).get('sha256') \
+        if isinstance(packet.get('base'), dict) else packet.get('base_sha256')
+    try:
+        if not (isinstance(base, str) and len(base) == 64):
+            provenance.append('base_sha256')
+        if packet.get('serve_argv') is None:
+            provenance.append('serve_argv')
+    except (AttributeError, TypeError):
+        provenance.append('base_sha256')
+    if provenance:
+        row['status'] = STATUS_PROVENANCE
+        row['status_detail'] = (
+            'the number is real and the record cannot support a comparison: '
+            + ', '.join(provenance)
+            + ' is not recorded (base as a path is not an identity; a null serve argv is no '
+              'configuration). Not a model failure — a record-keeping one. Rule: base sha256 '
+              'and serve argv are recorded BEFORE the number, and the artifact is preserved '
+              'or transported')
+        row['provenance'] = {'missing': provenance,
+                            'rule': 'base sha256 + serve argv before the number; artifact '
+                                    'preserved or transported'}
+        return row
 
     match = packet.get('pinned_cert_match') or {}
     at_pinned = all(match.get(axis) is True for axis in AXES)
@@ -1498,6 +1530,7 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
         'failed': sum(1 for row in rows if row['status'].startswith('failed(')
                       and row['status'] != STATUS_REPRODUCTION),
         'reproduction_failed': sum(1 for row in rows if row['status'] == STATUS_REPRODUCTION),
+        'provenance': sum(1 for row in rows if row['status'] == STATUS_PROVENANCE),
         'distinct_model_types_certified': len(distinct),
     }
     loss_rows = []

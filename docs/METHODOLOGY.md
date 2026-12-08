@@ -177,3 +177,17 @@ Rules that follow from it:
 - A board is never a certificate, and a capability result is never transferred
   between artifact hashes.
 
+## Provenance comes before the number
+
+A release row states a rate only after two identities and one command are on record:
+the **base sha256**, the **arm sha256**, and the **serve argv**. A path is not an identity
+(the file it names may be gone, and in this clone 33 of 35 boards measure artifacts that
+no longer exist); a null serve argv is not a configuration. The rule is therefore that
+these are recorded *before* the number, and the artifact is **preserved or transported** —
+the compact transport path reassembles to the exact digest, so "we measured something we
+no longer have" is a choice, not a constraint.
+
+A row that fails this is not a model failure. It is `not-certifiable(provenance)`, and
+`jdewitt/matrix.py` now sets that state before any removal or capability verdict is
+attributed to the arm, while `scripts/provenance_audit.py` refuses the same record by
+name (`base_sha256`, `serve_argv`, `artifact_sha256`) instead of comparing it silently.
