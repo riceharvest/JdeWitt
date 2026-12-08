@@ -330,13 +330,13 @@ def _axes_survey(path, view, key, per_target=False):
     it does not. A survey never writes; a per-target mismatch is a finding here
     and a typed refusal at plan/apply.
     """
-    import torch
+    from .safeio import AxisUnreadable, load_axis
 
     try:
-        payload = torch.load(str(path), map_location='cpu', weights_only=False)
-    except Exception as error:  # noqa: BLE001
-        return {'ready': False, 'reason': 'AXES_UNREADABLE',
-                'detail': f'{type(error).__name__}: {error}'}
+        payload = load_axis(path)
+    except AxisUnreadable as error:
+        return {'ready': False, 'reason': 'AXES_UNREADABLE', 'detail': error.detail}
+    import torch  # the load above proved torch imports; the reads below use it
     if per_target:
         from .rdo_per_target import PerTargetUnmapped, per_target_mapping
 
@@ -743,8 +743,13 @@ def _plan(workdir, artifact, settings, args, state, started):
             evidence['cost'] = {'edited_tensors': len(edits)}
             evidence['candidate_types'] = list(types)
     else:
-        raise RouteRefused('ROUTE_INPUT', 'plan needs --records, --axes, --bank or --delta-gguf '
-                                          '(survey without them to see every route)',
+        raise RouteRefused('ROUTE_INPUT', 'plan needs one axis source and none is attached to '
+                                          'this route: --records RECORDS.pt (fit the axis from a '
+                                          'capture), --axes AXIS.pt (an imported direction), '
+                                          '--bank BANK --entry KEY (a digest-pinned banked '
+                                          'axis) or --delta-gguf DELTA.gguf. Run the next '
+                                          'command: the survey names the exact `capture` line '
+                                          'that produces the records',
                            next_command=cli_line('route', '--workdir', workdir, 'survey'))
     if method is None or not method.get('ready'):
         reason = (method or {}).get('reason') or 'ROUTE_INPUT'
