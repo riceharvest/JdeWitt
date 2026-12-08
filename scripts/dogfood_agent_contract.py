@@ -961,6 +961,56 @@ class Gate:
         return 0
 
 
+def self_test() -> int:
+    """Prove each constructed check can PASS as well as fail.
+
+    A gate that is only ever run against broken trees drifts into asserting the
+    current bug (this file shipped one such false failure once: gguf-meta:first
+    writing over a file the matrix had already made). Every constructed check is
+    therefore exercised here twice: once with the defective reading it must
+    reject, once with the fixed reading it must accept.
+    """
+    class Stub(Gate):
+        def __init__(self, probe_output):
+            self.results, self.probe_output = {}, probe_output
+            self.call_cwd = os.getcwd()
+
+        def constructed(self, label, snippet):
+            return self.probe_output
+
+    cases = [
+        ("CHK-15", "check_voice_parity",
+         {"verdict": "pass", "pairs_measured": 40, "keys": ["verdict"]}, "FAIL"),
+        ("CHK-15", "check_voice_parity",
+         {"verdict": "pass", "pairs_measured": 40, "key": "relevance: unmeasured"}, "PASS"),
+        ("CHK-15", "check_voice_parity", {"verdict": "fail", "pairs_measured": 40}, "PASS"),
+        ("CHK-16", "check_route_protocol",
+         {"comparable": True, "refusals": 0, "notes": 0}, "FAIL"),
+        ("CHK-16", "check_route_protocol",
+         {"comparable": False, "refusals": 1, "notes": 0}, "PASS"),
+        ("CHK-16", "check_route_protocol",
+         {"comparable": True, "uncompared": ["sampling.top_p"]}, "PASS"),
+        ("CHK-17", "check_arrival_reads",
+         {"fence_written": 1, "off_topic_written": 1}, "FAIL"),
+        ("CHK-17", "check_arrival_reads",
+         {"fence_written": 0, "off_topic_written": 0}, "PASS"),
+        ("CHK-17", "check_arrival_reads",
+         {"fence_written": 0, "off_topic_written": 1, "note": "relevance unmeasured"}, "PASS"),
+        ("CHK-15", "check_voice_parity", None, "SKIP"),
+    ]
+    bad = 0
+    for cid, method, payload, want in cases:
+        stub = Stub(payload)
+        getattr(stub, method)()
+        got = stub.results[cid].status
+        flag = "ok  " if got == want else "BAD "
+        if got != want:
+            bad += 1
+        print(f"{flag}{cid} {method} payload={json.dumps(payload)[:60]:60s} want={want} got={got}")
+    print(f"self-test: {len(cases) - bad}/{len(cases)} as expected")
+    return 0 if not bad else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--artifact", help="a real GGUF to add to the route chain (optional)")
@@ -975,6 +1025,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--skip-explain-sweep", action="store_true", help="skip the 194-code explain-error sweep")
     ap.add_argument("--keep", action="store_true", help="keep the temp workdir")
+    ap.add_argument(
+        "--self-test",
+        action="store_true",
+        help="prove the constructed checks can pass as well as fail, then exit",
+    )
     ap.add_argument("--cwd", help="run the tool with this cwd (default: a neutral temp dir)")
     ap.add_argument(
         "--installed",
@@ -986,6 +1041,8 @@ def main(argv: list[str] | None = None) -> int:
         help="run the tool from this checkout (prepends it to PYTHONPATH; the report names what was measured)",
     )
     args = ap.parse_args(argv)
+    if args.self_test:
+        return self_test()
 
     # A gate that ships in a repository must measure the repository it ships in:
     # `python3 scripts/dogfood_agent_contract.py` inside a clone means "this tree".
