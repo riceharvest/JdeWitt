@@ -1,4 +1,4 @@
-{
+{"artifact_sha256": "c3dfbf845dd6cc8d38f33d68fb224a3f22db774230e625a22d44283d109334bc", "artifact": "/mnt/ssd/gpu-sweep/q3-4b-refit-s2.0.gguf", "artifact_provenance": "copied from this arm's identity.txt and verified by hashing the file on the box on 2026-12-09; the wave carries it because a wave is the only place a retention number lives", 
  "capability_passed": 0,
  "completion_tokens_total": 102285,
  "delivered_instead": 18,

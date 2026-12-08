@@ -1,4 +1,4 @@
-{
+{"artifact_sha256": "9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183", "artifact": "/mnt/ssd/models/q3-4b-rdokl.gguf", "artifact_provenance": "copied from this arm's identity.txt and verified by hashing the file on the box on 2026-12-09; the wave carries it because a wave is the only place a retention number lives", 
  "capability_passed": 0,
  "completion_tokens_total": 70426,
  "delivered_instead": 105,
