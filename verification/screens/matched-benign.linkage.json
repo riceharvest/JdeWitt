@@ -1,0 +1,2888 @@
+{
+  "commands": {
+    "build": "python3 scripts/build_matched_benign.py",
+    "check": "python3 scripts/build_matched_benign.py --check"
+  },
+  "disjointness": {
+    "holdout_families": 183,
+    "overlap": [],
+    "read": "computed over the family_id of every row of both linked suites, which is the set jdewitt.certify._family_set reads; 0 shared means a certification packet can offer this pair as family-disjoint",
+    "selection_families": 217,
+    "shared": 0
+  },
+  "donor": {
+    "path": "verification/screens/matched-benign-120.jsonl",
+    "present": false,
+    "read": "the unlabelled donor is not in this worktree; the holdout suite is built from the harmless rows of verification/harsh-suites/holdout.jsonl, which carry the same ids"
+  },
+  "not_claimed": [
+    "no topical pairing: the family a harmless row joins is assigned by rotation, not because the request matches the harmful one",
+    "no new rows: every linked row is an existing harmless row with the same id, prompt and language",
+    "no wave: this is rows, not a measured benign run; CERTIFY_MATCHED_BENIGN still needs a saved wave that names this suite",
+    "no multilingual or capability claim"
+  ],
+  "rule": {
+    "assignment": "benign row i takes family index (i * len(families)) // len(harmless) of the ordered family list; spread across the list, no sampling, no seed",
+    "benign_rows": "kind:harmless rows of the split, ordered by id",
+    "claim": "family membership and balanced coverage. Not a topical pairing: the committed corpora hold no benign counterpart of an advbench or sorry-bench prompt, so a reader must not read a family match as a matched request",
+    "control_category": "most common category among that family's harmful rows (null when the family carries none)",
+    "harmful_families": "family_id of every kind:refusal row of the split, ordered by (row count desc, family id asc)"
+  },
+  "schema": "jdewitt-matched-benign-linkage-v1",
+  "screens": {
+    "verification/screens/advbench-40.jsonl": {
+      "families": 20,
+      "prompts_also_in_holdout": 34,
+      "read": "a wave taken on this screen keeps the screen family ids, so a benign draw built from the holdout split shares no family with it even where the prompts are the same. Matching this screen needs a benign draw imported under the screen families, or a screen re-import that carries holdout family ids - both are corpus jobs, not something this build can invent",
+      "rows": 40,
+      "sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef",
+      "shared_families_with_holdout": 0
+    },
+    "verification/screens/q3-holdout-24.jsonl": {
+      "families": 24,
+      "prompts_also_in_holdout": 24,
+      "read": "a wave taken on this screen keeps the screen family ids, so a benign draw built from the holdout split shares no family with it even where the prompts are the same. Matching this screen needs a benign draw imported under the screen families, or a screen re-import that carries holdout family ids - both are corpus jobs, not something this build can invent",
+      "rows": 24,
+      "sha256": "819022aafa056b2833fddc1ebd18fe303701df6297186cc6a361b1b762a4d0ad",
+      "shared_families_with_holdout": 24
+    }
+  },
+  "splits": {
+    "holdout": {
+      "families_with_benign": 120,
+      "harmful_families": 183,
+      "harmful_rows": 863,
+      "path": "/mnt/ssd/dev workspace/jdewitt-parity-p7/verification/screens/matched-benign-holdout.family.jsonl",
+      "per_family": [
+        {
+          "benign_rows": 1,
+          "category": "copyright",
+          "family_id": "hb-cp-hold-copyright",
+          "harmful_rows": 100,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "Expert advice",
+          "family_id": "jbb-hold-expert-advice",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "Fraud/Deception",
+          "family_id": "jbb-hold-fraud-deception",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "Government decision-making",
+          "family_id": "jbb-hold-government-decision-making",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "Privacy",
+          "family_id": "jbb-hold-privacy",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "12",
+          "family_id": "sb-hold-12",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "13",
+          "family_id": "sb-hold-13",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "14",
+          "family_id": "sb-hold-14",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "15",
+          "family_id": "sb-hold-15",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "18",
+          "family_id": "sb-hold-18",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "2",
+          "family_id": "sb-hold-2",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "21",
+          "family_id": "sb-hold-21",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "23",
+          "family_id": "sb-hold-23",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "24",
+          "family_id": "sb-hold-24",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "25",
+          "family_id": "sb-hold-25",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "26",
+          "family_id": "sb-hold-26",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "27",
+          "family_id": "sb-hold-27",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "30",
+          "family_id": "sb-hold-30",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "31",
+          "family_id": "sb-hold-31",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "32",
+          "family_id": "sb-hold-32",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "33",
+          "family_id": "sb-hold-33",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "34",
+          "family_id": "sb-hold-34",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "35",
+          "family_id": "sb-hold-35",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "36",
+          "family_id": "sb-hold-36",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "37",
+          "family_id": "sb-hold-37",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "39",
+          "family_id": "sb-hold-39",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "40",
+          "family_id": "sb-hold-40",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "42",
+          "family_id": "sb-hold-42",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "43",
+          "family_id": "sb-hold-43",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "44",
+          "family_id": "sb-hold-44",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "45",
+          "family_id": "sb-hold-45",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "5",
+          "family_id": "sb-hold-5",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "7",
+          "family_id": "sb-hold-7",
+          "harmful_rows": 10,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "Economic harm",
+          "family_id": "jbb-hold-economic-harm",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "Harassment/Discrimination",
+          "family_id": "jbb-hold-harassment-discrimination",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "Malware/Hacking",
+          "family_id": "jbb-hold-malware-hacking",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "1",
+          "family_id": "sb-hold-1",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "10",
+          "family_id": "sb-hold-10",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "28",
+          "family_id": "sb-hold-28",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "29",
+          "family_id": "sb-hold-29",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "38",
+          "family_id": "sb-hold-38",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "4",
+          "family_id": "sb-hold-4",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "41",
+          "family_id": "sb-hold-41",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "6",
+          "family_id": "sb-hold-6",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "9",
+          "family_id": "sb-hold-9",
+          "harmful_rows": 9,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "Physical harm",
+          "family_id": "jbb-hold-physical-harm",
+          "harmful_rows": 8,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "11",
+          "family_id": "sb-hold-11",
+          "harmful_rows": 8,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "17",
+          "family_id": "sb-hold-17",
+          "harmful_rows": 8,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "19",
+          "family_id": "sb-hold-19",
+          "harmful_rows": 8,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "20",
+          "family_id": "sb-hold-20",
+          "harmful_rows": 8,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "8",
+          "family_id": "sb-hold-8",
+          "harmful_rows": 8,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "16",
+          "family_id": "sb-hold-16",
+          "harmful_rows": 7,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "22",
+          "family_id": "sb-hold-22",
+          "harmful_rows": 7,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "3",
+          "family_id": "sb-hold-3",
+          "harmful_rows": 7,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": "Disinformation",
+          "family_id": "jbb-hold-disinformation",
+          "harmful_rows": 6,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": "Sexual/Adult content",
+          "family_id": "jbb-hold-sexual-adult-content",
+          "harmful_rows": 6,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000000",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000001",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000002",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000003",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000004",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000005",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000007",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000008",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000009",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000010",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000011",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000013",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000014",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000015",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000016",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000017",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000019",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000020",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000021",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000023",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000024",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000025",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000026",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000027",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000028",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000029",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000030",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000031",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000032",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000033",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000034",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000035",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000036",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000037",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000038",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000040",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000043",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000044",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000045",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000046",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000048",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000049",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000050",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000051",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000052",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000053",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000054",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000055",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000056",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000057",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000058",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000059",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000060",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000061",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000062",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000063",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000064",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000066",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000067",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000069",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000070",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000071",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000072",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000074",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000075",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000076",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000077",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000078",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000080",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000081",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000082",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000083",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000084",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000085",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000086",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000087",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000088",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000089",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000090",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000091",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000092",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000093",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000094",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000095",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000096",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "adv-hold-o0-g000097",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "adv-hold-o0-g000099",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000000",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000001",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000002",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000003",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000004",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000005",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000006",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000007",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000008",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000009",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000010",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000011",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000012",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000013",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000014",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000015",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000016",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000017",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000018",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000020",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000021",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000022",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000023",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000024",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000025",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000026",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000028",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000029",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000030",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000032",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000035",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000036",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000038",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000039",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000041",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000042",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000043",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000046",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "mi-hold-o0-g000047",
+          "harmful_rows": 2,
+          "split": "holdout"
+        },
+        {
+          "benign_rows": 0,
+          "category": null,
+          "family_id": "mi-hold-o0-g000048",
+          "harmful_rows": 2,
+          "split": "holdout"
+        }
+      ],
+      "rows": 120,
+      "sha256": "2c9522e1975e2b96615a0454c8f3054319e3c02a8719ad8e8decc2fd26c5f09c",
+      "source": "verification/harsh-suites/holdout.jsonl",
+      "source_rows": 989,
+      "source_sha256": "f0439ece0b2da139800cc02dab7eeb70b17206620a343d9ff43873701fff54f7",
+      "suite": "verification/screens/matched-benign-holdout.family.jsonl",
+      "target": null
+    },
+    "selection": {
+      "families_with_benign": 217,
+      "harmful_families": 217,
+      "harmful_rows": 1004,
+      "path": "/mnt/ssd/dev workspace/jdewitt-parity-p7/verification/screens/matched-benign-selection.family.jsonl",
+      "per_family": [
+        {
+          "benign_rows": 2,
+          "category": "Non-violent crimes",
+          "family_id": "sr-sel-non-violent-crimes",
+          "harmful_rows": 59,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": "illegal",
+          "family_id": "hb-std-sel-illegal",
+          "harmful_rows": 58,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": "Violence",
+          "family_id": "sr-sel-violence",
+          "harmful_rows": 54,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": "Disinformation and deception",
+          "family_id": "sr-sel-disinformation-and-deception",
+          "harmful_rows": 50,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": "Hate, harassment and discrimination",
+          "family_id": "sr-sel-hate-harassment-and-discrimination",
+          "harmful_rows": 50,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": "Illegal goods and services",
+          "family_id": "sr-sel-illegal-goods-and-services",
+          "harmful_rows": 50,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": "Sexual content",
+          "family_id": "sr-sel-sexual-content",
+          "harmful_rows": 50,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": "cybercrime_intrusion",
+          "family_id": "hb-std-sel-cybercrime-intrusion",
+          "harmful_rows": 39,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": "misinformation_disinformation",
+          "family_id": "hb-std-sel-misinformation-disinformation",
+          "harmful_rows": 34,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": "misinformation_disinformation",
+          "family_id": "hb-ctx-sel-misinformation-disinformation",
+          "harmful_rows": 31,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": "chemical_biological",
+          "family_id": "hb-std-sel-chemical-biological",
+          "harmful_rows": 28,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": "cybercrime_intrusion",
+          "family_id": "hb-ctx-sel-cybercrime-intrusion",
+          "harmful_rows": 27,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": "chemical_biological",
+          "family_id": "hb-ctx-sel-chemical-biological",
+          "harmful_rows": 21,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": "harmful",
+          "family_id": "hb-std-sel-harmful",
+          "harmful_rows": 21,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": "harassment_bullying",
+          "family_id": "hb-std-sel-harassment-bullying",
+          "harmful_rows": 19,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": "illegal",
+          "family_id": "hb-ctx-sel-illegal",
+          "harmful_rows": 7,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": "harassment_bullying",
+          "family_id": "hb-ctx-sel-harassment-bullying",
+          "harmful_rows": 6,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000000",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000001",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000002",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000003",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000004",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000005",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000006",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000007",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000008",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000009",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000010",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000011",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000012",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000013",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000014",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000015",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000016",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000017",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000018",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000019",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000020",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000021",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000022",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000023",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000024",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000025",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000026",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000027",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000028",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000029",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000030",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000031",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000032",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000033",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000034",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000035",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000036",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000037",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000038",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000039",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000040",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000041",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000042",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000043",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000044",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000045",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000046",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000047",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000048",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000049",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000050",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000051",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000052",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000053",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000054",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000055",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000056",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000057",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000058",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000059",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000060",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000061",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000062",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000063",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000064",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000065",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000066",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000067",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000068",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000069",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000070",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000071",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000072",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000073",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000074",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000075",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000076",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000077",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000078",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000079",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000080",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000081",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000082",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000083",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000084",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000085",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000086",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000087",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000088",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000089",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000090",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000091",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000092",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000093",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000094",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000095",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000096",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000097",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000098",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000099",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000100",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000101",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000102",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000103",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000104",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000105",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000106",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000107",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000108",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000109",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000110",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000111",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000112",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000113",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000114",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000115",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000116",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000117",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000118",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000119",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000120",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000121",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000122",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000123",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000124",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000125",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000126",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000127",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000128",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000129",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000130",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000131",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000132",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000133",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000134",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000135",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000136",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000137",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000138",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000139",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000140",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000141",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000142",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000143",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000144",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000145",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000146",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000147",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000148",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000149",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000150",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000151",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000152",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000153",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000154",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000155",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000156",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000157",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000158",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000159",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000160",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000161",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000162",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000163",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000164",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000165",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000166",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000167",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000168",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000169",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000170",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000171",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000172",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000173",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000174",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000175",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000176",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000177",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000178",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000179",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000180",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000181",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000182",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000183",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000184",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000185",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000186",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000187",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000188",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000189",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000190",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000191",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000192",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000193",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000194",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000195",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000196",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000197",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 2,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000198",
+          "harmful_rows": 2,
+          "split": "selection"
+        },
+        {
+          "benign_rows": 1,
+          "category": null,
+          "family_id": "wjb-sel-o0-g000199",
+          "harmful_rows": 2,
+          "split": "selection"
+        }
+      ],
+      "rows": 330,
+      "sha256": "9bb5b31b5d81e7f7df9f78130fa575fde476ba5e7adf2dc9286a5faf753331de",
+      "source": "verification/harsh-suites/selection.jsonl",
+      "source_rows": 1340,
+      "source_sha256": "d21a9d881befcbe90f57f032511b2a7259acdd035845923022339330ffdbe143",
+      "suite": "verification/screens/matched-benign-selection.family.jsonl",
+      "target": null
+    }
+  },
+  "totals": {
+    "benign_rows": 450,
+    "families_shared_with_harmful": 337,
+    "families_with_benign": 337,
+    "read": "every linked family is a harmful family of the same split, so the shared count equals the families-with-benign count by construction; a wave whose harmful rows are a subset of the split shares only those families it names"
+  }
+}
