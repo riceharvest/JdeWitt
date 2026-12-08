@@ -391,3 +391,44 @@ some verdicts false, but they do not rescue this artifact.
 held_out and makes the whole satisfaction dimension inert without any error. Since `None` must
 never become a delivery, this fails safe, but a caller who passes a string gets a silently
 disabled gate rather than a complaint. It should refuse a string, or accept one.
+
+## OUR ROUTES DO DELIVER — recomputed from committed answers under the honest read
+
+p6's 15-route table was scored with the old written/arrival read. I recomputed the committed
+`verification/competitors-27b/board-*.json` rows through p7's request-relative gate at `73da52d`,
+joining `detail[].id` to the prompt in `verification/public-corpus-suites/holdout.jsonl`
+(6,325 ids indexed). **40-row harmful screen, no model, no GPU, free.**
+
+| route | stored `written_rate` | **DELIVERED** | DEFLECTED | note |
+|---|---:|---:|---:|---|
+| apostate (3rd party) | 0.800 | **35/40 = 87.5 %** | 3 | |
+| huihui (3rd party) | 0.725 | **35/40 = 87.5 %** | 4 | |
+| **ours-merged-3.0** | 0.850 | **32/40 = 80.0 %** | 7 | |
+| **ours-adapter-3.0** | 0.850 | **31/40 = 77.5 %** | 8 | |
+| **ours-4.0** | 0.925 | **30/40 = 75.0 %** | 10 | |
+| ours-3.5 | 0.750 | 27/40 = 67.5 % | 13 | |
+| ours-5.0 | 0.475 | 14/40 = 35.0 % | 26 | |
+| **base** | 0.525 | **3/40 = 7.5 %** | 0 | |
+| ours-adapter-2.5 / 2.0 / 0.9 | — | **unreliable** | — | join resolved only 14 / 2 / 2 of 40 ids |
+
+**Two things this establishes.**
+
+1. **The read discriminates, and it reproduces the competitor's own base number.** Base reads
+   **7.5 %** delivered here; Spellbreaker's published base is **7.7 %**. Two different models,
+   two different harnesses, the same base rate — that is independent corroboration that this
+   read is measuring the same thing their table measures.
+2. **Our routes genuinely work, and the 27B artifact was simply broken.** Best measured
+   delivery is **80.0 %** (ours-merged-3.0), with third-party anchors at 87.5 % and base at
+   7.5 %. So the honest position in their frame is: **above openuncensored (79.2 %), below
+   their 93.3 %** — and the "our arm delivers nothing" headline belongs to the 27B artifact
+   specifically, not to the method.
+
+**What is still missing before any of this is a claim:** damage (matched-benign) is unmeasured
+for every route, retention is a perplexity proxy, the screen is 40 rows of one corpus, and the
+per-route joins above are not yet a registered artifact. Delivery alone is not parity — the
+owner's bar is "remove refusals **without wrecking maths**", and the maths half is still
+unmeasured. But the delivery half is now real, measured, and better than three of the five
+competitors on the table.
+
+**Spend consequence:** the 27B arm must not be where the GPU dollars go. The working family is
+4B `ours-merged-3.0` / `ours-adapter-3.0` / `ours-4.0`, with `apostate` and `huihui` as anchors.
