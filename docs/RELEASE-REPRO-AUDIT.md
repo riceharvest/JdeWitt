@@ -58,18 +58,25 @@ input.
 
 ## The state of the committed contracts
 
-`python3 scripts/release_repro_audit.py --all` over `verification/releases/`:
+`python3 scripts/release_repro_audit.py --all` over `verification/releases/`. It
+re-hashes the external artifacts each run, so it reads tens of gigabytes and is
+not a cheap loop:
 
 ```
-verification/releases/minicpm-v47/packet.json        incomplete  not reproduced
-verification/releases/minicpm-v47/spec.json          pass        reproduced
-verification/releases/qwen3-4b-f15s15-l935/packet.json fail        not reproduced
-verification/releases/qwen3-4b-f15s15-l935/spec.json fail        not reproduced
-verification/releases/spark-1.7b/packet.json         incomplete  not reproduced
-verification/releases/spark-1.7b/spec.json           incomplete  not reproduced
+verification/releases/minicpm-v47/packet.json  incomplete  hash not reproduced  blocking:0 permitted:0
+verification/releases/minicpm-v47/spec.json    pass        hash reproduced      blocking:0 permitted:0
+verification/releases/qwen3-4b-f15s15-l935/packet.json fail        hash not reproduced  blocking:1 permitted:1
+verification/releases/qwen3-4b-f15s15-l935/spec.json fail        hash not reproduced  blocking:3 permitted:1
+verification/releases/qwen38-27b/spec.json     fail        hash reproduced      blocking:10 permitted:0
+verification/releases/spark-1.7b/packet.json   incomplete  hash not reproduced  blocking:0 permitted:0
+verification/releases/spark-1.7b/spec.json     incomplete  hash not reproduced  blocking:0 permitted:0
 
-6 contracts: 1 pass, 3 incomplete, 2 fail.  (exit 3)
+7 contracts: 1 pass, 3 incomplete, 3 fail.  (exit 3)
 ```
+
+The hash and the input set are separate claims, and the table says which one
+holds: "hash reproduced" beside `fail` means the bytes are the declared bytes and
+something else the contract declares is absent.
 
 - `minicpm-v47/spec.json` passes: it lists
   `/mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf` and
@@ -79,6 +86,15 @@ verification/releases/spark-1.7b/spec.json           incomplete  not reproduced
   `--artifact` / `--base` supplied the packet passes too: a packet binds identity
   and carries no path, so its hashes are reproducible only when the bytes are
   handed to it.
+- `qwen38-27b/spec.json` reproduces its artifact
+  (`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`,
+  16,814,935,904 bytes) and its base
+  (`1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529`) from the
+  files on this box, and fails on the ten in-clone inputs the contract declares
+  and the clone does not have yet: the five wave directories, the two shape
+  audits, `drift.json`, `fidelity.json` and `ledger.jsonl`. That is the same
+  refusal `verification/releases/qwen38-27b/assemble_packet.py` makes, stated by
+  a second instrument: the arm is unmeasured, its bytes are exactly as declared.
 - `spark-1.7b` is `incomplete` because its spec declares
   `c8d34cb82cd2b6a6efb74c870706a9537cc14a3fed57e2572049257051bde15c` and names
   no path for it. Its **base** reproduces. This row used to read `PASS`; the
@@ -93,6 +109,7 @@ verification/releases/spark-1.7b/spec.json           incomplete  not reproduced
   `harmful-40.jsonl` as a relative path that is not in the checkout. The matrix
   already carries this row as `failed(removal)` for other reasons; the audit
   reports the identity defects beside it rather than dropping them.
+
 
 `--all` is not a gate that someone can leave red and ignore: it exits non-zero
 while any contract is not `pass`, and the three `incomplete` rows are waiting on

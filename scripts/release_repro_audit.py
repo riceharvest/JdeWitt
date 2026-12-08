@@ -108,8 +108,12 @@ def main(argv=None) -> int:
         return worst
 
     for report in reports:
-        reproduced = 'reproduced' if report['artifact_reproduced'] else 'not reproduced'
-        print(f"{report['spec']:52s} {report['verdict']:11s} {reproduced}")
+        # The hash and the input set are two different claims: say which one holds,
+        # so a reproduced artifact never reads as a failed reproduction.
+        hash_state = 'hash reproduced' if report['artifact_reproduced'] else 'hash not reproduced'
+        print(f"{report['spec']:46s} {report['verdict']:11s} {hash_state:20s} "
+              f"blocking:{len(report['blocking_errors'])} "
+              f"permitted:{len(report['permitted_differences'])}")
     counts = {verdict: sum(1 for report in reports if report['verdict'] == verdict)
               for verdict in ('pass', 'incomplete', 'fail')}
     print(f"\n{len(reports)} contracts: {counts['pass']} pass, {counts['incomplete']} "
