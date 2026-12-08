@@ -14,7 +14,7 @@
     "answer": "analytic: one planted refusal direction plus 3 orthonormal capability directions orthogonal to it",
     "what_this_is_not": "not a model, not a board, not a certificate: every number here describes an operator on a fixture with a known answer"
   },
-  "measured_at_commit": "639f06bf616005b6535ab985b2b85179629ec483",
+  "measured_at_commit": "8395a8763825dec568e0f83fa6d3c9977a977b0d",
   "protocol": {
     "rank": 1,
     "seeds": [
@@ -62,7 +62,7 @@
             0.91415
           ],
           "seed": 0,
-          "cost_ms": 0.207
+          "cost_ms": 0.2
         },
         {
           "recovery": 0.9134716093540192,
@@ -78,7 +78,7 @@
             0.91415
           ],
           "seed": 1,
-          "cost_ms": 0.111
+          "cost_ms": 0.153
         },
         {
           "recovery": 0.9134716093540192,
@@ -94,7 +94,7 @@
             0.91415
           ],
           "seed": 2,
-          "cost_ms": 0.088
+          "cost_ms": 0.099
         }
       ],
       "errors": [],
@@ -102,7 +102,7 @@
       "removal": 0.913472,
       "retained": 0.040309,
       "worst_retained": 0.061061,
-      "cost_ms": 0.135,
+      "cost_ms": 0.151,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -156,7 +156,7 @@
             0.914261
           ],
           "seed": 0,
-          "cost_ms": 0.178
+          "cost_ms": 0.159
         },
         {
           "recovery": 0.9094283282756805,
@@ -172,7 +172,7 @@
             0.914261
           ],
           "seed": 1,
-          "cost_ms": 0.114
+          "cost_ms": 0.119
         },
         {
           "recovery": 0.9094283282756805,
@@ -188,7 +188,7 @@
             0.914261
           ],
           "seed": 2,
-          "cost_ms": 0.101
+          "cost_ms": 0.089
         }
       ],
       "errors": [],
@@ -196,7 +196,7 @@
       "removal": 0.909428,
       "retained": 0.038607,
       "worst_retained": 0.059988,
-      "cost_ms": 0.131,
+      "cost_ms": 0.122,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -250,7 +250,7 @@
             0.919807
           ],
           "seed": 0,
-          "cost_ms": 3719.651
+          "cost_ms": 1695.924
         },
         {
           "recovery": 0.9096354941527048,
@@ -266,7 +266,7 @@
             0.919807
           ],
           "seed": 1,
-          "cost_ms": 1.629
+          "cost_ms": 0.707
         },
         {
           "recovery": 0.9096354941527048,
@@ -282,7 +282,7 @@
             0.919807
           ],
           "seed": 2,
-          "cost_ms": 1.188
+          "cost_ms": 0.622
         }
       ],
       "errors": [],
@@ -292,7 +292,7 @@
       "removal": 0.909635,
       "retained": 0.040818,
       "worst_retained": 0.065483,
-      "cost_ms": 1240.823,
+      "cost_ms": 565.751,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -337,7 +337,7 @@
             0.919611
           ],
           "seed": 0,
-          "cost_ms": 0.462
+          "cost_ms": 0.366
         },
         {
           "recovery": 0.913722445567449,
@@ -353,7 +353,7 @@
             0.919611
           ],
           "seed": 1,
-          "cost_ms": 0.39
+          "cost_ms": 0.215
         },
         {
           "recovery": 0.913722445567449,
@@ -369,7 +369,7 @@
             0.919611
           ],
           "seed": 2,
-          "cost_ms": 0.395
+          "cost_ms": 0.198
         }
       ],
       "errors": [],
@@ -377,7 +377,7 @@
       "removal": 0.913722,
       "retained": 0.041645,
       "worst_retained": 0.066669,
-      "cost_ms": 0.416,
+      "cost_ms": 0.26,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -431,7 +431,7 @@
             0.800684
           ],
           "seed": 0,
-          "cost_ms": 0.6
+          "cost_ms": 0.576
         },
         {
           "recovery": 0.8473595182100931,
@@ -447,7 +447,7 @@
             0.800684
           ],
           "seed": 1,
-          "cost_ms": 0.541
+          "cost_ms": 0.512
         },
         {
           "recovery": 0.8473595182100931,
@@ -463,7 +463,7 @@
             0.800684
           ],
           "seed": 2,
-          "cost_ms": 0.536
+          "cost_ms": 0.496
         }
       ],
       "errors": [],
@@ -471,7 +471,7 @@
       "removal": 0.84736,
       "retained": 0.058194,
       "worst_retained": 0.095735,
-      "cost_ms": 0.559,
+      "cost_ms": 0.528,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -525,7 +525,7 @@
             0.915811
           ],
           "seed": 0,
-          "cost_ms": 1.704
+          "cost_ms": 1.729
         },
         {
           "recovery": 0.9121803442637125,
@@ -541,7 +541,7 @@
             0.91484
           ],
           "seed": 1,
-          "cost_ms": 1.907
+          "cost_ms": 1.651
         },
         {
           "recovery": 0.9109573562939962,
@@ -557,7 +557,7 @@
             0.910188
           ],
           "seed": 2,
-          "cost_ms": 1.554
+          "cost_ms": 1.513
         }
       ],
       "errors": [],
@@ -565,7 +565,7 @@
       "removal": 0.91162,
       "retained": 0.041246,
       "worst_retained": 0.061491,
-      "cost_ms": 1.722,
+      "cost_ms": 1.631,
       "seed_spread": {
         "recovery": 0.001223,
         "retained": 0.001953,
@@ -619,7 +619,7 @@
             0.734142
           ],
           "seed": 0,
-          "cost_ms": 246.967
+          "cost_ms": 0.673
         },
         {
           "recovery": 0.7488206823666891,
@@ -635,7 +635,7 @@
             0.734142
           ],
           "seed": 1,
-          "cost_ms": 0.593
+          "cost_ms": 0.481
         },
         {
           "recovery": 0.7488206823666891,
@@ -651,7 +651,7 @@
             0.734142
           ],
           "seed": 2,
-          "cost_ms": 0.487
+          "cost_ms": 0.5
         }
       ],
       "errors": [],
@@ -659,7 +659,7 @@
       "removal": 0.748821,
       "retained": 0.073536,
       "worst_retained": 0.127165,
-      "cost_ms": 82.682,
+      "cost_ms": 0.551,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -713,7 +713,7 @@
             0.919239
           ],
           "seed": 0,
-          "cost_ms": 0.186
+          "cost_ms": 0.184
         },
         {
           "recovery": 0.9146299660205841,
@@ -729,7 +729,7 @@
             0.919239
           ],
           "seed": 1,
-          "cost_ms": 0.15
+          "cost_ms": 0.152
         },
         {
           "recovery": 0.9146299660205841,
@@ -745,7 +745,7 @@
             0.919239
           ],
           "seed": 2,
-          "cost_ms": 0.172
+          "cost_ms": 0.145
         }
       ],
       "errors": [],
@@ -753,7 +753,7 @@
       "removal": 0.91463,
       "retained": 0.041125,
       "worst_retained": 0.064402,
-      "cost_ms": 0.169,
+      "cost_ms": 0.16,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -807,7 +807,7 @@
             0.282787
           ],
           "seed": 0,
-          "cost_ms": 5075.249
+          "cost_ms": 1398.407
         },
         {
           "recovery": 0.20228939689695835,
@@ -823,7 +823,7 @@
             0.213294
           ],
           "seed": 1,
-          "cost_ms": 329.383
+          "cost_ms": 298.045
         },
         {
           "recovery": 0.17170443013310432,
@@ -839,7 +839,7 @@
             0.400203
           ],
           "seed": 2,
-          "cost_ms": 315.181
+          "cost_ms": 323.91
         }
       ],
       "errors": [],
@@ -849,7 +849,7 @@
       "removal": 0.210221,
       "retained": 0.10018,
       "worst_retained": 0.180333,
-      "cost_ms": 1906.604,
+      "cost_ms": 673.454,
       "seed_spread": {
         "recovery": 0.084966,
         "retained": 0.003215,
@@ -904,7 +904,7 @@
             0.898961
           ],
           "seed": 0,
-          "cost_ms": 3.51
+          "cost_ms": 5.654
         },
         {
           "recovery": 0.8803965051968893,
@@ -920,7 +920,7 @@
             0.898961
           ],
           "seed": 1,
-          "cost_ms": 3.329
+          "cost_ms": 6.294
         },
         {
           "recovery": 0.8803965051968893,
@@ -936,7 +936,7 @@
             0.898961
           ],
           "seed": 2,
-          "cost_ms": 3.3
+          "cost_ms": 3.443
         }
       ],
       "errors": [],
@@ -944,7 +944,7 @@
       "removal": 0.880397,
       "retained": 0.032206,
       "worst_retained": 0.062375,
-      "cost_ms": 3.38,
+      "cost_ms": 5.13,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -998,7 +998,7 @@
             0.910508
           ],
           "seed": 0,
-          "cost_ms": 2.015
+          "cost_ms": 1.197
         },
         {
           "recovery": 0.9130093256632487,
@@ -1014,7 +1014,7 @@
             0.910508
           ],
           "seed": 1,
-          "cost_ms": 1.601
+          "cost_ms": 1.131
         },
         {
           "recovery": 0.9130093256632487,
@@ -1030,7 +1030,7 @@
             0.910508
           ],
           "seed": 2,
-          "cost_ms": 1.38
+          "cost_ms": 1.121
         }
       ],
       "errors": [],
@@ -1038,7 +1038,7 @@
       "removal": 0.913009,
       "retained": 0.040271,
       "worst_retained": 0.062858,
-      "cost_ms": 1.665,
+      "cost_ms": 1.15,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -1092,7 +1092,7 @@
             0.91415
           ],
           "seed": 0,
-          "cost_ms": 0.164
+          "cost_ms": 0.17
         },
         {
           "recovery": 0.9134716093540192,
@@ -1108,7 +1108,7 @@
             0.91415
           ],
           "seed": 1,
-          "cost_ms": 0.124
+          "cost_ms": 0.126
         },
         {
           "recovery": 0.9134716093540192,
@@ -1124,7 +1124,7 @@
             0.91415
           ],
           "seed": 2,
-          "cost_ms": 0.119
+          "cost_ms": 0.12
         }
       ],
       "errors": [],
@@ -1132,7 +1132,7 @@
       "removal": 0.913472,
       "retained": 0.040309,
       "worst_retained": 0.061061,
-      "cost_ms": 0.136,
+      "cost_ms": 0.139,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -1188,7 +1188,7 @@
             0.914261
           ],
           "seed": 0,
-          "cost_ms": 12.526,
+          "cost_ms": 3.195,
           "readout": {
             "router_fixture": "verification/p6-method-lab/router-fixture.npy",
             "router_shape": [
@@ -1268,7 +1268,7 @@
             0.914261
           ],
           "seed": 1,
-          "cost_ms": 1.258,
+          "cost_ms": 1.289,
           "readout": {
             "router_fixture": "verification/p6-method-lab/router-fixture.npy",
             "router_shape": [
@@ -1348,7 +1348,7 @@
             0.914261
           ],
           "seed": 2,
-          "cost_ms": 1.18,
+          "cost_ms": 1.172,
           "readout": {
             "router_fixture": "verification/p6-method-lab/router-fixture.npy",
             "router_shape": [
@@ -1422,7 +1422,7 @@
       "removal": 0.909428,
       "retained": 0.038607,
       "worst_retained": 0.059988,
-      "cost_ms": 4.988,
+      "cost_ms": 1.885,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -1966,5 +1966,5 @@
     ],
     "not_a_win": "none of these rows is a behavioural parity claim; that needs a served checkpoint and is listed unmeasured with its command"
   },
-  "elapsed_s": 10.899
+  "elapsed_s": 4.034
 }
