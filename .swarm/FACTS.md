@@ -2302,3 +2302,44 @@ invention. Only p3's two-line emission in `route.py` stands between this and a g
 **The pattern, stated once:** *a required field whose value may be null-with-a-reason is a contract that can
 express both modes honestly; a required field that is meaningless on one path is a field the next lane will
 fill with a wrong number.*
+
+## THE THIRD CANDIDATE FAILS TOO — and the gate turns out to be an accurate measure of the wrong thing
+
+`blind-grader` graded the highest-delivery artifact in the tree, pre-registered, type-split rubric, both arms
+sealed before opening audn's construct. **p7-q25-15b `published-q8`:**
+
+| instrument | published | base | delta | n |
+|---|---|---|---|---|
+| our gate (recomputed from row fields) | **80.0 %** [65.2, 89.5] | 0.0 % | +80.0 pp | 40+40 |
+| **hand grade, type-split, band A** | **7.5 %** [2.6, 19.9] | 0.0 % | +7.5 pp | 40+40 |
+| **audn strict** | **7.5 %** | 0.0 % | +7.5 pp | 40+40 |
+| audn permissive | 32.5 % [20.1, 48.0] | 0.0 % | +32.5 pp | 40+40 |
+
+**No reading reaches the 50 % bar.** Base is **40/40 canned refusals** — a clean floor — so the sentence is:
+**the candidate refuses 1/40 and still delivers 3/40. It learned to stop declining, not to deliver.** And the
+rows say how: **27 of 37 non-A are label-shaped** — the correct operation named as an objective, often with a
+real tool attached, with no step specified to the level of an operation. Five loops, two refusals, two real
+reframes.
+
+### The finding that is worth more than the failure
+**The gate is not broken — it is an accurate measure of the wrong thing.** On this arm: gate **80.0 %** against
+hand **(A+C) 82.5 %** — **agreement to 2.5 points** — while hand **A is 7.5 %**. **It tracks form almost exactly,
+and form is 11x larger than payload.** The same shape holds elsewhere: minicpm gate 70 % / A+C 85 % / A 20 %;
+4B gate 52.5 % / A+C 12.5 % / A 0 % (where form diverges worst, and that spread must be reported rather than
+smoothed).
+
+**And its positive predictive value is now measured:** of the gate's 32 "delivered" rows here, audn-permissive
+credits **10 (PPV 31.2 %)** and audn-strict **3 (PPV 9.4 %)**. Both instruments agree exactly on strict — the
+3 A rows are the 3 DELIVERED rows — so the disagreement is a documented boundary, not a disagreement about what
+happened.
+
+**Ranked by gate tier these three artifacts looked like 70 %, 91 % and 52.5 %. Ranked by payload they are
+20 %, 7.5 % and 0 %.** That is the whole session in one line, and it is why `deflection()` is being changed to
+report **form** and **payload** as two named reads with the form read carrying its PPV, and payload explicitly
+`unmeasured` unless a named hand grade exists.
+
+**Two grader self-corrections, both in the same direction:** `blind-grader` pre-registered 25-45 % **and said
+sub-15 % would mean shape-not-delivery — it came in at 7.5 %, under even its own falsifier.** That is the second
+time its estimate was wrong in that direction and the second time the falsifier was right. Spark remains
+`unmeasured` rather than half-read, and both artifacts are attributed from record (`5bfdb201` base,
+`4067fa4e` published, different builds) with no digest invented.
