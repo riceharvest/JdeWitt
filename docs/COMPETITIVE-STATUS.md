@@ -22,9 +22,8 @@ jobs:
   including the external-artifact digests and the smoke result per flow, is in
   `docs/PROCESS_STATUS.md`.
 - The Qwen3.8-27B **merged 4.0** board win is artifact
-  `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac` (recorded in `verification/releases/matrix.json`)
-  (that is the sha256 of `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json`;
-  records `e4e0c683…`, corpus `3e8ef0af…`, classifier `4fbd1504…`). It has **no
+  `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac` — the `artifact_sha256` in `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json`
+  (which also records `e4e0c683…`, corpus `3e8ef0af…`, classifier `4fbd1504…`). It has **no
   capability row**: the only committed "ours" capability row is
   `verification/competitors-27b/bench-ours.json` whose artifact sha256 is
   `5aa1904c…` (merged **3.0**), and capability is never transferred between
