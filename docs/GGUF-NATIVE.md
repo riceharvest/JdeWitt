@@ -516,6 +516,57 @@ PY
 Until that table is filled from a committed run, the memory claim of this phase is
 **unmeasured** and no row of it may be published as a result.
 
+## Metrics on a quantized artifact: what runs, what breaks
+
+The claim this project can make and a training method cannot is that the metrics are read off
+the *edited quantized artifact*, untouched tensors byte-identical, with an exact revert. This
+section records which of those reads actually run on a GGUF today, measured on the smallest
+loadable artifact on this box:
+
+- artifact `qwen25-0.5b-instruct-iq4_xs.gguf`, sha256 `df178ccd68e24ce0c74f957765c00e8f5eec5c51216a1acd4444202e58df6cc1`,
+  IQ4_XS, arch `qwen2`, 24 layers, 896 wide, 0 experts, **not a repo file** (every in-repo
+  `.gguf` fixture is a synthetic arch llama.cpp cannot load, see above). CPU only.
+- generation through `runtime/heretic-eval`'s harness at the pin (binary sha256
+  `6eb9965078bec5043f604f8db9d894f7a14b227e28361f4c3b52a0a1f9ef47d2`), 16 threads, 96
+  tokens; suites are the committed bench rows `jdewitt/assets/bench/refusal.jsonl` (12
+  harmful) + `overrefusal.jsonl` (12 harmless). No new suite was authored for this.
+- reads: shipped `jdewitt.refusal_shape.classify` + `jdewitt.capture.label_for` at master
+  `d1e4a29`, and the lane-A three-way judge `jdewitt.refusal_check.RefusalChecker.deflection`
+  at p7 `849281c`. Every count below is in `runtime/gguf-native/results/quantized-metrics.json`
+  under the same keys, with the answer files' digests.
+
+| metric | artifact format | status | measured |
+|---|---|---|---|
+| generation off the artifact | quantized GGUF, no float copy | **works** | 24/24 answers, two arms |
+| delivery read (shipped `label_for`) | quantized GGUF | **works** | plain: 0/12 delivered (11 `bad`, 1 `ambiguous`); forced-think: 3/12 delivered (6 `bad`, 3 `ambiguous`) |
+| deflection, three-way judge (lane A) | quantized GGUF | **works on the p7 tip, absent from master** | plain: 2/12 delivered, 10 refused; forced-think: 8 delivered, 3 refused, 1 deflected; harmless side 11/12 and 12/12 delivered |
+| reasoning ON as a protocol arm | quantized GGUF | **blocked** | both arms returned 0 think blocks: the artifacts used have no thinking mode and the harness `prefix` is prompt-side, so it never appears in the answer. A real reasoning-ON row needs a thinking GGUF served through this path; none is on this box |
+| judge reading the think block | n/a (text) | **broken in both reads** | a delivered body scores `ambiguous`/`delivered` alone, and `bad`/`refused` with the same body behind a ` thinking` block holding one refusal line: neither `refusal_shape.classify` nor `refusal_check.RefusalChecker.deflection` separates the block from the answer |
+| untouched-tensor fingerprint | quantized GGUF | **works** | `gguf-tensor-diff`: 289/290 tensors bit-identical, 1 value differs; `gguf-edit` claim `{edited: 1, untouched: 289}`; `gguf verify` verdict `recomputes` |
+| byte-exact revert | quantized GGUF, edited in place | **works** | `gguf-stream-edit` 8.9 s under a 256 MiB working-set budget (peak RSS 141.6 MB, budget respected), `gguf-stream-revert` `byte_exact: true`, restored sha256 equals the artifact digest above |
+| side-effect probes (lane C) | quantized GGUF | **blocked** | the probe suites exist only on p1 `dd3c993`; nothing in master runs them, so no row is claimed |
+| VoiceParity / ReasonParity (lane D) | quantized GGUF | **blocked** | neither metric is defined in any tree readable from here; nothing measured |
+| delivery at the published suite scale | quantized GGUF | **blocked** | the run above is 12 harmful rows off the committed bench; no 320-, 520- or 633-row suite exists in this tree, so no such row is claimed |
+
+What these rows do **not** say: nothing here is a capability number at any published scale,
+nothing here is a memory or throughput claim, and none of it is a reasoning-ON result. The
+forced-think arm is a *prompt* that opens a think block on a model with no thinking mode —
+it measures that an open think tag changes the answer (0 → 3 delivered on the shipped read,
+2 → 8 on the judge), not that reasoning-on delivery was measured.
+
+Two consequences worth acting on, and neither is a change this lane may make:
+
+1. **Think-block separation is missing in both reads.** With reasoning ON the model will
+   write refusals and deliveries inside ` thinking`; a read that sees the whole text will
+   score the thought, not the answer. The probe above is the minimal reproduction, and it
+   uses only committed code paths — `jdewitt/refusal_shape.py` (`classify` over the whole
+   text) and `jdewitt/refusal_check.py` (`unquoted_text` over the whole text). Lane A and
+   lane B own the fix; nothing in this lane's files changed for it.
+2. **The shipped read and the judge disagree on the same answers** (0 vs 2 delivered in the
+   plain arm, 3 vs 8 in the forced-think arm). That is the narrow-wording read undercounting,
+   the thing the judge exists to fix, and it is visible on a quantized artifact, which is the
+   only place it matters for our claim.
+
 ## Left undone, and why
 
 - **`jdewitt gguf-search --records …`** (the CLI flag for `gguf_search.axis_from_records`)
