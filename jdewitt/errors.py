@@ -214,6 +214,18 @@ EXPLAINER = {
                         'and normalize/re-orthogonalize the rows. For a per-tensor map every '
                         'exported target needs its own axis; the refusal names the first '
                         'missing one.'},
+    'RECORDS_UNREADABLE': {
+        'meaning': 'The capture/records .pt cannot be read through the weights-only '
+                   'deserializer: it is not a tensor-and-metadata document written by '
+                   'torch.save, or it carries a global outside the allowlist. Nothing ran.',
+        'agent_action': 'Re-capture the records (or convert a text fixture to .jsonl). Do not '
+                        'load an untrusted pickle to inspect it: export the data as .npy/.npz '
+                        'or re-run the writer that produced it.'},
+    'CHECKPOINT_UNREADABLE': {
+        'meaning': 'A resumable fit checkpoint is not a tensor-and-metadata document the '
+                   'weights-only loader accepts. No step was resumed.',
+        'agent_action': 'Start a fresh fit, or restore the checkpoint from the run that wrote '
+                        'it. A truncated or foreign file is not made resumable by retrying.'},
     'SUITE_MISSING': {
         'meaning': 'The --suite JSONL does not exist; no prompt was decoded.',
         'agent_action': 'Point --suite at a JSONL with a `prompt` per line (the bundled '
@@ -1423,6 +1435,9 @@ def wrap_import_error(error, command=None):
 
 def error_code(exception):
     """Stable machine-readable code for expected CLI/API failures."""
+    from .safeio import SafeLoadError
+    if isinstance(exception, SafeLoadError):
+        return exception.code
     if isinstance(exception, ExtraMissing):
         return exception.code
     if isinstance(exception, ImportError):

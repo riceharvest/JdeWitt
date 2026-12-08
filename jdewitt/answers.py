@@ -64,10 +64,13 @@ def portable_response(response):
     result['thinking_open']=response.get('thinking_open',False)
     # The floor changes how a terminal state must be read, so it is part of the
     # saved answer, not a re-derivable setting. Absent is fine; wrong is not.
-    floor = response.get('floor_enforced', False)
-    if type(floor) is not bool:
-        raise ValueError('Invalid floor flag in saved response')
-    result['floor_enforced'] = floor
+    # Conditional inclusion, like reasoning_content below: stores written before
+    # the floor existed stay readable instead of failing their own digest check.
+    if 'floor_enforced' in response:
+        floor = response['floor_enforced']
+        if type(floor) is not bool:
+            raise ValueError('Invalid floor flag in saved response')
+        result['floor_enforced'] = floor
     # Preserve unexpected server reasoning separately; never grade it as an answer.
     # Conditional inclusion keeps historical records readable without rewriting them.
     if 'reasoning_content' in response:

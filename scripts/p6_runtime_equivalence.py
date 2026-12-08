@@ -361,7 +361,9 @@ def main(argv=None):
     work = Path(args.workdir)
     work.mkdir(parents=True, exist_ok=True)
     base_sha = sha256_file(args.artifact)
-    raw_records = torch.load(args.records, map_location='cpu', weights_only=False)
+    from jdewitt.safeio import load_records as load_records_safe
+
+    raw_records = load_records_safe(args.records)
     capture = raw_records.get('capture', {}) if isinstance(raw_records, dict) else {}
     records = load_records(args.records)
     records_sha = sha256_file(args.records)

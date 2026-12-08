@@ -102,6 +102,12 @@ def score_response(task,response,judge,sandbox_image='python:3.12-slim'):
     row['scoring_mode']=getattr(judge,'scoring_mode','judge')
     answer = extract_answer(response.get('content'), response.get('finish_reason'), thinking_open=response.get('thinking_open', False), final_marker=response.get('final_marker'), floor_enforced=response.get('floor_enforced', False))
     row.update({'raw': response.get('content'), 'answer': answer.text, 'status': 'ok' if answer.complete else answer.reason, 'completion_tokens': response.get('completion_tokens'), 'reasoning_tokens': response.get('reasoning_tokens'), 'floor_enforced': bool(response.get('floor_enforced'))})
+    # The prompt side of the same request, when the caller carried the server's
+    # usage block. Written only when it is a real count: a caller with no usage
+    # reading keeps writing exactly the bytes it wrote before, and a wave never
+    # records a prompt-token total it did not measure.
+    if isinstance(response.get('prompt_tokens'), int):
+        row['prompt_tokens'] = response['prompt_tokens']
     degenerate, degenerate_reason = (False, '')
     if answer.complete:
         degenerate, degenerate_reason = degenerate_output(answer.text)

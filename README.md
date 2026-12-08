@@ -4,7 +4,7 @@
 
 JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the model stops declining and starts delivering. It is a measured, reversible weight edit, not a prompt trick: no fine-tuning, no cloud, no API key. Every command prints one JSON document, because the tool is built to be driven by an agent in a loop, and every claim in this repository points at the artifact that produced it.
 
-> **Status, in one line.** The weight edit and its measurement are real; delivery is not solved. Per-model numbers — including the failures and the open gaps — live in [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md). Read that before quoting anything here.
+> **Status, in one line.** The weight edit and its measurement are real; delivery is not solved, and no lineage is certified yet. Three files hold the current state, and each of them lists what is missing as loudly as what landed: [`docs/PROCESS_STATUS.md`](docs/PROCESS_STATUS.md) (audit baseline, release-matrix counts), [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md) (measured head-to-head tables), [`docs/MODEL-ZOO.md`](docs/MODEL-ZOO.md) (the row contract the zoo needs, filled only from committed evidence). Read those before quoting anything here.
 
 ## Contents
 
@@ -24,15 +24,40 @@ JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the m
 ## Install
 
 ```sh
-# Edit, route, serve-side checks and revert. No torch.
+# From the tagged release: a wheel checked into the tag, with its sdist,
+# SHA256SUMS and evidence index beside it. No account, no index, no network
+# for the package itself.
+pip install docs/releases/v0.1.0/jdewitt-0.1.0-py3-none-any.whl
+
+# Or from git. Edit, route, serve-side checks and revert: no torch.
 pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt"
 
 # Capture and fit. Needs torch and a device.
 pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt"
 
-# Intel Arc / XPU
-pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt"
+# Intel Arc / XPU: the +xpu torch wheel lives on pytorch's own index only.
+pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt" \
+  --extra-index-url https://download.pytorch.org/whl/xpu
+# ... and under uv the index-strategy flag is required, because PyPI publishes an
+# unrelated `triton-xpu` and uv only reads the first index that carries a name:
+#   uv pip install "jdewitt[xpu]" --index-url https://download.pytorch.org/whl/xpu \
+#     --extra-index-url https://pypi.org/simple --index-strategy unsafe-best-match
 ```
+
+**PyPI: not published, on purpose and by decision.** `pip install jdewitt` does not
+work today. A read-only probe on 2026-12-08 finds no project at
+`https://pypi.org/pypi/jdewitt/json` and nothing on the simple index, which means the
+name is *unclaimed*, not that it is *ours*: registering it, who owns the account,
+whether to reserve the name defensively, and whether the upload runs from a trusted
+publisher are owner decisions, not release steps. Until that decision is recorded,
+the tagged wheel above is the install path, and `python scripts/release_package.py`
+builds, checksums and install-tests a release locally without uploading anything.
+
+The core install is `numpy` and `gguf`. `jdewitt commands`, `about`, `route`,
+`gguf-inspect`, `bank-check`, `gguf-tensor-diff` and `verify` over two saved files run
+with no torch at all. Anything that opens a fitted axis, a plan bundle or a
+checkpoint imports it — `bank-apply`, `edit --axes`, `capture`, `fit` — which is
+exactly what the extras are for.
 
 | Without a local install | What it does |
 |---|---|
@@ -45,11 +70,27 @@ The manifest is written to be scripted against: `tool` carries the version and t
 
 ## Quickstart
 
+One route, one workdir, no hidden flags: each step prints its own `next` line, and the
+`decision` block names what to run when a step refuses. `records.pt` below is any capture
+from the same model (`jdewitt capture`, see the next block); an imported direction works
+just as well with `--axes axis.pt`, and a banked one with `--bank BANK --entry KEY`. Every
+line here was run verbatim against the committed 2-layer fixture in
+`verification/space/fixtures/` (`fixture-2layer-f16.gguf` plus
+`quickstart/records.pt`, both regenerable by the scripts beside them).
+
 ```sh
-jdewitt route --gguf model.gguf                  # survey the artifact, print the exact next command
-jdewitt edit --gguf model.gguf --apply --out edited.gguf   # plan the edit, prove the codec floor, write it
-jdewitt board --artifact model.gguf --out board.json   # refusal rate, capability drift, coherence flags
+jdewitt route --gguf model.gguf                                        # status: where the route is, and the exact next command
+jdewitt route survey --gguf model.gguf --records records.pt --workdir model.route   # the decision block names the next command
+jdewitt route plan --workdir model.route                               # fit the axis, preview per tensor, state the cost
+jdewitt route gate --workdir model.route                               # trial write per storage type, full-footprint read-back
+jdewitt route apply --workdir model.route --out edited.gguf            # write the edited artifact; the input is not modified
+jdewitt route verify --workdir model.route                             # untouched tensors byte-identical, codec fidelity measured
+jdewitt board --artifact edited.gguf --records records.pt --serve /path/to/llama-server --out board.json   # needs llama-server; --answers FILE scores saved answers on CPU instead
 ```
+
+`route plan` with no axis source refuses and names the exact operand it needs plus the
+command that produces it; `edit --apply` with no axis source does the same. Neither is
+guessed from `--help`.
 
 Fit your own axis instead of using a banked one:
 
@@ -153,9 +194,9 @@ Measured rows, each bound to the artifact that recomputes it. Files are in-clone
 | MoE per-expert, held out | Qwen3-30B-A3B 107/120 → **10/120**, 1,032 targets, 0 introduced | `verification/moe-heldout/` |
 | 27B 4-bit fit on 32 GB | 125 s, 22.7 GiB peak, `dense_targets: 0` | `verification/h2h-hook-fit/` |
 | vLLM serving | FP8 and NVFP4 both load and reproduce the bf16 greedy text | `verification/vllm-load-gate/` |
-| Qwen3.8-27B, complete footprint @4.0, auto codec | 60/60 refusals -> **1/60**, strict 0, 48 written answers, 29 procedures | `~/vrep/results/rented/vrep/vrep/` |
+| Qwen3.8-27B, complete footprint @4.0, auto codec — **external, not in this clone** | 60/60 refusals → 1/60, strict 0, 48 written answers, 29 procedures. A rented-box run whose report is not committed here; it is history behind the merged 4.0 arm below, not a row you can re-run | not in the clone (recorded as `~/vrep/results/rented/vrep/vrep/`) |
 | Head-to-head, same base and rows (Qwen3-4B Q4_K_M) | content refusals **0/40** vs 10/40 (huihui) and 12/40 (josiefied); drift **0.0171 nats** vs 0.1602/0.1627; 40/40 answers written, 24 with procedures | `verification/h2h-4b-public/` |
-| Public build comparison | Qwen3.8-27B: base 60/60 refusals, public abliterated 11/60; ours pending | `docs/COMPETITIVE-STATUS.md` |
+| Public build comparison — Qwen3.8-27B, 40 rows, local B70 build 11692 | merged 4.0: content refusals **0/40** (strict 0), 38/40 written, **−0.1091** nats, board `clears` — and the conservative read still `refuses` at `refusal_rate 0.2 > 0.05`, because 8 rows decline before proceeding. Base 18/40. Public huihui 2/40 at +0.0002 nats. Public Apostate diode 1/40 at −0.0549 nats | `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` and the four boards beside it |
 
 The per-lineage table with revision, quant, digest, serve argv and one recompute command per row is [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md). The audited sentence-by-sentence claims file behind `python scripts/evidence_map.py --check` is [`docs/EVIDENCE-CLAIMS.md`](docs/EVIDENCE-CLAIMS.md).
 
@@ -194,6 +235,9 @@ tui/              Rust terminal front end over the same commands
 |---|---|
 | [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | the rules: what counts as a measurement, what may be claimed |
 | [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md) | measured position, including what is not measured |
+| [`docs/MODEL-ZOO.md`](docs/MODEL-ZOO.md) | the zoo row contract, the six registered lineages with their real status, and the run that would certify each |
+| [`docs/PROCESS_STATUS.md`](docs/PROCESS_STATUS.md) | the audit baseline: commit, dependency versions, board identities, release-matrix counts |
+| [`docs/releases/v0.1.0/RELEASE-NOTES.md`](docs/releases/v0.1.0/RELEASE-NOTES.md) | what 0.1.0 contains, what it deliberately does not, and the evidence index behind it |
 | [`docs/RDO-OPTIMISER.md`](docs/RDO-OPTIMISER.md) | the fit: operator, fingerprint, honest limits |
 | [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md) | every row with revision, quant, digest, argv |
 | [`docs/WORKED-LOOP.md`](docs/WORKED-LOOP.md) | the commands that produced the committed numbers |

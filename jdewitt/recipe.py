@@ -726,10 +726,11 @@ def _axis_payload(path):
         raise RecipeRefused('RECIPE_AXIS_MISSING',
                             f'{path}: reading a .pt axis needs torch from the "fit" extra '
                             f'({error}); export the axis as .npz to apply without it') from error
+    from .safeio import AxisUnreadable, load_axis
     try:
-        payload = torch.load(str(path), map_location='cpu', weights_only=False)
-    except Exception as error:  # noqa: BLE001 - any unreadable axis is this refusal
-        raise RecipeRefused('RECIPE_AXIS_MISSING', f'{path}: {type(error).__name__}: {error}') from error
+        payload = load_axis(path)
+    except AxisUnreadable as error:
+        raise RecipeRefused('RECIPE_AXIS_MISSING', f'{path}: {error.detail}') from error
     if not isinstance(payload, dict):
         payload = {'axes': payload}
     converted = {}

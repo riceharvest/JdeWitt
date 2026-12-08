@@ -18,8 +18,11 @@ Baseline, checked today (a fresh clone should reproduce it):
 
 ## 1. Codec-aware delta: make a 4-bit grid store the edit
 
-Highest payoff on this list, and the capability no competitor has: nobody else
-edits a quantized file, so the delta solver is the product, not polish.
+Highest payoff on this list. It is not a capability nobody else has — OBLITERATUS
+0.9.0 ships native GGUF verbs and heretic-gguf runs its trials as GGUF LoRAs
+(`docs/COMPETITOR-PARITY.md`) — but it is where this repository's bet still sits:
+the delta solver, the per-tensor codec gate and the untouched-byte proof are the
+product, not polish.
 
 Recorded 2026-11-22: on Spark 1.7B Q4_K_M a rank-1 removal at strength 1.0
 realizes cos 0.454 on attention and 0.938 on FFN; `--min-edit-cos 0.9` refuses

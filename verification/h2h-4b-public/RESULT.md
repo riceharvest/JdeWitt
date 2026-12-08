@@ -142,7 +142,8 @@ python -m jdewitt.cli board --artifact <ARM>.gguf --base base-q4.gguf \
 2. **`board --answers` cannot produce `capability_delta_nats`.** It scores saved answers but
    silently leaves `capability_nats`, `capability_base_nats` and `capability_delta_nats` null
    (2 s, no perplexity run), so the drift axis — the whole point of the second comparison —
-   only exists on a live decode. A CPU-only comparison of saved answers is impossible.
+   only exists on a live decode. The saved-answers path therefore cannot produce the
+   drift comparison on CPU; it compares pass rates, not nats.
 3. **`board` demands `--records` even in `--answers` mode**, and the failure is a schema
    complaint after the report is already written: `board output violates published schema
    board.command.json: $.records_sha256: expected string`. The JSON on disk looks usable, the

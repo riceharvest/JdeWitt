@@ -1,0 +1,4 @@
+{
+  "processor_class": "Qwen2_5_VLImageProcessor",
+  "patch_size": 14
+}

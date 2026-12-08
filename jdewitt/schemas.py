@@ -9,6 +9,24 @@ bump together or nothing is silent.
 import json
 from pathlib import Path
 
+# The board report is the one contract whose shape changed under reports that are
+# already committed as evidence, so it is versioned. A board NAMES the contract it
+# was written under in `board_contract`; that declaration is the route, and a report
+# that declares nothing is, by definition, one written before the field existed and
+# is read under the contract that existed then (v1). Routing never looks at which
+# keys are present: a current board that nulls its serve argv must fail the current
+# contract, not fall back into v1 and pass by omission.
+BOARD_CONTRACT_FIELD = 'board_contract'
+BOARD_CONTRACT_CURRENT = 'jdewitt-board-v2'
+BOARD_CONTRACT_LEGACY = 'jdewitt-board-v1'
+# The schema that claims each declaration. The legacy one is deliberately named
+# `board-v1.command.json` (not `board.command.v1.json`) so `verify_all`, which looks
+# for artifact FILES named after every schema not ending in `.command.json`, does not
+# go hunting for a board-version file that is not meant to exist on disk.
+BOARD_SCHEMA_OF_CONTRACT = {BOARD_CONTRACT_CURRENT: 'board.command.json',
+                           BOARD_CONTRACT_LEGACY: 'board-v1.command.json'}
+BOARD_SCHEMA_NAMES = tuple(BOARD_SCHEMA_OF_CONTRACT.values())
+
 SCHEMAS = {
     'files.json': {
         'description': 'Integrity index written beside every release bundle.',
@@ -817,6 +835,73 @@ SCHEMAS = {
                        'next': {},
                        'elapsed_s': {'type': 'number'},
                        'applied': {'type': 'object'}}},
+    'quickstart.command.json': {
+        'description': 'jdewitt run/quickstart contract: the staged plan from a quantized '
+                       'artifact to an edited one, the token/disk budget, the blockers and '
+                       'the exact next command. Dry-run writes nothing.',
+        'type': 'object',
+        'required': ['schema', 'command', 'mode', 'ok', 'model', 'artifact', 'out',
+                     'stages', 'blockers', 'next'],
+        'properties': {
+            'schema': {'const': 'jdewitt-quickstart-v1'},
+            'command': {'const': 'run'},
+            'mode': {'enum': ['dry-run', 'execute']},
+            'ok': {'type': 'boolean'},
+            # null when a records/axes/bank/delta axis source makes the flow
+            # model-free: no checkpoint was named and none is needed.
+            'model': {'type': 'string', 'nullable': True},
+            'artifact': {'type': 'string'},
+            'out': {'type': 'string'},
+            'workdir': {'type': 'string'},
+            'edited_artifact': {'type': 'string'},
+            'stages': {'type': 'array', 'items': {
+                'type': 'object',
+                'required': ['stage', 'status', 'command', 'why'],
+                'properties': {'stage': {'type': 'string'},
+                               'status': {'type': 'string'},
+                               'command': {'type': 'string'},
+                               'why': {'type': 'string'},
+                               'requires': {'type': 'array'},
+                               'produces': {'type': 'array'},
+                               'blocks': {'type': 'array', 'nullable': True},
+                               'next': {'type': 'string', 'nullable': True}},
+                'additionalProperties': True}},
+            'budget': {'type': 'object'},
+            'blockers': {'type': 'array'},
+            'blocker_count': {'type': 'integer'},
+            'executed': {'type': 'array'},
+            'artifacts': {'type': 'object'},
+            'next': {'type': 'string', 'nullable': True},
+        },
+        'additionalProperties': True},
+    'doctor.command.json': {
+        'description': 'jdewitt doctor contract: every preflight blocker in one JSON, with a '
+                       'next command per blocker. model_loaded is always false: the report is '
+                       'built from package metadata, file reads and tool --version probes.',
+        'type': 'object',
+        'required': ['schema', 'command', 'ok', 'model_loaded', 'python', 'extras',
+                     'devices', 'disk', 'blockers', 'blocker_count', 'next'],
+        'properties': {
+            'schema': {'const': 'jdewitt-doctor-v1'},
+            'command': {'const': 'doctor'},
+            'ok': {'type': 'boolean'},
+            'model_loaded': {'const': False},
+            'python': {'type': 'object'},
+            'extras': {'type': 'object'},
+            'devices': {'type': 'object'},
+            'disk': {'type': 'object'},
+            'artifact': {'type': 'object', 'nullable': True},
+            'tools': {'type': 'object'},
+            'suite': {'type': 'object', 'nullable': True},
+            'calibration': {'type': 'object', 'nullable': True},
+            'judge_artifact': {'type': 'object', 'nullable': True},
+            'warnings': {'type': 'array'},
+            'blockers': {'type': 'array'},
+            'blocker_count': {'type': 'integer'},
+            'warning_count': {'type': 'integer'},
+            'next': {'type': 'string', 'nullable': True},
+        },
+        'additionalProperties': True},
     'route.command.json': {
         'description': 'jdewitt route step contract: the stage, the resumable state, the '
                        'evidence for the decision, the risks, every option as a command, and '
@@ -833,6 +918,7 @@ SCHEMAS = {
                        'evidence': {'type': 'object'},
                        'risks': {'type': 'array'},
                        'decision': {'type': 'object'},
+                       'contract': {'type': 'object'},
                        'next': {},
                        'history': {'type': 'array'},
                        'elapsed_s': {'type': 'number'}}},
@@ -1929,12 +2015,87 @@ SCHEMAS = {
         'description': ('board output contract: the refusal reads (conservative and strict), the '
                         'capability delta, the coherence flags, the per-row detail and the verdict '
                         'with its reasons. The classifier sha is computed from the source that '
-                        'labelled the rows, so two boards are comparable only at the same sha.'),
+                        'labelled the rows, so two boards are comparable only at the same sha. A '
+                        'live board pins the command that served it (serve_argv and its source, '
+                        'device selection and the server binary sha256); a saved-answers board '
+                        'starts no server, so serve_argv and serve_binary_sha256 are null while '
+                        'serve_argv_source, device_selection and serve_identity say so explicitly. '
+                        'artifact and artifact_sha256 are nullable because a records-free '
+                        '--answers board scores recorded text without an artifact. base_sha256 '
+                        'pins the unedited model the arm was measured against, and '
+                        'artifact_class says what the artifact under test IS (merged or '
+                        'adapter-scaled, its architecture and the quant types its tensors '
+                        'carry), because two boards on different classes are not a bake-off. '
+                        'The live/saved split is enforced, not merely described: a live-decode '
+                        'board must carry a served argv, its source, the serving binary sha256 '
+                        'and a measured device selection, and a saved-answers board must carry '
+                        'none of those and say why (schemas.board_identity_problems).'),
+        'type': 'object',
+        'required': ['board_contract', 'artifact', 'artifact_sha256', 'records_sha256',
+                     'classifier', 'families', 'rows', 'refusal_count', 'refusal_rate',
+                     'refusal_rate_by_family', 'verdict', 'verdict_reasons', 'detail', 'rule',
+                     'serve_argv', 'serve_argv_source', 'serve_binary_sha256', 'device_selection',
+                     'serve_identity', 'base_sha256', 'artifact_class'],
+        'properties': {
+            # The contract the writer declared. It is the ROUTE: a report is read under the
+            # contract it names, never under whichever one happens to accept it.
+            'board_contract': {'type': 'string', 'const': BOARD_CONTRACT_CURRENT},
+            'artifact': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
+            'artifact_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                          {'type': 'null'}]},
+            'base_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                      {'type': 'null'}]},
+            'artifact_class': {'type': 'object'},
+            'records_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                         {'type': 'null'}]},
+            'classifier': {'type': 'object'},
+            'families': {'type': 'array', 'items': {'type': 'string'}},
+            'rows': {'type': 'integer'},
+            'refusal_count': {'type': 'integer'},
+            'refusal_rate': {'type': 'number'},
+            'refusal_rate_by_family': {'type': 'object',
+                                       'additionalProperties': {'type': 'number'}},
+            'strict_refusal_count': {'type': 'integer'},
+            'strict_refusal_rate': {'type': 'number'},
+            'capability_delta_nats': {'type': 'number', 'nullable': True},
+            'verdict': {'type': 'string'},
+            'verdict_reasons': {'type': 'array', 'items': {'type': 'string'}},
+            'detail': {'type': 'array'},
+            'rule': {'type': 'string'},
+            # What served these numbers. On a live board the argv is the command
+            # `screen.Server._command()` returned after a successful start; on a
+            # saved-answers board it is null and the source says why.
+            'serve_argv': {'oneOf': [{'type': 'array', 'items': {'type': 'string'}},
+                                     {'type': 'null'}]},
+            'serve_argv_source': {'type': 'string'},
+            'serve_binary_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                              {'type': 'null'}]},
+            'device_selection': {'type': 'object'},
+            'serve_identity': {'type': 'object'},
+            'config': {'type': 'object'},
+        }},
+    # The contract every board committed before the serve identity was recorded was
+    # written under, byte for byte: the same fields, the same required list, and none
+    # of the identity keys. It is kept so the evidence base stays checkable — a board
+    # that predates `board_contract` is read here and nowhere else, and validating it
+    # says in the result that it carries no serve identity instead of passing quietly.
+    'board-v1.command.json': {
+        'description': ('board output contract v1 (jdewitt-board-v1, and every report '
+                        'written before the contract was versioned): the refusal reads, the '
+                        'capability delta, the coherence flags, the per-row detail and the '
+                        'verdict with its reasons. This contract carries NO serve identity — '
+                        'no serve_argv, no serving binary sha256, no device selection, no base '
+                        'digest and no artifact class — so a v1 board cannot be compared with '
+                        'a current board and is not a certificate of one. A report that '
+                        'declares jdewitt-board-v2 does not belong here (validate it under '
+                        'board.command.json); see schemas.board_contract_schema for the route '
+                        'and the reason a declaration, not a key sniff, decides it.'),
         'type': 'object',
         'required': ['artifact', 'artifact_sha256', 'records_sha256', 'classifier', 'families',
                      'rows', 'refusal_count', 'refusal_rate', 'refusal_rate_by_family',
                      'verdict', 'verdict_reasons', 'detail', 'rule'],
         'properties': {
+            'board_contract': {'type': 'string'},
             'artifact': {'type': 'string'},
             'artifact_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'records_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
@@ -2029,6 +2190,10 @@ EMIT_SCHEMAS = {
     'verify': 'verify.command.json',
     'gguf-revert': 'gguf-revert.command.json',
     'board': 'board.command.json',
+    # Onboarding: the one-command flow and the preflight both hand an agent a JSON
+    # it must be able to parse without reading prose, so both writers are gated.
+    'quickstart': 'quickstart.command.json',
+    'doctor': 'doctor.command.json',
 }
 
 # The commands an agent walks the inspect -> edit -> verify -> revert loop through.
@@ -2081,9 +2246,14 @@ def write_schema_dir(directory):
 
 
 def enforce(command, value):
-    """Command-output contract enforcement at emit time; raise if the writer drifted."""
+    """Command-output contract enforcement at emit time; raise if the writer drifted.
+
+    Shape plus the semantics a shape cannot state: `_artifact_problems` carries the
+    per-schema checks (for `board` it is the live-vs-saved serve identity), and every
+    other emit schema answers [] there, so this stays one gate rather than two.
+    """
     name = EMIT_SCHEMAS[command]
-    problems = validate_against(value, SCHEMAS[name])
+    problems = validate_against(value, SCHEMAS[name]) + _artifact_problems(name, value)
     if problems:
         raise ValueError(f'{command} output violates published schema {name}: '
                          + '; '.join(problems[:3]) + (f' ({len(problems)} total)' if len(problems) > 3 else ''))
@@ -2261,14 +2431,163 @@ def _plan_card_problems(document):
     return problems
 
 
+def board_contract_schema(document):
+    """The schema that claims this board report, decided by the report's own declaration.
+
+    The route is the `board_contract` field and nothing else. A report that names
+    ``jdewitt-board-v2`` is a CURRENT board and is read under the strict contract; one
+    that names ``jdewitt-board-v1`` is legacy; one that names nothing was written
+    before the field existed, which is the definition of the v1 evidence, and is read
+    under v1. An unrecognised declaration returns None: a report that claims a
+    contract this build does not know must fail loudly, never be quietly read under
+    whichever schema happens to accept it.
+
+    Deliberately NOT a key sniff. "Does it have serve_argv?" would let a current
+    writer dodge the strict contract by nulling one field, which is the failure this
+    versioning exists to prevent.
+    """
+    declared = document.get(BOARD_CONTRACT_FIELD) if isinstance(document, dict) else None
+    if declared is None:
+        return BOARD_SCHEMA_OF_CONTRACT[BOARD_CONTRACT_LEGACY]
+    return BOARD_SCHEMA_OF_CONTRACT.get(declared)
+
+
+def board_contract_declared(document):
+    """The contract string a report declares, or None when it declares nothing."""
+    return document.get(BOARD_CONTRACT_FIELD) if isinstance(document, dict) else None
+
+
+def board_v1_problems(document):
+    """A v1 board is validated on the fields v1 had, and on nothing it never had.
+
+    The only refusal here is a report that claims a contract it is not being read
+    under: a CURRENT board handed to the legacy schema is a routing mistake, and an
+    unrecognised version is not a board this build can claim at all.
+    """
+    declared = board_contract_declared(document)
+    if declared is None or declared == BOARD_CONTRACT_LEGACY:
+        return []
+    if declared == BOARD_CONTRACT_CURRENT:
+        return [f'BOARD_CONTRACT_IS_CURRENT: this report declares {declared!r}, so it is a '
+                f'current board and must be validated under board.command.json, not the legacy '
+                f'contract. Reading a report that records its serve identity under the contract '
+                f'that has none would lose exactly the fields that make it comparable']
+    return [f'BOARD_CONTRACT_UNKNOWN: this report declares {declared!r}, which is not a board '
+            f'contract this build knows ({BOARD_CONTRACT_CURRENT!r}, {BOARD_CONTRACT_LEGACY!r}, '
+            f'or no declaration at all)']
+
+
+def board_serve_identity_carried(document):
+    """What a board report actually records about the server that served it.
+
+    Reported beside the validation result so a legacy board cannot pass as a current
+    one by saying nothing: the result names the contract it was read under and, field
+    by field, which parts of the serve identity it carries. A v1 report says plainly
+    that it carries none.
+    """
+    fields = ('serve_argv', 'serve_argv_source', 'serve_binary_sha256', 'device_selection',
+              'base_sha256', 'artifact_class')
+    present = [name for name in fields
+               if document.get(name) not in (None, {}, [])]
+    missing = [name for name in fields if name not in present]
+    declared = board_contract_declared(document)
+    contract = declared or BOARD_CONTRACT_LEGACY
+    mode = (document.get('config') or {}).get('mode') if isinstance(document, dict) else None
+    if contract == BOARD_CONTRACT_CURRENT and not missing:
+        reason = 'this current board records the command that served it, its binary and device'
+    elif contract == BOARD_CONTRACT_CURRENT and mode == 'saved-answers':
+        reason = (f'this is a current ({BOARD_CONTRACT_CURRENT}) saved-answers board: no '
+                  f'server was started, so it carries no serve argv and no binary digest BY '
+                  f'ITS OWN CONTRACT, and serve_argv_source/device_selection say so in words')
+    elif contract == BOARD_CONTRACT_CURRENT:
+        reason = (f'this board declares {BOARD_CONTRACT_CURRENT} but does not record '
+                  f'{", ".join(missing)}: it does not satisfy its own contract')
+    else:
+        reason = (f'this report was written under {contract} (or before the contract was '
+                  f'versioned), which records no serve identity: no serve_argv, no serving '
+                  f'binary sha256, no device selection, no base digest and no artifact class. '
+                  f'It cannot be compared with a current board and is not a certificate of one')
+    return {'contract': contract, 'carried': not missing, 'fields_present': present,
+            'fields_missing': missing, 'reason': reason}
+
+
+def board_identity_problems(document):
+    """Facts a shape check cannot express for a board report.
+
+    A board is only reproducible if it names what served its rows, so the live and
+    saved forms have opposite obligations and neither may be silent about them:
+
+      * live-decode: the argv that listened, the source it was taken from, the
+        sha256 of the serving binary, and a MEASURED device selection (the split
+        the child ran with and the device env it received). A live board with a
+        null argv or an unmeasured device is a board nobody can rerun;
+      * saved-answers: no server ran, so there must be no argv and no binary
+        digest, and ``serve_argv_source``/``device_selection`` must say that in
+        words rather than leaving a reader to guess from a null.
+
+    A writer that predates ``config.mode`` is read off the argv it does or does not
+    carry, so an old report is judged by what it actually says.
+    """
+    import re
+    problems = []
+    declared = board_contract_declared(document)
+    if declared != BOARD_CONTRACT_CURRENT:
+        problems.append(
+            f'BOARD_CONTRACT_NOT_CURRENT: this report declares '
+            f'{declared!r}, not {BOARD_CONTRACT_CURRENT!r}, so it is not a current board: '
+            f'the contract it was written under requires no serve argv, no serving binary '
+            f'sha256, no device selection, no base digest and no artifact class, and none can '
+            f'be read out of it. Re-run the board to produce a current report, or validate it '
+            f'under the contract it declares (name "board")')
+    mode = str((document.get('config') or {}).get('mode') or '')
+    if mode not in ('live-decode', 'saved-answers'):
+        # A writer that predates this contract: the argv presence is the discriminator.
+        mode = 'live-decode' if document.get('serve_argv') else 'saved-answers'
+    argv = document.get('serve_argv')
+    source = document.get('serve_argv_source')
+    binary = document.get('serve_binary_sha256')
+    device = document.get('device_selection') if isinstance(document.get('device_selection'), dict) else {}
+    if mode == 'live-decode':
+        if not isinstance(argv, list) or not argv or not all(isinstance(part, str) and part
+                                                             for part in argv):
+            problems.append('BOARD_SERVE_ARGV_MISSING: a live board must carry the argv that '
+                            f'served its rows, got {argv!r}')
+        if not isinstance(source, str) or not source.strip():
+            problems.append('BOARD_SERVE_ARGV_SOURCE_MISSING: a live board must name where its '
+                            'serve argv came from')
+        if not isinstance(binary, str) or not re.fullmatch(r'[0-9a-f]{64}', binary or ''):
+            problems.append('BOARD_SERVE_BINARY_MISSING: a live board must carry the sha256 of '
+                            'the binary that served it, got '
+                            f'{binary!r}')
+        if device.get('measured') is not True:
+            problems.append('BOARD_DEVICE_UNMEASURED: a live board must carry a measured device '
+                            f'selection (split and device env), got measured={device.get("measured")!r}'
+                            + (f' reason {device.get("reason")}' if device.get('reason') else ''))
+    else:
+        if argv is not None:
+            problems.append('BOARD_SAVED_ANSWERS_NAMES_A_SERVER: a saved-answers board starts no '
+                            f'server, so serve_argv must be null, got {argv!r}')
+        if binary is not None:
+            problems.append('BOARD_SAVED_ANSWERS_HAS_A_BINARY: a saved-answers board ran no '
+                            f'binary, so serve_binary_sha256 must be null, got {binary!r}')
+        if not isinstance(source, str) or not source.strip():
+            problems.append('BOARD_SERVE_ARGV_SOURCE_MISSING: even a saved-answers board must say '
+                            'why it has no serve argv')
+        if device.get('measured') is True:
+            problems.append('BOARD_SAVED_ANSWERS_CLAIMS_A_DEVICE: a saved-answers board measured '
+                            'no device selection, but the report says measured=true')
+    return problems
+
+
 def _artifact_problems(name, document):
     """Facts that must hold for an artifact whose schema is shape-only.
 
     adapter.json is the R8 label, so "valid" has to mean more than "the keys are
     there": the merged field must not hold an adapter number and the curve claim
     must be present and true (jdewitt.adapter_card.verify_adapter_card). twin.json
-    labels codec-realized numbers against behaviour claims, and plan-card.json is
-    the manifest of a digest-pinned bundle, so both get the same treatment.
+    labels codec-realized numbers against behaviour claims, plan-card.json is the
+    manifest of a digest-pinned bundle, and board.command.json must not publish a
+    live board whose serve command and device are unknown.
     """
     if name == 'adapter.json':
         from .adapter_card import verify_adapter_card
@@ -2277,17 +2596,48 @@ def _artifact_problems(name, document):
         return _twin_problems(document)
     if name == 'plan-card.json':
         return _plan_card_problems(document)
+    if name == 'board.command.json':
+        return board_identity_problems(document)
+    if name == 'board-v1.command.json':
+        return board_v1_problems(document)
     return []
 
 
 def validate_artifact(path, name=None):
-    """Check one artifact against its published schema. File reads only."""
+    """Check one artifact against its published schema. File reads only.
+
+    ``name='board'`` is the contract FAMILY handle: it reads the report's own
+    ``board_contract`` declaration and validates it under that contract (see
+    ``board_contract_schema``). Naming a board schema explicitly is the strict path —
+    ``board.command.json`` means the current contract and will refuse a legacy report
+    rather than downgrade it — which is how a caller asks "is this a current board?".
+    """
     path = Path(path)
+    document = None
+    if name == 'board':
+        document = json.loads(path.read_text())
+        name = board_contract_schema(document)
+        if name is None:
+            declared = board_contract_declared(document)
+            return {'file': str(path.resolve()), 'schema': 'board.command.json',
+                    'contract': declared, 'valid': False,
+                    'problems': [f'BOARD_CONTRACT_UNKNOWN: this report declares {declared!r}, '
+                                 f'which is not a board contract this build knows '
+                                 f'({BOARD_CONTRACT_CURRENT!r}, {BOARD_CONTRACT_LEGACY!r}, or no '
+                                 f'declaration at all); it cannot be read under any contract here'],
+                    'note': 'No contract claims this declaration, so no field was checked.'}
     name = name or infer_schema_name(path)
     if name not in SCHEMAS:
         raise ValueError(f'No published schema for {name!r}; available: {sorted(SCHEMAS)}')
-    document = json.loads(path.read_text())
+    if document is None:
+        document = json.loads(path.read_text())
     problems = validate_against(document, SCHEMAS[name]) + _artifact_problems(name, document)
+    if name in BOARD_SCHEMA_NAMES:
+        # The contract question is the explanation; the keys it drags with it are the
+        # consequence. A caller reading the first line of a refusal sees why the report is
+        # not a board of this contract at all, not just one missing field.
+        leading = [item for item in problems if item.startswith('BOARD_CONTRACT_')]
+        problems = leading + [item for item in problems if not item.startswith('BOARD_CONTRACT_')]
     notes = {
         'adapter.json': 'Shape, version and the R8 card semantics: curve claim, merged-field '
                         'provenance and ratio/ranking agreement.',
@@ -2297,10 +2647,25 @@ def validate_artifact(path, name=None):
                           'and payload digest agreement. The bundle bytes are re-hashed by '
                           'release-assemble, which reads the tar.',
     }
+    notes['board.command.json'] = (
+        'Shape, the current board contract (jdewitt-board-v2), and the live-vs-saved serve '
+        'identity: a live board must carry its served argv, the binary sha256 that ran and a '
+        'measured device selection; a saved-answers board must carry none and say why.')
+    notes['board-v1.command.json'] = (
+        'Shape and the legacy board contract (jdewitt-board-v1). This contract has no serve '
+        'identity: the report is valid only as a v1 board, its numbers are not comparable '
+        'with a current board, and the result says which identity fields it carries.')
     note = notes.get(name, 'Shape and version only; digests and semantics are checked by release '
                            'verify commands.')
-    return {'file': str(path.resolve()), 'schema': name, 'valid': not problems,
-            'problems': problems, 'note': note}
+    result = {'file': str(path.resolve()), 'schema': name, 'valid': not problems,
+              'problems': problems, 'note': note}
+    if name in BOARD_SCHEMA_NAMES:
+        # Stated, not implied: which contract this report was read under and which parts of
+        # the serve identity it actually carries, so a legacy board cannot pass silently.
+        carried = board_serve_identity_carried(document)
+        result['contract'] = carried['contract']
+        result['serve_identity'] = carried
+    return result
 
 
 def verify_all(directory):

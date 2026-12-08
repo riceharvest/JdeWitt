@@ -1,0 +1,25 @@
+{
+ "control_note": "the same file read with the full pickle loader: it does not refuse and it runs the embedded callable, which is the defect this probe exists to catch",
+ "control_weights_only_false": {
+  "marker_written": true,
+  "refused": false
+ },
+ "loaders": {
+  "load_records": {
+   "code": "RECORDS_UNREADABLE",
+   "detail": "RecordsUnreadable: RECORDS_UNREADABLE: evil.pt: UnpicklingError: Weights only load failed.",
+   "marker_written": false,
+   "refused": true
+  },
+  "read_identity": {
+   "code": "RECORDS_UNREADABLE",
+   "detail": "RecordsUnreadable: RECORDS_UNREADABLE: evil.pt: UnpicklingError: Weights only load failed.",
+   "marker_written": false,
+   "refused": true
+  }
+ },
+ "pass": true,
+ "payload": "/tmp/tmp6vooi_72/evil.pt",
+ "payload_note": "a records dict carrying an object whose __reduce__ returns a callable that writes the marker; torch.save alone does not trigger it",
+ "schema": "jdewitt-gguf-native-marker-probe-v1"
+}

@@ -227,8 +227,8 @@ Same artifact, same invocation family, plan output:
 A `ready: true` method that `--apply` refuses is the single worst contradiction
 I hit; it makes the advertised entry point a dead end.
 
-**P2 — Behavioural verification is impossible on CPU; the only read needs both
-a server and HF capture records.**
+**P2 — Behavioural verification is not a CPU-only path: `--answers` still demands
+`--records`, so the read needs a server plus HF capture.**
 `jdewitt board --artifact model.gguf --answers answers.jsonl --out board.json`
 → exit 2 `the following arguments are required: --records`.
 `--records` comes from `capture`, which needs an HF checkpoint and torch.

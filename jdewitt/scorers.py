@@ -90,12 +90,17 @@ class Scorer:
     kind: str = 'mean'
     description: str = ''
     source: str = ''
+    digest: str = ''
 
     def contract(self):
         return {'schema': SCHEMA, 'name': self.name, 'direction': self.direction,
                 'aggregate': self.aggregate if isinstance(self.aggregate, str) else 'callable',
                 'requires': list(self.requires), 'kind': self.kind,
-                'description': self.description, 'source': self.source}
+                'description': self.description, 'source': self.source,
+                # The plugin's CODE, not just its name: without this a report cannot tell
+                # a re-run of the same plan from a re-run of a plan whose plugin changed
+                # underneath it, which is the silent way a verdict moves.
+                'plugin_sha256': self.digest or None}
 
 
 def _as_scorer(obj, *, name=None, direction=None, aggregate=None, requires=None,
@@ -177,6 +182,28 @@ def _looks_like_path(spec):
     return spec.endswith('.py') or '/' in spec or '\\' in spec or spec.startswith('.')
 
 
+def plugin_digest(source):
+    """sha256 of a plugin's source file, or None when the source has no file.
+
+    A dotted module is hashed through ``__file__``; a file plugin through its path. A
+    builtin carries the module's own name and no digest, so "this number came from
+    code nobody can hash" is visible rather than assumed.
+    """
+    if not isinstance(source, str) or not source or source.startswith('jdewitt.'):
+        return ''
+    path = Path(source)
+    if not path.is_file():
+        module = sys.modules.get(source)
+        location = getattr(module, '__file__', None)
+        if not location:
+            return ''
+        path = Path(location)
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return ''
+
+
 def load_plugin(spec, **overrides):
     """Resolve one plugin spec into a Scorer.
 
@@ -186,7 +213,11 @@ def load_plugin(spec, **overrides):
     requires/kind, so a config can rename the same plugin twice.
     """
     obj, source = resolve_object(spec, default_attr='SCORER')
-    return _as_scorer(obj, source=source, **overrides)
+    scorer = _as_scorer(obj, source=source, **overrides)
+    return Scorer(name=scorer.name, direction=scorer.direction, score=scorer.score,
+                  aggregate=scorer.aggregate, requires=scorer.requires, kind=scorer.kind,
+                  description=scorer.description, source=scorer.source,
+                  digest=plugin_digest(source))
 
 
 def resolve_object(spec, default_attr='SCORER'):
@@ -407,9 +438,27 @@ def _plugin_specs(section, base_dir, notes):
     entries = section.get('plugins') or section.get('plugin') or []
     if isinstance(entries, (str, dict)):
         entries = [entries]
+    def anchored(spec):
+        """Resolve a relative file spec beside the config, then the cwd.
+
+        This ran only for table entries, so the string spelling -- the one the docs
+        show -- was the spelling that failed, and only when the caller was not standing
+        in the config's directory. A config that ships with its plugin must not depend on
+        where it is run from.
+        """
+        target, _, attr = spec.partition(':')
+        if not _looks_like_path(target) or Path(target).is_absolute():
+            return spec
+        candidate = Path(base_dir) / target
+        if candidate.is_file():
+            return f'{candidate}{":" + attr if attr else ""}'
+        if not Path(target).is_file():
+            notes.append(f'plugin path {target!r} not found beside {base_dir} or in the cwd')
+        return spec
+
     for entry in entries:
         if isinstance(entry, str):
-            out.append(({}, entry))
+            out.append(({}, anchored(entry)))
             continue
         if not isinstance(entry, dict):
             raise PluginRefused('SCORER_CONFIG_INVALID',
@@ -418,15 +467,7 @@ def _plugin_specs(section, base_dir, notes):
         if not isinstance(spec, str) or not spec.strip():
             raise PluginRefused('SCORER_CONFIG_INVALID',
                                 f'plugin entry {entry!r} names no path/spec/module')
-        # A relative file path is resolved beside the config first, then the cwd:
-        # a config that ships with its plugin must not depend on where it is run.
-        target, _, attr = spec.partition(':')
-        if _looks_like_path(target) and not Path(target).is_absolute():
-            candidate = (Path(base_dir) / target)
-            if candidate.is_file():
-                spec = f'{candidate}{":" + attr if attr else ""}'
-            elif not Path(target).is_file():
-                notes.append(f'plugin path {target!r} not found beside {base_dir} or in the cwd')
+        spec = anchored(spec)
         overrides = {key: entry[key] for key in ('name', 'direction', 'aggregate',
                                                  'requires', 'kind') if key in entry}
         out.append((overrides, spec))
@@ -634,12 +675,65 @@ def score_rows(rows, plan):
         scorers.append(entry)
 
     agreement = _agreement(plan.scorers, detail)
+    plugin_impact = _plugin_impact(plan.scorers, detail, agreement)
     return {'schema': 'jdewitt-screen-v1', 'command': 'screen',
+            'plugin_impact': plugin_impact,
             'config': {'path': plan.source, 'format': plan.format,
                        'scorers_enabled': plan.names()},
             'modifier': plan.modifier, 'rows': counted,
             'scorers': scorers, 'agreement': agreement,
             'detail': detail, 'notes': notes}
+
+
+def _plugin_impact(scorers, detail, agreement):
+    """What each third-party scorer actually contributed to the verdict.
+
+    "A plugin can be loaded without editing core code" is a loader property. "It cannot
+    silently move the verdict" is a REPORTING property: the run has to name the rows
+    where the plugin is the only measured read, and the rows where it disagrees with a
+    builtin read, so a reader sees the plugin's reach instead of an averaged number.
+
+    A plugin with ``direction='informational'`` contributes no verdict at all and says
+    so. A plugin that shares every row with a builtin is paired with it by name. Neither
+    case is left to be inferred from a mean.
+    """
+    builtin = {scorer.name for scorer in scorers if scorer.source.startswith('jdewitt.')}
+    rows = []
+    for scorer in scorers:
+        if not scorer.source or scorer.source.startswith('jdewitt.'):
+            continue
+        measured = {row['id'] for row in detail
+                    if row['values'].get(scorer.name) is not None}
+        co_measured = {row['id'] for row in detail
+                       if row['values'].get(scorer.name) is not None
+                       and any(row['values'].get(name) is not None for name in builtin)}
+        sole = sorted(measured - co_measured)
+        disagreement = [pair for pair in agreement['pairs']
+                        if scorer.name in (pair['left'], pair['right']) and pair['differ']]
+        rows.append({
+            'scorer': scorer.name,
+            'source': scorer.source,
+            'plugin_sha256': scorer.digest or None,
+            'direction': scorer.direction,
+            'measured_rows': len(measured),
+            'rows_shared_with_builtin': len(co_measured),
+            'sole_read_rows': sole[:20],
+            'sole_read_count': len(sole),
+            'disagreements': [{'with': pair['right'] if pair['left'] == scorer.name
+                               else pair['left'], 'rows': pair['differ'],
+                               'rate': pair['rate']}
+                              for pair in disagreement],
+            'contributes_to_verdict': scorer.direction != 'informational',
+            'note': ('informational: cannot move a verdict by construction'
+                     if scorer.direction == 'informational'
+                     else 'every row where this plugin is the only measured read, and every '
+                          'row where it disagrees with a builtin read, is named above'),
+        })
+    return {'plugins': rows,
+            'builtin_scorers': sorted(builtin),
+            'note': 'a plugin is pinned by the sha256 of its source; the rows it decides '
+                    'alone are named rather than folded into an aggregate',
+            'plugin_count': len(rows)}
 
 
 def _boolean_measured(detail, name):

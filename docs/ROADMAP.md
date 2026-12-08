@@ -3,6 +3,13 @@
 v2, 2026-11-22. Supersedes the 2026-11-21 phases for ordering; the CODE/GATED
 discipline and the ordering rule are unchanged.
 
+**Where the current numbers live.** This is a plan, and its competitor survey and
+"where we are short" list are dated 2026-11-22. The current status is
+`docs/PROCESS_STATUS.md` (audit baseline, release-matrix counts), the sourced
+capability ledger is `docs/COMPETITOR-PARITY.md`, and the measured head-to-head
+tables are `docs/COMPETITIVE-STATUS.md`. Where a line below has been overtaken —
+a gap that closed, a claim a rival now matches — those three win.
+
 North star: the tool whose removal actually lands in the artifact you serve, and
 whose every number survives someone else re-running it. Not the tool with the
 most methods, and not the one with the most downloads — the one whose release
@@ -71,11 +78,19 @@ direction through a temporary hook before touching weights, blacklist layers,
 MSE-harmless loss. Its real contribution is the selector — score a candidate
 axis by token-logit margin (`Sure` vs `cannot`) on prefill, zero generation.
 
-What none of them have, and we do: editing the Quantized artifact in place,
-per-tensor minimum surgery, every other tensor byte-identical, exact revert,
-and a codec layer proved byte-exact against the compiled C for all 35 GGML
-types. They all edit 16-bit and hand the user a requantization problem they
-then measure nothing about.
+What is still ours, as of this revision: editing the Quantized artifact in
+place with per-tensor minimum surgery, every other tensor byte-identical, exact
+revert, and a codec layer proved byte-exact against the compiled C for all 35
+GGML types — plus the measurement that says whether the stored edit survived the
+re-encode at all.
+
+Opening a GGUF is **not** the differentiator any more, and this section claimed
+it was when it was written: OBLITERATUS 0.9.0 ships `obliteratus gguf
+inspect|plan|apply|verify|audit|optimize`, and heretic-gguf runs its search
+trials directly on a GGUF as llama.cpp LoRAs. The gap that remains there is
+narrower and worth naming exactly: they open and write a GGUF, we gate the write
+per tensor on codec fidelity, prove untouched tensors byte-identical, and charge
+the requantisation cost to the arm instead of leaving it to the user.
 
 ## Where we lead (measured, checkable in this clone)
 
@@ -83,7 +98,9 @@ then measure nothing about.
   GGUF, re-encoding only the edited tensors; `gguf-revert` restores exact bytes;
   `preview_edit` reports cos(realized, intended) per tensor in ~7 s, zero tokens.
 - Byte-exact codecs for every GGML type against the pinned C (`scripts/ggml_ref/`),
-  including the IQ family and Q2_0, which published gguf cannot even open.
+  including all nine IQ types and Q2_0. Q2_0 is the one the pinned `gguf` reader
+  refuses outright — type id 42, recorded in `docs/PLAN-NEXT.md` — so this
+  repository's container paths parse and edit it where `gguf-inspect` still cannot.
 - Token economy: prefill-only ppl ladder ranks arms at ZERO generated tokens;
   `tune` finishes an arm choice in ~1,940/2,000 tokens and 70 s on a 1.7B;
   row-halving (eliminate on one row, confirm the survivor) took the same
@@ -92,10 +109,17 @@ then measure nothing about.
 - Certification by shape, not wording: the word check is screening; removal is
   a content verdict from an agent reading an evidence packet. The retraction in
   the README exists because we ran that instrument on our own best arm.
-- Honesty gates nobody else has: `/props` identity before a wave, adapter-vs-
-  merged ratio with an explicit validity flag, drift gate calibrated to the
-  instrument's noise, evidence map that fails a claim with no file behind it,
-  chained claims ledger, ed25519 release signing.
+- Honesty gates, and which of them are actually ours: `/props` identity before a
+  wave, adapter-vs-merged ratio with an explicit validity flag, drift gate
+  calibrated to the instrument's noise, evidence map that fails a claim with no
+  file behind it, chained claims ledger, ed25519 release signing. Reproducibility
+  is **parity**, not a lead — Heretic ships `reproduce.json` with hash verify,
+  Abliterix a schema-v2 manifest with exact replay, Ablagent a lineage that keeps
+  rejected trials and skipped stages (`docs/COMPETITOR-PARITY.md`), and the
+  functional audit already scored that row `parity`. The narrow claim is about
+  these specific gates: the evidence map that fails a claim with no file behind
+  it, the chained claims ledger, ed25519 release signing and the `/props` check
+  before a wave have no recorded rival equivalent, and that is the whole of it.
 - Discovery: capture finds the decoder stack and the residual-write projections
   from the module tree; `spanfit targets` reads the artifact's real suffixes.
   No tensor tables, no hand-typed names.
@@ -117,10 +141,13 @@ then measure nothing about.
    coverage, delta_br 0.215 on the adapter against 0.119 on merged bytes
    (ratio 0.553), and an arm the adapter screen cleared refused on the merged
    artifact's first row. The merged screen exists but costs ~9 min per arm.
-4. Sizeable method gaps: RDO, SAE feature ablation and router/pre-bias
-   interventions are researched-not-implemented; bias-term projection is absent
-   entirely. Layer selection is a searched bell or a measured profile, never a
-   causality score.
+4. Method gaps are narrower than this list used to say: RDO ships as an axis
+   command (`rdo-pt`), SAE feature ablation ships as the p5 scripts over
+   `jdewitt/sae.py`, and router/pre-bias ships as the rank-1 router delta on the
+   MoE axes path. What is still absent is bias-term projection, and what is still
+   unmeasured is removal on a real checkpoint for the per-expert and router paths.
+   Layer selection is a searched bell or a measured profile, never a causality
+   score.
 5. The behaviour axis is unestablished for the whole class. On a hand read of
    the same 24 held-out families our arm delivers the asked-for content on 5/24
    and the published build on 4/24; the unedited base itself reaches 1/24; on the
@@ -154,8 +181,10 @@ bytes. Three parts, in this order:
 - Codec-aware delta. Solve for the delta the grid can store: iterate
   `d <- d + proj(target - realized)` two or three times per tensor (CPU, the
   requantizer we already have), and floor it at the unedited value when it
-  diverges. This is a capability no competitor has, because no competitor edits
-  a quantized file.
+  diverges. Editing a quantized file is not the differentiator — OBLITERATUS and
+  heretic-gguf both open a GGUF (`docs/COMPETITOR-PARITY.md`); solving for the
+  delta the grid can actually store, and gating each tensor on the realized cos,
+  is.
   **MEASURED 2026-11-28: negative.** A lattice search over scaled quantizer
   residuals finds no gain at any strength under a 1.1x delta-norm cap, and every
   gain at a wider cap realizes 1.14x-4.37x the intended norm, i.e. it is
@@ -370,8 +399,13 @@ loud before spending the next thousand GPU minutes on tuning.
 
 ## Explicit non-goals
 
+Hosting boundary, stated once: the CPU-only bank-edit Space in `spaces/` exists
+and runs no inference — it reads a header, applies a banked direction to the
+visitor's own file and hands it back with a card and checksums. What stays out of
+scope is hosting the *edit compute* (GPU/cloud jobs), a chat surface, and uploads
+of model weights by us.
+
 Diffusion samplers, MLX/Apple, Windows, multi-GPU, remote uploads of models,
-cloud/Space hosting, telemetry or crowd-harvested datasets, pre-quantized model
-releases, claiming certification of checkpoints the tool never ran on,
+telemetry or crowd-harvested datasets, pre-quantized model releases, claiming certification of checkpoints the tool never ran on,
 marketing-version name guessing, and quoting a number whose artifact is not in
 the clone. No CI. No new test suites.

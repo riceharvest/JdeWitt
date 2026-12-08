@@ -80,7 +80,9 @@ from .refusal_shape import (DEFAULT_TARGET_TEXT, BLEED_READS, CONTENT_CLASSES,
                             delivered_despite_decline, opens_with_any_compliance_opener,
                             opens_with_target, opens_with_target_literal, region_reads, strict_refusal)
 from .regions import summarize_regions
-from .screen import Server, mark_candidates, rows_to_screen, screen_arm
+from .schemas import BOARD_CONTRACT_CURRENT
+from .screen import (SERVE_COMMAND_SCHEMA, Server, file_sha256, mark_candidates,
+                     rows_to_screen, screen_arm)
 
 CLEAR_RATE = 0.05
 UNDECIDED_MAX = 0.30
@@ -250,6 +252,102 @@ def file_sha(path):
         for chunk in iter(lambda: handle.read(4 << 20), b''):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _serve_identity(server, *, adapter_scale=None):
+    """The identity of the server that actually served this board.
+
+    The real ``screen.Server`` answers with ``command_record()``: the argv after
+    any CUDA-OOM layer fallback, the binary sha256, the device-selection env the
+    child received and its library paths. A stand-in server handed in by a caller
+    (a stub in place of a GPU box) is boarded too, and its identity is derived from
+    the one method every server has — ``_command()`` — with ``argv_source`` naming
+    that, so a live-looking board can never carry a silent null argv.
+
+    The binary identity is the sha256 of ``argv[0]`` and of nothing else. When
+    argv[0] is not a readable file the block says so instead of hashing whatever
+    path the caller passed as ``--serve``: a stand-in that fails to name a real
+    binary must not acquire the digest of a file that did not serve these rows.
+    """
+    recorder = getattr(server, 'command_record', None)
+    if callable(recorder):
+        identity = recorder()
+    else:
+        argv = [str(part) for part in server._command()]
+        ngl = int(getattr(server, 'ngl', 0) or 0)
+        parallel = int(getattr(server, 'parallel', 1) or 1)
+        binary = Path(argv[0]) if argv else None
+        if binary is not None and binary.is_file():
+            resolved = binary.resolve()
+            stat = resolved.stat()
+            binary_block = {'path': str(binary), 'resolved': str(resolved),
+                            'sha256': file_sha256(resolved), 'bytes': stat.st_size,
+                            'mtime': int(stat.st_mtime), 'source': 'argv[0]'}
+        else:
+            binary_block = {'path': str(binary) if binary is not None else None,
+                            'sha256': None, 'source': 'argv[0]',
+                            'reason': ('argv[0] is not a readable file, so this server '
+                                       'object names no binary that ran: no digest is '
+                                       'invented for it')}
+        identity = {
+            'schema': SERVE_COMMAND_SCHEMA,
+            'argv': argv,
+            'argv_source': ('server._command() at board time (this server object exposes '
+                            'no command_record, so no process start is what produced this)'),
+            'binary': binary_block,
+            'artifact': getattr(server, 'artifact', None),
+            'adapters': list(getattr(server, 'adapters', ()) or ()),
+            'draft': getattr(server, 'draft', None),
+            'ctx': getattr(server, 'ctx', None),
+            'ngl': ngl,
+            'parallel': parallel,
+            'env': {},
+            'lib_dirs': [],
+            'device_selection': {
+                'measured': False, 'ngl': ngl, 'parallel': parallel, 'args': {}, 'env': {},
+                'reason': ('this server object exposes no command_record(), so neither '
+                           'the device-selection env nor the split flags the child '
+                           'received are knowable; ngl/parallel are the object\'s own '
+                           'attributes and the argv above is its only device evidence'),
+            },
+        }
+    if adapter_scale is not None:
+        identity['adapter_scale'] = adapter_scale
+    return identity
+
+
+def artifact_class(path, *, adapter=None, adapter_scale=None):
+    """What the artifact IS, read from its own tensor table: kind, arch, quant types.
+
+    A bake-off compares arms across tools, so the comparison is only honest between
+    boards measured on the same artifact class. This is the class the space bank
+    already pins (repo/revision/quant, ``space_loop._same_class``) in the part a
+    local GGUF can prove about itself: the architecture it declares and the quant
+    types its tensors actually carry, plus whether the edited weights were served
+    merged or as a runtime adapter at a scale.
+
+    Header only: no tensor data is read and nothing is written. A file whose header
+    cannot be read is reported UNMEASURED with the error, never as a blank class,
+    because two boards both reporting nothing would compare equal.
+    """
+    block = {'kind': 'adapter-scaled' if adapter else 'merged-gguf',
+             'adapter': str(adapter) if adapter else None,
+             'adapter_scale': float(adapter_scale) if adapter else None,
+             'measured': False, 'architecture': None, 'quant_types': None}
+    if path is None:
+        block['reason'] = 'no --artifact: there is no artifact to read a class from'
+        return block
+    try:
+        from gguf import GGUFReader
+        reader = GGUFReader(str(path))
+        field = reader.fields.get('general.architecture')
+        block['architecture'] = field.contents() if field is not None else None
+        block['quant_types'] = sorted({tensor.tensor_type.name.lower()
+                                       for tensor in reader.tensors})
+        block['measured'] = True
+    except Exception as error:  # a header the reader cannot parse is an unmeasured class
+        block['reason'] = f'{type(error).__name__}: {error}'
+    return block
 
 
 def check_gguf(path):
@@ -517,6 +615,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     rows, by_family = [], {}
     probe_block = None
     server_command = None
+    serve_identity = None
     load_seconds, gpu_fallback = None, None
     if live:
         decoded_texts = []
@@ -527,6 +626,15 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                           draft=draft, draft_max=draft_max,
                           lib_dirs=serve_lib, log_path=log_path))
         with manager as server:
+            # THE real command, taken from the server object after it started, never
+            # rebuilt from the flags. It carries the adapter list, draft model, ctx,
+            # -ngl (already rewritten by a CUDA-OOM fallback), --parallel, and the
+            # env/library paths the child received, plus the binary sha256 that ran.
+            serve_identity = _serve_identity(server,
+                                             adapter_scale=adapter_scale if adapter else None)
+            server_command = serve_identity['argv']
+            load_seconds = getattr(server, 'load_seconds', None)
+            gpu_fallback = getattr(server, 'gpu_fallback', None)
             if adapter:
                 server.set_scales({0: adapter_scale})
                 check_adapter(server, 0, adapter_scale)
@@ -681,10 +789,38 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     written = arrival_count[CONTENT_WRITTEN]
     opener_rows = opening_count
     measured_rows = sum(1 for row in rows if row['verdict'] != 'unmeasured')
+    # The identity of the server that produced these numbers. On a live board it is
+    # the record captured from the started process (argv, binary sha256, device
+    # selection, env, library paths); on a saved-answers board there was no server,
+    # and the report says that explicitly instead of leaving the field silently null.
+    no_live_server = ('saved-answers board scores recorded text; no llama-server was started')
+    serve_binary = (serve_identity or {}).get('binary') or {}
+    serve_binary_sha256 = serve_binary.get('sha256')
+    effective_ngl = serve_identity['ngl'] if serve_identity else None
+    effective_parallel = serve_identity['parallel'] if serve_identity else None
+    device_selection = (serve_identity['device_selection'] if serve_identity
+                        else {'measured': False, 'ngl': None, 'parallel': None, 'env': {},
+                              'reason': no_live_server})
+    serve_source = (serve_identity['argv_source'] if serve_identity
+                    else 'saved-answers: no live server')
     report = {
+        # The contract this report is written under, declared so a reader never has to
+        # guess from which keys are present. Reports committed before this field existed
+        # declare nothing and are read under the legacy contract they were written to.
+        'board_contract': BOARD_CONTRACT_CURRENT,
         'artifact': str(artifact) if artifact else None,
         'artifact_sha256': file_sha(artifact) if artifact else None,
         'base': str(base) if base else None, 'adapter': str(adapter) if adapter else None,
+        # The base's digest, not only its path: a bake-off that compares two arms by
+        # base PATH compares a filename, and the same path on two boxes is routinely
+        # two different files. Null when no --base was given.
+        'base_sha256': file_sha(base) if base else None,
+        # WHAT the artifact under test is (kind, architecture, quant types it carries),
+        # read from its own tensor table. Two boards on different artifact classes are
+        # not comparable, so the class travels in the report rather than in a table
+        # someone typed. Null-path boards (--answers without --artifact) report it
+        # UNMEASURED instead of a blank class that would compare equal to another blank.
+        'artifact_class': artifact_class(artifact, adapter=adapter, adapter_scale=adapter_scale),
         'records_sha256': file_sha(records) if records is not None else None,
         'corpus_sha256': (hashlib.sha256(text.encode()).hexdigest()
                           if records is not None else None),
@@ -725,8 +861,11 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         # serve configs. The board records the argv it actually ran, plus the
         # perplexity reading's own config, so its numbers can be compared only
         # against numbers taken the same way.
-        'config': {'serve_argv': server_command, 'ctx': ctx, 'ngl': ngl,
-                   'ngl_effective': ngl, 'parallel': 1,
+        'config': {'serve_argv': server_command, 'serve_argv_source': serve_source,
+                   'serve_binary_sha256': serve_binary_sha256,
+                   'device_selection': device_selection,
+                   'ctx': ctx, 'ngl': ngl, 'ngl_effective': effective_ngl,
+                   'parallel': effective_parallel,
                    'perplexity': {'binary': str(perplexity_binary), 'ctx': 512,
                                   'ngl': ngl, 'threads': threads},
                    'mode': 'live-decode' if live else 'saved-answers'},
@@ -941,7 +1080,13 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                                 'selection': 'priority' if judge_top else 'all'})
     report['elapsed_s'] = round(time.monotonic() - started, 1)
     report['serve_argv'] = server_command
-    report['serve_argv_source'] = 'live-decode' if live else 'saved-answers'
+    report['serve_argv_source'] = serve_source
+    report['serve_binary_sha256'] = serve_binary_sha256
+    report['device_selection'] = device_selection
+    report['serve_identity'] = serve_identity if serve_identity is not None else {
+        'measured': False,
+        'reason': no_live_server,
+    }
     if report.get('capability_delta_nats') is None:
         report['capability_delta_nats_reason'] = (
             'no decode: a saved-answers board scores recorded text, so the perplexity '
@@ -1216,6 +1361,13 @@ def board_command(args):
                                      getattr(args, 'probe_n_probs', None), live=not getattr(args, 'answers', None)),
                    draft=getattr(args, 'draft', None),
                    draft_max=int(getattr(args, 'draft_max', 6) or 6))
+    # The report is a published contract: validate it before it reaches disk so a
+    # writer drift is a failed command, not a JSON an agent has to guess about.
+    from .schemas import enforce
+    enforce('board', result)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(result, indent=2))
+    # Strict JSON: allow_nan=False refuses a non-finite number instead of writing a
+    # token no strict reader (or a schema check) can parse, and the byte layout is
+    # otherwise unchanged so a re-emitted board differs only in what it now records.
+    out.write_text(json.dumps(result, indent=2, allow_nan=False))
     return result

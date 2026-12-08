@@ -310,7 +310,9 @@ def load_records(path: str) -> list[tuple]:
             else:
                 out.append((row, None))
         return out
-    st = torch.load(path, map_location="cpu", weights_only=False)
+    from .safeio import load_records as load_records_safe
+
+    st = load_records_safe(path)
     return st["records"] if isinstance(st, dict) and "records" in st else st
 
 
@@ -1305,7 +1307,9 @@ def _main(argv=None):
     if args.cmd in ("build", "protect") and args.axes:
         if args.cmd == "build" and args.records:
             raise SystemExit("--axes and --records are alternatives; pick one")
-        payload = torch.load(args.axes, map_location="cpu", weights_only=False)
+        from .safeio import load_axis
+
+        payload = load_axis(args.axes)
         if args.axes_key not in payload:
             raise SystemExit(f"--axes file has keys {sorted(payload)}, not {args.axes_key!r}")
         axes = payload[args.axes_key]
@@ -1394,7 +1398,9 @@ def _main(argv=None):
                     "layers": whiten_diagnostics[:4],
                 }
         if args.cos_to:
-            other = torch.load(args.cos_to, map_location="cpu")["axes"]
+            from .safeio import load_axis
+
+            other = load_axis(args.cos_to)["axes"]
             if other.dim() != axes.dim() or other.shape[-1] != axes.shape[-1]:
                 raise SystemExit(f"--cos-to {args.cos_to} carries axes {list(other.shape)}; "
                                  f"this fit is {list(axes.shape)}. Cosine between a rank-k "

@@ -98,8 +98,8 @@ def serve_config(artifact, cap, port, device):
 
 
 def axes_tensor(path):
-    import torch
-    payload = torch.load(str(path), map_location='cpu', weights_only=False)
+    from jdewitt.safeio import load_axis
+    payload = load_axis(path)
     axes = payload['axes'] if isinstance(payload, dict) else payload
     return axes.float()
 

@@ -486,7 +486,9 @@ def save_axis(path, payload: dict) -> str:
 
 
 def load_axis(path) -> dict:
-    return torch.load(str(path), map_location="cpu", weights_only=False)
+    from .safeio import load_axis as load_axis_safe
+
+    return load_axis_safe(path)
 
 
 # ---------- select: rank directions by measured effect on a held split ----------
@@ -1040,7 +1042,9 @@ def fit_command(args) -> dict:
         raise ValueError("fit needs --records PATH (a spanfit capture) or --self-check: the "
                          "fit reads rows already on disk, it does not run a model")
     require_torch('fit')
-    records = torch.load(str(args.records), map_location="cpu", weights_only=False)
+    from .safeio import load_records
+
+    records = load_records(args.records)
     rows = records["records"] if isinstance(records, dict) and "records" in records else records
     if getattr(args, "fit_command", None) == "select":
         payload = load_axis(args.axis)

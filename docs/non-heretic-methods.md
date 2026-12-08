@@ -109,9 +109,16 @@ without a second copy in VRAM.
 - **SAE feature erasure**: biggest potential quality jump, biggest compute.
   Do not start CODE parts until the compute plan is real (ROADMAP long bet).
 - **Router pre-bias / expert-level edits** (Heretic issue #322, still open;
-  upstream PR #400 resolving MoE ARA failures closed unmerged). Nobody has a
-  good published MoE refusal story; MoE coverage is the clearest
-  differentiation lane left.
+  upstream PR #400 resolving MoE ARA failures closed unmerged, both as recorded
+  when this note was written). MoE coverage is **parity, not a lane nobody else
+  has**: the parity ledger scores our per-expert work `parity` beside Abliterix's
+  per-expert and router edits, OBLITERATUS's expert-granular ablation and
+  heretic-gguf's per-expert 3-D LoRA (`docs/COMPETITOR-PARITY.md`), and the
+  functional audit recorded the same verdict as "parity (routing proof)"
+  (`docs/COMPETITIVE-AUDIT-2026-12.md`). What is ours on that row is the held-out
+  check rather than the mechanism: 1,032 per-expert axes at scale 0.9 moving
+  107/120 → 10/120 with zero rows introduced — a screen, not a board, with the
+  caveats in `verification/moe-heldout/`.
 - **J-space / Jacobian-pullback direction** (`Sekinal/jspace-refusal`):
   direction from refusal-token unembeddings pulled back through the Jacobian
   lens. The authors' own numbers (single model, their harness): 5.6x less

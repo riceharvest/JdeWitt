@@ -876,7 +876,9 @@ def load_protect_basis(path, key=None):
     else:
         import torch
 
-        payload = torch.load(str(path), map_location='cpu', weights_only=False)
+        from .safeio import load_axis
+
+        payload = load_axis(path)
         if torch.is_tensor(payload):
             basis = payload
         elif isinstance(payload, dict):

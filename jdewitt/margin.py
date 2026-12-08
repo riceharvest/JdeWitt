@@ -311,7 +311,9 @@ def score_command(args) -> dict:
             raise ValueError(f"{args.records} cannot produce a bad-minus-good axis: {error}") from error
         axis_source = {"kind": "contrast", "shape": args.shape, "records": str(args.records)}
     else:
-        loaded = _torch().load(args.axis_file, map_location="cpu", weights_only=False)
+        from .safeio import load_axis
+
+        loaded = load_axis(args.axis_file)
         axes = _unwrap_axes(loaded)
         axis_source = {"kind": "file", "path": str(args.axis_file)}
     if hasattr(axes, "shape") and int(axes.shape[-1]) != layer_width:

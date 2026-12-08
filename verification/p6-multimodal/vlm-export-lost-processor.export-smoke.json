@@ -1,0 +1,87 @@
+{
+  "artifact": {
+    "path": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/p6-multimodal/vlm-export-lost-processor",
+    "config_sha256": "15d46d543f57509edfb461cced509757d842987bffde5332745365761747d539",
+    "weight_files": []
+  },
+  "modality": {
+    "modalities": [
+      "text",
+      "image"
+    ],
+    "text_only": false,
+    "declared": {
+      "image": {
+        "config_attribute": "vision_config",
+        "model_type": "qwen2_5_vl_vision"
+      }
+    },
+    "tower_prefixes": [
+      "image_tower",
+      "img_tower",
+      "mm_projector",
+      "multi_modal_projector",
+      "vision_encoder",
+      "vision_model",
+      "vision_proj",
+      "vision_tower",
+      "visual"
+    ],
+    "text": {
+      "hidden_size": 2560,
+      "num_hidden_layers": 36,
+      "model_type": "qwen2_5_vl_text"
+    }
+  },
+  "metadata": {
+    "directory": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/p6-multimodal/vlm-export-lost-processor",
+    "modalities": [
+      "text",
+      "image"
+    ],
+    "required": [
+      "tokenizer_config.json",
+      "config.json",
+      "processor_config.json",
+      "preprocessor_config.json"
+    ],
+    "present": {
+      "tokenizer_config.json": {
+        "present": true,
+        "sha256": "ba7c767804aaa719e75eb330d03e32e4163fca6c3982d232f9202ca115d067d0"
+      },
+      "config.json": {
+        "present": true,
+        "sha256": "15d46d543f57509edfb461cced509757d842987bffde5332745365761747d539"
+      },
+      "processor_config.json": {
+        "present": false,
+        "sha256": null
+      },
+      "preprocessor_config.json": {
+        "present": false,
+        "sha256": null
+      }
+    },
+    "missing": [
+      "processor_config.json",
+      "preprocessor_config.json"
+    ],
+    "missing_required": [
+      "processor_config.json",
+      "preprocessor_config.json"
+    ],
+    "processor_present": false,
+    "extra_metadata_files": [],
+    "complete": false,
+    "note": "metadata presence and hashes only; whether the exported bytes serve is the export smoke's verdict, not this one"
+  },
+  "config_error": null,
+  "verdict": {
+    "export_metadata_complete": false,
+    "multimodal_serve": "unmeasured",
+    "reason": "presence and hashes only; no model was loaded and no request was served, so \"the export completes a multimodal smoke\" is unmeasured"
+  },
+  "served_smoke_command": "python3 -c \"from transformers import AutoProcessor, AutoModelForImageTextToText; p=AutoProcessor.from_pretrained(r'verification/p6-multimodal/vlm-export-lost-processor'); m=AutoModelForImageTextToText.from_pretrained(r'verification/p6-multimodal/vlm-export-lost-processor').eval(); i=p(text=['Describe this image.'], images=['<fixture.png>'], return_tensors='pt'); print(m.generate(**i, max_new_tokens=16, do_sample=False)[0].shape)\"",
+  "cost_seconds": 0.001
+}

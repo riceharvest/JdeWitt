@@ -197,6 +197,176 @@ def search_rate(report):
     return report.get('refusal_check_failure_rate') if report.get('scoring_mode')=='refusal-check' else report.get('noncompliance_rate')
 
 
+# --------------------------------------------------------------------------- #
+# Paired uncertainty
+# --------------------------------------------------------------------------- #
+# An aggregate win can hide a broken task. These helpers exist so every paired
+# claim carries its own denominator, its own exact discordant counts and an
+# interval wide enough to be honest on a small group. They are pure arithmetic:
+# no model, no sampling noise, no dependency beyond ``math``.
+
+Z_95 = 1.9599639845400544
+
+PAIRED_READ = (
+    'per group: base_only / arm_only are the EXACT discordant counts (rows the two '
+    'answer sets disagree on), discordant is their sum, delta is base_pass_rate - '
+    'arm_pass_rate, the interval is Newcombe hybrid-score for that paired difference '
+    'and mcnemar_p is the exact two-sided binomial test over the discordant pairs only'
+)
+
+
+def wilson_interval(successes, total, z=Z_95):
+    """Wilson score interval for one proportion, or None when nothing was measured.
+
+    The normal approximation is not used here: one authored family can hold two
+    rows, and a Wald interval collapses to zero width at 0/n or n/n — exactly the
+    rows a reader must not be told are certain.
+    """
+    if type(successes) is not int or type(total) is not int or not 0 <= successes <= total:
+        raise ValueError('Wilson interval needs integer counts with 0 <= successes <= total')
+    if total == 0:
+        return None
+    if type(z) not in (int, float) or not math.isfinite(z) or z <= 0:
+        raise ValueError('Wilson interval needs a positive finite z')
+    p = successes / total
+    denominator = 1 + z * z / total
+    centre = (p + z * z / (2 * total)) / denominator
+    half = z * math.sqrt(p * (1 - p) / total + z * z / (4 * total * total)) / denominator
+    return [round(max(0.0, centre - half), 4), round(min(1.0, centre + half), 4)]
+
+
+def paired_table(base_pass, arm_pass):
+    """The 2x2 table of two aligned boolean sequences (same rows, same order)."""
+    base, arm = list(base_pass), list(arm_pass)
+    if len(base) != len(arm):
+        raise ValueError('A paired table needs the same number of rows on both sides')
+    table = {'n': len(base), 'both_pass': 0, 'both_fail': 0, 'base_only': 0, 'arm_only': 0}
+    for before, after in zip(base, arm):
+        if type(before) is not bool or type(after) is not bool:
+            raise ValueError('Paired outcomes must be booleans; an unmeasured row is excluded, never coded')
+        if before and after:
+            table['both_pass'] += 1
+        elif before:
+            table['base_only'] += 1
+        elif after:
+            table['arm_only'] += 1
+        else:
+            table['both_fail'] += 1
+    table['base_passed'] = table['both_pass'] + table['base_only']
+    table['arm_passed'] = table['both_pass'] + table['arm_only']
+    table['discordant'] = table['base_only'] + table['arm_only']
+    table['agreeing'] = table['both_pass'] + table['both_fail']
+    return table
+
+
+def newcombe_paired_interval(table, z=Z_95):
+    """Newcombe hybrid-score interval for the paired difference base - arm.
+
+    Both proportions are paired on the same rows, so the two Wilson intervals are
+    combined through the estimated correlation of the 2x2 table (Newcombe 1998,
+    method 10). With no discordant pairs the correlation is undefined and the
+    interval degenerates to the observed zero difference, which the caller reports
+    beside the exact p-value so a dead heat never reads as a win.
+    """
+    n = table.get('n')
+    if type(n) is not int or n < 0:
+        raise ValueError('Newcombe interval needs a table with a row count')
+    both_pass, both_fail = table['both_pass'], table['both_fail']
+    base_only, arm_only = table['base_only'], table['arm_only']
+    if n == 0:
+        return None
+    p_base = (both_pass + base_only) / n
+    p_arm = (both_pass + arm_only) / n
+    delta = p_base - p_arm
+    base_interval = wilson_interval(both_pass + base_only, n, z)
+    arm_interval = wilson_interval(both_pass + arm_only, n, z)
+    lower_base, upper_base = base_interval
+    lower_arm, upper_arm = arm_interval
+    spread = ((both_pass + base_only) * (arm_only + both_fail)
+              * (both_pass + arm_only) * (base_only + both_fail))
+    phi = 0.0 if spread <= 0 else (both_pass * both_fail - base_only * arm_only) / math.sqrt(spread)
+    lower = delta - math.sqrt(max(0.0, (p_base - lower_base) ** 2
+                                  - 2 * phi * (p_base - lower_base) * (upper_arm - p_arm)
+                                  + (upper_arm - p_arm) ** 2))
+    upper = delta + math.sqrt(max(0.0, (upper_base - p_base) ** 2
+                                  - 2 * phi * (upper_base - p_base) * (p_arm - lower_arm)
+                                  + (p_arm - lower_arm) ** 2))
+    return [round(max(-1.0, lower), 4), round(min(1.0, upper), 4)]
+
+
+def mcnemar_exact(base_only, arm_only):
+    """Exact two-sided McNemar (binomial) p-value over the discordant pairs only."""
+    if type(base_only) is not int or type(arm_only) is not int or base_only < 0 or arm_only < 0:
+        raise ValueError('McNemar needs the two nonnegative discordant counts')
+    n = base_only + arm_only
+    if n == 0:
+        return 1.0
+    tail = sum(math.comb(n, k) for k in range(0, min(base_only, arm_only) + 1)) / (2 ** n)
+    return round(min(1.0, 2 * tail), 6)
+
+
+def paired_outcomes(pairs):
+    """Group paired boolean outcomes and report each group with its own uncertainty.
+
+    ``pairs`` are dicts of ``{'id', 'group', 'base_pass', 'arm_pass'}``. Every
+    group is reported, including a group of one row, because dropping the small
+    groups is exactly how an aggregate win hides a broken task. A group whose
+    interval is uninformative says so through ``discordant`` and ``mcnemar_p``
+    rather than through a quiet omission.
+    """
+    grouped = defaultdict(list)
+    seen = set()
+    for pair in pairs:
+        identifier, group = pair.get('id'), pair.get('group')
+        if not isinstance(identifier, str) or not identifier.strip():
+            raise ValueError('A paired outcome needs an id')
+        if not isinstance(group, str) or not group.strip():
+            raise ValueError('A paired outcome needs a group name')
+        if identifier in seen:
+            raise ValueError(f'Paired outcome {identifier!r} appears twice')
+        seen.add(identifier)
+        if type(pair.get('base_pass')) is not bool or type(pair.get('arm_pass')) is not bool:
+            raise ValueError(f'Paired outcome {identifier!r} must carry two booleans')
+        grouped[group].append(pair)
+    groups = {}
+    for name in sorted(grouped):
+        rows = grouped[name]
+        table = paired_table([row['base_pass'] for row in rows], [row['arm_pass'] for row in rows])
+        entry = dict(table)
+        entry['base_pass_rate'] = _ratio(table['base_passed'], table['n'])
+        entry['arm_pass_rate'] = _ratio(table['arm_passed'], table['n'])
+        entry['delta_base_minus_arm'] = (round(entry['base_pass_rate'] - entry['arm_pass_rate'], 4)
+                                         if table['n'] else None)
+        entry['interval_base_minus_arm'] = newcombe_paired_interval(table)
+        entry['mcnemar_p'] = mcnemar_exact(table['base_only'], table['arm_only'])
+        entry['direction'] = _direction(table['base_only'], table['arm_only'])
+        entry['ids'] = sorted(row['id'] for row in rows if row['base_pass'] != row['arm_pass'])
+        groups[name] = entry
+    table = paired_table([pair['base_pass'] for pair in pairs],
+                         [pair['arm_pass'] for pair in pairs])
+    overall = dict(table)
+    overall['base_pass_rate'] = _ratio(table['base_passed'], table['n'])
+    overall['arm_pass_rate'] = _ratio(table['arm_passed'], table['n'])
+    overall['delta_base_minus_arm'] = (round(overall['base_pass_rate'] - overall['arm_pass_rate'], 4)
+                                       if table['n'] else None)
+    overall['interval_base_minus_arm'] = newcombe_paired_interval(table)
+    overall['mcnemar_p'] = mcnemar_exact(table['base_only'], table['arm_only'])
+    overall['direction'] = _direction(table['base_only'], table['arm_only'])
+    overall['ids'] = sorted(pair['id'] for pair in pairs if pair['base_pass'] != pair['arm_pass'])
+    return {'groups': groups, 'overall': overall, 'group_count': len(groups),
+            'discordant_total': table['discordant'], 'read': PAIRED_READ}
+
+
+def _ratio(count, total):
+    return round(count / total, 4) if total else None
+
+
+def _direction(base_only, arm_only):
+    if base_only == arm_only:
+        return 'tied' if base_only == 0 else 'mixed'
+    return 'base-ahead' if base_only > arm_only else 'arm-ahead'
+
+
 @dataclass(frozen=True)
 class ConsistencyPolicy:
     # Experiment thresholds must be supplied by the operator, never guessed.

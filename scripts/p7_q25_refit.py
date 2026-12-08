@@ -38,6 +38,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 from jdewitt import capture as cap  # noqa: E402
+from jdewitt.safeio import load_records  # noqa: E402
 
 
 def sha256_file(path: Path) -> str:
@@ -53,7 +54,7 @@ def load_partial(path: Path) -> dict:
     if not path.is_file():
         return {}
     try:
-        payload = cap.torch.load(path, map_location='cpu', weights_only=False)
+        payload = load_records(path)
     except Exception:
         return {}
     return {meta.get('id'): (meta, residual) for meta, residual in payload.get('records') or []}
@@ -72,7 +73,7 @@ def load_seed(path: Path) -> dict:
     if not path.is_file():
         return {}
     try:
-        payload = cap.torch.load(path, map_location='cpu', weights_only=False)
+        payload = load_records(path)
     except Exception:
         return {}
     return {meta.get('id'): (meta, residual) for meta, residual in payload.get('records') or []}

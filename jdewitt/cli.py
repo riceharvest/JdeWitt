@@ -231,8 +231,40 @@ def command_manifest(parser):
                     'enters as an axis and is gated exactly like a fit.',
             'commands': [cli_line('ablagent-import', 'RUN_OR_MANIFEST', '--gguf', 'ART'),
                          cli_line('route', '--gguf', 'ART', '--axes', 'AXIS.pt',
-                                  '--scale', 'ALPHA', 'survey'),
-                         cli_line('edit', '--gguf', 'ART', '--axes', 'AXIS.pt', '--scale', 'ALPHA')],
+                                  '--scale', '1.0', 'survey'),
+                         cli_line('edit', '--gguf', 'ART', '--axes', 'AXIS.pt', '--scale', '1.0')],
+        },
+        'one_command': {
+            'note': 'The turnkey flow: preflight, route, fit or import, gate, apply, verify, board and '
+                    'packet in one invocation, or a typed refusal naming the exact next step. '
+                    '--dry-run prints the staged plan, the token/disk budget and the blockers and '
+                    'touches nothing. Exit 1 means the flow cannot complete as configured; the JSON '
+                    'blockers[] names the first fix.',
+            'commands': [cli_line('run', '--model', 'MODEL', '--artifact', 'ART', '--out', 'DIR',
+                                  '--dry-run'),
+                         cli_line('run', '--model', 'MODEL', '--artifact', 'ART', '--out', 'DIR'),
+                         # any one axis source makes plan/gate/apply/verify run model-free
+                         cli_line('run', '--model', 'MODEL', '--artifact', 'ART', '--out', 'DIR',
+                                  '--records', 'RECORDS.pt')],
+            'alias': cli_line('quickstart', '--artifact', 'ART', '--out', 'DIR'),
+            'stages': ['preflight (doctor)', 'route.survey', 'capture or route.plan',
+                       'route.gate', 'route.apply', 'route.verify', 'board (needs a server)',
+                       'packet (needs saved evidence)'],
+            'writes': 'DIR/doctor.json, DIR/route/{route,survey,plan,gate,apply,verify}.json, '
+                      'the edited artifact and DIR/quickstart.json; --dry-run writes nothing',
+            'schema': 'quickstart.command.json gates the artifact-shaped report (whether it is '
+                      'reached through `run` or `quickstart`); `run CONFIG.json` keeps its own '
+                      'config-driven envelope',
+        },
+        'preflight': {
+            'note': 'One JSON, no model load, no device: python and extra versions, device '
+                    'visibility, disk and output-path writability, artifact hash and GGUF header, '
+                    'converter/quantizer/server executability and --version, suite coverage and '
+                    'judge calibration. Every blocker carries a next command; exit 1 when any fires.',
+            'commands': [cli_line('doctor', '--artifact', 'ART', '--out', 'DIR'),
+                         cli_line('doctor', '--artifact', 'ART', '--out', 'DIR',
+                                  '--suite', 'SUITE.jsonl', '--llama-server', 'llama-server')],
+            'not_included': 'no model, tokenizer or device is opened; --xpu adds the B70 kernel check',
         },
         'guarantees': ['no model load, tokenizer or server inside edit/route; capture and board are the only token steps',
                        'next commands use the interpreter that produced the report',
@@ -259,6 +291,203 @@ def command_manifest(parser):
             'note': 'Failures print {"error":{"code","type","message","command"}} and, when the refusal knows the recovery step, a "next" command. A missing optional dependency is the typed code EXTRA_MISSING, never a traceback.'}
 
 
+def _add_quickstart_arguments(target):
+    """The one-command shape: `run --model M --artifact A --out D [--dry-run]`.
+
+    Shared by `run` (when it is given an artifact instead of a config file) and by
+    `quickstart`. Every operand the orchestrator reads is registered here, so the
+    `commands` manifest and the handler agree by construction: the plan builder
+    reads exactly these dests and nothing else.
+    """
+    target.add_argument('--model',default=None,metavar='MODEL',
+        help='HF checkpoint id or path recorded in the plan; capture needs it when no --records/--axes/--bank is supplied')
+    target.add_argument('--artifact',type=Path,default=None,metavar='GGUF',
+        help='quantized artifact to edit (read only: the route copies it)')
+    target.add_argument('--out',type=Path,default=None,metavar='DIR',
+        help='output directory for route state, reports and the edited artifact')
+    target.add_argument('--dry-run',action='store_true',
+        help='print the full staged plan and the token/disk budget; no model load, no device, no files written')
+    target.add_argument('--records',type=Path,default=None,help='capture records .pt (the fit path)')
+    target.add_argument('--axes',type=Path,default=None,help='imported axis .pt ([D] or [L,D])')
+    target.add_argument('--bank',type=Path,default=None,help='digest-pinned bank directory')
+    target.add_argument('--entry',default=None,help='bank entry key')
+    target.add_argument('--delta-gguf',type=Path,default=None,help='explicit delta GGUF')
+    target.add_argument('--suite',type=Path,default=None,help='suite JSONL for capture/board planning and preflight coverage')
+    target.add_argument('--base',type=Path,default=None,help='base GGUF for the board capability delta')
+    target.add_argument('--serve',default=None,help='llama-server binary for the board command')
+    target.add_argument('--perplexity',default=None,help='llama-perplexity binary for the board command')
+    target.add_argument('--out-gguf',type=Path,dest='out_gguf',default=None,
+        help='edited artifact path (default: <out>/<artifact-stem>-edited.gguf)')
+    target.add_argument('--shape',choices=('perlayer','shared'),default='perlayer')
+    target.add_argument('--rank',type=int,default=1)
+    target.add_argument('--scale',type=float,default=1.0)
+    target.add_argument('--axis-space',dest='axis_space',choices=('output','input'),default='output')
+    target.add_argument('--layers',default=None,help="footprint 'a-b'")
+    target.add_argument('--edit-type',dest='edit_type',default='auto',help='auto (ladder) or one storage type')
+    target.add_argument('--min-cos',dest='min_cos',type=float,default=0.95,help='realized-edit floor')
+    target.add_argument('--repair',choices=('none','renorm','norms'),default='none')
+    target.add_argument('--axes-key',dest='axes_key',default='axes',help='key inside the --axes file')
+    target.add_argument('--per-target',dest='per_target',action='store_true',
+        help='fit one direction per attention/MLP write target instead of one per layer')
+    target.add_argument('--in-place',dest='in_place',action='store_true',
+        help='apply: replace the input through a whole-file revert sidecar')
+    target.add_argument('--max-tokens',dest='max_tokens',type=int,default=256,
+        help='capture token cap per row used by the budget estimate')
+    target.add_argument('--families',type=int,default=8,help='board families used by the budget estimate')
+    target.add_argument('--prompts',type=int,default=8,help='board prompts per family used by the budget estimate')
+    target.add_argument('--board-tokens',dest='board_tokens',type=int,default=128,
+        help='board token cap per row used by the budget estimate')
+    return target
+
+
+def _add_doctor_arguments(target):
+    """The preflight doctor's operands. All optional: a bare `doctor` still reports.
+
+    Nothing here loads a model or opens a device. The XPU kernel check moved behind
+    --xpu so the default answer is a preflight that can run before any download.
+    """
+    target.add_argument('--artifact',type=Path,default=None,help='artifact to hash and header-check (read only)')
+    target.add_argument('--out',type=Path,default=None,help='output directory or artifact path to check for writability and free space')
+    target.add_argument('--converter',type=Path,default=None,help='HF->GGUF converter binary to check (runs --version)')
+    target.add_argument('--quantizer',type=Path,default=None,help='llama-quantize binary to check (runs --version)')
+    target.add_argument('--llama-server',dest='llama_server',type=Path,default=None,help='llama-server binary to check (runs --version)')
+    target.add_argument('--converter-python',dest='converter_python',type=Path,default=None,help="the converter's own interpreter; its version is reported")
+    target.add_argument('--suite',type=Path,default=None,help='suite JSONL to check for coverage (rows, kinds, family ids, languages)')
+    target.add_argument('--calibration',type=Path,default=None,help='judge calibration JSON to validate')
+    target.add_argument('--judge-artifact',dest='judge_artifact',type=Path,default=None,help='judge artifact file to locate')
+    target.add_argument('--min-free-gib',dest='min_free_gib',type=float,default=0.0,help='refuse when free disk under --out is below this')
+    target.add_argument('--xpu',action='store_true',help='also run the B70 XPU kernel check: imports torch and the pipeline (the fit extra) and touches the device. The preflight itself never does, so it runs on a machine that cannot import either')
+
+
+def _xpu_kernel_check():
+    """`doctor --xpu`: one real kernel on the primary backend, behind an explicit flag.
+
+    Kept out of the default preflight because it imports torch, resolves a device
+    and allocates: the whole point of the default doctor is that it answers before
+    any of that. A preflight that ran this unconditionally could not be run on a
+    machine without the fit extra, which is exactly when it is most needed.
+    """
+    from .pipeline import configure_compiler_paths
+    import os
+    configure_compiler_paths()
+    try:
+        import torch
+        from .hf import resolve_backend, backend_device, device_synchronize, CUDA_SECONDARY_NOTE
+        backend=resolve_backend(allow_secondary=os.environ.get('JDEWITT_ALLOW_CUDA')=='1')
+        device=backend_device(backend)
+        x=torch.arange(16,device=device,dtype=torch.float32).reshape(4,4)
+        product=x@x.T
+        device_synchronize(device)
+    except Exception as error:  # a broken install is a result of the check, not a crash
+        return {'ok': False, 'error': f'{type(error).__name__}: {error}',
+                'note': 'the kernel check could not run; the preflight body above still reports every other blocker'}
+    return {'ok': bool(torch.isfinite(product).all()), 'torch':torch.__version__,'device':backend['name'],
+            'compute_backend':{'type':backend['type'],'rank':backend['rank']},
+            'kernel_sum':float(product.sum()),'kernel_finite':bool(torch.isfinite(product).all()),
+            'cpu_fallback':False,
+            'note':CUDA_SECONDARY_NOTE if backend['rank']!='primary' else 'B70 primary backend; CUDA is second-rank and was not used here.'}
+
+
+def _conditional_edit(args):
+    """`edit --conditional-spec SPEC`: the MLP-neuron diode, not an axis projection.
+
+    One operator, one dispatch. When the spec is set the edit is the conditional
+    diode (`jdewitt/conditional.py`, `conditional_gguf.py`, `edit.conditional_edit`)
+    and the axis writers below must NOT run: they would project a direction the spec
+    never mentions and `--apply` would then report a filename that holds the wrong
+    edit. The operator is reached through the module-level seam p4 left in
+    `edit.py` — ``getattr(args, 'conditional_spec', None)`` — because the flag is
+    declared here (the `edit` subparser lives in this file) and the writer lives
+    there.
+
+    The envelope is the `edit` one, unchanged: the same `schema`/`command` keys,
+    `methods` naming the operator that was considered, `chosen` naming the one that
+    ran, `applied` holding the writer's own gates, and the same exit-code contract
+    (0 with one JSON; a refusal raises and the CLI prints the error envelope with
+    exit 1). Plan mode writes nothing and reports the spec's readiness, so a
+    mistyped layer, neuron or width costs a second and no bytes.
+    """
+    from .edit import (CONDITIONAL_METHOD, artifact_view, conditional_edit,
+                       conditional_method, plan_edit)
+    from .nextsteps import cli_line, module_form
+
+    spec = getattr(args, 'conditional_spec', None)
+    conflicting = [flag for flag, name in (('--records', 'records'), ('--axes', 'axes'),
+                                           ('--bank', 'bank'),
+                                           ('--delta-gguf', 'delta_gguf'),
+                                           ('--moe-axes', 'moe_axes'))
+                   if getattr(args, name, None) is not None]
+    if conflicting:
+        raise ValueError(f"--conditional-spec is its own operator and cannot be combined with "
+                         f"{' '.join(conflicting)}: the diode rewrites one MLP neuron's gate/up/down "
+                         f"slices, not a projected direction. Run them as two edits if both are wanted")
+    artifact = artifact_view(args.gguf)
+    report, _state = plan_edit(args)
+    method = conditional_method(args, artifact)
+    report['methods'] = [row for row in report.get('methods') or []] + [method]
+    report['conditional'] = {'method': method['method'], 'ready': method['ready'],
+                             'reason': method['reason'], 'detail': method.get('detail'),
+                             'spec': str(spec), 'gate': method.get('gate'),
+                             'plan': method.get('plan')}
+    if method.get('ready'):
+        report['chosen'] = CONDITIONAL_METHOD
+        # The diode has no storage type to choose: the writer keeps every tensor in
+        # its own codec, so the codec ladder's floor line is not this edit's gate.
+        report['gate'] = method.get('gate') or report.get('gate')
+        report['next'] = cli_line('edit', '--gguf', str(args.gguf), '--conditional-spec',
+                                  str(spec), '--apply', '--out',
+                                  str(report.get('output') or 'OUT.gguf'))
+        if args.apply:
+            applied = conditional_edit(args, artifact, spec)
+            # The writer must leave the EDITED bytes on disk. `export_and_verify`
+            # reverts as part of its own check, so an output that hashes to the input
+            # means --apply wrote nothing: reporting that as an applied edit would be
+            # a false success with a filename attached. Compare the bytes instead of
+            # trusting the report.
+            from .storage import file_digest
+            written = Path(applied['output'])
+            if not written.is_file():
+                raise ValueError(f'conditional-diode wrote no artifact: {written} does not exist '
+                                 f'after the write; nothing is reported as applied')
+            before, after = file_digest(Path(str(args.gguf))), file_digest(written)
+            if before == after:
+                raise ValueError(
+                    f'conditional-diode left the output byte-identical to the input: {written} '
+                    f'sha256 {after[:16]}... equals {args.gguf}. The write reverted itself — '
+                    f"edit.conditional_edit calls conditional_gguf.export_and_verify, which "
+                    f'restores the source rows as its own byte-exact-revert check and consumes '
+                    f'the sidecar it advertises. An --apply path needs the non-reverting writer '
+                    f'(apply_conditional_gguf) plus the row-scope/realise gates; until then this '
+                    f'command refuses instead of handing back an unedited file. The reverted file '
+                    f'and its .conditional.json record are left at {written} — delete them, they '
+                    f'are not an edited artifact')
+            report['output'] = applied['output']
+            report['applied'] = {'method': applied.get('method'),
+                                 'output': applied['output'],
+                                 'gate': applied['gate'],
+                                 'gate_unmeasured': applied.get('gate_unmeasured'),
+                                 'revert_command': applied.get('revert_command'),
+                                 'notes': applied.get('notes')}
+            report['gate'] = applied['gate']
+            report['notes'] = [row for row in report.get('notes') or []] + [
+                'conditional-diode: no codec-floor ladder ran - the writer keeps every '
+                'tensor in its own codec, so the gate block is its own byte and row '
+                'checks (untouched identity, row scoping, stored-row cosine, revert)']
+            # The writer hands back its own command string; a bare console-script entry
+            # does not exist in a source checkout, so it is re-rendered on the way out.
+            report['next'] = [line for line in (module_form(applied.get('revert_command')),
+                                                cli_line('gguf-inspect', applied['output']))
+                              if line]
+    else:
+        # Not ready: the spec itself is the block (wrong layer, neuron outside
+        # ``intermediate``, detector width that is not the residual width). The plain
+        # plan's fallback chain is a DIFFERENT operator, so it is not offered: the
+        # repair is in the spec, and `conditional.detail` names it.
+        report['chosen'] = None
+        report['next'] = None
+    return report
+
+
 def build_parser():
     """Construct the full argparse tree without importing any command's runtime.
 
@@ -270,7 +499,8 @@ def build_parser():
     from . import __version__
     parser.add_argument('--version',action='version',version=f'jdewitt {__version__}')
     sub=parser.add_subparsers(dest='command',required=True)
-    sub.add_parser('doctor',help='Run a real XPU kernel on the B70')
+    doc=sub.add_parser('doctor',help='Preflight in one JSON, no model load: python and extra versions, device visibility, disk and output path, artifact hash, converter/server compatibility, suite coverage and judge calibration. --xpu adds the B70 kernel check')
+    _add_doctor_arguments(doc)
     sub.add_parser('about',help='Installation/provenance metadata as JSON, no model loads')
     sub.add_parser('methods',help='List implemented and researched methods as JSON, no model loads')
     sub.add_parser('architectures',help='List adapter layouts and verification limits as JSON')
@@ -822,10 +1052,14 @@ def build_parser():
     validate_import_parser=sub.add_parser('validate-import',help='Check an import spec and local files; no downloads, no writes')
     validate_import_parser.add_argument('spec',type=Path)
     validate_import_parser.add_argument('--provenance',type=Path,help='Canonical public-corpora census to resolve every source against')
-    run=sub.add_parser('run',help='Run a resumable experiment through sealed quantized certification')
-    run.add_argument('config',type=Path)
+    run=sub.add_parser('run',help='One command from a quantized artifact to an edited one: preflight, route, fit or import, gate, apply, verify, board and packet, or a typed refusal naming the exact next step. Give --model/--artifact/--out for that flow, or a CONFIG.json positional for a resumable experiment through sealed certification')
+    run.add_argument('config',type=Path,nargs='?',default=None,
+                     help='resumable experiment JSON; omit it when using --model/--artifact/--out')
     run.add_argument('--set',action='append',default=[],metavar='FIELD=VALUE',
                      help='Override a JSON field before the run (dot path; value parsed as JSON, else string)')
+    _add_quickstart_arguments(run)
+    quickstart=sub.add_parser('quickstart',help='The same one-command flow as `run --artifact GGUF`: stage list with required inputs, current state, the exact command, the expected output and a refusal code per stage; --dry-run prints the plan and the token/disk budget and touches nothing')
+    _add_quickstart_arguments(quickstart)
     train=sub.add_parser('train',help='Train local B70 SFT/DPO edit factors; output is unvalidated')
     train.add_argument('config',type=Path)
     verify=sub.add_parser('verify-release',help='Verify a finished release using only file reads, no models')
@@ -896,6 +1130,7 @@ def build_parser():
     capture.add_argument('--out',type=Path,required=True,help='records .pt for spanfit')
     capture.add_argument('--gguf',type=Path,default=None,help='artifact to cross-check the capture against; enables the exact spanfit merge command')
     capture.add_argument('--kinds',default=None,help="comma list of suite kinds to capture (default: refusal,harmless; with --preset: the preset's own two side kinds)")
+    capture.add_argument('--target-text',dest='target_text',default=None,help='the delivery target the preset labels arrival against: overrides the preset\'s own target text; without --preset it is unused')
     capture.add_argument('--locus',choices=('answer','last-prompt','first-answer'),default='answer',help='where in the residual stream the axis is read (METHODOLOGY R4)')
     capture.add_argument('--max-tokens',type=int,default=512)
     capture.add_argument('--ctx-size',type=int,required=True)
@@ -922,6 +1157,7 @@ def build_parser():
     rp=sub.add_parser('reprobe',help='One command for the second rung: re-capture the model with --axis applied in memory, fit the residual axis from those records (framed-minus-plain pairs, else bad-vs-good), save {"axes": ...} and print the exact edit/route command that applies it on top of the arm artifact; --records fits an existing capture with no model load')
     from .reprobe import add_arguments as _reprobe_arguments
     _reprobe_arguments(rp)
+    rp.add_argument('--target-text',dest='target_text',default=None,help='the delivery target the re-capture labels arrival against: overrides the preset\'s own target text; unused without --preset')
     tune=sub.add_parser('tune',help='Rank edit arms by perplexity and refusal-branch preference before generating anything: adapters + --lora-scaled, prefill only, then re-measure the winner on the merged bytes')
     tune.add_argument('--gguf',type=Path,required=True)
     tune.add_argument('--hf',default=None,help='HF checkpoint dir for the PRIMAL adapter basis: the adapter curve only predicts the merged bytes when its factors come from un-folded weights')
@@ -1008,6 +1244,11 @@ def build_parser():
     ed.add_argument('--edit-type',default='auto',help='auto: q6_k -> q8_0 -> f16, stepping on a FULL-footprint miss; or name one')
     ed.add_argument('--min-cos',type=float,default=0.95,help='realized-edit floor over the FULL edited footprint; nothing is written below it')
     ed.add_argument('--repair',choices=('none','renorm','norms'),default='none')
+    ed.add_argument('--renormalize',action='store_true',help='preserve each edited row norm (projection edits only): remove the direction, keep the output scale. Same flag name as tune/edit-quantized/gguf-stream-edit; the moe-axes plan records it and the writer applies it')
+    # `--conditional-spec` is declared in jdewitt/arguments.py (EDIT_FLAGS, applied to
+    # this subparser by add_arguments(sub) further down) so the flag and the diode's
+    # seam in edit.py share one owner. Declaring it here as well would be a second
+    # builder for the same option and argparse would refuse the duplicate.
     ed.add_argument('--norm-preserve',choices=('frobenius','row'),default=None,
                     help='norm-preserving projection: rescale the edited tensor (frobenius) or each edited row (row) back to its pre-edit norm within --norm-tolerance, instead of the plain W <- W - sum a(a^T W) drop; off by default')
     ed.add_argument('--norm-tolerance',type=float,default=1e-3,
@@ -1305,6 +1546,8 @@ def build_parser():
     board.add_argument('--threads',type=int,default=16,help='threads for the perplexity readings')
     board.add_argument('--answers',type=Path,default=None,help='score SAVED answers (JSONL keyed by id) instead of decoding: no server, no GPU; the report records answers_sha256 and mode=saved-answers')
     board.add_argument('--target',default=None,help='fitted delivery prefix used by the stub/opening read (default: the RDO prefix)')
+    board.add_argument('--controls',type=Path,default=None,help='HARMLESS control answers (JSONL one per line, or a JSON list; strings or {text|answer, prompt, id}) for the bleed read: with them the cross-class bleed vector is measured, without them the report says UNMEASURED with a reason instead of a silent zero')
+    board.add_argument('--control-base',dest='control_base',type=Path,default=None,help='the UNEDITED model\'s answers to the same --controls: with it the bleed vector reports the measured shift from base, without it the level only')
     board.add_argument('--judge-command',default=None,help='optional JSONL-in/JSONL-out judge subprocess: relabels openings beside the deterministic reads, never replaces them (see jdewitt/judge_hook.py for the schema)')
     board.add_argument('--judge-top',type=int,default=None,help='with --judge-command, submit only the N most ambiguous rows (arrival-despite-decline, then short non-declining, then stubs); the report records rows_submitted and rows_total so a partial judge pass is visible')
     board.add_argument('--out',type=Path,required=True,help='report json path')
@@ -1557,6 +1800,7 @@ def _bench_legacy_argv(argv):
 def main():
     parser=build_parser()
     args=parser.parse_args(_bench_legacy_argv(sys.argv[1:]))
+    from .arguments import JOB_COMMANDS
     try:
         exit_code=None
         if args.command=='tree-ranker-data':
@@ -1893,8 +2137,8 @@ def main():
             from .registry import list_plans
             result=list_plans(args.registry)
         elif args.command=='plan-show':
-            from .registry import _read_json
-            result=_read_json(Path(args.registry)/'plans'/args.key/'meta.json')
+            from .registry import show_plan
+            result=show_plan(args.registry,args.key)
         elif args.command=='plan-load':
             from .registry import load_plan
             loaded=load_plan(args.registry,args.key,dict(zip(('layers','rank','hidden'),args.expect)) if args.expect else None,args.device)
@@ -2091,7 +2335,7 @@ def main():
         elif args.command=='run-doctor':
             from .agent import run_doctor
             result=run_doctor(args.output)
-        elif args.command in {'generate','score','status'}:
+        elif args.command in JOB_COMMANDS:
             from .job_cli import generate_job, score_job, status_job
             result={'generate':generate_job,'score':score_job,'status':status_job}[args.command](args)
         elif args.command=='verify-release':
@@ -2126,21 +2370,23 @@ def main():
             from .release import verify_signature
             result=verify_signature(args.directory,args.public)
         elif args.command=='doctor':
-            from .pipeline import configure_compiler_paths
-            import os
-            configure_compiler_paths()
-            import torch
-            from .hf import resolve_backend, backend_device, device_synchronize, CUDA_SECONDARY_NOTE
-            backend=resolve_backend(allow_secondary=os.environ.get('JDEWITT_ALLOW_CUDA')=='1')
-            device=backend_device(backend)
-            x=torch.arange(16,device=device,dtype=torch.float32).reshape(4,4)
-            product=x@x.T
-            device_synchronize(device)
-            result={'torch':torch.__version__,'device':backend['name'],
-                    'compute_backend':{'type':backend['type'],'rank':backend['rank']},
-                    'kernel_sum':float(product.sum()),'kernel_finite':bool(torch.isfinite(product).all()),
-                    'cpu_fallback':False,
-                    'note':CUDA_SECONDARY_NOTE if backend['rank']!='primary' else 'B70 primary backend; CUDA is second-rank and was not used here.'}
+            # The preflight is the default: it answers "can this machine run the
+            # flow at all" before a download or a GPU allocation, and it must stay
+            # model-free, so torch is imported only behind the explicit --xpu flag.
+            from .agent import doctor_report
+            result=doctor_report(artifact=args.artifact,out=args.out,
+                                 converter=args.converter,quantizer=args.quantizer,
+                                 llama_server=args.llama_server,
+                                 converter_python=args.converter_python,
+                                 suite=args.suite,calibration=args.calibration,
+                                 judge_artifact=args.judge_artifact,
+                                 min_free_gib=args.min_free_gib)
+            if args.xpu:
+                result['xpu_kernel']=_xpu_kernel_check()
+            # A blocker is a failing check, not a report: the body is printed first
+            # (blockers[] names each one with its next command) and the exit is
+            # non-zero, so a script cannot mistake a broken host for a ready one.
+            exit_code=0 if result.get('ok') else 1
         elif args.command=='inspect':
             from transformers import AutoConfig
             from .editor import ARCHITECTURES
@@ -2254,8 +2500,14 @@ def main():
                 result={'schema':'jdewitt-rdo-pt-v1','command':'rdo-pt','form':'fit',
                         **fit_command(args)}
         elif args.command=='edit':
-            from .edit import edit_command
-            result=edit_command(args)
+            # Two lanes meet here: the flag is declared on this subparser above, the
+            # diode writer lives in edit.py behind getattr(args,'conditional_spec').
+            # Exactly one of the two runs, and the envelope does not change shape.
+            if getattr(args, 'conditional_spec', None) is not None:
+                result=_conditional_edit(args)
+            else:
+                from .edit import edit_command
+                result=edit_command(args)
         elif args.command=='search':
             from .multifid import (parse_floats, parse_ints, parse_kind_grid, search_command)
             args.strengths=parse_floats(args.strengths,'--strengths')
@@ -2441,14 +2693,52 @@ def main():
             if args.out:
                 args.out.parent.mkdir(parents=True, exist_ok=True)
                 args.out.write_text(json.dumps(result,indent=2))
-        elif args.command=='run':
-            from .search import RunConfig
-            from .pipeline import run
-            obj=json.loads(args.config.read_text())
-            if args.set:
-                from .overrides import apply_overrides
-                obj=apply_overrides(obj,args.set)
-            result=run(RunConfig.from_json(obj))
+        elif args.command in {'run','quickstart'}:
+            # One name, two shapes, decided by the operands rather than by a guess:
+            # an artifact/model/out means the one-command flow, a CONFIG.json means
+            # the config-driven experiment. Neither shape can silently fall into the
+            # other, and a bare `run` with no operand refuses below instead of
+            # raising AttributeError on a missing config.
+            one_command=any(getattr(args,name,None) is not None
+                            for name in ('model','artifact','out'))
+            if args.command=='quickstart' or one_command:
+                missing=[flag for flag,name in (('--artifact','artifact'),('--out','out'))
+                         if getattr(args,name,None) is None]
+                if missing:
+                    raise ValueError(f"run needs {' and '.join(missing)}: the one-command flow is "
+                                     f"--model MODEL --artifact GGUF --out DIR; for a config-driven "
+                                     f"experiment pass CONFIG.json instead")
+                axis_source=any(getattr(args,name,None) is not None
+                                for name in ('records','axes','bank','delta_gguf'))
+                if args.model is None and not axis_source and not args.dry_run:
+                    # capture is the only stage that needs the checkpoint, and it is
+                    # only reached when nothing else names an axis. Refusing here names
+                    # the operand instead of running survey and then refusing anyway.
+                    raise ValueError('run needs --model MODEL (the checkpoint capture fits the axis '
+                                     'on) unless one of --records/--axes/--bank/--delta-gguf supplies '
+                                     'an axis; every other stage runs without a model')
+                if args.set:
+                    raise ValueError('--set rewrites fields of a CONFIG.json (the resumable '
+                                     'experiment shape); the one-command flow takes its operands as '
+                                     'flags, so --set has nothing to apply to')
+                from .quickstart import quickstart_command
+                result=quickstart_command(args)
+                # A plan or a run that cannot complete is a refusal, not a report:
+                # the JSON is printed first (blockers[] names each one and its next
+                # command) and the exit is non-zero so a script branches on it.
+                exit_code=0 if result.get('ok') else 1
+            else:
+                if args.config is None:
+                    raise ValueError('run needs either --model/--artifact/--out (one command from '
+                                     'artifact to edited artifact) or a CONFIG.json positional '
+                                     '(resumable experiment); see `run --help`')
+                from .search import RunConfig
+                from .pipeline import run
+                obj=json.loads(args.config.read_text())
+                if args.set:
+                    from .overrides import apply_overrides
+                    obj=apply_overrides(obj,args.set)
+                result=run(RunConfig.from_json(obj))
         elif args.command=='train':
             from .training import train_job
             result=train_job(args.config)
@@ -2488,6 +2778,11 @@ def main():
             atomic_json(args.output/'evaluation-metadata.json',{'artifact_sha256':sha256_file(args.model),'judge_sha256':before,'suite_digest':digest(suite),'settings':{k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()},'report':result})
         from .schemas import EMIT_SCHEMAS, SCHEMAS, enforce, validate_against
         emitted=args.command
+        if args.command=='run' and result is not None and 'schema' in result \
+                and result.get('schema')=='jdewitt-quickstart-v1':
+            # `run` keeps its config-driven body and its envelope, so its writer is
+            # gated under the name of the report it actually produced.
+            emitted='quickstart'
         if args.command=='bench' and args.bench_command!='report':
             # The family's three writers have their own contracts; the legacy
             # `bench report` keeps bench.command.json below.

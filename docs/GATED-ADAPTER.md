@@ -188,7 +188,13 @@ operating point reached 0% FPR**.
 
 ## 6. The honest limit
 
-**This needs a serving path that can multiply a delta by a gate. GGUF cannot.**
+**This needs a serving path that can multiply a delta by a gate. A GGUF's *tensors*
+cannot hold one** — that is the scoped `GATED.md` result, not a claim about the
+format: nothing in a stored weight can branch on the input, so the branch has to be
+taken by whatever is decoding. A runtime that evaluates a predicate per prompt can
+do it (this repository's HF path does, in `serve-hf` / `RUNTIME-CONDITIONAL.md`);
+stock llama.cpp at this pinned build applies a LoRA's `B @ A` unconditionally, so
+there the gate needs a serving path that owns the graph.
 
 * llama.cpp applies a LoRA's `B @ A` unconditionally; there is no per-token
   predicate in the graph, and `GATED.md` §2 shows no choice of weight edit can fake

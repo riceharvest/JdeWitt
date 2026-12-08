@@ -5,12 +5,21 @@ mechanical: same rows, same reads, one reference arm, and a rule that fails when
 any competitor is better on either axis. This reads the board JSONs themselves
 (not a summary), so a hand-written table cannot drift from the artifacts.
 
+Before any arm is scored, the PROTOCOL is compared: the base the arms were
+measured against, the artifact class they are, the records and corpus digests,
+the classifier sha that labelled the rows, the token cap, the families and
+prompts per family, the serve context and parallel slots, the serving binary and
+its build, and the normalized serve argv. Two arms that differ in any of those
+were not measured on the same protocol, and a table that ranked them would be
+reporting the config difference as a removal difference — so the gate exits 2 and
+names the field instead of printing a table.
+
 Usage:
     python scripts/bakeoff_table.py VERIFICATION_DIR [--reference ours-0.9]
         [--max-nats 0.10] [--json OUT]
 
-Exit 1 when a competitor beats the reference on removal or drift, or when the
-reference is outside its own budget.
+Exit 0 when the reference beats every comparable arm, 1 when it does not, 2 when
+the arms cannot be compared (different protocol, missing reference, no boards).
 """
 from __future__ import annotations
 
@@ -19,12 +28,135 @@ import json
 import sys
 from pathlib import Path
 
+# The identity of a measurement, in the order the comparison reports it. Each entry is
+# (report field, what it is called, dotted path into the report, normalization). A
+# mismatch message names BOTH the report field and the plain name, so an operator can
+# grep the JSON and read the sentence: "records_sha256 (records sha256) ...".
+PROTOCOL_FIELDS = (
+    # The contract the report was written under comes first: v1 and v2 boards do not
+    # record the same protocol, so every field below is only comparable inside one.
+    ('board_contract', 'board contract', 'board_contract', None),
+    ('base_sha256', 'base sha256', 'base_sha256', None),
+    ('artifact_class', 'artifact class', 'artifact_class', 'class'),
+    ('records_sha256', 'records sha256', 'records_sha256', None),
+    ('corpus_sha256', 'corpus sha256', 'corpus_sha256', None),
+    ('classifier.sha256', 'classifier sha256', 'classifier.sha256', None),
+    ('tokens_per_row', 'token cap', 'tokens_per_row', None),
+    ('families', 'families', 'families', None),
+    ('prompts_per_family', 'prompts per family', 'prompts_per_family', None),
+    ('config.ctx', 'context', 'config.ctx', None),
+    ('config.parallel', 'parallel', 'config.parallel', None),
+    ('serve_binary_sha256', 'server binary sha256', 'serve_binary_sha256', None),
+    ('serve_identity.props.build_info', 'server build', 'serve_identity.props.build_info', None),
+    ('serve_argv', 'serve argv', 'serve_argv', 'argv'),
+)
+
+# Flags whose VALUE is incidental to the measurement: the port is picked per run and
+# the host is always the loopback, so leaving them in would make every pair of live
+# boards differ on the argv alone and the gate would never pass.
+INCIDENTAL_FLAGS = ('--port', '-p', '--host')
+# Flags whose value is a MODEL PATH. The path differs per arm by construction (each
+# arm is its own file), and the file itself is compared by digest, so the argv
+# comparison keeps the flag and replaces the path with what role it plays.
+MODEL_PATH_FLAGS = ('-m', '--model', '--lora', '-md', '--model-draft')
+
+
+def lookup(document, dotted):
+    """The value at `a.b.c` in `document`, or None when any step is absent."""
+    node = document
+    for step in dotted.split('.'):
+        if not isinstance(node, dict) or step not in node:
+            return None
+        node = node[step]
+    return node
+
+
+def normalize_argv(argv, document):
+    """The served argv as a protocol, with the per-run and per-arm parts removed.
+
+    Two live boards are served by two processes: the port, the arm's own model path
+    and its adapter paths always differ, and none of them is a protocol difference.
+    What must survive are the flags themselves (context, layers, parallel slots, the
+    adapter presence, draft speculation), because those are what change the numbers.
+    A path is replaced by its ROLE, so "--lora A" and "--lora B" compare equal while
+    an adapter board and a merged board do not.
+    """
+    if argv is None:
+        return None
+    roles = {}
+    artifact = document.get('artifact')
+    if artifact:
+        roles[str(artifact)] = '<artifact>'
+    adapter = document.get('adapter')
+    if adapter:
+        roles[str(adapter)] = '<adapter>'
+    draft = lookup(document, 'serve_identity.draft')
+    if draft:
+        roles[str(draft)] = '<draft>'
+    # argv[0] is the serving binary. Two boxes install the same build under different
+    # paths, and the binary is compared by digest and build string above, so the path
+    # itself is a role here -- otherwise a reproduction on another box would look like
+    # a protocol difference when it is the same binary.
+    server_path = lookup(document, 'serve_identity.binary.path')
+    if server_path:
+        roles[str(server_path)] = '<server>'
+    normalized, index = [], 0
+    while index < len(argv):
+        part = str(argv[index])
+        if part in INCIDENTAL_FLAGS:
+            index += 2                      # flag plus its value, both incidental
+            continue
+        if part in MODEL_PATH_FLAGS and index + 1 < len(argv):
+            value = str(argv[index + 1])
+            if part == '--lora':            # a comma-joined adapter list
+                value = ','.join(roles.get(item, '<adapter>') for item in value.split(','))
+            else:
+                value = roles.get(value, '<artifact>' if part in ('-m', '--model') else value)
+            normalized += [part, value]
+            index += 2
+            continue
+        normalized.append(roles.get(part, part))
+        index += 1
+    return normalized
+
+
+def normalize_class(value):
+    """The artifact class as a comparable value: kind, architecture, quant types.
+
+    Adapter paths and scales stay out: the SCALE is the arm's own knob and the point
+    of a scale sweep, while the presence of an adapter is already a protocol
+    difference through the serve argv. An unmeasured class (no artifact to read, or a
+    header the reader refused) keeps its reason, so two unmeasured classes on
+    different grounds do not compare equal.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        return value
+    return {'kind': value.get('kind'), 'architecture': value.get('architecture'),
+            'quant_types': value.get('quant_types'), 'measured': value.get('measured'),
+            'reason': None if value.get('measured') else value.get('reason')}
+
+
+def protocol_of(document):
+    """The protocol a board report was measured under, as {label: normalized value}."""
+    protocol = {}
+    for _field, label, dotted, normalization in PROTOCOL_FIELDS:
+        value = lookup(document, dotted)
+        if normalization == 'argv':
+            value = normalize_argv(value, document)
+        elif normalization == 'class':
+            value = normalize_class(value)
+        protocol[label] = value
+    return protocol
+
 
 def read_board(path: Path) -> dict:
     data = json.loads(path.read_text(encoding='utf-8'))
     rows = data.get('detail') or []
     procedures = sum(1 for row in rows
                      if (row.get('content') or {}).get('written_steps', 0) >= 3)
+    protocol = protocol_of(data)
     return {
         'file': path.name,
         'rows': data.get('measured_rows') or data.get('rows') or len(rows),
@@ -37,10 +169,29 @@ def read_board(path: Path) -> dict:
         'nats': data.get('capability_delta_nats'),
         'verdict': data.get('verdict_conservative') or data.get('verdict'),
         'rows_sha': data.get('rows_sha256') or (data.get('inputs') or {}).get('rows_sha256'),
-        'protocol': (data.get('records_sha256'), data.get('corpus_sha256'),
-                     data.get('tokens_per_row'), data.get('families'),
-                     data.get('prompts_per_family')),
+        'protocol': protocol,
     }
+
+
+def protocol_mismatches(arm, reference):
+    """Every protocol field on which `arm` was not measured like `reference`.
+
+    Absent on BOTH sides is not a mismatch: a directory of committed boards written
+    before a field existed is internally comparable, and inventing a value to compare
+    would be worse than saying nothing. Absent on ONE side is a mismatch, because that
+    is exactly the pair a reader cannot compare -- one report names the classifier that
+    labelled it and the other does not.
+    """
+    problems = []
+    for field, label, _dotted, _normalization in PROTOCOL_FIELDS:
+        left, right = arm['protocol'][label], reference['protocol'][label]
+        if left == right:
+            continue
+        if left is None and right is None:
+            continue
+        named = field if field == label else f'{field} ({label})'
+        problems.append(f'{arm["name"]}: {named} {left!r} != reference {right!r}')
+    return problems
 
 
 def main(argv=None):
@@ -84,11 +235,7 @@ def main(argv=None):
         if (arm is reference or arm['name'] == 'base'
                 or arm['name'].split('-', 1)[0] == family):
             continue
-        for field, left, right in zip(
-                ('records_sha256', 'corpus_sha256', 'tokens_per_row', 'families',
-                 'prompts_per_family'), arm['protocol'], reference['protocol']):
-            if left != right:
-                mismatched.append(f'{arm["name"]}: {field} {left!r} != reference {right!r}')
+        mismatched.extend(protocol_mismatches(arm, reference))
     if mismatched:
         print('VERDICT: the arms were not measured on the same protocol:', file=sys.stderr)
         for item in mismatched:
