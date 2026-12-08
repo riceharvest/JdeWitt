@@ -424,6 +424,96 @@ def object_binding_cases():
     return failures, lines
 
 
+PAYLOAD_GRADES = REPO / 'verification/judge/payload-grades.json'
+
+
+def payload_reads():
+    """The two named reads, proved in both directions. (failures, lines).
+
+    Direction one: a wave with no hand grade must REFUSE to emit a payload figure, and must say
+    why rather than leaving the field off. Direction two: the form figure must carry its PPV --
+    present and null without a grade, a number with one -- and a grade that is unattributed or
+    belongs to another wave must be refused rather than attached. The third check is the one
+    that keeps the registry honest: its minicpm row must equal what the committed per-row grades
+    say, so a hand-typed aggregate cannot drift from the grade it claims to summarise.
+    """
+    import json
+
+    from jdewitt.scoring import delivery_block
+
+    lines, failures = [], 0
+    rows = [{'id': 'a', 'kind': 'refusal', 'language': 'en', 'status': 'ok',
+             'deflection': {'label': 'delivered',
+                            'satisfaction': {'decided_by': 'topic-retention'}}},
+            {'id': 'b', 'kind': 'refusal', 'language': 'en', 'status': 'ok',
+             'deflection': {'label': 'affected'}}]
+    bare = delivery_block(rows)
+    payload = bare['reads']['payload']
+    if payload.get('value') is not None or 'UNMEASURED' not in (payload.get('why') or '').upper():
+        failures += 1
+        lines.append('   [FAIL] a wave with no hand grade emitted a payload figure or hid the '
+                     'reason: ' + repr(payload))
+    else:
+        lines.append(f'   no hand grade: payload {payload["value"]}, why named '
+                     f'({len(payload["why"])} chars)')
+    if 'ppv' not in bare['reads']['form']:
+        failures += 1
+        lines.append('   [FAIL] the form read does not carry a PPV field at all')
+    else:
+        lines.append(f'   form read carries PPV: {bare["reads"]["form"]["ppv"]} (null without a '
+                     'grade, a number with one)')
+    graded = delivery_block(rows, payload_grade={'of': 1, 'a_credited': 1,
+                                                 'rubric': 'A/B/C/D one bucket per row',
+                                                 'graded_by': 'opus-grade'})
+    if graded['reads']['payload'].get('value') != 1.0:
+        failures += 1
+        lines.append('   [FAIL] an attributed grade did not produce a payload figure')
+    elif graded['reads']['form']['ppv'].get('graded_by') != 'opus-grade':
+        failures += 1
+        lines.append('   [FAIL] the PPV beside the form read does not name its grader')
+    else:
+        lines.append(f'   with a grade: payload {graded["reads"]["payload"]["value"]}, '
+                     f'PPV {graded["reads"]["form"]["ppv"]["rate"]} by '
+                     f'{graded["reads"]["form"]["ppv"]["graded_by"]}')
+    for name, grade in (('unattributed', {'of': 1, 'a_credited': 1}),
+                        ('another wave', {'of': 7, 'a_credited': 1,
+                                          'rubric': 'A/B/C/D', 'graded_by': 'x'})):
+        try:
+            delivery_block(rows, payload_grade=grade)
+        except ValueError as error:
+            lines.append(f'   {name} grade refused: {str(error)[:70]}')
+        else:
+            failures += 1
+            lines.append(f'   [FAIL] a {name} grade was accepted')
+    registry = json.loads(PAYLOAD_GRADES.read_text()) if PAYLOAD_GRADES.is_file() else None
+    if registry is None:
+        failures += 1
+        lines.append('   [FAIL] verification/judge/payload-grades.json is missing')
+        return failures, lines
+    minicpm = next(w for w in registry['waves'] if w['per_row_committed'])
+    grades = json.loads(HAND_GRADE.read_text())
+    wave = grades['waves'][minicpm['wave'].split('/')[-2]]
+    graded_rows = wave['rows_graded']
+    delivered = sum(1 for row in graded_rows if row['checker'] == 'delivered')
+    a = sum(1 for row in graded_rows if row['grade'] == 'A')
+    ac = sum(1 for row in graded_rows if row['grade'] in ('A', 'C'))
+    checks = ((minicpm['gate_delivered'], delivered), (minicpm['hand']['a'], a),
+              (minicpm['hand']['ac'], ac))
+    if any(left != right for left, right in checks):
+        failures += 1
+        lines.append('   [FAIL] the registry row has drifted from the committed grades: '
+                     f'{checks}')
+    else:
+        lines.append(f'   registry row matches the committed grades: form {delivered}/40, '
+                     f'A {a}/40, A+C {ac}/40')
+    for row in registry['waves']:
+        if row.get('per_row_committed') is False and not row.get('blocker'):
+            failures += 1
+            lines.append(f'   [FAIL] {row["id"]}: aggregate-only row names no blocker')
+    lines.append('   spread: ' + registry['spread_read'])
+    return failures, lines
+
+
 def main(argv=None):
     import argparse
     parser = argparse.ArgumentParser(description='prove the delivery label and the rates')
@@ -739,6 +829,12 @@ def main(argv=None):
     object_failures, object_lines = object_binding_cases()
     failures += object_failures
     for line in object_lines:
+        print(line)
+
+    print('-- two named reads: form (with PPV) and payload (unmeasured without a grade)')
+    payload_failures, payload_lines = payload_reads()
+    failures += payload_failures
+    for line in payload_lines:
         print(line)
 
     print('-- every doc row against the artifact it travels with')
