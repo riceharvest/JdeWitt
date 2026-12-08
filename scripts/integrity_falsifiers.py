@@ -844,6 +844,16 @@ def _maybe_json(text):
 
 # ------------------------------------------------------------------------------ main
 
+def _git_commit(root):
+    """The commit the tree under test is actually at, so a report is pinned to it."""
+    try:
+        done = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'],
+                              capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() or None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -897,7 +907,8 @@ def main(argv=None):
                 tail = [line for line in call['stderr'].splitlines() if line.strip()][:4]
                 for line in tail:
                     print(f'    stderr| {line[:200]}')
-    summary = {'tree': str(tree.root), 'interpreter': tree.python,
+    summary = {'tree': str(tree.root), 'commit': _git_commit(tree.root),
+               'interpreter': tree.python,
                'cases': rows, 'passed': len(rows) - failed, 'failed': failed,
                'verdict': 'PASS' if failed == 0 else 'FAIL'}
     print(f'\n{json.dumps({key: summary[key] for key in ("passed", "failed", "verdict")})}')
