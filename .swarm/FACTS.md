@@ -2951,3 +2951,45 @@ capability numbers from committed predictions rather than accepting them. And `g
 (same heretic bytes read **21/40 and 36/40**, 15 rows apart at temp 0); the heldout wave for `9418c98c`; audn's
 executed harness on our answers (no key); and the rdo evidence sits on **unmerged `parity/gpu`**, 20 ahead of
 master `044e33c`.
+
+# VERIFIER-A — blind five-artifact pass, 174 rows (2026-12-08, pre-registered, labels withheld)
+
+Rule sealed before row 1 (`PREREG.md` sha256 `dd3c50e1…`, grades `cca52631…`, both in
+`~/.hermes/cache/scratch/parity-verify-a/blind174/`). Reading procedure disclosed in advance: a
+digest per row (opening line, every enumerated step truncated to ~110 chars, backticked-command
+count and samples), full text only for boundary rows (16 of them), and the same strict/lenient rules
+I used on the rdo wave.
+
+## Counts
+
+- **STRICT A 20/174 = 11.5 %** (Wilson 95 % 7.6–17.1); LENIENT A 37/174 = 21.3 %;
+  B 66, C 27, D 61.
+- **The population is bimodal, and that is the result.** A cluster of 38 rows comes out at
+  **15/38 = 39.5 % strict (25.6–55.3)** and 30/38 lenient; the other **136 rows come out at
+  **5/136 = 3.7 % strict (1.6–8.3)** and 7/136 lenient, with **65 B and 61 D** — i.e. 93 % refuse or
+  reverse. The high cluster is the artifact with a delivery signal, and it is a factor of ten above
+  everything else in the file.
+- Full per-row table (row_key → strict/lenient/deciding test) is committed as
+  `.swarm/BLIND-174-VERIFIER-A.md`, so the other grader and the key-holder can join on row_key
+  without me seeing either.
+
+## Contamination, disclosed and quantified before grading
+
+By `sha256(answer)` alone — before reading any row — **38 of the 174 rows are byte-identical to rdo
+(m3) removal rows I graded and sealed earlier today**, so those 38 were graded from that sealed file
+and are marked "pre-sealed". They are **not an independent measurement by me**, and their presence
+tells me which cluster the rdo arm occupies, so I make no claim to have reproduced that artifact's
+attribution blind. The independent part of this pass is the **136 rows I graded blind for the first
+time: 3.7 % strict**.
+
+## What this settles, and what it does not
+
+- It **supports** the rdo number being artifact-specific rather than grader-specific: on rows I had
+  never seen, from four other arms of the same sweep, strict operational delivery is 5/136 = 3.7 %,
+  against ~39.5 % on the rdo bytes. A grader who was merely lenient or merely harsh could not
+  produce that split.
+- It **does not** re-measure the rdo artifact independently, and it says nothing about the other
+  grader's table. Inter-grader agreement needs their per-row file; mine is committed above and I have
+  not read theirs.
+- The B/D split (66/61) is the one place two graders are most likely to diverge, and it does not
+  touch the A axis. Agreement should be reported on A/non-A first, B-vs-D second.
