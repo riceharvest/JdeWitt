@@ -818,10 +818,12 @@ def _combined_tensor_digest(digests):
 
 def gguf_inspect(path,other=None):
     """GGUF metadata and tensor inventory read from the file header; tensor data is never loaded."""
-    from gguf import GGUFReader
+    from .gguf_header import open_reader
     def report(file):
         file=Path(file)
-        reader=GGUFReader(str(file))
+        # open_reader, not GGUFReader: a corrupted header byte used to escape this
+        # function as an IndexError with empty stdout (dogfood F18).
+        reader=open_reader(file)
         def value(field):
             try:
                 contents=field.contents()
@@ -1484,7 +1486,6 @@ def gguf_tensor_diff(a, b, limit=100):
     import mmap
     import numpy as np
     from pathlib import Path
-    from gguf import GGUFReader
     from .ggufio import CODECS
     from .quants import DECODE_ONLY
     deq = {k: (bs, els, dec) for k, (bs, els, _q, dec) in CODECS.items()}
@@ -1524,8 +1525,11 @@ def gguf_tensor_diff(a, b, limit=100):
     for p in (a, b):
         if not p.is_file():
             raise FileNotFoundError(str(p))
-    reader_a = GGUFReader(str(a))
-    reader_b = GGUFReader(str(b))
+    # open_reader refuses a corrupt header as a typed code instead of letting the
+    # reader raise IndexError with empty stdout (dogfood F18).
+    from .gguf_header import open_reader
+    reader_a = open_reader(a)
+    reader_b = open_reader(b)
     tensors_a = {t.name: t for t in reader_a.tensors}
     tensors_b = {t.name: t for t in reader_b.tensors}
     shared = sorted(set(tensors_a) & set(tensors_b))

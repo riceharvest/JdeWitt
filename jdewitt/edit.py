@@ -209,10 +209,13 @@ def _out_path(args, artifact_path):
 
 def _artifact_view(gguf):
     """Header-only facts an agent (and a refusal) can act on."""
-    from gguf import GGUFReader
     from .gguf_adapters import discover_writeback_targets, gguf_weight_shapes, inferred_hidden_width
+    from .gguf_header import open_reader
 
-    reader = GGUFReader(str(gguf))
+    # Not GGUFReader directly: a corrupted header byte makes it raise IndexError from
+    # inside its own walk, which reached the user as a traceback with empty stdout
+    # (dogfood F18). open_reader validates first and types whatever the reader raises.
+    reader = open_reader(gguf)
     field = reader.fields.get('general.architecture')
     architecture = None if field is None else field.contents()
     shapes = gguf_weight_shapes(gguf, reader=reader, include_experts=True)

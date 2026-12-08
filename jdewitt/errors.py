@@ -347,6 +347,15 @@ EXPLAINER = {
     'STREAM_REVERT_NOT_EXACT': {
         'meaning': 'After restoring every backed-up byte range the artifact digest still does not match the pristine digest the backup recorded, so the revert is not byte-exact and something else changed the file. The backup is kept.',
         'agent_action': 'Do not delete the backup. Restore the artifact from its own source copy and re-run the revert against that; a revert that cannot reproduce the pre-edit digest is evidence the artifact was modified outside this tool.'},
+    'GGUF_HEADER_TRUNCATED': {
+        'meaning': 'The artifact ends inside its GGUF header, mid-string, mid-tensor-info, or before the tensor data starts, so no command can read it. This is what an interrupted download or a cut copy looks like; the message names the offset it needed and the size it found.',
+        'agent_action': 'Re-obtain the artifact (re-download or re-convert) and check its sha256 against the digest you expected; do not edit the file to patch the header. Nothing in this tool repairs a truncated header, and no measurement may be taken from the file as it is.'},
+    'GGUF_HEADER_CORRUPT': {
+        'meaning': 'The bytes are present and still cannot be a GGUF header: wrong magic, a version outside 1..3, a metadata value type or tensor type id no ggml schema defines, a tensor rank outside 1..4, or a metadata/tensor count too large to fit the file. A reader handed this file raises IndexError from inside its own walk, which is why the header is validated before the reader runs.',
+        'agent_action': 'Re-obtain the artifact from its source and verify the digest. If the file came from this tool, that is a bug: report the artifact digest and the named field rather than working around it.'},
+    'GGUF_BODY_OVERRUN': {
+        'meaning': "A tensor's offset and block size put its last byte past the end of the file, so the header describes tensor data the file does not carry. A quantized artifact cut short by a partial copy or a full disk reads this way.",
+        'agent_action': 'Re-obtain or re-export the artifact and check its digest; do not requantize or pad it, because the bytes the header expects are missing, not merely misaligned.'},
     'EDIT_TYPE_NOT_ALLOWED': {
         'meaning': 'The requested --edit-type is outside the types the bank entry measured for this artifact class.',
         'agent_action': 'Pass auto (the ladder intersects the entry\'s types) or one of the entry\'s edit.types; do not widen the entry to the type you want.'},
@@ -774,6 +783,26 @@ def explain_error(code):
         raise ValueError(f'Unknown error code {code!r}; known codes: {", ".join(sorted(EXPLAINER))}')
     return {'code': code, **EXPLAINER[code],
             'envelope': 'Failures print {"error":{"code","type","message","command"}} and, when the refusal knows the recovery step, a "next" command; argument errors exit 2. The full code table is `commands.exit_codes` (0 success, 1 stable failure, 2 argument error, 3 verify had nothing to compare).'}
+
+
+class GgufHeaderRefused(ValueError):
+    """A GGUF header cannot be parsed, so no command reads the artifact; ``code`` says how.
+
+    GGUF_HEADER_TRUNCATED: the file ends inside the header, mid-string, mid-tensor-info,
+    or before the tensor data starts (an interrupted download, a cut copy).
+    GGUF_HEADER_CORRUPT: the bytes are there and still cannot be a GGUF header (wrong
+    magic, a version outside 1..3, a metadata value type no ggml schema defines, a tensor
+    rank outside 1..4, an unknown ggml type id, or a count field too large to fit the
+    file).
+    GGUF_BODY_OVERRUN: a tensor's offset and block size put its last byte past the end of
+    the file, so the header describes data the file does not carry.
+    Raised by jdewitt/gguf_header.py before gguf.GGUFReader sees the bytes: the reader
+    raises IndexError/struct.error on these, which is a traceback with empty stdout, and
+    this tool's rule is a typed refusal instead.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
 
 
 class BudgetExhausted(RuntimeError):
@@ -1494,7 +1523,8 @@ def error_code(exception):
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
                              RepackRefused, RecipeRefused, GraphTraceRefused, GraphAuditRefused,
-                             BackendRefused, BackendPrimitiveUnsupported, EngineRefused)):
+                             BackendRefused, BackendPrimitiveUnsupported, EngineRefused,
+                             GgufHeaderRefused)):
         return exception.code
     for cls, code in ((SearchRejected, 'SEARCH_REJECTED'),
                       (UnsupportedMethod, 'UNSUPPORTED_METHOD'),
