@@ -224,9 +224,11 @@ Currently checkable in a fresh clone:
   inference-side and it ships: `serve-hf` gates a steering vector at runtime
   (`RUNTIME-CONDITIONAL.md`), and `jdewitt/gated_adapter.py` writes the same gate as a
   rank-1 LoRA plus `gate.json` for the HF path (`docs/GATED-ADAPTER.md`). Residual
-  injection on post-norm stacks is the route the parity ledger names, not a shipped path
-  here. The soft monotone attenuation the proof measures is reported as an operator, not a
-  removal.
+  injection on post-norm stacks — the route the parity ledger names — lands with the
+  Phase 4 lane (`jdewitt/residual_inject.py`, and the weight-only diode as
+  `conditional.py` / `conditional_gguf.py` over `docs/CONDITIONAL-GATE.md`); this page
+  states the route, and that lane is where the implementation is. The soft monotone
+  attenuation the proof measures is reported as an operator, not a removal.
 - **The 40-prompt hypothesis is killed on a pre-registered slice.** On 120 rows out of
   sample for both axes the 40-prompt axis opens with the fitted prefix on **78/120**
   against the shipped axis's **94/120**, b = 7 against c = 23, exact McNemar
