@@ -780,7 +780,7 @@ def _records_survey(records_path, view, keep):
         records = load_records(str(records_path))
     except Exception as error:  # noqa: BLE001
         return {'ready': False, 'reason': 'RECORDS_UNREADABLE',
-                'detail': f'{type(error).__name__}: {error}'}
+                'detail': _refusal_text(error)}
     labels = {}
     shape = None
     for meta, rec in records:
@@ -899,6 +899,16 @@ def _input_evidence(artifact, args, inputs, settings, view):
         method, _ = delta_method(_ns(args, inputs, settings, artifact), view)
         evidence['delta_gguf'] = method
     return evidence
+
+
+def _refusal_text(error):
+    """One refusal, read once: no repeated code and no class name in the operator text."""
+    text = str(error)
+    code = getattr(error, 'code', None)
+    for prefix in ((f'{code}: ' if code else None), f'{type(error).__name__}: '):
+        if prefix and text.startswith(prefix):
+            text = text[len(prefix):]
+    return text
 
 
 def _vocab(artifact, view):
