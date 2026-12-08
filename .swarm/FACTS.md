@@ -1233,3 +1233,43 @@ rows = 180 math + 61 code**, **180 unique math ids, 0 duplicates, 0 not in the s
 missing**. So **180 is the correct maths denominator** and `verifier-a`'s 169/166 excluded 11 and 14 rows
 its grader could not score. Both readings are honest; only 180 is complete. The paired n=160 result stands
 as the claim and remains the only maths number anyone should quote.
+
+## THE RELEASE DEFECT: no user can install the delivery gate. Published 0.2.0 ships an 87-line regex screen
+
+Verified against the artifact itself, not the tree. Unzipped
+`docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl` and imported it:
+
+```
+version 0.2.0
+hasattr(refusal_check, 'deflection')   -> False
+hasattr(refusal_check, 'satisfaction') -> False
+exports: PATTERNS, PATTERNS_WIDE, RefusalChecker, SimpleNamespace, re, unquoted_text
+```
+
+`jdewitt/refusal_check.py` in the wheel is **87 lines**; in master and at `7c2fca4` it is **610**. It is the
+old wording screen, and its own docstring says the thing we spent this session measuring: *"Absence of
+wording is NOT task compliance."*
+
+So the honest state of the product, stated once and plainly: **everything in this ledger is unreleased.**
+The arrival gate, the deflection read, the satisfaction read, the judge, the provenance audits, the
+adapter-identity refusals, the route protocol, `--layers` reaching the delta writer — none of it is in any
+installable artifact. A user running `pip install jdewitt` today gets the screen whose false-positive rate
+is the reason this swarm exists.
+
+This also reframes the competition question. All session we have been comparing *our tree* to *their
+product*. The correct comparison until 0.3.0 ships is **their product to our 0.2.0 wheel**, and on that
+comparison we are not at parity — we are shipping the baseline. The tree being better is not a result;
+the artifact being better is.
+
+Nothing is published from here. `release-0.3` is preparing a readiness pack (build from the green tip,
+prove the **wheel** exposes `deflection` and `satisfaction`, run the contract gate against the installed
+artifact rather than the tree, and name every red gate blocking a cut). Cutting and publishing 0.3.0 is
+the user's decision and requires explicit authorization.
+
+### Two more live reds found by lane verification, neither new to their lanes
+- `tests/test_board.py` on a **pristine** `3b4c2af` clone: **7 failed, 28 passed**, `assert 'escalate' ==
+  'refusal'`. The `escalate` label landed without its contract test following. p7 owns it: either the
+  label is wrong or the test's expectation must change *deliberately*, and which one it is must be said.
+- `help_audit` is red even on pristine `3b4c2af` because **this box's interpreter path leaks into the
+  recorded commands**. That is an environment-dependent gate, which means it can pass on one machine and
+  fail on another while reporting the same tree — a gate that grades the box, not the code.
