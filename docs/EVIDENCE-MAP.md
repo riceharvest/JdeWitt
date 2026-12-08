@@ -90,3 +90,29 @@ recipe, REFIT and served at the pinned 4096/4 config, is a measured removal loss
 `plan-apply` is WITHDRAWN, so the plan card stays a roadmap line rather than a
 shipped distribution unit. Equal removal at less capability loss is not established
 until a held-out row clears at the same pinned config, and section IV must say so.
+
+## Docs that restate a matrix count
+
+A count restated in prose is a claim like any other, and it goes stale silently: no
+digest changes when `docs/` says 5 required and the matrix says 6. `--check` therefore
+reads every count in the registered docs (and sweeps `docs/*.md` for restatements it
+has not been told about) and compares it with `verification/releases/matrix.json`,
+naming the file, the line, the quoted value and the true value. The durable fix is to
+point at `docs/EVIDENCE-TABLE.md`, which is generated and re-rendered by this check, so
+a count exists in exactly one committed place and cannot drift.
+
+`docs/releases/<tag>/` is scoped to `<tag>`: a release record is a claim about its tag,
+so its counts are resolved from `git show <tag>:verification/releases/matrix.json`, the
+same way `digest_audit` scopes a release's digests. Read against the working tree,
+correct records look stale -- v0.1.0 says 5 required and v0.2.0 says 2 unmeasured -- and
+"fixing" them would rewrite history. A release record whose directory names no tag
+carrying a matrix is reported unresolvable rather than passed.
+
+Each cell status is its own counter: `failed(removal)` and `failed(reproduction)` are
+different numbers, and `4 failed(removal), 1 failed(reproduction)` states both. A status
+the matrix has no counter for is reported as unknown rather than folded into a
+neighbour, so the vocabulary cannot drift by accident.
+
+Test-suite tallies ("2,823 passed / 47 failed") are not matrix counts even inside a
+paragraph that mentions the matrix, and the check does not read them as one: a false
+positive there would teach readers to ignore the finding.

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "release-matrix",
   "manifest": "verification/releases/matrix.manifest.json",
-  "manifest_digest": "05dbb5b1838fc12e817581c04c3b4d2c6684e0bc6bdca707dacc653c5d66ac3c",
+  "manifest_digest": "f4bfd0f4b6b84204c3542ff05da1a27725629cac58aa62e873a6aa6ecd206658",
   "registered": {
     "pinned": {
       "ctx": 4096,
@@ -1893,7 +1893,7 @@
         "bytes": 16814935904,
         "edited_tensors": 12,
         "footprint": "mlp.down_proj x 12 (blk.29,30,31,36,37,38,39,40,42,43,44,47), re-encoded Q6_K by the codec ladder",
-        "note": "REPRODUCTION FAILED, so this digest is an identity of record, not of a rebuild: a clean rented L40S regenerated the arm from base 1bce504d and produced f5717e36, not d8e1a689 (verification/releases/qwen38-27b/reproduction.json). The 4.0 board at verification/competitors-27b/b70/ describes these bytes and stays the only measurement of them; it is a screen, not a certificate, and no wave can certify an artifact that cannot be rebuilt."
+        "note": "HOST-DEPENDENT, so this digest is an identity of record, not of a rebuild on any machine: on the producing host the declared recipe returns d8e1a689 exactly (three runs, two of them independent controls under different flag and library sets), and a clean rented L40S with the same code, inputs and flags produced f5717e36, the difference being CPU/ISA/BLAS float reduction order in the per-target projection (delivered cos min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612; the plan is identical field by field). Certifying these bytes therefore requires transporting the artifact and asserting its digest on the serving box before the first wave, not re-deriving it (verification/releases/qwen38-27b/reproduction.json, runbook/W3-DIAGNOSIS.md on parity/gpu). The 4.0 board at verification/competitors-27b/b70/ describes these bytes and stays the only measurement of them; it is a screen, not a certificate."
       },
       "packet": "verification/releases/qwen38-27b/packet.json",
       "spec": "verification/releases/qwen38-27b/spec.json",
@@ -1906,40 +1906,68 @@
       "next_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
       "recompute_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
       "reproduction": {
-        "schema_version": 1,
-        "kind": "release-reproduction-record",
-        "lineage": "qwen38-27b",
         "arm": "merged-pertarget-s4.0",
-        "reproduced": false,
-        "expected_artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
-        "expected_artifact_bytes": 16814935904,
-        "regenerated_artifact_sha256_prefix_8": "f5717e36",
-        "regenerated_artifact_sha256": null,
-        "regenerated_artifact_sha256_note": "the full 64-hex digest of the rebuild is not in this clone. The gpu lane reported the 8-hex discriminator to the coordinator; registering the rest needs the lane's run record committed, and it is not.",
-        "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+        "audit": "scripts/release_repro_audit.py",
         "base_matched_protocol": true,
         "base_matched_protocol_note": "the base hash the rebuild served is the one verification/competitors-27b/b70/README.md records and the one the spec declares, so the base operand is not what differs.",
+        "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
         "box": "clean rented L40S",
-        "wall_minutes": 33,
-        "source": "reported by the gpu lane to the coordinator; the run record, its argv and its ledger row are not committed to this clone, so the wall time and the box are external/unrecorded here rather than reproduced from bytes.",
+        "evidence_identity_gap": {
+          "finding": "the artifact's own record cannot name its own input. verification/competitors-27b/b70/edit-apply-s40.json records inputs.axes as a PATH ONLY, /home/dario/ctxprune-v2/jdw-h2h27/axis.pt, and holds no 64-hex digest anywhere in the file (the box-side copy of the same record, /mnt/ssd/jw-27b/edit-s40-apply.json, is the same shape).",
+          "required_field": "the certification contract needs an artifact-input identity field, e.g. artifact.inputs[].{path_scope, sha256, bytes} with sha256 mandatory, so an arm cannot register without a digest for every input its recipe consumed. Proposed to the contract owner; not added unilaterally here.",
+          "what_settles_it": "the axis on the producing host is 1,564,227 B, sha256 ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8, mtime 2026-12-02 17:00 -- it predates the artifact (2026-12-03 23:51) and has not been rewritten since. The local controls reproduce d8e1a689 with exactly those bytes, which a substituted axis could not do. That digest is pinned in runbook/inputs/AXIS.sha256 on parity/gpu (commit f88f28f) and in this spec's arm.axis_sha256, so the gap is closeable forward even though the record itself cannot close it.",
+          "why_it_matters": "path-pinned input identity is a gap independent of reproduction: the record cannot show which bytes produced the artifact, so a later reader has to reproduce the value to establish it."
+        },
+        "expected_artifact_bytes": 16814935904,
+        "expected_artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+        "host_dependence": {
+          "consequence": "no rental will regenerate this artifact from the recipe, so certifying the exact bytes requires transporting them (16,814,935,904 B) and asserting d8e1a689 on the serving box before the first wave, not re-deriving them.",
+          "eliminated": [
+            "merge order, strength and per-layer selection: identical (comparing the two apply records field by field leaves 43 differences, 37 of them paths, interpreter paths and timings, and the remaining 6 are the delivered-cos block itself)",
+            "the quantizer write-back path: JdeWitt's own q6_k writer selected the same codec both times and never hit CODEC_FLOOR",
+            "llama.cpp: not in the edit path at all (the edit is numpy + gguf-py; nothing is served)",
+            "gguf-py: 0.19.0 in both runs",
+            "library versions: ruled out by experiment, not argument -- control A reproduced d8e1a689 with the rented box's numpy 2.5.5 / torch 2.15.0+cpu",
+            "flag set: ruled out the same way -- the flags the artifact record shows and the flags the runbook wrapper shows both land on d8e1a689 here"
+          ],
+          "finding": "the arm reproduces on the producing host and does not reproduce on a different machine: a rented L40S with identical code, inputs (asserted by digest on the box) and flags produced f5717e36 instead of d8e1a689.",
+          "mechanism": "CPU/ISA/BLAS float reduction order in the per-target projection. The plan is identical field by field -- 12 edited tensors, 626,688,000 edited bytes, scale 4.0, per-target, output space, gate ladder q6_k->q8_0->f16 with floor 0.95, chosen codec q6_k, output 16,814,935,904 bytes -- and only the delivered-cosine block moves: min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612, i.e. about 0.002 in one direction on all twelve sampled tensors. A reduction-order change inside the projection explains that; a wrong input, a different codec or a tie-break does not."
+        },
+        "kind": "release-reproduction-record",
+        "lineage": "qwen38-27b",
         "missing_inputs": [
           "records-meas40.pt",
           "axis-h2h27.pt"
         ],
-        "missing_inputs_note": "verification/competitors-27b/b70/README.md states that 'the records and corpus are committed here', but the directory holds only board-corpus.txt and the board reports: records-meas40.pt is absent. axis-h2h27.pt has never been committed; only its sha256 (ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) is. Both files were present on the box that built the committed artifact, which is why its recipe cannot be re-run from the clone.",
-        "refused_waves": "the lane refused to run certification waves against a different artifact and terminated. That refusal is the correct behaviour: a wave measures the bytes it is served, so a wave on f5717e36 would be evidence about a different arm.",
+        "missing_inputs_note": "neither file is in this clone, and they matter differently. axis-h2h27.pt is the merge input: it is not committed, but its sha256 is known (ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) and a copy of those bytes reproduces the artifact on the producing host. records-meas40.pt is not an input to the artifact at all: the artifact record sets inputs.records = null, because that capture fed the 4.0 board, not the merge -- so it is a gap for the board row, not the cause of any byte difference. verification/competitors-27b/b70/README.md states that 'the records and corpus are committed here', but the directory holds only board-corpus.txt and the board reports: records-meas40.pt is absent.",
+        "recorded_from": "the gpu lane's clean-box rebuild and its diagnosis, reported to the coordinator on 2026-12-08",
+        "refused_waves": "the lane refused to run certification waves against a different artifact and terminated. That refusal is correct: a wave measures the bytes it is served, so a wave on f5717e36 would be evidence about a different arm.",
+        "regenerated_artifact_sha256": null,
+        "regenerated_artifact_sha256_note": "the full 64-hex digest of the rented-box rebuild is not in this clone; the lane reported the 8-hex discriminator. Registering the rest needs the lane's run record committed.",
+        "regenerated_artifact_sha256_prefix_8": "f5717e36",
+        "reproduced": false,
+        "reproduced_scope": "`reproduced: false` is scoped to what a certificate has to rest on: a clean checkout plus the listed external artifacts, on an arbitrary clean box, returning the declared digest. The recipe is NOT wrong and the inputs are NOT the cause -- see reproduces_on_producing_host and host_dependence. A first version of this record said the arm 'cannot be rebuilt'; that overstated the defect and is retracted here.",
+        "reproduces_on_producing_host": {
+          "detail": "on the machine that produced the artifact, the same recipe returns d8e1a689 exactly. Two independent controls, not one repeated run: control A used the rented box's flag set and its library set (numpy 2.5.5, torch 2.15.0+cpu); control B used the recorded flag set and the recorded library set (numpy 2.5.4, torch 2.14.1+cpu). Both landed on d8e1a689. A third run, the committed artifact itself at 1091.1 s, is the original.",
+          "evidence": "runbook/W3-DIAGNOSIS.md, 'Local control' table (parity/gpu commit f88f28f); the control artifacts were byte-identical to the committed file and were deleted after their digests were recorded.",
+          "result": true,
+          "runs": 3
+        },
+        "schema_version": 2,
+        "source": "reported by the gpu lane to the coordinator; the diagnosis is committed on that lane's branch as runbook/W3-DIAGNOSIS.md (commit f88f28f on parity/gpu), which is not in this clone, so the wall time and the box are external/unrecorded here rather than reproduced from bytes.",
         "unblock": [
-          "commit the inputs that produced the committed bytes (records-meas40.pt and axis-h2h27.pt), re-run the recipe from the clone and compare the digest with d8e1a689",
+          "transport the exact artifact (16,814,935,904 B), assert d8e1a689 on the serving box before the first request, then run the eleven required waves",
+          "or commit the axis (digest ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) so the recipe reproduces from the clone on the producing host",
           "or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm"
         ],
+        "verdict_rule": "reproduction is checked before every other status: an arm whose declared artifact does not come back from its own recipe on a clean box has no identity a wave could certify from committed bytes alone.",
+        "wall_minutes": 33,
         "what_this_does_not_say": [
           "not a removal failure: no certification wave was run on this arm, so nothing was measured and nothing missed a band",
-          "not a judgement of the merged bytes, which may be exactly what they claim to be; only that they cannot be rebuilt from what is committed",
-          "not a claim that the rebuild is wrong either: a different digest from a different recipe state is the expected outcome when an input is missing"
+          "not a judgement of the merged bytes, which may be exactly what they claim to be",
+          "not a defect in the recipe, the inputs, the flags or the library versions: each was eliminated on evidence on the producing host",
+          "not evidence that the rented box was wrong either: a different machine with a different reduction order is expected to differ in the last bits, and 0.002 of cosine is that"
         ],
-        "verdict_rule": "reproduction is checked before every other status: an arm whose declared artifact does not come back from its own recipe has no identity a wave could certify.",
-        "audit": "scripts/release_repro_audit.py",
-        "recorded_from": "the gpu lane's clean-box rebuild, reported to the coordinator on 2026-12-08",
         "record": "verification/releases/qwen38-27b/reproduction.json",
         "audit_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json"
       }

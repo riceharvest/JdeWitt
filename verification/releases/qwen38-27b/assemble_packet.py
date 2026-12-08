@@ -156,15 +156,26 @@ def audit(spec):
     reproduction = spec.get('reproduction') if isinstance(spec.get('reproduction'), dict) else {}
     blocked = reproduction.get('reproduced') is False
     if blocked:
+        host = reproduction.get('host_dependence') if isinstance(
+            reproduction.get('host_dependence'), dict) else {}
         problems.append(
-            'this arm is not reproducible, which outranks every wave below: the spec declares '
-            f"{reproduction.get('expected_artifact_sha256')} while a clean rebuild produced "
-            f"{reproduction.get('regenerated_artifact_sha256') or reproduction.get('regenerated_artifact_sha256_prefix_8')}, "
-            f"and the inputs that produced the committed bytes are not in this clone "
-            f"({', '.join(reproduction.get('missing_inputs') or []) or 'none named'}). "
-            f"Record: {reproduction.get('record')}. A wave on a different artifact would be "
-            'evidence about a different arm, so no wave may be run and no packet assembled until '
-            'the artifact identity is re-established')
+            'these bytes do not come back from their own recipe on a clean box, which outranks '
+            f"every wave below: the spec declares {reproduction.get('expected_artifact_sha256')} "
+            'while a clean rented L40S produced '
+            f"{reproduction.get('regenerated_artifact_sha256') or reproduction.get('regenerated_artifact_sha256_prefix_8')}. "
+            'The recipe is not the defect: '
+            + (f"the producing host returns the declared digest in "
+               f"{host.get('runs_on_producing_host')} runs, two of them independent controls, and "
+               f"the divergence is {host.get('mechanism') or 'float reduction order'}"
+               if host.get('reproduces_on_producing_host') else
+               'no producing-host control is recorded')
+            + '. '
+            f"({', '.join(reproduction.get('missing_inputs') or []) or 'no input'} are not in this "
+            'clone; only the axis is a merge input. '
+            f"Record: {reproduction.get('record')}.) So the bytes have to be transported and "
+            'their digest asserted on the serving box, or the identity re-established; a wave on '
+            'a rebuild would measure different bytes and be evidence about a different arm, so no '
+            'wave may be run and no packet assembled first')
     return {'spec': str(SPEC.relative_to(ROOT)), 'artifact_identity_digest': computed,
             'waves': waves, 'problems': problems, 'missing': missing,
             'contract': contract, 'reproduction_blocked': blocked,

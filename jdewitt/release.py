@@ -1705,11 +1705,16 @@ def audit_reproduction(spec_path, artifact_path=None, base_path=None, root=None)
             'record': declared.get('record'),
             'source': declared.get('source'),
         }
+        # The record states what "reproduced: false" is scoped to. A flat "cannot be
+        # rebuilt" would overstate the defect: this arm reproduces on the host that
+        # produced it and is host-dependent elsewhere, which is a different fix.
+        scope = declared.get('reproduced_scope')
         report['blocking_errors'].append(
             f"declared reproduction: a clean rebuild produced {regenerated}, not "
             f"{declared.get('expected_artifact_sha256') or artifact_decl.get('sha256')}"
             f"{'' if declared.get('regenerated_artifact_sha256') else ' (8-hex prefix)'}"
             f"{f'; the inputs that produced the committed bytes are not in the clone ({absent})' if absent else ''}"
+            f"{f'; scope: {scope}' if scope else ''}"
             f"{f'; record {declared.get('record')}' if declared.get('record') else ''}")
 
     if report['blocking_errors']:

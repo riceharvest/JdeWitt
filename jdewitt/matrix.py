@@ -64,7 +64,7 @@ STATUS_REPRODUCTION = 'failed(reproduction)'
 # At baseline 55e1f06 the resulting counts are: 6 required, 0 certified, 0
 # certified_at_other_config, 4 failed(removal) (qwen3-4b, qwen25-1.5b, spark-1.7b,
 # minicpm-v47), 1 UNMEASURED (inkling-2-mini), 1 failed(reproduction) (qwen38-27b,
-# whose artifact does not come back from its own recipe), 0 invalid, complete
+# whose bytes are host-dependent rather than reproducible elsewhere), 0 invalid, complete
 # false. On the merged tree the 27B reproduction record lands as
 # STATUS_REPRODUCTION below, which is what moves that row off UNMEASURED; before
 # it lands the same table reads 2 UNMEASURED. docs/PROCESS_STATUS.md states the

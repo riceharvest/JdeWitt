@@ -67,7 +67,7 @@ verification/releases/minicpm-v47/packet.json  incomplete  hash not reproduced  
 verification/releases/minicpm-v47/spec.json    pass        hash reproduced      blocking:0 permitted:0
 verification/releases/qwen3-4b-f15s15-l935/packet.json fail        hash not reproduced  blocking:1 permitted:1
 verification/releases/qwen3-4b-f15s15-l935/spec.json fail        hash not reproduced  blocking:3 permitted:1
-verification/releases/qwen38-27b/spec.json     fail        hash reproduced      blocking:11 permitted:0
+verification/releases/qwen38-27b/spec.json     fail        hash reproduced      blocking:12 permitted:0
 verification/releases/spark-1.7b/packet.json   incomplete  hash not reproduced  blocking:0 permitted:0
 verification/releases/spark-1.7b/spec.json     incomplete  hash not reproduced  blocking:0 permitted:0
 
@@ -93,7 +93,8 @@ something else the contract declares is absent.
   files on this box, and fails on the eleven in-clone inputs the contract declares
   and the clone does not have yet: the five wave directories, the two shape
   audits, `drift.json`, `fidelity.json`, `degeneracy.json` and
-  `token-ledger.json`. That is the same refusal
+  `token-ledger.json`. (Twelve blocking errors, not eleven: those eleven inputs plus
+  the declared reproduction, which outranks them.) That is the same refusal
   `verification/releases/qwen38-27b/assemble_packet.py` makes, stated by
   a second instrument: the arm is unmeasured, its bytes are exactly as declared.
 - `spark-1.7b` is `incomplete` because its spec declares
@@ -116,39 +117,77 @@ something else the contract declares is absent.
 while any contract is not `pass`, and the three `incomplete` rows are waiting on
 external bytes that are named in each report.
 
-## The first real verdict: qwen38-27b does not reproduce
+## The first real verdict: host-dependent, not irreproducible
 
-The audit predicted this class of failure and the first clean box produced one.
-A rented L40S rebuilt the Qwen3.8-27B merged-4.0 arm from its declared recipe and
-base `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` — which
-matched the protocol base hash exactly — and got `f5717e36…`, not the committed
-`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`. The inputs that
-produced the committed bytes, `records-meas40.pt` and `axis-h2h27.pt`, are not in
-this clone, so the recipe cannot be re-run from the repository at all. The lane
-refused to run certification waves against a different artifact and terminated,
-which is the correct behaviour: a wave measures the bytes it is served.
+The audit predicted this class of failure and the first clean box produced one. A
+rented L40S rebuilt the Qwen3.8-27B merged-4.0 arm from its declared recipe and
+base `1bce504d…` — which matched the protocol base hash exactly — and got
+`f5717e36…`, not the committed `d8e1a689…`.
 
-Recorded in `verification/releases/qwen38-27b/reproduction.json`, registered on the
-matrix row and in the spec, and given its own status — **`failed(reproduction)`**,
-not `UNMEASURED` and not `failed(removal)`. Nothing was measured and missed a band;
-the artifact simply has no identity a wave could certify. Repairing the record,
-rather than the arm, would be the fabrication this repository treats as a bug.
+The first reading of that result, recorded here, was too strong. It said the arm
+"cannot be rebuilt"; the GPU lane's diagnosis shows the arm **reproduces on the
+machine that produced it and is host-dependent across machines**:
 
-**No further wave on this arm can certify it** until one of two things happens:
+- On the producing host the same recipe returns `d8e1a689…` exactly, in three runs:
+  the original and two independent controls. Control A used the rented box's flag
+  set *and* its library set (numpy 2.5.5, torch 2.15.0+cpu against the recorded
+  2.5.4, 2.14.1); control B used the recorded flag set and the recorded library
+  set. Both landed on `d8e1a689…`.
+- On the rented L40S, with the base asserted at `1bce504d…` before the edit and the
+  same code, inputs and flags, the same job produced `f5717e36…` in 33 minutes.
+- The plan is identical field by field — 12 edited tensors, 626,688,000 edited
+  bytes, scale 4.0, per-target, output space, gate ladder `q6_k→q8_0→f16` at floor
+  0.95, chosen codec `q6_k`, output 16,814,935,904 bytes — and only the delivered
+  cosine block moves: min 0.9601 → 0.9579, mean 0.9634 → 0.9612, about 0.002 in one
+  direction on all twelve sampled tensors.
 
-1. the inputs that produced the committed bytes are committed, the recipe is re-run
-   from the clone and the digest comes back `d8e1a689`; or
-2. the arm is regenerated from inputs that *are* committed, and that new digest
-   becomes the arm's identity — at which point the 4.0 board in
-   `verification/competitors-27b/b70/` has to be re-run against the new artifact
-   before any of its numbers describe that arm.
+**The mechanism is CPU/ISA/BLAS float reduction order in the per-target
+projection**, not the recipe, not the inputs, not the flags, not the library
+versions: the quantizer write-back path was eliminated (the same codec was chosen
+and `CODEC_FLOOR` was never hit; a tie-break would flip isolated values, not move
+the cosine by 0.0022 on twelve tensors in one direction), llama.cpp is not in the
+edit path at all, gguf-py was 0.19.0 in both runs, and the flag and library
+differences are ruled out by the controls rather than by argument. The diagnosis
+is `runbook/W3-DIAGNOSIS.md` on the GPU lane's branch (commit `f88f28f` on
+parity/gpu), which is not in this clone.
 
-The wave list in `verification/releases/qwen38-27b/REQUIRED-WAVES.md` is therefore a
-work list for a later identity, not a path to a certificate for this one.
+What that does and does not settle, exactly:
+
+- The bytes on record are the declared bytes: the local hash check still reads
+  `hash reproduced`.
+- No rental will re-derive them from the recipe, so **certifying the exact
+  artifact requires transporting it** (16,814,935,904 B) and asserting
+  `d8e1a689…` on the serving box before the first request. That is the GPU lane's
+  recommendation and it is the only path that keeps the certificate attached to
+  these bytes.
+- The status stays **`failed(reproduction)`** on the matrix row, not `UNMEASURED`
+  and not `failed(removal)`: nothing was measured and missed a band, and the
+  narrow claim a certificate must rest on — a clean checkout plus the listed
+  external artifacts returning the declared digest on an arbitrary clean box —
+  does not hold. Repairing the record rather than the arm would be the fabrication
+  this repository treats as a bug.
+
+Inputs, with the precision the earlier wording lacked. `axis-h2h27.pt` is the
+merge input and is not committed, but its digest is known (`ddae0da8…`,
+`verification/competitors-27b/b70/README.md`) and those bytes do reproduce the
+artifact on the producing host. `records-meas40.pt` is **not an input to the
+artifact**: the artifact record sets `inputs.records = null` because that capture
+fed the 4.0 board, not the merge — so it is a gap for the board row and not the
+cause of any byte difference.
+
+There is also a gap here that no rental can close, and it is separate from
+reproduction: the artifact record
+`verification/competitors-27b/b70/edit-apply-s40.json` names its axis by **path
+only** and holds no 64-hex digest anywhere, so the artifact cannot name its own
+input. The contract needs an artifact-input identity field with `sha256`
+mandatory; it is proposed to the contract owner in
+`verification/releases/qwen38-27b/REQUIRED-WAVES.md` rather than added here,
+because a field added in one lane and not in the contract is a field nothing
+enforces.
 
 The audit cannot rebuild anything itself — it hashes the bytes a spec or packet
 names — so the rebuild result is carried as a declared record and the audit treats
-it as blocking:
+it as blocking, quoting the record's own scope:
 
 ```
 $ python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json
@@ -156,14 +195,18 @@ release repro audit: FAIL
   - declared reproduction: a clean rebuild produced f5717e36, not
     d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac (8-hex prefix);
     the inputs that produced the committed bytes are not in the clone
-    (records-meas40.pt, axis-h2h27.pt); record verification/releases/qwen38-27b/reproduction.json
+    (records-meas40.pt, axis-h2h27.pt); scope: scoped to "a clean checkout plus the listed
+    external artifacts on an arbitrary clean box returns the declared digest"; the recipe
+    and its inputs are sound -- see host_dependence and
+    verification/releases/qwen38-27b/reproduction.json; record
+    verification/releases/qwen38-27b/reproduction.json
 verdict: FAIL (exit 1)
 ```
 
 That ordering is deliberate: a clone that happens to hold the file can confirm the
 bytes *on record*, but a clean box that re-ran the recipe and got another digest is
-the answer to the question this audit exists for. So the local hash check still
-reads `hash reproduced` while the verdict is FAIL, and the matrix row reads
+the answer to the question this audit exists for. So the local hash check reads
+`hash reproduced` while the verdict is FAIL, and the matrix row reads
 `failed(reproduction)` — three statements of one fact, none of them rounded.
 
 ## What this deliberately does not do
