@@ -24,7 +24,7 @@ prev_size=0; prev_t=$(date +%s); hits=0
 while kill -0 "${pid:-0}" 2>/dev/null; do
   size=$(ssh -i "$HOME/.ssh/cloudrift_ed25519" -p "$port" -o UserKnownHostsFile="$kh" \
           -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=10 "$target" \
-          'du -sb ~/work 2>/dev/null | cut -f1' 2>/dev/null)
+          'du -sb ~/ctxprune-v2/work 2>/dev/null | cut -f1' 2>/dev/null)
   now=$(date +%s)
   if [ -n "$size" ] && [ "$size" -ge "$AFTER" ]; then
     dt=$(( now - prev_t )); ds=$(( size - prev_size ))
