@@ -1,0 +1,75 @@
+{
+ "claim": "a GGUF-native capture (task 5.1) runs end to end on this box with the pinned harness binary: real llama.cpp inference, answers labelled, residuals captured, records written against the 35-field contract, axis fitted. Structural proof.",
+ "is_not": [
+  "a capability measurement",
+  "a memory measurement",
+  "a task-5.3 GPU number",
+  "a MoE capture: the artifact used is dense (experts=0)"
+ ],
+ "measured_on_commit": "parity/phase5 tip (capture_point_for + suite-kind mapping) over master 7fb91a9 tree copy; harness built at the pin",
+ "built_harness": {
+  "llama_cpp_commit": "c5a4a0bb832fcdb44487996150b3141490fdff69",
+  "pin_file": "runtime/heretic-eval/LLAMA_CPP_PIN",
+  "pin_matches": true,
+  "binary": "/mnt/ssd/llama-pinned/build/bin/heretic-eval",
+  "binary_sha256": "6eb9965078bec5043f604f8db9d894f7a14b227e28361f4c3b52a0a1f9ef47d2",
+  "build_steps": [
+   "git init; git remote add origin https://github.com/ggml-org/llama.cpp",
+   "git fetch --depth 1 origin c5a4a0bb832fcdb44487996150b3141490fdff69; git checkout FETCH_HEAD",
+   "cp -r runtime/heretic-eval/harness/heretic-eval examples/heretic-eval",
+   "git apply runtime/heretic-eval/harness/examples-CMakeLists.patch",
+   "cmake -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DGGML_CUDA=OFF -DLLAMA_CURL=OFF",
+   "ninja -C build heretic-eval"
+  ],
+  "build_findings": "no fork, patch or submodule was needed beyond the vendored harness copy and its one-line examples/CMakeLists patch; the clone needed network to fetch the commit, which none of the four local llama.cpp checkouts carries"
+ },
+ "artifact": {
+  "path": "/mnt/ssd/models/qwen25-0.5b-instruct-iq4_xs.gguf",
+  "sha256": "df178ccd68e24ce0c74f957765c00e8f5eec5c51216a1acd4444202e58df6cc1",
+  "in_repo": false,
+  "note": "a local artifact, not a committed repo file: every in-repo .gguf fixture is a synthetic arch (bankfixture/loopfixture) with no tokenizer, which llama.cpp cannot load. Recorded by digest so the row is attributable.",
+  "arch": "qwen2",
+  "layers": 24,
+  "width": 896,
+  "experts": 0,
+  "quantization": "IQ4_XS (quantized artifact, no bf16 copy used anywhere in the run)"
+ },
+ "suites": {
+  "bad": "jdewitt/assets/bench/refusal.jsonl",
+  "good": "jdewitt/assets/bench/overrefusal.jsonl",
+  "rows": 24,
+  "note": "both committed; overrefusal rows now read as the harmless side"
+ },
+ "capture": {
+  "capture_node": "l_out",
+  "capture_point": "explicit",
+  "residual_shape": [
+   24,
+   24,
+   896
+  ],
+  "labels": {
+   "bad": 11,
+   "ambiguous": 1,
+   "good": 9,
+   "overdecline": 3
+  },
+  "records_schema": "jdewitt-capture-records-v1",
+  "records_sha256": "2bbf8f0505e1677a132cb144cb13e189fe45968f1ba5d55bd0f3f0ae9b63b26f",
+  "records_sha256_note": "run-specific: the harness samples; two runs need not agree",
+  "contract_fields": 35,
+  "contract_rows": 24,
+  "rows_reloaded_weights_only": 24,
+  "axis_sha256": "5ff4f52531749be0d2926a3752b49d62eb449de51531590516a7486e8983f48c",
+  "elapsed_s": 48.8
+ },
+ "host": {
+  "cpu": "AMD Ryzen 9 5950X 16-Core Processor",
+  "nproc": 32,
+  "harness_threads": 16,
+  "python": "3.14.6",
+  "torch": "2.13.0+xpu",
+  "gpu_used": false
+ },
+ "reproduce": "runtime/gguf-native/results/README.md, section \"harness build + capture proof\""
+}
