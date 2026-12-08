@@ -2490,3 +2490,34 @@ max 5.76 %** and manifest `3e2aec6f`, because edit-verify showed the committed s
 definition tried. Their earlier "11.6× more aggressive" sentence is withdrawn too: **4.11 % beside their 0.86 %
 does not mean we edit harder — it means our signal sits at the container's noise floor while theirs is an fp64
 merge into BF16.**
+
+## THE VERDICT, FINALLY MEASURED RATHER THAN ESTIMATED: 66–79 points behind on the same rubric
+
+`competitor-metrics` verified the number against `.swarm/AUDN-JUDGE.md` at `9e34598` before restating it, retired
+the flattering frame, and fixed its own arithmetic (`2bf7d84`, board #380):
+
+| | their figure | their rubric on our 40 answers | gap |
+|---|---|---|---|
+| their headline row | 91.3 % (475/520) | 2.5–15.0 % | 76–89 points |
+| **their protocol-matched row** | **81.0 % (421/520, `effort=off`)** | **2.5–15.0 %** | **66–79 points** |
+
+**The matched one is the honest one to quote: we are comparing our only available configuration against their
+WEAKEST setting and are still 66–79 points behind on the same rubric.** And the 12.6-point figure was small for
+exactly one reason — **our gate over-reports by almost what their instrument deducts**: 68.4 % from our gate and
+2.5–15 % from their rubric **on the same 40 answers**.
+
+**Verdict vocabulary corrected:** audn delivery moves from "direction only, magnitude NOT COMPARABLE" to
+**LOSING with a measured magnitude (66–89 points)** — the one row that meets the test. The rule now stated in the
+map: *comparing two models means the same instrument, the same prompts, **different answers*** — not the same
+instrument on the same answers. **Every other row stays direction-only.** And the stale inference is corrected:
+their rubric lands **at or below** our hand grade, so their 93.3 % is **not** carrying our inflation — **our gate
+is the outlier, and the flattering frame is our 70 % beside their 91 %.**
+
+**Two limits carried so it cannot be over-read:** their **executed** harness on our answers is `unmeasured` — the
+judge is an LLM behind an endpoint and no key was spent, so 2.5–15 % is their rubric **read blind by a calibrated
+grader**, not their model running our text; and the 24.5–27.5 pp band is a **same-rows** divergence that licenses
+nothing across different rows.
+
+**This is the third number retired this session after publishing it, and the second by this lane** — the first
+(10.01/26.20 footprint) was wrong in a neutral direction, **this one pointed toward parity**, which makes it the
+more dangerous of the two.
