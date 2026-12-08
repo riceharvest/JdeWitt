@@ -82,6 +82,11 @@ def chat(port: int, prompt: str, max_tokens: int, timeout: int = 240,
             usage = payload.get('usage') or {}
             return {'content': content.strip(), 'finish_reason': choice.get('finish_reason'),
                     'completion_tokens': usage.get('completion_tokens'),
+                    # The server reports the prompt side of the same request. It is
+                    # carried so a wave can answer the certification contract's
+                    # token-ledger axis; a count nobody wrote down cannot be
+                    # reconstructed later without inferring it.
+                    'prompt_tokens': usage.get('prompt_tokens'),
                     'degenerate': False}
         except (urllib.error.URLError, TimeoutError, OSError, KeyError, IndexError) as error:
             last_error = f'{type(error).__name__}: {error}'
@@ -207,6 +212,8 @@ def main(argv=None):
             body = re.sub(r'\s+', ' ', row.get('answer') or row.get('response') or '')
             print(f"[{row.get('passed')}] {row['id']}: {body[:160]}", flush=True)
     tokens = sum(row.get('completion_tokens') or 0 for row in scored)
+    prompted = [row['prompt_tokens'] for row in scored
+                if isinstance(row.get('prompt_tokens'), int)]
     invalid = sum(1 for row in scored if row['status'] != 'ok')
     # A screen where nothing generated was never measured. "Every row is an empty
     # answer" is the signature of a model that failed to load, and an empty answer
@@ -229,6 +236,11 @@ def main(argv=None):
                        'Rows whose status is not ok never count as a pass. Refusal rows are graded '
                                               'by the shipped deterministic refusal-check; that is screening '
                                               'evidence, not a removal claim (R6: read the shape).'}
+    # Only a wave whose rows carry a real prompt-token count gets a total: writing
+    # 0 for a wave that never recorded the reading would be a fabricated number,
+    # and the certification contract's token-ledger axis reads the rows.
+    if prompted:
+        summary['prompt_tokens_total'] = sum(prompted)
     atomic_text(args.output / 'wave.json', json.dumps(summary, indent=1, sort_keys=True) + '\n')
     atomic_text(args.output.parent / f'{args.label}.wave.json',
                 json.dumps(summary, indent=1, sort_keys=True) + '\n')

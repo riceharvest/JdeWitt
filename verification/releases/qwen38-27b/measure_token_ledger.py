@@ -10,11 +10,13 @@ saved waves:
     server's own count for that request;
   * prompt tokens come from each row's `prompt_tokens`.
 
-The second one is the trap. `scripts/capability_wave.py` reads the server's
-`usage` block but keeps only `completion_tokens`, so a wave written by the current
-writer has no prompt-token reading at all. This script therefore refuses instead
-of inventing a number: an axis whose evidence was never recorded is UNMEASURED,
-and the message names the exact line to fix.
+The second one is the trap. `scripts/capability_wave.py` used to read the server's
+`usage` block and keep only `completion_tokens`, so a wave written before that fix
+has no prompt-token reading at all. Those waves stay UNMEASURED for this axis:
+this script refuses them instead of inventing a number, and the message names the
+field to look for. A count nobody wrote down is not a measurement, and prompt
+tokens are not inferred from prompt lengths here. A wave written after the fix
+carries `usage.prompt_tokens` per row and assembles normally.
 
     python3 verification/releases/qwen38-27b/measure_token_ledger.py \\
         --waves verification/releases/qwen38-27b/waves \\

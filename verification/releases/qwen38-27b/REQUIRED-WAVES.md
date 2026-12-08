@@ -139,12 +139,20 @@ wave 11 is the contract document that summarises it.
 Degeneracy is a **separate** axis (`degeneracy.json`: empty and repetitive answer
 counts), not a reading of drift. Do not merge the two.
 
-## Wave 11 is blocked on the wave writer, and that is a real blocker
+## Wave 11 needs a fresh wave, not a backfill
 
-`axes.token_ledger` needs `prompt_tokens` per row. `scripts/capability_wave.py`
-reads the server's `usage` block and keeps only `completion_tokens`, so no wave
-written today records a prompt-token reading at all. `measure_token_ledger.py`
-therefore refuses rather than invent a number:
+`axes.token_ledger` needs `prompt_tokens` per row. `scripts/capability_wave.py` used
+to read the server's `usage` block and keep only `completion_tokens`, so no wave
+written before this round could ever produce a ledger. That is fixed at the
+writer: the row now carries `usage.prompt_tokens` beside `completion_tokens`, and
+`wave.json` gains a `prompt_tokens_total` only when the rows actually hold the
+reading. The change is additive — a response without a usage block writes exactly
+the bytes it wrote before, so no committed wave changes.
+
+Waves written **before** that fix have no `prompt_tokens` field at all. They stay
+**UNMEASURED** for this axis, with the reason recorded in the spec, and they are
+never backfilled or inferred from prompt lengths: a count nobody wrote down is not
+a measurement. `measure_token_ledger.py` refuses them out loud:
 
 ```
 $ python3 verification/releases/qwen38-27b/measure_token_ledger.py \
@@ -156,10 +164,8 @@ assembled from evidence that was never written down
 ```
 
 (That run is against the committed q3-4b waves, used to exercise the tool; it is
-not evidence about this arm.) The fix belongs to whoever owns the wave writer:
-store `usage['prompt_tokens']` beside `completion_tokens` in the row. Until then
-this arm cannot be certified, and the honest reading is UNMEASURED — not "zero
-prompt tokens".
+not evidence about this arm.) A fresh @gpu wave on this arm carries the reading and
+closes the axis; nothing in the existing clone can.
 
 `measure_degeneracy.py` runs today and writes a real document; exercised on the
 same committed waves it reads 628 rows, 0 empty and 0 degenerate under the

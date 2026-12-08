@@ -286,7 +286,7 @@
    "contract": "release-certify",
    "key": "token_ledger",
    "kind": "probe",
-   "note": "prompt_tokens and generated_tokens summed from the saved waves and the capability_wave ledger; an absent wave contributes nothing rather than a zero",
+   "note": "prompt_tokens and generated_tokens summed from the saved rows and the capability_wave ledger; an absent wave contributes nothing rather than a zero. scripts/capability_wave.py records usage.prompt_tokens beside completion_tokens as of this commit, so a fresh wave carries it. Waves written before that fix have no prompt_tokens field and stay UNMEASURED for this axis with that reason: the reading was never written down and is not backfilled or inferred from prompt lengths.",
    "produces": [
     "verification/releases/qwen38-27b/token-ledger.json"
    ],
