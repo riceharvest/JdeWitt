@@ -718,6 +718,28 @@ That is the first *graded* retention number in the project, and it replaces the 
 real measurement for those two routes. The 27B collapse is also confirmed by grading rather than
 by proxy: **0 of 180**.
 
+**The retention waves record no artifact digest — but their model file still exists, and I pinned it.**
+`verification/p7-q3-4b/waves/retention-arm/wave.json` carries no `artifact` and no
+`artifact_sha256`; the artifact is named only inside `serve_config`:
+`-m /mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf -c 4096 --parallel 4 --jinja --no-webui
+--host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024`. That file **is on disk**
+(4,280,403,488 bytes), and I hashed it:
+
+```
+sha256 8615be642778f2d4cd47f3582b10b9f592ba445840fd3718c181ec9a5a5c0494
+```
+
+So the graded maths −2.2 pp belongs to artifact `8615be64…` and can be pinned to it rather than to
+a filename. Two things follow: the wave should record `artifact_sha256` **and** keep `serve_config`
+(the argv is the only reason this was recoverable at all), and any wave whose model file has been
+deleted is unrecoverable in exactly the way 33 of 35 boards already are.
+
+**And the 800-row delivery board names nothing.** `board-v3/board-ours-f15s15-h800.json` has
+`artifact: None`, `artifact_sha256: None`, `serve_argv: None` — the only board I was treating as
+the trustworthy large-n row records **no artifact at all**. Despite the shared `f15s15` in the
+name it **cannot** be paired with the retention wave above, because nothing in it identifies bytes.
+That is the worst provenance case in the tree and it sits on the number I leaned on hardest.
+
 **What it does not establish, and must be said with it.**
 - This is **arithmetic, 180 rows, one instrument** — not GPQA, and not a reasoning benchmark. A
   2.2 pp loss on arithmetic says nothing about RULER or BFCL-MT.
