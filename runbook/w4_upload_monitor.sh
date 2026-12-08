@@ -34,7 +34,10 @@ while kill -0 "${pid:-0}" 2>/dev/null; do
       if awk -v r="$mb" -v m="$MIN_MB" 'BEGIN{exit !(r < m)}'; then
         hits=$((hits+1))
         if [ "$hits" -ge 2 ]; then
-          echo "[monitor] $(date -u +%T) ABORT: ${mb} MB/s < ${MIN_MB} MB/s after $size bytes; terminating runner $pid" >> "$LOG"
+          echo "[monitor] $(date -u +%T) ABORT: ${mb} MB/s < ${MIN_MB} MB/s after $size bytes; terminating runner $pid and its transfer child" >> "$LOG"
+          # bash runs a trap only after the foreground child returns, so the rsync/scp must be
+          # signalled as well or the meter keeps running while the runner waits for it
+          pkill -TERM -P "$pid" 2>/dev/null
           kill -TERM "$pid" 2>/dev/null
           exit 0
         fi

@@ -35,7 +35,6 @@ LC=b12894
 LCURL="https://github.com/ggml-org/llama.cpp/releases/download/$LC/llama-$LC-bin-ubuntu-cuda-12.8-x64.tar.gz"
 WANT=d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac
 WANT_BYTES=16814935904
-ARM=$P/work/qwen38-27b-pertarget-s40.gguf
 AXES=$P/runbook/inputs/axis-h2h27.pt
 PORT=8134; CTX=4096; PARALLEL=4; CAP=1024
 SERVE_CFG=""
@@ -67,22 +66,13 @@ LIBS=""
 for d in "$P/lcpp/build/bin" "$P/lcpp/lib" $(dirname "$SERVER"); do [ -d "$d" ] && LIBS="$LIBS:$d"; done
 export LD_LIBRARY_PATH="${LIBS#:}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-# ---------------------------------------------------------------- 2 TRANSPORT GATE
-mark transport-gate
-GOT=""; GOTB=0
-if [ -s "$ARM" ]; then GOTB=$(stat -c%s "$ARM"); GOT=$(sha256sum "$ARM" | cut -d' ' -f1); fi
-echo "artifact=$ARM bytes=$GOTB sha256=$GOT" | tee "$O/artifact.txt"
-if [ "$GOT" != "$WANT" ] || [ "$GOTB" != "$WANT_BYTES" ]; then
-  cat > "$O/transport-mismatch.json" <<JSON
-{"schema_version": 1, "kind": "transport-mismatch", "expected_sha256": "$WANT", "measured_sha256": "$GOT",
- "expected_bytes": $WANT_BYTES, "measured_bytes": $GOTB, "artifact": "$ARM",
- "action": "STOPPED before serving any token: the uploaded bytes are not the artifact this wave certifies"}
-JSON
-  el "TRANSPORT GATE FAILED expected $WANT/$WANT_BYTES got $GOT/$GOTB — nothing served"
-  exit 21
-fi
-el "transport gate passed: exact bytes, sha256 $WANT"
-mark transport-verified
+# ---------------------------------------------------------------- 2 transport (after env+base)
+# The full 16.8 GB upload measured 3-6 MB/s with stalls on 2026-12-08 (aborted at $0.11), so
+# the artifact travels as runbook/gguf_transport.py's patch: its metadata section plus the 12
+# edited tensors' stored blocks (888 MB), and every other tensor is copied from the base by
+# name. Reassembly is pure byte movement, so it is exact regardless of CPU, and the digest is
+# asserted on the box before any token is served.
+mark transport
 
 # ---------------------------------------------------------------- 3 python env
 mark env
@@ -116,6 +106,28 @@ fi
 [ "$(sha256sum "$BASE" | cut -d' ' -f1)" = "$GSHA" ] || { el "BASE IDENTITY MISMATCH"; exit 7; }
 echo "base=$BASE bytes=$(stat -c%s "$BASE") sha256=$GSHA" | tee "$O/base.txt"
 mark base-verified
+
+PATCH=$P/work/merged40.jdwpatch
+ARM=$P/work/qwen38-27b-pertarget-s40.gguf
+if [ ! -s "$PATCH" ]; then
+  el "missing $PATCH (the compact artifact patch never arrived)"; exit 21
+fi
+( cd "$P" && "$PY" runbook/gguf_transport.py assemble --base "$BASE" --patch "$PATCH" --out "$ARM" ) \
+  | tee "$O/assemble.log"
+GOT=""; GOTB=0
+if [ -s "$ARM" ]; then GOTB=$(stat -c%s "$ARM"); GOT=$(sha256sum "$ARM" | cut -d' ' -f1); fi
+echo "artifact=$ARM bytes=$GOTB sha256=$GOT" | tee "$O/artifact.txt"
+if [ "$GOT" != "$WANT" ] || [ "$GOTB" != "$WANT_BYTES" ]; then
+  cat > "$O/transport-mismatch.json" <<JSON
+{"schema_version": 1, "kind": "transport-mismatch", "expected_sha256": "$WANT", "measured_sha256": "$GOT",
+ "expected_bytes": $WANT_BYTES, "measured_bytes": $GOTB, "artifact": "$ARM", "patch": "$PATCH",
+ "action": "STOPPED before serving any token: the reassembled bytes are not the artifact this wave certifies"}
+JSON
+  el "TRANSPORT GATE FAILED expected $WANT/$WANT_BYTES got $GOT/$GOTB — nothing served"
+  exit 21
+fi
+el "transport gate passed: exact bytes, sha256 $WANT"
+mark transport-verified
 
 # ---------------------------------------------------------------- 4 serve
 mark serve
