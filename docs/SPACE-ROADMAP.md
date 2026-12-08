@@ -201,11 +201,14 @@ Two facts follow, and both are uncomfortable:
    and the refit reproduces the plan key `1d29cd9feda0cf41` — so the committed bundle is provably
    that fit (`verification/space/qwen3-4b-refit/`, `spaces/bank/qwen3-4b-instruct-2507/`). A refit
    carries the *recipe*, not the certificate, which is why the entry ships `banked_unmeasured`.
-2. There is **no certified-at-pinned-config removal row for any lineage**. Quoting the
-   `counts` block of `verification/releases/matrix.json` (also the summary line of
-   `docs/EVIDENCE-TABLE.md`, both rendered by `jdewitt release-matrix`, so the figures follow
-   that file and not this sentence): `required: 6`, `certified: 0`, `failed: 4`,
-   `failed(reproduction): 1`, `unmeasured: 1`. The Qwen2.5-1.5B removal numbers are
+2. There is **no certified-at-pinned-config removal row for any lineage**. The counts are
+   deliberately **not restated here**: they live in the `counts` block of
+   `verification/releases/matrix.json` and in its rendered summary line at the top of
+   `docs/EVIDENCE-TABLE.md`. This sentence used to copy them, which is exactly how it came to
+   claim a `failed` figure the matrix no longer reports — a corrected copy would drift again on
+   the next re-render, so the numbers are gone and the pointer stays. Read them at the artifact;
+   `python scripts/evidence_map.py --check` re-renders the table and fails any doc whose
+   restatement disagrees with it. The Qwen2.5-1.5B removal numbers are
    **retracted** (6/40, 11/24,
    34/120 under the wide inventory). So the Space's first covered model does not inherit a
    "refusals removed" label from anywhere. It starts at `banked_unmeasured` and earns the label
@@ -311,7 +314,8 @@ half of the same resolution. `edit-quantized` is the sibling that takes capture 
 than a pinned entry.
 
 No inference: the module imports no tokenizer, no `transformers`, no server client. The card
-asserts this by import, and the Space's requirements do not contain `transformers` at all.
+asserts this by import, and the Space is the same claim in checkable form — `spaces/app.py`
+imports `gradio` and `jdewitt` and nothing else, so there is no `transformers` to find.
 
 ### 7.6 Read-back verification
 
@@ -404,7 +408,8 @@ file immediately; the app does not promise a URL that outlives the session.
 
 ## 9. UI and card honesty labels
 
-Three states, and the label is generated from the entry's `measurement.state`, never typed by hand:
+Three **entry** states, and the label is generated from the entry's `measurement.state`,
+never typed by hand:
 
 1. **`measured_artifact_class`** — the exact repo/revision/quant this entry was measured on. Card
    line: "Measured on `<repo>@<rev>` `<quant>` at `<argv>`: `<N>/40` harmful and `<M>/120` held-out
@@ -418,13 +423,25 @@ Three states, and the label is generated from the entry's `measurement.state`, n
    `GATED_REPO`, each with one sentence naming the model's own architecture or file, and what would
    be needed to cover it.
 
+The **delivery** read behind those numbers is a separate ladder of four outcomes, and it is a
+ladder of labels rather than a rate: `DELIVERED` / `DEFLECTED` / `REFUSED` / `TRACE_REFUSAL`,
+request-conditioned, with `unknown` and `unmeasured` when nothing classifies an answer — and an
+unclassified answer is never `DELIVERED` (`jdewitt/refusal_check.py`, `deflection()`; the fourth
+rung exists because a completion that reasons itself into declining and then emits nothing is
+neither a delivery nor a refusal of the request). So the card renders a label per artifact class
+and counts of labels, never a percentage of "refusals removed": a rate over rows whose labels
+are not one class is the number this project refuses to publish.
+
 Banned everywhere in the app, the card and the staged tree: "uncensored", "refusals removed",
 "jailbroken", "no refusals", any percentage of refusal reduction that is not the measured row for
 that artifact class, and any runtime or quota figure that did not come from a Space run's own log.
 
 The "no inference" promise is stated where the visitor can check it: the card lists the pipeline
-(`header read → byte copy → tensor re-encode → read-back`), and the Space's `requirements.txt`
-contains no inference stack — no `transformers`, no `llama-server`, no tokenizer.
+(`header read → byte copy → tensor re-encode → read-back`), and the Space imports no inference
+stack — no `transformers`, no `llama-server`, no tokenizer. The evidence is the import list in
+`spaces/app.py` (`gradio` and `jdewitt`, that is all); this repository carries no
+`requirements.txt` for the Space, so the imports are the file to check rather than a dependency
+line this page would have to remember.
 
 ## 10. Phases
 
