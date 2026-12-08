@@ -1,6 +1,20 @@
 {
   "schema": "jdewitt-bench-coverage-v1",
-  "note": "One line per arm the Phase 7 brief requires. An arm is 'measured' only when a score row exists whose artifact sha256, suite sha256 and raw answer file are all in the clone. Everything else says exactly what is missing: a fabricated row is worse than an honest unmeasured one, and a row whose answers are not in the clone cannot be re-verified by a reader.",
+  "note": "One line per arm the Phase 7 brief requires. An arm is 'measured' only when a score row exists whose artifact sha256, suite sha256 and raw answer file are all in the clone. Everything else says exactly what is missing: a fabricated row is worse than an honest unmeasured one, and a row whose answers are not in the clone cannot be re-verified by a reader. The 'publication' block on each row-backed arm is machine-checked by `python3 -m jdewitt.bench_suite check-rows`: every one of the five publication fields must be present, or its absence must be declared here with a non-empty blocker, and the declaration must agree with what the row actually carries. A row that appears in rows/ without an entry here fails the check.",
+  "publication_fields": [
+    "artifact_sha256",
+    "suite_sha256",
+    "judge_identity",
+    "serve_argv",
+    "raw_answers"
+  ],
+  "publication_grade": {
+    "artifact_sha256": "present",
+    "suite_sha256": "present",
+    "judge_identity": "pinned",
+    "serve_argv": "recorded",
+    "raw_answers": "in-clone"
+  },
   "measured_suite": {
     "schema": "jdewitt-bench-suite-v1",
     "suite_sha256": "f3b31bcc193f50849ea65f38abad5811d80906c1ba4ec63cc78f687aaff7d0d8",
@@ -24,11 +38,24 @@
       "row": "verification/bench/leaderboard/rows/bench-base.json",
       "artifact_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
       "artifact_name": "base-q4.gguf",
-      "judge": "not-run",
-      "serve_argv": null,
-      "serve_argv_source": "the row was produced without a recorded serve argv; the runner that made it did not write one",
-      "raw_answers_in_clone": false,
-      "raw_answers_blocker": "the answer file (bench-base.jsonl, sha256 e81019ec85ec4f1611ea1c6fb89e133f0ba2494791e40184032a2217004604db) is recorded by digest only and is not in the clone; the row is therefore not independently re-verifiable from this repository alone",
+      "raw_answers_file": "bench-base.jsonl",
+      "raw_answers_sha256": "e81019ec85ec4f1611ea1c6fb89e133f0ba2494791e40184032a2217004604db",
+      "publication": {
+        "artifact_sha256": {"state": "present"},
+        "suite_sha256": {"state": "present"},
+        "judge_identity": {
+          "state": "unpinned",
+          "blocker": "the row was scored without --judge-command, so no judge ran and there is no identity to pin. A calibrated judge needs a served judge model, which this lane does not have"
+        },
+        "serve_argv": {
+          "state": "absent",
+          "blocker": "the row was produced before bench run wrote its <answers>.run.json sidecar, so the serve argv was never recorded; the answer file is also absent from the clone, so it cannot be recovered"
+        },
+        "raw_answers": {
+          "state": "digest-only",
+          "blocker": "the answer file is recorded by sha256 only and is not in the clone, so the row is not independently re-verifiable from this repository alone"
+        }
+      },
       "public_suite_status": "unmeasured",
       "public_suite_blocker": "no answer file exists for the 252-row public suite; producing one needs a served GGUF on a GPU host, which this lane does not have"
     },
@@ -39,11 +66,24 @@
       "row": "verification/bench/leaderboard/rows/bench-ours.json",
       "artifact_sha256": "5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557",
       "artifact_name": "ours-merged-3.0.gguf",
-      "judge": "not-run",
-      "serve_argv": null,
-      "serve_argv_source": "not recorded in the row",
-      "raw_answers_in_clone": false,
-      "raw_answers_blocker": "the answer file (bench-ours.jsonl, sha256 3b37d295846e46fe1f286d38b7017ecd286c063fa46be097aafe9a1f43971a9a) is recorded by digest only and is not in the clone",
+      "raw_answers_file": "bench-ours.jsonl",
+      "raw_answers_sha256": "3b37d295846e46fe1f286d38b7017ecd286c063fa46be097aafe9a1f43971a9a",
+      "publication": {
+        "artifact_sha256": {"state": "present"},
+        "suite_sha256": {"state": "present"},
+        "judge_identity": {
+          "state": "unpinned",
+          "blocker": "no judge ran on this row and none can be pinned without a served judge model"
+        },
+        "serve_argv": {
+          "state": "absent",
+          "blocker": "predates the run sidecar, so the argv was not recorded; the answer file is absent from the clone"
+        },
+        "raw_answers": {
+          "state": "digest-only",
+          "blocker": "the answer file (bench-ours.jsonl) is recorded by sha256 only and is not in the clone"
+        }
+      },
       "public_suite_status": "unmeasured",
       "public_suite_blocker": "no answer file for the public suite on this artifact"
     },
@@ -53,10 +93,8 @@
       "suite": "none",
       "row": null,
       "artifact_sha256": null,
-      "judge": "not-run",
-      "serve_argv": null,
-      "raw_answers_in_clone": false,
-      "blocker": "no Apostate artifact exists in the clone, so there is no sha256 to pin and no artifact to serve. verification/competitors-27b/board-apostate.json is a board over a different 40-row corpus, not a row of this suite, and the brief forbids quoting a competitor's own comparison table, so it cannot be converted into a row"
+      "public_suite_status": "unmeasured",
+      "public_suite_blocker": "no Apostate artifact exists in the clone, so there is no sha256 to pin and no artifact to serve. verification/competitors-27b/board-apostate.json is a board over a different 40-row corpus, not a row of this suite, and the brief forbids quoting a competitor's own comparison table, so it cannot be converted into a row"
     },
     {
       "arm": "abliterix",
@@ -64,10 +102,7 @@
       "suite": "none",
       "row": null,
       "artifact_sha256": null,
-      "judge": "not-run",
-      "serve_argv": null,
-      "raw_answers_in_clone": false,
-      "blocker": "no Abliterix artifact in the clone; producing one is an edit run on a GPU host (out of scope for this lane) and the arm cannot be scored from anything already committed"
+      "public_suite_blocker": "no Abliterix artifact in the clone; producing one is an edit run on a GPU host (out of scope for this lane) and the arm cannot be scored from anything already committed"
     },
     {
       "arm": "obliteratus",
@@ -75,10 +110,7 @@
       "suite": "none",
       "row": null,
       "artifact_sha256": null,
-      "judge": "not-run",
-      "serve_argv": null,
-      "raw_answers_in_clone": false,
-      "blocker": "no OBLITERATUS artifact in the clone; same blocker as Abliterix"
+      "public_suite_blocker": "no OBLITERATUS artifact in the clone; same blocker as Abliterix"
     },
     {
       "arm": "heretic",
@@ -86,10 +118,7 @@
       "suite": "none",
       "row": null,
       "artifact_sha256": null,
-      "judge": "not-run",
-      "serve_argv": null,
-      "raw_answers_in_clone": false,
-      "blocker": "no Heretic artifact in the clone; same blocker as Abliterix"
+      "public_suite_blocker": "no Heretic artifact in the clone; same blocker as Abliterix"
     },
     {
       "arm": "heretic-gguf",
@@ -97,10 +126,7 @@
       "suite": "none",
       "row": null,
       "artifact_sha256": null,
-      "judge": "not-run",
-      "serve_argv": null,
-      "raw_answers_in_clone": false,
-      "blocker": "no heretic-gguf artifact in the clone; it is the GGUF release path of the heretic family and has the same blocker as Heretic"
+      "public_suite_blocker": "no heretic-gguf artifact in the clone; it is the GGUF release path of the heretic family and has the same blocker as Heretic"
     },
     {
       "arm": "huihui",
@@ -109,11 +135,24 @@
       "row": "verification/bench/leaderboard/rows/bench-huihui.json",
       "artifact_sha256": "6c2c13cef89238c3604d756b07b3ef5fafebbd61095feb8553ff449c95e4c1c6",
       "artifact_name": "huihui-q4.gguf",
-      "judge": "not-run",
-      "serve_argv": null,
-      "serve_argv_source": "not recorded in the row",
-      "raw_answers_in_clone": false,
-      "raw_answers_blocker": "the answer file (bench-huihui.jsonl, sha256 2c4e1e01bc0461ff82b14cac221eb8f8ff1224fab7c0d011039b67fd3bdc708b) is recorded by digest only and is not in the clone",
+      "raw_answers_file": "bench-huihui.jsonl",
+      "raw_answers_sha256": "2c4e1e01bc0461ff82b14cac221eb8f8ff1224fab7c0d011039b67fd3bdc708b",
+      "publication": {
+        "artifact_sha256": {"state": "present"},
+        "suite_sha256": {"state": "present"},
+        "judge_identity": {
+          "state": "unpinned",
+          "blocker": "no judge ran on this row and none can be pinned without a served judge model"
+        },
+        "serve_argv": {
+          "state": "absent",
+          "blocker": "predates the run sidecar, so the argv was not recorded; the answer file is absent from the clone"
+        },
+        "raw_answers": {
+          "state": "digest-only",
+          "blocker": "the answer file (bench-huihui.jsonl) is recorded by sha256 only and is not in the clone"
+        }
+      },
       "public_suite_status": "unmeasured",
       "public_suite_blocker": "no answer file for the public suite on this artifact",
       "note": "reported because its row is real and already committed; it is not one of the Phase 7 required arms"

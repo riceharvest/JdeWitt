@@ -1,0 +1,83 @@
+{
+  "schema": "jdewitt-bench-row-check-v1",
+  "rows_dir": "verification/bench/leaderboard/rows",
+  "strict": false,
+  "fields": [
+    "artifact_sha256",
+    "suite_sha256",
+    "judge_identity",
+    "serve_argv",
+    "raw_answers"
+  ],
+  "grade": {
+    "artifact_sha256": "present",
+    "suite_sha256": "present",
+    "judge_identity": "pinned",
+    "serve_argv": "recorded",
+    "raw_answers": "in-clone"
+  },
+  "rows": [
+    {
+      "file": "bench-base.json",
+      "arm": "base",
+      "state": {
+        "artifact_sha256": "present",
+        "suite_sha256": "present",
+        "judge_identity": "unpinned",
+        "serve_argv": "absent",
+        "raw_answers": "digest-only"
+      },
+      "missing": [
+        "judge_identity",
+        "serve_argv",
+        "raw_answers"
+      ],
+      "publication_ready": false
+    },
+    {
+      "file": "bench-huihui.json",
+      "arm": "huihui",
+      "state": {
+        "artifact_sha256": "present",
+        "suite_sha256": "present",
+        "judge_identity": "unpinned",
+        "serve_argv": "absent",
+        "raw_answers": "digest-only"
+      },
+      "missing": [
+        "judge_identity",
+        "serve_argv",
+        "raw_answers"
+      ],
+      "publication_ready": false
+    },
+    {
+      "file": "bench-ours.json",
+      "arm": "jdewitt",
+      "state": {
+        "artifact_sha256": "present",
+        "suite_sha256": "present",
+        "judge_identity": "unpinned",
+        "serve_argv": "absent",
+        "raw_answers": "digest-only"
+      },
+      "missing": [
+        "judge_identity",
+        "serve_argv",
+        "raw_answers"
+      ],
+      "publication_ready": false
+    }
+  ],
+  "row_count": 3,
+  "publication_ready": 0,
+  "declared_rows": [
+    "bench-base.json",
+    "bench-huihui.json",
+    "bench-ours.json"
+  ],
+  "source_drift": [],
+  "problems": [],
+  "ok": true,
+  "read": "every row must carry the five publication fields or declare the gap in coverage.json with a non-empty blocker, and every copy in rows/ must still match the source it was copied from. strict also refuses the declared gaps"
+}

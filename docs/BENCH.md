@@ -354,6 +354,17 @@ compared. Within a group the sort is:
 `null` rates sort last. Every rate cell prints `rate (count/arrived)`; a
 `null` rate prints `UNMEASURED`.
 
+The merged JSON also reports, per row and in total, whether a row is
+**publication-ready**: it carries the artifact sha256, the suite sha256, a pinned
+judge identity, a recorded serve argv and answers in the clone (§3, §3.1, §4). That
+is only a report. The check that fails is
+`python3 -m jdewitt.bench_suite check-rows --rows DIR`, which refuses a row missing
+any of the five unless `coverage.json` declares that field with the state the row
+actually carries and a non-empty blocker, refuses a row with no declaration at all,
+and refuses a copy that no longer matches the source recorded in `provenance.json`.
+`--strict` refuses the declared gaps too, which is the state a finished benchmark has
+to reach.
+
 ### Example (fixtures only)
 
 This table is produced by scoring the committed test fixtures in

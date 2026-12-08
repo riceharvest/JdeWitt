@@ -130,6 +130,43 @@ and were written before the sidecar existed, their `serve_argv` is `null` in
 now on says `serve.status: recorded`, or `absent`/`mixed` when it cannot — so the gap
 is visible per row instead of being a silent null.
 
+### Enforcement: the publication gate
+
+This page is not the only thing standing between a row and a claim. A row that is
+schema-valid but missing one of five fields now **fails a check**:
+
+    python3 -m jdewitt.bench_suite check-rows --rows verification/bench/leaderboard/rows
+
+| field | publication grade |
+| --- | --- |
+| `artifact.sha256` | `present` |
+| `suite.sha256` | `present` |
+| judge identity | `pinned` |
+| serve argv | `recorded` |
+| raw answers | `in-clone`, not only a digest |
+
+A gap is permitted only when `coverage.json` declares that field with the state the
+row actually carries **and** a non-empty blocker; a row with no coverage entry fails;
+and a copy that no longer matches the source recorded in `provenance.json` fails. So
+the three fixture rows above are allowed to be unmeasured in exactly the ways this
+repository has written down, and a *future* row cannot be quietly unmeasured at all.
+`--strict` refuses the declared gaps as well, which is the bar a finished benchmark
+has to clear.
+
+Current state, both directions, committed:
+
+* `check-rows` → exit 0, **0 of 3 rows publication-ready**, 0 problems, 0 source drift
+  (`verification/bench/leaderboard/row-check.json`).
+* `check-rows --strict` → exit 1, nine problems, naming the unpinned judge, the
+  absent serve argv and the digest-only answers on each row. That failure *is* the
+  measurement of how far this benchmark is from publication.
+* `falsify-publication.py` → the gate shown refusing five different drifts, so a green
+  run is not the only evidence:
+  a required field removed (exit 1, `artifact_sha256`), a gap declared with no blocker
+  (exit 1), a declaration that disagrees with the row (exit 1), an undeclared new row
+  in `rows/` (exit 1), and a copy drifted from its source bytes (exit 1). Recorded in
+  `verification/bench/leaderboard/publication-falsification.json`.
+
 ## 4. Judge
 
 No row in this repository carries judge labels: **the judge axis is unmeasured.** A
