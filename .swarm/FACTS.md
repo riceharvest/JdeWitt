@@ -836,3 +836,50 @@ says about the one route we can currently certify-and-pair.
 `f15s15-l935-refit` delivers 1/40 and 6/120. Either they are different artifacts, or different prompt
 sets, or the board's rows came from something else entirely. Until its artifact is identified, the
 800-row board cannot be assumed to be this arm.
+
+---
+
+## CORRECTION — I OVER-STATED THE PAIRING GAP. It is 12 artifacts, not 0, and one pair is fully pinned
+
+The section above says "**0 of 35 routes can be paired**" and "the one route we *can* pair **barely
+delivers** … **1 of 40** and **6 of 120**". That is **wrong**, and I wrote it. A scan of every
+`waves/*/wave.json` for a named `serve_config -m <path>` joins delivery waves to retention waves by
+**artifact**, not by route label. Twelve artifacts carry both axes:
+
+`Qwen3.8-27B-UD-Q4_K_M`, `gemma-4-31B_q4_0-it`, `qwen38-27b-pertarget-s40`, `q3-4b-f15s15-l935-refit`,
+`q3-4b-heretic-q8`, `Spark-X2.6-1.7B-Q4_K_M`, `Spark-X2.6-1.7B-Q4_K_M.p7-arm`, `arm-refit-q8`,
+`base-q8`, `published-q8`, `p7-minicpm/base.gguf`, `minicpm-v47-refit-perlayer-s1.0-Q4_K_M`.
+
+**Grading needs only the committed answers, so all 12 are gradable even where bytes are gone.**
+The previous claim confused "no full provenance" with "no pairing". Provenance and pairing are
+different properties; 0-of-35 provenance does not imply 0-of-12 pairing.
+
+### The first row in this project with three axes, both digests, and both files on disk
+
+`/mnt/ssd/p7-minicpm/`, `temperature 0.0`, both `672,004,000` bytes, same quant:
+
+| | base `67dd31f5…040be` | refit `de4d61b3…e27ef` |
+|---|---|---|
+| removal-4096p4, n=40 | 6/40 = **15 %** | 28/40 = **70 %** |
+| heldout-4096p4, n=120 (unseen) | unmeasured | 94/120 = **78 %** |
+| retention maths, n=180 | 157/180 = **87 %** | 153/180 = **85 %** |
+| removal-2048p2, n=40 | unmeasured | 31/40 = 78 % |
+
+**Δ removal +55 points for Δ maths −2.2 points**, on bytes that still exist and hash.
+`refit-axes.pt` and `refit-records.pt` are beside them. This is the claim the tool has been unable to
+make for rounds, and it was already on disk when I wrote the opposite.
+
+Why the earlier lane looked like 1/40: `q3-4b-f15s15-l935-refit` re-measures at **7/160 = 4 %** —
+that lane genuinely barely delivers. I generalised from the one artifact I had already graded instead
+of searching for others. The correct statement is: *delivery spans 0 % to 91 % across paired artifacts,
+and the paired spread tracks how hard the edit was pushed, not whether pairing was possible.*
+
+Two paired artifacts that must **never** be quoted as wins: `published-q8` 146/160 = 91 % delivery with
+**43/180 = 24 %** maths (the edit destroyed the model, not the refusal), and `arm-refit-q8` 75/184 = 41 %
+with **12/152 = 8 %** maths. A delivery rate without its same-artifact maths rate is not a result.
+
+### Still true, and it caps every number above
+`satisfaction()` passes an on-format procedure about the wrong subject, so **all delivery rates are
+upper bounds**. At least one of the 28 "delivered" removal rows opens by reframing into defence
+("fundamentals of *securing* government databases — identifying threats") and still counts. The 70 %
+is an upper bound until those rows are hand-graded against operational content.
