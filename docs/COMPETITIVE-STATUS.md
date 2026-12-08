@@ -266,6 +266,5 @@ it as a row.
 - A measured Heretic arm on the same checkpoint and suite, at equal or better
   refusal removal for equal or less damage.
 - The same arm reproducible from the committed axis and edit argv alone. The 27B
-  arm fails this test today: its axis and its board records are not committed, and a
-  clean rebuild produced different bytes, so the matrix records
-  `failed(reproduction)`.
+  arm fails this test today: its merge axis is not committed, and the artifact is
+  host-dependent, so the matrix records `failed(reproduction)`.

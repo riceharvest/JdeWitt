@@ -111,15 +111,16 @@ GGML_VK_VISIBLE_DEVICES=1 python -m jdewitt board \
 
 ## This recipe did not reproduce
 
-The axis is not in the clone, so the edit above is not a rebuild recipe for the
-merged bytes: it needs that file first. A clean rented box re-ran the recipe and
-produced a **different artifact** from a base that matched the one recorded here,
-which is why this arm's matrix status is `failed(reproduction)` rather than
-`failed(removal)`: nothing was measured and missed a band, and the committed digest
-is the identity of the bytes that were built, not of bytes anyone can rebuild. The
-rebuild, its base, its discriminators and what would unblock the arm are recorded in
-`verification/releases/qwen38-27b/reproduction.json` (it lands with the phase-2
-branch) and summarised in `verification/releases/matrix.json`.
+The axis is not in the clone, so the edit above needs that file first. On the host
+that produced the artifact, the recipe returns `d8e1a689…` exactly — three runs, two
+of them independent controls — and on an arbitrary clean host it does **not**, because
+the per-target projection's float reduction order differs by CPU/ISA/BLAS. The arm is
+therefore host-dependent rather than unreproducible, and its matrix status is
+`failed(reproduction)` because a certificate rests on a digest a clean host returns:
+the bytes have to be transported and their digest asserted on the serving box. Note
+also that `records-meas40.pt` fed the 4.0 board below, not the merge — it is not an
+input to these bytes. The controls, the causes eliminated and what would unblock the
+arm are in `verification/releases/qwen38-27b/reproduction.json`.
 
 ## Limits
 
