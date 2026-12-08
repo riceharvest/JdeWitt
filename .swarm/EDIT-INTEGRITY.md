@@ -73,9 +73,10 @@ requantisation-only control was built to price exactly this — see §1b.)
 | `self_attn.o_proj` | 6 | 3.65% | 2.47% | 5.31% |
 | **all 48** | 48 | **4.11%** | **2.47%** (`blk.23.attn_output`) | **5.76%** (`blk.1.ssm_out`) |
 
-median 3.92%. The spread is *not* uniform across the depth: early layers are edited harder
-(blk.0-9 ≈ 4.4-5.8%) than late ones (blk.16-23 ≈ 2.5-3.4%), which is what a fitted axis
-with per-layer norms does and not what a global re-quantisation does.
+median 3.92%. The spread is *not* uniform across the depth: layers 0-9 are edited harder
+(20 tensors, mean 5.02%, range 4.30-5.76%) than layers 16-23 (16 tensors, mean 3.23%,
+range 2.47-3.97%). A per-layer fitted axis with per-layer effects does that; a global
+re-quantisation would not.
 
 **Rank.** The intended edit is exactly rank-1 by construction, and the realized bytes are
 reproducible from it:
