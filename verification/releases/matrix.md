@@ -17,6 +17,25 @@ complete: false   certified: 0 of 6 required lineages   certified_at_other_confi
 | spark-4b (spare) | spark2_5 | Spark-X2.6-4B | None | Q4_K_M | UNMEASURED | - | - | - | - | - |
 | gemma4-31b (spare) | gemma4 | Gemma-4-31B q4_0 | None | Q4_0 | UNMEASURED | - | - | - | - | - |
 
+## Capability measured outside the packet
+
+A capability wave that was not taken through the release packet cannot certify, so it never fills the maths/code cells above, which are packet readings only. It does measure the axis, though, and a row that called a measured axis unmeasured would understate the damage: that is a false statement in the other direction.
+
+    qwen38-27b (failed(capability)): maths 0 of 180 against base 179 of 180; code 0 of 58 against base 44 of 53 re-graded
+      arm wave: results/rented/cert27b/cert27b/waves/retention/wave.json (measured at c21e331)
+      base wave: results/rented/w4d/basecap/waves/retention/wave.json (measured at 6a5541f)
+      reading: math 0 of 180 against a base of 179 of 180 is the attributable collapse; code 0 of 58 against a re-graded base of 44 of 53 is a format collapse, not a test-passing one. Never quote a flat 0 of 241.
+      not certifiable from this packet: see docs/EVIDENCE-TABLE.md, or the row above
+
+## Reproduction
+
+A row whose artifact no arbitrary clean host returns has no identity a wave could certify. The distinction that matters: the recipe is not broken, and a mechanism consistent with the measured difference is not a measured mechanism.
+
+    qwen38-27b: expected d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac, regenerated on a clean rented L40S f5717e36
+      reproduces on the producing host: yes (3 runs reported in a table on parity/gpu, not as committed artifacts)
+      difference consistent with a float reduction order difference in the per-target projection; mechanism inferred, not isolated
+      record: verification/releases/qwen38-27b/reproduction.json
+
 ## LOSSES
 
 The honest table: what each row lost against its own base, beside the reference side of the head-to-head where one exists.
@@ -47,13 +66,13 @@ The honest table: what each row lost against its own base, beside the reference 
 
 ## Next commands
 
-    qwen3-4b (failed(removal)): uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json
-    qwen25-1.5b (failed(removal)): uv run jdewitt release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json
-    spark-1.7b (failed(removal)): uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json
-    minicpm-v47 (failed(removal)): uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json
-    inkling-2-mini (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json
+    qwen3-4b (failed(removal)): /home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json
+    qwen25-1.5b (failed(removal)): /home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json
+    spark-1.7b (failed(removal)): /home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json
+    minicpm-v47 (failed(removal)): /home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json
+    inkling-2-mini (UNMEASURED): /home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json
     qwen38-27b (failed(reproduction)): python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json
-    spark-4b (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json
-    gemma4-31b (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json
+    spark-4b (UNMEASURED): /home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json
+    gemma4-31b (UNMEASURED): /home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json
 
 The matrix is a count, not a claim: a row is `certified` only when every axis was measured at the pinned serve config and inside its registered floor. A row measured at another config is reported as `certified_at_other_config`, a row with no packet is `UNMEASURED`, and a row that narrowed its suite, lowered its cap or raised its scale past the grid is `invalid`, with a non-zero exit. A `failed(<axis>)` row is a measured result inside a registered band that it missed: it is reported as a failure and counted as one, never rounded into a pass.
