@@ -2340,6 +2340,30 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
                             'kv_count': header.get('kv_count'),
                             'alignment': header.get('alignment'),
                         }
+                        # A header can be perfect while the DATA section is missing, and
+                        # an interrupted download is the likeliest broken 27 GB artifact
+                        # there is. The header implies the size, so compare it: 5,000 B of
+                        # a 1,049,088 B file used to read clean.
+                        from .ggufwrite import tensor_nbytes as _tensor_nbytes
+                        implied = 0
+                        for tensor in header.get('tensors') or []:
+                            end = int(tensor['offset']) + _tensor_nbytes(
+                                [int(value) for value in tensor['dims']], tensor['qtype'])
+                            implied = max(implied, end)
+                        implied_total = int(header.get('data_base') or 0) + implied
+                        actual = ap.stat().st_size
+                        artifact_report['layout'] = {'implied_bytes': implied_total,
+                                                     'actual_bytes': actual}
+                        if actual < implied_total:
+                            artifact_report['truncated'] = True
+                            block('ARTIFACT_TRUNCATED',
+                                  f'artifact is TRUNCATED: {actual} bytes on disk, the header '
+                                  f'implies {implied_total} (missing {implied_total - actual} '
+                                  f'bytes of tensor data) - an interrupted copy or download',
+                                  f'Re-copy or re-download {ap} and check its size against the '
+                                  f'source digest before any edit',
+                                  path=str(ap), actual_bytes=actual,
+                                  implied_bytes=implied_total)
 
     # Converter / quantizer / server / python compatibility (existence + executable).
     tools = {}

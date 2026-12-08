@@ -62,6 +62,14 @@ class CheckpointUnreadable(SafeLoadError):
 
 
 def _name(source):
+    """The operand as the user wrote it. A path IS the name; `<memory>` is a last resort.
+
+    Reading `source.name` alone reported every path operand as `<memory>`, so a
+    refusal for `/tmp/missing.pt` named no path and the reader had to guess which
+    operand was wrong.
+    """
+    if isinstance(source, (str, bytes)) or hasattr(source, '__fspath__'):
+        return str(source)
     name = getattr(source, 'name', None)
     return name if isinstance(name, str) and name else '<memory>'
 
@@ -140,6 +148,19 @@ def _normalize(value, torch, where='payload'):
 
 
 def _load(source, refusal, map_location, mmap=False):
+    # Existence BEFORE the runtime. A nonexistent --records used to answer "the torch
+    # this interpreter imports is not a usable build", which blames the toolchain for a
+    # typo in an operand: the same misdiagnosis class as an OOM reported as a bad
+    # checkpoint. The operand is checked first, and the refusal names it.
+    if isinstance(source, (str, bytes)) or hasattr(source, '__fspath__'):
+        from pathlib import Path as _Path
+        path = _Path(source)
+        if not path.exists():
+            raise refusal(str(source), 'this file does not exist; nothing was read (check the '
+                                       'operand path, not the torch install)')
+        if path.is_dir():
+            raise refusal(str(source), 'this operand is a directory; a records/axis file is a '
+                                       'single .pt document')
     torch = _import_torch(refusal, source)
     extra = {'mmap': True} if mmap else {}
     try:

@@ -3008,7 +3008,17 @@ def main():
         # A refusal class that carries its own stable code reports it: collapsing
         # every ValueError to INPUT_ERROR hides which operand was wrong and what to
         # do about it, which is the whole point of a typed refusal.
-        error={'code':getattr(e,'code',None) or error_code(e),'type':type(e).__name__,'message':str(e) or repr(e),'command':args.command}
+        code=getattr(e,'code',None) or error_code(e)
+        # The same code was printed up to three times ("CODE: Class: CODE: /path: ...")
+        # because a refusal can be wrapped by a refusal. One refusal, one code: strip
+        # the repetition and the class name in front of the operator text.
+        message=str(e) or repr(e)
+        while message.startswith(f'{code}: '):
+            message=message[len(code)+2:]
+        import re as _re
+        message=_re.sub(r'^(?:[A-Za-z]*(?:Refused|Unreadable|Missing|Invalid|Rejected)[A-Za-z]*): ',
+                        '', message)
+        error={'code':code,'type':type(e).__name__,'message':message,'command':args.command}
         # A refusal that knows the recovery step hands it back: the agent should not
         # have to read the prose to find the next command.
         if getattr(e,'next',None):

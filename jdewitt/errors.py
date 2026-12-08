@@ -206,6 +206,16 @@ EXPLAINER = {
         'agent_action': 'Pass the direction file (`rdo-pt fit --out` / `fit` writes an axis '
                         '.pt; .npy/.npz/.json are accepted) or run `export-lora` first if '
                         'the direction lives in a merged twin.'},
+    # The plural is the code the axes channel actually raises (a per-tensor map of
+    # axes, not one axis). An agent that got AXES_UNREADABLE could not look it up
+    # while its singular twin answered, which is the register-your-codes rule.
+    'AXES_UNREADABLE': {
+        'meaning': 'An axes document (one axis, or a per-tensor map of them) cannot be read '
+                   'as orthonormal rows of the artifact\'s residual width. Nothing was served.',
+        'agent_action': 'Check the axis width against the artifact (the refusal names both) '
+                        'and normalize/re-orthogonalize the rows; for a per-tensor map every '
+                        'exported target needs its own axis.',
+    },
     'AXIS_UNREADABLE': {
         'meaning': 'The axis file cannot be read as orthonormal rows of the artifact\'s '
                    'residual width (wrong width, non-orthonormal rows, NaN, an unknown '
