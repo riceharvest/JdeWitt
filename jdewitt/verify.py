@@ -195,7 +195,12 @@ def sidecar_fingerprint(path):
     ``np.load`` and failing with a pickle error; :func:`_pristine_from_revert_log`
     is the path that reads it.
     """
+    from .integrity import scan_sidecar
+
     if revert_log_magic(path):
+        return None
+    facts = scan_sidecar(Path(path))          # raises SidecarRefused with a named state
+    if facts['format'] != 'npz-tiles' or not facts.get('fingerprint'):
         return None
     with np.load(Path(path), allow_pickle=False) as payload:
         if 'fingerprint' not in payload:
@@ -244,7 +249,10 @@ def _pristine_from_revert_log(edited, log):
     shutil.copy2(edited, pristine)
     shutil.copy2(log, log_copy)
     try:
-        facts = revert_inplace(pristine, log_copy)
+        # force=True: this runs on COPIES and the result is verified against the log's
+        # own pristine digest below, so an interrupted log (no trailer) can still rebuild
+        # the pre-edit bytes here without ever touching the artifact it was given.
+        facts = revert_inplace(pristine, log_copy, force=True)
     except ValueError as problem:
         Path(pristine).unlink(missing_ok=True)
         # The refusal comes from the restore, which names the copy it was given; the
@@ -288,23 +296,15 @@ def _pristine_from_sidecar(edited, sidecar):
         return _pristine_from_revert_log(edited, sidecar)[0]
     import tempfile
 
-    with np.load(Path(sidecar), allow_pickle=False) as payload:
-        offsets = payload['offsets'].tolist()
-        lengths = payload['lengths'].tolist()
-        data = payload['data']
-        truncate_to = int(payload['truncate_to']) if 'truncate_to' in payload else None
-    restored = bytearray(Path(edited).read_bytes())
-    position = 0
-    for at, length in zip(offsets, lengths):
-        at, length = int(at), int(length)
-        restored[at:at + length] = data[position:position + length].tobytes()
-        position += length
-    if truncate_to is not None:
-        del restored[truncate_to:]
+    from . import integrity
+
+    facts = integrity.scan_sidecar(Path(sidecar))   # validates before it parses
     handle, path = tempfile.mkstemp(prefix='jdewitt-verify-pristine-', suffix='.gguf',
                                     dir=str(Path(edited).parent))
     with os.fdopen(handle, 'wb') as writer:
-        writer.write(restored)
+        integrity._copy_then_patch(Path(edited), writer,
+                                   integrity.iter_regions(Path(sidecar), facts),
+                                   facts['truncate_to'])
     return path
 
 

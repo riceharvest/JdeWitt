@@ -26,6 +26,7 @@ are always listed but never chosen over an artifact edit, and they carry
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shlex
 import time
@@ -1104,25 +1105,72 @@ def plan_edit(args):
     return report, state
 
 
-def apply_in_place(gguf, temp, report):
+def apply_in_place(gguf, temp, report, replace_sidecar=False):
     """Ship a layout-moving edit to the artifact's own path, atomically and reversibly.
 
     The original bytes go to a whole-file revert sidecar BEFORE the rename, so a
     crash between the two leaves the original untouched and a completed write is
     still undoable (`gguf-revert ART SIDECAR`).
+
+    ``replace_sidecar`` is ``--replace-revert-sidecar``: the sidecar path is per
+    artifact, so a SECOND in-place edit finds the first edit's sidecar there. It is
+    refused unless the caller says so, because overwriting it destroys the only copy of
+    the bytes that undo the earlier edit; when the caller does say so the old sidecar is
+    kept under ``<sidecar>.1`` and named in the report.
     """
-    from .ggufio import save_whole_file_revert
+    from .ggufio import _prepare_revert_sidecar, save_whole_file_revert
 
     sidecar = str(gguf) + '.revert.npz'
-    saved = save_whole_file_revert(gguf, temp, sidecar)
+    try:
+        _prepare_revert_sidecar(sidecar, _file_sha256(gguf),
+                                replace=replace_sidecar, apply=False)   # pre-flight
+        saved = save_whole_file_revert(gguf, temp, sidecar, replace=replace_sidecar)
+    except BaseException:
+        # A refused sidecar write must not leave the edit's temp copy behind: the next
+        # attempt then refuses "already exists" and the user is stuck behind the tool's
+        # own residue. (Seen while proving the R5 falsifier.)
+        Path(temp).unlink(missing_ok=True)
+        raise
     os.replace(temp, gguf)
+    # The claim the writer wrote describes the TEMP it wrote; after the rename it has to
+    # describe the artifact, or the documented `verify --edited <artifact>` finds no
+    # fingerprint for an in-place edit and reports a red it cannot explain.
+    temporary_claim = Path(str(temp) + '.jdewitt-claim.json')
+    if temporary_claim.is_file():
+        os.replace(temporary_claim, Path(str(gguf) + '.jdewitt-claim.json'))
     report['in_place'] = True
     report['output'] = str(gguf)
     report['revert_sidecar'] = sidecar
     report['revert_sidecar_bytes'] = saved['bytes']
     report['original_sha256'] = saved['original_sha256']
     report['patched_sha256'] = saved['patched_sha256']
+    if saved.get('revert_sidecar_replaced'):
+        report['revert_sidecar_replaced'] = saved['revert_sidecar_replaced']
+        report['revert_sidecar_note'] = saved['revert_sidecar_note']
     return report
+
+
+def _file_sha256(path):
+    """sha256 of a whole file, in bounded chunks (the artifact can be 27 GB)."""
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for piece in iter(lambda: handle.read(1 << 22), b''):
+            digest.update(piece)
+    return digest.hexdigest()
+
+
+def _in_place_sidecar_preflight(args):
+    """Refuse a doomed --in-place edit BEFORE the whole-file copy it would waste."""
+    if not getattr(args, 'in_place', False):
+        return
+    from .ggufio import _prepare_revert_sidecar
+
+    gguf = Path(str(args.gguf))
+    if not gguf.is_file():
+        return
+    _prepare_revert_sidecar(Path(str(gguf) + '.revert.npz'), _file_sha256(gguf),
+                            replace=bool(getattr(args, 'replace_revert_sidecar', False)),
+                            apply=False)
 
 
 def _apply_moe(args, state):
@@ -1158,6 +1206,8 @@ def _apply_moe(args, state):
         shutil.copyfile(source, target)
         sidecar = Path(str(target) + '.revert')
     report = project_tensors_inplace(str(target), edits, revert_path=str(sidecar),
+                                     replace_revert_sidecar=bool(
+                                         getattr(args, 'replace_revert_sidecar', False)),
                                      scale=float(args.scale),
                                      renormalize=bool(getattr(args, 'renormalize', False)
                                                       or args.repair != 'none'),
@@ -1208,7 +1258,9 @@ def _apply_fitted(args, state):
                 f'edit by {deviation:.3e} (floor 1e-4); refusing to ship an edit this check '
                 f'does not vouch for. The codec\'s own loss is reported separately as '
                 f'max_abs_error={report["roundtrip"]["max_abs_error"]}')
-    return apply_in_place(Path(args.gguf), target, report) if args.in_place else report
+    return (apply_in_place(Path(args.gguf), target, report,
+                          replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
+            if args.in_place else report)
 
 
 def _apply_bank(args, state):
@@ -1221,7 +1273,9 @@ def _apply_bank(args, state):
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
     report = bank_apply(args.bank, entry, args.gguf, target,
                         strength_scale=args.strength_scale)
-    return apply_in_place(Path(args.gguf), target, report) if args.in_place else report
+    return (apply_in_place(Path(args.gguf), target, report,
+                          replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
+            if args.in_place else report)
 
 
 def _apply_delta(args, state):
@@ -1229,7 +1283,9 @@ def _apply_delta(args, state):
 
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
     report = gguf_edit(args.gguf, target, [], args.delta_gguf, args.strength)
-    return apply_in_place(Path(args.gguf), target, report) if args.in_place else report
+    return (apply_in_place(Path(args.gguf), target, report,
+                          replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
+            if args.in_place else report)
 
 
 def edit_command(args):
@@ -1259,6 +1315,10 @@ def edit_command(args):
                           f'{policy_from_args(args).flag_name} is wired into the fitted/imported axis writer '
                           f'only; the chosen method is {report["chosen"]!r}. Drop the flag or '
                           f'pick an axis method (--records/--axes).')
+    # One pre-flight for every apply path: an --in-place edit whose sidecar path already
+    # protects a DIFFERENT edit's pre-edit bytes is refused before the whole-file copy,
+    # not after it (27 GB of wasted disk, plus a leftover temp the next run tripped on).
+    _in_place_sidecar_preflight(args)
     if report['chosen'] == 'fitted-axis' or report['chosen'] == 'imported-axis':
         applied = _apply_fitted(args, state)
     elif report['chosen'] == 'moe-experts':
