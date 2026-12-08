@@ -662,7 +662,10 @@ def capture_command(args):
         try:
             declared = type(processor).__name__ in dir(__import__("transformers"))
         except Exception:
-            declared = False
+            # An introspection that failed is not evidence that the class is unpublished.
+            # None is "not determined", the same absence the export smoke refuses to write
+            # as a not-servable and the margin path refuses to write as a zero.
+            declared = None
         processor_identity = {
             "class": type(processor).__name__,
             "class_is_published_transformers_name": declared,
@@ -1078,8 +1081,10 @@ def capture_command(args):
             "the served text edit -- that the edited checkpoint answers with an image or a clip "
             "in context -- is NOT measured by this command: it needs a GPU serve. Exact command: "
             "python3 -m jdewitt.cli edit --base <checkpoint> --records " + str(out)
-            + " --out <edited-dir>, then python3 -m jdewitt.cli export-smoke --model-dir "
-              "<edited-dir> and a served vLLM/transformers request carrying the same media. "
+            + " --out <edited-dir>, then python3 -m jdewitt.export_smoke --model-dir "
+              "<edited-dir> (the directory half of the smoke lives on the module's own "
+              "parser: the CLI's export-smoke subparser takes a GGUF) and a served "
+              "vLLM/transformers request carrying the same media. "
               "Until that runs, this lane has records, not a served multimodal edit.")
     atomic_json(out.with_suffix(out.suffix + ".capture.json"), report)
     del model
