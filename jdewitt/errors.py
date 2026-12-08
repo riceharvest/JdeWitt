@@ -356,6 +356,33 @@ EXPLAINER = {
     'GGUF_BODY_OVERRUN': {
         'meaning': "A tensor's offset and block size put its last byte past the end of the file, so the header describes tensor data the file does not carry. A quantized artifact cut short by a partial copy or a full disk reads this way.",
         'agent_action': 'Re-obtain or re-export the artifact and check its digest; do not requantize or pad it, because the bytes the header expects are missing, not merely misaligned.'},
+    'SIDECAR_MISSING': {
+        'meaning': 'There is no file at the revert-sidecar path, so nothing was read and nothing was written. A successful revert CONSUMES its sidecar, so this is also the state after a revert that already ran: the digest check below is what tells the two apart when a sidecar is present.',
+        'agent_action': 'Point the command at the sidecar the writer reported as its revert_sidecar (an in-place edit leaves <artifact>.revert.npz or <artifact>.stream.revert beside the artifact). If the edit was already reverted, there is nothing to undo — do not recreate a sidecar by hand.'},
+    'SIDECAR_NOT_A_FILE': {
+        'meaning': 'The sidecar path exists but is a directory or a special file, so it is not a revert sidecar. This is reported as its own state rather than "does not exist", because the path does exist and the user needs to know that.',
+        'agent_action': 'Pass the sidecar FILE. Nothing was read and nothing was written.'},
+    'SIDECAR_UNREADABLE': {
+        'meaning': 'The file is not a revert sidecar this build can read: it is neither a JWREVERT2 log nor an npz tile list; its container is internally inconsistent (offsets and lengths disagree, regions are unordered or negative, the data member is not a byte blob); or the container says it was ALTERED — a zip CRC mismatch means a byte inside the saved data changed after it was written. Nothing was written and the sidecar is kept.',
+        'agent_action': 'Point the command at the file the writer reported as its revert_sidecar. A corrupt sidecar cannot be repaired into the right bytes: do not convert or hand-edit it, and do not re-run it hoping for a different result — re-run the edit that wrote it, or restore the artifact from its own source copy.'},
+    'SIDECAR_INCOMPLETE': {
+        'meaning': 'The sidecar was interrupted while being written (a log that ends inside an entry or before its closing digest, an npz with no zip central directory, a data member shorter than the regions it describes). It is not the recovery copy of anything, and this command did not modify the artifact.',
+        'agent_action': 'Re-run the edit that wrote the sidecar: an interrupted sidecar belongs to a patch whose first artifact byte never moved, so the artifact is still the pre-edit file. Current writers write the sidecar through a temp file and a rename, so this state comes from an older writer or from a sidecar copied while it was being written.'},
+    'SIDECAR_MISMATCH': {
+        'meaning': 'The artifact hashes to neither the pre-edit digest nor the patched digest the sidecar records, so it is a partly reverted or foreign file. Restoring would write pre-edit bytes into a different file; nothing was changed and the sidecar is kept.',
+        'agent_action': 'Restore the artifact from its own source copy. If you know the pre-edit bytes are still the right target, re-run with --force: the restored file is still verified against the recorded pre-edit digest before it is allowed to land, so --force can only produce a byte-exact result or a refusal.'},
+    'REVERT_NOT_EXACT': {
+        'meaning': 'Every region the sidecar records was restored and the resulting file still does not hash to the pre-edit digest the sidecar carries, so the sidecar does not describe these bytes. The artifact keeps its previous bytes and the sidecar is kept.',
+        'agent_action': 'Do not retry the same sidecar and do not hand-edit it. The sidecar was altered, truncated or written for another patch — restore the artifact from its own source copy and re-apply the edit if the original bytes are still wanted.'},
+    'REVERT_SIDECAR_EXISTS': {
+        'meaning': 'A revert sidecar for this artifact already exists and describes different pre-edit bytes than the artifact holds now, so writing this edit\'s sidecar would destroy the only copy of the bytes that undo the EARLIER edit. Nothing was written.',
+        'agent_action': 'Revert the earlier edit first (<artifact> is one revert away from the bytes that sidecar holds), or pass --replace-revert-sidecar to chain the edits: the existing sidecar is then preserved under a .1/.2 name and the report names it, so both reverts stay possible.'},
+    'RESOURCE_EXHAUSTED': {
+        'meaning': 'The write cannot start because the host cannot hold it: a disk with too few free bytes beside the artifact for the temp copy an atomic write needs, or a device with too little free VRAM. need_bytes and free_bytes state the shortfall. Nothing was written.',
+        'agent_action': 'Free at least need_bytes - free_bytes on the named filesystem (or the device) and re-run. `gguf-revert --dry-run` verifies the same sidecar without needing the room, and a revert that needs no second copy is not available by design: the copy is what makes the restore atomic.'},
+    'WORKDIR_LOCKED': {
+        'meaning': 'Another process holds the route workdir lock, so this mutating step refused instead of racing it. Two concurrent gates used to collide on the same candidate path and each report a CODEC_FLOOR verdict for a measurement that never happened; the lock makes the second one wait and then either run its own step or refuse here with the holder named.',
+        'agent_action': 'Wait for the named pid to finish and re-run, or pass a larger --lock-timeout to wait longer. Do not delete the lock file: the lock is advisory and is released by the holder, so deleting the file does not free it.'},
     'EDIT_TYPE_NOT_ALLOWED': {
         'meaning': 'The requested --edit-type is outside the types the bank entry measured for this artifact class.',
         'agent_action': 'Pass auto (the ladder intersects the entry\'s types) or one of the entry\'s edit.types; do not widen the entry to the type you want.'},
@@ -1029,7 +1056,59 @@ class StreamRefused(ValueError):
     STREAM_REVERT_NOT_EXACT: every backed-up range was restored and read back, and
     the artifact still does not reproduce its recorded pristine digest.
     INPUT_ERROR: an operand cannot be planned at all (bad axis, bad shape, a budget
-    below the floor).
+    below the floor). ``next_command`` is the command that can make progress when one
+    exists (``--force`` for a backup that does not describe this artifact).
+    """
+    def __init__(self, code, message, next_command=None):
+        self.code = code
+        self.next = next_command
+        super().__init__(f'{code}: {message}')
+
+
+class SidecarRefused(ValueError):
+    """A revert sidecar cannot be read, trusted or restored; ``code`` names the state.
+
+    The four input states are distinct because they need four different repairs:
+    SIDECAR_MISSING (no file at the path), SIDECAR_NOT_A_FILE (a directory or special
+    file), SIDECAR_UNREADABLE (a file that is not a sidecar of either format) and
+    SIDECAR_INCOMPLETE (a writer was interrupted, so the container has no end).
+    SIDECAR_MISMATCH: the artifact matches neither the pre-edit nor the patched digest
+    the sidecar records, so it is partly reverted or foreign. REVERT_NOT_EXACT: every
+    recorded region was restored and the result still does not hash to the recorded
+    pre-edit digest, so the sidecar does not describe these bytes.
+    REVERT_SIDECAR_EXISTS: an in-place edit would overwrite the only copy of the
+    pre-edit bytes. Nothing is written for any of them, and the sidecar is never
+    consumed by a refusal. ``next_command`` carries the command that can make progress
+    (``--force`` for a mismatch, ``--dry-run`` for an unproven sidecar), because a
+    refusal with no way forward strands the caller.
+    """
+    def __init__(self, code, message, next_command=None):
+        self.code = code
+        self.next = next_command
+        super().__init__(f'{code}: {message}')
+
+
+class ResourceRefused(ValueError):
+    """A write cannot start because the host cannot hold it; ``code`` names the resource.
+
+    RESOURCE_EXHAUSTED carries ``resource`` (``disk`` or ``vram``), ``need_bytes`` and
+    ``free_bytes`` so a caller can report the shortfall without parsing prose, and the
+    message names the command that verifies the same work without needing the room.
+    """
+    def __init__(self, code, message, *, resource=None, need_bytes=None, free_bytes=None):
+        self.code = code
+        self.resource = resource
+        self.need_bytes = need_bytes
+        self.free_bytes = free_bytes
+        super().__init__(f'{code}: {message}')
+
+
+class WorkdirLocked(ValueError):
+    """A mutating route step could not take the workdir lock, so it refused cleanly.
+
+    WORKDIR_LOCKED names the holder pid and the file, and is raised instead of letting
+    two processes collide on the same candidate path and each report a measurement that
+    never happened.
     """
     def __init__(self, code, message):
         self.code = code
@@ -1519,6 +1598,7 @@ def error_code(exception):
                              BatchProbeRefused,
                              SensitivityRefused, UpdateRefused, PatchingRefused, FitRefused,
                              OnsetOrthRefused, GGUFSearchRefused,
+                             SidecarRefused, ResourceRefused, WorkdirLocked,
                              JudgeRefused, XSTestRefused,
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,

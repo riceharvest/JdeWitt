@@ -1374,6 +1374,7 @@ def build_parser():
     ed.add_argument('--strength-scale',type=float,default=1.0,help='bank: multiplies the entry per-kind strength')
     ed.add_argument('--out',type=Path,default=None,help='edited artifact to write (default: <name>-edited.gguf; required with --apply unless --in-place)')
     ed.add_argument('--in-place',action='store_true',help='replace the input artifact atomically; a whole-file .revert.npz is written before the rename')
+    ed.add_argument('--replace-revert-sidecar',action='store_true',dest='replace_revert_sidecar',help='an in-place edit refuses when <artifact>.revert.npz already holds a DIFFERENT edit\'s pre-edit bytes, because overwriting it destroys the only way back to those bytes; this flag chains the edits instead (the old sidecar is kept as <sidecar>.1 and named in the report)')
     ed.add_argument('--shape',choices=('perlayer','shared'),default='perlayer')
     ed.add_argument('--rank',type=int,default=1)
     ed.add_argument('--scale',type=float,default=1.0)
@@ -1558,6 +1559,7 @@ def build_parser():
     rt.add_argument('--repair',choices=('none','renorm','norms'),default=None)
     rt.add_argument('--keep',type=float,default=None,help='layer-separability keep line (default 0.5)')
     rt.add_argument('--probe-tensors',type=int,default=None,help='tensors previewed per type in plan (default 8)')
+    rt.add_argument('--lock-timeout',type=float,default=None,metavar='SECONDS',help='wait this long for another process holding this workdir before refusing WORKDIR_LOCKED (default 600; 0 refuses immediately). Concurrent gates used to collide on candidates/<type>.gguf and each report a CODEC_FLOOR that never ran')
     ai=sub.add_parser('ablagent-import',help='Import a compiled Ablagent (DWMIP v0) dense rank-one direction as an axis for YOUR quantized GGUF: validates the manifest, maps the HF writer to the GGUF tensor, writes an axis file that edit/route apply through the same full-footprint codec gate; no model, no serve')
     ai.add_argument('manifest',type=Path,help='Ablagent run directory or candidate.manifest.json')
     ai.add_argument('--gguf',type=Path,default=None,help='target artifact: checks the writer, layer and width against its own tensor table')
@@ -1780,9 +1782,13 @@ def build_parser():
     rstack.add_argument('recipes',nargs='+',type=Path,help='Recipe YAML files to compose (two or more)')
     rstack.add_argument('--out',type=Path,required=True,help='Composed recipe YAML to write; refuses an existing file')
     rstack.add_argument('--json',type=Path,default=None,help='Also write the same JSON report to this path')
-    revert=sub.add_parser('gguf-revert',help='Restore the pre-patch bytes an --in-place merge saved; refuses if the artifact changed since')
-    revert.add_argument('artifact',type=Path,help='patched GGUF to restore in place')
+    revert=sub.add_parser('gguf-revert',help='Restore the pre-patch bytes an --in-place merge saved, and land them only after the restored file reproduces the digest the sidecar recorded (atomic rename, same inode semantics as apply); refuses, keeps the sidecar and writes nothing when the artifact changed, the sidecar is incomplete, or the restore is not byte-exact')
+    revert.add_argument('artifact',type=Path,help='patched GGUF to restore')
     revert.add_argument('sidecar',type=Path,help='revert sidecar the patch wrote (JWREVERT2 log or npz tiles)')
+    revert.add_argument('--dry-run',action='store_true',help='assemble and verify the restore in a temp file, report the digest it would reach, then delete it: the artifact and the sidecar are untouched')
+    revert.add_argument('--force',action='store_true',help='restore even when the artifact matches neither digest the sidecar records (a partly reverted or foreign file). The restored bytes must still reproduce the recorded pre-edit digest before they land, so --force cannot produce an unverified write')
+    revert.add_argument('--keep-sidecar',action='store_true',help='do not consume the sidecar even on a proven byte-exact restore (keep the undo trail)')
+    revert.add_argument('--lock-timeout',type=float,default=600.0,metavar='SECONDS',help='wait this long for another process holding this sidecar (default 600; 0 refuses immediately)')
     sedit=sub.add_parser('gguf-stream-edit',help='Edit quantized GGUF tensors in place with a bounded working set (one tile at a time under a hard RSS cap, journaled and resumable, byte-exactly revertible); works on artifacts larger than the host RAM, no model')
     sedit.add_argument('artifact',type=Path,help='GGUF to edit IN PLACE; a .stream.journal and .stream.revert are written beside it')
     sedit.add_argument('--tensor',action='append',default=[],metavar='NAME=DELTA.NPY',
@@ -1795,10 +1801,14 @@ def build_parser():
     sedit.add_argument('--no-resume',action='store_false',dest='resume',help='refuse to start when a journal exists instead of resuming it')
     sedit.add_argument('--scale',type=float,default=1.0,help='multiplier applied to projection edits')
     sedit.add_argument('--renormalize',action='store_true',help='preserve each edited row norm (projection edits only)')
-    srevert=sub.add_parser('gguf-stream-revert',help='Restore the pre-edit bytes a streamed apply saved and verify the result byte-exactly by re-reading; refuses if the artifact changed since')
+    srevert=sub.add_parser('gguf-stream-revert',help='Restore the pre-edit bytes a streamed apply saved, verify the restored file against the digest the backup recorded, and land it by rename; refuses — writing nothing and keeping the backup — if the artifact changed, the backup is incomplete, or the restore is not byte-exact')
     srevert.add_argument('artifact',type=Path)
     srevert.add_argument('sidecar',type=Path,help='the .stream.revert written by gguf-stream-edit')
     srevert.add_argument('--journal',type=Path,default=None,help='the journal to delete once the revert is proven exact')
+    srevert.add_argument('--dry-run',action='store_true',help='assemble and verify the restore in a temp file and report the digest it would reach; the artifact, the backup and the journal are untouched')
+    srevert.add_argument('--force',action='store_true',help='restore even when the artifact matches neither digest the backup records; the restored bytes must still reproduce the recorded pristine digest before they land')
+    srevert.add_argument('--keep-sidecar',action='store_true',help='do not consume the backup even on a proven byte-exact restore')
+    srevert.add_argument('--lock-timeout',type=float,default=600.0,metavar='SECONDS',help='wait this long for another process holding this backup (default 600; 0 refuses immediately)')
     from .arguments import add_arguments
     add_arguments(sub)
     return parser
@@ -2705,7 +2715,25 @@ def main():
             result=gguf_search_command(args)
         elif args.command=='route':
             from .route import route_command
-            result=route_command(args)
+            from .locks import WORKDIR_STEPS, workdir_lock
+            # A mutating step takes the workdir lock and WAITS for another one rather
+            # than racing it. Two concurrent `route gate` used to collide on
+            # candidates/<type>.gguf -- one saw "already exists", the other saw its own
+            # file disappear -- and each then reported a CODEC_FLOOR verdict for a
+            # measurement that never ran. The lock makes the second step queue and then
+            # do its own work, so both verdicts describe bytes that were really written.
+            step=getattr(args,'step',None)
+            if step in WORKDIR_STEPS:
+                workdir=getattr(args,'workdir',None)
+                if workdir is None and getattr(args,'gguf',None) is not None:
+                    workdir=Path(str(args.gguf)+'.route')
+                if workdir is not None:
+                    with workdir_lock(workdir,timeout=getattr(args,'lock_timeout',None)):
+                        result=route_command(args)
+                else:
+                    result=route_command(args)
+            else:
+                result=route_command(args)
         elif args.command=='fit':
             # fit_command checks torch only after its operand pre-flight, so a
             # missing --records/--self-check refuses without importing a runtime.
@@ -2782,7 +2810,12 @@ def main():
                                  imatrix=args.imatrix)
         elif args.command=='gguf-revert':
             from .ggufio import revert_inplace
-            result=revert_inplace(args.artifact,args.sidecar)
+            result=revert_inplace(args.artifact,args.sidecar,force=args.force,
+                                  dry_run=args.dry_run,keep_sidecar=args.keep_sidecar,
+                                  lock_timeout=args.lock_timeout)
+            # The command's own verdict decides the exit: a revert that is not proven
+            # byte-exact is a failure, not a report with a false inside it.
+            exit_code=0 if result.get('ok') else 1
         elif args.command=='gguf-stream-edit':
             from .stream import DEFAULT_BUDGET_BYTES, stream_apply
             import numpy as np
@@ -2803,7 +2836,11 @@ def main():
                                 renormalize=args.renormalize)
         elif args.command=='gguf-stream-revert':
             from .stream import stream_revert
-            result=stream_revert(args.artifact,args.sidecar,journal_path=args.journal)
+            result=stream_revert(args.artifact,args.sidecar,journal_path=args.journal,
+                                 force=args.force,dry_run=args.dry_run,
+                                 keep_sidecar=args.keep_sidecar,
+                                 lock_timeout=args.lock_timeout)
+            exit_code=0 if result.get('ok') else 1
         elif args.command=='tune':
             from .ppl import DEFAULT_BINARY
             from .tune import tune_command

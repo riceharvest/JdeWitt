@@ -17,6 +17,7 @@ import hashlib
 import struct
 import numpy as np
 from pathlib import Path
+from .errors import SidecarRefused
 from .quants import CODECS
 
 
@@ -1598,7 +1599,8 @@ def _sha256(path):
     return digest.hexdigest()
 
 
-def edit_tensors_inplace(path, deltas, revert_path=None, dequant_cache=None, rounding=None):
+def edit_tensors_inplace(path, deltas, revert_path=None, dequant_cache=None, rounding=None,
+                         replace_revert_sidecar=False):
     """Patch the artifact's own bytes: one file, no copy, no requantization.
 
     A requantized block keeps its byte width, so every tensor offset and the
@@ -1610,7 +1612,7 @@ def edit_tensors_inplace(path, deltas, revert_path=None, dequant_cache=None, rou
     way back.
     """
     return _patch_inplace(path, deltas, revert_path=revert_path, dequant_cache=dequant_cache,
-                          rounding=rounding)
+                          rounding=rounding, replace_revert_sidecar=replace_revert_sidecar)
 
 
 REVERT_LOG_MAGIC = b'JWREVERT2\n'
@@ -1711,7 +1713,60 @@ def _revert_log_entries(sidecar):
             yield 'entry', (int(offset), blob)
 
 
-def _write_revert_log(path, plans, revert_path, edits=None):
+def _prepare_revert_sidecar(revert_path, artifact_sha256, replace=False, apply=True):
+    """Refuse to overwrite the only copy of an edit's pre-patch bytes; keep it if asked.
+
+    A second in-place edit of the same artifact used to open the sidecar path ``wb`` and
+    silently discard the FIRST edit's pre-patch bytes: one revert afterwards landed on
+    the intermediate edit and reported ``complete: true, byte_exact: true``, while the
+    pristine model was gone. The rule this enforces is about what the sidecar holds, not
+    about whether the path exists: if the existing sidecar describes the bytes the
+    artifact holds *now* (same pre-edit digest) it protects exactly what this edit would
+    protect, so replacing it loses nothing; otherwise it is the only way back and is
+    refused unless the caller asked to chain (``replace=True``), which renames it to
+    ``<sidecar>.1``/``.2``/... rather than deleting it.
+    """
+    if revert_path is None:
+        return {'replaced': None, 'existing': None, 'same_pristine': False}
+    from .integrity import scan_sidecar
+    revert_path = Path(revert_path)
+    if not revert_path.exists():
+        return {'replaced': None, 'existing': None, 'same_pristine': False}
+    problem = None
+    try:
+        facts = scan_sidecar(revert_path)
+    except Exception as error:                                   # noqa: BLE001 - described below
+        facts, problem = None, str(error)
+    if facts is not None and facts.get('pristine_sha256') == artifact_sha256:
+        return {'replaced': None, 'existing': facts, 'same_pristine': True}
+    if not replace:
+        held = (f"pre-edit sha256 {str(facts.get('pristine_sha256'))[:16]}"
+                if facts is not None else f'an unreadable sidecar ({problem})')
+        raise SidecarRefused(
+            'REVERT_SIDECAR_EXISTS',
+            f'{revert_path} already exists and holds {held}, while this artifact hashes to '
+            f'{artifact_sha256[:16]}. Writing this edit\'s sidecar would destroy the only '
+            f'copy of the bytes that undo the EARLIER edit, and one revert afterwards would '
+            f'land on the intermediate edit and report itself byte-exact. Nothing was '
+            f'edited. Revert the earlier edit first, or re-run the same command with '
+            f'--replace-revert-sidecar to keep it (it is renamed to '
+            f'{revert_path.name}.1 and the report names it)')
+    suffix = 1
+    while True:
+        candidate = revert_path.with_name(f'{revert_path.name}.{suffix}')
+        if not candidate.exists():
+            break
+        suffix += 1
+    if not apply:
+        # Pre-flight only: say what WOULD be preserved, change nothing. Callers use this
+        # before spending a whole-file copy on an edit that would be refused.
+        return {'replaced': str(candidate), 'existing': facts, 'same_pristine': False,
+                'would_replace': str(candidate)}
+    os.replace(revert_path, candidate)
+    return {'replaced': str(candidate), 'existing': facts, 'same_pristine': False}
+
+
+def _write_revert_log(path, plans, revert_path, edits=None, replace=False):
     """Snapshot every planned tensor's stored bytes BEFORE the first write.
 
     Whole planned tensors, not changed tiles: which tiles move is not known until
@@ -1720,39 +1775,62 @@ def _write_revert_log(path, plans, revert_path, edits=None):
     ``JWMX`` record is written first naming exactly which experts of which tensor
     were asked for and each one's axis digest, so the log says what the edit was
     as well as what it replaced. The record is ignored by the byte restore, so an
-    old reader of this log is unaffected. Returns the open handle, the file's
-    pristine digest, and the expert record.
+    old reader of this log is unaffected.
+
+    The log is created through a temp file, ``fsync`` and a rename while the handle
+    stays open, so a writer killed inside the snapshot leaves NO log rather than an
+    unopenable stub — the artifact has not been touched yet at that point, so the two
+    states ("no sidecar, pristine artifact" and "complete sidecar") are the only ones a
+    reader can find. Returns the open handle, the pristine digest, the expert record,
+    the lock that keeps a second writer out until the trailer lands, and what the guard
+    did with an existing sidecar.
     """
     import json
 
+    from . import integrity
+    from .locks import sidecar_lock
+
     pristine_sha256 = _sha256(path)
-    expert_record = _expert_log_record(plans, edits)
-    handle = open(revert_path, 'wb')
+    lock = sidecar_lock(revert_path).acquire()
+    temp = None
     try:
-        handle.write(REVERT_LOG_MAGIC)
-        handle.write(bytes.fromhex(pristine_sha256))
-        if expert_record:
-            blob = json.dumps(expert_record, sort_keys=True).encode('utf-8')
-            handle.write(REVERT_LOG_EXPERT)
-            handle.write(struct.pack('<I', len(blob)))
-            handle.write(blob)
-        with open(path, 'rb') as source:
-            for plan in plans:
-                offset, n_bytes = plan[8], plan[9]
-                source.seek(offset)
-                raw = source.read(n_bytes)
-                if len(raw) != n_bytes:
-                    raise ValueError(f'{plan[0]}: short read at byte {offset} (truncated artifact?)')
-                handle.write(REVERT_LOG_ENTRY)
-                handle.write(struct.pack('<QI', offset, len(raw)))
-                handle.write(raw)
-        handle.flush()
-        os.fsync(handle.fileno())
+        prepared = _prepare_revert_sidecar(revert_path, pristine_sha256, replace=replace)
+        expert_record = _expert_log_record(plans, edits)
+        temp = integrity.temp_beside(revert_path, 'partial')
+        integrity.remove_temp(temp)
+        handle = open(temp, 'xb')
+        try:
+            handle.write(REVERT_LOG_MAGIC)
+            handle.write(bytes.fromhex(pristine_sha256))
+            if expert_record:
+                blob = json.dumps(expert_record, sort_keys=True).encode('utf-8')
+                handle.write(REVERT_LOG_EXPERT)
+                handle.write(struct.pack('<I', len(blob)))
+                handle.write(blob)
+            with open(path, 'rb') as source:
+                for plan in plans:
+                    offset, n_bytes = plan[8], plan[9]
+                    source.seek(offset)
+                    raw = source.read(n_bytes)
+                    if len(raw) != n_bytes:
+                        raise ValueError(f'{plan[0]}: short read at byte {offset} '
+                                         f'(truncated artifact?)')
+                    handle.write(REVERT_LOG_ENTRY)
+                    handle.write(struct.pack('<QI', offset, len(raw)))
+                    handle.write(raw)
+            handle.flush()
+            os.fsync(handle.fileno())
+            os.replace(temp, revert_path)
+            integrity.fsync_directory(Path(revert_path).parent)
+        except BaseException:
+            handle.close()
+            integrity.remove_temp(temp)
+            raise
     except BaseException:
-        handle.close()
-        Path(revert_path).unlink(missing_ok=True)
+        lock.release()
         raise
-    return handle, pristine_sha256, expert_record
+    return {'handle': handle, 'pristine': pristine_sha256, 'experts': expert_record,
+            'lock': lock, 'prepared': prepared}
 
 
 def _restore_revert_log(path, sidecar):
@@ -1773,7 +1851,7 @@ def _restore_revert_log(path, sidecar):
 
 def project_tensors_inplace(path, projections, scale=1.0, revert_path=None,
                             renormalize=False, dequant_cache=None, min_cos=None,
-                            rounding=None):
+                            rounding=None, replace_revert_sidecar=False):
     """The same patch, but the delta is computed from the weights being edited.
 
     projections maps a tensor name to ``(axis, space)``: ``axis`` is the fitted
@@ -1795,11 +1873,13 @@ def project_tensors_inplace(path, projections, scale=1.0, revert_path=None,
     """
     return _patch_inplace(path, projections, revert_path=revert_path, scale=scale,
                           renormalize=renormalize, dequant_cache=dequant_cache,
-                          min_cos=min_cos, rounding=rounding)
+                          min_cos=min_cos, rounding=rounding,
+                          replace_revert_sidecar=replace_revert_sidecar)
 
 
 def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
-                   dequant_cache=None, min_cos=None, rounding=None):
+                   dequant_cache=None, min_cos=None, rounding=None,
+                   replace_revert_sidecar=False):
     """One writer for all three forms: delta, ``(axis, space)``, per-expert.
 
     A sibling ``blk.N.X.bias`` of an output-space projected ``blk.N.X.weight`` is
@@ -1842,9 +1922,13 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
     plans = _plan(reader, edits)
     snap = dequant_cache.snapshot() if dequant_cache is not None else None
     size_before = path.stat().st_size
-    log_handle, log_pristine = (None, None)
+    log_handle, log_pristine, log_lock = (None, None, None)
+    log_meta, log_prepared = None, {'replaced': None, 'same_pristine': False, 'existing': None}
     if revert_path is not None:
-        log_handle, log_pristine, log_meta = _write_revert_log(path, plans, revert_path, edits)
+        written = _write_revert_log(path, plans, revert_path, edits,
+                                   replace=replace_revert_sidecar)
+        log_handle, log_pristine = written['handle'], written['pristine']
+        log_meta, log_lock, log_prepared = written['experts'], written['lock'], written['prepared']
     else:
         log_meta = None
     reports, proofs = [], []
@@ -2003,6 +2087,9 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
             Path(revert_path).unlink(missing_ok=True)
         else:
             restored = 0
+        if log_lock is not None:
+            log_lock.release()
+            log_lock = None
         if breach.get('code') == 'ROUND_DEVIATION':
             raise EditRefused(
                 'ROUND_DEVIATION',
@@ -2033,6 +2120,11 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
         log_handle.flush()
         os.fsync(log_handle.fileno())
         log_handle.close()
+    if log_lock is not None:
+        # The sidecar is complete and its trailer is on disk: only now may a second
+        # writer look at the path (it will find a sidecar describing these bytes).
+        log_lock.release()
+        log_lock = None
     cosines = [row['delivered_cos'] for row in reports if row['delivered_cos'] is not None]
     result = {'input': str(path), 'output': str(path), 'in_place': True,
               'tensors_edited': len(reports), 'tensors': reports,
@@ -2051,6 +2143,12 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
         result['revert_sidecar'] = str(revert_path)
         result['revert_sidecar_bytes'] = int(Path(revert_path).stat().st_size)
         result['original_sha256'] = log_pristine
+        if log_prepared.get('replaced'):
+            result['revert_sidecar_replaced'] = log_prepared['replaced']
+            result['revert_sidecar_note'] = (
+                f'an earlier sidecar for this artifact was preserved as '
+                f'{log_prepared["replaced"]}: revert with THIS sidecar first, then with that '
+                f'one, to reach the bytes before both edits')
         if log_meta:
             # The log records which experts were asked for BEFORE the bytes moved,
             # so the artifact's own undo trail names the edit, not just its footprint.
@@ -2071,7 +2169,7 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
     return result
 
 
-def save_whole_file_revert(pristine, edited, sidecar):
+def save_whole_file_revert(pristine, edited, sidecar, replace=False):
     """A revert sidecar for an in-place edit that moved the file's byte layout.
 
     ``_patch_inplace`` rewrites bytes inside tensors it keeps at their width, so its
@@ -2083,6 +2181,13 @@ def save_whole_file_revert(pristine, edited, sidecar):
     of the original is the only form that can restore byte-exactly once the layout
     moved, and ``revert_inplace`` still refuses if the artifact changed since.
 
+    Written through a temp file, ``fsync`` and a rename: a writer killed mid-sidecar
+    used to leave a 394-byte stub that every consumer tracebacked on and that looked,
+    to a directory listing, exactly like a recovery copy. It refuses to replace a
+    sidecar that holds different pre-edit bytes unless ``replace`` asked for the chain,
+    and then keeps the old one as ``<sidecar>.1`` (the report names it) — a second
+    in-place edit must not silently discard the only way back to the pristine model.
+
     Stored uncompressed: a quantized artifact is high-entropy, so compression costs
     CPU and saves almost nothing.
     """
@@ -2090,127 +2195,219 @@ def save_whole_file_revert(pristine, edited, sidecar):
     for candidate in (pristine, edited):
         if not candidate.is_file():
             raise ValueError(f'{candidate} does not exist')
-    original_sha256 = _sha256(pristine)
-    patched_sha256 = _sha256(edited)
-    data = np.fromfile(pristine, dtype=np.uint8)
+    from . import integrity
+    from .locks import sidecar_lock
     from .verify import fingerprint_claim
 
-    claim = fingerprint_claim(pristine, edited)
-    np.savez(sidecar,
-             offsets=np.array([0], dtype=np.int64),
-             lengths=np.array([int(data.size)], dtype=np.int64),
-             data=data,
-             sha256=np.array(patched_sha256),
-             original_sha256=np.array(original_sha256),
-             truncate_to=np.array(int(data.size), dtype=np.int64),
-             fingerprint=np.array(json.dumps(claim, sort_keys=True)))
-    return {'sidecar': str(sidecar), 'original_sha256': original_sha256,
-            'patched_sha256': patched_sha256, 'truncate_to': int(data.size),
-            'fingerprint': claim,
-            'bytes': int(Path(sidecar).stat().st_size)}
+    original_sha256 = _sha256(pristine)
+    patched_sha256 = _sha256(edited)
+    lock = sidecar_lock(sidecar).acquire()
+    try:
+        prepared = _prepare_revert_sidecar(sidecar, original_sha256, replace=replace)
+        claim = fingerprint_claim(pristine, edited)
+
+        def write(handle):
+            np.savez(handle,
+                     offsets=np.array([0], dtype=np.int64),
+                     lengths=np.array([pristine.stat().st_size], dtype=np.int64),
+                     data=np.fromfile(pristine, dtype=np.uint8),
+                     sha256=np.array(patched_sha256),
+                     original_sha256=np.array(original_sha256),
+                     truncate_to=np.array(int(pristine.stat().st_size), dtype=np.int64),
+                     fingerprint=np.array(json.dumps(claim, sort_keys=True)),
+                     **({'previous_sidecar': np.array(prepared['replaced'])}
+                        if prepared.get('replaced') else {}))
+
+        integrity.atomic_write(sidecar, write, tag='partial')
+    finally:
+        lock.release()
+    result = {'sidecar': str(sidecar), 'original_sha256': original_sha256,
+              'patched_sha256': patched_sha256,
+              'truncate_to': int(Path(pristine).stat().st_size),
+              'fingerprint': claim,
+              'bytes': int(Path(sidecar).stat().st_size)}
+    if prepared.get('replaced'):
+        result['revert_sidecar_replaced'] = prepared['replaced']
+        result['revert_sidecar_note'] = (
+            f'an earlier sidecar for this artifact was preserved as {prepared["replaced"]}: '
+            f'revert with THIS sidecar first, then with that one, to reach the bytes before '
+            f'both edits')
+    return result
 
 
-def revert_inplace(path, sidecar):
-    """Write an in-place patch's saved pre-patch bytes back, then drop the sidecar.
+def revert_inplace(path, sidecar, force=False, dry_run=False, keep_sidecar=False,
+                   lock_timeout=None):
+    """Restore an in-place patch's pre-edit bytes, and only claim it when it is proven.
 
-    Two sidecar formats are accepted, detected by magic: the current pre-write
-    revert log (``JWREVERT2``) and the legacy ``.npz`` tile list. The log is
-    written BEFORE the first byte moves and covers every planned tensor whole, so
-    a patch that was interrupted (no trailer) is still recoverable — such a revert
-    reports ``complete: false`` instead of pretending the patch finished. When the
-    log carries the file's pristine digest, the returned ``byte_exact`` says
-    whether the artifact is now the exact pre-edit file rather than asking the
-    caller to trust that the saved ranges were all that changed.
+    Two sidecar formats are accepted, detected by container: the ``JWREVERT2`` revert
+    log (written before the first artifact byte moves, covering every planned tensor
+    whole) and the ``npz`` tile list (a whole-file copy for an edit that moved the byte
+    layout, or a tile list). The reader is :mod:`jdewitt.integrity`, which validates the
+    container before parsing it and names four distinct input states instead of leaking
+    ``zipfile.BadZipFile`` from ``np.load``.
+
+    The revert itself is the one command whose whole purpose is safety, so it does the
+    thing it says and no more:
+
+    * the artifact's digest is classified against the sidecar's own two digests. The
+      file the sidecar was written for is restored; a file that is ALREADY the pre-edit
+      bytes is reported (``already_reverted``) and nothing is written or unlinked; any
+      third state is refused as ``SIDECAR_MISMATCH`` unless ``--force`` says otherwise,
+      because writing pre-edit bytes into a different file is what corrupts a model;
+    * the restored bytes are assembled in a temp file beside the artifact, hashed, and
+      only renamed over the artifact when that digest equals the sidecar's recorded
+      pre-edit digest. A sidecar with one flipped byte can therefore never reach the
+      artifact: the refusal names both digests, the artifact keeps its bytes and the
+      sidecar is kept for the retry. This also means an interrupted revert (``ENOSPC``,
+      ``EFBIG``, a full disk) leaves the artifact untouched rather than half-reverted,
+      and the same command finishes the job when there is room;
+    * the sidecar is consumed only on a proven byte-exact restore. ``--keep-sidecar``
+      keeps it anyway, ``--dry-run`` performs the whole restore and verification on a
+      temp file and deletes it, so the sidecar, the artifact and the reported digest are
+      all still available afterwards;
+    * the rename gives the revert the same inode semantics the apply direction already
+      had, so a process holding the old inode (llama-server's ``mmap``, an eval in
+      flight) keeps serving one consistent file instead of a mixed one.
+
+    ``force`` bypasses only the artifact-state precondition, never the result check: a
+    forced restore still has to reproduce the recorded pre-edit digest to land.
     """
+    from . import integrity
+    from .errors import SidecarRefused
+    from .locks import sidecar_lock
+    from .nextsteps import cli_line
+
     path, sidecar = Path(path), Path(sidecar)
-    for candidate in (path, sidecar):
-        if not candidate.is_file():
-            raise ValueError(f'{candidate} does not exist')
-    with open(sidecar, 'rb') as probe:
-        if probe.read(len(REVERT_LOG_MAGIC)) == REVERT_LOG_MAGIC:
-            return _revert_log_inplace(path, sidecar)
-    payload = np.load(sidecar)
-    offsets, lengths, data = payload['offsets'], payload['lengths'], payload['data']
-    recorded = str(payload['sha256']) if 'sha256' in payload else None
-    if recorded is not None:
+    if not path.is_file():
+        raise ValueError(f'{path} does not exist')
+    facts = integrity.scan_sidecar(sidecar)
+    expect = facts.get('pristine_sha256')
+    lock = sidecar_lock(sidecar, timeout=lock_timeout).acquire()
+    try:
         current = _sha256(path)
-        if current != recorded:
-            raise ValueError(f'{path} changed since the patch (sha256 {current[:16]} != recorded '
-                             f'{recorded[:16]}); refusing to write pre-patch bytes over a different file')
-    truncate_to = int(payload['truncate_to']) if 'truncate_to' in payload else None
-    restored, position = 0, 0
-    with open(path, 'r+b') as f:
-        for at, length in zip(offsets.tolist(), lengths.tolist()):
-            f.seek(int(at))
-            f.write(data[position:position + int(length)].tobytes())
-            position += int(length)
-            restored += 1
-        if truncate_to is not None:
-            f.truncate(truncate_to)
-        f.flush()
-        os.fsync(f.fileno())
-    sidecar.unlink()
-    restored_sha256 = _sha256(path)
-    result = {'artifact': str(path), 'sidecar': str(sidecar), 'tiles_restored': restored,
-              'restored_sha256': restored_sha256, 'truncated_to': truncate_to,
-              'format': 'npz-tiles', 'complete': True}
-    if recorded is not None:
-        result['patched_sha256'] = recorded
-    if 'original_sha256' in payload:
-        original = str(payload['original_sha256'])
-        result['original_sha256'] = original
-        result['byte_exact'] = restored_sha256 == original
-    return result
+        state = integrity.classify(current, facts)
+        checks = [{'name': 'sidecar_readable', 'ok': True,
+                   'detail': f'{facts["format"]}, {facts["entries"]} region(s), '
+                             f'{facts["bytes"]} bytes'},
+                  {'name': 'sidecar_complete', 'ok': bool(facts['complete']),
+                   'detail': (None if facts['complete'] else
+                              f'the writer did not finish this sidecar ({facts["torn"]}); '
+                              f'the restore is still proven against the recorded pre-edit '
+                              f'digest')},
+                  {'name': 'artifact_matches_recorded_state', 'ok': state != 'unknown',
+                   'detail': f'artifact {current[:16]}, state {state}'}]
+        size = path.stat().st_size
+        reader_impact = {
+            'atomic_replace': True,
+            'open_readers_see': 'the PRE-revert inode, permanently',
+            'bytes_not_reread': int(size),
+            'reopen_required': True,
+            'detail': (f'the restore lands by rename, so any process that already holds this '
+                       f'artifact open — a served model mmap-ed into a server, an eval with a '
+                       f'file handle, a concurrent reader — keeps reading the bytes it mapped: '
+                       f'none of its {int(size)} bytes will ever be re-read from the restored '
+                       f'file, and its view stays STALE for as long as it lives. That is the '
+                       f'trade the atomic replace makes: the bytes on disk are always one '
+                       f'consistent file, never a mix of pre-edit and restored pages, but an '
+                       f'open handle must be REOPENED (or the server restarted) to see the '
+                       f'revert')}
+        base = {'schema': 'jdewitt-revert-v1', 'command': 'gguf-revert',
+                'artifact': str(path), 'sidecar': str(sidecar),
+                'format': facts['format'], 'truncated_to': facts['truncate_to'],
+                'complete': bool(facts['complete']),
+                'artifact_sha256_before': current,
+                'patched_sha256': facts.get('patched_sha256'),
+                'original_sha256': expect, 'artifact_state': state,
+                'already_reverted': False,
+                'forced': bool(force), 'dry_run': bool(dry_run),
+                'reader_impact': reader_impact,
+                'checks': checks, 'notes': [], 'risks': [], 'next': []}
+        if facts.get('previous_sidecar'):
+            base['previous_sidecar'] = facts['previous_sidecar']
+        if state == 'pre_patch':
+            # Nothing to undo: the artifact is already the bytes the sidecar protects.
+            # Consuming the sidecar here is what made an interrupted revert unrepeatable.
+            base.update({'tiles_restored': 0, 'restored_sha256': current,
+                         'byte_exact': True, 'already_reverted': True, 'ok': True,
+                         'sidecar_consumed': False, 'sidecar_kept': True,
+                         'atomic_replace': False, 'bytes_copied': 0})
+            base['notes'].append(
+                f'{path.name} already hashes to the pre-edit digest this sidecar records '
+                f'({expect[:16] if expect else current[:16]}), so there is nothing to '
+                f'restore and nothing was written')
+            base['next'] = [f'rm {sidecar}   # the sidecar has served its purpose']
+            return base
+        if state == 'unknown' and not force:
+            raise SidecarRefused(
+                'SIDECAR_MISMATCH', integrity.describe_state(path, current, facts),
+                next_command=cli_line('gguf-revert', path, sidecar, '--force'))
+        if state == 'unknown':
+            base['risks'].append({
+                'code': 'SIDECAR_MISMATCH', 'severity': 'high',
+                'detail': f'--force restored over an artifact that matches neither digest the '
+                          f'sidecar records ({current[:16]}); the restored bytes were still '
+                          f'required to reproduce the pre-edit digest before they landed'})
+        if expect is None:
+            base['risks'].append({
+                'code': 'REVERT_NOT_EXACT', 'severity': 'high',
+                'detail': 'this sidecar records no pre-edit digest (a legacy tile list), so '
+                          'byte-exactness cannot be proven; the sidecar is kept and '
+                          '`verify --pristine <sidecar> --edited <artifact>` is the check '
+                          'that can still speak'})
+        report = integrity.restore(path, sidecar, facts, expect_sha256=expect,
+                                   keep_sidecar=keep_sidecar or dry_run, atomic=True,
+                                   land=not dry_run)
+        reached = report['restored_sha256']
+        byte_exact = None if expect is None else reached == expect
+        checks.append({'name': 'restored_matches_pre_edit_digest',
+                       'ok': (None if byte_exact is None else bool(byte_exact)),
+                       'detail': f'restored {reached[:16]}'
+                                 + (f' vs recorded pre-edit {expect[:16]}' if expect else '')})
+        base.update({'tiles_restored': report['regions_restored'],
+                     'restored_sha256': reached, 'byte_exact': byte_exact,
+                     'ok': bool(byte_exact) if byte_exact is not None else True,
+                     'sidecar_consumed': report['sidecar_consumed'],
+                     'sidecar_kept': report['sidecar_kept'],
+                     'atomic_replace': report['atomic'], 'bytes_copied': report['bytes_copied']})
+        experts = facts.get('experts') or {}
+        if experts:
+            # A record with no ``scope`` was written before router / shared edits existed
+            # and is an expert record.
+            by_scope = {'expert': {}, 'router': {}, 'shared-expert': {}}
+            for name, record in experts.items():
+                scope = record.get('scope', 'expert') if isinstance(record, dict) else 'expert'
+                by_scope.setdefault(scope, {})[name] = record
+            for scope, key in (('expert', 'expert_edit'), ('router', 'router_edit'),
+                               ('shared-expert', 'shared_expert_edit')):
+                if by_scope.get(scope):
+                    base[key] = by_scope[scope]
+        base['notes'].append(
+            f'restored by rename: a reader that had {path.name} open across this revert '
+            f'(a server holding an mmap of it, an eval with a handle, any concurrent '
+            f'process) sees the PRE-revert bytes, permanently stale, and must reopen the '
+            f'file to see the {int(size)} restored bytes')
+        if dry_run:
+            base['ok'] = bool(byte_exact) if byte_exact is not None else True
+            base['notes'].append(
+                'dry run: the restored file was assembled and verified in a temp file and '
+                'then deleted. The artifact and the sidecar are exactly as they were; '
+                're-run without --dry-run to land the restore')
+        if report['sidecar_kept']:
+            base['next'] = [f'python -m jdewitt.cli gguf-revert {path} {sidecar} --dry-run']
+        else:
+            base['next'] = []
+        if facts.get('previous_sidecar'):
+            base['next'] = list(base['next']) + [
+                f'python -m jdewitt.cli gguf-revert {path} {facts["previous_sidecar"]}   '
+                f'# the sidecar of the earlier edit, if you want the bytes before both']
+        return base
+    finally:
+        lock.release()
 
 
-def _revert_log_inplace(path, sidecar):
-    """Revert a ``JWREVERT2`` log: verify, restore every snapshotted region, verify.
-
-    The log may also carry a framed ``JWMX`` per-expert record naming which
-    experts of which fused stack the patch edited. It is reported back so the
-    undo of a per-expert edit says what it undid; the byte restore ignores it,
-    which is why a log written by this version still reverts a patch that had
-    no expert edits.
-    """
-    pristine = patched = experts = None
-    for kind, payload in _revert_log_entries(sidecar):
-        if kind == 'pristine':
-            pristine = payload
-        elif kind == 'patched':
-            patched = payload
-        elif kind == 'experts':
-            experts = payload
-    if patched is not None:
-        current = _sha256(path)
-        if current != patched:
-            raise ValueError(f'{path} changed since the patch (sha256 {current[:16]} != recorded '
-                             f'{patched[:16]}); refusing to write pre-patch bytes over a different file')
-    restored = _restore_revert_log(path, sidecar)
-    sidecar.unlink()
-    restored_sha256 = _sha256(path)
-    result = {'artifact': str(path), 'sidecar': str(sidecar), 'tiles_restored': restored,
-              'restored_sha256': restored_sha256, 'truncated_to': None,
-              'format': 'jdewitt-revert-log-v1', 'complete': patched is not None}
-    if patched is not None:
-        result['patched_sha256'] = patched
-    if pristine is not None:
-        result['original_sha256'] = pristine
-        result['byte_exact'] = restored_sha256 == pristine
-    if experts:
-        # A record with no ``scope`` was written before router / shared edits existed
-        # and is an expert record.
-        by_scope = {'expert': {}, 'router': {}, 'shared-expert': {}}
-        for name, record in experts.items():
-            scope = record.get('scope', 'expert') if isinstance(record, dict) else 'expert'
-            by_scope.setdefault(scope, {})[name] = record
-        if by_scope['expert']:
-            result['expert_edit'] = by_scope['expert']
-        if by_scope['router']:
-            result['router_edit'] = by_scope['router']
-        if by_scope['shared-expert']:
-            result['shared_expert_edit'] = by_scope['shared-expert']
-    return result
-
+def _revert_log(path, sidecar):
+    """Compatibility shim: the log half of ``revert_inplace`` under its old private name."""
+    return revert_inplace(path, sidecar)
 
 
 def dequantize_tensor(path, name, tile_blocks=1 << 22, reader=None, dequant_cache=None):
