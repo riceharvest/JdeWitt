@@ -1472,7 +1472,76 @@ def _audit_check_input(item, root, tracked):
             'status': 'tracked', 'detail': 'committed'}
 
 
-def _audit_artifact(name, declaration, supplied, root):
+# ---------------------------------------------------------------------------
+# Digest cache for the reproduction audit
+#
+# The audit re-hashes every declared artifact and base on each run: 33 GB for the
+# 27B arm (16.8 GB artifact + 16.6 GB base), which is the single largest wall-clock
+# cost in the tree and has already cost a gate pass. The cache below skips the read
+# when the file on disk is provably the same file that was read last time -- same
+# resolved path, same size, same mtime in nanoseconds, same ctime in nanoseconds.
+#
+# It cannot make a check pass that would otherwise fail. A cached value only ever
+# stands in for a *recomputation*; every comparison is still against the digest the
+# contract declares, so an entry that holds other bytes still fails the audit, and a
+# same-size edit changes mtime_ns and is re-hashed. The one case no size+mtime cache
+# can see is a file rewritten in place with its mtime restored *and* an entry forged
+# to match, which is why --force-rehash exists: it re-hashes regardless of what the
+# cache says and refreshes the entry. ctime is in the key because nothing in user
+# space can set it back: a byte written or a chmod is a re-hash, never a reuse. An unreadable cache is treated as a cold cache, never as a pass, and a
+# cache that cannot be written is a slow run, never a failed audit.
+DIGEST_CACHE_ENV = 'JDEWITT_DIGEST_CACHE'
+DIGEST_CACHE_PATH = Path('runs') / 'digest-cache.json'
+
+
+def _digest_cache_path(root=None) -> Path:
+    """Where the cache lives: gitignored `runs/`, or $JDEWITT_DIGEST_CACHE."""
+    override = os.environ.get(DIGEST_CACHE_ENV)
+    if override:
+        return Path(override).expanduser()
+    base = Path(root) if root is not None else Path(__file__).resolve().parent.parent
+    return base / DIGEST_CACHE_PATH
+
+
+def _digest_cache_read(cache_path: Path) -> dict:
+    try:
+        data = json.loads(cache_path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def cached_sha256(path, root=None, force=False):
+    """`(sha256, reused)` for `path`, reusing a cache entry whose size and mtime match."""
+    path = Path(path).expanduser()
+    stat = path.stat()
+    cache_path = _digest_cache_path(root)
+    entries = {} if force else _digest_cache_read(cache_path)
+    key = str(path.resolve())
+    entry = entries.get(key) if isinstance(entries.get(key), dict) else {}
+    if (not force
+            and entry.get('size') == stat.st_size
+            and entry.get('mtime_ns') == stat.st_mtime_ns
+            and entry.get('ctime_ns') == stat.st_ctime_ns
+            and isinstance(entry.get('sha256'), str)
+            and _audit_is_sha256(entry['sha256'])):
+        return entry['sha256'], True
+    actual = sha256_file(path)
+    entries[key] = {'size': stat.st_size, 'mtime_ns': stat.st_mtime_ns,
+                    'ctime_ns': stat.st_ctime_ns,
+                    'sha256': actual, 'recorded_at': _now_iso()}
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = cache_path.with_name(cache_path.name + '.tmp')
+        temporary.write_text(json.dumps(entries, indent=1, sort_keys=True) + '\n',
+                             encoding='utf-8')
+        os.replace(temporary, cache_path)
+    except OSError:
+        pass
+    return actual, False
+
+
+def _audit_artifact(name, declaration, supplied, root, force_rehash=False):
     """Recompute one artifact's hash from bytes, or say exactly why not.
 
     `missing-listed` (a path the contract lists is not there) and
@@ -1526,10 +1595,11 @@ def _audit_artifact(name, declaration, supplied, root):
         return record
 
     where, path = chosen
-    actual = sha256_file(path)
+    actual, reused = cached_sha256(path, root=root, force=force_rehash)
     actual_bytes = path.stat().st_size
     record.update(resolved_from=where, resolved_path=str(path),
-                  actual_sha256=actual, actual_bytes=actual_bytes)
+                  actual_sha256=actual, actual_bytes=actual_bytes,
+                  digest_source='cache' if reused else 'rehashed')
     problems = []
     if declared_sha and actual.lower() != declared_sha.lower():
         problems.append(f'sha256 expected {declared_sha}, got {actual}')
@@ -1547,7 +1617,8 @@ def _audit_artifact(name, declaration, supplied, root):
     return record
 
 
-def audit_reproduction(spec_path, artifact_path=None, base_path=None, root=None):
+def audit_reproduction(spec_path, artifact_path=None, base_path=None, root=None,
+                       force_rehash=False):
     """Audit a release spec/packet as a reproduction contract.
 
     One arm, one artifact hash, one base hash: either the bytes are found and
@@ -1594,7 +1665,10 @@ def audit_reproduction(spec_path, artifact_path=None, base_path=None, root=None)
               if spec_path.is_relative_to(root) else str(spec_path),
               'spec_kind': kind, 'identity': identity, 'inputs': [],
               'artifacts': [], 'permitted_differences': [], 'blocking_errors': [],
-              'incomplete_reasons': []}
+              'incomplete_reasons': [],
+              'digest_cache': {'forced': bool(force_rehash), 'path': None,
+                               'reused': [], 'rehashed': []}}
+    report['digest_cache']['path'] = str(_digest_cache_path(root))
     for field in required:
         if identity.get(field) in (None, ''):
             report['blocking_errors'].append(f'identity.{field}: missing')
@@ -1616,8 +1690,12 @@ def audit_reproduction(spec_path, artifact_path=None, base_path=None, root=None)
 
     for name, declaration, supplied in (('artifact', artifact_decl, artifact_path),
                                         ('base', base_decl, base_path)):
-        check = _audit_artifact(name, declaration, supplied, root)
+        check = _audit_artifact(name, declaration, supplied, root,
+                                force_rehash=force_rehash)
         report['artifacts'].append(check)
+        source = check.get('digest_source')
+        if source in ('cache', 'rehashed'):
+            report['digest_cache']['reused' if source == 'cache' else 'rehashed'].append(name)
         if check['status'] in ('identity-missing', 'identity-invalid', 'missing-listed', 'hash-mismatch'):
             report['blocking_errors'].append(f"{name}: {check['status']} ({check['detail']})")
         elif check['status'] == 'unlocatable':

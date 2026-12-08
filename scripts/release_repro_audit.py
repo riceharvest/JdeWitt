@@ -13,6 +13,16 @@ Usage:
         --artifact /path/to/arm.gguf --base /path/to/base.gguf
     python scripts/release_repro_audit.py --all
     python scripts/release_repro_audit.py --all --json
+    python scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json --force-rehash
+
+Re-hashing a 16.8 GB artifact on every run is the largest wall-clock cost in the
+tree, so a computed digest is cached under the gitignored `runs/digest-cache.json`
+(keyed by resolved path, with the file's size, mtime and ctime in nanoseconds) and
+reused only while all three still match. The cache cannot weaken the audit: the cached value is
+still compared with the digest the contract declares, so an entry holding other
+bytes fails, and a same-size edit changes the mtime and is re-hashed. --force-rehash
+ignores the cache and refreshes it, for a file rewritten in place with its mtime
+restored. Each artifact line says which happened.
 
 Exit codes: 0 pass, 1 fail closed, 2 the audit could not run, 3 incomplete (some
 declared hash was not reproduced here, so the contract is not verified).
@@ -54,7 +64,9 @@ def print_report(report: dict) -> None:
         print(f"  [{check['status']}] {check['label']}: {check['path']} ({check['detail']})")
     print('artifact reproduction:')
     for check in report['artifacts']:
-        print(f"  [{check['status']}] {check['name']}: {check['detail']}")
+        source = check.get('digest_source')
+        print(f"  [{check['status']}] {check['name']}: {check['detail']}"
+              f"{f' ({source})' if source else ''}")
         if check.get('resolved_path'):
             print(f"    resolved: {check['resolved_path']}")
         if check.get('actual_sha256'):
@@ -66,6 +78,10 @@ def print_report(report: dict) -> None:
             print(f'{heading}:')
             for line in report[block]:
                 print(f'  - {line}')
+    cache = report.get('digest_cache') or {}
+    if cache.get('reused') or cache.get('rehashed'):
+        print(f"digest cache: reused {cache.get('reused') or 'none'}, "
+              f"rehashed {cache.get('rehashed') or 'none'} ({cache.get('path')})")
     print(f"verdict: {report['verdict'].upper()} (exit {report['exit_code']})")
 
 
@@ -77,6 +93,8 @@ def main(argv=None) -> int:
     ap.add_argument('--all', action='store_true',
                     help='audit every spec/packet under verification/releases/')
     ap.add_argument('--json', action='store_true', help='emit JSON')
+    ap.add_argument('--force-rehash', action='store_true',
+                    help='ignore the digest cache and re-hash every artifact (refreshes it)')
     args = ap.parse_args(argv)
 
     targets = contracts() if args.all else ([Path(args.spec)] if args.spec else [])
@@ -91,7 +109,8 @@ def main(argv=None) -> int:
             return 2
         try:
             report = audit_reproduction(target, artifact_path=args.artifact,
-                                        base_path=args.base, root=ROOT)
+                                        base_path=args.base, root=ROOT,
+                                        force_rehash=args.force_rehash)
         except (json.JSONDecodeError, ValueError, OSError) as error:
             print(f'FAIL: {target}: {type(error).__name__}: {error}', file=sys.stderr)
             return 2

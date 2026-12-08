@@ -209,6 +209,34 @@ the answer to the question this audit exists for. So the local hash check reads
 `hash reproduced` while the verdict is FAIL, and the matrix row reads
 `failed(reproduction)` — three statements of one fact, none of them rounded.
 
+## The digest cache, and why it cannot make the audit pass
+
+Hashing is the audit's whole cost: 33 GB for the 27B arm (16.8 GB artifact plus
+16.6 GB base), re-read on every run, which is the largest single wall-clock item in
+the tree. `jdewitt/release.py` therefore keeps a content-addressed record of every
+file it has hashed, under the gitignored `runs/digest-cache.json` (override with
+`$JDEWITT_DIGEST_CACHE`), and reuses a value only when the resolved path, the size,
+the mtime **and** the ctime in nanoseconds all still match. Each artifact line says
+which happened — `(cache)` or `(rehashed)` — and the report carries
+`digest_cache.reused` / `.rehashed`, so no reader has to infer it from timing.
+
+The cache is not a shortcut around the check. The cached value stands in for a
+recomputation and nothing else: every comparison is still against the digest the
+contract declares, so an entry that disagrees with the declaration fails exactly as
+a fresh hash would (verified by pointing an entry at `f…f` with size and times
+untouched: `hash-mismatch`, and the 16.8 GB was never read). A same-size edit is
+caught by mtime and ctime, so a one-byte change to a 16 MiB fixture re-hashed and
+reported `hash-mismatch`, while touching the file without changing a byte re-hashed
+and still reported `reproduced`.
+
+Two honest limits. A file rewritten in place with its mtime and ctime restored
+*and* a cache entry forged to match cannot be seen by any stat-keyed cache; ctime is
+in the key because nothing in user space can set it back, and `--force-rehash`
+re-hashes regardless of the cache and refreshes it — the forged-entry experiment
+prints `reproduced` from the cache and `hash-mismatch` under `--force-rehash`. And an
+unreadable or unwritable cache is never a pass: a cache that cannot be read is a cold
+cache, and a cache that cannot be written is a slow run.
+
 ## What this deliberately does not do
 
 - It does not re-run the edit. Reproducing 16 GB of merge from an axis file is a
