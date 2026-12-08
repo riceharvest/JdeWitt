@@ -608,6 +608,32 @@ def _cost_table(meta, edits, types):
             'artifact_bytes': sum(row['bytes'] for row in meta.values())}
 
 
+def _axis_command(workdir, state):
+    """The command that actually fills the missing axis, taken from the survey's own decision.
+
+    A plan refusal with no axis source used to point back at ``survey``. Re-running
+    survey reprints the same decision and the plan refuses again, so the printed loop
+    never closed. The survey already chose the producing command (the ``capture`` line,
+    or the static route), so hand that one back; the survey itself is only the fallback
+    when the report is missing.
+    """
+    from .nextsteps import cli_line
+
+    report = ((state or {}).get('survey') or {}).get('report')
+    if report:
+        import json
+
+        path = Path(workdir) / str(report)
+        if path.is_file():
+            try:
+                recorded = json.loads(path.read_text())
+            except (OSError, ValueError):
+                recorded = None
+            if isinstance(recorded, dict) and recorded.get('next'):
+                return str(recorded['next'])
+    return cli_line('route', '--workdir', workdir, 'survey')
+
+
 def _plan(workdir, artifact, settings, args, state, started):
     from .edit import (LADDER, artifact_view, axes_method, bank_method, delta_method,
                        fitted_method, probe_names)
@@ -748,15 +774,15 @@ def _plan(workdir, artifact, settings, args, state, started):
                                           'capture), --axes AXIS.pt (an imported direction), '
                                           '--bank BANK --entry KEY (a digest-pinned banked '
                                           'axis) or --delta-gguf DELTA.gguf. Run the next '
-                                          'command: the survey names the exact `capture` line '
-                                          'that produces the records',
-                           next_command=cli_line('route', '--workdir', workdir, 'survey'))
+                                          'command: it is the producing command the survey '
+                                          'chose, not a re-run of the survey',
+                           next_command=_axis_command(workdir, state))
     if method is None or not method.get('ready'):
         reason = (method or {}).get('reason') or 'ROUTE_INPUT'
         detail = ((method or {}).get('detail')
                   or 'the chosen method is not ready on this artifact')
         raise RouteRefused(reason, detail,
-                           next_command=cli_line('route', '--workdir', workdir, 'survey'))
+                           next_command=_axis_command(workdir, state))
     risks = []
     preview = evidence.get('preview') or {}
     if 'deferred' not in preview:
