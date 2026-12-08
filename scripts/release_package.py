@@ -37,6 +37,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -90,6 +91,73 @@ def digest(path):
         for chunk in iter(lambda: handle.read(1 << 22), b''):
             sha.update(chunk)
     return sha.hexdigest()
+
+
+def git_bytes(*args):
+    """One git command, bytes out, no exceptions; the caller decides what a miss means."""
+    completed = subprocess.run(['git', *args], cwd=REPO, capture_output=True)
+    return completed.returncode, completed.stdout
+
+
+def tag_commit(tag):
+    """The commit a tag names, or None when the tag does not exist here."""
+    code, out = git_bytes('rev-parse', '--verify', '-q', f'{tag}^{{commit}}')
+    return out.decode().strip() if code == 0 else None
+
+
+def tag_blob(tag, relative):
+    """The bytes a path holds at a tag, or None when the tag has no such path."""
+    code, out = git_bytes('show', f'{tag}:{relative}')
+    return out if code == 0 else None
+
+
+def blob_digest(tag, relative):
+    data = tag_blob(tag, relative)
+    return None if data is None else hashlib.sha256(data).hexdigest()
+
+
+def tag_names(tag, prefix):
+    """Every path the tag holds under ``prefix``."""
+    code, out = git_bytes('ls-tree', '-r', '--name-only', tag, '--', prefix)
+    if code != 0:
+        return []
+    return [line for line in out.decode().splitlines() if line.strip()]
+
+
+INDEX_ROW = re.compile(r'^\|\s*`(?P<path>[^`]+)`\s*\|\s*(?P<bytes>\d+)\s*\|\s*`(?P<sha>[0-9a-f]{64})`\s*\|')
+
+
+def index_rows(text):
+    """The evidence rows of a committed index: repo paths, not artifact filenames."""
+    rows = []
+    for line in text.splitlines():
+        match = INDEX_ROW.match(line.strip())
+        if match and '/' in match.group('path'):
+            rows.append({'path': match.group('path'), 'bytes': int(match.group('bytes')),
+                         'sha256': match.group('sha')})
+    return rows
+
+
+def artifact_rows(text):
+    """The artifact rows of a committed index: `.whl` and `.tar.gz` filenames."""
+    rows = []
+    for line in text.splitlines():
+        match = INDEX_ROW.match(line.strip())
+        if match and match.group('path').endswith(('.whl', '.tar.gz')):
+            rows.append({'name': match.group('path'), 'bytes': int(match.group('bytes')),
+                         'sha256': match.group('sha')})
+    return rows
+
+
+def sums_rows(text):
+    """`<sha>  <name>` lines, as written next to the artifacts."""
+    rows = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        sha, _, filename = line.partition('  ')
+        rows[filename.strip()] = sha.strip()
+    return rows
 
 
 def package_version():
@@ -268,76 +336,175 @@ def wheel_contents(wheel):
     return {'modules': len(modules), 'assets': len(assets), 'names': names}
 
 
-def check(release, name, version, report):
-    """Re-verify a committed release directory. Offline: reads and hashes only."""
+def check(release, name, version, report, against='tag', tag=None):
+    """Re-verify a committed release directory. Offline: reads, hashes and git only.
+
+    A release index is a claim about a **tag**, so by default the rows are resolved
+    against the tag the directory names: every operand digest is recomputed from
+    that tag's tree, not from HEAD. Master is allowed to move ahead of a published
+    tag - that is what later releases are for - so comparing a tag's index against
+    the working tree fails forever for reasons that are not drift. ``against='head'``
+    keeps the old comparison for a tree that is not tagged yet.
+    """
     checks = {}
-    sums = release / 'SHA256SUMS'
-    index = release / 'EVIDENCE-INDEX.md'
-    notes = release / SUMMARY_DOC
-    for item, label in ((sums, 'SHA256SUMS'), (index, 'EVIDENCE-INDEX.md'),
-                        (notes, SUMMARY_DOC)):
-        checks[f'{label} committed'] = {'ok': item.is_file(), 'path': str(item.relative_to(REPO))}
-    if not all(check['ok'] for check in checks.values()):
+    tag = tag or f'v{version}'
+    prefix = release.relative_to(REPO).as_posix() if release.is_relative_to(REPO) else release.name
+    at_tag = against == 'tag'
+    where = f' at the tag {tag}' if at_tag else ' in this tree'
+
+    if at_tag:
+        commit = tag_commit(tag)
+        if commit is None:
+            checks['tag resolves'] = {'ok': False, 'tag': tag,
+                                      'next': ('git fetch --tags, or run with --against head '
+                                               'to check a tree that is not tagged yet')}
+            report['checks'] = checks
+            return False, checks
+        report['verified_at'] = {'mode': 'tag', 'tag': tag, 'commit': commit}
+    else:
+        head = git_bytes('rev-parse', 'HEAD')[1].decode().strip() or None
+        report['verified_at'] = {'mode': 'head', 'commit': head}
+
+    def document(filename):
+        if at_tag:
+            data = tag_blob(tag, f'{prefix}/{filename}')
+        else:
+            path = release / filename
+            data = path.read_bytes() if path.is_file() else None
+        return None if data is None else data.decode('utf-8')
+
+    documents = {}
+    for label, filename in (('SHA256SUMS', 'SHA256SUMS'), ('EVIDENCE-INDEX.md', 'EVIDENCE-INDEX.md'),
+                            (SUMMARY_DOC, SUMMARY_DOC)):
+        documents[filename] = document(filename)
+        checks[f'{label} committed{where}'] = {'ok': documents[filename] is not None,
+                                               'path': f'{prefix}/{filename}'}
+    if not all(item['ok'] for item in checks.values()):
         report['checks'] = checks
         return False, checks
 
-    wanted = {}
-    for line in sums.read_text(encoding='utf-8').splitlines():
-        if not line.strip():
-            continue
-        sha, _, filename = line.partition('  ')
-        wanted[filename] = sha
-    present = {path.name: path for path in release.iterdir() if path.suffix in {'.whl', '.gz'}}
+    if at_tag:
+        present = sorted(Path(item).name for item in tag_names(tag, prefix)
+                         if item.endswith(('.whl', '.tar.gz')))
+    else:
+        present = sorted(item.name for item in release.iterdir() if item.suffix in {'.whl', '.gz'})
+
+    def artifact_digest(filename):
+        if at_tag:
+            return blob_digest(tag, f'{prefix}/{filename}')
+        path = release / filename
+        return digest(path) if path.is_file() else None
+
+    wanted = sums_rows(documents['SHA256SUMS'])
     mismatched = []
     for filename, sha in sorted(wanted.items()):
-        path = release / filename
-        if not path.is_file():
+        recomputed = artifact_digest(filename)
+        if recomputed is None:
             mismatched.append({'file': filename, 'problem': 'named in SHA256SUMS, not present'})
-        elif digest(path) != sha:
+        elif recomputed != sha:
             mismatched.append({'file': filename, 'problem': 'sha256 differs from SHA256SUMS',
-                               'recorded': sha, 'recomputed': digest(path)})
-    unpackaged = sorted(set(present) - set(wanted))
-    checks['SHA256SUMS matches the artifacts'] = {'ok': not mismatched and not unpackaged,
-                                                  'mismatched': mismatched,
-                                                  'unlisted': unpackaged}
-    checks['both artifact kinds present'] = {
+                               'recorded': sha, 'recomputed': recomputed})
+    unlisted = sorted(set(present) - set(wanted))
+    checks[f'SHA256SUMS matches the artifacts{where}'] = {'ok': not mismatched and not unlisted,
+                                                         'mismatched': mismatched,
+                                                         'unlisted': unlisted}
+    checks[f'both artifact kinds present{where}'] = {
         'ok': any(n.endswith('.whl') for n in present) and any(n.endswith('.tar.gz') for n in present),
-        'files': sorted(present)}
+        'files': present}
 
     if present:
-        wheel = next(release / n for n in sorted(present) if n.endswith('.whl'))
-        contents = wheel_contents(wheel)
-        checks['wheel carries the package and its assets'] = {
-            'ok': contents['modules'] > 100 and contents['assets'] >= 9,
-            'modules': contents['modules'], 'assets': contents['assets']}
-        cdist = next(release / n for n in sorted(present) if n.endswith('.tar.gz'))
-        with tempfile.TemporaryDirectory(prefix='jdewitt-sdist-') as tmp:
-            subprocess.run(['tar', 'xzf', str(cdist), '-C', tmp], check=False,
-                           capture_output=True)
-            roots = list(Path(tmp).iterdir())
-            has_package = bool(roots) and (roots[0] / 'jdewitt' / '__init__.py').is_file()
-            has_assets = bool(roots) and (roots[0] / 'jdewitt' / 'assets' / 'layouts.json').is_file()
-        checks['sdist carries the package and its assets'] = {
-            'ok': has_package and has_assets,
-            'root': roots[0].name if roots else None}
+        with tempfile.TemporaryDirectory(prefix='jdewitt-release-check-') as tmp:
+            def materialise(filename):
+                if not any(n == filename for n in present):
+                    return None
+                target = Path(tmp) / filename
+                if at_tag:
+                    data = tag_blob(tag, f'{prefix}/{filename}')
+                    if data is None:
+                        return None
+                    target.write_bytes(data)
+                else:
+                    source = release / filename
+                    if not source.is_file():
+                        return None
+                    shutil.copyfile(source, target)
+                return target
 
-    text = index.read_text(encoding='utf-8')
-    wrong, moved = [], []
-    for relative, _why, enforced in EVIDENCE:
-        item = REPO / relative
-        if not item.is_file():
-            wrong.append({'path': relative, 'problem': 'indexed but not in this tree'})
+            wheel = materialise(next(n for n in present if n.endswith('.whl')))
+            contents = wheel_contents(wheel) if wheel else {'modules': 0, 'assets': 0}
+            checks[f'wheel carries the package and its assets{where}'] = {
+                'ok': contents['modules'] > 100 and contents['assets'] >= 9,
+                'modules': contents['modules'], 'assets': contents['assets']}
+            cdist = materialise(next(n for n in present if n.endswith('.tar.gz')))
+            roots = []
+            if cdist is not None:
+                with tempfile.TemporaryDirectory(prefix='jdewitt-sdist-') as unpacked:
+                    subprocess.run(['tar', 'xzf', str(cdist), '-C', unpacked], check=False,
+                                   capture_output=True)
+                    roots = list(Path(unpacked).iterdir())
+                    has_package = bool(roots) and (roots[0] / 'jdewitt' / '__init__.py').is_file()
+                    has_assets = bool(roots) and (roots[0] / 'jdewitt' / 'assets' / 'layouts.json').is_file()
+            checks[f'sdist carries the package and its assets{where}'] = {
+                'ok': bool(roots) and has_package and has_assets,
+                'root': roots[0].name if roots else None}
+
+    rows = index_rows(documents['EVIDENCE-INDEX.md'])
+    enforced = {relative: flag for relative, _why, flag in EVIDENCE}
+    drift, moved, moved_rows = [], [], []
+    for row in rows:
+        if at_tag:
+            actual = blob_digest(tag, row['path'])
+            absent = 'indexed by the tag, absent from the tag'
+        else:
+            item = REPO / row['path']
+            actual = digest(item) if item.is_file() else None
+            absent = 'indexed but not in this tree'
+        if actual is None:
+            drift.append({'path': row['path'], 'problem': absent})
             continue
-        recomputed = digest(item)
-        if f'`{recomputed}`' not in text or f'`{relative}`' not in text:
-            (wrong if enforced else moved).append(
-                {'path': relative, 'problem': 'digest differs from the index',
-                 'recomputed': recomputed} if enforced else
-                {'path': relative, 'state': 'changed since the release',
-                 'recomputed': recomputed})
-    checks['evidence operands unchanged since the tag'] = {'ok': not wrong, 'drift': wrong}
-    checks['living docs moved on (informational)'] = {'ok': True, 'changed': moved}
-    checks['version in the notes'] = {'ok': f'{name} {version}' in notes.read_text(encoding='utf-8')}
+        if actual == row['sha256']:
+            continue
+        entry = {'path': row['path'], 'problem': 'digest differs from the index',
+                 'recorded': row['sha256'], 'recomputed': actual}
+        # In tag mode every row is a claim about that tag and must hold there. Against
+        # the working tree, only an evidence operand can fail; a living doc that moved
+        # on is what a later release is supposed to record.
+        if at_tag or enforced.get(row['path'], True):
+            drift.append(entry)
+        else:
+            moved.append({'path': row['path'], 'state': 'changed since the release',
+                          'recomputed': actual})
+
+    if at_tag:
+        for row in rows:
+            item = REPO / row['path']
+            current = digest(item) if item.is_file() else None
+            if current != row['sha256']:
+                moved_rows.append({'path': row['path'], 'at_the_tag': row['sha256'],
+                                   'in_this_tree': current})
+        checks[f'evidence rows hold at the tag {tag}'] = {'ok': not drift, 'drift': drift}
+        checks['working tree moved on since the tag (informational)'] = {'ok': True,
+                                                                        'changed': moved_rows}
+        local_index = release / 'EVIDENCE-INDEX.md'
+        local_note = None
+        if local_index.is_file():
+            local_note = {'differs_from_the_tag': local_index.read_bytes()
+                          != (tag_blob(tag, f'{prefix}/EVIDENCE-INDEX.md') or b'')}
+        checks['index copy in this tree (informational)'] = {'ok': True, **(local_note or {})}
+    else:
+        checks['evidence operands unchanged in this tree'] = {'ok': not drift, 'drift': drift}
+        checks['living docs moved on (informational)'] = {'ok': True, 'changed': moved}
+
+    index_artifacts = artifact_rows(documents['EVIDENCE-INDEX.md'])
+    stale_artifacts = []
+    for row in index_artifacts:
+        recomputed = artifact_digest(row['name'])
+        if recomputed is not None and recomputed != row['sha256']:
+            stale_artifacts.append({'name': row['name'], 'recorded': row['sha256'],
+                                    'recomputed': recomputed})
+    checks[f'index and SHA256SUMS agree on the artifacts{where}'] = {'ok': not stale_artifacts,
+                                                                    'disagree': stale_artifacts}
+    checks['version in the notes'] = {'ok': f'{name} {version}' in documents[SUMMARY_DOC]}
     report['checks'] = checks
     return all(item['ok'] for item in checks.values()), checks
 
@@ -351,6 +518,13 @@ def main(argv=None):
     parser.add_argument('--no-build', action='store_true', help='reuse the artifacts already present')
     parser.add_argument('--no-verify-install', action='store_true',
                         help='skip the throwaway-venv install proof')
+    parser.add_argument('--against', choices=('tag', 'head'), default='tag',
+                        help='what --check resolves the index against: its own tag (default) '
+                             'or the working tree')
+    parser.add_argument('--tag', default=None,
+                        help='the tag to verify against (default v<version> of the release directory)')
+    parser.add_argument('--all', action='store_true',
+                        help='with --check: verify every release directory against its own tag')
     parser.add_argument('--json', action='store_true', help='print only the verdict document')
     args = parser.parse_args(argv)
 
@@ -360,7 +534,32 @@ def main(argv=None):
     report = {'tool': name, 'version': version, 'release_dir': str(release)}
 
     if args.check:
-        ok, checks = check(release, name, version, report)
+        if args.all:
+            releases = sorted(item for item in root.glob('v*')
+                              if (item / 'EVIDENCE-INDEX.md').is_file())
+            if not releases:
+                refuse('NO_RELEASES', f'{root} holds no release directory with an evidence index')
+            verdicts = []
+            for item in releases:
+                item_version = item.name[1:]
+                item_report = {'tool': name, 'version': item_version,
+                               'release_dir': str(item.relative_to(REPO)
+                                                  if item.is_relative_to(REPO) else item)}
+                item_ok, _ = check(item, name, item_version, item_report,
+                                   against=args.against, tag=args.tag)
+                item_report['ok'] = item_ok
+                verdicts.append(item_report)
+            report['releases'] = verdicts
+            report['ok'] = all(item['ok'] for item in verdicts)
+            if args.json:
+                print(json.dumps(report, indent=2))
+            else:
+                print('\n\n'.join(_render_check(item, root / f"v{item['version']}")
+                                   for item in verdicts))
+                print(f'\nverdict: {"PASS" if report["ok"] else "FAIL"} '
+                      f'({len(verdicts)} release directories)')
+            return 0 if report['ok'] else 1
+        ok, checks = check(release, name, version, report, against=args.against, tag=args.tag)
         report['ok'] = ok
         print(json.dumps(report, indent=2) if args.json else _render_check(report, release))
         return 0 if ok else 1
@@ -386,7 +585,9 @@ def main(argv=None):
     if not args.no_verify_install:
         installed, checks = verify_install(wheel, report=report)
         ok = ok and installed
-    checked, _ = check(release, name, version, report)
+    # A tree that was just built is not tagged yet: the index it just wrote is
+    # checked against the tree it describes, which is what the tag will capture.
+    checked, _ = check(release, name, version, report, against='head')
     ok = ok and checked
     report['ok'] = ok
     if args.json:
@@ -421,8 +622,13 @@ def _render(report, release):
 
 
 def _render_check(report, release):
+    verified = report.get('verified_at') or {}
+    where = (f'verified at tag {verified["tag"]} ({str(verified["commit"])[:7]})'
+             if verified.get('mode') == 'tag' else
+             f'verified against the working tree at {str(verified.get("commit"))[:7]}')
     lines = [f'# release check {report["version"]}',
              f'release directory: {release.relative_to(REPO) if release.is_relative_to(REPO) else release}',
+             where,
              '']
     for key, value in (report.get('checks') or {}).items():
         state = 'ok' if value.get('ok') else 'FAILED'
