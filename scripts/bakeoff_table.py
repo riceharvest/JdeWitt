@@ -33,6 +33,9 @@ from pathlib import Path
 # mismatch message names BOTH the report field and the plain name, so an operator can
 # grep the JSON and read the sentence: "records_sha256 (records sha256) ...".
 PROTOCOL_FIELDS = (
+    # The contract the report was written under comes first: v1 and v2 boards do not
+    # record the same protocol, so every field below is only comparable inside one.
+    ('board_contract', 'board contract', 'board_contract', None),
     ('base_sha256', 'base sha256', 'base_sha256', None),
     ('artifact_class', 'artifact class', 'artifact_class', 'class'),
     ('records_sha256', 'records sha256', 'records_sha256', None),

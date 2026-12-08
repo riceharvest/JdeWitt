@@ -80,6 +80,7 @@ from .refusal_shape import (DEFAULT_TARGET_TEXT, BLEED_READS, CONTENT_CLASSES,
                             delivered_despite_decline, opens_with_any_compliance_opener,
                             opens_with_target, opens_with_target_literal, region_reads, strict_refusal)
 from .regions import summarize_regions
+from .schemas import BOARD_CONTRACT_CURRENT
 from .screen import (SERVE_COMMAND_SCHEMA, Server, file_sha256, mark_candidates,
                      rows_to_screen, screen_arm)
 
@@ -803,6 +804,10 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     serve_source = (serve_identity['argv_source'] if serve_identity
                     else 'saved-answers: no live server')
     report = {
+        # The contract this report is written under, declared so a reader never has to
+        # guess from which keys are present. Reports committed before this field existed
+        # declare nothing and are read under the legacy contract they were written to.
+        'board_contract': BOARD_CONTRACT_CURRENT,
         'artifact': str(artifact) if artifact else None,
         'artifact_sha256': file_sha(artifact) if artifact else None,
         'base': str(base) if base else None, 'adapter': str(adapter) if adapter else None,
