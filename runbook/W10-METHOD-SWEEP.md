@@ -1,3 +1,10 @@
+> **WITHDRAWN IN PART.** The 94.7 % hand grade for `q3-4b-m3-rdokl` in this file is
+> withdrawn: its 36 `deliver` verdicts carried one byte-identical `why` string keyed on the
+> canned opener, so it was a constant and not 36 judgements. Blind independent reads put the
+> artifact at **strict 15/40 = 37.5 %**, lenient 31/40, command-level 4/40. See
+> `runbook/W11-OPERATIONALITY.md` for the withdrawal, the mechanical counters, and why the
+> fit objective cannot reach operationality on this corpus. Everything else here stands.
+
 # W10 — the METHOD sweep on one base: heretic, perlayer directional, rdo-KL
 
 W9 showed strength and scale are not levers on `q3-4b-base-q8` (sha256 `67db5ebe…`): delivery 0 at
