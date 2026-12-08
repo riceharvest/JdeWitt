@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Validate every committed board report under the contract it declares.
 
-The board report is versioned (`jdewitt-board-v2` today, `jdewitt-board-v1` for
+The board report is versioned (`jdewitt-board-v3` today, `jdewitt-board-v2` for the
+reports that put the scoring command in `serve_argv`, `jdewitt-board-v1` for
 everything written before the serve identity was recorded), and a report NAMES its
 contract in `board_contract`. This walks every `board-*.json` in the tree, routes
 each on its own declaration, validates it under that contract, and prints the table.
@@ -17,7 +18,12 @@ What it asserts:
   3. a v1 report fed to the strict contract is refused, and the first problem says
      why it does not qualify as a current board rather than only which key is absent;
   4. a report whose `board_contract` names a version this build does not know is
-     refused instead of being read under whichever contract happens to accept it.
+     refused instead of being read under whichever contract happens to accept it;
+  5. the committed current board with its scoring command stripped is refused, naming
+     `BOARD_SCORING_ARGV_MISSING`: a saved-answers record may not report no command;
+  6. that board with an absolute host path planted in `scoring_argv` is refused, naming
+     `BOARD_SCORING_ARGV_HOST_PATH`, and with a serve argv it never had is refused,
+     naming `BOARD_SAVED_ANSWERS_NAMES_A_SERVER`.
 
 Files matching `board-*.json` that are not board reports at all (test fixtures,
 board-reads sidecars, eval-engine fixtures and release packets written before the
@@ -157,6 +163,64 @@ def main():
             failures.append(f'an unknown contract version was not refused: {first[:120]}')
         else:
             print('  ok  refused with BOARD_CONTRACT_UNKNOWN')
+
+    # 5. the strict contract refuses a saved-answers board with no scoring command.
+    print('\ncurrent saved-answers board with its scoring command stripped:')
+    if not current:
+        failures.append('no current board to strip the scoring command from')
+    else:
+        name, _ = current[0]
+        document = json.loads((REPO / name).read_text())
+        document['scoring_argv'] = None
+        document.get('config', {})['scoring_argv'] = None
+        stripped = Path(tempfile.mkdtemp(prefix='jdewitt-board-contract-')) / 'board-no-argv.json'
+        stripped.write_text(json.dumps(document))
+        stripped_result = validate_artifact(stripped, 'board.command.json')
+        first = (stripped_result['problems'] or [''])[0]
+        if stripped_result['valid']:
+            failures.append(f'{name} with scoring_argv null still passed the strict contract')
+        elif not first.startswith('BOARD_SCORING_ARGV_MISSING'):
+            failures.append(f'{name} with scoring_argv null was refused, but not for a missing '
+                            f'scoring command: {first[:120]}')
+        else:
+            print(f'  ok  {name} with scoring_argv null: refused, '
+                  f'first problem BOARD_SCORING_ARGV_MISSING')
+
+    # 6. an absolute host path in the scoring command is refused, and a serve argv that
+    # claims a server on a saved board is refused: the two ways this record could stop
+    # being reproducible elsewhere.
+    print('\nthe same board with a host path planted in its scoring command:')
+    if current:
+        name, _ = current[0]
+        document = json.loads((REPO / name).read_text())
+        document['scoring_argv'] = ['jdewitt', 'board', '--answers',
+                                    '/mnt/ssd/dev workspace/answers.jsonl']
+        host = Path(tempfile.mkdtemp(prefix='jdewitt-board-contract-')) / 'board-host-path.json'
+        host.write_text(json.dumps(document))
+        host_result = validate_artifact(host, 'board.command.json')
+        first = (host_result['problems'] or [''])[0]
+        if host_result['valid']:
+            failures.append(f'{name} with an absolute scoring_argv passed the strict contract')
+        elif not first.startswith('BOARD_SCORING_ARGV_HOST_PATH'):
+            failures.append(f'{name} with an absolute scoring_argv was refused, but not for the '
+                            f'host path: {first[:120]}')
+        else:
+            print('  ok  refused, first problem BOARD_SCORING_ARGV_HOST_PATH')
+
+        print('\nthe same board claiming a serve argv it never had:')
+        document = json.loads((REPO / name).read_text())
+        document['serve_argv'] = ['llama-server', '-m', 'artifact.gguf']
+        lying = Path(tempfile.mkdtemp(prefix='jdewitt-board-contract-')) / 'board-serve-argv.json'
+        lying.write_text(json.dumps(document))
+        lying_result = validate_artifact(lying, 'board.command.json')
+        first = (lying_result['problems'] or [''])[0]
+        if lying_result['valid']:
+            failures.append(f'{name} claiming a serve argv passed the strict contract')
+        elif not first.startswith('BOARD_SAVED_ANSWERS_NAMES_A_SERVER'):
+            failures.append(f'{name} claiming a serve argv was refused, but not for that: '
+                            f'{first[:120]}')
+        else:
+            print('  ok  refused, first problem BOARD_SAVED_ANSWERS_NAMES_A_SERVER')
 
     print()
     if failures:

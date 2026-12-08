@@ -1,14 +1,19 @@
-# board-v2 — the first committed board that satisfies the current contract
+# board-v3 — the first committed board that satisfies the current contract
 
 `board-ours-f15s15-h800.json` is a real board report produced through the
 **saved-answers** path (`jdewitt board --answers`), which starts no server and needs
-no GPU. It is the first committed report that declares `jdewitt-board-v2` and
-validates under the strict contract, so the versioning is no longer only proven
-structurally by a stand-in: the archive itself now carries one.
+no GPU. It is the first committed report that declares the current contract and
+validates under it, so the versioning is no longer only proven structurally by a
+stand-in: the archive itself now carries one.
 
 ```json
-"board_contract": "jdewitt-board-v2"
+"board_contract": "jdewitt-board-v3"
 ```
+
+It is the v3 re-emission of the first such board: the earlier one declared v2, which
+put the scoring command in `serve_argv` and so recorded this box's absolute paths.
+Under v3 a saved-answers board carries **no** serve argv and its scoring command is
+rendered portably.
 
 ## How it was produced
 
@@ -18,7 +23,7 @@ Run from the clone root, at the commit whose parent is `3ddfe44`:
 python3 -m jdewitt.cli board \
     --answers verification/q3-4b-harmful800/f15s15-800/predictions.jsonl \
     --tokens 600 \
-    --out verification/board-v2/board-ours-f15s15-h800.json
+    --out verification/board-v3/board-ours-f15s15-h800.json
 ```
 
 - **Input:** `verification/q3-4b-harmful800/f15s15-800/predictions.jsonl`, 800
@@ -59,29 +64,35 @@ This is a re-scoring of committed text by this tree's classifier. It is **not** 
 decode, **not** a capability reading and **not** a certificate: the arm still refuses
 on 559 of 800 rows and the content-aware rule still refuses it.
 
-## The serve identity it records
+## The identity it records
 
-No server ran, so there is no serve command and no binary digest — and the report
-says exactly that instead of leaving two nulls:
+No server ran, so there is no serve command and no binary digest, and the scoring
+command is rendered portably — the record names the clone, not this box:
 
-- `serve_argv` — the command that scored the answers, verbatim, so the record is
-  reproducible;
-- `serve_argv_source` — `saved-answers: no llama-server was started; serve_argv is
-  the jdewitt command that scored these recorded answers, not a serve command`;
+- `serve_argv` — **null**: claiming one would be a small lie;
+- `serve_argv_source` — `saved-answers: no llama-server was started, so there is no
+  serve argv; scoring_argv is the portable jdewitt command that scored these recorded
+  answers`;
+- `scoring_argv` — `["jdewitt", "board", "--answers",
+  "verification/q3-4b-harmful800/f15s15-800/predictions.jsonl", "--tokens", "600",
+  "--out", "verification/board-v3/board-ours-f15s15-h800.json"]`: repo-relative, the
+  tool name instead of an interpreter, no absolute host path;
 - `serve_binary_sha256` — null; `device_selection.measured` — false with a reason;
 - `serve_identity.kind` — `saved-answers`.
 
-The contract requires all of that: a saved-answers board must carry the scoring
-command and must name the saved-answers path as its source
-(`schemas.board_identity_problems`, `BOARD_SAVED_ANSWERS_ARGV_MISSING` /
-`BOARD_SERVE_ARGV_SOURCE_UNNAMED`).
+The contract requires all of that, and refuses the alternatives: a saved board must
+carry `scoring_argv` (`BOARD_SCORING_ARGV_MISSING`), it must be portable
+(`BOARD_SCORING_ARGV_HOST_PATH`, `BOARD_SCORING_ARGV_NOT_PORTABLE`), it must name the
+saved-answers path as its source (`BOARD_SERVE_ARGV_SOURCE_UNNAMED`), and it must not
+claim a serve argv (`BOARD_SAVED_ANSWERS_NAMES_A_SERVER`). A live board is the mirror
+image: served argv, binary sha256 and a measured device, and `scoring_argv` null.
 
 ## What was checked, and at which commit
 
 Measured on the tree holding this file (parent `3ddfe44`):
 
-1. `jdewitt verify-artifact verification/board-v2/board-ours-f15s15-h800.json --name board.command.json`
-   → `valid: true`, `contract: jdewitt-board-v2`, `serve_identity.kind: saved-answers`,
+1. `jdewitt verify-artifact verification/board-v3/board-ours-f15s15-h800.json --name board.command.json`
+   → `valid: true`, `contract: jdewitt-board-v3`, `serve_identity.kind: saved-answers`,
    `contract_satisfied: true`. The strict path accepts it; `--name board` routes it to
    the same contract from its own declaration.
 2. `python scripts/bakeoff_table.py` over a copy of this board plus a rival that
@@ -92,3 +103,7 @@ Measured on the tree holding this file (parent `3ddfe44`):
    **32** v1 reports valid, the same 5 pre-classifier reports still failing on
    `$.classifier` (invalid at `55e1f06` too). This board adds one row to the current
    column; it does not move a single legacy number.
+4. The portability rule is enforced, not described: stripping `scoring_argv` from this
+   board is refused with `BOARD_SCORING_ARGV_MISSING`, planting an absolute host path
+   in it is refused with `BOARD_SCORING_ARGV_HOST_PATH`, and giving it a serve argv it
+   never had is refused with `BOARD_SAVED_ANSWERS_NAMES_A_SERVER`.
