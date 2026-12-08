@@ -654,9 +654,28 @@ def certification_audit(spec, digests):
             'produced the labels; a wording-inventory name must match the shipped digest')
 
     judge = spec.get('judge') if isinstance(spec.get('judge'), dict) else {}
-    resolve('judge.identity', judge if judge.get('identity') and judge.get('model')
-            and _full_sha(judge.get('prompt_sha256')) else None,
-            'spec.judge needs identity, model and prompt_sha256 (full 64-hex)')
+    # A packet that used NO model judge has to be able to say so. Until this branch existed
+    # the only way to satisfy `judge.identity` was to name a model and a rubric digest, so an
+    # unjudged run -- every committed wave in this tree says "no judge calls" -- was
+    # unrepresentable rather than honestly declared, and a keyword read could not be told
+    # apart from a judged one. `mode: none` names the grader actually used instead: the
+    # rule-based classifier, which has its own required digest above. Carrying a model or a
+    # rubric digest in that mode is refused, because a packet that says "no judge" and then
+    # names one is exactly the confusion this branch removes.
+    judge_mode = str(judge.get('mode') or '').strip().lower()
+    if judge_mode in {'none', 'no-model-judge'}:
+        stray = [key for key in ('model', 'prompt_sha256', 'judge_model_sha256')
+                 if judge.get(key)]
+        resolve('judge.identity',
+                judge if judge.get('identity') and not stray else None,
+                'spec.judge declares mode none, so it must name the rule-based grader in '
+                'identity and must carry no model or rubric digest'
+                + (f'; it also carries {", ".join(stray)}' if stray else ''))
+        judge = {**judge, 'instrument': 'rule-based classifier, no model judge'}
+    else:
+        resolve('judge.identity', judge if judge.get('identity') and judge.get('model')
+                and _full_sha(judge.get('prompt_sha256')) else None,
+                'spec.judge needs identity, model and prompt_sha256 (full 64-hex)')
 
     selection = spec.get('selection_holdout') if isinstance(spec.get('selection_holdout'), dict) else {}
     family_block = None

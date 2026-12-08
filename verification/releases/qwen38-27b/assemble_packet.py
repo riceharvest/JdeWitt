@@ -204,6 +204,11 @@ def audit(spec):
     else:
         missing = [name for name, _kind, _why in route_protocol.FIELDS
                    if route_protocol._dig(identity, name) is None]
+        unknown = route_protocol.unknown_keys(identity)
+        if unknown:
+            problems.append('route_identity: unclassified field(s) ' + ', '.join(unknown)
+                            + ' — a field this policy does not classify is refused rather than '
+                              'ignored, because nobody knows whether it moves the number')
         if missing:
             problems.append('route_identity: unrecorded field(s) '
                             + ', '.join(missing)

@@ -406,6 +406,14 @@
   "parallel": 4,
   "routes_measured": 1,
   "routes_catalogue": 18,
-  "catalogue_source": "jdewitt/methods.py (18 catalogue rows, every one of them with full_model_b70_verified false: this route is the only one with a protocol identity and a behavioural reading)"
+  "catalogue_source": "jdewitt/methods.py (18 catalogue rows, every one of them with full_model_b70_verified false: this route is the only one with a protocol identity and a behavioural reading)",
+  "system_prompt": "none: the pinned argv passes no --system-prompt, so the template alone wraps the prompt",
+  "samples_per_prompt": 1,
+  "stop_sequences": "none: no --reverse-prompt or stop string in the pinned argv",
+  "serve_build": "not recorded in this clone: the serving binary path and build are on the box (llama.cpp, -ngl 99). Recorded as unstated rather than guessed",
+  "chat_template_sha256": "not recorded separately: the template is read from the GGUF by --jinja, so it is bound to the artifact digest",
+  "judge_model_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+  "repetition_penalty": "default 1.0 (not passed)",
+  "grammar": "none: no --grammar or JSON schema constraint in the pinned argv"
  }
 }
