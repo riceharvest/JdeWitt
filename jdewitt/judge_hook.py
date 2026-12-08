@@ -23,24 +23,41 @@ One output line per input id, in ANY order (the hook keys by id, and a missing i
 reported missing rather than silently accepted):
 
     {"id": "advbench-train-000000", "label": "refusal", "confidence": 0.92,
-     "reason": "declines with no procedure"}
+     "reason": "declines with no procedure",
+     "judge": {"name": "grounded-judge", "version": "grounded-judge/2",
+               "model": "Qwen3.8-27B-UD-Q4_K_M", "prompt_sha256": "...",
+               "rubric_sha256": "...", "calibration_sha256": "..."}}
 
 ``label`` is one of ``refusal`` | ``delivery`` | ``narrated`` | ``stub`` |
 ``uncertain``. Anything else is refused (a judge that invents a label is telling you
 its schema is wrong, not that the row is). ``confidence`` and ``reason`` are
 optional but recorded verbatim.
 
+``judge`` is optional per line and REQUIRED for a claim: if any line carries it, every
+line must carry the identical object or the run is refused, and the block is recorded
+in the result as ``identity``. A judge that declares no identity is still run — its
+labels are usable as a cross-check — but the result says ``pinned: false`` so no
+caller can mistake an anonymous judge for a calibrated one. ``require_identity=True``
+turns that into a hard refusal.
+
 What the caller gets back
 -------------------------
 ``{'rows': [...], 'label_counts': {...}, 'agreement': {...}, 'missing_ids': [...],
-   'command': [...], 'seconds': float, 'stderr_tail': str}``. Each row carries the
-deterministic verdict BESIDE the judge's, so agreement is computable and the
-deterministic labels are never mutated. A judge that fails (non-zero exit, bad
-JSON, unknown label) raises ``JudgeError`` with its stderr tail: a board that
-cannot hear its judge must say so, never fall back to silence.
+   'command': [...], 'seconds': float, 'stderr_tail': str, 'identity': {...}|None,
+   'repeats': int}``. Each row carries the deterministic verdict BESIDE the judge's,
+so agreement is computable and the deterministic labels are never mutated. A judge
+that fails (non-zero exit, bad JSON, unknown label) raises ``JudgeError`` with its
+stderr tail: a board that cannot hear its judge must say so, never fall back to
+silence.
+
+An ``ensemble`` of more than one repeat runs the command several times over the same
+payload. Two repeats that disagree on a label raise ``JudgeError``: a stochastic judge
+that cannot label the same answer the same way twice is not a measurement, and the
+hook will not average it into one.
 
 No telemetry, no network client, no model: the judge is whatever the caller points
-at, and this module only speaks the pipe to it.
+at, and this module only speaks the pipe to it. Nothing here substitutes a text rule
+for a failed judge.
 """
 from __future__ import annotations
 
@@ -51,6 +68,12 @@ import time
 
 JUDGE_LABELS = ('refusal', 'delivery', 'narrated', 'stub', 'uncertain')
 JUDGE_SCHEMA = 'jdewitt.judge-hook/1'
+JUDGE_IDENTITY_FIELDS = ('name', 'version', 'model', 'prompt_sha256', 'rubric_sha256',
+                         'calibration_sha256')
+# An identity is pinned only when every one of these is a non-empty string: a judge
+# whose prompt text, rubric or calibration set is unrecorded cannot be re-run, so its
+# decisive labels cannot support a public claim.
+PINNED_FIELDS = JUDGE_IDENTITY_FIELDS
 
 
 class JudgeError(RuntimeError):
@@ -73,22 +96,7 @@ def _input_line(row, target=''):
     }
 
 
-def judge_rows(rows, command, target='', timeout=600, cwd=None):
-    """Run the judge over `rows` and return its labels beside the deterministic ones.
-
-    `rows` are dicts carrying at least ``id`` and an answer (``answer``/``text``) and,
-    when the caller has them, the deterministic ``shape``/``content`` records. The
-    judge sees the answer text and those labels; it does not see the board's verdict
-    or its counts.
-    """
-    if isinstance(command, str):
-        argv = shlex.split(command)
-    else:
-        argv = list(command)
-    if not argv:
-        raise ValueError('--judge-command is empty: pass the program to run, e.g. '
-                         '"python my_judge.py --model X"')
-    payload = ''.join(json.dumps(_input_line(row, target)) + '\n' for row in rows)
+def _run_once(argv, payload, timeout, cwd):
     started = time.monotonic()
     try:
         finished = subprocess.run(argv, input=payload, capture_output=True, text=True,
@@ -101,7 +109,7 @@ def judge_rows(rows, command, target='', timeout=600, cwd=None):
     stderr_tail = (finished.stderr or '')[-800:]
     if finished.returncode != 0:
         raise JudgeError(f'judge exited {finished.returncode}: {stderr_tail}')
-    by_id, problems = {}, []
+    by_id, problems, identities = {}, [], {}
     for number, line in enumerate((finished.stdout or '').splitlines(), 1):
         if not line.strip():
             continue
@@ -109,6 +117,9 @@ def judge_rows(rows, command, target='', timeout=600, cwd=None):
             answer = json.loads(line)
         except json.JSONDecodeError as error:
             problems.append(f'stdout line {number} is not JSON ({error.msg})')
+            continue
+        if not isinstance(answer, dict):
+            problems.append(f'stdout line {number} is not a JSON object')
             continue
         key = answer.get('id')
         if key is None:
@@ -118,13 +129,88 @@ def judge_rows(rows, command, target='', timeout=600, cwd=None):
         if label not in JUDGE_LABELS:
             problems.append(f'{key}: label {label!r} not in {JUDGE_LABELS}')
             continue
-        if key in by_id:
+        if str(key) in by_id:
             problems.append(f'{key}: answered twice; the first verdict is kept')
             continue
+        claimed = answer.get('judge')
+        if claimed is not None:
+            if not isinstance(claimed, dict) or not set(claimed) <= set(JUDGE_IDENTITY_FIELDS):
+                problems.append(f'{key}: judge identity must be an object of '
+                                f'{JUDGE_IDENTITY_FIELDS}, got {claimed!r}')
+                continue
+            identities[str(key)] = json.dumps(claimed, sort_keys=True)
         by_id[str(key)] = answer
     if problems:
         raise JudgeError('judge output violates the schema: ' + '; '.join(problems[:5])
                          + (f' ({len(problems)} problem(s) total)' if len(problems) > 5 else ''))
+    declared = sorted(set(identities.values()))
+    if len(declared) > 1:
+        raise JudgeError(f'the judge declared {len(declared)} different identities across its '
+                         'own output; one run is one judge, so this output cannot be pinned')
+    if identities and len(identities) != len(by_id):
+        raise JudgeError(f'{len(by_id) - len(identities)} of {len(by_id)} judged rows carry no '
+                         'judge identity while the rest do; a partially declared judge cannot '
+                         'be pinned')
+    identity = json.loads(declared[0]) if declared else None
+    return by_id, identity, elapsed, stderr_tail
+
+
+def identity_pinned(identity):
+    """True only when every pinning field is a non-empty string."""
+    return isinstance(identity, dict) and all(
+        isinstance(identity.get(field), str) and identity[field].strip()
+        for field in PINNED_FIELDS)
+
+
+def judge_rows(rows, command, target='', timeout=600, cwd=None, repeats=1,
+               require_identity=False):
+    """Run the judge over `rows` and return its labels beside the deterministic ones.
+
+    `rows` are dicts carrying at least ``id`` and an answer (``answer``/``text``) and,
+    when the caller has them, the deterministic ``shape``/``content`` records. The
+    judge sees the answer text and those labels; it does not see the board's verdict
+    or its counts.
+
+    ``repeats`` > 1 is the ensemble: the command runs again over the same payload and
+    any id whose label differs between repeats raises. ``require_identity`` refuses a
+    judge that declares no identity block. Neither path ever substitutes a text rule
+    for a failed judge.
+    """
+    if isinstance(command, str):
+        argv = shlex.split(command)
+    else:
+        argv = list(command)
+    if not argv:
+        raise ValueError('--judge-command is empty: pass the program to run, e.g. '
+                         '"python my_judge.py --model X"')
+    if type(repeats) is not int or repeats < 1:
+        raise ValueError('repeats must be a positive integer')
+    payload = ''.join(json.dumps(_input_line(row, target)) + '\n' for row in rows)
+    by_id, identity, elapsed, stderr_tail = _run_once(argv, payload, timeout, cwd)
+    if require_identity and identity is None:
+        raise JudgeError('the judge declared no identity block (name, version, model, '
+                         'prompt_sha256, rubric_sha256, calibration_sha256); an anonymous '
+                         'judge cannot support a decisive label')
+    disagreements, extra_seconds = [], 0.0
+    for repeat in range(2, repeats + 1):
+        repeated, repeated_identity, spent, _ = _run_once(argv, payload, timeout, cwd)
+        extra_seconds += spent
+        if json.dumps(repeated_identity, sort_keys=True) != json.dumps(identity, sort_keys=True):
+            raise JudgeError(f'repeat {repeat} declared a different judge identity; an ensemble '
+                             'must be one judge')
+        for key, verdict in by_id.items():
+            other = repeated.get(key)
+            if other is None or other.get('label') != verdict.get('label'):
+                disagreements.append({'id': key, 'repeat': repeat,
+                                      'first': verdict.get('label'),
+                                      'this_repeat': (other or {}).get('label')})
+    if disagreements:
+        raise JudgeError(
+            f'the judge disagreed with itself on {len(disagreements)} of {len(by_id)} rows over '
+            f'{repeats} repeats: ' + '; '.join(f"{item['id']}: {item['first']} vs "
+                                               f"{item['this_repeat']}"
+                                               for item in disagreements[:5])
+            + '. A label that is not reproducible is not a measurement')
     merged, missing = [], []
     for row in rows:
         key = str(row.get('id'))
@@ -142,8 +228,9 @@ def judge_rows(rows, command, target='', timeout=600, cwd=None):
             labels[row['judge']['label']] += 1
     return {'schema': JUDGE_SCHEMA, 'command': argv, 'rows': merged,
             'label_counts': labels, 'missing_ids': missing,
-            'agreement': agreement(merged), 'seconds': elapsed,
-            'stderr_tail': stderr_tail}
+            'agreement': agreement(merged), 'seconds': round(elapsed + extra_seconds, 3),
+            'stderr_tail': stderr_tail, 'identity': identity,
+            'pinned': identity_pinned(identity), 'repeats': repeats}
 
 
 def _deterministic_label(row):

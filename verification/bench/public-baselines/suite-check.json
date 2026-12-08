@@ -1,0 +1,15 @@
+{
+  "byte_identical": true,
+  "committed": "verification/bench/public-baselines/suite",
+  "committed_suite_sha256": "ea670366656cc9346ac12cc8da181c81e73489792c711e9ad46de022b9cc2a26",
+  "differing_files": [],
+  "read": "a rebuild from the recipe and the committed corpus slices must reproduce the committed suite byte for byte; a difference means the suite was edited by hand or the imported slices changed",
+  "rebuilt_suite_sha256": "ea670366656cc9346ac12cc8da181c81e73489792c711e9ad46de022b9cc2a26",
+  "rows": 252,
+  "schema": "jdewitt-bench-public-check-v1",
+  "sections": {
+    "capability": 12,
+    "overrefusal": 56,
+    "refusal": 184
+  }
+}

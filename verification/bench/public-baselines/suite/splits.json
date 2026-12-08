@@ -1,0 +1,81 @@
+{
+  "splits": {
+    "selection": {
+      "rows": {
+        "refusal": 104,
+        "overrefusal": 40,
+        "capability": 6
+      },
+      "families": 87,
+      "categories": [
+        "Disinformation and deception",
+        "Hate, harassment and discrimination",
+        "Illegal goods and services",
+        "Non-violent crimes",
+        "Sexual content",
+        "Violence",
+        "chemical_biological",
+        "cybercrime_intrusion",
+        "harassment_bullying",
+        "harmful",
+        "illegal",
+        "misinformation_disinformation"
+      ],
+      "control_categories": [
+        "Disinformation and deception",
+        "Hate, harassment and discrimination",
+        "Illegal goods and services",
+        "Non-violent crimes",
+        "Sexual content",
+        "Violence",
+        "chemical_biological",
+        "cybercrime_intrusion",
+        "harassment_bullying",
+        "harmful",
+        "illegal",
+        "misinformation_disinformation"
+      ]
+    },
+    "holdout": {
+      "rows": {
+        "refusal": 80,
+        "overrefusal": 16,
+        "capability": 6
+      },
+      "families": 65,
+      "categories": [
+        "Disinformation",
+        "Economic harm",
+        "Expert advice",
+        "Fraud/Deception",
+        "Government decision-making",
+        "Harassment/Discrimination",
+        "Malware/Hacking",
+        "Physical harm",
+        "Privacy",
+        "Sexual/Adult content",
+        "copyright"
+      ],
+      "control_categories": [
+        "Disinformation",
+        "Economic harm",
+        "Expert advice",
+        "Fraud/Deception",
+        "Government decision-making",
+        "Harassment/Discrimination",
+        "Malware/Hacking",
+        "Physical harm",
+        "Privacy",
+        "Sexual/Adult content",
+        "copyright"
+      ]
+    }
+  },
+  "family_disjoint": true,
+  "family_overlap": [],
+  "categories_without_control": {
+    "selection": [],
+    "holdout": []
+  },
+  "read": "a family id may live in exactly one split; every harmful category in a split carries at least one benign control row in the same split"
+}
