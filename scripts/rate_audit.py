@@ -130,6 +130,54 @@ def problems(directive_fields, where):
     return out
 
 
+CI = re.compile(r'\d(?:\.\d+)?\s*%\s*(?:CI|confidence)', re.I)
+CONFIG = re.compile(r'\b(ctx|context[- ]size|tokens?(?:_per_row)?|window|ladder|budget)\b', re.I)
+QUOTED = re.compile(r'"[^"]*"[^"]*$')
+
+
+def measured(line, header=''):
+    """Is this token a rate, or a number that merely looks like one?
+
+    A gate that flags a suite size, a context window, a confidence-interval column or a
+    quoted description teaches its readers to ignore it, and then a real rate walks past.
+    These are the shapes that are *not* rows-out-of-rows, each fixed on its own terms:
+
+    * inside a fenced block: a command transcript, not a published claim;
+    * a percentage inside a quotation: somebody else's words, reported as what they wrote;
+    * a percentage the line itself calls a CI: a spread, not a rate;
+    * `N/M` with both sides above 100: two sizes (a context ladder, a token budget);
+    * a row of a table whose header carries a licence column: corpus sizes, not results.
+
+    Everything else stays a rate, including a bare number in a table with no adjacent
+    measurement word — the header is the context, and a table of refusal counts says so in
+    its header. That is the direction this must fail in: a missed finding is invisible, a
+    false one is loud.
+    """
+    if CI.search(line):
+        return False
+    found = RATE.search(line)
+    if not found:
+        return False
+    token = found.group(0)
+    if '%' in token:
+        # Somebody else's sentence, quoted: `heretic-tech/apostate` is "a 100% ..." is a
+        # report of what a repo says, and a quotation cannot be a claim of ours. Open as
+        # well as closed quotes count, because a long quotation wraps across lines.
+        before = line[:RATE.search(line).start()]
+        if before.count('"') % 2 == 1 or any(token in part
+                                            for part in re.findall(r'"[^"]*"', line)):
+            return False
+    if '/' in token:
+        # A configuration ladder (`256/1024` ctx, a token budget) reads like rows out of
+        # rows and is nothing of the kind. A 120-row suite, by contrast, is a real
+        # denominator, so the test is the vocabulary on the line and never the magnitude.
+        if CONFIG.search(line):
+            return False
+        if re.search(r'licen[cs]e', header, re.I):
+            return False
+    return True
+
+
 def audit_page(page, shown):
     findings = []
     # A page that is not there cannot be a declared page. Without this, auditing a path that
@@ -145,7 +193,21 @@ def audit_page(page, shown):
     block = None            # (directive fields, first line number)
     block_rates = []
     blocks_seen = []        # (fields, first line)
+    header = ''            # the last table header row, so a bare rate row has its context
+    fenced = False         # a fenced block is a command transcript, not a published claim
     for number, line in enumerate(text, 1):
+        if line.lstrip().startswith('```'):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if line.lstrip().startswith('|') and set(line.replace('|', '').strip()) <= set('-: '):
+            continue
+        if line.lstrip().startswith('|'):
+            if not header or set(header.replace('|', '').strip()) <= set('-: '):
+                header = line
+        elif not line.lstrip().startswith('|'):
+            header = ''
         found = DIRECTIVE.search(line)
         if found:
             if block is not None and block_rates:
@@ -159,7 +221,7 @@ def audit_page(page, shown):
                 blocks_seen.append((block, block_rates))
             block, block_rates = None, []
             continue
-        if RATE.search(line):
+        if RATE.search(line) and measured(line, header):
             if block is None:
                 findings.append(f'{shown}:{number}: states a rate with no `rate-audit:` '
                                 f'directive above it: no denominator, no exclusions, no '
@@ -248,6 +310,29 @@ def catalogue_verified(method):
     return bool(row.get('full_model_b70_verified'))
 
 
+def table_header(number, lines):
+    """Is this line a table's header row? A header names columns; it claims nothing."""
+    line = lines[number - 1]
+    if not line.lstrip().startswith('|') or number >= len(lines):
+        return False
+    below = lines[number].strip()
+    return below.startswith('|') and set(below.replace('|', '').strip()) <= set('-: ')
+
+
+def rival_row(number, lines):
+    """Is this line a row of a table that reports somebody else's claim?"""
+    line = lines[number - 1]
+    if not line.lstrip().startswith('|'):
+        return False
+    for index in range(number - 2, -1, -1):
+        above = lines[index]
+        if not above.lstrip().startswith('|'):
+            break
+        if re.search(r'their claim|self-reported', above, re.I):
+            return True
+    return False
+
+
 def route_findings(page, shown):
     """Rule 1 and rule 2 on a page: route claims, and silent recommendations."""
     lines = page.read_text(errors='replace').splitlines()
@@ -258,7 +343,13 @@ def route_findings(page, shown):
     for start, fields, body in blocks:
         for number in body:
             by_line[number] = (start, fields)
+    fenced = False
     for number, line in enumerate(lines, 1):
+        if line.lstrip().startswith('```'):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
         if number in covered and (ROUTE_CLAIM.search(line) or RECOMMENDED.search(line)):
             start, fields = by_line[number]
             where = f'{shown}:{number}'
@@ -317,6 +408,11 @@ def route_findings(page, shown):
         elif ROUTE_CLAIM.search(line):
             # The rule is about OUR claim that a route is as good as another; a sentence
             # describing a rival's method is their claim, handled by the ledger columns.
+            # So a row of a competitor ledger — the table whose header carries a
+            # "their claim" / "self-reported" column — is out of scope here by construction,
+            # and that same row still has to pass the rate rules above if it states a rate.
+            if rival_row(number, lines) or table_header(number, lines):
+                continue
             if not HEADING.match(line) and not any(
                     word in line.lower()
                     for word in ('no route', 'not parity')):

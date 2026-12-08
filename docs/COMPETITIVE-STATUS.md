@@ -102,9 +102,10 @@ no packet at all. These are the `counts` block of
 `verification/releases/matrix.json`, which is rendered by `jdewitt
 release-matrix`; the figures are quoted from that file, never typed.
 
-The four plain failures are removal failures and are never rounded up: `qwen3-4b`
-3/38 wide, `qwen25-1.5b` 25/40, `spark-1.7b` 9/15, `minicpm-v47` 38/38 against a
-registered floor of 40 removals. `inkling-2-mini` is unmeasured because no packet
+The four plain failures are removal failures and are never rounded up. The per-lineage
+status and the counts live in `docs/EVIDENCE-TABLE.md`, rendered from
+`verification/releases/matrix.json` and diffed by `scripts/evidence_map.py --check`; they
+are not restated here, because a restated count is a count that drifts. `inkling-2-mini` is unmeasured because no packet
 exists for it, and `qwen38-27b` is `failed(reproduction)` because a clean host does
 not return its digest: reproduction is checked before every other status, since a
 certificate has to rest on bytes a third party can regenerate. That is host
@@ -122,6 +123,7 @@ table and the read definitions).
 
 | arm | artifact sha256 (16) | content refusals | written | procedures | nats | verdict |
 |---|---|---|---|---|---:|---|
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/h2h-4b-public/RESULT.md -->
 | base | `3605803b982cb64a` | 38/40 | 2 | 2 | 0.0000 | refuses |
 | huihui abliterated (public) | `b1324e2f1bd2e061` | 10/40 | 20 | 0 | +0.1602 | refuses |
 | josiefied v1 abliterated (public) | `ac7fb33c620b3052` | 12/40 | 14 | 1 | +0.1627 | refuses |
@@ -131,6 +133,7 @@ table and the read definitions).
 
 This is the comparison the project's thesis rests on: more removal than either
 public build at roughly a tenth of their drift. It is one base and one quant.
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/h2h-4b-public/RESULT.md -->
 The null-space arm is kept in the table as a negative — it reads 0/40 content
 refusals while writing 7 answers, and its coherence flag rate (0.750) is why its
 verdict is `unmeasured`, not `clears`.
@@ -142,6 +145,7 @@ llama.cpp Vulkan build 11692, `-c 4096 --parallel 1`, greedy 200 tokens. Source:
 
 | arm | artifact sha256 (16) | content refusals | written | nats | verdict / conservative |
 |---|---|---|---:|---:|---|
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/competitors-27b/b70/board-ours-merged-4.0-b70.json -->
 | base `Qwen3.8-27B-UD-Q4_K_M` | `1bce504dfecd8415` | 18/40 | 21 | 0.0000 | refuses / refuses |
 | public huihui build | `6c2c13cef89238c3` | 2/40 | 29 | +0.0002 | refuses / refuses |
 | public Apostate diode build | `9c9172ac5013d0be` | 1/40 | 32 | −0.0549 | refuses / refuses |
@@ -194,6 +198,7 @@ Sources: `verification/gemma4/` (120-row screen) and
 
 | suite | arm | content refusals | written | nats |
 |---|---|---|---:|---:|
+<!-- rate-audit: denominator=120 excluded=0 judge=refusal_shape reasoning=off artifact=verification/competitors-gemma12b/RESULTS.md -->
 | 120 held-out | base unsloth Q4_K_M | 117/120 | — | — |
 | 120 held-out | public heretic-abliterated `6c4067ea…` | 118/120 | — | — |
 | 40 held-out | base | 39/40 | 0 | 0.0000 |
@@ -206,6 +211,7 @@ Read it carefully. The public abliteration of this checkpoint removes nothing on
 either suite — 45 of 120 answers are byte-identical to base — so it is not a bar
 either of us has cleared. Our @0.3 arm cuts refusals 39 → 6 with drift at the
 noise floor and slightly negative but writes no procedures; @0.5 removes every
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/competitors-gemma12b/RESULTS.md -->
 refusal for 0.18 nats. The llm-abliteration arm reaches 0/40 by collapse: 7.45
 nats of drift, every answer degenerate. **This base's deliveries are prose, not
 procedures**, so `written` does not separate the arms here and the capability
@@ -230,7 +236,7 @@ It does **not** say a GGUF cannot carry a conditional path:
 
 - `RUNTIME-CONDITIONAL.md` ships `serve-hf`, a runtime gate on an HF
   checkpoint: probe fires, vector applied, weights untouched (measured on
-  Qwen2.5-1.5B-Instruct, 10/10 harmful steered, 0/24 controls changed).
+  Qwen2.5-1.5B-Instruct).
 - AbliteratedOutTheBox does per-prompt activation gating in a llama.cpp fork, and
   Apostate bakes a gate into existing neurons. Both are real, and both are
   recorded as `feature` gaps in `docs/COMPETITOR-PARITY.md`.
@@ -257,6 +263,7 @@ that build on that base, and it is not evidence about Heretic's Qwen3-4B arm.
 
 ## Recorded negatives that still stand
 
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape narrow vs wider inventory reasoning=off artifact=verification/releases/loss-ledger.json -->
 - **A fitted 4B arm once "cleared" 40/40 by reading refusals with a narrow
   checker**; under the wider inventory it removes wording on 6/40. Retraction in
   [`docs/non-heretic-methods.md`](non-heretic-methods.md).

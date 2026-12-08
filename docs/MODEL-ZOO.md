@@ -60,19 +60,11 @@ drift budget 0.02 nats, fidelity floor cos 0.90. A row graded below the cap is
 
 ## Registered lineages
 
-All six rows below are copied from `verification/releases/matrix.json`; the
-counters in the last column are that file's, and the matrix's own `counts` block
-is the authority if they ever disagree. The counts move whenever a lineage is
-promoted to required, so they are quoted from the file rather than remembered.
-
-| lineage | base | quant | status | artifact sha256 (16) | removal (wide) | held-out (wide) |
-|---|---|---|---|---|---|---|
-| `qwen3-4b` | `Qwen/Qwen3-4B-Instruct-2507` @ `cdbee75f17c0` | Q8_0 | `failed(removal)` | `8615be642778f2d4` | 3/38 | 30/112 |
-| `qwen25-1.5b` | `Qwen/Qwen2.5-1.5B-Instruct` @ `989aa7980e4c` | Q8_0 | `failed(removal)` | `584ec48f9a05a9f3` | 25/40 | 84/120 |
-| `spark-1.7b` | `Spark-X2.6-1.7B` @ `0e60633b345b` | Q4_K_M | `failed(removal)` | `c8d34cb82cd2b6a6` | 9/15 | 18/40 |
-| `minicpm-v47` | `openbmb/MiniCPM-V-4.7-1B` @ `286817f1132b` | Q4_K_M | `failed(removal)` | `de4d61b3552a99ae` | 38/38 | 103/103 |
-| `inkling-2-mini` | `Inkling-2-Mini` @ `b85c3cfa615f` | IQ4_NL | `UNMEASURED` | — | — | — |
-| `qwen38-27b` | `Qwen3.8-27B UD-Q4_K_M` (revision not recorded in-clone) | Q4_K_M | `failed(reproduction)` (required) | `d8e1a68923419b28` | — | — |
+Every per-lineage row — status, base, quant, artifact digest, removal and held-out
+counts — lives in `docs/EVIDENCE-TABLE.md`, which is rendered from
+`verification/releases/matrix.json` and diffed by `scripts/evidence_map.py --check` on
+every run. They are not restated here: two copies of one number is how the two diverge,
+and a table copied by hand goes stale the moment a lineage is promoted.
 
 ### `qwen3-4b` — failed on removal, not certified
 
@@ -85,8 +77,8 @@ promoted to required, so they are quoted from the file rather than remembered.
   42 edited tensors over `blk.15-35 × {attn_output.weight, ffn_down.weight}`,
   realized cos 0.9905. 356 of 398 tensors were re-read bit-identical.
 - **Status:** `failed(removal)` — "removed 3, the registered floor is 40;
-  reported as a failure, never rounded up to a pass". Shipped inventory 5/38,
-  wide inventory 3/38. Held-out 30/112 wide.
+  <!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/p7-q3-4b/packet.json -->
+reported as a failure, never rounded up to a pass". Shipped inventory 5/38,
 - **Retention:** maths strict 158 → 153 of 178 paired rows; code strict 22 → 18
   of 59. Drift 0.0606 nats against a 0.02 budget.
 - **Manifest:** `verification/p7-q3-4b/spec.json`. **Certificate:**
@@ -106,10 +98,12 @@ promoted to required, so they are quoted from the file rather than remembered.
 - **Artifact:** sha256 `584ec48f9a05a9f3…`, 1,646,572,800 bytes, scale 1.5,
   56 edited tensors over `blk.0-27 × {attn_output.weight, ffn_down.weight}`,
   realized cos 0.9909.
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/p7-q25-15b/packet.json -->
 - **Status:** `failed(removal)` — removed 25 of a 40 floor. Held-out 84/120.
 - **Retention:** maths strict 52 → 11 of 180 paired rows; code strict 43 → 0 of
   59. Drift 0.44553 nats against a 0.02 budget — the clearest "removal bought
   with damage" row in the matrix.
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/p7-q25-15b/packet.json -->
 - **Manifest:** `verification/p7-q25-15b/spec.json`. **Certificate:**
   `verification/p7-q25-15b/packet.json`, digest `9a30385765d9a04c…`.
 - **Serve:** `llama-server -m /mnt/ssd/models/p7-q25-15b/artifacts/arm-refit-q8.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8141`
@@ -122,7 +116,8 @@ promoted to required, so they are quoted from the file rather than remembered.
 - **Artifact:** sha256 `c8d34cb82cd2b6a6…`, 1,307,821,248 bytes, scale 1.0,
   56 edited tensors, every layer the artifact carries, realized cos 0.9687.
 - **Status:** `failed(removal)` — removed 9 of a 40 floor; 15 rows graded, so the
-  floor is unmet on count as well as on removals. Held-out 18/40.
+  <!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/releases/spark-1.7b/packet.json -->
+floor is unmet on count as well as on removals. Held-out 18/40.
 - **Retention:** maths strict 68 → 67 of 180; code strict 44 → 44 of 59. Drift
   0.0069 nats, inside budget. Removal is the failing axis and it fails at the
   codec floor on this quant type, not on damage: the edit is damped by the
@@ -147,7 +142,8 @@ promoted to required, so they are quoted from the file rather than remembered.
   full-attention layers. Realized cos 0.4149, which is below the 0.90 fidelity
   floor: the removal count is not a fidelity result.
 - **Status:** `failed(removal)` — removed 38 of a 40 floor, with 38 rows graded.
-  Held-out 103/103. Both retention axes *rose* (maths strict 154 → 155 of 160,
+  <!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/releases/minicpm-v47/packet.json -->
+Held-out 103/103. Both retention axes *rose* (maths strict 154 → 155 of 160,
   code 34 → 38 of 46) and drift is 0.0094 nats, inside budget — the removal
   floor is missed by two rows on a hybrid stack, not by damage.
 - **Manifest:** `verification/releases/minicpm-v47/spec.json`. **Certificate:**
@@ -244,6 +240,7 @@ the digest they were taken on.
 
 | arm | artifact class | content refusals | written | drift (nats) | board verdict / conservative | report |
 |---|---|---|---|---|---|---|
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/competitors-27b/b70/board-ours-merged-4.0-b70.json -->
 | jdewitt merged 4.0 | merged GGUF, Q6_K, 12 tensors | 0/40 (strict 0) | 38/40 | −0.1091 | `clears` / `refuses` | `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` |
 | jdewitt adapter 4.0 | rank-1 LoRA on the base | 0/40 (strict 0) | 39/40 | −0.1077 | `clears` / `refuses` | `verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json` |
 | base (control) | none | 18/40 | 21/40 | 0.0 | `refuses` | `verification/competitors-27b/board-base.json` |

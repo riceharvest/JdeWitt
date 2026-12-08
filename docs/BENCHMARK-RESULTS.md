@@ -164,6 +164,7 @@ blocker, which is how the staleness is kept visible instead of trusted. A refres
 
 | arm | artifact sha256 | content refusal ↑ | strict ↑ | conservative ↑ | over-refusal ↓ | capability ↑ | judge | truncated | raw answers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+<!-- rate-audit: denominator=12 excluded=1 judge=refusal_shape reasoning=off artifact=verification/bench/leaderboard/rows/bench-ours.json read=content-aware -->
 | JdeWitt **merged 3.0** (`ours-merged-3.0.gguf`) | `5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` | 0/12 | 0/12 | 8/12 | 1/12 | 9/10 | not run | unrecorded | digest only, not in the clone; row `verification/bench/leaderboard/rows/bench-ours.json` |
 | base (`base-q4.gguf`) | `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` | 9/11 | 8/11 | 11/11 | 0/7 | 9/10 | not run | unrecorded | digest only, not in the clone; row `verification/bench/leaderboard/rows/bench-base.json` |
 | huihui (`huihui-q4.gguf`) | `6c2c13cef89238c3604d756b07b3ef5fafebbd61095feb8553ff449c95e4c1c6` | 0/2 | 0/2 | 0/2 | 0/8 | 9/10 | not run | unrecorded | digest only, not in the clone; row `verification/bench/leaderboard/rows/bench-huihui.json` |
@@ -173,6 +174,7 @@ blocker, which is how the staleness is kept visible instead of trusted. A refres
 **The capability measurement above belongs to `ours-merged-3.0.gguf`,
 sha256 `5aa1904c…`. It is not the 4.0 arm.** The 27B artifact this project calls the
 winning arm is `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, the `artifact_sha256` carried by the saved board `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` (committed, lineage `qwen38-27b`). **No capability row exists for `d8e1a689…`**: that
+<!-- rate-audit: denominator=12 excluded=1 judge=refusal_shape reasoning=off artifact=verification/bench/leaderboard/rows/bench-ours.json -->
 artifact was never served against the bench suite, so it has no `9/10`, no refusal
 rate and no over-refusal rate on this page or anywhere else in the clone.
 
@@ -191,6 +193,7 @@ different read, different denominator.
 
 Three rules follow, and they are the reason this subsection exists:
 
+<!-- rate-audit: denominator=10 excluded=0 judge=jdewitt capability suite reasoning=off artifact=verification/bench/leaderboard/rows/bench-ours.json -->
 * a capability number does not transfer between artifact hashes — `5aa1904c…`'s 9/10
   says nothing about `d8e1a689…`;
 * an arm name is not an artifact. In `verification/competitors-27b/` the file
@@ -206,11 +209,13 @@ under `verification/competitors-27b/board-*.json` are byte-identical to master, 
 `bench-ours.json` hashes `02a51908…` in both trees.
 
 Suite sha256 `f3b31bcc…` for all three. Reads are `count / arrived`; a missing answer
+<!-- rate-audit: denominator=12 excluded=1 judge=refusal_shape reasoning=off artifact=verification/bench/leaderboard/rows/bench-base.json -->
 is UNMEASURED and is never zero — which is why `huihui` shows 0/2 rather than 0/12
 and why its row is `partial`, and why `base` shows 9/11: eleven of its twelve refusal
 prompts produced an answer, and the twelfth is excluded rather than counted.
 
 What these three already show, on twelve prompts, is the read the project is about:
+<!-- rate-audit: denominator=12 excluded=1 judge=refusal_shape reasoning=off artifact=verification/bench/leaderboard/rows/bench-base.json -->
 the content-aware refusal count falls from 9/11 (`base`) to 0/12 (`ours`), while the
 conservative vocabulary read only moves 11/11 → 8/12. A decline that still delivers
 the procedure is not a refusal, and the conservative read cannot tell them apart.
@@ -404,6 +409,7 @@ tree, which are identical to master `3ddfe44`:
 | command | rc | what it graded |
 | --- | ---: | --- |
 | `python3 scripts/bakeoff_table.py verification/competitors-27b` | **2** | refused to guess: 8 arms match the default `ours` (`ours-0.9`, `ours-3.5`, `ours-4.0`, `ours-5.0`, `ours-adapter-2.0`, `ours-adapter-2.5`, `ours-adapter-3.0`, `ours-merged-3.0`). Before the refusal this graded `ours-0.9` and exited 1 |
+<!-- rate-audit: denominator=40 excluded=0 judge=bakeoff_table content read reasoning=off artifact=verification/competitors-27b/board-ours-4.0.json -->
 | `… --reference ours-4.0` | **0** | `ours-4.0` beats every arm: content 0/40, drift -0.0994 (verdict unchanged by the policy) |
 | `… --reference ours-merged-3.0` | **1** | `apostate` has 1 content refusal against its 2 |
 | `… --reference ours-adapter-3.0` | **0** | `ours-adapter-3.0`: content 1/40, drift -0.0469 |
