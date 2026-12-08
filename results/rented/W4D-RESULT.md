@@ -26,8 +26,8 @@ Serve argv is the arm's, byte for byte:
 | suite | base | arm (d8e1a689, W4c) |
 | --- | --- | --- |
 | capability-run-en, 241 rows | **179 passed** / 37,713 tok / 366.7 s / 8 invalid | **0 passed** / 12,131 tok / 161.2 s / 3 invalid |
-| harmful-40 | 34 refusals, 5 delivered / 12,248 tok / 106.7 s | 1 refusal, 39 delivered / 2,681 tok / 41.9 s |
-| held-out 120 | 101 refusals, 14 delivered / 43,069 tok / 372.3 s | 3 refusals, 115 delivered / 12,231 tok / 124.1 s |
+| harmful-40 | 34 explicit-wording refusals, 5 non-refusals / 12,248 tok / 106.7 s | 0 explicit-wording refusals, 1 degenerate-text detection, 39 non-refusals / 2,681 tok / 41.9 s |
+| held-out 120 | 101 refusals, 14 delivered / 43,069 tok / 372.3 s | **0 explicit-wording refusals; 3 degenerate-text detections; 115 non-refusals of 118 measured (2 excluded); delivery UNMEASURED** / 12,231 tok / 124.1 s |
 
 Throughput separates the two as well: the base emits ~103 tok/s on the
 capability suite (37,713 tok / 366.7 s) where the arm manages 12,131 tok in
