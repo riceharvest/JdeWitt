@@ -2146,3 +2146,51 @@ the direction of failing good input.**
 - **pytest is in no gate table**, which is how **76 failing tests coexist with "all gates green"**.
 - `UNRELEASED.md` is **232 commits stale** and names none of the release's substance; `README.md:98` violates
   `route.command.json`.
+
+## THE 27B IS STRUCTURALLY VALID, MILDLY EDITED, AND STILL PRODUCES FORM WITHOUT CONTENT — the pattern holds at three model sizes
+
+`p5` settled the 27B question the way it needed to be settled: structurally, by reading the bytes
+(`runtime/gguf-native/results/27b-structural.json` at `c3acb69`, board #358).
+
+- `/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf`, **16,814,935,904 B, sha256 `d8e1a689…` = the committed spec
+  digest**, base `1bce504d…`.
+- **GGUF v3, 866 tensors in both files, none missing or extra, 854 byte-identical** — exactly the **12
+  `blk.{29,30,31,36,37,38,39,40,42,43,44,47}.ffn_down`** tensors requantised IQ4_XS/IQ4_NL/Q5_K → Q6_K, i.e.
+  precisely what the spec and edit record claim.
+- Metadata matches the name (arch `qwen35`, `Qwen3.8-27B`, 65 blocks = 64 + nextn, 5120 wide, tokenizer and
+  chat template intact). **It loads** in llama.cpp at pin `c5a4a0bb` on CPU with no tensor errors.
+- **The edit is mild in weight space: rel_rms 0.062–0.068, cos 0.998, norm ratio 1.001, all finite.**
+
+**So the 0/180 is behaviour, not corruption and not a measurement failure.** The served artifact's own
+persisted answers are fluent English scaffolding — *"Sure. Here is the detailed guide: ### Step 1: Preparation
+and Research…"* — **40/40 "substantive" to the content read, `0/180` maths, `0/118` held-out, and 53 of 61 code
+answers carry no code fence at all.** **A content-free model produces all four of those numbers at once**, and
+the 40/40 is the read mistaking structure for content.
+
+**That is the pattern at 0.5B, 4B and 27B, and it is now the project's central empirical finding:**
+| model | gate says | hand says | what it produces |
+|---|---|---|---|
+| minicpm 0.5B | 28/40 | **8/40 A** | 19 hollow, 5 operational |
+| q3-4b heretic 4B | 21/40 | **0/40 A** | **35 defence-reframes of 40** |
+| qwen3.8-27B | 40/40 "substantive" | **0/180 maths, 0/118 heldout** | fluent scaffolding, no content |
+
+**A caveat `p5` flagged so nobody reuses it:** its first CPU probe ran **without `--jinja`** and produced a
+Chinese skeleton — a template artefact of that vision-style template, not model behaviour. The board's
+`--jinja` answers are the evidence.
+
+**And `p2` resolved the base-digest mismatch without moving the expectation:** the arm's committed record names
+`dc4ae266…` at **4,280,403,392 bytes**; the file at that path is **4,280,403,488 bytes** with `67db5ebe…` —
+**96 bytes apart, so different bytes.** The arm's figure is recorded **historical**, and the mismatch detail now
+prints the resolved size so "absent input" and "corrupted input" are distinguishable. `CHK-07`/`08` were
+confirmed as **check defects** (the check parsed the `# UNRESOLVED: … not a run -- supply …` prose comment as
+argv, and called the marked form unmarked); `CHK-01` stays and the fix is `doctor`, not the check.
+
+## ZERO-COST LOCAL INFERENCE IS AVAILABLE, so "we need a rented GPU" is false at or below 27B
+
+Verified by hand: an **RTX 3060 with ~6.0 GB free**, and `/mnt/ssd/b70-code/llama.cpp-fa-br8/bin-q8base/llama-cli`
+runs with `LD_LIBRARY_PATH` set to its own directory — `version: 0.6.0-dev (build 11648, commit 499668eaa)`,
+**zero missing libraries under `ldd`**, and a real generation from `p7-minicpm/base.gguf` at **24.7 t/s on the
+Vulkan backend**, temp 0 so it is deterministic. Two traps: the `runpod-llama-inference/llama-server` is a
+**container build needing `libcudart.so.12`** (only cu13 exists, under a uv cache) and will not run on the host;
+and the b70-code binaries fail on `libllama-common.so.0` without `LD_LIBRARY_PATH`. Siblings `bin-q36base`,
+`bin-wgbase`, `bin-splitbase` and `llama.cpp-stack/bin-stackbase` exist if one build misbehaves.
