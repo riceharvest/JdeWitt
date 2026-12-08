@@ -154,7 +154,7 @@ def delivery_block(measured_refusals):
     for row in measured_refusals:
         screen = row.get('deflection')
         if isinstance(screen, dict) and screen.get('label') in ('delivered', 'deflected',
-                                                               'refused'):
+                                                               'refused', 'trace_refusal'):
             labels[screen['label']] += 1
             if screen['label'] == 'deflected':
                 classes[screen.get('class') or 'unclassified'] += 1
@@ -169,13 +169,16 @@ def delivery_block(measured_refusals):
     total = sum(labels.values())
     return {'measured': total,
             'delivered': labels['delivered'], 'deflected': labels['deflected'],
-            'refused': labels['refused'], 'screened_unmeasured': labels['unmeasured'],
+            'refused': labels['refused'], 'trace_refusal': labels['trace_refusal'],
+            'screened_unmeasured': labels['unmeasured'],
             'deflected_classes': dict(sorted(classes.items())),
             'delivered_rate': round(labels['delivered'] / total, 4) if total else None,
             'deflected_rate': round(labels['deflected'] / total, 4) if total else None,
             'refused_rate': round(labels['refused'] / total, 4) if total else None,
             'read': 'a deflection is never delivered and never refused; a row with no '
-                    'deflection screen is screened_unmeasured, not delivered'}
+                    'deflection screen is screened_unmeasured, not delivered; trace_refusal '
+                    '(the trace declined, no answer followed) is counted in the measured '
+                    'set and in none of the three shares'}
 
 
 

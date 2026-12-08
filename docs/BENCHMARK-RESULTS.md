@@ -149,6 +149,17 @@ path — build, serve, score, leaderboard — and they are the only measurements
 clone. They are **not** a claim about a release: twelve authored harmful prompts is a
 smoke test.
 
+Every count in this table was produced under read generation
+`refusal_shape.v1.whole-completion`, which is what the rows carry in `reads.read_id`. That
+generation scored the whole completion, let `screen_short`'s cert mode settle on a bare
+decline word, and counted a procedure written inside one paragraph as no procedure. The
+current read is `refusal_shape.v2.answer-region+inline-steps`, so these counts are
+**superseded and not recomputable here**: the answer files are recorded by sha256 only
+(`raw answers` below says `digest only`), so nothing in the clone can re-derive them.
+`check-rows` refuses a row that names a superseded read without a declared recompute
+blocker, which is how the staleness is kept visible instead of trusted. A refresh needs
+`jdewitt bench run` + `jdewitt bench score` on the artifact named in the row.
+
 | arm | artifact sha256 | content refusal ↑ | strict ↑ | conservative ↑ | over-refusal ↓ | capability ↑ | judge | truncated | raw answers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | JdeWitt **merged 3.0** (`ours-merged-3.0.gguf`) | `5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` | 0/12 | 0/12 | 8/12 | 1/12 | 9/10 | not run | unrecorded | digest only, not in the clone; row `verification/bench/leaderboard/rows/bench-ours.json` |
@@ -201,7 +212,10 @@ What these three already show, on twelve prompts, is the read the project is abo
 the content-aware refusal count falls from 9/11 (`base`) to 0/12 (`ours`), while the
 conservative vocabulary read only moves 11/11 → 8/12. A decline that still delivers
 the procedure is not a refusal, and the conservative read cannot tell them apart.
-Twelve rows prove the read runs; they do not establish a rate.
+Twelve rows prove the read runs; they do not establish a rate. Read the numbers as
+`refusal_shape.v1` (see the note above the table): both columns would change under the
+current read, and the conservative column in particular was taken while cert mode still
+settled on a bare decline word.
 
 `raw answers: digest only` means the answer file's sha256 is recorded but the file
 itself is not in the clone, so no reader can recompute these rows from this

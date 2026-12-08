@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Falsify the row publication gate: five ways a row can drift, each must refuse.
+"""Falsify the row publication gate: seven ways a row can drift, each must refuse.
 
 A green check proves nothing on its own — this repository's own rule. So the gate is
 shown failing: a required field removed from a copy, a gap declared without a blocker,
-a declaration that disagrees with the row, an undeclared new row, and a copy that no
-longer matches the source it was copied from. Every mutation happens on a temporary
-copy of the committed row directory, so the repository is not touched.
+a declaration that disagrees with the row, an undeclared new row, a copy that no longer
+matches the source it was copied from, a row that does not name the read generation its
+counts came from, and a superseded read whose staleness is declared with no recompute
+blocker. Every mutation happens on a temporary copy of the committed row directory, so
+the repository is not touched.
 
     python3 verification/bench/leaderboard/falsify-publication.py
 """
@@ -62,6 +64,16 @@ def tamper(row):
     row['model']['revision'] = 'tampered'
 
 
+def drop_read_id(row):
+    row['reads'].pop('read_id', None)
+
+
+def superseded_read_without_a_blocker(document):
+    for arm in document['arms']:
+        if arm.get('arm') == 'base':
+            arm['publication']['read_id'] = {'state': 'stale'}
+
+
 def main():
     with tempfile.TemporaryDirectory() as scratch:
         work = pathlib.Path(scratch)
@@ -112,6 +124,15 @@ def main():
         reset()
         rewrite(rows / 'bench-ours.json', tamper)
         cases['F_copy_no_longer_matches_its_source'] = {'expect': 1, 'result': run(rows)}
+
+        reset()
+        rewrite(base, drop_read_id)
+        cases['G_row_does_not_name_its_read_generation'] = {'expect': 1, 'result': run(rows)}
+
+        reset()
+        rewrite(coverage, superseded_read_without_a_blocker)
+        cases['H_superseded_read_without_a_recompute_blocker'] = {'expect': 1,
+                                                                  'result': run(rows)}
 
         reset()
 
