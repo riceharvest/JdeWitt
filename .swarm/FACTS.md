@@ -1273,3 +1273,9 @@ the user's decision and requires explicit authorization.
 - `help_audit` is red even on pristine `3b4c2af` because **this box's interpreter path leaks into the
   recorded commands**. That is an environment-dependent gate, which means it can pass on one machine and
   fail on another while reporting the same tree — a gate that grades the box, not the code.
+
+**Precision on the above, so nobody calls it a build defect:** the wheel is a *faithful* build. `git show
+v0.2.0:jdewitt/refusal_check.py` is 87 lines and byte-identical to the wheel's copy (`WHEEL==TAG`).
+`v0.2.0` = `0732bee`, and **`git rev-list --count v0.2.0..e3134f6` = 303**. So 0.2.0 is not broken; it is
+three hundred and three commits old. The correct statement is "303 commits of parity work are unreleased",
+which is a scheduling fact, not a bug — and it is still the reason no user can install the gate.
