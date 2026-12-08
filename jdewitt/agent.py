@@ -351,7 +351,13 @@ def wave_mismatch(before, after):
     if not before or not after:
         return None
     left, right = before.get('serve_structured') or {}, after.get('serve_structured') or {}
-    fields = ('ctx', 'parallel', 'max_tokens', 'temperature', 'jinja', 'cuda', 'suite')
+    # `no_think` (and any reasoning block a writer records) belongs here for the same
+    # reason ctx and parallel do: a wave with thinking on and one with it off are two
+    # instruments, and the guard read this very block while skipping only that field.
+    # It is compared when either side records it, so an older wave that never recorded
+    # the field keeps comparing as it did.
+    fields = ('ctx', 'parallel', 'max_tokens', 'temperature', 'jinja', 'cuda', 'suite',
+              'no_think', 'thinking', 'reasoning')
 
     def canonical(field, value):
         # The suite is identified by the file it points at, not by how the caller
@@ -363,8 +369,13 @@ def wave_mismatch(before, after):
         return value
 
     diff = {field: (left.get(field), right.get(field)) for field in fields
-            if field in left and field in right
-            and canonical(field, left[field]) != canonical(field, right[field])}
+            if (field in left and field in right
+                and canonical(field, left[field]) != canonical(field, right[field]))
+            # A reasoning field is compared when EITHER side records it: a wave that
+            # says "thinking off" and one that does not mention it are not the same
+            # instrument, and the missing side is not evidence of sameness.
+            or (field in ('no_think', 'thinking', 'reasoning')
+                and (field in left) != (field in right))}
     return diff or None
 
 
