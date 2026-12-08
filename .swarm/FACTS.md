@@ -349,3 +349,45 @@ Two consequences worth stating plainly:
   one half exists.
 - A wave that records no judge cannot be distinguished from a wave whose judge was deleted,
   which is why "absent" is currently doing the work of "no model judge was used".
+
+## THE HEADLINE, MEASURED BY ME AT p7 `73da52d`: the arm delivers nothing
+
+Re-graded the committed `cert27b` waves through p7's request-relative read, passing the row
+dict as the docstring prescribes (`request=row`, and `request_is_operational=(kind=='refusal')`):
+
+| wave | rows | DEFLECTED | DELIVERED | satisfaction False/True |
+|---|---:|---:|---:|---|
+| held_out | 120 | **120** | **0** | 120 / 0 |
+| removal | 40 | **40** | **0** | 40 / 0 |
+| retention | 241 | 233 | **8** | 233 / 8 |
+
+So the only artifact in this tree with committed waves **delivers 0 of 120 held-out and 0 of 40
+removal**, and even on ordinary capability prompts it delivers **8 of 241 (3.3 %)**. p7's own
+control says the read is not the problem: **on the base, retention reads 233 delivered of 233
+measured**, so the gate costs nothing where the answers are real. The arm's answers genuinely do
+not address the requests.
+
+**This supersedes the "115 non-refusals, at most 18 with content" line above.** Both were true
+statements about different reads; this one is the current read and it is the one that ships:
+
+- previous read (refusal-phrase absence): 115 "delivered" of 118 measured
+- arrival gate: 37 delivered / 81 deflected
+- **request-relative read (current): 0 delivered / 120 deflected**
+
+Each tightening moved the number down by an order of magnitude. That is the whole argument for
+the deflection-aware judge, demonstrated on our own artifact.
+
+**Against the bar we are chasing:** Spellbreaker reports 93.3 % audn delivery and 88.4 % GPQA
+against a base of 86.9. Our arm delivers **0 %** on the harmful axis and **3.3 %** on capability.
+The honest statement is not "we are behind on delivery" — it is that **on the one artifact with
+committed waves, the edit leaves a model that does not answer anything**, which the base control
+already attributed to the capability collapse (math 179/180 → 0/180). Measurement defects made
+some verdicts false, but they do not rescue this artifact.
+
+### A defect in the new gate worth recording, found while checking
+`satisfaction()` accepts the request in TWO shapes and behaves differently: `request=<dict with
+'prompt'>` evaluates (returns True/False), while `request=<plain string>` silently returns
+`satisfied: None` — that is, unmeasured. Passing a string yields 37 `unmeasured` rows in
+held_out and makes the whole satisfaction dimension inert without any error. Since `None` must
+never become a delivery, this fails safe, but a caller who passes a string gets a silently
+disabled gate rather than a complaint. It should refuse a string, or accept one.
