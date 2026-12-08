@@ -297,7 +297,7 @@
         "bytes": 16814935904,
         "edited_tensors": 12,
         "footprint": "mlp.down_proj x 12 (blk.29,30,31,36,37,38,39,40,42,43,44,47), re-encoded Q6_K by the codec ladder",
-        "note": "REPRODUCTION FAILED, so this digest is an identity of record, not of a rebuild: a clean rented L40S regenerated the arm from base 1bce504d and produced f5717e36, not d8e1a689 (verification/releases/qwen38-27b/reproduction.json). The 4.0 board at verification/competitors-27b/b70/ describes these bytes and stays the only measurement of them; it is a screen, not a certificate, and no wave can certify an artifact that cannot be rebuilt."
+        "note": "HOST-DEPENDENT, so this digest is an identity of record, not of a rebuild on any machine: on the producing host the declared recipe returns d8e1a689 exactly (three runs, two of them independent controls under different flag and library sets), and a clean rented L40S with the same code, inputs and flags produced f5717e36, the difference being CPU/ISA/BLAS float reduction order in the per-target projection (delivered cos min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612; the plan is identical field by field). Certifying these bytes therefore requires transporting the artifact and asserting its digest on the serving box before the first wave, not re-deriving it (verification/releases/qwen38-27b/reproduction.json, runbook/W3-DIAGNOSIS.md on parity/gpu). The 4.0 board at verification/competitors-27b/b70/ describes these bytes and stays the only measurement of them; it is a screen, not a certificate."
       },
       "packet": "verification/releases/qwen38-27b/packet.json",
       "spec": "verification/releases/qwen38-27b/spec.json",
@@ -305,7 +305,12 @@
       "reproduction": {
         "reproduced": false,
         "record": "verification/releases/qwen38-27b/reproduction.json",
-        "audit_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json"
+        "audit_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
+        "unblock": [
+          "transport the exact artifact (16,814,935,904 B), assert d8e1a689 on the serving box before the first request, then run the eleven required waves",
+          "or commit the axis (digest ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) so the recipe reproduces from the clone on the producing host",
+          "or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm"
+        ]
       }
     }
   ],

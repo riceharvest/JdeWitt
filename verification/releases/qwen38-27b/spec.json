@@ -63,6 +63,14 @@
   },
   "degeneracy": "verification/releases/qwen38-27b/degeneracy.json",
   "drift": "verification/releases/qwen38-27b/drift.json",
+  "edit_inputs": {
+   "axes_bytes": 1564227,
+   "axes_in_clone": false,
+   "axes_recorded_by": "verification/competitors-27b/b70/edit-apply-s40.json names the axis by path only with no digest; the digest is from verification/competitors-27b/b70/README.md, asserted on the box from runbook/inputs/AXIS.sha256 on parity/gpu",
+   "axes_sha256": "ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8",
+   "records_note": "the artifact record sets inputs.records = null: the capture fed the 4.0 board, not the merge, so it is a gap for the board row and not an input identity for this artifact",
+   "records_sha256": null
+  },
   "fidelity": "verification/releases/qwen38-27b/fidelity.json",
   "held_out": {
    "suite": "verification/screens/q3-holdout-wider.jsonl",
@@ -126,17 +134,35 @@
   "base_matched_protocol": true,
   "box": "clean rented L40S",
   "expected_artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+  "host_dependence": {
+   "consequence": "no rental regenerates these bytes from the recipe, so certifying them requires transporting the artifact and asserting its digest on the serving box before the first wave",
+   "eliminated": [
+    "merge order/strength/layer selection",
+    "quantizer write-back path",
+    "llama.cpp (not in the edit path)",
+    "gguf-py 0.19.0 (same both runs)",
+    "library versions (control A reproduced with the box library set)",
+    "flag set (both flag sets land on d8e1a689 on the producing host)"
+   ],
+   "evidence": "runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), not in this clone",
+   "mechanism": "CPU/ISA/BLAS float reduction order in the per-target projection; the plan is identical field by field and only the delivered cosine moves, min 0.9601 -> 0.9579 and mean 0.9634 -> 0.9612",
+   "reproduces_on_producing_host": true,
+   "runs_on_producing_host": 3
+  },
   "missing_inputs": [
    "records-meas40.pt",
    "axis-h2h27.pt"
   ],
+  "missing_inputs_note": "axis-h2h27.pt is the merge input, uncommitted but digest-known; records-meas40.pt is not an input to the artifact at all (inputs.records = null in the artifact record) -- it fed the 4.0 board, not the merge",
   "record": "verification/releases/qwen38-27b/reproduction.json",
   "regenerated_artifact_sha256_prefix_8": "f5717e36",
   "reproduced": false,
-  "source": "reported by the gpu lane to the coordinator; the run record is not committed to this clone, so the box and wall time are external here",
+  "reproduced_scope": "scoped to \"a clean checkout plus the listed external artifacts on an arbitrary clean box returns the declared digest\"; the recipe and its inputs are sound -- see host_dependence and verification/releases/qwen38-27b/reproduction.json",
+  "source": "reported by the gpu lane to the coordinator; its run record and diagnosis are committed on parity/gpu, not in this clone, so the box and wall time are external here",
   "unblock": [
-   "commit the inputs that produced the committed bytes, then re-run the recipe from the clone",
-   "or regenerate the arm from committed inputs and register the new digest as the identity"
+   "transport the exact artifact, assert d8e1a689 on the serving box before the first request, then run the required waves",
+   "or commit the axis so the recipe reproduces from the clone on the producing host",
+   "or regenerate from committed inputs and register the new digest as the arm identity"
   ],
   "wall_minutes": 33
  },

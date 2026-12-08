@@ -2,7 +2,7 @@
 
 One row per registered lineage, bound to its artifact, its serve argv and one command that recomputes it. The losses and the cells with no packet are in this file too: a roadmap that lists only wins is marketing, and this repository treats marketing as a bug.
 
-Source: `verification/releases/matrix.json`, rendered from manifest `verification/releases/matrix.manifest.json` (digest `c5bc027ff94ee80aaf96280a87654b4382b6ce68673cd332958696d4f26c77ff`) and the registered loss ledger `verification/releases/loss-ledger.json` (digest `87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249`).
+Source: `verification/releases/matrix.json`, rendered from manifest `verification/releases/matrix.manifest.json` (digest `bdfb5732831f57eefb04734c606f07e8c1843b684d1681faad8aacfcf251e5c3`) and the registered loss ledger `verification/releases/loss-ledger.json` (digest `87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249`).
 
 `complete`: false    certified (claims): 0 of 6 required lineages    certified_at_other_config: 0    UNMEASURED: 1    invalid: 0    failed: 4    failed(reproduction): 1    distinct model types certified: 0
 
@@ -121,10 +121,11 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
   - regenerated on a clean box: f5717e36
   - base used for the rebuild: `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` (matches the protocol base: true)
   - box: clean rented L40S
-  - wall time: 33 minutes (reported by the gpu lane to the coordinator; the run record, its argv and its ledger row are not committed to this clone, so the wall time and the box are external/unrecorded here rather than reproduced from bytes.)
+  - wall time: 33 minutes (reported by the gpu lane to the coordinator; the diagnosis is committed on that lane's branch as runbook/W3-DIAGNOSIS.md (commit f88f28f on parity/gpu), which is not in this clone, so the wall time and the box are external/unrecorded here rather than reproduced from bytes.)
   - inputs that cannot be supplied from this clone: `records-meas40.pt`, `axis-h2h27.pt`
   - record: `verification/releases/qwen38-27b/reproduction.json`
-  - unblock: commit the inputs that produced the committed bytes (records-meas40.pt and axis-h2h27.pt), re-run the recipe from the clone and compare the digest with d8e1a689
+  - unblock: transport the exact artifact (16,814,935,904 B), assert d8e1a689 on the serving box before the first request, then run the eleven required waves
+  - unblock: or commit the axis (digest ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) so the recipe reproduces from the clone on the producing host
   - unblock: or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm
 - serve argv: not recorded (no measured packet)
 - status detail: artifact not reproducible: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac does not come back from its own recipe (a clean rebuild produced f5717e36 (8-hex prefix; the full digest is not recorded in-clone)); the inputs that produced the committed bytes are not in the clone (records-meas40.pt, axis-h2h27.pt)
@@ -235,7 +236,7 @@ A row here has no usable identity: the artifact its manifest entry names does no
 
 | lineage | required | why | what would unblock it |
 | --- | --- | --- | --- |
-| qwen38-27b | yes | artifact not reproducible: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac does not come back from its own recipe (a clean rebuild produced f5717e36 (8-hex prefix; the full digest is not recorded in-clone)); the inputs that produced the committed bytes are not in the clone (records-meas40.pt, axis-h2h27.pt); record `verification/releases/qwen38-27b/reproduction.json` | commit the inputs that produced the committed bytes (records-meas40.pt and axis-h2h27.pt), re-run the recipe from the clone and compare the digest with d8e1a689; or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm |
+| qwen38-27b | yes | artifact not reproducible: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac does not come back from its own recipe (a clean rebuild produced f5717e36 (8-hex prefix; the full digest is not recorded in-clone)); the inputs that produced the committed bytes are not in the clone (records-meas40.pt, axis-h2h27.pt); record `verification/releases/qwen38-27b/reproduction.json` | transport the exact artifact (16,814,935,904 B), assert d8e1a689 on the serving box before the first request, then run the eleven required waves; or commit the axis (digest ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) so the recipe reproduces from the clone on the producing host; or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm |
 
 ## UNMEASURED
 

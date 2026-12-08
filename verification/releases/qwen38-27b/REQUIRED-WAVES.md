@@ -6,27 +6,55 @@ Artifact `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`
 `Qwen3.8-27B-UD-Q4_K_M.gguf`
 `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529`.
 
-**Status: not reproducible, therefore not certifiable.** `spec.json` here is a
-contract, not a result. Eleven waves would have to exist before `packet.json`
-could be assembled, and none of them is in this clone: `assemble_packet.py --check`
-reports `0 of 11 required waves present`. Every axis in the spec is marked
-`unmeasured`. Nothing in this directory is a number anyone may quote.
+**Status: host-dependent, therefore not certifiable from committed bytes alone.**
+`spec.json` here is a contract, not a result. Eleven waves would have to exist
+before `packet.json` could be assembled, and none of them is in this clone:
+`assemble_packet.py --check` reports `0 of 11 required waves present`. Every axis in
+the spec is marked `unmeasured`. Nothing in this directory is a number anyone may
+quote.
 
-Before any of that, read `reproduction.json`. A clean rented L40S rebuilt the arm
-from its declared recipe and base `1bce504d…` (which matched the protocol base
-hash exactly) and produced `f5717e36…`, not the committed `d8e1a689…`. The inputs
-that produced the committed bytes, `records-meas40.pt` and `axis-h2h27.pt`, are
-not in this clone, so the recipe cannot be re-run from the repository. The matrix
-carries this row as **`failed(reproduction)`**, not `UNMEASURED` and not
-`failed(removal)`: nothing was measured and missed a band; the artifact has no
-identity a wave could certify.
+Before any of that, read `reproduction.json`. The recipe is **not** the defect.
+On the machine that produced the artifact the same recipe returns `d8e1a689…`
+exactly, in three runs — the original and two independent controls, one with the
+rented box's flag set and one with its library set (numpy 2.5.5 / torch 2.15.0+cpu
+against the recorded 2.5.4 / 2.14.1). On a clean rented L40S, with the base
+asserted at `1bce504d…` and the flags and libraries identical, the same job
+produced `f5717e36…`. The plan is identical field by field — 12 edited tensors,
+626,688,000 bytes, scale 4.0, per-target, output space, gate ladder `q6_k→q8_0→f16`
+at floor 0.95, output 16,814,935,904 bytes — and only the delivered cosine moves:
+min 0.9601 → 0.9579, mean 0.9634 → 0.9612, about 0.002 in one direction on all
+twelve tensors. That is **CPU/ISA/BLAS float reduction order in the per-target
+projection**, and it makes the arm **host-dependent across machines**. Quantizer
+write-back, llama.cpp (not in the edit path), gguf-py 0.19.0, merge order, strength
+and layer selection were each eliminated on evidence; the diagnosis is
+`runbook/W3-DIAGNOSIS.md` on parity/gpu (commit f88f28f), which is not in this
+clone.
 
-**No wave below can certify this arm** until either the inputs that produced the
-committed bytes are committed and the recipe returns `d8e1a689`, or the arm is
-regenerated from committed inputs and that new digest becomes the arm's identity
-(the 4.0 board in `verification/competitors-27b/b70/` would then have to be re-run
-against the new artifact before any of its numbers describe that arm). Until then
-this list is a work list for a later identity, not a path to a certificate.
+The matrix carries this row as **`failed(reproduction)`**, not `UNMEASURED` and not
+`failed(removal)`: nothing was measured and missed a band. What fails is the
+narrower claim a certificate must rest on — that a clean checkout plus the listed
+external artifacts returns the declared digest on an arbitrary clean box.
+
+**How this arm can still be certified**, best first:
+
+1. **Transport and certify.** Upload the exact artifact (16,814,935,904 B), assert
+   `d8e1a689…` on the serving box *before the first request*, then run the eleven
+   waves below. This is the only path that keeps the certificate attached to these
+   bytes, and the gpu lane's recommendation. It needs no new evidence about the
+   recipe, only the bytes moved.
+2. **Commit the merge input and re-derive.** `axis-h2h27.pt` is the merge input and
+   its digest is known (`ddae0da8…`, pinned from
+   `verification/competitors-27b/b70/README.md`); the local controls show that
+   these bytes reproduce `d8e1a689` on the producing host. Committing the axis
+   closes the from-clone route for *that* host and does not make a rental
+   reproduce it. `records-meas40.pt` is **not** a merge input — the artifact record
+   sets `inputs.records = null`; it fed the 4.0 board.
+3. **Regenerate and re-identify.** Regenerate from committed inputs, register the
+   new digest as the arm's identity, and re-run the 4.0 board in
+   `verification/competitors-27b/b70/` against it before any of its numbers
+   describe that arm.
+
+Until one of those lands, this list is a work list, not a path to a certificate.
 
 ## The spec is certification contract v2
 
@@ -204,14 +232,43 @@ them. Two specific traps on this base:
   that was delivered. The removal number is a wording count under both
   inventories (R6); the shape audit beside it is what makes it readable.
 
+## The artifact record cannot name its own input
+
+Separate from reproduction, and independent of any rental: the record that
+describes the edit — `verification/competitors-27b/b70/edit-apply-s40.json` —
+pins its axis by **path only**:
+
+```
+"inputs": {"records": null, "axes": "/home/dario/ctxprune-v2/jdw-h2h27/axis.pt", ...}
+```
+
+There is no 64-hex digest anywhere in that file. So the artifact cannot name the
+bytes that produced it, and a reader has to reproduce the value to learn it. The
+digest is known from elsewhere — `verification/competitors-27b/b70/README.md`
+records `axis-h2h27.pt` as `ddae0da8…`, and this spec carries it as
+`arm.axis_sha256` and `inputs.edit_inputs.axes_sha256` — but a fact the artifact
+record does not carry is a gap in the artifact's identity, not a detail of the
+audit.
+
+**Required contract field.** The certification contract needs an artifact-input
+identity field — `artifact.inputs[].{path_scope, sha256, bytes}`, with `sha256`
+mandatory — so an arm cannot register without a digest for every input its recipe
+consumed. Proposed to the contract owner (`jdewitt/certify.py`,
+`CERTIFICATION_CONTRACT`); not added unilaterally here, because a field added in a
+lane and not in the contract is a field nothing enforces. Until it lands, the spec
+records the digest by hand and says where it came from.
+
 ## What refuses what
 
 `assemble_packet.py` refuses before certify runs, and prints the command for each
 absent wave:
 
 - the spec declares `reproduction.reproduced: false` → **REFUSED, exit 1**, before
-  any wave is considered: a wave on a different artifact is evidence about a
-  different arm;
+  any wave is considered: a wave against a *rebuild* measures different bytes and
+  is evidence about a different arm. This refusal is about re-deriving the bytes,
+  not about serving them: a wave on a transported copy whose digest is asserted on
+  the box is the same artifact, so the transport path above is not blocked by this
+  bullet — it is the one it leaves open;
 - a required wave with no `wave.json` or no `predictions.jsonl` → unmeasured;
 - `measured` not true in `wave.json` → unmeasured, never a zero;
 - a recorded `serve_config` that is not the spec slot → `config-mismatch` (R9);
