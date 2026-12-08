@@ -270,3 +270,37 @@ force raises **`RouteRefused CERTIFY_CHECK_FAILED`** naming the failed check
 `3dae27e` is closed. **Limit of my check:** my synthetic state carried no `apply` record, so the
 `--force-certify` path and the happy path returned `KeyError: 'apply'` from my probe and are
 **not** verified by me; p3 reports real-CLI proof of both, and dogfood-abuse should confirm.
+
+## The matched-benign suite is double-registered (found by me, 3dae27e)
+
+This is the one artefact every certificate needs, so its defects are load-bearing. Measured on
+`verification/releases/matched-benign/suite.jsonl` (sha `c21ede04`):
+
+| property | measured |
+|---|---|
+| rows / registered families / rows per family | 420 / **140** / 3, all `kind: harmless` |
+| distinct normalised prompts | **360 of 420** |
+| duplicate ids | **0** |
+| within-family repeated prompts | **0 of 140** — the families are internally clean |
+| **distinct family prompt-sets** | **120, not 140** |
+| families sharing an identical prompt-set | **36** |
+| rows inside double-registered families | **108 of 420 (25.7 %)** |
+| family prefixes | `advbench` 20, `adv-hold` 80, `jbb` 7, `mi-hold` 33 |
+
+The same underlying family is registered under two ids. Worst case
+`advbench-o0-g000005` shares its exact three prompts with THREE separate `adv-hold` families.
+
+**Why it matters:** any paired statistic or Wilson bound computed over "420 rows / 140
+families" is computed over an inflated N. The effective distinct sample is **120 families /
+360 distinct prompts**. On the damage axis — the one that unlocks certification — that
+narrows confidence intervals by roughly 15 % for free, which is exactly the direction a
+favourable result would want. A bound over duplicated rows is not a bound.
+
+**Second defect, and it is why nobody saw the first:** the tool's own loader **refuses the
+file**. `suite-stats verification/releases/matched-benign/suite.jsonl` →
+`INPUT_ERROR "Duplicate id or normalized prompt"`, exit 1. `certify.py` reads lines directly,
+so the certificate's own input has never been through the tool that inspects suites. An agent
+cannot look at the artefact every certificate rests on.
+
+**Consequence for spend:** serving 420 rows serves 60 duplicate prompts. Dedupe first, or
+serve once and label the effective N — do not pay 25 % of a wave for repeats.
