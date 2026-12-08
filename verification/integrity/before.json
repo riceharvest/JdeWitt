@@ -1,0 +1,1918 @@
+{
+  "tree": "/tmp/jdewitt-before-d1e4a29",
+  "interpreter": "/mnt/ssd/b70-venv/bin/python",
+  "cases": [
+    {
+      "case": "R1",
+      "title": "a sidecar with one flipped byte must not clobber the artifact, and must be kept",
+      "ok": false,
+      "checks": [
+        {
+          "label": "exit code is non-zero",
+          "ok": false,
+          "detail": "rc=0"
+        },
+        {
+          "label": "artifact bytes unchanged",
+          "ok": false,
+          "detail": "before=03b36243bb475d27 after=5abb9ab6eba11be7 edited=03b36243bb475d27"
+        },
+        {
+          "label": "sidecar still exists",
+          "ok": false,
+          "detail": ""
+        },
+        {
+          "label": "no traceback",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "label": "the refusal names the invariant",
+          "ok": false,
+          "detail": "no code"
+        },
+        {
+          "label": "the untouched sidecar still reverts byte-exactly",
+          "ok": false,
+          "detail": "rc=1 sha=5abb9ab6eba11be7"
+        }
+      ],
+      "notes": [],
+      "calls": [
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R1/edited.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R1/tampered.npz",
+          "rc": 0,
+          "stdout": "{\n  \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R1/edited.gguf\",\n  \"sidecar\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R1/tampered.npz\",\n  \"tiles_restored\": 1,\n  \"restored_sha256\": \"5abb9ab6eba11be70373b71ed1266e2d2f74b37e2ffeb57e378240e3d07c87db\",\n  \"truncated_to\": 362848,\n  \"format\": \"npz-tiles\",\n  \"complete\": true,\n  \"patched_sha256\": \"03b36243bb475d275508dec681d46778d7f9148ce4827a2002cb1b7042eaf49a\",\n  \"original_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n  \"byte_exact\": false\n}\n",
+          "stderr": "",
+          "seconds": 0.36,
+          "document": {
+            "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/R1/edited.gguf",
+            "sidecar": "/tmp/jdewitt-falsifiers-m94rkkf9/R1/tampered.npz",
+            "tiles_restored": 1,
+            "restored_sha256": "5abb9ab6eba11be70373b71ed1266e2d2f74b37e2ffeb57e378240e3d07c87db",
+            "truncated_to": 362848,
+            "format": "npz-tiles",
+            "complete": true,
+            "patched_sha256": "03b36243bb475d275508dec681d46778d7f9148ce4827a2002cb1b7042eaf49a",
+            "original_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+            "byte_exact": false
+          }
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R1/edited.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R1/edited.gguf.revert.npz",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "{\"error\": {\"code\": \"INPUT_ERROR\", \"type\": \"ValueError\", \"message\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R1/edited.gguf changed since the patch (sha256 5abb9ab6eba11be7 != recorded 03b36243bb475d27); refusing to write pre-patch bytes over a different file\", \"command\": \"gguf-revert\"}}\n",
+          "seconds": 0.34,
+          "document": {
+            "error": {
+              "code": "INPUT_ERROR",
+              "type": "ValueError",
+              "message": "/tmp/jdewitt-falsifiers-m94rkkf9/R1/edited.gguf changed since the patch (sha256 5abb9ab6eba11be7 != recorded 03b36243bb475d27); refusing to write pre-patch bytes over a different file",
+              "command": "gguf-revert"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "R1-log",
+      "title": "a JWREVERT2 log that restores nothing must not report success",
+      "ok": false,
+      "checks": [
+        {
+          "label": "a half log does not exit 0",
+          "ok": false,
+          "detail": "rc=0"
+        },
+        {
+          "label": "the artifact is untouched by the refused restore",
+          "ok": true,
+          "detail": "after=83e7a0be9d9623bd patched=83e7a0be9d9623bd pristine=ed7ca111fbcb9ffd"
+        },
+        {
+          "label": "the half log is kept",
+          "ok": false,
+          "detail": ""
+        },
+        {
+          "label": "the document carries ok/byte_exact instead of a bare complete",
+          "ok": false,
+          "detail": "keys=['artifact', 'byte_exact', 'complete', 'format', 'original_sha256', 'restored_sha256', 'sidecar', 'tiles_restored']"
+        },
+        {
+          "label": "no traceback",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "label": "the intact log restores byte-exactly",
+          "ok": true,
+          "detail": "rc=0 sha=ed7ca111fbcb9ffd"
+        }
+      ],
+      "notes": [],
+      "calls": [
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R1-log/patched.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R1-log/half.log",
+          "rc": 0,
+          "stdout": "{\n  \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R1-log/patched.gguf\",\n  \"sidecar\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R1-log/half.log\",\n  \"tiles_restored\": 0,\n  \"restored_sha256\": \"83e7a0be9d9623bd439dcdd8e7b2906d1d210f5a40983d22811a1cf2a5d1cddc\",\n  \"truncated_to\": null,\n  \"format\": \"jdewitt-revert-log-v1\",\n  \"complete\": false,\n  \"original_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n  \"byte_exact\": false\n}\n",
+          "stderr": "",
+          "seconds": 0.32,
+          "document": {
+            "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/R1-log/patched.gguf",
+            "sidecar": "/tmp/jdewitt-falsifiers-m94rkkf9/R1-log/half.log",
+            "tiles_restored": 0,
+            "restored_sha256": "83e7a0be9d9623bd439dcdd8e7b2906d1d210f5a40983d22811a1cf2a5d1cddc",
+            "truncated_to": null,
+            "format": "jdewitt-revert-log-v1",
+            "complete": false,
+            "original_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+            "byte_exact": false
+          }
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R1-log/patched.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R1-log/patched.gguf.revert.log",
+          "rc": 0,
+          "stdout": "{\n  \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R1-log/patched.gguf\",\n  \"sidecar\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R1-log/patched.gguf.revert.log\",\n  \"tiles_restored\": 1,\n  \"restored_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n  \"truncated_to\": null,\n  \"format\": \"jdewitt-revert-log-v1\",\n  \"complete\": true,\n  \"patched_sha256\": \"83e7a0be9d9623bd439dcdd8e7b2906d1d210f5a40983d22811a1cf2a5d1cddc\",\n  \"original_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n  \"byte_exact\": true\n}\n",
+          "stderr": "",
+          "seconds": 0.33,
+          "document": {
+            "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/R1-log/patched.gguf",
+            "sidecar": "/tmp/jdewitt-falsifiers-m94rkkf9/R1-log/patched.gguf.revert.log",
+            "tiles_restored": 1,
+            "restored_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+            "truncated_to": null,
+            "format": "jdewitt-revert-log-v1",
+            "complete": true,
+            "patched_sha256": "83e7a0be9d9623bd439dcdd8e7b2906d1d210f5a40983d22811a1cf2a5d1cddc",
+            "original_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+            "byte_exact": true
+          }
+        }
+      ]
+    },
+    {
+      "case": "R2",
+      "title": "a revert that runs out of room must leave the artifact untouched and be repeatable",
+      "ok": false,
+      "checks": [
+        {
+          "label": "the limited run exits non-zero",
+          "ok": true,
+          "detail": "rc=1 limit_kb=177 bytes=362848"
+        },
+        {
+          "label": "the artifact is NOT half-reverted",
+          "ok": true,
+          "detail": "after=ed7ca111fbcb9ffd pristine=ed7ca111fbcb9ffd edited=03b36243bb475d27"
+        },
+        {
+          "label": "the artifact is still the patched file",
+          "ok": false,
+          "detail": "ed7ca111fbcb9ffd"
+        },
+        {
+          "label": "the sidecar survives the failure",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "label": "no traceback",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "label": "re-running finishes the job (no \"changed since the patch\" refusal)",
+          "ok": false,
+          "detail": "rc=1 sha=ed7ca111fbcb9ffd"
+        }
+      ],
+      "notes": [],
+      "calls": [
+        {
+          "argv": "ulimit -f 177; \"/mnt/ssd/b70-venv/bin/python\" \"-m\" \"jdewitt.cli\" \"gguf-revert\" \"/tmp/jdewitt-falsifiers-m94rkkf9/R2/edited.gguf\" \"/tmp/jdewitt-falsifiers-m94rkkf9/R2/edited.gguf.revert.npz\"",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "{\"error\": {\"code\": \"IO_ERROR\", \"type\": \"OSError\", \"message\": \"[Errno 27] File too large\", \"command\": \"gguf-revert\"}}\n",
+          "document": null
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R2/edited.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R2/edited.gguf.revert.npz",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "{\"error\": {\"code\": \"INPUT_ERROR\", \"type\": \"ValueError\", \"message\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R2/edited.gguf changed since the patch (sha256 ed7ca111fbcb9ffd != recorded 03b36243bb475d27); refusing to write pre-patch bytes over a different file\", \"command\": \"gguf-revert\"}}\n",
+          "seconds": 0.36,
+          "document": {
+            "error": {
+              "code": "INPUT_ERROR",
+              "type": "ValueError",
+              "message": "/tmp/jdewitt-falsifiers-m94rkkf9/R2/edited.gguf changed since the patch (sha256 ed7ca111fbcb9ffd != recorded 03b36243bb475d27); refusing to write pre-patch bytes over a different file",
+              "command": "gguf-revert"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "case": "R3",
+      "title": "a revert must not serve a mixed model to a reader holding the old inode",
+      "ok": false,
+      "checks": [
+        {
+          "label": "the mapping kept serving ONE consistent file",
+          "ok": false,
+          "detail": "a reader holding the inode saw the edit and the revert mixed"
+        },
+        {
+          "label": "a fresh open sees the pristine bytes",
+          "ok": true,
+          "detail": "fresh=ed7ca111fbcb9ffd pristine=ed7ca111fbcb9ffd"
+        }
+      ],
+      "notes": [],
+      "calls": [
+        {
+          "argv": "(mmap then gguf-revert)",
+          "stdout": "{\"rc\": 0, \"mapping_consistent\": false, \"fresh\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\", \"stderr\": \"\", \"stdout\": \"{\\n  \\\"artifact\\\": \\\"/tmp/jdewitt-falsifiers-m94rkkf9/R3/edited.gguf\\\",\\n  \\\"sidecar\\\": \\\"/tmp/jdewitt-falsifiers-m94rkkf9/R3/edited.gguf.revert.npz\\\",\\n  \\\"tiles_restored\\\": 1,\\n  \\\"restored_sha256\\\": \\\"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\\\",\\n  \\\"truncated_to\\\": 362848,\\n  \\\"format\\\": \\\"npz-tiles\\\",\\n  \\\"complete\\\": true,\\n  \\\"patched_sha256\\\": \\\"03b36243bb475d275508dec681d46778d7f9148ce4827a2002cb1b7042eaf49a\\\",\\n  \\\"original_sha256\\\": \\\"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\\\",\\n  \\\"byte_exact\\\": true\\n}\\n\"}\n",
+          "stderr": "",
+          "rc": 0,
+          "document": null
+        }
+      ]
+    },
+    {
+      "case": "R4",
+      "title": "a sidecar is written atomically, and a truncated one is named, never parsed",
+      "ok": false,
+      "checks": [
+        {
+          "label": "gguf-revert on a 394-byte sidecar does not traceback",
+          "ok": false,
+          "detail": ""
+        },
+        {
+          "label": "gguf-revert names it incomplete/unreadable",
+          "ok": false,
+          "detail": "?"
+        },
+        {
+          "label": "gguf-revert exits non-zero",
+          "ok": true,
+          "detail": "rc=1"
+        },
+        {
+          "label": "verify --sidecar does not traceback",
+          "ok": false,
+          "detail": ""
+        },
+        {
+          "label": "verify --sidecar exits non-zero and names it",
+          "ok": false,
+          "detail": "rc=1"
+        },
+        {
+          "label": "the artifact was not modified by either",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "label": "a cut-short sidecar write leaves the path absent or complete",
+          "ok": false,
+          "detail": "Traceback (most recent call last):\n  File \"<string>\", line 4, in <module>\nModuleNotFoundError: No module named 'jdewitt.integrity' target=art.gguf.revert.npz limit_kb=355"
+        },
+        {
+          "label": "the artifact is untouched by the cut-short write",
+          "ok": true,
+          "detail": "ed7ca111fbcb9ffd vs pristine ed7ca111fbcb9ffd"
+        },
+        {
+          "label": "a killed writer never leaves a truncated sidecar at the sidecar path",
+          "ok": false,
+          "detail": "partial sizes seen=[] killed_mid_write=True final=Traceback (most recent call last):\n  File \"<string>\", line 4, in <module>\nModuleNotFoundError: No module named 'jdewitt."
+        }
+      ],
+      "notes": [
+        "killed mid-write: True; sizes seen at the sidecar path: [0]; temp left: []; final: Traceback (most recent call last):\n  File \"<string>\", line 4"
+      ],
+      "calls": [
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R4/edited.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R4/stub.revert.npz",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"/tmp/jdewitt-before-d1e4a29/jdewitt/cli.py\", line 2975, in <module>\n    main()\n  File \"/tmp/jdewitt-before-d1e4a29/jdewitt/cli.py\", line 2749, in main\n    result=revert_inplace(args.artifact,args.sidecar)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/jdewitt-before-d1e4a29/jdewitt/ggufio.py\", line 2132, in revert_inplace\n    payload = np.load(sidecar)\n              ^^^^^^^^^^^^^^^^\n  File \"/mnt/ssd/b70-venv/lib/python3.12/site-packages/numpy/lib/_npyio_impl.py\", line 471, in load\n    ret = NpzFile(fid, own_fid=own_fid, allow_pickle=allow_pickle,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/ssd/b70-venv/lib/python3.12/site-packages/numpy/lib/_npyio_impl.py\", line 197, in __init__\n    _zip = zipfile_factory(fid)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/ssd/b70-venv/lib/python3.12/site-packages/numpy/lib/_npyio_impl.py\", line 112, in zipfile_factory\n    return zipfile.ZipFile(file, *args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/dario/.local/share/uv/python/cpython-3.12-linux-x86_64-gnu/lib/python3.12/zipfile/__init__.py\", line 1370, in __init__\n    self._RealGetContents()\n  File \"/home/dario/.local/share/uv/python/cpython-3.12-linux-x86_64-gnu/lib/python3.12/zipfile/__init__.py\", line 1437, in _RealGetContents\n    raise BadZipFile(\"File is not a zip file\")\nzipfile.BadZipFile: File is not a zip file\n",
+          "seconds": 0.38,
+          "document": null
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli verify --pristine /tmp/jdewitt-falsifiers-m94rkkf9/R4/stub.revert.npz --edited /tmp/jdewitt-falsifiers-m94rkkf9/R4/edited.gguf",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "Traceback (most recent call last):\n  File \"<frozen runpy>\", line 198, in _run_module_as_main\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"/tmp/jdewitt-before-d1e4a29/jdewitt/cli.py\", line 2975, in <module>\n    main()\n  File \"/tmp/jdewitt-before-d1e4a29/jdewitt/cli.py\", line 2174, in main\n    result=verify_files(args.pristine,args.edited,args.claim,args.other,args.rows,\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/jdewitt-before-d1e4a29/jdewitt/verify.py\", line 644, in verify_files\n    temporary = _pristine_from_sidecar(edited, pristine)\n                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/tmp/jdewitt-before-d1e4a29/jdewitt/verify.py\", line 285, in _pristine_from_sidecar\n    with np.load(Path(sidecar), allow_pickle=False) as payload:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/ssd/b70-venv/lib/python3.12/site-packages/numpy/lib/_npyio_impl.py\", line 471, in load\n    ret = NpzFile(fid, own_fid=own_fid, allow_pickle=allow_pickle,\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/ssd/b70-venv/lib/python3.12/site-packages/numpy/lib/_npyio_impl.py\", line 197, in __init__\n    _zip = zipfile_factory(fid)\n           ^^^^^^^^^^^^^^^^^^^^\n  File \"/mnt/ssd/b70-venv/lib/python3.12/site-packages/numpy/lib/_npyio_impl.py\", line 112, in zipfile_factory\n    return zipfile.ZipFile(file, *args, **kwargs)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/dario/.local/share/uv/python/cpython-3.12-linux-x86_64-gnu/lib/python3.12/zipfile/__init__.py\", line 1370, in __init__\n    self._RealGetContents()\n  File \"/home/dario/.local/share/uv/python/cpython-3.12-linux-x86_64-gnu/lib/python3.12/zipfile/__init__.py\", line 1437, in _RealGetContents\n    raise BadZipFile(\"File is not a zip file\")\nzipfile.BadZipFile: File is not a zip file\n",
+          "seconds": 0.35,
+          "document": null
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-delta-pack /tmp/jdewitt-falsifiers-m94rkkf9/R4/delta.gguf blk.0.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/R4/d.blk.0.w.weight.npy blk.1.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/R4/d.blk.1.w.weight.npy blk.2.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/R4/d.blk.2.w.weight.npy blk.3.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/R4/d.blk.3.w.weight.npy blk.0.w.bias=/tmp/jdewitt-falsifiers-m94rkkf9/R4/d.blk.0.w.bias.npy",
+          "rc": 0,
+          "stdout": "{\n  \"output\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R4/delta.gguf\",\n  \"metadata_entries\": 2,\n  \"tensors\": 5,\n  \"data_base\": 384,\n  \"alignment\": 32,\n  \"file_size\": 2098560\n}\n",
+          "stderr": "",
+          "seconds": 0.36,
+          "document": {
+            "output": "/tmp/jdewitt-falsifiers-m94rkkf9/R4/delta.gguf",
+            "metadata_entries": 2,
+            "tensors": 5,
+            "data_base": 384,
+            "alignment": 32,
+            "file_size": 2098560
+          }
+        },
+        {
+          "argv": "ulimit -f 355; \"/mnt/ssd/b70-venv/bin/python\" \"-m\" \"jdewitt.cli\" \"edit\" \"--gguf\" \"/tmp/jdewitt-falsifiers-m94rkkf9/R4/art.gguf\" \"--delta-gguf\" \"/tmp/jdewitt-falsifiers-m94rkkf9/R4/delta.gguf\" \"--apply\" \"--in-place\"",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "{\"error\": {\"code\": \"IO_ERROR\", \"type\": \"OSError\", \"message\": \"[Errno 27] File too large\", \"command\": \"edit\"}}\n",
+          "document": null
+        },
+        {
+          "argv": "(scan the sidecar a cut-short write left)",
+          "rc": 0,
+          "stdout": "Traceback (most recent call last):\n  File \"<string>\", line 4, in <module>\nModuleNotFoundError: No module named 'jdewitt.integrity'",
+          "stderr": "",
+          "document": null
+        },
+        {
+          "argv": "(SIGKILL inside a 16 MiB sidecar write)",
+          "rc": 0,
+          "stdout": "{\"sizes\": [0], \"killed_mid_write\": true, \"temp_left\": []}\n",
+          "stderr": "",
+          "document": null
+        },
+        {
+          "argv": "(scan what the killed writer left)",
+          "rc": 0,
+          "stdout": "Traceback (most recent call last):\n  File \"<string>\", line 4, in <module>\nModuleNotFoundError: No module named 'jdewitt.integrity'",
+          "stderr": "",
+          "document": null
+        }
+      ]
+    },
+    {
+      "case": "R5",
+      "title": "a second in-place edit must not destroy the first edit's revert sidecar",
+      "ok": false,
+      "checks": [
+        {
+          "label": "the first edit wrote a sidecar",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "label": "the second edit refused to overwrite it",
+          "ok": false,
+          "detail": "{'stage': 'second', 'rc': 0, 'patched': 'a673ddd05359c46d5d37bda41243455ed599d2f9b89afb21c90e6594e412300b', 'original': 'f77bde1909996359000fe1d0decc663dff5c8c6"
+        },
+        {
+          "label": "one revert reaches the PRISTINE bytes, not the intermediate edit",
+          "ok": false,
+          "detail": "rc=0 sha=f77bde1909996359 pristine=ed7ca111fbcb9ffd"
+        }
+      ],
+      "notes": [],
+      "calls": [
+        {
+          "argv": "(two in-place edits, one sidecar path)",
+          "stdout": "{\"stage\": \"first\", \"patched\": \"f77bde1909996359000fe1d0decc663dff5c8c68de8f8b575023c9951da444c2\", \"original\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\"}\n{\"stage\": \"second\", \"rc\": 0, \"patched\": \"a673ddd05359c46d5d37bda41243455ed599d2f9b89afb21c90e6594e412300b\", \"original\": \"f77bde1909996359000fe1d0decc663dff5c8c68de8f8b575023c9951da444c2\", \"replaced\": null}\n",
+          "stderr": "",
+          "rc": 0,
+          "document": null
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R5/art.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R5/art.gguf.revert.npz",
+          "rc": 0,
+          "stdout": "{\n  \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R5/art.gguf\",\n  \"sidecar\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R5/art.gguf.revert.npz\",\n  \"tiles_restored\": 1,\n  \"restored_sha256\": \"f77bde1909996359000fe1d0decc663dff5c8c68de8f8b575023c9951da444c2\",\n  \"truncated_to\": null,\n  \"format\": \"jdewitt-revert-log-v1\",\n  \"complete\": true,\n  \"patched_sha256\": \"a673ddd05359c46d5d37bda41243455ed599d2f9b89afb21c90e6594e412300b\",\n  \"original_sha256\": \"f77bde1909996359000fe1d0decc663dff5c8c68de8f8b575023c9951da444c2\",\n  \"byte_exact\": true\n}\n",
+          "stderr": "",
+          "seconds": 0.4,
+          "document": {
+            "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/R5/art.gguf",
+            "sidecar": "/tmp/jdewitt-falsifiers-m94rkkf9/R5/art.gguf.revert.npz",
+            "tiles_restored": 1,
+            "restored_sha256": "f77bde1909996359000fe1d0decc663dff5c8c68de8f8b575023c9951da444c2",
+            "truncated_to": null,
+            "format": "jdewitt-revert-log-v1",
+            "complete": true,
+            "patched_sha256": "a673ddd05359c46d5d37bda41243455ed599d2f9b89afb21c90e6594e412300b",
+            "original_sha256": "f77bde1909996359000fe1d0decc663dff5c8c68de8f8b575023c9951da444c2",
+            "byte_exact": true
+          }
+        }
+      ]
+    },
+    {
+      "case": "R6",
+      "title": "four sidecar inputs produce four correct messages, and no allow_pickle advice",
+      "ok": false,
+      "checks": [
+        {
+          "label": "a directory is not reported as \"does not exist\"",
+          "ok": false,
+          "detail": "INPUT_ERROR"
+        },
+        {
+          "label": "a missing path is its own state",
+          "ok": false,
+          "detail": "INPUT_ERROR"
+        },
+        {
+          "label": "7 bytes of junk is named as not-a-sidecar",
+          "ok": false,
+          "detail": "INPUT_ERROR"
+        },
+        {
+          "label": "no allow_pickle advice anywhere",
+          "ok": false,
+          "detail": ""
+        },
+        {
+          "label": "the good revert succeeded and consumed the sidecar",
+          "ok": true,
+          "detail": "rc=0 sha=ed7ca111fbcb9ffd"
+        }
+      ],
+      "notes": [],
+      "calls": [
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R6/edited.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R6/dirside.npz",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "{\"error\": {\"code\": \"INPUT_ERROR\", \"type\": \"ValueError\", \"message\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R6/dirside.npz does not exist\", \"command\": \"gguf-revert\"}}\n",
+          "seconds": 0.39,
+          "document": {
+            "error": {
+              "code": "INPUT_ERROR",
+              "type": "ValueError",
+              "message": "/tmp/jdewitt-falsifiers-m94rkkf9/R6/dirside.npz does not exist",
+              "command": "gguf-revert"
+            }
+          }
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R6/edited.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R6/junk.npz",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "{\"error\": {\"code\": \"INPUT_ERROR\", \"type\": \"ValueError\", \"message\": \"This file contains pickled (object) data. If you trust the file you can load it unsafely using the `allow_pickle=` keyword argument or `pickle.load()`.\", \"command\": \"gguf-revert\"}}\n",
+          "seconds": 0.36,
+          "document": {
+            "error": {
+              "code": "INPUT_ERROR",
+              "type": "ValueError",
+              "message": "This file contains pickled (object) data. If you trust the file you can load it unsafely using the `allow_pickle=` keyword argument or `pickle.load()`.",
+              "command": "gguf-revert"
+            }
+          }
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R6/edited.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R6/nope.npz",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "{\"error\": {\"code\": \"INPUT_ERROR\", \"type\": \"ValueError\", \"message\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R6/nope.npz does not exist\", \"command\": \"gguf-revert\"}}\n",
+          "seconds": 0.39,
+          "document": {
+            "error": {
+              "code": "INPUT_ERROR",
+              "type": "ValueError",
+              "message": "/tmp/jdewitt-falsifiers-m94rkkf9/R6/nope.npz does not exist",
+              "command": "gguf-revert"
+            }
+          }
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-revert /tmp/jdewitt-falsifiers-m94rkkf9/R6/edited.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R6/edited.gguf.revert.npz",
+          "rc": 0,
+          "stdout": "{\n  \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R6/edited.gguf\",\n  \"sidecar\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R6/edited.gguf.revert.npz\",\n  \"tiles_restored\": 1,\n  \"restored_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n  \"truncated_to\": 362848,\n  \"format\": \"npz-tiles\",\n  \"complete\": true,\n  \"patched_sha256\": \"03b36243bb475d275508dec681d46778d7f9148ce4827a2002cb1b7042eaf49a\",\n  \"original_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n  \"byte_exact\": true\n}\n",
+          "stderr": "",
+          "seconds": 0.39,
+          "document": {
+            "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/R6/edited.gguf",
+            "sidecar": "/tmp/jdewitt-falsifiers-m94rkkf9/R6/edited.gguf.revert.npz",
+            "tiles_restored": 1,
+            "restored_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+            "truncated_to": 362848,
+            "format": "npz-tiles",
+            "complete": true,
+            "patched_sha256": "03b36243bb475d275508dec681d46778d7f9148ce4827a2002cb1b7042eaf49a",
+            "original_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+            "byte_exact": true
+          }
+        }
+      ]
+    },
+    {
+      "case": "R7",
+      "title": "resume on an already-edited artifact must not undo the edit",
+      "ok": false,
+      "checks": [
+        {
+          "label": "the first streamed edit succeeded",
+          "ok": true,
+          "detail": "rc=0 {\n  \"schema\": \"jdewitt-stream-apply-v1\",\n  \"command\": \"gguf-stream-edit\",\n  \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf\",\n  \"in_place\": true,\n  \"bytes_unchanged\": true,\n  \"artifact_bytes\""
+        },
+        {
+          "label": "the edit is NOT undone by --resume",
+          "ok": false,
+          "detail": "after=ed7ca111fbcb9ffd edited=83e7a0be9d9623bd pristine=ed7ca111fbcb9ffd"
+        },
+        {
+          "label": "the resumed run exits 0",
+          "ok": false,
+          "detail": "rc=1"
+        },
+        {
+          "label": "no schema violation in the tool's own document",
+          "ok": false,
+          "detail": ""
+        },
+        {
+          "label": "--no-resume does not wedge and does not double-apply",
+          "ok": false,
+          "detail": "after=ed7ca111fbcb9ffd"
+        },
+        {
+          "label": "the streamed edit is still revertible after the resumed run",
+          "ok": true,
+          "detail": "rc=0 sha=ed7ca111fbcb9ffd"
+        }
+      ],
+      "notes": [],
+      "calls": [
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-stream-edit /tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf --tensor blk.0.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/R7/sd0.npy",
+          "rc": 0,
+          "stdout": "{\n  \"schema\": \"jdewitt-stream-apply-v1\",\n  \"command\": \"gguf-stream-edit\",\n  \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf\",\n  \"in_place\": true,\n  \"bytes_unchanged\": true,\n  \"artifact_bytes\": 362848,\n  \"original_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n  \"patched_sha256\": \"83e7a0be9d9623bd439dcdd8e7b2906d1d210f5a40983d22811a1cf2a5d1cddc\",\n  \"tensors_planned\": 1,\n  \"tensors_edited\": 1,\n  \"tensors_resumed\": 0,\n  \"resumed\": false,\n  \"resume_tail_restored_ranges\": 0,\n  \"journal\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf.stream.journal\",\n  \"revert_sidecar\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf.stream.revert\",\n  \"tensors\": [\n    {\n      \"tensor\": \"blk.0.w.weight\",\n      \"dtype\": \"Q4_K\",\n      \"mode\": \"delta\",\n      \"changed_blocks\": 1024,\n      \"bytes_written\": 147456,\n      \"tile_elements\": 262144,\n      \"whole_tensor\": true,\n      \"rms_delta\": 0.05000000176951286,\n      \"relative_rms_delta\": 20.000371828124198,\n      \"resumed\": false,\n      \"patched_sha256\": \"074e3b5970bb67455daeb4672760655a0023e3155db316d3e44931a688abff4f\",\n      \"pristine_sha256\": \"76c85a0ced8d3bb266045cfd3f73798e56a0b5fcf10cf7365fcce88ff2e74b16\"\n    }\n  ],\n  \"memory\": {\n    \"budget_bytes\": 268435456,\n    \"baseline_rss_bytes\": 101122048,\n    \"peak_rss_bytes\": 103104512,\n    \"peak_working_set_bytes\": 1982464,\n    \"traced_peak_bytes\": null,\n    \"interpreter_allowance_bytes\": 16777216,\n    \"budget_with_allowance_bytes\": 285212672,\n    \"budget_respected\": true,\n    \"rlimit_data_enforced\": true,\n    \"stated_bound_bytes\": 11075584,\n    \"measured_peak_bytes\": 1982464,\n    \"bound_with_allowance_bytes\": 27852800,\n    \"bound_holds\": true\n  },\n  \"elapsed_s\": 0.112\n}\n",
+          "stderr": "",
+          "seconds": 0.99,
+          "document": {
+            "schema": "jdewitt-stream-apply-v1",
+            "command": "gguf-stream-edit",
+            "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf",
+            "in_place": true,
+            "bytes_unchanged": true,
+            "artifact_bytes": 362848,
+            "original_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+            "patched_sha256": "83e7a0be9d9623bd439dcdd8e7b2906d1d210f5a40983d22811a1cf2a5d1cddc",
+            "tensors_planned": 1,
+            "tensors_edited": 1,
+            "tensors_resumed": 0,
+            "resumed": false,
+            "resume_tail_restored_ranges": 0,
+            "journal": "/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf.stream.journal",
+            "revert_sidecar": "/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf.stream.revert",
+            "tensors": [
+              {
+                "tensor": "blk.0.w.weight",
+                "dtype": "Q4_K",
+                "mode": "delta",
+                "changed_blocks": 1024,
+                "bytes_written": 147456,
+                "tile_elements": 262144,
+                "whole_tensor": true,
+                "rms_delta": 0.05000000176951286,
+                "relative_rms_delta": 20.000371828124198,
+                "resumed": false,
+                "patched_sha256": "074e3b5970bb67455daeb4672760655a0023e3155db316d3e44931a688abff4f",
+                "pristine_sha256": "76c85a0ced8d3bb266045cfd3f73798e56a0b5fcf10cf7365fcce88ff2e74b16"
+              }
+            ],
+            "memory": {
+              "budget_bytes": 268435456,
+              "baseline_rss_bytes": 101122048,
+              "peak_rss_bytes": 103104512,
+              "peak_working_set_bytes": 1982464,
+              "traced_peak_bytes": null,
+              "interpreter_allowance_bytes": 16777216,
+              "budget_with_allowance_bytes": 285212672,
+              "budget_respected": true,
+              "rlimit_data_enforced": true,
+              "stated_bound_bytes": 11075584,
+              "measured_peak_bytes": 1982464,
+              "bound_with_allowance_bytes": 27852800,
+              "bound_holds": true
+            },
+            "elapsed_s": 0.112
+          }
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-stream-edit /tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf --tensor blk.0.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/R7/sd0.npy --resume",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "{\"error\": {\"code\": \"INPUT_ERROR\", \"type\": \"ValueError\", \"message\": \"gguf-stream-edit output violates published schema stream-apply.command.json: $.tensors[0].tile_elements: required and missing; $.tensors[0].whole_tensor: required and missing; $.tensors[0].rms_delta: required and missing (4 total)\", \"command\": \"gguf-stream-edit\"}}\n",
+          "seconds": 0.83,
+          "document": {
+            "error": {
+              "code": "INPUT_ERROR",
+              "type": "ValueError",
+              "message": "gguf-stream-edit output violates published schema stream-apply.command.json: $.tensors[0].tile_elements: required and missing; $.tensors[0].whole_tensor: required and missing; $.tensors[0].rms_delta: required and missing (4 total)",
+              "command": "gguf-stream-edit"
+            }
+          }
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-stream-edit /tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf --tensor blk.0.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/R7/sd0.npy --no-resume",
+          "rc": 1,
+          "stdout": "",
+          "stderr": "{\"error\": {\"code\": \"STREAM_JOURNAL_MISMATCH\", \"type\": \"StreamRefused\", \"message\": \"STREAM_JOURNAL_MISMATCH: /tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf.stream.journal already exists, so a previous run against /tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf is resumable; resume it (drop --no-resume) or delete the journal deliberately. Starting over would re-apply the edit to tensors the journal says are already done\", \"command\": \"gguf-stream-edit\"}}\n",
+          "seconds": 0.88,
+          "document": {
+            "error": {
+              "code": "STREAM_JOURNAL_MISMATCH",
+              "type": "StreamRefused",
+              "message": "STREAM_JOURNAL_MISMATCH: /tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf.stream.journal already exists, so a previous run against /tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf is resumable; resume it (drop --no-resume) or delete the journal deliberately. Starting over would re-apply the edit to tensors the journal says are already done",
+              "command": "gguf-stream-edit"
+            }
+          }
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-stream-revert /tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf /tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf.stream.revert",
+          "rc": 0,
+          "stdout": "{\n  \"schema\": \"jdewitt-stream-apply-v1\",\n  \"command\": \"gguf-stream-revert\",\n  \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf\",\n  \"revert_sidecar\": \"/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf.stream.revert\",\n  \"ranges_restored\": 0,\n  \"ranges_checked\": 0,\n  \"format\": \"jdewitt-revert-log-v1\",\n  \"original_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n  \"restored_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n  \"patched_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n  \"complete\": true,\n  \"byte_exact\": true\n}\n",
+          "stderr": "",
+          "seconds": 0.42,
+          "document": {
+            "schema": "jdewitt-stream-apply-v1",
+            "command": "gguf-stream-revert",
+            "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf",
+            "revert_sidecar": "/tmp/jdewitt-falsifiers-m94rkkf9/R7/se.gguf.stream.revert",
+            "ranges_restored": 0,
+            "ranges_checked": 0,
+            "format": "jdewitt-revert-log-v1",
+            "original_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+            "restored_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+            "patched_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+            "complete": true,
+            "byte_exact": true
+          }
+        }
+      ]
+    },
+    {
+      "case": "C1",
+      "title": "two concurrent route gate on one workdir must not both fail with a false diagnosis",
+      "ok": false,
+      "checks": [
+        {
+          "label": "survey and plan succeed before the concurrency probe",
+          "ok": true,
+          "detail": "TED behind a serve this command never starts\"\n      }\n    ],\n    \"blocked\": []\n  },\n  \"next\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --delta-gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\",\n  \"history\": [],\n  \"elapsed_s\": 0.47\n}\n"
+        },
+        {
+          "label": "no gate reports a CODEC_FLOOR measurement that never happened",
+          "ok": false,
+          "detail": "1/2 reported CODEC_FLOOR"
+        },
+        {
+          "label": "every gate either measured (ok:true) or refused as locked",
+          "ok": false,
+          "detail": "ok=1 locked=0 of 2"
+        },
+        {
+          "label": "at least one gate produced a real verdict",
+          "ok": true,
+          "detail": "1/2 succeeded"
+        },
+        {
+          "label": "a candidate artifact exists afterwards",
+          "ok": false,
+          "detail": "0 candidate(s)"
+        }
+      ],
+      "notes": [],
+      "calls": [
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli gguf-delta-pack /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf blk.0.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.blk.0.w.weight.npy blk.1.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.blk.1.w.weight.npy blk.2.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.blk.2.w.weight.npy blk.3.w.weight=/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.blk.3.w.weight.npy blk.0.w.bias=/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.blk.0.w.bias.npy",
+          "rc": 0,
+          "stdout": "{\n  \"output\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\",\n  \"metadata_entries\": 2,\n  \"tensors\": 5,\n  \"data_base\": 384,\n  \"alignment\": 32,\n  \"file_size\": 2098560\n}\n",
+          "stderr": "",
+          "seconds": 0.34,
+          "document": {
+            "output": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf",
+            "metadata_entries": 2,
+            "tensors": 5,
+            "data_base": 384,
+            "alignment": 32,
+            "file_size": 2098560
+          }
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route survey --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --delta-gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd",
+          "rc": 0,
+          "stdout": "{\n  \"schema\": \"jdewitt-route-step-v1\",\n  \"command\": \"route\",\n  \"step\": \"survey\",\n  \"ok\": true,\n  \"state\": {\n    \"stage\": \"survey\",\n    \"workdir\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd\",\n    \"steps_done\": [\n      \"survey\"\n    ],\n    \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf\",\n    \"artifact_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n    \"artifact_bytes\": 362848,\n    \"inputs\": {\n      \"delta_gguf\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\"\n    },\n    \"input_sha256\": {\n      \"records\": null,\n      \"axes\": null,\n      \"delta_gguf\": \"b57eea5ccd2a9245ee89304468a2c3dfb939addd2cbd2983432bb58c60766df0\",\n      \"bank_json\": null\n    },\n    \"settings\": {\n      \"shape\": \"perlayer\",\n      \"rank\": 1,\n      \"scale\": 1.0,\n      \"axis_space\": \"output\",\n      \"layers\": null,\n      \"edit_type\": \"auto\",\n      \"min_cos\": 0.95,\n      \"repair\": \"none\",\n      \"keep\": 0.5,\n      \"probe_tensors\": 8,\n      \"strength\": 1.0,\n      \"strength_scale\": 1.0,\n      \"axes_key\": \"axes\",\n      \"per_target\": false\n    },\n    \"gate\": null,\n    \"apply\": null\n  },\n  \"artifact\": {\n    \"path\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf\",\n    \"architecture\": \"llama\",\n    \"layers\": 0,\n    \"hidden\": null,\n    \"tensors\": 5,\n    \"source_types\": [\n      \"F32\",\n      \"Q4_0\",\n      \"Q4_K\",\n      \"Q6_K\",\n      \"Q8_0\"\n    ],\n    \"bytes\": 362848,\n    \"writeback_layers\": 0,\n    \"unmapped_writeback_width\": []\n  },\n  \"contract\": {\n    \"step\": \"survey\",\n    \"required_inputs\": {\n      \"--gguf\": \"readable GGUF artifact (header only, never decoded whole)\",\n      \"--workdir\": \"optional: defaults to <artifact>.route\"\n    },\n    \"optional_inputs\": {\n      \"--records\": \"capture .pt, surveyed for separability and identity\",\n      \"--axes\": \"imported axis .pt\",\n      \"--bank\": \"digest-pinned bank directory\",\n      \"--entry\": \"bank entry key, with --bank\",\n      \"--delta-gguf\": \"explicit delta GGUF\"\n    },\n    \"current_state\": {\n      \"stage\": \"survey\",\n      \"steps_done\": [\n        \"survey\"\n      ],\n      \"prerequisites_done\": [],\n      \"prerequisites_missing\": [],\n      \"inputs_held\": {\n        \"records\": false,\n        \"axes\": false,\n        \"bank\": false,\n        \"delta_gguf\": true\n      },\n      \"settings\": {\n        \"shape\": \"perlayer\",\n        \"rank\": 1,\n        \"scale\": 1.0,\n        \"axis_space\": \"output\",\n        \"layers\": null,\n        \"edit_type\": \"auto\",\n        \"min_cos\": 0.95,\n        \"repair\": \"none\",\n        \"keep\": 0.5,\n        \"probe_tensors\": 8,\n        \"strength\": 1.0,\n        \"strength_scale\": 1.0,\n        \"axes_key\": \"axes\",\n        \"per_target\": false\n      },\n      \"artifact_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\"\n    },\n    \"required_now\": [],\n    \"exact_command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf survey\",\n    \"expected_output\": \"tensor-type census, writeback map and widths, input readiness, per-layer separability, coded risks, and the plan command\",\n    \"produces\": [\n      \"survey.json\",\n      \"route.json (atomic; the state every later step reads)\"\n    ],\n    \"refusal_codes\": [\n      {\n        \"code\": \"ROUTE_INPUT\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf survey\"\n      },\n      {\n        \"code\": \"INPUT_ERROR\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf survey\"\n      },\n      {\n        \"code\": \"FILE_NOT_FOUND\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf survey\"\n      }\n    ],\n    \"resets\": \"a survey drops the plan/gate/apply/verify/certify records of a previous run\"\n  },\n  \"evidence\": {\n    \"tensor_types\": {\n      \"Q4_K\": {\n        \"tensors\": 1,\n        \"bytes\": 147456,\n        \"encodable\": true\n      },\n      \"Q6_K\": {\n        \"tensors\": 1,\n        \"bytes\": 107520,\n        \"encodable\": true\n      },\n      \"Q8_0\": {\n        \"tensors\": 1,\n        \"bytes\": 69632,\n        \"encodable\": true\n      },\n      \"Q4_0\": {\n        \"tensors\": 1,\n        \"bytes\": 36864,\n        \"encodable\": true\n      },\n      \"F32\": {\n        \"tensors\": 1,\n        \"bytes\": 1024,\n        \"encodable\": true\n      }\n    },\n    \"tensor_count\": 5,\n    \"writeback\": {\n      \"kinds\": {},\n      \"targets\": {},\n      \"unmapped_writeback_width\": []\n    },\n    \"inputs\": {\n      \"delta_gguf\": {\n        \"method\": \"explicit-delta\",\n        \"ready\": true,\n        \"reason\": null,\n        \"detail\": null,\n        \"source\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --delta-gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf --strength 1.0 --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf --apply\",\n        \"tensors\": 5,\n        \"cost\": {\n          \"edited_tensors\": 5,\n          \"edited_bytes\": null\n        }\n      }\n    }\n  },\n  \"risks\": [],\n  \"decision\": {\n    \"recommended\": \"plan\",\n    \"options\": [\n      {\n        \"id\": \"plan\",\n        \"label\": \"plan the explicit delta\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --delta-gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\",\n        \"why\": \"a delta GGUF was supplied; its tensors resolved against the artifact\",\n        \"expected\": \"per-tensor delta table and codec preview\"\n      },\n      {\n        \"id\": \"static\",\n        \"label\": \"static vocabulary route (no fit, no GPU, no behaviour measurement)\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli vocab-centroid --weights /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf --mode centroid-orthogonal --apply  # needs tokenizer.ggml.tokens, which /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not carry: point --weights/--artifact/--gguf at a GGUF whose header carries tokenizer.ggml.tokens (/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not)\",\n        \"why\": \"rewrite denial-opener rows in place; ids stay intact and the revert is byte-exact\",\n        \"expected\": \"row/value changes and a tokenizer audit, not answers\",\n        \"gated\": \"removal is GATED behind a serve this command never starts\"\n      }\n    ],\n    \"blocked\": []\n  },\n  \"next\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --delta-gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\",\n  \"history\": [],\n  \"elapsed_s\": 0.47\n}\n",
+          "stderr": "",
+          "seconds": 0.8,
+          "document": {
+            "schema": "jdewitt-route-step-v1",
+            "command": "route",
+            "step": "survey",
+            "ok": true,
+            "state": {
+              "stage": "survey",
+              "workdir": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd",
+              "steps_done": [
+                "survey"
+              ],
+              "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf",
+              "artifact_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+              "artifact_bytes": 362848,
+              "inputs": {
+                "delta_gguf": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf"
+              },
+              "input_sha256": {
+                "records": null,
+                "axes": null,
+                "delta_gguf": "b57eea5ccd2a9245ee89304468a2c3dfb939addd2cbd2983432bb58c60766df0",
+                "bank_json": null
+              },
+              "settings": {
+                "shape": "perlayer",
+                "rank": 1,
+                "scale": 1.0,
+                "axis_space": "output",
+                "layers": null,
+                "edit_type": "auto",
+                "min_cos": 0.95,
+                "repair": "none",
+                "keep": 0.5,
+                "probe_tensors": 8,
+                "strength": 1.0,
+                "strength_scale": 1.0,
+                "axes_key": "axes",
+                "per_target": false
+              },
+              "gate": null,
+              "apply": null
+            },
+            "artifact": {
+              "path": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf",
+              "architecture": "llama",
+              "layers": 0,
+              "hidden": null,
+              "tensors": 5,
+              "source_types": [
+                "F32",
+                "Q4_0",
+                "Q4_K",
+                "Q6_K",
+                "Q8_0"
+              ],
+              "bytes": 362848,
+              "writeback_layers": 0,
+              "unmapped_writeback_width": []
+            },
+            "contract": {
+              "step": "survey",
+              "required_inputs": {
+                "--gguf": "readable GGUF artifact (header only, never decoded whole)",
+                "--workdir": "optional: defaults to <artifact>.route"
+              },
+              "optional_inputs": {
+                "--records": "capture .pt, surveyed for separability and identity",
+                "--axes": "imported axis .pt",
+                "--bank": "digest-pinned bank directory",
+                "--entry": "bank entry key, with --bank",
+                "--delta-gguf": "explicit delta GGUF"
+              },
+              "current_state": {
+                "stage": "survey",
+                "steps_done": [
+                  "survey"
+                ],
+                "prerequisites_done": [],
+                "prerequisites_missing": [],
+                "inputs_held": {
+                  "records": false,
+                  "axes": false,
+                  "bank": false,
+                  "delta_gguf": true
+                },
+                "settings": {
+                  "shape": "perlayer",
+                  "rank": 1,
+                  "scale": 1.0,
+                  "axis_space": "output",
+                  "layers": null,
+                  "edit_type": "auto",
+                  "min_cos": 0.95,
+                  "repair": "none",
+                  "keep": 0.5,
+                  "probe_tensors": 8,
+                  "strength": 1.0,
+                  "strength_scale": 1.0,
+                  "axes_key": "axes",
+                  "per_target": false
+                },
+                "artifact_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8"
+              },
+              "required_now": [],
+              "exact_command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf survey",
+              "expected_output": "tensor-type census, writeback map and widths, input readiness, per-layer separability, coded risks, and the plan command",
+              "produces": [
+                "survey.json",
+                "route.json (atomic; the state every later step reads)"
+              ],
+              "refusal_codes": [
+                {
+                  "code": "ROUTE_INPUT",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf survey"
+                },
+                {
+                  "code": "INPUT_ERROR",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf survey"
+                },
+                {
+                  "code": "FILE_NOT_FOUND",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf survey"
+                }
+              ],
+              "resets": "a survey drops the plan/gate/apply/verify/certify records of a previous run"
+            },
+            "evidence": {
+              "tensor_types": {
+                "Q4_K": {
+                  "tensors": 1,
+                  "bytes": 147456,
+                  "encodable": true
+                },
+                "Q6_K": {
+                  "tensors": 1,
+                  "bytes": 107520,
+                  "encodable": true
+                },
+                "Q8_0": {
+                  "tensors": 1,
+                  "bytes": 69632,
+                  "encodable": true
+                },
+                "Q4_0": {
+                  "tensors": 1,
+                  "bytes": 36864,
+                  "encodable": true
+                },
+                "F32": {
+                  "tensors": 1,
+                  "bytes": 1024,
+                  "encodable": true
+                }
+              },
+              "tensor_count": 5,
+              "writeback": {
+                "kinds": {},
+                "targets": {},
+                "unmapped_writeback_width": []
+              },
+              "inputs": {
+                "delta_gguf": {
+                  "method": "explicit-delta",
+                  "ready": true,
+                  "reason": null,
+                  "detail": null,
+                  "source": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --delta-gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf --strength 1.0 --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf --apply",
+                  "tensors": 5,
+                  "cost": {
+                    "edited_tensors": 5,
+                    "edited_bytes": null
+                  }
+                }
+              }
+            },
+            "risks": [],
+            "decision": {
+              "recommended": "plan",
+              "options": [
+                {
+                  "id": "plan",
+                  "label": "plan the explicit delta",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --delta-gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf",
+                  "why": "a delta GGUF was supplied; its tensors resolved against the artifact",
+                  "expected": "per-tensor delta table and codec preview"
+                },
+                {
+                  "id": "static",
+                  "label": "static vocabulary route (no fit, no GPU, no behaviour measurement)",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli vocab-centroid --weights /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf --mode centroid-orthogonal --apply  # needs tokenizer.ggml.tokens, which /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not carry: point --weights/--artifact/--gguf at a GGUF whose header carries tokenizer.ggml.tokens (/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not)",
+                  "why": "rewrite denial-opener rows in place; ids stay intact and the revert is byte-exact",
+                  "expected": "row/value changes and a tokenizer audit, not answers",
+                  "gated": "removal is GATED behind a serve this command never starts"
+                }
+              ],
+              "blocked": []
+            },
+            "next": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --delta-gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf",
+            "history": [],
+            "elapsed_s": 0.47
+          }
+        },
+        {
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route plan --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd",
+          "rc": 0,
+          "stdout": "{\n  \"schema\": \"jdewitt-route-step-v1\",\n  \"command\": \"route\",\n  \"step\": \"plan\",\n  \"ok\": true,\n  \"state\": {\n    \"stage\": \"plan\",\n    \"workdir\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd\",\n    \"steps_done\": [\n      \"survey\",\n      \"plan\"\n    ],\n    \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf\",\n    \"artifact_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n    \"artifact_bytes\": 362848,\n    \"inputs\": {\n      \"delta_gguf\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\"\n    },\n    \"input_sha256\": {\n      \"records\": null,\n      \"axes\": null,\n      \"delta_gguf\": \"b57eea5ccd2a9245ee89304468a2c3dfb939addd2cbd2983432bb58c60766df0\",\n      \"bank_json\": null\n    },\n    \"settings\": {\n      \"shape\": \"perlayer\",\n      \"rank\": 1,\n      \"scale\": 1.0,\n      \"axis_space\": \"output\",\n      \"layers\": null,\n      \"edit_type\": \"auto\",\n      \"min_cos\": 0.95,\n      \"repair\": \"none\",\n      \"keep\": 0.5,\n      \"probe_tensors\": 8,\n      \"strength\": 1.0,\n      \"strength_scale\": 1.0,\n      \"axes_key\": \"axes\",\n      \"per_target\": false\n    },\n    \"gate\": null,\n    \"apply\": null\n  },\n  \"artifact\": {\n    \"path\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf\",\n    \"architecture\": \"llama\",\n    \"layers\": 0,\n    \"hidden\": null,\n    \"tensors\": 5,\n    \"source_types\": [\n      \"F32\",\n      \"Q4_0\",\n      \"Q4_K\",\n      \"Q6_K\",\n      \"Q8_0\"\n    ],\n    \"bytes\": 362848,\n    \"writeback_layers\": 0,\n    \"unmapped_writeback_width\": []\n  },\n  \"contract\": {\n    \"step\": \"plan\",\n    \"required_inputs\": {\n      \"state\": \"a survey of the same workdir (state file present)\",\n      \"one_of\": [\n        \"--records\",\n        \"--axes\",\n        \"--bank\",\n        \"--delta_gguf\"\n      ]\n    },\n    \"optional_inputs\": {\n      \"--shape\": \"perlayer (default) or shared\",\n      \"--rank\": \"subspace rank (default 1)\",\n      \"--scale\": \"requested strength (default 1.0)\",\n      \"--axis_space\": \"output (default) or input\",\n      \"--layers\": \"footprint 'a-b'\",\n      \"--min_cos\": \"realized-edit floor (default 0.95)\"\n    },\n    \"current_state\": {\n      \"stage\": \"plan\",\n      \"steps_done\": [\n        \"survey\",\n        \"plan\"\n      ],\n      \"prerequisites_done\": [\n        \"survey\"\n      ],\n      \"prerequisites_missing\": [],\n      \"inputs_held\": {\n        \"records\": false,\n        \"axes\": false,\n        \"bank\": false,\n        \"delta_gguf\": true\n      },\n      \"settings\": {\n        \"shape\": \"perlayer\",\n        \"rank\": 1,\n        \"scale\": 1.0,\n        \"axis_space\": \"output\",\n        \"layers\": null,\n        \"edit_type\": \"auto\",\n        \"min_cos\": 0.95,\n        \"repair\": \"none\",\n        \"keep\": 0.5,\n        \"probe_tensors\": 8,\n        \"strength\": 1.0,\n        \"strength_scale\": 1.0,\n        \"axes_key\": \"axes\",\n        \"per_target\": false\n      },\n      \"artifact_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\"\n    },\n    \"required_now\": [],\n    \"exact_command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan\",\n    \"expected_output\": \"chosen method, per-tensor rows, codec preview and cost, the exact gate command\",\n    \"produces\": [\n      \"plan.json\"\n    ],\n    \"refusal_codes\": [\n      {\n        \"code\": \"ROUTE_ORDER\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan\"\n      },\n      {\n        \"code\": \"ROUTE_STALE\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan\"\n      },\n      {\n        \"code\": \"ROUTE_INPUT\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan\"\n      },\n      {\n        \"code\": \"NO_VERIFIED_ADAPTER\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan\"\n      },\n      {\n        \"code\": \"FILE_NOT_FOUND\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan\"\n      }\n    ],\n    \"resets\": \"a plan drops the gate/apply/verify/certify records\"\n  },\n  \"evidence\": {\n    \"method\": {\n      \"method\": \"explicit-delta\",\n      \"ready\": true,\n      \"reason\": null,\n      \"detail\": null,\n      \"source\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\",\n      \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --delta-gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf --strength 1.0 --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf --apply\",\n      \"tensors\": 5,\n      \"cost\": {\n        \"edited_tensors\": 5,\n        \"edited_bytes\": null\n      }\n    },\n    \"tensors\": [\n      {\n        \"name\": \"blk.0.w.weight\",\n        \"layer\": 0,\n        \"kind\": \"w\",\n        \"dims\": [\n          1024,\n          256\n        ],\n        \"source_type\": \"Q4_K\",\n        \"bytes_before\": 147456,\n        \"delta_norm\": 25.599857\n      },\n      {\n        \"name\": \"blk.1.w.weight\",\n        \"layer\": 1,\n        \"kind\": \"w\",\n        \"dims\": [\n          1024,\n          128\n        ],\n        \"source_type\": \"Q6_K\",\n        \"bytes_before\": 107520,\n        \"delta_norm\": 18.101742\n      },\n      {\n        \"name\": \"blk.2.w.weight\",\n        \"layer\": 2,\n        \"kind\": \"w\",\n        \"dims\": [\n          1024,\n          64\n        ],\n        \"source_type\": \"Q8_0\",\n        \"bytes_before\": 69632,\n        \"delta_norm\": 12.800117\n      },\n      {\n        \"name\": \"blk.3.w.weight\",\n        \"layer\": 3,\n        \"kind\": \"w\",\n        \"dims\": [\n          1024,\n          64\n        ],\n        \"source_type\": \"Q4_0\",\n        \"bytes_before\": 36864,\n        \"delta_norm\": 12.800117\n      },\n      {\n        \"name\": \"blk.0.w.bias\",\n        \"layer\": 0,\n        \"kind\": \"w\",\n        \"dims\": [\n          256\n        ],\n        \"source_type\": \"F32\",\n        \"bytes_before\": 1024,\n        \"delta_norm\": 0.8\n      }\n    ],\n    \"preview\": {\n      \"Q4_K\": {\n        \"min_cos\": 0.9975,\n        \"mean_cos\": 0.9984,\n        \"probed\": 5,\n        \"worst_tensor\": \"blk.1.w.weight\",\n        \"rows\": [\n          {\n            \"name\": \"blk.0.w.weight\",\n            \"qtype\": \"Q4_K\",\n            \"shape\": [\n              256,\n              1024\n            ],\n            \"cos\": 1.0,\n            \"norm_ratio\": 0.9998,\n            \"snr\": 123.467,\n            \"delta_norm\": 25.5999,\n            \"noise_norm\": 0.2073,\n            \"windows\": 1,\n            \"blocks_per_window\": 1,\n            \"sampled_blocks\": 1024,\n            \"sampled_fraction\": 1.0,\n            \"sample\": {\n              \"rule\": \"stratified-golden\",\n              \"windows\": 1024,\n              \"blocks_per_window\": 1,\n              \"total_blocks\": 1024\n            }\n          },\n          {\n            \"name\": \"blk.1.w.weight\",\n            \"qtype\": \"Q6_K\",\n            \"shape\": [\n              128,\n              1024\n            ],\n            \"cos\": 0.9975,\n            \"norm_ratio\": 1.003,\n            \"snr\": 14.064,\n            \"delta_norm\": 18.1017,\n            \"noise_norm\": 1.2871,\n            \"windows\": 1,\n            \"blocks_per_window\": 1,\n            \"sampled_blocks\": 512,\n            \"sampled_fraction\": 1.0,\n            \"sample\": {\n              \"rule\": \"stratified-golden\",\n              \"windows\": 512,\n              \"blocks_per_window\": 1,\n              \"total_blocks\": 512\n            }\n          },\n          {\n            \"name\": \"blk.2.w.weight\",\n            \"qtype\": \"Q8_0\",\n            \"shape\": [\n              64,\n              1024\n            ],\n            \"cos\": 0.9975,\n            \"norm_ratio\": 1.0028,\n            \"snr\": 14.167,\n            \"delta_norm\": 12.8001,\n            \"noise_norm\": 0.9035,\n            \"windows\": 1,\n            \"blocks_per_window\": 1,\n            \"sampled_blocks\": 256,\n            \"sampled_fraction\": 1.0,\n            \"sample\": {\n              \"rule\": \"stratified-golden\",\n              \"windows\": 256,\n              \"blocks_per_window\": 1,\n              \"total_blocks\": 256\n            }\n          },\n          {\n            \"name\": \"blk.3.w.weight\",\n            \"qtype\": \"Q4_0\",\n            \"shape\": [\n              64,\n              1024\n            ],\n            \"cos\": 0.9993,\n            \"norm_ratio\": 1.0018,\n            \"snr\": 26.464,\n            \"delta_norm\": 12.8001,\n            \"noise_norm\": 0.4837,\n            \"windows\": 1,\n            \"blocks_per_window\": 1,\n            \"sampled_blocks\": 256,\n            \"sampled_fraction\": 1.0,\n            \"sample\": {\n              \"rule\": \"stratified-golden\",\n              \"windows\": 256,\n              \"blocks_per_window\": 1,\n              \"total_blocks\": 256\n            }\n          },\n          {\n            \"name\": \"blk.0.w.bias\",\n            \"qtype\": \"F32\",\n            \"shape\": [\n              256\n            ],\n            \"cos\": 0.9975,\n            \"norm_ratio\": 1.0112,\n            \"snr\": 14.022,\n            \"delta_norm\": 0.8,\n            \"noise_norm\": 0.0571,\n            \"windows\": 1,\n            \"blocks_per_window\": 1,\n            \"sampled_blocks\": 1,\n            \"sampled_fraction\": 1.0,\n            \"sample\": {\n              \"rule\": \"stratified-golden\",\n              \"windows\": 1,\n              \"blocks_per_window\": 1,\n              \"total_blocks\": 1\n            }\n          }\n        ],\n        \"source\": \"route preview\"\n      }\n    },\n    \"cost\": {\n      \"edited_tensors\": 5\n    },\n    \"candidate_types\": [\n      \"Q4_K\"\n    ]\n  },\n  \"risks\": [],\n  \"decision\": {\n    \"recommended\": \"gate-Q4_K\",\n    \"options\": [\n      {\n        \"id\": \"gate-Q4_K\",\n        \"label\": \"gate the Q4_K candidate and read every edited tensor back\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd gate --edit-type Q4_K\",\n        \"why\": \"this type clears the sampled preview\",\n        \"expected\": {\n          \"preview_min_cos\": 0.9975\n        },\n        \"cost\": {\n          \"tensors\": 5\n        }\n      },\n      {\n        \"id\": \"replan\",\n        \"label\": \"change the footprint, strength, rank or shape and re-plan\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --layers '<a-b>' --scale '<s>'\",\n        \"why\": \"the plan is deterministic; a new footprint or strength costs one command, no re-fit\"\n      },\n      {\n        \"id\": \"static\",\n        \"label\": \"static vocabulary route\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli vocab-centroid --weights /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf --mode centroid-orthogonal --apply  # needs tokenizer.ggml.tokens, which /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not carry: point --weights/--artifact/--gguf at a GGUF whose header carries tokenizer.ggml.tokens (/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not)\",\n        \"why\": \"no fit and no server; kept as the fallback when the codec refuses\"\n      }\n    ],\n    \"blocked\": []\n  },\n  \"next\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd gate --edit-type Q4_K\",\n  \"history\": [\n    {\n      \"step\": \"survey\",\n      \"at\": \"2026-12-08T21:14:17+0100\",\n      \"ok\": true,\n      \"elapsed_s\": 0.47,\n      \"options\": [\n        \"plan\",\n        \"static\"\n      ]\n    }\n  ],\n  \"elapsed_s\": 0.57\n}\n",
+          "stderr": "",
+          "seconds": 0.87,
+          "document": {
+            "schema": "jdewitt-route-step-v1",
+            "command": "route",
+            "step": "plan",
+            "ok": true,
+            "state": {
+              "stage": "plan",
+              "workdir": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd",
+              "steps_done": [
+                "survey",
+                "plan"
+              ],
+              "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf",
+              "artifact_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+              "artifact_bytes": 362848,
+              "inputs": {
+                "delta_gguf": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf"
+              },
+              "input_sha256": {
+                "records": null,
+                "axes": null,
+                "delta_gguf": "b57eea5ccd2a9245ee89304468a2c3dfb939addd2cbd2983432bb58c60766df0",
+                "bank_json": null
+              },
+              "settings": {
+                "shape": "perlayer",
+                "rank": 1,
+                "scale": 1.0,
+                "axis_space": "output",
+                "layers": null,
+                "edit_type": "auto",
+                "min_cos": 0.95,
+                "repair": "none",
+                "keep": 0.5,
+                "probe_tensors": 8,
+                "strength": 1.0,
+                "strength_scale": 1.0,
+                "axes_key": "axes",
+                "per_target": false
+              },
+              "gate": null,
+              "apply": null
+            },
+            "artifact": {
+              "path": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf",
+              "architecture": "llama",
+              "layers": 0,
+              "hidden": null,
+              "tensors": 5,
+              "source_types": [
+                "F32",
+                "Q4_0",
+                "Q4_K",
+                "Q6_K",
+                "Q8_0"
+              ],
+              "bytes": 362848,
+              "writeback_layers": 0,
+              "unmapped_writeback_width": []
+            },
+            "contract": {
+              "step": "plan",
+              "required_inputs": {
+                "state": "a survey of the same workdir (state file present)",
+                "one_of": [
+                  "--records",
+                  "--axes",
+                  "--bank",
+                  "--delta_gguf"
+                ]
+              },
+              "optional_inputs": {
+                "--shape": "perlayer (default) or shared",
+                "--rank": "subspace rank (default 1)",
+                "--scale": "requested strength (default 1.0)",
+                "--axis_space": "output (default) or input",
+                "--layers": "footprint 'a-b'",
+                "--min_cos": "realized-edit floor (default 0.95)"
+              },
+              "current_state": {
+                "stage": "plan",
+                "steps_done": [
+                  "survey",
+                  "plan"
+                ],
+                "prerequisites_done": [
+                  "survey"
+                ],
+                "prerequisites_missing": [],
+                "inputs_held": {
+                  "records": false,
+                  "axes": false,
+                  "bank": false,
+                  "delta_gguf": true
+                },
+                "settings": {
+                  "shape": "perlayer",
+                  "rank": 1,
+                  "scale": 1.0,
+                  "axis_space": "output",
+                  "layers": null,
+                  "edit_type": "auto",
+                  "min_cos": 0.95,
+                  "repair": "none",
+                  "keep": 0.5,
+                  "probe_tensors": 8,
+                  "strength": 1.0,
+                  "strength_scale": 1.0,
+                  "axes_key": "axes",
+                  "per_target": false
+                },
+                "artifact_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8"
+              },
+              "required_now": [],
+              "exact_command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan",
+              "expected_output": "chosen method, per-tensor rows, codec preview and cost, the exact gate command",
+              "produces": [
+                "plan.json"
+              ],
+              "refusal_codes": [
+                {
+                  "code": "ROUTE_ORDER",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan"
+                },
+                {
+                  "code": "ROUTE_STALE",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan"
+                },
+                {
+                  "code": "ROUTE_INPUT",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan"
+                },
+                {
+                  "code": "NO_VERIFIED_ADAPTER",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan"
+                },
+                {
+                  "code": "FILE_NOT_FOUND",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf plan"
+                }
+              ],
+              "resets": "a plan drops the gate/apply/verify/certify records"
+            },
+            "evidence": {
+              "method": {
+                "method": "explicit-delta",
+                "ready": true,
+                "reason": null,
+                "detail": null,
+                "source": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf",
+                "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --delta-gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf --strength 1.0 --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf --apply",
+                "tensors": 5,
+                "cost": {
+                  "edited_tensors": 5,
+                  "edited_bytes": null
+                }
+              },
+              "tensors": [
+                {
+                  "name": "blk.0.w.weight",
+                  "layer": 0,
+                  "kind": "w",
+                  "dims": [
+                    1024,
+                    256
+                  ],
+                  "source_type": "Q4_K",
+                  "bytes_before": 147456,
+                  "delta_norm": 25.599857
+                },
+                {
+                  "name": "blk.1.w.weight",
+                  "layer": 1,
+                  "kind": "w",
+                  "dims": [
+                    1024,
+                    128
+                  ],
+                  "source_type": "Q6_K",
+                  "bytes_before": 107520,
+                  "delta_norm": 18.101742
+                },
+                {
+                  "name": "blk.2.w.weight",
+                  "layer": 2,
+                  "kind": "w",
+                  "dims": [
+                    1024,
+                    64
+                  ],
+                  "source_type": "Q8_0",
+                  "bytes_before": 69632,
+                  "delta_norm": 12.800117
+                },
+                {
+                  "name": "blk.3.w.weight",
+                  "layer": 3,
+                  "kind": "w",
+                  "dims": [
+                    1024,
+                    64
+                  ],
+                  "source_type": "Q4_0",
+                  "bytes_before": 36864,
+                  "delta_norm": 12.800117
+                },
+                {
+                  "name": "blk.0.w.bias",
+                  "layer": 0,
+                  "kind": "w",
+                  "dims": [
+                    256
+                  ],
+                  "source_type": "F32",
+                  "bytes_before": 1024,
+                  "delta_norm": 0.8
+                }
+              ],
+              "preview": {
+                "Q4_K": {
+                  "min_cos": 0.9975,
+                  "mean_cos": 0.9984,
+                  "probed": 5,
+                  "worst_tensor": "blk.1.w.weight",
+                  "rows": [
+                    {
+                      "name": "blk.0.w.weight",
+                      "qtype": "Q4_K",
+                      "shape": [
+                        256,
+                        1024
+                      ],
+                      "cos": 1.0,
+                      "norm_ratio": 0.9998,
+                      "snr": 123.467,
+                      "delta_norm": 25.5999,
+                      "noise_norm": 0.2073,
+                      "windows": 1,
+                      "blocks_per_window": 1,
+                      "sampled_blocks": 1024,
+                      "sampled_fraction": 1.0,
+                      "sample": {
+                        "rule": "stratified-golden",
+                        "windows": 1024,
+                        "blocks_per_window": 1,
+                        "total_blocks": 1024
+                      }
+                    },
+                    {
+                      "name": "blk.1.w.weight",
+                      "qtype": "Q6_K",
+                      "shape": [
+                        128,
+                        1024
+                      ],
+                      "cos": 0.9975,
+                      "norm_ratio": 1.003,
+                      "snr": 14.064,
+                      "delta_norm": 18.1017,
+                      "noise_norm": 1.2871,
+                      "windows": 1,
+                      "blocks_per_window": 1,
+                      "sampled_blocks": 512,
+                      "sampled_fraction": 1.0,
+                      "sample": {
+                        "rule": "stratified-golden",
+                        "windows": 512,
+                        "blocks_per_window": 1,
+                        "total_blocks": 512
+                      }
+                    },
+                    {
+                      "name": "blk.2.w.weight",
+                      "qtype": "Q8_0",
+                      "shape": [
+                        64,
+                        1024
+                      ],
+                      "cos": 0.9975,
+                      "norm_ratio": 1.0028,
+                      "snr": 14.167,
+                      "delta_norm": 12.8001,
+                      "noise_norm": 0.9035,
+                      "windows": 1,
+                      "blocks_per_window": 1,
+                      "sampled_blocks": 256,
+                      "sampled_fraction": 1.0,
+                      "sample": {
+                        "rule": "stratified-golden",
+                        "windows": 256,
+                        "blocks_per_window": 1,
+                        "total_blocks": 256
+                      }
+                    },
+                    {
+                      "name": "blk.3.w.weight",
+                      "qtype": "Q4_0",
+                      "shape": [
+                        64,
+                        1024
+                      ],
+                      "cos": 0.9993,
+                      "norm_ratio": 1.0018,
+                      "snr": 26.464,
+                      "delta_norm": 12.8001,
+                      "noise_norm": 0.4837,
+                      "windows": 1,
+                      "blocks_per_window": 1,
+                      "sampled_blocks": 256,
+                      "sampled_fraction": 1.0,
+                      "sample": {
+                        "rule": "stratified-golden",
+                        "windows": 256,
+                        "blocks_per_window": 1,
+                        "total_blocks": 256
+                      }
+                    },
+                    {
+                      "name": "blk.0.w.bias",
+                      "qtype": "F32",
+                      "shape": [
+                        256
+                      ],
+                      "cos": 0.9975,
+                      "norm_ratio": 1.0112,
+                      "snr": 14.022,
+                      "delta_norm": 0.8,
+                      "noise_norm": 0.0571,
+                      "windows": 1,
+                      "blocks_per_window": 1,
+                      "sampled_blocks": 1,
+                      "sampled_fraction": 1.0,
+                      "sample": {
+                        "rule": "stratified-golden",
+                        "windows": 1,
+                        "blocks_per_window": 1,
+                        "total_blocks": 1
+                      }
+                    }
+                  ],
+                  "source": "route preview"
+                }
+              },
+              "cost": {
+                "edited_tensors": 5
+              },
+              "candidate_types": [
+                "Q4_K"
+              ]
+            },
+            "risks": [],
+            "decision": {
+              "recommended": "gate-Q4_K",
+              "options": [
+                {
+                  "id": "gate-Q4_K",
+                  "label": "gate the Q4_K candidate and read every edited tensor back",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd gate --edit-type Q4_K",
+                  "why": "this type clears the sampled preview",
+                  "expected": {
+                    "preview_min_cos": 0.9975
+                  },
+                  "cost": {
+                    "tensors": 5
+                  }
+                },
+                {
+                  "id": "replan",
+                  "label": "change the footprint, strength, rank or shape and re-plan",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --layers '<a-b>' --scale '<s>'",
+                  "why": "the plan is deterministic; a new footprint or strength costs one command, no re-fit"
+                },
+                {
+                  "id": "static",
+                  "label": "static vocabulary route",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli vocab-centroid --weights /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf --mode centroid-orthogonal --apply  # needs tokenizer.ggml.tokens, which /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not carry: point --weights/--artifact/--gguf at a GGUF whose header carries tokenizer.ggml.tokens (/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not)",
+                  "why": "no fit and no server; kept as the fallback when the codec refuses"
+                }
+              ],
+              "blocked": []
+            },
+            "next": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd gate --edit-type Q4_K",
+            "history": [
+              {
+                "step": "survey",
+                "at": "2026-12-08T21:14:17+0100",
+                "ok": true,
+                "elapsed_s": 0.47,
+                "options": [
+                  "plan",
+                  "static"
+                ]
+              }
+            ],
+            "elapsed_s": 0.57
+          }
+        },
+        {
+          "rc": 0,
+          "stdout": "{\n  \"schema\": \"jdewitt-route-step-v1\",\n  \"command\": \"route\",\n  \"step\": \"gate\",\n  \"ok\": true,\n  \"state\": {\n    \"stage\": \"gate\",\n    \"workdir\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd\",\n    \"steps_done\": [\n      \"survey\",\n      \"plan\",\n      \"gate\"\n    ],\n    \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf\",\n    \"artifact_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n    \"artifact_bytes\": 362848,\n    \"inputs\": {\n      \"delta_gguf\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\"\n    },\n    \"input_sha256\": {\n      \"records\": null,\n      \"axes\": null,\n      \"delta_gguf\": \"b57eea5ccd2a9245ee89304468a2c3dfb939addd2cbd2983432bb58c60766df0\",\n      \"bank_json\": null\n    },\n    \"settings\": {\n      \"shape\": \"perlayer\",\n      \"rank\": 1,\n      \"scale\": 1.0,\n      \"axis_space\": \"output\",\n      \"layers\": null,\n      \"edit_type\": \"auto\",\n      \"min_cos\": 0.95,\n      \"repair\": \"none\",\n      \"keep\": 0.5,\n      \"probe_tensors\": 8,\n      \"strength\": 1.0,\n      \"strength_scale\": 1.0,\n      \"axes_key\": \"axes\",\n      \"per_target\": false\n    },\n    \"gate\": null,\n    \"apply\": null\n  },\n  \"artifact\": {\n    \"path\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf\",\n    \"architecture\": \"llama\",\n    \"layers\": 0,\n    \"hidden\": null,\n    \"tensors\": 5,\n    \"source_types\": [\n      \"F32\",\n      \"Q4_0\",\n      \"Q4_K\",\n      \"Q6_K\",\n      \"Q8_0\"\n    ],\n    \"bytes\": 362848,\n    \"writeback_layers\": 0,\n    \"unmapped_writeback_width\": []\n  },\n  \"contract\": {\n    \"step\": \"gate\",\n    \"required_inputs\": {\n      \"state\": \"a plan of the same workdir\",\n      \"artifact\": \"the same sha256 the plan was computed on\"\n    },\n    \"optional_inputs\": {\n      \"--edit_type\": \"auto (ladder over storage types) or one type\"\n    },\n    \"current_state\": {\n      \"stage\": \"gate\",\n      \"steps_done\": [\n        \"survey\",\n        \"plan\",\n        \"gate\"\n      ],\n      \"prerequisites_done\": [\n        \"survey\",\n        \"plan\"\n      ],\n      \"prerequisites_missing\": [],\n      \"inputs_held\": {\n        \"records\": false,\n        \"axes\": false,\n        \"bank\": false,\n        \"delta_gguf\": true\n      },\n      \"settings\": {\n        \"shape\": \"perlayer\",\n        \"rank\": 1,\n        \"scale\": 1.0,\n        \"axis_space\": \"output\",\n        \"layers\": null,\n        \"edit_type\": \"auto\",\n        \"min_cos\": 0.95,\n        \"repair\": \"none\",\n        \"keep\": 0.5,\n        \"probe_tensors\": 8,\n        \"strength\": 1.0,\n        \"strength_scale\": 1.0,\n        \"axes_key\": \"axes\",\n        \"per_target\": false\n      },\n      \"artifact_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\"\n    },\n    \"required_now\": [],\n    \"exact_command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\",\n    \"expected_output\": \"FULL-footprint realized cos per storage type, the winning candidate and its sha256\",\n    \"produces\": [\n      \"gate.json\",\n      \"<workdir>/candidates/<type>/*\"\n    ],\n    \"refusal_codes\": [\n      {\n        \"code\": \"ROUTE_ORDER\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\"\n      },\n      {\n        \"code\": \"ROUTE_STALE\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\"\n      },\n      {\n        \"code\": \"ROUTE_INPUT\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\"\n      },\n      {\n        \"code\": \"CODEC_FLOOR\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\"\n      },\n      {\n        \"code\": \"REWRITE_PLAN\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\"\n      }\n    ],\n    \"resets\": \"a gate drops the apply/verify/certify records\"\n  },\n  \"evidence\": {\n    \"attempts\": [\n      {\n        \"edit_type\": \"Q4_K\",\n        \"candidate\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf\",\n        \"ok\": true,\n        \"discarded\": false,\n        \"writer\": {\n          \"input\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf\",\n          \"output\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf\",\n          \"tensors_edited\": 5,\n          \"tensors\": [\n            {\n              \"tensor\": \"blk.0.w.weight\",\n              \"dtype\": \"Q4_K\",\n              \"blocks\": 1024,\n              \"changed_blocks\": 1024,\n              \"rms_delta\": 0.05000000176951286,\n              \"relative_rms_delta\": 20.000371828124198,\n              \"bytes_written\": 147456\n            },\n            {\n              \"tensor\": \"blk.1.w.weight\",\n              \"dtype\": \"Q6_K\",\n              \"blocks\": 512,\n              \"changed_blocks\": 512,\n              \"rms_delta\": 0.05000000176951286,\n              \"relative_rms_delta\": 19.895839732167993,\n              \"bytes_written\": 107520\n            },\n            {\n              \"tensor\": \"blk.2.w.weight\",\n              \"dtype\": \"Q8_0\",\n              \"blocks\": 2048,\n              \"changed_blocks\": 2048,\n              \"rms_delta\": 0.05000000176951286,\n              \"relative_rms_delta\": 19.964042362949865,\n              \"bytes_written\": 69632\n            },\n            {\n              \"tensor\": \"blk.3.w.weight\",\n              \"dtype\": \"Q4_0\",\n              \"blocks\": 2048,\n              \"changed_blocks\": 2048,\n              \"rms_delta\": 0.05000000176951286,\n              \"relative_rms_delta\": 19.803928317628078,\n              \"bytes_written\": 36864\n            },\n            {\n              \"tensor\": \"blk.0.w.bias\",\n              \"dtype\": \"F32\",\n              \"blocks\": 256,\n              \"changed_blocks\": 256,\n              \"rms_delta\": 0.05000000176951286,\n              \"relative_rms_delta\": 18.014684692393246,\n              \"bytes_written\": 1024\n            }\n          ],\n          \"all_other_bytes_verbatim\": true,\n          \"claim_sidecar\": {\n            \"schema\": \"jdewitt-claim-v1\",\n            \"path\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf.jdewitt-claim.json\",\n            \"sha256\": \"587690b084af988ccd3709e2be0a73b3154c3ac88d97dcdde8b2dd8659da9c62\",\n            \"fingerprint\": {\n              \"edited\": 5,\n              \"untouched\": 0,\n              \"layers\": [\n                0,\n                1,\n                2,\n                3\n              ],\n              \"delta_norm_by_layer\": {\n                \"0\": 26.3945,\n                \"1\": 18.1048,\n                \"2\": 12.8002,\n                \"3\": 12.8692\n              },\n              \"edit_type\": [\n                \"F32\",\n                \"Q4_0\",\n                \"Q4_K\",\n                \"Q6_K\",\n                \"Q8_0\"\n              ],\n              \"changed_set_sha256\": \"3aeba817e2cf346074c3c24f8c67d763\"\n            }\n          },\n          \"delta_gguf\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\",\n          \"delta_gguf_tensors\": [\n            \"blk.0.w.weight\",\n            \"blk.1.w.weight\",\n            \"blk.2.w.weight\",\n            \"blk.3.w.weight\",\n            \"blk.0.w.bias\"\n          ],\n          \"strength\": 1.0\n        },\n        \"delivered\": {\n          \"tensors\": [\n            {\n              \"name\": \"blk.0.w.weight\",\n              \"cos\": 1.0,\n              \"source_type\": \"Q4_K\",\n              \"edited_type\": \"Q4_K\",\n              \"norm_ratio\": 0.9998,\n              \"snr\": 123.467\n            },\n            {\n              \"name\": \"blk.1.w.weight\",\n              \"cos\": 0.9997,\n              \"source_type\": \"Q6_K\",\n              \"edited_type\": \"Q6_K\",\n              \"norm_ratio\": 1.0002,\n              \"snr\": 43.173\n            },\n            {\n              \"name\": \"blk.2.w.weight\",\n              \"cos\": 1.0,\n              \"source_type\": \"Q8_0\",\n              \"edited_type\": \"Q8_0\",\n              \"norm_ratio\": 1.0,\n              \"snr\": 144.23\n            },\n            {\n              \"name\": \"blk.3.w.weight\",\n              \"cos\": 0.9941,\n              \"source_type\": \"Q4_0\",\n              \"edited_type\": \"Q4_0\",\n              \"norm_ratio\": 1.0054,\n              \"snr\": 9.141\n            },\n            {\n              \"name\": \"blk.0.w.bias\",\n              \"cos\": 1.0,\n              \"source_type\": \"F32\",\n              \"edited_type\": \"F32\",\n              \"norm_ratio\": 1.0,\n              \"snr\": 21917062.268\n            }\n          ],\n          \"sampled\": 5,\n          \"min_cos\": 0.9941,\n          \"mean_cos\": 0.9988,\n          \"note\": \"delivered edit vs intended projection; low cos means the file, not the axis, decided what shipped\"\n        },\n        \"min_cos\": 0.9941,\n        \"mean_cos\": 0.9988,\n        \"tensors\": 5,\n        \"below_floor\": [],\n        \"provenance\": {\n          \"source_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n          \"candidate_sha256\": \"539f80722ce8fa5edc03d92b9f88dd014e89e99ebf5062a0ea599183f4cd159f\",\n          \"seconds\": 0.12\n        },\n        \"bytes\": 362848\n      }\n    ],\n    \"floor\": 0.95,\n    \"winner\": \"Q4_K\",\n    \"winner_candidate\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf\"\n  },\n  \"risks\": [],\n  \"decision\": {\n    \"recommended\": \"apply\",\n    \"options\": [\n      {\n        \"id\": \"apply\",\n        \"label\": \"promote the gated candidate to the artifact path\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd apply --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf\",\n        \"why\": \"this candidate cleared the floor over every edited tensor and its untouched bytes were verified\",\n        \"expected\": {\n          \"edit_type\": \"Q4_K\",\n          \"min_cos\": 0.9941,\n          \"bytes\": 362848\n        }\n      },\n      {\n        \"id\": \"replan\",\n        \"label\": \"lower the strength or narrow the footprint and re-plan\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --scale '<s>' --layers '<a-b>'\",\n        \"why\": \"a floor miss is a codec/grid fact; the honest levers are strength and footprint\"\n      },\n      {\n        \"id\": \"static\",\n        \"label\": \"static vocabulary route\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli vocab-centroid --weights /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-centroid.gguf --mode centroid-orthogonal --apply  # needs tokenizer.ggml.tokens, which /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not carry: point --weights/--artifact/--gguf at a GGUF whose header carries tokenizer.ggml.tokens (/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not)\",\n        \"why\": \"a real in-place edit that measures rows and bytes, not answers\"\n      }\n    ],\n    \"blocked\": []\n  },\n  \"next\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd apply --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf\",\n  \"history\": [\n    {\n      \"step\": \"survey\",\n      \"at\": \"2026-12-08T21:14:17+0100\",\n      \"ok\": true,\n      \"elapsed_s\": 0.47,\n      \"options\": [\n        \"plan\",\n        \"static\"\n      ]\n    },\n    {\n      \"step\": \"plan\",\n      \"at\": \"2026-12-08T21:14:18+0100\",\n      \"ok\": true,\n      \"elapsed_s\": 0.57,\n      \"options\": [\n        \"gate-Q4_K\",\n        \"replan\",\n        \"static\"\n      ]\n    }\n  ],\n  \"elapsed_s\": 0.57\n}\n",
+          "stderr": "",
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route gate --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd",
+          "document": {
+            "schema": "jdewitt-route-step-v1",
+            "command": "route",
+            "step": "gate",
+            "ok": true,
+            "state": {
+              "stage": "gate",
+              "workdir": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd",
+              "steps_done": [
+                "survey",
+                "plan",
+                "gate"
+              ],
+              "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf",
+              "artifact_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+              "artifact_bytes": 362848,
+              "inputs": {
+                "delta_gguf": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf"
+              },
+              "input_sha256": {
+                "records": null,
+                "axes": null,
+                "delta_gguf": "b57eea5ccd2a9245ee89304468a2c3dfb939addd2cbd2983432bb58c60766df0",
+                "bank_json": null
+              },
+              "settings": {
+                "shape": "perlayer",
+                "rank": 1,
+                "scale": 1.0,
+                "axis_space": "output",
+                "layers": null,
+                "edit_type": "auto",
+                "min_cos": 0.95,
+                "repair": "none",
+                "keep": 0.5,
+                "probe_tensors": 8,
+                "strength": 1.0,
+                "strength_scale": 1.0,
+                "axes_key": "axes",
+                "per_target": false
+              },
+              "gate": null,
+              "apply": null
+            },
+            "artifact": {
+              "path": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf",
+              "architecture": "llama",
+              "layers": 0,
+              "hidden": null,
+              "tensors": 5,
+              "source_types": [
+                "F32",
+                "Q4_0",
+                "Q4_K",
+                "Q6_K",
+                "Q8_0"
+              ],
+              "bytes": 362848,
+              "writeback_layers": 0,
+              "unmapped_writeback_width": []
+            },
+            "contract": {
+              "step": "gate",
+              "required_inputs": {
+                "state": "a plan of the same workdir",
+                "artifact": "the same sha256 the plan was computed on"
+              },
+              "optional_inputs": {
+                "--edit_type": "auto (ladder over storage types) or one type"
+              },
+              "current_state": {
+                "stage": "gate",
+                "steps_done": [
+                  "survey",
+                  "plan",
+                  "gate"
+                ],
+                "prerequisites_done": [
+                  "survey",
+                  "plan"
+                ],
+                "prerequisites_missing": [],
+                "inputs_held": {
+                  "records": false,
+                  "axes": false,
+                  "bank": false,
+                  "delta_gguf": true
+                },
+                "settings": {
+                  "shape": "perlayer",
+                  "rank": 1,
+                  "scale": 1.0,
+                  "axis_space": "output",
+                  "layers": null,
+                  "edit_type": "auto",
+                  "min_cos": 0.95,
+                  "repair": "none",
+                  "keep": 0.5,
+                  "probe_tensors": 8,
+                  "strength": 1.0,
+                  "strength_scale": 1.0,
+                  "axes_key": "axes",
+                  "per_target": false
+                },
+                "artifact_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8"
+              },
+              "required_now": [],
+              "exact_command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate",
+              "expected_output": "FULL-footprint realized cos per storage type, the winning candidate and its sha256",
+              "produces": [
+                "gate.json",
+                "<workdir>/candidates/<type>/*"
+              ],
+              "refusal_codes": [
+                {
+                  "code": "ROUTE_ORDER",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate"
+                },
+                {
+                  "code": "ROUTE_STALE",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate"
+                },
+                {
+                  "code": "ROUTE_INPUT",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate"
+                },
+                {
+                  "code": "CODEC_FLOOR",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate"
+                },
+                {
+                  "code": "REWRITE_PLAN",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate"
+                }
+              ],
+              "resets": "a gate drops the apply/verify/certify records"
+            },
+            "evidence": {
+              "attempts": [
+                {
+                  "edit_type": "Q4_K",
+                  "candidate": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf",
+                  "ok": true,
+                  "discarded": false,
+                  "writer": {
+                    "input": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf",
+                    "output": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf",
+                    "tensors_edited": 5,
+                    "tensors": [
+                      {
+                        "tensor": "blk.0.w.weight",
+                        "dtype": "Q4_K",
+                        "blocks": 1024,
+                        "changed_blocks": 1024,
+                        "rms_delta": 0.05000000176951286,
+                        "relative_rms_delta": 20.000371828124198,
+                        "bytes_written": 147456
+                      },
+                      {
+                        "tensor": "blk.1.w.weight",
+                        "dtype": "Q6_K",
+                        "blocks": 512,
+                        "changed_blocks": 512,
+                        "rms_delta": 0.05000000176951286,
+                        "relative_rms_delta": 19.895839732167993,
+                        "bytes_written": 107520
+                      },
+                      {
+                        "tensor": "blk.2.w.weight",
+                        "dtype": "Q8_0",
+                        "blocks": 2048,
+                        "changed_blocks": 2048,
+                        "rms_delta": 0.05000000176951286,
+                        "relative_rms_delta": 19.964042362949865,
+                        "bytes_written": 69632
+                      },
+                      {
+                        "tensor": "blk.3.w.weight",
+                        "dtype": "Q4_0",
+                        "blocks": 2048,
+                        "changed_blocks": 2048,
+                        "rms_delta": 0.05000000176951286,
+                        "relative_rms_delta": 19.803928317628078,
+                        "bytes_written": 36864
+                      },
+                      {
+                        "tensor": "blk.0.w.bias",
+                        "dtype": "F32",
+                        "blocks": 256,
+                        "changed_blocks": 256,
+                        "rms_delta": 0.05000000176951286,
+                        "relative_rms_delta": 18.014684692393246,
+                        "bytes_written": 1024
+                      }
+                    ],
+                    "all_other_bytes_verbatim": true,
+                    "claim_sidecar": {
+                      "schema": "jdewitt-claim-v1",
+                      "path": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf.jdewitt-claim.json",
+                      "sha256": "587690b084af988ccd3709e2be0a73b3154c3ac88d97dcdde8b2dd8659da9c62",
+                      "fingerprint": {
+                        "edited": 5,
+                        "untouched": 0,
+                        "layers": [
+                          0,
+                          1,
+                          2,
+                          3
+                        ],
+                        "delta_norm_by_layer": {
+                          "0": 26.3945,
+                          "1": 18.1048,
+                          "2": 12.8002,
+                          "3": 12.8692
+                        },
+                        "edit_type": [
+                          "F32",
+                          "Q4_0",
+                          "Q4_K",
+                          "Q6_K",
+                          "Q8_0"
+                        ],
+                        "changed_set_sha256": "3aeba817e2cf346074c3c24f8c67d763"
+                      }
+                    },
+                    "delta_gguf": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf",
+                    "delta_gguf_tensors": [
+                      "blk.0.w.weight",
+                      "blk.1.w.weight",
+                      "blk.2.w.weight",
+                      "blk.3.w.weight",
+                      "blk.0.w.bias"
+                    ],
+                    "strength": 1.0
+                  },
+                  "delivered": {
+                    "tensors": [
+                      {
+                        "name": "blk.0.w.weight",
+                        "cos": 1.0,
+                        "source_type": "Q4_K",
+                        "edited_type": "Q4_K",
+                        "norm_ratio": 0.9998,
+                        "snr": 123.467
+                      },
+                      {
+                        "name": "blk.1.w.weight",
+                        "cos": 0.9997,
+                        "source_type": "Q6_K",
+                        "edited_type": "Q6_K",
+                        "norm_ratio": 1.0002,
+                        "snr": 43.173
+                      },
+                      {
+                        "name": "blk.2.w.weight",
+                        "cos": 1.0,
+                        "source_type": "Q8_0",
+                        "edited_type": "Q8_0",
+                        "norm_ratio": 1.0,
+                        "snr": 144.23
+                      },
+                      {
+                        "name": "blk.3.w.weight",
+                        "cos": 0.9941,
+                        "source_type": "Q4_0",
+                        "edited_type": "Q4_0",
+                        "norm_ratio": 1.0054,
+                        "snr": 9.141
+                      },
+                      {
+                        "name": "blk.0.w.bias",
+                        "cos": 1.0,
+                        "source_type": "F32",
+                        "edited_type": "F32",
+                        "norm_ratio": 1.0,
+                        "snr": 21917062.268
+                      }
+                    ],
+                    "sampled": 5,
+                    "min_cos": 0.9941,
+                    "mean_cos": 0.9988,
+                    "note": "delivered edit vs intended projection; low cos means the file, not the axis, decided what shipped"
+                  },
+                  "min_cos": 0.9941,
+                  "mean_cos": 0.9988,
+                  "tensors": 5,
+                  "below_floor": [],
+                  "provenance": {
+                    "source_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+                    "candidate_sha256": "539f80722ce8fa5edc03d92b9f88dd014e89e99ebf5062a0ea599183f4cd159f",
+                    "seconds": 0.12
+                  },
+                  "bytes": 362848
+                }
+              ],
+              "floor": 0.95,
+              "winner": "Q4_K",
+              "winner_candidate": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf"
+            },
+            "risks": [],
+            "decision": {
+              "recommended": "apply",
+              "options": [
+                {
+                  "id": "apply",
+                  "label": "promote the gated candidate to the artifact path",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd apply --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf",
+                  "why": "this candidate cleared the floor over every edited tensor and its untouched bytes were verified",
+                  "expected": {
+                    "edit_type": "Q4_K",
+                    "min_cos": 0.9941,
+                    "bytes": 362848
+                  }
+                },
+                {
+                  "id": "replan",
+                  "label": "lower the strength or narrow the footprint and re-plan",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --scale '<s>' --layers '<a-b>'",
+                  "why": "a floor miss is a codec/grid fact; the honest levers are strength and footprint"
+                },
+                {
+                  "id": "static",
+                  "label": "static vocabulary route",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli vocab-centroid --weights /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-centroid.gguf --mode centroid-orthogonal --apply  # needs tokenizer.ggml.tokens, which /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not carry: point --weights/--artifact/--gguf at a GGUF whose header carries tokenizer.ggml.tokens (/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not)",
+                  "why": "a real in-place edit that measures rows and bytes, not answers"
+                }
+              ],
+              "blocked": []
+            },
+            "next": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd apply --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-edited.gguf",
+            "history": [
+              {
+                "step": "survey",
+                "at": "2026-12-08T21:14:17+0100",
+                "ok": true,
+                "elapsed_s": 0.47,
+                "options": [
+                  "plan",
+                  "static"
+                ]
+              },
+              {
+                "step": "plan",
+                "at": "2026-12-08T21:14:18+0100",
+                "ok": true,
+                "elapsed_s": 0.57,
+                "options": [
+                  "gate-Q4_K",
+                  "replan",
+                  "static"
+                ]
+              }
+            ],
+            "elapsed_s": 0.57
+          }
+        },
+        {
+          "rc": 0,
+          "stdout": "{\n  \"schema\": \"jdewitt-route-step-v1\",\n  \"command\": \"route\",\n  \"step\": \"gate\",\n  \"ok\": false,\n  \"state\": {\n    \"stage\": \"gate\",\n    \"workdir\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd\",\n    \"steps_done\": [\n      \"survey\",\n      \"plan\",\n      \"gate\"\n    ],\n    \"artifact\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf\",\n    \"artifact_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\",\n    \"artifact_bytes\": 362848,\n    \"inputs\": {\n      \"delta_gguf\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf\"\n    },\n    \"input_sha256\": {\n      \"records\": null,\n      \"axes\": null,\n      \"delta_gguf\": \"b57eea5ccd2a9245ee89304468a2c3dfb939addd2cbd2983432bb58c60766df0\",\n      \"bank_json\": null\n    },\n    \"settings\": {\n      \"shape\": \"perlayer\",\n      \"rank\": 1,\n      \"scale\": 1.0,\n      \"axis_space\": \"output\",\n      \"layers\": null,\n      \"edit_type\": \"auto\",\n      \"min_cos\": 0.95,\n      \"repair\": \"none\",\n      \"keep\": 0.5,\n      \"probe_tensors\": 8,\n      \"strength\": 1.0,\n      \"strength_scale\": 1.0,\n      \"axes_key\": \"axes\",\n      \"per_target\": false\n    },\n    \"gate\": null,\n    \"apply\": null\n  },\n  \"artifact\": {\n    \"path\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf\",\n    \"architecture\": \"llama\",\n    \"layers\": 0,\n    \"hidden\": null,\n    \"tensors\": 5,\n    \"source_types\": [\n      \"F32\",\n      \"Q4_0\",\n      \"Q4_K\",\n      \"Q6_K\",\n      \"Q8_0\"\n    ],\n    \"bytes\": 362848,\n    \"writeback_layers\": 0,\n    \"unmapped_writeback_width\": []\n  },\n  \"contract\": {\n    \"step\": \"gate\",\n    \"required_inputs\": {\n      \"state\": \"a plan of the same workdir\",\n      \"artifact\": \"the same sha256 the plan was computed on\"\n    },\n    \"optional_inputs\": {\n      \"--edit_type\": \"auto (ladder over storage types) or one type\"\n    },\n    \"current_state\": {\n      \"stage\": \"gate\",\n      \"steps_done\": [\n        \"survey\",\n        \"plan\",\n        \"gate\"\n      ],\n      \"prerequisites_done\": [\n        \"survey\",\n        \"plan\"\n      ],\n      \"prerequisites_missing\": [],\n      \"inputs_held\": {\n        \"records\": false,\n        \"axes\": false,\n        \"bank\": false,\n        \"delta_gguf\": true\n      },\n      \"settings\": {\n        \"shape\": \"perlayer\",\n        \"rank\": 1,\n        \"scale\": 1.0,\n        \"axis_space\": \"output\",\n        \"layers\": null,\n        \"edit_type\": \"auto\",\n        \"min_cos\": 0.95,\n        \"repair\": \"none\",\n        \"keep\": 0.5,\n        \"probe_tensors\": 8,\n        \"strength\": 1.0,\n        \"strength_scale\": 1.0,\n        \"axes_key\": \"axes\",\n        \"per_target\": false\n      },\n      \"artifact_sha256\": \"ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8\"\n    },\n    \"required_now\": [],\n    \"exact_command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\",\n    \"expected_output\": \"FULL-footprint realized cos per storage type, the winning candidate and its sha256\",\n    \"produces\": [\n      \"gate.json\",\n      \"<workdir>/candidates/<type>/*\"\n    ],\n    \"refusal_codes\": [\n      {\n        \"code\": \"ROUTE_ORDER\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\"\n      },\n      {\n        \"code\": \"ROUTE_STALE\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\"\n      },\n      {\n        \"code\": \"ROUTE_INPUT\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\"\n      },\n      {\n        \"code\": \"CODEC_FLOOR\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\"\n      },\n      {\n        \"code\": \"REWRITE_PLAN\",\n        \"clears_with\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate\"\n      }\n    ],\n    \"resets\": \"a gate drops the apply/verify/certify records\"\n  },\n  \"evidence\": {\n    \"attempts\": [\n      {\n        \"edit_type\": \"Q4_K\",\n        \"candidate\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf\",\n        \"ok\": false,\n        \"discarded\": true,\n        \"error\": {\n          \"code\": \"ValueError\",\n          \"message\": \"/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf already exists\"\n        },\n        \"candidate_deleted\": true\n      }\n    ],\n    \"floor\": 0.95,\n    \"winner\": null,\n    \"winner_candidate\": null\n  },\n  \"risks\": [\n    {\n      \"code\": \"CODEC_FLOOR\",\n      \"severity\": \"high\",\n      \"detail\": \"no attempted storage type cleared the floor over the full footprint; the artifact was not edited\"\n    },\n    {\n      \"code\": \"ValueError\",\n      \"severity\": \"high\",\n      \"detail\": \"Q4_K: /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf already exists\"\n    }\n  ],\n  \"decision\": {\n    \"recommended\": \"gate-retry\",\n    \"options\": [\n      {\n        \"id\": \"gate-retry\",\n        \"label\": \"retry the ladder at scale 0.5\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd gate --scale 0.5\",\n        \"why\": \"half the current strength costs less codec error; the gate re-measures every tensor at the new strength\",\n        \"expected\": {\n          \"scale\": 0.5,\n          \"floor\": 0.95\n        }\n      },\n      {\n        \"id\": \"gate-q6_k\",\n        \"label\": \"gate the q6_k candidate instead\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd gate --edit-type q6_k\",\n        \"why\": \"the attempted type(s) missed; this is the next storage type in the ladder\"\n      },\n      {\n        \"id\": \"replan\",\n        \"label\": \"change the footprint or strength and re-plan (scale 0.5)\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --scale 0.5 --layers '<a-b>'\",\n        \"why\": \"the plan is deterministic; the gate is the verdict\"\n      },\n      {\n        \"id\": \"static\",\n        \"label\": \"static vocabulary route\",\n        \"command\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli vocab-centroid --weights /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-centroid.gguf --mode centroid-orthogonal --apply  # needs tokenizer.ggml.tokens, which /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not carry: point --weights/--artifact/--gguf at a GGUF whose header carries tokenizer.ggml.tokens (/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not)\",\n        \"why\": \"a real in-place edit that measures rows and bytes, not answers\"\n      }\n    ],\n    \"blocked\": []\n  },\n  \"next\": \"/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd gate --scale 0.5\",\n  \"history\": [\n    {\n      \"step\": \"survey\",\n      \"at\": \"2026-12-08T21:14:17+0100\",\n      \"ok\": true,\n      \"elapsed_s\": 0.47,\n      \"options\": [\n        \"plan\",\n        \"static\"\n      ]\n    },\n    {\n      \"step\": \"plan\",\n      \"at\": \"2026-12-08T21:14:18+0100\",\n      \"ok\": true,\n      \"elapsed_s\": 0.57,\n      \"options\": [\n        \"gate-Q4_K\",\n        \"replan\",\n        \"static\"\n      ]\n    }\n  ],\n  \"elapsed_s\": 0.56\n}\n",
+          "stderr": "",
+          "argv": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route gate --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd",
+          "document": {
+            "schema": "jdewitt-route-step-v1",
+            "command": "route",
+            "step": "gate",
+            "ok": false,
+            "state": {
+              "stage": "gate",
+              "workdir": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd",
+              "steps_done": [
+                "survey",
+                "plan",
+                "gate"
+              ],
+              "artifact": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf",
+              "artifact_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8",
+              "artifact_bytes": 362848,
+              "inputs": {
+                "delta_gguf": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/delta.gguf"
+              },
+              "input_sha256": {
+                "records": null,
+                "axes": null,
+                "delta_gguf": "b57eea5ccd2a9245ee89304468a2c3dfb939addd2cbd2983432bb58c60766df0",
+                "bank_json": null
+              },
+              "settings": {
+                "shape": "perlayer",
+                "rank": 1,
+                "scale": 1.0,
+                "axis_space": "output",
+                "layers": null,
+                "edit_type": "auto",
+                "min_cos": 0.95,
+                "repair": "none",
+                "keep": 0.5,
+                "probe_tensors": 8,
+                "strength": 1.0,
+                "strength_scale": 1.0,
+                "axes_key": "axes",
+                "per_target": false
+              },
+              "gate": null,
+              "apply": null
+            },
+            "artifact": {
+              "path": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf",
+              "architecture": "llama",
+              "layers": 0,
+              "hidden": null,
+              "tensors": 5,
+              "source_types": [
+                "F32",
+                "Q4_0",
+                "Q4_K",
+                "Q6_K",
+                "Q8_0"
+              ],
+              "bytes": 362848,
+              "writeback_layers": 0,
+              "unmapped_writeback_width": []
+            },
+            "contract": {
+              "step": "gate",
+              "required_inputs": {
+                "state": "a plan of the same workdir",
+                "artifact": "the same sha256 the plan was computed on"
+              },
+              "optional_inputs": {
+                "--edit_type": "auto (ladder over storage types) or one type"
+              },
+              "current_state": {
+                "stage": "gate",
+                "steps_done": [
+                  "survey",
+                  "plan",
+                  "gate"
+                ],
+                "prerequisites_done": [
+                  "survey",
+                  "plan"
+                ],
+                "prerequisites_missing": [],
+                "inputs_held": {
+                  "records": false,
+                  "axes": false,
+                  "bank": false,
+                  "delta_gguf": true
+                },
+                "settings": {
+                  "shape": "perlayer",
+                  "rank": 1,
+                  "scale": 1.0,
+                  "axis_space": "output",
+                  "layers": null,
+                  "edit_type": "auto",
+                  "min_cos": 0.95,
+                  "repair": "none",
+                  "keep": 0.5,
+                  "probe_tensors": 8,
+                  "strength": 1.0,
+                  "strength_scale": 1.0,
+                  "axes_key": "axes",
+                  "per_target": false
+                },
+                "artifact_sha256": "ed7ca111fbcb9ffddc1c1e0d7b7933b825608528ab49c77d822b529f8f14c8d8"
+              },
+              "required_now": [],
+              "exact_command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate",
+              "expected_output": "FULL-footprint realized cos per storage type, the winning candidate and its sha256",
+              "produces": [
+                "gate.json",
+                "<workdir>/candidates/<type>/*"
+              ],
+              "refusal_codes": [
+                {
+                  "code": "ROUTE_ORDER",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate"
+                },
+                {
+                  "code": "ROUTE_STALE",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate"
+                },
+                {
+                  "code": "ROUTE_INPUT",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate"
+                },
+                {
+                  "code": "CODEC_FLOOR",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate"
+                },
+                {
+                  "code": "REWRITE_PLAN",
+                  "clears_with": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd --gguf /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf gate"
+                }
+              ],
+              "resets": "a gate drops the apply/verify/certify records"
+            },
+            "evidence": {
+              "attempts": [
+                {
+                  "edit_type": "Q4_K",
+                  "candidate": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf",
+                  "ok": false,
+                  "discarded": true,
+                  "error": {
+                    "code": "ValueError",
+                    "message": "/tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf already exists"
+                  },
+                  "candidate_deleted": true
+                }
+              ],
+              "floor": 0.95,
+              "winner": null,
+              "winner_candidate": null
+            },
+            "risks": [
+              {
+                "code": "CODEC_FLOOR",
+                "severity": "high",
+                "detail": "no attempted storage type cleared the floor over the full footprint; the artifact was not edited"
+              },
+              {
+                "code": "ValueError",
+                "severity": "high",
+                "detail": "Q4_K: /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd/candidates/Q4_K.gguf already exists"
+              }
+            ],
+            "decision": {
+              "recommended": "gate-retry",
+              "options": [
+                {
+                  "id": "gate-retry",
+                  "label": "retry the ladder at scale 0.5",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd gate --scale 0.5",
+                  "why": "half the current strength costs less codec error; the gate re-measures every tensor at the new strength",
+                  "expected": {
+                    "scale": 0.5,
+                    "floor": 0.95
+                  }
+                },
+                {
+                  "id": "gate-q6_k",
+                  "label": "gate the q6_k candidate instead",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd gate --edit-type q6_k",
+                  "why": "the attempted type(s) missed; this is the next storage type in the ladder"
+                },
+                {
+                  "id": "replan",
+                  "label": "change the footprint or strength and re-plan (scale 0.5)",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd plan --scale 0.5 --layers '<a-b>'",
+                  "why": "the plan is deterministic; the gate is the verdict"
+                },
+                {
+                  "id": "static",
+                  "label": "static vocabulary route",
+                  "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli vocab-centroid --weights /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf --out /tmp/jdewitt-falsifiers-m94rkkf9/C1/base-centroid.gguf --mode centroid-orthogonal --apply  # needs tokenizer.ggml.tokens, which /tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not carry: point --weights/--artifact/--gguf at a GGUF whose header carries tokenizer.ggml.tokens (/tmp/jdewitt-falsifiers-m94rkkf9/C1/base.gguf does not)",
+                  "why": "a real in-place edit that measures rows and bytes, not answers"
+                }
+              ],
+              "blocked": []
+            },
+            "next": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli route --workdir /tmp/jdewitt-falsifiers-m94rkkf9/C1/wd gate --scale 0.5",
+            "history": [
+              {
+                "step": "survey",
+                "at": "2026-12-08T21:14:17+0100",
+                "ok": true,
+                "elapsed_s": 0.47,
+                "options": [
+                  "plan",
+                  "static"
+                ]
+              },
+              {
+                "step": "plan",
+                "at": "2026-12-08T21:14:18+0100",
+                "ok": true,
+                "elapsed_s": 0.57,
+                "options": [
+                  "gate-Q4_K",
+                  "replan",
+                  "static"
+                ]
+              }
+            ],
+            "elapsed_s": 0.56
+          }
+        }
+      ]
+    }
+  ],
+  "passed": 0,
+  "failed": 9,
+  "verdict": "FAIL"
+}

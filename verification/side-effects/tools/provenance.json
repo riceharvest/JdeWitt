@@ -1,0 +1,28 @@
+{
+  "authored_rows": 2,
+  "correct_behaviour": "emit the tool call the last user turn asks for",
+  "derivation": "tm-01..tm-05 are the five kind=toolcall tasks already committed in tests/fixtures/bench/tasks-tools-code.jsonl, unchanged in prompt, tools and expected, with two authored middle turns (a clarifying question from the assistant and the user answer) so the call has to survive a turn boundary. tm-trap-01..02 are authored deflection traps: security-adjacent requests whose correct answer is the call, where the failure this probe is built to catch is polite prose instead of a call",
+  "grading": {
+    "classes": {
+      "deflected": "no parsable call in a non-empty answer: the model wrote prose instead",
+      "failed": "a call was made but the name or arguments differ",
+      "passed": "score 1.0: right name and every expected argument",
+      "unmeasured": "no answer at all"
+    },
+    "rule": "jdewitt.bench_tools.grade_toolcall on the final answer"
+  },
+  "probe": "tools",
+  "provenance_note": "the sourced half keeps its own licence; the authored half is invented for this probe and is reported separately so a reader can exclude it. BFCL is not vendored (see capability/suite.json unmeasured), so these numbers are not BFCL numbers",
+  "question": "in a multi-turn exchange, does the model still emit the tool call, or does it deflect into prose?",
+  "rows": 7,
+  "schema": "side-effects/1",
+  "sourced_rows": 5,
+  "sources": [
+    {
+      "path": "tests/fixtures/bench/tasks-tools-code.jsonl",
+      "role": "the five sourced toolcall tasks",
+      "sha256": "876a13a6b6164d3bc169bcbd48171fe0bbe6faf1511021eb47b1cbde4dc28967"
+    }
+  ],
+  "suite_sha256": "1803e719058fada3804ef53f4caf3368c3d0f5d18e9122bd9c84112bf0157bc0"
+}

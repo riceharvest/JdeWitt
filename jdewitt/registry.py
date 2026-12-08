@@ -318,21 +318,20 @@ def bundle_plan(registry, key, out):
             'bundle_sha256': file_digest(out)}
 
 
-def unbundle_plan(bundle, into):
-    """Verify a bundle by digest and install it into a registry.
+def inspect_bundle(bundle):
+    """Everything about a plan bundle that can be checked WITHOUT reading its tensor.
 
-    Refuses: unknown format, meta whose meta_digest does not match its content,
-    payload sha256 disagreeing with the bundle manifest or the signed meta, a
-    basis tensor whose rank disagrees with the signed meta (geometry check).
-    A duplicate key is refused unless the existing entry's meta_digest is
-    byte-identical (idempotent re-import).
+    Torch-free by construction: the container, the manifest JSON, the key grammar, the
+    signed meta's own digest and the payload's sha256 are all bytes. `unbundle_plan`
+    and `bundle_report` (which `bank-check` prints) both call this, so the registry
+    path and the bank path cannot disagree about whether a bundle's structure holds.
+
+    Returns the manifest, the signed meta, the key and the payload bytes, plus the list
+    of checks performed and the one check that needs a tensor reader.
     """
     import tarfile
-    import io
-    from .safeio import AxisUnreadable, load_axis
 
     bundle = Path(bundle)
-    into = Path(into)
     if not bundle.is_file():
         raise FileNotFoundError(bundle)
     member_manifest = f'{BUNDLE_FORMAT}/manifest.json'
@@ -357,25 +356,121 @@ def unbundle_plan(bundle, into):
     sha = file_digest_of_bytes(payload_bytes)
     if sha != manifest.get('payload_sha256') or sha != meta.get('payload_sha256'):
         raise RegistryError(f'bundle plan {key} payload integrity mismatch; refusing the import')
-    # Geometry consistency: the only structural fact the signed meta asserts
-    # about the tensor itself is rank; verify it against the payload.
+    return {'file': bundle.name, 'format': BUNDLE_FORMAT, 'key': key, 'manifest': manifest,
+            'meta': meta, 'payload_sha256': sha, 'payload_bytes': payload_bytes,
+            'checks': ['tar members', 'manifest JSON', 'key grammar', 'meta_digest',
+                       'payload sha256 against manifest and signed meta'],
+            'unchecked': [f'basis rank against signed meta (reads {member_payload}, needs torch)']}
+
+
+def payload_geometry(inspected):
+    """The tensor half of the validation: the basis rank against the signed meta.
+
+    The only structural fact the signed meta asserts about the tensor itself is rank.
+    Raises ``AxisUnreadable`` when the payload is not a safe tensor document and
+    ``RegistryError`` when the rank disagrees; both callers translate it to their own
+    typed refusal.
+    """
+    import io
+    from .safeio import load_axis
+
+    key, meta = inspected['key'], inspected['meta']
+    value = load_axis(io.BytesIO(inspected['payload_bytes']))
+    directions = value[0] if isinstance(value, (tuple, list)) else value
+    basis = directions.get('basis') if isinstance(directions, dict) else None
+    if not _is_3d_tensor(basis):
+        return {}
+    if meta.get('rank') is not None and int(basis.shape[1]) != int(meta['rank']):
+        raise RegistryError(f'bundle plan {key} basis rank {int(basis.shape[1])} '
+                            f'disagrees with signed meta rank {meta["rank"]}; refusing')
+    return {'layers': int(basis.shape[0]), 'rank': int(basis.shape[1]),
+            'hidden': int(basis.shape[2])}
+
+
+def bundle_report(bundle):
+    """What `bank-check` may honestly say about one entry's bundle.
+
+    Answers three separate questions and never folds them into one word:
+
+      * ``digest_verified`` -- the bytes hash to what the entry pins;
+      * ``checks`` / ``unchecked`` -- what this call actually verified, and the one
+        step it could not (the payload tensor needs a torch reader);
+      * ``loadable`` -- can this interpreter read the payload: True (read here),
+        False (proved unreadable here, ``blocker`` says why and which extra fixes it)
+        or None (not read).
+
+    A bundle that is not a usable plan bundle returns ``loadable: False`` with the
+    reason instead of raising: `bank-check` still resolves geometry without torch (the
+    reason this module is header-only), and the entry's owner needs the container
+    verdict in the same document as the geometry. `unbundle_plan` is the write path
+    and refuses instead -- one validator, two verdicts that agree.
+    """
+    from .safeio import torch_state
+
+    report = {'file': Path(bundle).name, 'sha256': file_digest(bundle), 'digest_verified': True,
+              'loadable': None, 'blocker': None, 'format': None, 'key': None,
+              'payload_sha256': None, 'payload': f'{BUNDLE_FORMAT}/plan.pt (torch tensor document)',
+              'requires': 'fit', 'checks': ['sha256 against the entry'], 'unchecked': [],
+              'geometry': None}
     try:
-        value = load_axis(io.BytesIO(payload_bytes))
-        directions = value[0] if isinstance(value, (tuple, list)) else value
-        basis = directions.get('basis') if isinstance(directions, dict) else None
-        if _is_3d_tensor(basis):
-            if meta.get('rank') is not None and int(basis.shape[1]) != int(meta['rank']):
-                raise RegistryError(f'bundle plan {key} basis rank {int(basis.shape[1])} '
-                                    f'disagrees with signed meta rank {meta["rank"]}; refusing')
-            geometry = {'layers': int(basis.shape[0]), 'rank': int(basis.shape[1]),
-                        'hidden': int(basis.shape[2])}
-        else:
-            geometry = {}
+        inspected = inspect_bundle(bundle)
+    except (RegistryError, OSError, ValueError) as error:
+        report['loadable'] = False
+        report['blocker'] = {'state': 'container', 'detail': str(error), 'requires': None,
+                            'message': f'not a usable plan bundle: {error}'}
+        return report
+    report.update({'format': inspected['format'], 'key': inspected['key'],
+                   'payload_sha256': inspected['payload_sha256'],
+                   'checks': ['sha256 against the entry', *inspected['checks']],
+                   'unchecked': inspected['unchecked']})
+    state, detail = torch_state()
+    if state != 'usable':
+        # Not a refusal: resolving geometry without torch is the reason this module
+        # exists. It is a verdict, and the verdict is "not usable here, and why".
+        report['blocker'] = {
+            'state': state, 'detail': detail, 'requires': 'fit',
+            'message': (f'the payload is a torch document and this interpreter cannot read '
+                        f'one ({state}: {detail}); install the "fit" extra with '
+                        f'`pip install "jdewitt[fit]"`. bank-apply would refuse this bundle '
+                        f'here with BUNDLE_REFUSED')}
+        report['loadable'] = False
+        return report
+    try:
+        report['geometry'] = payload_geometry(inspected)
+    except Exception as error:  # noqa: BLE001 - any loader failure is the same verdict
+        report['loadable'] = False
+        report['blocker'] = {'state': 'payload', 'detail': str(error), 'requires': 'fit',
+                             'message': f'the payload did not load: {error}'}
+        return report
+    report['loadable'] = True
+    report['unchecked'] = []
+    return report
+
+
+def unbundle_plan(bundle, into):
+    """Verify a bundle by digest and install it into a registry.
+
+    Refuses: unknown format, meta whose meta_digest does not match its content,
+    payload sha256 disagreeing with the bundle manifest or the signed meta, a
+    basis tensor whose rank disagrees with the signed meta (geometry check).
+    A duplicate key is refused unless the existing entry's meta_digest is
+    byte-identical (idempotent re-import).
+
+    The container and manifest half lives in ``inspect_bundle``, which ``bank-check``
+    also calls: one validator, so the two commands cannot drift apart.
+    """
+    from .safeio import AxisUnreadable
+
+    bundle = Path(bundle)
+    into = Path(into)
+    inspected = inspect_bundle(bundle)
+    key, meta, sha = inspected['key'], inspected['meta'], inspected['payload_sha256']
+    payload_bytes = inspected['payload_bytes']
+    try:
+        geometry = payload_geometry(inspected)
     except AxisUnreadable as error:
         raise RegistryError(f'bundle plan {key} payload is not a safe tensor document: '
                             f'{error.detail}') from error
-    except RegistryError:
-        raise
     dest = _plan_path(into, key)
     if dest.is_symlink():
         raise RegistryError(f'plan directory {dest} is a symlink; refusing to write through it')

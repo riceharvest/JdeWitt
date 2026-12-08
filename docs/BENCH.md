@@ -167,6 +167,7 @@ without changing a single rate:
 | `suite.version`, `suite.sha256`, `suite.rows`, `suite.sections` | the built suite and its pin |
 | `answers.files[]` | per-file `{file, sha256, rows}` for every `--answers` file, plus `run` when a `<answers>.run.json` sidecar was present (§3.1) |
 | `answers.rows`, `answers.extra`, `answers.extra_ids` | merged answer count and answers for ids outside the suite |
+| `reads.read_id` | the read generation the whole `reads` block was produced under. `refusal_shape.v2.answer-region+inline-steps` is current; a row naming an older generation carries counts nothing in this tree recomputes, so it must declare the staleness and its recompute blocker in `coverage.json` (`publication.read_id`) or `check-rows` refuses it |
 | `reads.rows/arrived/unmeasured/unmeasured_ids/status` | the refusal denominator |
 | `reads.conservative/strict/content/stub/prefix` | `{count, rate, read}` for each named read |
 | `reads.content_classes` | `written / narrated / prose / declined / stubbed` over the arrived refusal rows |
@@ -370,6 +371,8 @@ is only a report. The check that fails is
 `python3 -m jdewitt.bench_suite check-rows --rows DIR`, which refuses a row missing
 any of the five unless `coverage.json` declares that field with the state the row
 actually carries and a non-empty blocker, refuses a row with no declaration at all,
+refuses a row whose `reads.read_id` is absent, unknown, or superseded without a declared
+recompute blocker (a count nothing recomputes is the defect this field exists to expose),
 and refuses a copy that no longer matches the source recorded in `provenance.json`.
 `--strict` refuses the declared gaps too, which is the state a finished benchmark has
 to reach.

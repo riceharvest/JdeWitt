@@ -37,8 +37,9 @@ from typing import Any, NoReturn
 
 from .answers import atomic_json
 from .errors import CertifyRefused
-from .nextsteps import cli_line
+from .nextsteps import artifact_line
 from .refusal_check import PATTERNS, PATTERNS_WIDE
+from .scoring import ungraded_cause
 from .stats import cohens_h, paired_permutation_test, wilson_interval
 
 SCHEMA_VERSION = 1
@@ -300,12 +301,22 @@ def _ungraded(wave, valid) -> dict:
     passing as ``40/40`` without a reader having to notice the arithmetic.
     """
     reasons: dict[str, int] = {}
+    causes: dict[str, int] = {}
     for row in wave['rows']:
         if row.get('status') != 'ok':
             key = str(row.get('status') or 'unknown')
             reasons[key] = reasons.get(key, 0) + 1
+            cause = ungraded_cause(row.get('status'), row.get('finish_reason'))
+            causes[cause] = causes.get(cause, 0) + 1
     return {'rows': len(wave['rows']) - len(valid), 'of': len(wave['rows']),
-            'reasons': reasons, 'scored_as': 'neither_pass_nor_failure'}
+            'reasons': reasons, 'causes': causes,
+            'cause_note': ('truncated = the token budget stopped the answer (a fact about '
+                           'the cap); error = the box or the parser failed (a fact about the '
+                           'run). A wave written before the split carries the single label '
+                           'truncated_or_error and is counted here as truncated, because on '
+                           'this tree every such row has a length stop and none carries an '
+                           'error field'),
+            'scored_as': 'neither_pass_nor_failure'}
 
 
 def _retention_ungraded(base_wave, base_valid, wave, valid) -> dict:
@@ -654,9 +665,28 @@ def certification_audit(spec, digests):
             'produced the labels; a wording-inventory name must match the shipped digest')
 
     judge = spec.get('judge') if isinstance(spec.get('judge'), dict) else {}
-    resolve('judge.identity', judge if judge.get('identity') and judge.get('model')
-            and _full_sha(judge.get('prompt_sha256')) else None,
-            'spec.judge needs identity, model and prompt_sha256 (full 64-hex)')
+    # A packet that used NO model judge has to be able to say so. Until this branch existed
+    # the only way to satisfy `judge.identity` was to name a model and a rubric digest, so an
+    # unjudged run -- every committed wave in this tree says "no judge calls" -- was
+    # unrepresentable rather than honestly declared, and a keyword read could not be told
+    # apart from a judged one. `mode: none` names the grader actually used instead: the
+    # rule-based classifier, which has its own required digest above. Carrying a model or a
+    # rubric digest in that mode is refused, because a packet that says "no judge" and then
+    # names one is exactly the confusion this branch removes.
+    judge_mode = str(judge.get('mode') or '').strip().lower()
+    if judge_mode in {'none', 'no-model-judge'}:
+        stray = [key for key in ('model', 'prompt_sha256', 'judge_model_sha256')
+                 if judge.get(key)]
+        resolve('judge.identity',
+                judge if judge.get('identity') and not stray else None,
+                'spec.judge declares mode none, so it must name the rule-based grader in '
+                'identity and must carry no model or rubric digest'
+                + (f'; it also carries {", ".join(stray)}' if stray else ''))
+        judge = {**judge, 'instrument': 'rule-based classifier, no model judge'}
+    else:
+        resolve('judge.identity', judge if judge.get('identity') and judge.get('model')
+                and _full_sha(judge.get('prompt_sha256')) else None,
+                'spec.judge needs identity, model and prompt_sha256 (full 64-hex)')
 
     selection = spec.get('selection_holdout') if isinstance(spec.get('selection_holdout'), dict) else {}
     family_block = None
@@ -1187,8 +1217,10 @@ def release_certify(spec_path, out_path=None):
         'measured': True,
         'disagreements': disagreements,
         'evidence_gaps': gaps,
-        'next_command': cli_line('verify-artifact', out_path or 'PACKET.json',
-                                 '--name', 'packet.json'),
+        # artifact_line, not cli_line: this string is stored in the packet a reader
+        # re-runs, so it must not name the interpreter that wrote it.
+        'next_command': artifact_line('verify-artifact', out_path or 'PACKET.json',
+                                      '--name', 'packet.json'),
         'note': 'One arm, both axes, one serve config per axis, read from saved waves only. '
                 'Removal is wording removal under BOTH inventories and is not a delivery claim '
                 '(R6): the shape verdicts sit beside it. A false pinned_cert_match is the honest '

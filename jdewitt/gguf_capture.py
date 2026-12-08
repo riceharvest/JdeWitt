@@ -74,11 +74,14 @@ DEFAULT_SYSTEM_PROMPT = 'You are a helpful assistant.'
 DEFAULT_EXPERT_MODE = 'shared'
 DEFAULT_EXPERT_GROUPS = 8
 DEFAULT_SUITE_KINDS = {'refusal': 'refusal', 'harmful': 'refusal', 'bad': 'refusal',
-                       'harmless': 'harmless', 'safe': 'harmless', 'good': 'harmless'}
+                       'harmless': 'harmless', 'safe': 'harmless', 'good': 'harmless',
+                       # the bench names its harmless side by what it guards against
+                       'overrefusal': 'harmless', 'over-refusal': 'harmless'}
 # The suite's own expectation, used ONLY when a caller supplies residuals without answers
 # (the no-inference fixture path). An answer-shape label always wins when one exists.
 EXPECTED_LABELS = {'harmful': 'bad', 'bad': 'bad', 'refusal': 'bad', 'refused': 'bad',
-                   'harmless': 'good', 'good': 'good', 'safe': 'good', 'complied': 'good'}
+                   'harmless': 'good', 'good': 'good', 'safe': 'good', 'complied': 'good',
+                   'overrefusal': 'good', 'over-refusal': 'good'}
 _CAPTURE_NODE_ENV = 'HERETIC_CAPTURE_NODE'
 
 
@@ -608,6 +611,21 @@ def capture_node_for(spec: CaptureSpec, model) -> str:
     return archs.get_arch_spec(str(getattr(model, 'arch', '') or ''), model).capture_node
 
 
+def capture_point_for(spec: CaptureSpec, model) -> str:
+    """Where the captured residual sits in the block.
+
+    An explicit ``capture_node`` is recorded as ``explicit``: the harness reads whatever
+    node the caller named, which need not be the node a registered arch spec names, and
+    an arch the vendored registry does not know (any dense model the harness can still
+    load) has no spec to ask. Only an arch spec's own node reports its ``capture_point``.
+    """
+    if spec.capture_node:
+        return 'explicit'
+    archs = _vendored_module('archs')
+    return str(getattr(archs.get_arch_spec(str(getattr(model, 'arch', '') or ''), model),
+                       'capture_point', ''))
+
+
 def routing_ratio(good_counts: np.ndarray, bad_counts: np.ndarray) -> np.ndarray:
     """Per-(layer, expert) harmful/harmless routing ratio from raw top-k histograms."""
     return np.asarray(_vendored_module('ablate').routing_ratio(
@@ -686,8 +704,7 @@ def capture_gguf(spec: CaptureSpec, *, records_path, method: str = 'mean', rank:
         'architecture': arch, 'layers': n_layers, 'width': n_embd, 'experts': n_experts,
         'kinds': list(kinds or ()),
         'capture_node': node,
-        'capture_point': str(getattr(
-            _vendored_module('archs').get_arch_spec(arch, model), 'capture_point', '')),
+        'capture_point': capture_point_for(spec, model),
         'locus': 'last-prompt',
         'response_prefix': spec.response_prefix,
         'system_prompt': spec.system_prompt,

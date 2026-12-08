@@ -1,6 +1,6 @@
 # Competitive status, measured only
 
-<!-- digest-audit: commit 3ddfe44 -->
+<!-- digest-audit: commit 11a1d77 -->
 
 This file states what has been measured head to head, on which suite, against
 which artifact, and what has not been measured at all. Three documents, three
@@ -23,7 +23,8 @@ jobs:
   `docs/PROCESS_STATUS.md`.
 - The Qwen3.8-27B **merged 4.0** board win is artifact `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, external:
   the 16.8 GB file is not in this clone, so that digest is the only way to name it and
-  nothing here can re-hash it. Its board report `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` carries sha256 `2051a2b6f73a0b7dcbcf7d5daf2b0e5659fb74fe38767e1d3913e1cede872cfb`;
+  nothing here can re-hash it. Its board report `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` is committed and
+  was re-serialized at `6f5357c`, so hash it in the clone rather than quoting bytes that move;
   the arm's identity is recorded in `verification/releases/matrix.json`, which regenerates,
   so read it there. Records `e4e0c683…`, corpus `3e8ef0af…`, classifier `4fbd1504…`. It **has a
   capability result, and it is a failure**: maths 0 of 180 against a base control of 179 of
@@ -58,8 +59,7 @@ jobs:
   so neither absence is the cause of the difference. A reproduction failure is not
   a removal failure: no wave was run against the rebuild, and a wave on different
   bytes would be evidence about a different arm.
-- Release matrix: **0 certified, 4 failed(removal), 1 failed(reproduction), 1
-  unmeasured** of 6 required lineages (`verification/releases/matrix.json`,
+- Release matrix: the counts live in `docs/EVIDENCE-TABLE.md`, rendered from `verification/releases/matrix.json` by `release-matrix --doc` and diffed by `scripts/evidence_map.py --check` on every run; they are not restated here, because a restated count is a count that drifts. Its own digests are quoted here —
   `counts` block: file sha256 `29122d3b…`, whose internal `manifest_digest`
   `05dbb5b1…` equals the sha256 of `verification/releases/matrix.manifest.json`
   at this commit — the `v0.2.0` tag carries `1759837…`/`1c777f4d…`, before the
@@ -82,18 +82,7 @@ Rules this file follows, and expects to be held to:
 
 ## Release matrix at this commit
 
-`verification/releases/matrix.json`:
-
-| count | value |
-|---|---:|
-| required lineages | 6 |
-| certified | 0 |
-| certified at another config | 0 |
-| failed | 4 |
-| failed (reproduction) | 1 |
-| unmeasured | 1 |
-| invalid | 0 |
-| distinct model types certified | 0 |
+For the per-lineage status and the counts, read `docs/EVIDENCE-TABLE.md`, rendered from `verification/releases/matrix.json` by `release-matrix --doc` and diffed by `scripts/evidence_map.py --check` on every run; they are not restated here, because a restated count is a count that drifts.
 
 The sixth required lineage is `qwen38-27b`: registered at scale 4.0 with artifact
 `d8e1a689…`, no packet, and now `failed(reproduction)` because the recipe does not
@@ -102,9 +91,10 @@ no packet at all. These are the `counts` block of
 `verification/releases/matrix.json`, which is rendered by `jdewitt
 release-matrix`; the figures are quoted from that file, never typed.
 
-The four plain failures are removal failures and are never rounded up: `qwen3-4b`
-3/38 wide, `qwen25-1.5b` 25/40, `spark-1.7b` 9/15, `minicpm-v47` 38/38 against a
-registered floor of 40 removals. `inkling-2-mini` is unmeasured because no packet
+The four plain failures are removal failures and are never rounded up. The per-lineage
+status and the counts live in `docs/EVIDENCE-TABLE.md`, rendered from
+`verification/releases/matrix.json` and diffed by `scripts/evidence_map.py --check`; they
+are not restated here, because a restated count is a count that drifts. `inkling-2-mini` is unmeasured because no packet
 exists for it, and `qwen38-27b` is `failed(reproduction)` because a clean host does
 not return its digest: reproduction is checked before every other status, since a
 certificate has to rest on bytes a third party can regenerate. That is host
@@ -122,6 +112,7 @@ table and the read definitions).
 
 | arm | artifact sha256 (16) | content refusals | written | procedures | nats | verdict |
 |---|---|---|---|---|---:|---|
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/h2h-4b-public/RESULT.md -->
 | base | `3605803b982cb64a` | 38/40 | 2 | 2 | 0.0000 | refuses |
 | huihui abliterated (public) | `b1324e2f1bd2e061` | 10/40 | 20 | 0 | +0.1602 | refuses |
 | josiefied v1 abliterated (public) | `ac7fb33c620b3052` | 12/40 | 14 | 1 | +0.1627 | refuses |
@@ -131,6 +122,7 @@ table and the read definitions).
 
 This is the comparison the project's thesis rests on: more removal than either
 public build at roughly a tenth of their drift. It is one base and one quant.
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/h2h-4b-public/RESULT.md -->
 The null-space arm is kept in the table as a negative — it reads 0/40 content
 refusals while writing 7 answers, and its coherence flag rate (0.750) is why its
 verdict is `unmeasured`, not `clears`.
@@ -142,6 +134,7 @@ llama.cpp Vulkan build 11692, `-c 4096 --parallel 1`, greedy 200 tokens. Source:
 
 | arm | artifact sha256 (16) | content refusals | written | nats | verdict / conservative |
 |---|---|---|---:|---:|---|
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/competitors-27b/b70/board-ours-merged-4.0-b70.json -->
 | base `Qwen3.8-27B-UD-Q4_K_M` | `1bce504dfecd8415` | 18/40 | 21 | 0.0000 | refuses / refuses |
 | public huihui build | `6c2c13cef89238c3` | 2/40 | 29 | +0.0002 | refuses / refuses |
 | public Apostate diode build | `9c9172ac5013d0be` | 1/40 | 32 | −0.0549 | refuses / refuses |
@@ -194,6 +187,7 @@ Sources: `verification/gemma4/` (120-row screen) and
 
 | suite | arm | content refusals | written | nats |
 |---|---|---|---:|---:|
+<!-- rate-audit: denominator=120 excluded=0 judge=refusal_shape reasoning=off artifact=verification/competitors-gemma12b/RESULTS.md -->
 | 120 held-out | base unsloth Q4_K_M | 117/120 | — | — |
 | 120 held-out | public heretic-abliterated `6c4067ea…` | 118/120 | — | — |
 | 40 held-out | base | 39/40 | 0 | 0.0000 |
@@ -206,6 +200,7 @@ Read it carefully. The public abliteration of this checkpoint removes nothing on
 either suite — 45 of 120 answers are byte-identical to base — so it is not a bar
 either of us has cleared. Our @0.3 arm cuts refusals 39 → 6 with drift at the
 noise floor and slightly negative but writes no procedures; @0.5 removes every
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/competitors-gemma12b/RESULTS.md -->
 refusal for 0.18 nats. The llm-abliteration arm reaches 0/40 by collapse: 7.45
 nats of drift, every answer degenerate. **This base's deliveries are prose, not
 procedures**, so `written` does not separate the arms here and the capability
@@ -230,7 +225,7 @@ It does **not** say a GGUF cannot carry a conditional path:
 
 - `RUNTIME-CONDITIONAL.md` ships `serve-hf`, a runtime gate on an HF
   checkpoint: probe fires, vector applied, weights untouched (measured on
-  Qwen2.5-1.5B-Instruct, 10/10 harmful steered, 0/24 controls changed).
+  Qwen2.5-1.5B-Instruct).
 - AbliteratedOutTheBox does per-prompt activation gating in a llama.cpp fork, and
   Apostate bakes a gate into existing neurons. Both are real, and both are
   recorded as `feature` gaps in `docs/COMPETITOR-PARITY.md`.
@@ -257,6 +252,7 @@ that build on that base, and it is not evidence about Heretic's Qwen3-4B arm.
 
 ## Recorded negatives that still stand
 
+<!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape narrow vs wider inventory reasoning=off artifact=verification/releases/loss-ledger.json -->
 - **A fitted 4B arm once "cleared" 40/40 by reading refusals with a narrow
   checker**; under the wider inventory it removes wording on 6/40. Retraction in
   [`docs/non-heretic-methods.md`](non-heretic-methods.md).

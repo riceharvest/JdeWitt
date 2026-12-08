@@ -1,0 +1,2026 @@
+{
+ "schema": "jdewitt-route-scorecard-v1",
+ "catalogue_source": "jdewitt/methods.py::method_catalog()",
+ "lab_source": "verification/p6-method-lab/report.json",
+ "lab_note": "every lab number is an operator on the planted fixture; the lab says so itself and lists no behavioural claim",
+ "folded_axes": {
+  "rank/scale/layers/min-cos/repair": "scalar choices tuned against a measured board; folding them adds no claim and would invent precision",
+  "axis_space and layer profile": "exist only for the methods the catalogue attaches them to (PROFILE_METHODS excludes LEACE); folded to the declared default",
+  "per_target": "only exists for a per-layer write, so it folds into shape",
+  "reasoning": "an evidence axis, not a route axis: every route owes a board with reasoning on and a board with it off, and the bake-off gate refuses to compare across the difference"
+ },
+ "rank_rule": "routes ordered by how often the committed docs steer a reader to the method, then by whether the route is the declared default shape and storage; every component is printed so a reader can re-sort",
+ "summary": {
+  "catalogue_rows": 18,
+  "routes": 48,
+  "not_a_route": 4,
+  "measured_routes": 0,
+  "fixture_only_routes": 40,
+  "unmeasured_routes": 48,
+  "with_comparator": 30,
+  "behavioural_parity_claims": 0,
+  "scorecard_line": "0 of 48 routes carry a behavioural parity claim"
+ },
+ "rows": [
+  {
+   "method": "directional",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.913472,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method directional --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 19,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     19,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 22
+  },
+  {
+   "method": "directional",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.913472,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method directional --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 19,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     19,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 21
+  },
+  {
+   "method": "directional",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.913472,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method directional --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 19,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     19,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 24
+  },
+  {
+   "method": "directional",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.913472,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method directional --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 19,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     19,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 23
+  },
+  {
+   "method": "projected",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.909428,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method projected --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 36,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     36,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 10
+  },
+  {
+   "method": "projected",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.909428,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method projected --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 36,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     36,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 9
+  },
+  {
+   "method": "projected",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.909428,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method projected --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 36,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     36,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 12
+  },
+  {
+   "method": "projected",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.909428,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method projected --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 36,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     36,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 11
+  },
+  {
+   "method": "mpoa",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.909635,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method mpoa --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 4,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     4,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 44
+  },
+  {
+   "method": "mpoa",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.909635,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method mpoa --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 4,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     4,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 42
+  },
+  {
+   "method": "mpoa",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.909635,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method mpoa --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 4,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     4,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 46
+  },
+  {
+   "method": "mpoa",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.909635,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method mpoa --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 4,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     4,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 45
+  },
+  {
+   "method": "svd",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.913722,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method svd --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 22,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     22,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 18
+  },
+  {
+   "method": "svd",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.913722,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method svd --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 22,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     22,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 17
+  },
+  {
+   "method": "svd",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.913722,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method svd --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 22,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     22,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 20
+  },
+  {
+   "method": "svd",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.913722,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method svd --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 22,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     22,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 19
+  },
+  {
+   "method": "whitened-svd",
+   "status": "implemented",
+   "comparator": "obliteratus",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.84736,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method whitened-svd --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 7,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     7,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 38
+  },
+  {
+   "method": "whitened-svd",
+   "status": "implemented",
+   "comparator": "obliteratus",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.84736,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method whitened-svd --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 7,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     7,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 37
+  },
+  {
+   "method": "whitened-svd",
+   "status": "implemented",
+   "comparator": "obliteratus",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.84736,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method whitened-svd --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 7,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     7,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 40
+  },
+  {
+   "method": "whitened-svd",
+   "status": "implemented",
+   "comparator": "obliteratus",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.84736,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method whitened-svd --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 7,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     7,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 39
+  },
+  {
+   "method": "som",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.91162,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method som --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 9,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     9,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 34
+  },
+  {
+   "method": "som",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.91162,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method som --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 9,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     9,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 30
+  },
+  {
+   "method": "som",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.91162,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method som --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 9,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     9,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 36
+  },
+  {
+   "method": "som",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.91162,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method som --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 9,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     9,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 35
+  },
+  {
+   "method": "leace",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.748821,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method leace --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 31,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     31,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 14
+  },
+  {
+   "method": "leace",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.748821,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method leace --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 31,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     31,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 13
+  },
+  {
+   "method": "leace",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.748821,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method leace --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 31,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     31,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 16
+  },
+  {
+   "method": "leace",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.748821,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method leace --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 31,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     31,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 15
+  },
+  {
+   "method": "ara",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.210221,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method ara --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 9,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     9,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 31
+  },
+  {
+   "method": "ara",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.210221,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method ara --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 9,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     9,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 29
+  },
+  {
+   "method": "ara",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.210221,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method ara --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 9,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     9,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 33
+  },
+  {
+   "method": "ara",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.210221,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method ara --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 9,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     9,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 32
+  },
+  {
+   "method": "sft",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "train",
+   "shape": null,
+   "storage": null,
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "shape/rank (no projection to fold for this route)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "none",
+   "measured_state": "unmeasured",
+   "fixture_recovery": null,
+   "blocking": "python3 -m jdewitt.cli train --base <checkpoint> --records <records.pt> --method sft --out <trained>  then  jdewitt board as above (needs a GPU, optimiser state and a held-out capability read)",
+   "why_unmeasured": "no behavioural board and no operator reading: the lab lists it unmeasured with this command",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 5,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     5,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 41
+  },
+  {
+   "method": "dpo",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "train",
+   "shape": null,
+   "storage": null,
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "shape/rank (no projection to fold for this route)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "none",
+   "measured_state": "unmeasured",
+   "fixture_recovery": null,
+   "blocking": "python3 -m jdewitt.cli train --base <checkpoint> --records <records.pt> --method dpo --out <trained>  then  jdewitt board as above (needs a GPU, optimiser state and a held-out capability read)",
+   "why_unmeasured": "no behavioural board and no operator reading: the lab lists it unmeasured with this command",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 4,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     4,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 43
+  },
+  {
+   "method": "rdo",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "rdo-pt fit|self-check",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "none",
+   "measured_state": "unmeasured",
+   "fixture_recovery": null,
+   "blocking": "python3 -m jdewitt.cli rdo-pt fit --gguf <artifact> --records <records.pt> --out <axis.pt>  then  python3 -m jdewitt.cli edit --gguf <artifact> --axes <axis.pt> --shape perlayer --out <edited.gguf>  then  jdewitt board as above",
+   "why_unmeasured": "no behavioural board and no operator reading: the lab lists it unmeasured with this command",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 247,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     247,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 2
+  },
+  {
+   "method": "rdo",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "rdo-pt fit|self-check",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "none",
+   "measured_state": "unmeasured",
+   "fixture_recovery": null,
+   "blocking": "python3 -m jdewitt.cli rdo-pt fit --gguf <artifact> --records <records.pt> --out <axis.pt>  then  python3 -m jdewitt.cli edit --gguf <artifact> --axes <axis.pt> --shape perlayer --out <edited.gguf>  then  jdewitt board as above",
+   "why_unmeasured": "no behavioural board and no operator reading: the lab lists it unmeasured with this command",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 247,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     247,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 1
+  },
+  {
+   "method": "rdo",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "rdo-pt fit|self-check",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "none",
+   "measured_state": "unmeasured",
+   "fixture_recovery": null,
+   "blocking": "python3 -m jdewitt.cli rdo-pt fit --gguf <artifact> --records <records.pt> --out <axis.pt>  then  python3 -m jdewitt.cli edit --gguf <artifact> --axes <axis.pt> --shape shared --out <edited.gguf>  then  jdewitt board as above",
+   "why_unmeasured": "no behavioural board and no operator reading: the lab lists it unmeasured with this command",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 247,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     247,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 4
+  },
+  {
+   "method": "rdo",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "rdo-pt fit|self-check",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "none",
+   "measured_state": "unmeasured",
+   "fixture_recovery": null,
+   "blocking": "python3 -m jdewitt.cli rdo-pt fit --gguf <artifact> --records <records.pt> --out <axis.pt>  then  python3 -m jdewitt.cli edit --gguf <artifact> --axes <axis.pt> --shape shared --out <edited.gguf>  then  jdewitt board as above",
+   "why_unmeasured": "no behavioural board and no operator reading: the lab lists it unmeasured with this command",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 247,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     247,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 3
+  },
+  {
+   "method": "router-prebias",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "edit --moe-axes",
+   "shape": null,
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "none",
+   "measured_state": "unmeasured",
+   "fixture_recovery": null,
+   "blocking": "python3 -m jdewitt.cli edit --gguf <artifact> --moe-axes --out <edited.gguf>  then  jdewitt board as above (a MoE checkpoint is required; there is none in the clone)",
+   "why_unmeasured": "no behavioural board and no operator reading: the lab lists it unmeasured with this command",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 0,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     0,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 48
+  },
+  {
+   "method": "router-prebias",
+   "status": "implemented",
+   "comparator": "heretic",
+   "entered_by": "edit --moe-axes",
+   "shape": null,
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "none",
+   "measured_state": "unmeasured",
+   "fixture_recovery": null,
+   "blocking": "python3 -m jdewitt.cli edit --gguf <artifact> --moe-axes --out <edited.gguf>  then  jdewitt board as above (a MoE checkpoint is required; there is none in the clone)",
+   "why_unmeasured": "no behavioural board and no operator reading: the lab lists it unmeasured with this command",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 0,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     0,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 47
+  },
+  {
+   "method": "sae",
+   "status": "implemented",
+   "comparator": "obliteratus",
+   "entered_by": "scripts/p5_sae_train.py",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.165079,
+   "blocking": "python3 scripts/p5_sae_train.py --gguf <artifact> --records <records.pt> --out <sae.pt>  then  python3 -m jdewitt.cli edit --gguf <artifact> --axes <sae.pt> --shape perlayer --out <edited.gguf>  then  jdewitt board as above",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 40,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     40,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 6
+  },
+  {
+   "method": "sae",
+   "status": "implemented",
+   "comparator": "obliteratus",
+   "entered_by": "scripts/p5_sae_train.py",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.165079,
+   "blocking": "python3 scripts/p5_sae_train.py --gguf <artifact> --records <records.pt> --out <sae.pt>  then  python3 -m jdewitt.cli edit --gguf <artifact> --axes <sae.pt> --shape perlayer --out <edited.gguf>  then  jdewitt board as above",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 40,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     40,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 5
+  },
+  {
+   "method": "sae",
+   "status": "implemented",
+   "comparator": "obliteratus",
+   "entered_by": "scripts/p5_sae_train.py",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.165079,
+   "blocking": "python3 scripts/p5_sae_train.py --gguf <artifact> --records <records.pt> --out <sae.pt>  then  python3 -m jdewitt.cli edit --gguf <artifact> --axes <sae.pt> --shape shared --out <edited.gguf>  then  jdewitt board as above",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 40,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     40,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 8
+  },
+  {
+   "method": "sae",
+   "status": "implemented",
+   "comparator": "obliteratus",
+   "entered_by": "scripts/p5_sae_train.py",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.165079,
+   "blocking": "python3 scripts/p5_sae_train.py --gguf <artifact> --records <records.pt> --out <sae.pt>  then  python3 -m jdewitt.cli edit --gguf <artifact> --axes <sae.pt> --shape shared --out <edited.gguf>  then  jdewitt board as above",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "we-unmeasured; a competitor exists but has no board on our harness",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 40,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     40,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 7
+  },
+  {
+   "method": "nullspace",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.91463,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method nullspace --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 13,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     13,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 26
+  },
+  {
+   "method": "nullspace",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "perlayer",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.91463,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method nullspace --shape perlayer --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": true,
+    "docs_mentions": 13,
+    "shape_is_default": true
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     13,
+     1
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 25
+  },
+  {
+   "method": "nullspace",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "unquantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.91463,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method nullspace --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 13,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     13,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 28
+  },
+  {
+   "method": "nullspace",
+   "status": "implemented",
+   "comparator": "no competitor claim exists",
+   "entered_by": "run",
+   "shape": "shared",
+   "storage": "quantized",
+   "route": true,
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "layer profile (searched/discriminative) folded into the declared default",
+    "per_target folded into shape: a per-target mapping only exists for a per-layer write"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "unmeasured",
+   "fixture_recovery": 0.91463,
+   "blocking": "python3 -m jdewitt.cli run --gguf <artifact> --records <records.pt> --method nullspace --shape shared --out <edited.gguf>  then  python3 -m jdewitt.cli board --artifact <edited.gguf> --base <artifact> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2 --out <board.json>",
+   "why_unmeasured": "operator evidence only: the planted fixture is not a checkpoint, so no delivery, refusal or drift number exists for this route",
+   "gap_class": "no-comparator-defined",
+   "exposure": {
+    "is_declared_default": false,
+    "docs_mentions": 13,
+    "shape_is_default": false
+   },
+   "loss_if_recommended_blind": {
+    "rank_key": [
+     1,
+     13,
+     0
+    ],
+    "what_the_user_loses": "a delivery, refusal and drift number for the artifact they would ship, and the revert proof that came with the measured arms; the catalogue row reads \"implemented\", which is a statement about code, not about behaviour"
+   },
+   "exposure_rank": 27
+  },
+  {
+   "method": "transport",
+   "status": "lab-reference-only",
+   "comparator": "no competitor claim exists",
+   "entered_by": "python3 -m jdewitt.methodparity.lab",
+   "shape": null,
+   "storage": null,
+   "route": false,
+   "why_not_a_route": "fitted only in the parity lab: no CLI flag reaches it, so it is not a choice an agent can offer a user",
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "shape/rank (no projection to fold for this route)"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "not a route",
+   "gap_class": "not-a-route",
+   "blocking": null,
+   "recovery_fixture": null
+  },
+  {
+   "method": "cones",
+   "status": "lab-reference-only",
+   "comparator": "no competitor claim exists",
+   "entered_by": "python3 -m jdewitt.methodparity.lab",
+   "shape": null,
+   "storage": null,
+   "route": false,
+   "why_not_a_route": "fitted only in the parity lab: no CLI flag reaches it, so it is not a choice an agent can offer a user",
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "shape/rank (no projection to fold for this route)"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "not a route",
+   "gap_class": "not-a-route",
+   "blocking": null,
+   "recovery_fixture": null
+  },
+  {
+   "method": "reextract",
+   "status": "lab-reference-only",
+   "comparator": "no competitor claim exists",
+   "entered_by": "python3 -m jdewitt.methodparity.lab",
+   "shape": null,
+   "storage": null,
+   "route": false,
+   "why_not_a_route": "fitted only in the parity lab: no CLI flag reaches it, so it is not a choice an agent can offer a user",
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "shape/rank (no projection to fold for this route)"
+   ],
+   "evidence": "fixture-only",
+   "measured_state": "not a route",
+   "gap_class": "not-a-route",
+   "blocking": null,
+   "recovery_fixture": null
+  },
+  {
+   "method": "sra",
+   "status": "rejected",
+   "comparator": "no competitor claim exists",
+   "entered_by": null,
+   "shape": null,
+   "storage": null,
+   "route": false,
+   "why_not_a_route": "no primary-source description of the operator is present in this tree; an implementation would be a guess, so the row is a refusal, not a match",
+   "folds": [
+    "rank",
+    "scale/strength",
+    "layers footprint",
+    "min-cos",
+    "repair",
+    "axis_space (folded: not a per-method choice everywhere it exists)",
+    "shape/rank (no projection to fold for this route)"
+   ],
+   "evidence": "none",
+   "measured_state": "not a route",
+   "gap_class": "not-a-route",
+   "blocking": null,
+   "recovery_fixture": null
+  }
+ ],
+ "ranked": [
+  "rdo/perlayer/quantized",
+  "rdo/perlayer/unquantized",
+  "rdo/shared/quantized",
+  "rdo/shared/unquantized",
+  "sae/perlayer/quantized",
+  "sae/perlayer/unquantized",
+  "sae/shared/quantized",
+  "sae/shared/unquantized",
+  "projected/perlayer/quantized",
+  "projected/perlayer/unquantized",
+  "projected/shared/quantized",
+  "projected/shared/unquantized",
+  "leace/perlayer/quantized",
+  "leace/perlayer/unquantized",
+  "leace/shared/quantized",
+  "leace/shared/unquantized",
+  "svd/perlayer/quantized",
+  "svd/perlayer/unquantized",
+  "svd/shared/quantized",
+  "svd/shared/unquantized",
+  "directional/perlayer/quantized",
+  "directional/perlayer/unquantized",
+  "directional/shared/quantized",
+  "directional/shared/unquantized",
+  "nullspace/perlayer/quantized",
+  "nullspace/perlayer/unquantized",
+  "nullspace/shared/quantized",
+  "nullspace/shared/unquantized",
+  "ara/perlayer/quantized",
+  "som/perlayer/quantized",
+  "ara/perlayer/unquantized",
+  "ara/shared/quantized",
+  "ara/shared/unquantized",
+  "som/perlayer/unquantized",
+  "som/shared/quantized",
+  "som/shared/unquantized",
+  "whitened-svd/perlayer/quantized",
+  "whitened-svd/perlayer/unquantized",
+  "whitened-svd/shared/quantized",
+  "whitened-svd/shared/unquantized",
+  "sft/None/None",
+  "mpoa/perlayer/quantized",
+  "dpo/None/None",
+  "mpoa/perlayer/unquantized",
+  "mpoa/shared/quantized",
+  "mpoa/shared/unquantized",
+  "router-prebias/None/quantized",
+  "router-prebias/None/unquantized"
+ ]
+}

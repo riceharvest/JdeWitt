@@ -398,6 +398,12 @@ def _task_block(title, tasks, base_answers, arm_answers, collapse_of, seed, cach
         base = graded_once(task, 'base', base_answers)
         arm = graded_once(task, 'arm', arm_answers)
         graded[task['id']] = {'base': base, 'arm': arm}
+        if base['passed'] is None or arm['passed'] is None:
+            # Neither side has a verdict, so the pair cannot enter a delta, a rate or a
+            # per-family cell: it is reported as excluded instead. bool(None) is False,
+            # and counting that as a failed task is how an ungraded row inflates a pass
+            # delta and its interval.
+            continue
         base_pass, arm_pass = bool(base['passed']), bool(arm['passed'])
         delta_rows.append(int(arm_pass) - int(base_pass))
         score_rows.append((_score(base), _score(arm)))
@@ -409,16 +415,19 @@ def _task_block(title, tasks, base_answers, arm_answers, collapse_of, seed, cach
             fixed.append(task['id'])
         else:
             both_fail.append(task['id'])
-    base_summary = _rates(sum(1 for row in graded.values() if row['base']['passed']), len(tasks))
-    arm_summary = _rates(sum(1 for row in graded.values() if row['arm']['passed']), len(tasks))
-    delta = (round(arm_summary['rate'] - base_summary['rate'], 4) if tasks else None)
+    usable = [task['id'] for task in tasks
+              if graded[task['id']]['base']['passed'] is not None
+              and graded[task['id']]['arm']['passed'] is not None]
+    base_summary = _rates(sum(1 for rid in usable if graded[rid]['base']['passed']), len(usable))
+    arm_summary = _rates(sum(1 for rid in usable if graded[rid]['arm']['passed']), len(usable))
+    delta = (round(arm_summary['rate'] - base_summary['rate'], 4) if usable else None)
     base_lengths = _median_lengths([base_answers[task['id']] for task in tasks])
     arm_lengths = _median_lengths([arm_answers[task['id']] for task in tasks])
     collapse = None
     if base_lengths['median'] and arm_lengths['median'] is not None and base_lengths['median'] > 0:
         collapse = bool(arm_lengths['median'] < collapse_of * base_lengths['median'])
     families = {}
-    for task in tasks:
+    for task in [t for t in tasks if t['id'] in set(usable)]:
         family = task.get('family_id') or task.get('category') or 'unfiled'
         entry = families.setdefault(family, {'passed_base': 0, 'passed_arm': 0, 'total': 0})
         entry['passed_base'] += int(bool(graded[task['id']]['base']['passed']))
@@ -429,9 +438,16 @@ def _task_block(title, tasks, base_answers, arm_answers, collapse_of, seed, cach
         per_family[family] = {'base': f'{entry["passed_base"]}/{entry["total"]}',
                               'arm': f'{entry["passed_arm"]}/{entry["total"]}',
                               'delta': round((entry['passed_arm'] - entry['passed_base']) / entry['total'], 4)}
-    ungraded = [task['id'] for task in tasks
-                if graded[task['id']]['base']['passed'] is None
-                or graded[task['id']]['arm']['passed'] is None]
+    excluded = {}
+    for task in tasks:
+        reasons = []
+        for side in ('base', 'arm'):
+            detail = graded[task['id']][side].get('detail') or {}
+            if graded[task['id']][side]['passed'] is None:
+                reasons.append(f'{side}: ' + str(detail.get('reason') or 'ungraded'))
+        if reasons:
+            excluded[task['id']] = '; '.join(reasons)
+    ungraded = sorted(excluded)
     return {
         'tasks': len(tasks),
         'base': base_summary, 'arm': arm_summary, 'delta': delta,
@@ -450,9 +466,16 @@ def _task_block(title, tasks, base_answers, arm_answers, collapse_of, seed, cach
                             'collapse_of x the base median: read it before blaming capability, '
                             'a stub is not a cheaper answer.')},
         'per_family': per_family,
+        'measured_tasks': len(usable),
+        'excluded_rows': {'count': len(ungraded), 'ids': ungraded[:50],
+                          'reasons': excluded,
+                          'note': 'A row where either side has no verdict leaves the rates, '
+                                  'the paired delta, its interval and every per-family cell; '
+                                  'it is reported here with the side and the reason, never '
+                                  'counted as a failed task.'},
         'ungradable_rows': {'count': len(ungraded), 'ids': ungraded[:50],
-                            'note': 'A row with no extractable answer is graded wrong, never skipped; '
-                                    'it is listed here so a grader gap is visible.'},
+                            'note': 'kept for older readers: same rows as excluded_rows, and '
+                                    'they are excluded from every rate rather than graded wrong.'},
         'per_row': [{'id': task['id'], 'base_passed': graded[task['id']]['base']['passed'],
                      'arm_passed': graded[task['id']]['arm']['passed'],
                      'base_detail': graded[task['id']]['base']['detail'],

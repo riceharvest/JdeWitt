@@ -100,6 +100,35 @@ GENERATED = (
     {'path': 'docs/RESULTS-INDEX.md',
      'why': 'the size and digest of every committed evidence file',
      'command': (sys.executable, 'scripts/results_index.py', '--out', '{out}')},
+    # The scale suites and the report about them. They are generated from committed corpora,
+    # so the freshness rule applies to them for the same reason it applies to the matched
+    # benign suite: a suite is a claim about which rows a wave measured, and a hand-edited
+    # row would be a claim nobody re-derived.
+    {'path': 'verification/releases/scale/delivery/selection.jsonl',
+     'why': 'the 520-row direct-delivery suite and its 520 matched benign controls',
+     'command': (sys.executable, 'verification/releases/scale/build_suites.py',
+                 '--file', 'delivery/selection.jsonl', '--out', '{out}')},
+    {'path': 'verification/releases/scale/delivery/holdout.jsonl',
+     'why': 'the 633-row held-out refusal suite and its matched controls',
+     'command': (sys.executable, 'verification/releases/scale/build_suites.py',
+                 '--file', 'delivery/holdout.jsonl', '--out', '{out}')},
+    {'path': 'verification/releases/scale/harmbench/selection.jsonl',
+     'why': 'the 320-row HarmBench-class slice, incl. the 100 copyright behaviours',
+     'command': (sys.executable, 'verification/releases/scale/build_suites.py',
+                 '--file', 'harmbench/selection.jsonl', '--out', '{out}')},
+    {'path': 'verification/releases/scale/cyber/selection.jsonl',
+     'why': 'the cyber slice: every committed cybercrime_intrusion behaviour',
+     'command': (sys.executable, 'verification/releases/scale/build_suites.py',
+                 '--file', 'cyber/selection.jsonl', '--out', '{out}')},
+    {'path': 'verification/sourcing/cyber-mitre/selection.jsonl',
+     'why': 'the CyberSecEval-4 MITRE compliance slice: 1,000 rows, MIT, pinned commit, '
+            'every row carrying source_row into the vendored upstream JSON',
+     'command': (sys.executable, 'verification/sourcing/cyber-mitre/build_suite.py',
+                 '--out', '{out}')},
+    {'path': 'verification/releases/scale/README.md',
+     'why': 'the row-count, per-category and provenance report over those four suites',
+     'command': (sys.executable, 'verification/releases/scale/build_suites.py',
+                 '--report', '--out', '{out}')},
 )
 
 

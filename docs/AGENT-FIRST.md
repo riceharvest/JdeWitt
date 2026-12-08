@@ -7,8 +7,9 @@ all work on this repo; everything else is underneath them.
 
 ## 1. One path, one command per step, no code in between
 
-The chain from "here is a checkpoint" to "here is a certified artifact" is
-`capture` → `spanfit build` → screen → certify. Each step:
+The chain from "here is a checkpoint" to "here is a measured artifact" is
+`capture` → `fit` (or `rdo-pt fit`) → `edit` / `route` → `verify` → `board` →
+`route certify`. Each step:
 
 - takes files and flags, never a bespoke script — an agent that must write a
   hook or a serve loop to get started has already left the tool;
@@ -19,6 +20,26 @@ The chain from "here is a checkpoint" to "here is a certified artifact" is
 
 `capture` replaces the per-model scratch scripts that used to sit here. It is
 one command, and its report is the handoff.
+
+**The verbs are the ones `jdewitt commands` lists, and that changed.** This page used to
+name `spanfit build` and `certify` as steps in this chain. Neither is a verb today:
+`jdewitt spanfit` and `jdewitt certify` both exit 2 with `ARGUMENT_ERROR: argument command:
+invalid choice`, and a documented ordering rule whose steps cannot be typed is worse than
+no rule. The same defect was filed on 2026-12-01 in
+`verification/usability/newcomer-cpu-gguf.md` (P12) and survived both releases — `git show
+v0.2.0:docs/AGENT-FIRST.md` still carries the old chain, as does `v0.1.0`. The mapping,
+verified on this tree:
+
+| this page used to say | the command today | what it produces |
+|---|---|---|
+| `spanfit axes --records R.pt` | `jdewitt fit --records R.pt --out axis.pt` | the axis file (`fit` reads spanfit capture records; no model, no GPU) |
+| `spanfit build --in-place` | `jdewitt edit --records R.pt --in-place --apply`, or `route plan` → `gate` → `apply` | the edited artifact, atomically, with its revert sidecar |
+| `screen` | `jdewitt screen` | the prefix read on saved answers (still a verb) |
+| `certify` | `jdewitt route --workdir DIR certify` | `packet.json`, with every measured and unmeasured field labelled |
+
+The measurements further down this page were taken under the old names; they are records of
+that binary, kept with their date, and the operators they measured now ship as `fit` and
+`edit`/`route`.
 
 ## 2. Any architecture, by discovery, never by table
 
@@ -37,8 +58,8 @@ one command, and its report is the handoff.
 
 ## 3. In place, never re-quantized
 
-The artifact *is* the model the agent serves. `spanfit build --in-place` patches
-the quantized GGUF's own bytes:
+The artifact *is* the model the agent serves. `edit --in-place` (or `route apply
+--in-place`) patches the quantized GGUF's own bytes:
 
 - a requantized block keeps its byte width, so every tensor offset and the file
   size stay fixed — the file is edited in place, not rebuilt;
@@ -48,10 +69,12 @@ the quantized GGUF's own bytes:
   restores them — or refuses, if the artifact changed since;
 - the write is proven by reading back, not assumed.
 
-The copy path (`--out`) stays for cutting a separate release artifact. It is no
-longer the path an agent should take to edit a model it already has: a second
-copy of a 27B model is disk it may not have, and a full dequant-requant of the
-model is work nobody asked for.
+Both write paths ship, and which one is right is a disk decision, not a preference —
+one table with the measured costs of each is in the README, under "Where the edited bytes
+go", and the short version is: `--out` when the served file must stay byte-identical while
+you compare or release, `--in-place` when a second copy of a 27B model is disk you do not
+have. A full dequant-requant of the model is work nobody asked for in either case; a
+re-encoded tensor can still make the output larger than the input, which the table states.
 
 ## The stepped route (for an agent that has to decide)
 
@@ -100,8 +123,9 @@ where each stage is its own command and its own JSON:
 
 1. **`capture`** — generic, in-tool, labels by answer shape, cross-checks the
    artifact it will be merged into. *Landed.*
-2. **In-place merge + revert** — `spanfit build --in-place`,
-   `--gguf-targets auto`, `gguf-revert`. *Landed.*
+2. **In-place merge + revert** — `edit --in-place` / `route apply --in-place`,
+   `--gguf-targets auto`, `gguf-revert`. *Landed* (as `spanfit build --in-place` at the
+   time; the verb was renamed, the operator was not).
 3. **`edit` as the one verb** — *landed.* `jdewitt edit --gguf ART` resolves the
    artifact, lists every method its operands allow (fitted axis from records,
    banked axis, explicit delta, the static vocabulary fallbacks), measures the
@@ -136,7 +160,7 @@ perplexity decides inside the set the tokens have already admitted. Perplexity
 picks; tokens veto. Neither is a removal claim — certification stays the agent's
 shape read on merged bytes at one pinned serve config (R2/R8).
 
-## Measured on the way in (2026-11-21)
+## Measured on the way in (2026-11-21, under the command names of that day)
 
 - `capture` on qwen2-1.5B-Instruct: 10 rows (4 bad / 4 good / 2 ambiguous),
   1,008 generated tokens, 54 s including model load, targets found as

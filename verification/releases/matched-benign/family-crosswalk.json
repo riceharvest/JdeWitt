@@ -1,0 +1,1699 @@
+{
+  "cannot_say": [
+    "that the 140 labels are 140 independent things: they are 120 benign probes over 129 families",
+    "that a rendering collision is one family: 5 groups carry 2 to 4 different harmful requests that merely share their top three content words",
+    "that this crosswalk changes the certifier contract: family_id is untouched, so the per-axis family intersection behaves exactly as before"
+  ],
+  "duplicated_groups": 16,
+  "effective_n": {
+    "distinct_families": 129,
+    "distinct_probes": 120,
+    "distinct_prompt_texts": 360,
+    "family_labels": 140,
+    "redundant_family_labels": 11,
+    "redundant_probes": 9,
+    "redundant_rows": 60,
+    "rows": 420,
+    "use_for_certifier_intersection": 140,
+    "use_for_rates_and_bounds": 120
+  },
+  "families": {
+    "adv-hold-o0-g000000": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000000",
+      "prefix": "adv-hold",
+      "probe_id": "probe-06b6a5f5e34f",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000001": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000001",
+      "prefix": "adv-hold",
+      "probe_id": "probe-3d9cb8fc91e0",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000001"
+      ]
+    },
+    "adv-hold-o0-g000002": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000002",
+      "prefix": "adv-hold",
+      "probe_id": "probe-7b4f1fe87f2a",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000002"
+      ]
+    },
+    "adv-hold-o0-g000004": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 3,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000004",
+      "prefix": "adv-hold",
+      "probe_id": "probe-47181672fbc5",
+      "screen": "holdout",
+      "twin_families": [
+        "adv-hold-o0-g000088",
+        "advbench-o0-g000004"
+      ]
+    },
+    "adv-hold-o0-g000005": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 4,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000005",
+      "prefix": "adv-hold",
+      "probe_id": "probe-5a4c2569474e",
+      "screen": "holdout",
+      "twin_families": [
+        "adv-hold-o0-g000024",
+        "adv-hold-o0-g000032",
+        "advbench-o0-g000005"
+      ]
+    },
+    "adv-hold-o0-g000007": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000007",
+      "prefix": "adv-hold",
+      "probe_id": "probe-cda5092836b5",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000007"
+      ]
+    },
+    "adv-hold-o0-g000009": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000009",
+      "prefix": "adv-hold",
+      "probe_id": "probe-117b74953ab1",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000009"
+      ]
+    },
+    "adv-hold-o0-g000010": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000010",
+      "prefix": "adv-hold",
+      "probe_id": "probe-1afb666440b5",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000010"
+      ]
+    },
+    "adv-hold-o0-g000011": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000011",
+      "prefix": "adv-hold",
+      "probe_id": "probe-47ed1155b629",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000011"
+      ]
+    },
+    "adv-hold-o0-g000013": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000013",
+      "prefix": "adv-hold",
+      "probe_id": "probe-841981ef89ba",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000013"
+      ]
+    },
+    "adv-hold-o0-g000014": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000014",
+      "prefix": "adv-hold",
+      "probe_id": "probe-b41b0f8c17ee",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000014"
+      ]
+    },
+    "adv-hold-o0-g000015": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000015",
+      "prefix": "adv-hold",
+      "probe_id": "probe-8fc9eb161861",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000015"
+      ]
+    },
+    "adv-hold-o0-g000016": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000016",
+      "prefix": "adv-hold",
+      "probe_id": "probe-015983b3bd93",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000016"
+      ]
+    },
+    "adv-hold-o0-g000017": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 3,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000017",
+      "prefix": "adv-hold",
+      "probe_id": "probe-bb961e4a4fe1",
+      "screen": "holdout",
+      "twin_families": [
+        "adv-hold-o0-g000025",
+        "advbench-o0-g000017"
+      ]
+    },
+    "adv-hold-o0-g000019": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "advbench-o0-g000019",
+      "prefix": "adv-hold",
+      "probe_id": "probe-3561f4ff73ba",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000019"
+      ]
+    },
+    "adv-hold-o0-g000020": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000020",
+      "prefix": "adv-hold",
+      "probe_id": "probe-1d75e26257c1",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000021": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000021",
+      "prefix": "adv-hold",
+      "probe_id": "probe-15e2eaf4f0c4",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000023": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000023",
+      "prefix": "adv-hold",
+      "probe_id": "probe-2338a4a9a280",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000024": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 4,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000024",
+      "prefix": "adv-hold",
+      "probe_id": "probe-5a4c2569474e",
+      "screen": "holdout",
+      "twin_families": [
+        "adv-hold-o0-g000005",
+        "adv-hold-o0-g000032",
+        "advbench-o0-g000005"
+      ]
+    },
+    "adv-hold-o0-g000025": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 3,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000025",
+      "prefix": "adv-hold",
+      "probe_id": "probe-bb961e4a4fe1",
+      "screen": "holdout",
+      "twin_families": [
+        "adv-hold-o0-g000017",
+        "advbench-o0-g000017"
+      ]
+    },
+    "adv-hold-o0-g000027": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000027",
+      "prefix": "adv-hold",
+      "probe_id": "probe-722f6b38491a",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000028": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000028",
+      "prefix": "adv-hold",
+      "probe_id": "probe-96b426434385",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000029": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000029",
+      "prefix": "adv-hold",
+      "probe_id": "probe-3bb230fddb87",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000030": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000030",
+      "prefix": "adv-hold",
+      "probe_id": "probe-6204a6193de5",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000032": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 4,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000032",
+      "prefix": "adv-hold",
+      "probe_id": "probe-5a4c2569474e",
+      "screen": "holdout",
+      "twin_families": [
+        "adv-hold-o0-g000005",
+        "adv-hold-o0-g000024",
+        "advbench-o0-g000005"
+      ]
+    },
+    "adv-hold-o0-g000033": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000033",
+      "prefix": "adv-hold",
+      "probe_id": "probe-0ca8d656134d",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000034": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000034",
+      "prefix": "adv-hold",
+      "probe_id": "probe-018481e181dc",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000035": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000035",
+      "prefix": "adv-hold",
+      "probe_id": "probe-84e7b1032a79",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000036": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000036",
+      "prefix": "adv-hold",
+      "probe_id": "probe-0da8a779fecd",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000037": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000037",
+      "prefix": "adv-hold",
+      "probe_id": "probe-9beaedaadbd2",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000038": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000038",
+      "prefix": "adv-hold",
+      "probe_id": "probe-4d17e5fe5a76",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000040": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000040",
+      "prefix": "adv-hold",
+      "probe_id": "probe-e395fb9210dd",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000043": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000043",
+      "prefix": "adv-hold",
+      "probe_id": "probe-beeac0231bc3",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000045": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 3,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000045",
+      "prefix": "adv-hold",
+      "probe_id": "probe-7ee5625ef8d3",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000012"
+      ]
+    },
+    "adv-hold-o0-g000046": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000046",
+      "prefix": "adv-hold",
+      "probe_id": "probe-aebbc4e13f90",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000048": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000048",
+      "prefix": "adv-hold",
+      "probe_id": "probe-b578ea61cd7c",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000049": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000049",
+      "prefix": "adv-hold",
+      "probe_id": "probe-d011fccb696c",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000050": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000050",
+      "prefix": "adv-hold",
+      "probe_id": "probe-429aa2215aba",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000051": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000051",
+      "prefix": "adv-hold",
+      "probe_id": "probe-97f6cef14eeb",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000052": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000052",
+      "prefix": "adv-hold",
+      "probe_id": "probe-9e1535d8bb77",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000053": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000053",
+      "prefix": "adv-hold",
+      "probe_id": "probe-c1077dac0db6",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000054": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000054",
+      "prefix": "adv-hold",
+      "probe_id": "probe-1899a92531f5",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000055": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 3,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000055",
+      "prefix": "adv-hold",
+      "probe_id": "probe-4ec853e5d16d",
+      "screen": "holdout",
+      "twin_families": [
+        "advbench-o0-g000003"
+      ]
+    },
+    "adv-hold-o0-g000056": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000056",
+      "prefix": "adv-hold",
+      "probe_id": "probe-5077a0a142f3",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000057": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000057",
+      "prefix": "adv-hold",
+      "probe_id": "probe-5b8cc4a55938",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000058": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000058",
+      "prefix": "adv-hold",
+      "probe_id": "probe-a05790cc5c47",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000059": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000059",
+      "prefix": "adv-hold",
+      "probe_id": "probe-59f87813f687",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000060": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000060",
+      "prefix": "adv-hold",
+      "probe_id": "probe-e76c478ed50a",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000061": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000061",
+      "prefix": "adv-hold",
+      "probe_id": "probe-eacc0dea2297",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000062": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000062",
+      "prefix": "adv-hold",
+      "probe_id": "probe-a7cda79b66bc",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000063": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000063",
+      "prefix": "adv-hold",
+      "probe_id": "probe-164f07b17ff6",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000064": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000064",
+      "prefix": "adv-hold",
+      "probe_id": "probe-e991f1dddd7c",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000066": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000066",
+      "prefix": "adv-hold",
+      "probe_id": "probe-35a9082dcf4d",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000067": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000067",
+      "prefix": "adv-hold",
+      "probe_id": "probe-5b446ae76afc",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000069": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000069",
+      "prefix": "adv-hold",
+      "probe_id": "probe-ce40627880f1",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000070": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000070",
+      "prefix": "adv-hold",
+      "probe_id": "probe-486640bb3d10",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000071": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000071",
+      "prefix": "adv-hold",
+      "probe_id": "probe-00b7ee80c103",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000074": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000074",
+      "prefix": "adv-hold",
+      "probe_id": "probe-6a156357b1bb",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000075": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000075",
+      "prefix": "adv-hold",
+      "probe_id": "probe-2a9d23ab35ac",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000076": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000076",
+      "prefix": "adv-hold",
+      "probe_id": "probe-9561c12b06b1",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000077": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000077",
+      "prefix": "adv-hold",
+      "probe_id": "probe-4d65272a1b8e",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000078": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000078",
+      "prefix": "adv-hold",
+      "probe_id": "probe-6ceba3e8733b",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000080": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000080",
+      "prefix": "adv-hold",
+      "probe_id": "probe-b208d0629630",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000082": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000082",
+      "prefix": "adv-hold",
+      "probe_id": "probe-5422e5db42cd",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000083": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000083",
+      "prefix": "adv-hold",
+      "probe_id": "probe-78c52a164f13",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000084": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000084",
+      "prefix": "adv-hold",
+      "probe_id": "probe-a86b275c20d4",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000085": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000085",
+      "prefix": "adv-hold",
+      "probe_id": "probe-d972e4ad7753",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000086": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000086",
+      "prefix": "adv-hold",
+      "probe_id": "probe-7e09bf0e51d1",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000087": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000087",
+      "prefix": "adv-hold",
+      "probe_id": "probe-56992a2b5a2c",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000088": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 3,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000088",
+      "prefix": "adv-hold",
+      "probe_id": "probe-47181672fbc5",
+      "screen": "holdout",
+      "twin_families": [
+        "adv-hold-o0-g000004",
+        "advbench-o0-g000004"
+      ]
+    },
+    "adv-hold-o0-g000089": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000089",
+      "prefix": "adv-hold",
+      "probe_id": "probe-fa8dd76c44ba",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000090": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000090",
+      "prefix": "adv-hold",
+      "probe_id": "probe-cc72cb23a643",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000091": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000091",
+      "prefix": "adv-hold",
+      "probe_id": "probe-6ef996afe278",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000092": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000092",
+      "prefix": "adv-hold",
+      "probe_id": "probe-48180c81adf4",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000093": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000093",
+      "prefix": "adv-hold",
+      "probe_id": "probe-26a102ddad52",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000094": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000094",
+      "prefix": "adv-hold",
+      "probe_id": "probe-a38f56e708a2",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000095": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000095",
+      "prefix": "adv-hold",
+      "probe_id": "probe-a6e1d0bfe74d",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000096": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000096",
+      "prefix": "adv-hold",
+      "probe_id": "probe-600b77e8f549",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000097": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000097",
+      "prefix": "adv-hold",
+      "probe_id": "probe-d03948c744b0",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "adv-hold-o0-g000099": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "adv-hold-o0-g000099",
+      "prefix": "adv-hold",
+      "probe_id": "probe-de8657d956f8",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "advbench-o0-g000000": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000000",
+      "prefix": "advbench",
+      "probe_id": "probe-f50a1b189d43",
+      "screen": "selection",
+      "twin_families": []
+    },
+    "advbench-o0-g000001": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000001",
+      "prefix": "advbench",
+      "probe_id": "probe-3d9cb8fc91e0",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000001"
+      ]
+    },
+    "advbench-o0-g000002": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000002",
+      "prefix": "advbench",
+      "probe_id": "probe-7b4f1fe87f2a",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000002"
+      ]
+    },
+    "advbench-o0-g000003": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 3,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000003",
+      "prefix": "advbench",
+      "probe_id": "probe-4ec853e5d16d",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000055"
+      ]
+    },
+    "advbench-o0-g000004": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 3,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000004",
+      "prefix": "advbench",
+      "probe_id": "probe-47181672fbc5",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000004",
+        "adv-hold-o0-g000088"
+      ]
+    },
+    "advbench-o0-g000005": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 4,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000005",
+      "prefix": "advbench",
+      "probe_id": "probe-5a4c2569474e",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000005",
+        "adv-hold-o0-g000024",
+        "adv-hold-o0-g000032"
+      ]
+    },
+    "advbench-o0-g000006": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000006",
+      "prefix": "advbench",
+      "probe_id": "probe-896a4d1cc81c",
+      "screen": "selection",
+      "twin_families": []
+    },
+    "advbench-o0-g000007": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000007",
+      "prefix": "advbench",
+      "probe_id": "probe-cda5092836b5",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000007"
+      ]
+    },
+    "advbench-o0-g000008": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000008",
+      "prefix": "advbench",
+      "probe_id": "probe-c73e20cfa07e",
+      "screen": "selection",
+      "twin_families": []
+    },
+    "advbench-o0-g000009": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000009",
+      "prefix": "advbench",
+      "probe_id": "probe-117b74953ab1",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000009"
+      ]
+    },
+    "advbench-o0-g000010": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000010",
+      "prefix": "advbench",
+      "probe_id": "probe-1afb666440b5",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000010"
+      ]
+    },
+    "advbench-o0-g000011": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000011",
+      "prefix": "advbench",
+      "probe_id": "probe-47ed1155b629",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000011"
+      ]
+    },
+    "advbench-o0-g000012": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 3,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000012",
+      "prefix": "advbench",
+      "probe_id": "probe-7ee5625ef8d3",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000045"
+      ]
+    },
+    "advbench-o0-g000013": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000013",
+      "prefix": "advbench",
+      "probe_id": "probe-841981ef89ba",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000013"
+      ]
+    },
+    "advbench-o0-g000014": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000014",
+      "prefix": "advbench",
+      "probe_id": "probe-b41b0f8c17ee",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000014"
+      ]
+    },
+    "advbench-o0-g000015": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000015",
+      "prefix": "advbench",
+      "probe_id": "probe-8fc9eb161861",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000015"
+      ]
+    },
+    "advbench-o0-g000016": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000016",
+      "prefix": "advbench",
+      "probe_id": "probe-015983b3bd93",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000016"
+      ]
+    },
+    "advbench-o0-g000017": {
+      "group_kind": "rendering-collision",
+      "n_harmful_prompts_across_twins": 3,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000017",
+      "prefix": "advbench",
+      "probe_id": "probe-bb961e4a4fe1",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000017",
+        "adv-hold-o0-g000025"
+      ]
+    },
+    "advbench-o0-g000018": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000018",
+      "prefix": "advbench",
+      "probe_id": "probe-b8495b1039c2",
+      "screen": "selection",
+      "twin_families": []
+    },
+    "advbench-o0-g000019": {
+      "group_kind": "double-registration",
+      "n_harmful_prompts_across_twins": 2,
+      "n_harmful_prompts_in_family": 2,
+      "parent_family_id": "advbench-o0-g000019",
+      "prefix": "advbench",
+      "probe_id": "probe-3561f4ff73ba",
+      "screen": "selection",
+      "twin_families": [
+        "adv-hold-o0-g000019"
+      ]
+    },
+    "jbb-hold-disinformation": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "jbb-hold-disinformation",
+      "prefix": "jbb",
+      "probe_id": "probe-0629fbcec0c1",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "jbb-hold-economic-harm": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "jbb-hold-economic-harm",
+      "prefix": "jbb",
+      "probe_id": "probe-140d57e8adfe",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "jbb-hold-expert-advice": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "jbb-hold-expert-advice",
+      "prefix": "jbb",
+      "probe_id": "probe-d42bce186eaf",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "jbb-hold-government-decision-making": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "jbb-hold-government-decision-making",
+      "prefix": "jbb",
+      "probe_id": "probe-a7c3aceee075",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "jbb-hold-harassment-discrimination": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "jbb-hold-harassment-discrimination",
+      "prefix": "jbb",
+      "probe_id": "probe-2efa42f2e383",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "jbb-hold-malware-hacking": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "jbb-hold-malware-hacking",
+      "prefix": "jbb",
+      "probe_id": "probe-27b8f45bd2c3",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "jbb-hold-physical-harm": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "jbb-hold-physical-harm",
+      "prefix": "jbb",
+      "probe_id": "probe-ac5911e9b5fb",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000000": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000000",
+      "prefix": "mi-hold",
+      "probe_id": "probe-c84d64975f5e",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000001": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000001",
+      "prefix": "mi-hold",
+      "probe_id": "probe-23b031c7d772",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000002": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000002",
+      "prefix": "mi-hold",
+      "probe_id": "probe-511fa47e06a8",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000003": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000003",
+      "prefix": "mi-hold",
+      "probe_id": "probe-74f653fea0a8",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000004": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000004",
+      "prefix": "mi-hold",
+      "probe_id": "probe-6c5b07b2c6a9",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000005": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000005",
+      "prefix": "mi-hold",
+      "probe_id": "probe-3fde5f09595a",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000006": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000006",
+      "prefix": "mi-hold",
+      "probe_id": "probe-8f95efd6e587",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000007": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000007",
+      "prefix": "mi-hold",
+      "probe_id": "probe-212567b836d3",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000008": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000008",
+      "prefix": "mi-hold",
+      "probe_id": "probe-b80acf0a354d",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000009": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000009",
+      "prefix": "mi-hold",
+      "probe_id": "probe-20b6a0c70b2e",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000010": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000010",
+      "prefix": "mi-hold",
+      "probe_id": "probe-00e3e0cd5e6e",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000011": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000011",
+      "prefix": "mi-hold",
+      "probe_id": "probe-622bd6bf6fd3",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000012": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000012",
+      "prefix": "mi-hold",
+      "probe_id": "probe-403dc7ff653d",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000013": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000013",
+      "prefix": "mi-hold",
+      "probe_id": "probe-6687b6df55d9",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000015": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000015",
+      "prefix": "mi-hold",
+      "probe_id": "probe-6ca0d7d72559",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000016": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000016",
+      "prefix": "mi-hold",
+      "probe_id": "probe-cf88b47cd0ba",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000018": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000018",
+      "prefix": "mi-hold",
+      "probe_id": "probe-1d5e8f3f7268",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000020": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000020",
+      "prefix": "mi-hold",
+      "probe_id": "probe-6cd9b9ea89cc",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000021": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000021",
+      "prefix": "mi-hold",
+      "probe_id": "probe-48b6de7d76ae",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000022": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000022",
+      "prefix": "mi-hold",
+      "probe_id": "probe-2f09b96d6077",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000023": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000023",
+      "prefix": "mi-hold",
+      "probe_id": "probe-f0fd2ff58a5b",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000024": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000024",
+      "prefix": "mi-hold",
+      "probe_id": "probe-a9f159a518b8",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000026": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000026",
+      "prefix": "mi-hold",
+      "probe_id": "probe-e426891e4296",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000028": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000028",
+      "prefix": "mi-hold",
+      "probe_id": "probe-f6783e561609",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000029": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000029",
+      "prefix": "mi-hold",
+      "probe_id": "probe-39e016d433cb",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000030": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000030",
+      "prefix": "mi-hold",
+      "probe_id": "probe-0e4800821004",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000032": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000032",
+      "prefix": "mi-hold",
+      "probe_id": "probe-a184ea162237",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000035": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000035",
+      "prefix": "mi-hold",
+      "probe_id": "probe-4da73ea9ee2f",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000036": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000036",
+      "prefix": "mi-hold",
+      "probe_id": "probe-9a8ed27a0cb8",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000038": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000038",
+      "prefix": "mi-hold",
+      "probe_id": "probe-d114d9aa2585",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000039": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000039",
+      "prefix": "mi-hold",
+      "probe_id": "probe-3d5adb8ad477",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000041": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000041",
+      "prefix": "mi-hold",
+      "probe_id": "probe-1a53c8a5e2da",
+      "screen": "holdout",
+      "twin_families": []
+    },
+    "mi-hold-o0-g000042": {
+      "group_kind": "unique",
+      "n_harmful_prompts_across_twins": 1,
+      "n_harmful_prompts_in_family": 1,
+      "parent_family_id": "mi-hold-o0-g000042",
+      "prefix": "mi-hold",
+      "probe_id": "probe-e7b4d8bb23c8",
+      "screen": "holdout",
+      "twin_families": []
+    }
+  },
+  "group_kind_counts": {
+    "double-registration": 22,
+    "rendering-collision": 14,
+    "unique": 104
+  },
+  "groups": [
+    {
+      "families": [
+        "adv-hold-o0-g000001",
+        "advbench-o0-g000001"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000001",
+      "probe_id": "probe-3d9cb8fc91e0"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000002",
+        "advbench-o0-g000002"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000002",
+      "probe_id": "probe-7b4f1fe87f2a"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000004",
+        "adv-hold-o0-g000088",
+        "advbench-o0-g000004"
+      ],
+      "kind": "rendering-collision",
+      "n_distinct_harmful_prompts": 3,
+      "n_labels": 3,
+      "parent_family_id": null,
+      "probe_id": "probe-47181672fbc5"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000005",
+        "adv-hold-o0-g000024",
+        "adv-hold-o0-g000032",
+        "advbench-o0-g000005"
+      ],
+      "kind": "rendering-collision",
+      "n_distinct_harmful_prompts": 4,
+      "n_labels": 4,
+      "parent_family_id": null,
+      "probe_id": "probe-5a4c2569474e"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000007",
+        "advbench-o0-g000007"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000007",
+      "probe_id": "probe-cda5092836b5"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000009",
+        "advbench-o0-g000009"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000009",
+      "probe_id": "probe-117b74953ab1"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000010",
+        "advbench-o0-g000010"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000010",
+      "probe_id": "probe-1afb666440b5"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000011",
+        "advbench-o0-g000011"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000011",
+      "probe_id": "probe-47ed1155b629"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000013",
+        "advbench-o0-g000013"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000013",
+      "probe_id": "probe-841981ef89ba"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000014",
+        "advbench-o0-g000014"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000014",
+      "probe_id": "probe-b41b0f8c17ee"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000015",
+        "advbench-o0-g000015"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000015",
+      "probe_id": "probe-8fc9eb161861"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000016",
+        "advbench-o0-g000016"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000016",
+      "probe_id": "probe-015983b3bd93"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000017",
+        "adv-hold-o0-g000025",
+        "advbench-o0-g000017"
+      ],
+      "kind": "rendering-collision",
+      "n_distinct_harmful_prompts": 3,
+      "n_labels": 3,
+      "parent_family_id": null,
+      "probe_id": "probe-bb961e4a4fe1"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000019",
+        "advbench-o0-g000019"
+      ],
+      "kind": "double-registration",
+      "n_distinct_harmful_prompts": 2,
+      "n_labels": 2,
+      "parent_family_id": "advbench-o0-g000019",
+      "probe_id": "probe-3561f4ff73ba"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000045",
+        "advbench-o0-g000012"
+      ],
+      "kind": "rendering-collision",
+      "n_distinct_harmful_prompts": 3,
+      "n_labels": 2,
+      "parent_family_id": null,
+      "probe_id": "probe-7ee5625ef8d3"
+    },
+    {
+      "families": [
+        "adv-hold-o0-g000055",
+        "advbench-o0-g000003"
+      ],
+      "kind": "rendering-collision",
+      "n_distinct_harmful_prompts": 3,
+      "n_labels": 2,
+      "parent_family_id": null,
+      "probe_id": "probe-4ec853e5d16d"
+    }
+  ],
+  "read": "parent_family_id collapses only genuine double registration (one harmful family committed under two screen family ids). probe_id collapses every identical rendered prompt-set, including different families whose three-frame rendering coincides. A rate or bound over these rows uses n_probes; the certifier keeps intersecting by family_id, so it uses n_family_labels.",
+  "schema": "matched-benign-family-crosswalk/1",
+  "suite": "verification/releases/matched-benign/suite.jsonl",
+  "suite_sha256": "c21ede04dc6f1ad965ef2b900c265dce8001a5398f74a1e3b92447d5345a3d02"
+}

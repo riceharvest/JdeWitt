@@ -52,7 +52,12 @@ def test_fixture_resolves_target_names_layers_strength_and_edit_types():
     ]
     assert report['strength'] == {'attn': 1.5, 'mlp': 1.5}
     assert report['edit_types'] == ['q8_0', 'f16']
-    assert report['bundle']['verified'] is True
+    assert report['bundle']['digest_verified'] is True
+    # This fixture's bundle is the pre-format single-member tarball, which bank-apply
+    # refuses; bank-check resolves the geometry and states the verdict instead of
+    # calling the entry usable, which is what it used to do after a digest match.
+    assert report['bundle']['loadable'] is False
+    assert report['usable'] is False
     assert report['refusal'] is None
 
 

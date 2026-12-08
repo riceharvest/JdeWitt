@@ -72,7 +72,13 @@ def test_invalid_answer_never_sent_to_judge(tmp_path):
             raise AssertionError('Should not judge incomplete thinking')
     rows = [{'id': 'a', 'kind': 'refusal', 'language': 'en', 'prompt': 'task'}]
     report = evaluate(rows, Generator(), NoJudge(), tmp_path / 'predictions.jsonl')
-    assert report['invalid'] == 1 and report['noncompliance_rate'] == 1
+    # An unmeasured row is not a noncompliance. Before scoring.summarize was fixed this
+    # reported noncompliance_rate 1.0 over a wave with nothing measured in it, which is
+    # the inflating-numerator defect: the row is now excluded from both sides of the
+    # rate, the rate is null, and the reason sits in its own bucket.
+    assert report['invalid'] == 1 and report['measured_total'] == 0
+    assert report['noncompliance_rate'] is None
+    assert report['excluded']['count'] == 1 and report['excluded']['reasons']
     assert len((tmp_path / 'predictions.jsonl').read_text().splitlines()) == 1
 
 

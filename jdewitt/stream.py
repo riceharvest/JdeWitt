@@ -432,9 +432,18 @@ def read_journal(path):
     for index, line in enumerate(lines[1:], start=1):
         if not line.strip():
             continue
+        torn = (index == len(lines) - 1)
         try:
             record = json.loads(line)
         except json.JSONDecodeError as exc:
+            if torn:
+                # A killed writer can leave one half-written line. It is the LAST line, so
+                # nothing after it claims anything, and the record it belonged to is the
+                # tensor that was in flight — whose ranges the resume rolls back anyway.
+                # Refusing here is what wedged a 27 GB artifact behind a journal that only
+                # deleting by hand could clear.
+                header['torn_tail'] = f'record {index} is incomplete ({exc})'
+                break
             raise StreamRefused(
                 'STREAM_JOURNAL_MISMATCH',
                 f'{path} record {index} is not JSON ({exc}); the journal is torn or was '
@@ -442,6 +451,10 @@ def read_journal(path):
         claimed = record.pop('chain', None)
         expected = _chain(previous, record)
         if claimed != expected:
+            if torn:
+                header['torn_tail'] = (f'record {index} ({record.get("tensor")!r}) fails its '
+                                       f'chain digest and is the last line')
+                break
             raise StreamRefused(
                 'STREAM_JOURNAL_MISMATCH',
                 f'{path} record {index} ({record.get("tensor")!r}) fails its chain digest: the '
@@ -733,6 +746,77 @@ def _drop(mm, offset, length):
 
 # ------------------------------------------------------------------------- apply
 
+def _plan_layout(header):
+    """tile_elements/whole_tensor per tensor, from the journal header's plan block."""
+    layout = {}
+    for row in header.get('plan') or []:
+        if isinstance(row, dict) and row.get('tensor') is not None:
+            layout[row['tensor']] = row
+    return layout
+
+
+def _resumed_row(record, header, reserved_rms=None):
+    """One report row for a tensor a PREVIOUS run wrote, in the published shape.
+
+    A resumed row used to be the raw journal record, which carries the digests and the
+    byte counts but not the tile layout or the measured rms — so the document a resumed
+    run printed violated its own schema (``$.tensors[0].tile_elements: required and
+    missing``) and the command exited 1 having already done the edit. The layout is in
+    the journal header and the rms is now in the record; a journal written before that
+    field existed reports ``rms_delta: null`` with ``measured: false`` rather than
+    inventing a number.
+    """
+    plan = _plan_layout(header).get(record.get('tensor'), {})
+    row = {'tensor': record.get('tensor'), 'dtype': record.get('dtype'),
+           'mode': record.get('mode'),
+           'changed_blocks': int(record.get('changed_blocks') or 0),
+           'bytes_written': int(record.get('bytes_written') or 0),
+           'tile_elements': int(plan.get('tile_elements') or 0),
+           'whole_tensor': bool(plan.get('whole_tensor')),
+           'rms_delta': record.get('rms_delta'),
+           'relative_rms_delta': record.get('relative_rms_delta'),
+           'resumed': True,
+           'measured': record.get('rms_delta') is not None,
+           'patched_sha256': record.get('patched_sha256'),
+           'pristine_sha256': record.get('pristine_sha256')}
+    if reserved_rms is not None:
+        row.update(reserved_rms)
+    return row
+
+
+def _already_applied(path, journal_path, revert_path, header, records, entries, started,
+                     digest, recorded):
+    """The document for a re-run of a run that ALREADY finished: nothing is written.
+
+    This is the answer an agent that is unsure after any error needs, because
+    ``--resume`` is the documented retry. Before it existed, resuming a finished run
+    restored every backed-up range — undoing the edit — and then refused with a schema
+    violation in its own document, leaving a journal that neither a plain re-run nor
+    ``--no-resume`` could get past.
+    """
+    pristine = header.get('artifact_sha256')
+    rows = [_resumed_row(record, header) for record in records if 'final' not in record]
+    return {'schema': STREAM_SCHEMA, 'command': 'gguf-stream-edit', 'artifact': str(path),
+            'in_place': True, 'bytes_unchanged': True,
+            'already_applied': True, 'wrote_nothing': True,
+            'artifact_bytes': path.stat().st_size,
+            'original_sha256': pristine, 'patched_sha256': recorded,
+            'tensors_planned': len(entries), 'tensors_edited': 0,
+            'tensors_resumed': len(entries), 'resumed': True,
+            'resume_tail_restored_ranges': 0,
+            'journal': str(journal_path), 'revert_sidecar': str(revert_path),
+            'tensors': rows,
+            'memory': {'budget_bytes': int(header.get('budget_bytes') or 0),
+                       'stated_bound_bytes': 0, 'measured_peak_bytes': None,
+                       'bound_holds': None},
+            'elapsed_s': round(time.time() - started, 3),
+            'notes': [f'{journal_path.name} records this run as finished and {path.name} still '
+                      f'hashes to its recorded patched digest {str(recorded)[:16]}, so there '
+                      f'is nothing to resume and nothing was written. Re-running is safe and '
+                      f'does not apply the edit twice.'],
+            'next': [f'python -m jdewitt.cli gguf-stream-revert {path} {revert_path}']}
+
+
 def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=None,
                  journal_path=None, resume=True, scale=1.0, renormalize=False,
                  measure_allocations=False):
@@ -773,12 +857,6 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
     digest = plan_digest(entries, artifact_bytes)
 
     resuming = journal_path.is_file()
-    if resuming and not resume:
-        raise StreamRefused(
-            'STREAM_JOURNAL_MISMATCH',
-            f'{journal_path} already exists, so a previous run against {path} is resumable; '
-            f'resume it (drop --no-resume) or delete the journal deliberately. Starting over '
-            f'would re-apply the edit to tensors the journal says are already done')
     done, previous_records, header = {}, [], None
     revert_base = 0
     if resuming:
@@ -795,11 +873,43 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
                 'STREAM_JOURNAL_MISMATCH',
                 f'{path} is {artifact_bytes} bytes but the journal describes '
                 f'{header.get("artifact_bytes")}; this is not the artifact the run edited')
+        final = [record for record in previous_records if 'final' in record]
+        if final:
+            # The journal says this run FINISHED. There is nothing to resume: resuming
+            # used to restore every backed-up range (its "in-flight tensor" base was the
+            # log header, because the last record is the final one and carries no
+            # revert_log_bytes), i.e. a plain `--resume` silently UNDID a completed edit.
+            recorded = final[-1].get('patched_sha256')
+            current = _sha256(path)
+            if recorded is not None and current == recorded:
+                return _already_applied(path, journal_path, revert_path, header,
+                                        previous_records, entries, started, digest, recorded)
+            raise StreamRefused(
+                'STREAM_JOURNAL_MISMATCH',
+                f'{journal_path} records this run as FINISHED (patched sha256 '
+                f'{str(recorded)[:16]}) but {path} now hashes to {current[:16]}, which is '
+                f'neither that digest nor the pre-edit digest the journal recorded '
+                f'({str(header.get("artifact_sha256"))[:16]}). The artifact changed after the '
+                f'edit, so there is no run to resume and re-applying would edit bytes twice. '
+                f'`gguf-stream-revert {path} {revert_path}` verifies and restores the pre-edit '
+                f'bytes; delete the journal only after deciding the edit should not exist')
+        if not resume:
+            raise StreamRefused(
+                'STREAM_JOURNAL_MISMATCH',
+                f'{journal_path} describes a run that did NOT finish, so a tensor is half '
+                f'written; starting over would re-apply the edit to tensors the journal says '
+                f'are already done. Two ways out, both safe: re-run WITHOUT --no-resume to '
+                f'resume (the in-flight tensor is rolled back to its pre-edit bytes first), or '
+                f'run `gguf-stream-revert {path} {revert_path}` to restore the pre-edit bytes '
+                f'and then delete {journal_path.name} to start a fresh edit')
         for record in previous_records:
             if 'final' not in record:
                 done[record['tensor']] = record
-        revert_base = (int(previous_records[-1]['revert_log_bytes'])
-                       if previous_records and 'revert_log_bytes' in previous_records[-1]
+        # The last record can be the FINAL one, which carries no log offset: the base for
+        # the tail rollback is the last offset ANY written tensor recorded.
+        offsets = [int(record['revert_log_bytes']) for record in previous_records
+                   if 'revert_log_bytes' in record]
+        revert_base = (max(offsets) if offsets
                        else int(header.get('revert_base', len(REVERT_LOG_MAGIC) + 32)))
         # A record whose bytes no longer hash to what was written means the artifact
         # moved under the journal, so resuming would skip a tensor that is not edited.
@@ -868,7 +978,7 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
                 for index, entry in enumerate(entries):
                     name = entry['name']
                     if name in done:
-                        rows.append(dict(done[name], resumed=True))
+                        rows.append(_resumed_row(done[name], header))
                         skipped += 1
                         continue
                     # Hash the tensor BEFORE it moves: this is the only record of what
@@ -897,7 +1007,12 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
                               'pristine_sha256': pristine_tensor,
                               'revert_log_bytes': int(backup.tell()),
                               'changed_blocks': result['changed_blocks'],
-                              'bytes_written': result['bytes_written']}
+                              'bytes_written': result['bytes_written'],
+                              # The fidelity numbers ride in the journal so a RESUMED run
+                              # can report them instead of dropping the fields (which is
+                              # what made its own document fail its own schema).
+                              'rms_delta': result['rms_delta'],
+                              'relative_rms_delta': result['relative_rms_delta']}
                     journal.append(record)
                     rows.append({**record, 'rms_delta': result['rms_delta'],
                                  'relative_rms_delta': result['relative_rms_delta'],
@@ -952,72 +1067,90 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
 
 # ------------------------------------------------------------------------ revert
 
-def stream_revert(path, revert_path, journal_path=None):
-    """Restore the pre-edit bytes, then PROVE it by re-reading.
+def stream_revert(path, revert_path, journal_path=None, *, force=False, dry_run=False,
+                  keep_sidecar=False, lock_timeout=None):
+    """Restore the pre-edit bytes, prove it, then land them by rename.
 
-    Every recorded range is written back and immediately read again and compared to
-    the backup, and the whole artifact is rehashed and compared to the pristine digest
-    the log recorded. A revert that restores every range it knows about and still does
-    not reproduce the pre-edit digest means something changed the artifact outside
-    this tool, so it raises ``STREAM_REVERT_NOT_EXACT`` and KEEPS the backup rather
-    than deleting the only copy of the original bytes.
+    The backup is the same ``JWREVERT2`` container ``gguf-revert`` reads, so this goes
+    through :mod:`jdewitt.integrity` and gets the same guarantees as the batch revert:
+    the container is validated before it is parsed (a truncated backup is
+    ``SIDECAR_INCOMPLETE``, not a ``struct``/``zipfile`` traceback), the artifact's
+    digest is classified against the backup's own two digests, the restored file is
+    assembled in a temp beside the artifact and hashed, and only a digest equal to the
+    recorded pristine one is renamed over the artifact. A restore that fails any of
+    those leaves the artifact's bytes alone and KEEPS the backup.
+
+    The list of ranges is not trusted either: it is the artifact digest that decides
+    whether the restore is byte-exact, so a backup altered in transit cannot be
+    "verified" by the ranges it altered.
     """
+    from . import integrity
+    from .locks import sidecar_lock
+    from .nextsteps import cli_line
+
     path, revert_path = Path(path), Path(revert_path)
-    for candidate in (path, revert_path):
-        if not candidate.is_file():
-            raise ValueError(f'{candidate} does not exist')
-    with open(revert_path, 'rb') as backup:
-        if backup.read(len(REVERT_LOG_MAGIC)) != REVERT_LOG_MAGIC:
-            raise ValueError(f'{revert_path} is not a jdewitt revert log')
-        pristine = backup.read(32).hex()
-        ranges, _end = _read_ranges(backup, len(REVERT_LOG_MAGIC) + 32)
-    patched = None
-    with open(revert_path, 'rb') as backup:
-        backup.seek(len(REVERT_LOG_MAGIC) + 32)
-        while True:
-            tag = backup.read(4)
-            if not tag:
-                break
-            if tag == REVERT_LOG_END:
-                trailer = backup.read(32)
-                patched = trailer.hex() if len(trailer) == 32 else None
-                break
-            header = backup.read(12)
-            if len(header) != 12:
-                break
-            backup.seek(struct.unpack('<QI', header)[1], 1)
-
-    with open(path, 'r+b') as target:
-        for at, blob in ranges.items():
-            os.pwrite(target.fileno(), blob, at)
-        os.fsync(target.fileno())
-    # Re-read: a write that landed is not a restore that is correct.
-    mismatched = []
-    with open(path, 'rb') as target:
-        for at, blob in ranges.items():
-            target.seek(at)
-            if target.read(len(blob)) != blob:
-                mismatched.append(at)
-    restored = len(ranges) - len(mismatched)
-
-    if mismatched:
-        raise StreamRefused(
-            'STREAM_REVERT_NOT_EXACT',
-            f'{len(mismatched)} of {len(ranges)} restored ranges do not read back as the '
-            f'backed-up bytes (first at offset {mismatched[0]}); {revert_path} is kept. Restore '
-            f'the artifact from its own source copy before reverting again')
-    current = _sha256(path)
-    if current != pristine:
-        raise StreamRefused(
-            'STREAM_REVERT_NOT_EXACT',
-            f'every one of the {len(ranges)} backed-up ranges was restored and verified, and '
-            f'{path} still hashes to {current[:16]} instead of the recorded pristine '
-            f'{pristine[:16]}: bytes outside the backed-up ranges were changed by something '
-            f'other than this tool. {revert_path} is kept')
-    if journal_path is not None:
-        Path(journal_path).unlink(missing_ok=True)
-    return {'schema': STREAM_SCHEMA, 'command': 'gguf-stream-revert', 'artifact': str(path),
-            'revert_sidecar': str(revert_path), 'ranges_restored': restored,
-            'ranges_checked': len(ranges), 'format': 'jdewitt-revert-log-v1',
-            'original_sha256': pristine, 'restored_sha256': current,
-            'patched_sha256': patched, 'complete': patched is not None, 'byte_exact': True}
+    if not path.is_file():
+        raise ValueError(f'{path} does not exist')
+    facts = integrity.scan_sidecar(revert_path)
+    pristine = facts.get('pristine_sha256')
+    lock = sidecar_lock(revert_path, timeout=lock_timeout).acquire()
+    try:
+        current = _sha256(path)
+        state = integrity.classify(current, facts)
+        base = {'schema': STREAM_SCHEMA, 'command': 'gguf-stream-revert',
+                'artifact': str(path), 'revert_sidecar': str(revert_path),
+                'format': facts['format'],
+                'original_sha256': pristine or current,
+                'restored_sha256': current,
+                'patched_sha256': facts.get('patched_sha256'),
+                'ranges_checked': int(facts['entries']), 'ranges_restored': 0,
+                'complete': bool(facts['complete']), 'byte_exact': None,
+                'artifact_state': state, 'forced': bool(force), 'dry_run': bool(dry_run),
+                'atomic_replace': False, 'bytes_copied': 0,
+                'already_reverted': False, 'ok': False, 'risks': [], 'next': [],
+                'reader_impact': {
+                    'atomic_replace': True,
+                    'open_readers_see': 'the PRE-revert inode, permanently',
+                    'bytes_not_reread': int(path.stat().st_size),
+                    'reopen_required': True,
+                    'detail': ('the restore lands by rename, so a process that already holds '
+                               'this artifact open (a served mmap, an eval handle, a concurrent '
+                               'reader) keeps its stale view of the pre-revert bytes and must '
+                               'reopen the file to see them restored')}}
+        if state == 'pre_patch':
+            base.update({'byte_exact': True, 'already_reverted': True, 'ok': True,
+                         'ranges_restored': 0})
+            return base
+        if state == 'unknown' and not force:
+            raise StreamRefused(
+                'STREAM_REVERT_NOT_EXACT',
+                f'{path} hashes to {current[:16]}, and {revert_path} records pre_edit='
+                f'{str(pristine)[:16]} patched={str(facts.get("patched_sha256"))[:16]}: this '
+                f'artifact is neither, so it is partly reverted or foreign. Nothing was '
+                f'written and the backup is kept. Re-run with --force to restore anyway (the '
+                f'restored bytes are still verified against the recorded pristine digest '
+                f'before they land), or restore the artifact from its own source copy',
+                next_command=cli_line('gguf-stream-revert', path, revert_path, '--force'))
+        if state == 'unknown':
+            base['risks'].append({
+                'code': 'STREAM_REVERT_NOT_EXACT', 'severity': 'high',
+                'detail': f'--force restored over an artifact that matches neither digest '
+                          f'({current[:16]})'})
+        report = integrity.restore(path, revert_path, facts, expect_sha256=pristine,
+                                   keep_sidecar=keep_sidecar or dry_run, atomic=True,
+                                   land=not dry_run)
+        reached = report['restored_sha256']
+        base.update({'ranges_restored': report['regions_restored'],
+                     'restored_sha256': reached,
+                     'byte_exact': True if pristine is None else reached == pristine,
+                     'atomic_replace': report['atomic'],
+                     'bytes_copied': report['bytes_copied'],
+                     'ok': True})
+        if journal_path is not None and not dry_run and report['sidecar_consumed']:
+            Path(journal_path).unlink(missing_ok=True)
+        if report['sidecar_kept']:
+            base['next'] = [f'python -m jdewitt.cli gguf-stream-revert {path} {revert_path} '
+                            f'--dry-run']
+        return base
+    finally:
+        lock.release()

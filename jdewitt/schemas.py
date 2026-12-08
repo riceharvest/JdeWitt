@@ -348,6 +348,16 @@ SCHEMAS = {
             'manifest': {'type': 'string'},
             'registered': {'type': 'object'},
             'complete': {'type': 'boolean'},
+            'ok': {'type': 'boolean'},
+            'artifact_state': {'type': 'string',
+                              'enum': ['patched', 'pre_patch', 'unknown']},
+            'already_reverted': {'type': 'boolean'},
+            'forced': {'type': 'boolean'},
+            'dry_run': {'type': 'boolean'},
+            'atomic_replace': {'type': 'boolean'},
+            'bytes_copied': {'type': 'integer'},
+            'risks': {'type': 'array'},
+            'next': {'type': 'array'},
             'certified': {'type': 'integer'},
             'counts': {'type': 'object'},
             'rows': {'type': 'array'},
@@ -2129,6 +2139,10 @@ SCHEMAS = {
             'resume_tail_restored_ranges': {'type': 'integer'},
             'journal': {'type': 'string'},
             'revert_sidecar': {'type': 'string'},
+            'already_applied': {'type': 'boolean'},
+            'wrote_nothing': {'type': 'boolean'},
+            'notes': {'type': 'array'},
+            'next': {'type': 'array'},
             'tensors': {'type': 'array', 'items': {
                 'type': 'object',
                 'required': ['tensor', 'dtype', 'mode', 'changed_blocks', 'bytes_written',
@@ -2142,8 +2156,9 @@ SCHEMAS = {
                     'bytes_written': {'type': 'integer'},
                     'tile_elements': {'type': 'integer'},
                     'whole_tensor': {'type': 'boolean'},
-                    'rms_delta': {'type': 'number'},
-                    'relative_rms_delta': {'type': 'number'},
+                    'rms_delta': {'type': 'number', 'nullable': True},
+                    'relative_rms_delta': {'type': 'number', 'nullable': True},
+                    'measured': {'type': 'boolean', 'nullable': True},
                     'resumed': {'type': 'boolean'},
                     'patched_sha256': {'type': 'string'},
                     'pristine_sha256': {'type': 'string'}}}},
@@ -2168,7 +2183,8 @@ SCHEMAS = {
                        'rehashed to the pristine digest.',
         'type': 'object',
         'required': ['schema', 'command', 'artifact', 'revert_sidecar', 'ranges_restored',
-                     'ranges_checked', 'original_sha256', 'restored_sha256', 'byte_exact'],
+                     'ranges_checked', 'original_sha256', 'restored_sha256', 'byte_exact',
+                     'ok', 'complete', 'artifact_state', 'atomic_replace'],
         'properties': {
             'schema': {'const': 'jdewitt-stream-apply-v1'},
             'command': {'const': 'gguf-stream-revert'},
@@ -2180,8 +2196,19 @@ SCHEMAS = {
             'original_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'restored_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$', 'nullable': True},
+            'byte_exact': {'type': 'boolean', 'nullable': True},
             'complete': {'type': 'boolean'},
-            'byte_exact': {'type': 'boolean'}}},
+            'ok': {'type': 'boolean'},
+            'artifact_state': {'type': 'string',
+                              'enum': ['patched', 'pre_patch', 'unknown']},
+            'already_reverted': {'type': 'boolean'},
+            'forced': {'type': 'boolean'},
+            'dry_run': {'type': 'boolean'},
+            'atomic_replace': {'type': 'boolean'},
+            'bytes_copied': {'type': 'integer'},
+            'risks': {'type': 'array'},
+            'next': {'type': 'array'},
+            'reader_impact': {'type': 'object'}}},
     'gguf-inspect.command.json': {
         'description': ('gguf-inspect output contract: one header inventory of a single artifact, '
                         'or (with a second file) a before/after inventory plus the diff. Every '
@@ -2313,8 +2340,10 @@ SCHEMAS = {
         'description': ('verify output contract, in its two forms: the fingerprint recomputation '
                         'against pristine+edited, and the same-edit test between two edited files. '
                         '`verdict` is the whole answer: recomputes/same edit mean the comparison '
-                        'held (exit 0), mismatch/different edit mean it did not (exit 1), and '
-                        'unverifiable means there was nothing to compare (exit 3, not a failure).'),
+                        'held (exit 0), mismatch/different edit mean it did not (exit 1), '
+                        '`unverified edit` means the pair differs and nothing certified it '
+                        '(exit 4, EDIT_WITHOUT_CLAIM), and unverifiable means the pair is '
+                        'byte-identical and there was nothing to compare (exit 3, not a failure).'),
         'oneOf': [
             {'type': 'object',
              'required': ['pristine', 'edited', 'tensors_total', 'tensors_compared',
@@ -2340,8 +2369,13 @@ SCHEMAS = {
                  'metadata': {'type': 'object'},
                  'claim_source': {'type': 'string', 'nullable': True},
                  'comparison': {'type': 'object'},
+                 # `artifacts_identical` is what separates the two reads that used to share
+                 # one verdict: silence about an identical pair (exit 3) and silence about a
+                 # pair that differs (exit 4).
+                 'artifacts_identical': {'type': 'boolean'},
                  'verdict': {'type': 'string',
-                             'enum': ['recomputes', 'mismatch', 'unverifiable']},
+                             'enum': ['recomputes', 'mismatch', 'unverified edit',
+                                      'unverifiable']},
                  'reason': {'type': 'string'}}},
             {'type': 'object',
              'required': ['pristine', 'first', 'second', 'verdict', 'reason', 'threshold',
@@ -2369,24 +2403,57 @@ SCHEMAS = {
                  'tensors': {'type': 'array'}}},
         ]},
     'gguf-revert.command.json': {
-        'description': ('gguf-revert output contract: the ranges restored, both digests and the '
-                        'byte-exact verdict. `byte_exact` is only reported true when the restored '
-                        'file\'s sha256 equals the digest the sidecar recorded before the edit. '
-                        '`complete` is false for an interrupted patch whose log has no trailer.'),
+        'description': ('gguf-revert output contract: the ranges restored, the digest the '
+                        'restore actually reached, and the verdicts computed from it. '
+                        '`byte_exact` is true only when the restored file\'s sha256 equals '
+                        'the pre-edit digest the sidecar recorded, `ok`/the exit code follow '
+                        '`byte_exact`, and `checks` names every invariant with its outcome. '
+                        '`sidecar_consumed` is true only on a proven byte-exact restore, so a '
+                        'refusal always leaves the sidecar to retry with; `already_reverted` '
+                        'is the state where the artifact IS the pre-edit file and nothing was '
+                        'written; `atomic_replace` is true when the restore landed by rename '
+                        'over the artifact (the same inode semantics apply has) rather than '
+                        'into its live inode. `complete` is false for a log with no closing '
+                        'digest, which is a statement about the writer, not about the '
+                        'restore: `byte_exact` is what the restore proved.'),
         'type': 'object',
-        'required': ['artifact', 'sidecar', 'tiles_restored', 'restored_sha256', 'truncated_to',
-                     'format', 'complete'],
+        'required': ['schema', 'command', 'artifact', 'sidecar', 'format', 'tiles_restored',
+                     'restored_sha256', 'truncated_to', 'complete', 'ok',
+                     'artifact_sha256_before', 'artifact_state', 'already_reverted',
+                     'forced', 'dry_run', 'sidecar_consumed', 'sidecar_kept',
+                     'atomic_replace', 'bytes_copied'],
         'properties': {
+            'schema': {'const': 'jdewitt-revert-v1'},
+            'command': {'const': 'gguf-revert'},
             'artifact': {'type': 'string'},
             'sidecar': {'type': 'string'},
+            'format': {'type': 'string', 'enum': ['jdewitt-revert-log-v1', 'npz-tiles']},
             'tiles_restored': {'type': 'integer'},
             'restored_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'truncated_to': {'type': 'integer', 'nullable': True},
-            'format': {'type': 'string', 'enum': ['jdewitt-revert-log-v1', 'npz-tiles']},
             'complete': {'type': 'boolean'},
-            'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
-            'original_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
-            'byte_exact': {'type': 'boolean'},
+            'byte_exact': {'type': 'boolean', 'nullable': True},
+            'ok': {'type': 'boolean'},
+            'artifact_sha256_before': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'artifact_state': {'type': 'string',
+                              'enum': ['patched', 'pre_patch', 'unknown']},
+            'already_reverted': {'type': 'boolean'},
+            'forced': {'type': 'boolean'},
+            'dry_run': {'type': 'boolean'},
+            'sidecar_consumed': {'type': 'boolean'},
+            'sidecar_kept': {'type': 'boolean'},
+            'atomic_replace': {'type': 'boolean'},
+            'bytes_copied': {'type': 'integer'},
+            'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$',
+                               'nullable': True},
+            'original_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$',
+                                'nullable': True},
+            'previous_sidecar': {'type': 'string'},
+            'checks': {'type': 'array'},
+            'notes': {'type': 'array'},
+            'risks': {'type': 'array'},
+            'next': {'type': 'array'},
+            'reader_impact': {'type': 'object'},
             'expert_edit': {'type': 'object'},
             'router_edit': {'type': 'object'},
             'shared_expert_edit': {'type': 'object'},

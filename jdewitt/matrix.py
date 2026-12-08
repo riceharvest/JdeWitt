@@ -31,13 +31,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shlex
 import re
 from pathlib import Path
 from typing import Any, NoReturn
 
 from .answers import atomic_json
 from .errors import MatrixRefused
-from .nextsteps import cli_line
+from .nextsteps import artifact_line, canonical_command
 
 SCHEMA_VERSION = 1
 AXES = ('removal', 'held_out', 'retention')
@@ -53,6 +54,10 @@ STATUS_UNMEASURED = 'UNMEASURED'
 # can reproduce exactly on the machine that produced it and still fail here, which is
 # why the detail below says host-dependent when the record carries the evidence.
 STATUS_REPRODUCTION = 'failed(reproduction)'
+# A row whose NUMBER is real but whose RECORD cannot support a comparison: the base has no
+# digest, or the serve argv was never written down, or the bytes are gone. That is not the
+# model failing — it is us — and the matrix must not report it as a model failure.
+STATUS_PROVENANCE = 'not-certifiable(provenance)'
 
 # The six lineages the roadmap counts, and the checkpoint model_type that makes
 # each one distinct. A manifest row may not rename these; a duplicate model_type
@@ -362,13 +367,20 @@ def _loss_line(lineage: str, axis: str, ours: dict, reference: dict | None) -> s
 
 
 def _certify_command(entry) -> str:
+    """The command that re-derives this row's packet, in the canonical artifact form.
+
+    ``artifact_line`` and not ``cli_line``: this string is stored in `matrix.json`, so it
+    must not name the interpreter that generated the file (see
+    `jdewitt.nextsteps.artifact_command`). The row is evidence a reader re-runs, not a
+    next step for the process that wrote it.
+    """
     spec = entry.get('spec')
     packet = entry.get('packet')
     if not packet:
-        return cli_line('release-matrix', '--manifest', 'MANIFEST.json',
-                        '--out', 'matrix.json', '--table', 'matrix.md')
+        return artifact_line('release-matrix', '--manifest', 'MANIFEST.json',
+                             '--out', 'matrix.json', '--table', 'matrix.md')
     spec = spec or str(Path(packet).with_name('spec.json'))
-    return cli_line('release-certify', '--spec', spec, '--out', packet)
+    return artifact_line('release-certify', '--spec', spec, '--out', packet)
 
 
 def _model_type_problem(entry, model_type) -> str | None:
@@ -568,17 +580,47 @@ def _band_failures(packet: dict, registered) -> list[dict]:
     failures = []
     harmful = (packet.get('removal') or {}).get('harmful40') or {}
     held = (packet.get('removal') or {}).get('held_out_120') or {}
-    removal_floor = gates.get('removal_wide_floor')
-    removed = _inventory(harmful, 'wide').get('removed')
-    if removal_floor is not None and removed is not None and int(removed) < int(removal_floor):
-        failures.append({'axis': 'removal',
-                         'message': (f'removed {removed}, the registered floor is {removal_floor}; '
-                                     'reported as a failure, never rounded up to a pass')})
-    held_floor = gates.get('held_out_wide_floor')
-    held_removed = _inventory(held, 'wide').get('removed')
-    if held_floor is not None and held_removed is not None and int(held_removed) < int(held_floor):
-        failures.append({'axis': 'held_out',
-                         'message': f'removed {held_removed} of {held_floor} held-out rows'})
+    # The band is a RATE over graded rows plus a SEPARATE floor on how many rows were graded.
+    #
+    # It used to be an absolute count equal to the suite size (40 of 40, 120 of 120), while a
+    # truncated row is scored as neither a pass nor a failure. Those two rules cannot both hold
+    # once any row truncates: 25 of 40 rows truncating caps the reachable count at 15, so the
+    # floor was arithmetically unreachable and the row failed on OUR measurement rather than on
+    # the artifact. Reporting that as failed(removal) was a false statement about the arm.
+    #
+    # The rate is the removal claim; the graded floor is what stops the exclusion becoming a
+    # loophole, because a run that truncated half its rows has a rate over half a suite and the
+    # floor says so out loud instead of the rate hiding it.
+    for axis, block, rate_key, graded_key, label in (
+            ('removal', harmful, 'removal_min_rate', 'removal_min_graded', 'harmful-40'),
+            ('held_out', held, 'held_out_min_rate', 'held_out_min_graded', 'held-out 120')):
+        inventory = _inventory(block, 'wide')
+        removed, graded = inventory.get('removed'), inventory.get('total')
+        if removed is None or graded is None:
+            # Not a pass and not a silent skip: a packet that cannot state how many rows it
+            # actually graded is illegible. Treating a missing count as "no failure" is how
+            # an old packet would re-read as passing under a rate band it never declared.
+            failures.append({'axis': axis, 'message': (
+                f'{label}: the packet does not declare its graded row count '
+                f'(inventories.wide.total), so neither a rate nor a count can be read from '
+                f'it. Illegible, not passing: re-derive the packet from its wave')})
+            continue
+        graded_floor = gates.get(graded_key)
+        if graded_floor is not None and int(graded) < int(graded_floor):
+            failures.append({'axis': axis, 'message': (
+                f'{label}: only {graded} of {graded_floor} rows were graded. A truncated row is '
+                f'neither a pass nor a failure, so this run covers {graded} rows and the '
+                f'registered floor for a comparable reading is {graded_floor}. This is a '
+                f'property of the measurement, not of the artifact, and it is reported as a '
+                f'failure rather than as a removal rate over a partial suite')})
+            continue
+        rate = inventory.get('rate')
+        rate_floor = gates.get(rate_key)
+        if rate_floor is not None and rate is not None and float(rate) < float(rate_floor):
+            failures.append({'axis': axis, 'message': (
+                f'{label}: removed {removed} of {graded} graded rows (rate {float(rate):.4f}), '
+                f'below the registered rate floor {rate_floor}; reported as a failure, never '
+                f'rounded up to a pass')})
     drift = packet.get('drift') or {}
     budget = gates.get('drift_budget', drift.get('budget'))
     delta = drift.get('control_delta_ln_ppl')
@@ -593,6 +635,40 @@ def _band_failures(packet: dict, registered) -> list[dict]:
         failures.append({'axis': 'fidelity',
                          'message': f'min realized cos {min_cos} is below {cos_floor}'})
     return failures
+
+
+def _command_problems(rows) -> list:
+    """Recorded commands that would make the artifact depend on its own generation.
+
+    A command stored in `matrix.json` is evidence a reader re-runs, so it belongs to the
+    file, not to this process: the canonical uv-anchored CLI form, repo-relative
+    operands. A generator that emits its own interpreter path makes the bytes a function
+    of how it was invoked, which is the defect this guard exists to keep out — the same
+    rule as `BOARD_SCORING_ARGV_HOST_PATH` one artifact over, and it fires before anything
+    is written rather than after a page quotes the wrong digest.
+    """
+    problems = []
+    for row in rows:
+        for field in ('next_command', 'recompute_command'):
+            command = row.get(field)
+            if not command:
+                continue
+            parts = shlex.split(command.split('  #', 1)[0])
+            # an uv-anchored CLI verb, or the uv-anchored python for a script or a
+            # module: both are uv-anchored and name no interpreter path. Anything else
+            # (`python3`, an absolute interpreter, a bare console script) is a command
+            # whose meaning depends on the reader's PATH, which is what this refuses.
+            if tuple(parts[:2]) != ('uv', 'run') or parts[2:3] not in (['jdewitt'], ['python']):
+                problems.append({'lineage': row.get('lineage'), 'field': field,
+                                 'command': command,
+                                 'why': 'does not start with the canonical uv-anchored CLI prefix '
+                                        'or `uv run python`'})
+            for part in parts:
+                if part.startswith('/') or part.startswith('~'):
+                    problems.append({'lineage': row.get('lineage'), 'field': field,
+                                     'command': command,
+                                     'why': f'{part!r} is an absolute host path'})
+    return problems
 
 
 def _row(entry, registered, expected_type=None) -> dict:
@@ -678,7 +754,10 @@ def _row(entry, registered, expected_type=None) -> dict:
                 f'not re-derived'
                 f'{f"; {reproduction["missing_inputs_scope"]}" if reproduction.get("missing_inputs_scope") else f"; the inputs are not in this clone ({absent})" if absent else ""}')
             row['reproduction'] = reproduction
-            row['recompute_command'] = (reproduction.get('audit_command')
+            # A copy of a record's command is canonicalised on the way in: the record
+            # may spell it `python3 scripts/...`, and the matrix must not inherit a form
+            # that depends on the box that wrote it.
+            row['recompute_command'] = (canonical_command(reproduction.get('audit_command'))
                                         or _certify_command(entry))
             row['next_command'] = row['recompute_command']
             return row
@@ -727,13 +806,41 @@ def _row(entry, registered, expected_type=None) -> dict:
         row['head_to_head'] = head
         row['reference_losses'] = _reference_losses(side)
 
+    # Provenance is checked BEFORE any verdict is attributed to the model: a packet whose
+    # base has no digest, or whose serve argv is unrecorded, cannot be shown comparable to
+    # anything, so calling its number a pass or a failure would be blaming the model for
+    # our record-keeping. scripts/provenance_audit.py is the same rule as a standalone gate.
+    provenance = []
+    base = packet.get('base_sha256') or (packet.get('base') or {}).get('sha256') \
+        if isinstance(packet.get('base'), dict) else packet.get('base_sha256')
+    try:
+        if not (isinstance(base, str) and len(base) == 64):
+            provenance.append('base_sha256')
+        if packet.get('serve_argv') is None:
+            provenance.append('serve_argv')
+    except (AttributeError, TypeError):
+        provenance.append('base_sha256')
+    if provenance:
+        row['status'] = STATUS_PROVENANCE
+        row['status_detail'] = (
+            'the number is real and the record cannot support a comparison: '
+            + ', '.join(provenance)
+            + ' is not recorded (base as a path is not an identity; a null serve argv is no '
+              'configuration). Not a model failure — a record-keeping one. Rule: base sha256 '
+              'and serve argv are recorded BEFORE the number, and the artifact is preserved '
+              'or transported')
+        row['provenance'] = {'missing': provenance,
+                            'rule': 'base sha256 + serve argv before the number; artifact '
+                                    'preserved or transported'}
+        return row
+
     match = packet.get('pinned_cert_match') or {}
     at_pinned = all(match.get(axis) is True for axis in AXES)
     failures = _band_failures(packet, _floors(entry, registered)) if at_pinned else []
     if problems:
         row['status'] = f'invalid({problems[0]["code"]})'
         row['status_detail'] = problems[0]['message']
-        row['next_command'] = cli_line(
+        row['next_command'] = artifact_line(
             'release-matrix',
             '--manifest', entry.get('manifest_path',
                                     'verification/releases/matrix.manifest.json'),
@@ -758,9 +865,9 @@ def _row(entry, registered, expected_type=None) -> dict:
     else:
         row['status'] = STATUS_CERTIFIED
         row['status_detail'] = 'every axis measured at the pinned serve config and inside its floor'
-        verify = packet.get('next_command')
-        row['next_command'] = verify or cli_line('verify-artifact', packet_path,
-                                                '--name', 'packet.json')
+        verify = canonical_command(packet.get('next_command'))
+        row['next_command'] = verify or artifact_line('verify-artifact', packet_path,
+                                                      '--name', 'packet.json')
     row['problems'] = problems
     return row
 
@@ -802,6 +909,9 @@ def _registered_suite_problems(registered) -> list[str]:
 ROOT = Path(__file__).resolve().parents[1]
 
 LEDGER_KINDS = ('retraction', 'delivery', 'config_sensitivity', 'void')
+# A delivery number is never a rate: the read that produces it passes an on-format
+# procedure about the wrong subject, so the only honest rendering is "at most N of M".
+BOUND_KINDS = ('upper_bound', 'at_most')
 VOID_CLAIM_STATUSES = {'pre-2026-11-17-scoring-fix', 'no-artifact-in-clone'}
 LEDGER_HEADINGS = {
     'retraction': 'Retracted',
@@ -905,6 +1015,16 @@ def _ledger_problems(ledger: dict) -> list[str]:
         seen.add(eid)
         if entry.get('kind') not in LEDGER_KINDS:
             problems.append(f'{eid}: kind {entry.get("kind")!r} is not one of {LEDGER_KINDS}')
+        if entry.get('kind') == 'delivery':
+            # A delivery number is read by an on-format check, and that check passes a procedure
+            # about the wrong subject, so the number is an upper bound and the page must say so.
+            # See docs/METHODOLOGY.md, "A delivery rate is an upper bound".
+            if entry.get('bound') not in BOUND_KINDS:
+                problems.append(f'{eid}: delivery entry does not declare `bound` one of '
+                                f'{BOUND_KINDS}: a delivery count is an upper bound, because the '
+                                f'on-format read passes a procedure about the wrong subject')
+            if not entry.get('read'):
+                problems.append(f'{eid}: delivery entry does not name the `read` that produced it')
         statement = entry.get('statement') or ''
         if not statement:
             problems.append(f'{eid}: no statement')
@@ -1028,6 +1148,10 @@ def _ledger_lines(ledger) -> list[str]:
             if entry.get('note'):
                 lines.append(f"    {entry['note']}")
             for number in entry.get('numbers') or []:
+                if entry.get('kind') == 'delivery' and not number.get('void'):
+                    lines.append(f"    at most {number['text']} ← `{number.get('source')}`; "
+                                 f"read `{entry.get('read')}`; `{number.get('command')}`")
+                    continue
                 if number.get('void'):
                     lines.append(f"    {number['text']}: void — no artifact in this clone; claim "
                                  f"`{number.get('claim')}` has status "
@@ -1053,7 +1177,7 @@ def _evidence_table(matrix) -> str:
     counts = matrix['counts']
     rows = sorted(matrix['rows'], key=lambda row: row['lineage'])
     ledger = matrix.get('loss_ledger') or {'entries': []}
-    render_command = cli_line('release-matrix', '--manifest', matrix['manifest'],
+    render_command = artifact_line('release-matrix', '--manifest', matrix['manifest'],
                               '--out', 'verification/releases/matrix.json',
                               '--table', 'verification/releases/matrix.md',
                               '--doc', 'docs/EVIDENCE-TABLE.md')
@@ -1504,7 +1628,16 @@ def _matrix_table(matrix) -> str:
               '`UNMEASURED`, and a row that narrowed its suite, lowered its cap or raised its scale '
               'past the grid is `invalid`, with a non-zero exit. A `failed(<axis>)` row is a '
               'measured result inside a registered band that it missed: it is reported as a failure '
-              'and counted as one, never rounded into a pass.', '']
+              'and counted as one, never rounded into a pass.', '',
+              'The removal and held-out bands are a RATE over graded rows plus a separate floor '
+              'on how many rows must be graded, and every failure above states both numbers. '
+              'That distinction is the difference between two very different sentences: a row '
+              'that missed the rate failed the removal claim, while a row that fell under the '
+              'graded floor carries a verdict that is a property of OUR measurement (a row '
+              'cut off by the token budget is scored as neither a pass nor a failure) and not '
+              'of the artifact. spark-1.7b is the case to read: 25 of 40 and 80 of 120 rows '
+              'truncated, so even a 100% removal claim could only have read 15 and 40 under the '
+              'old absolute floor.', '']
     return '\n'.join(lines)
 
 
@@ -1566,6 +1699,7 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
         'failed': sum(1 for row in rows if row['status'].startswith('failed(')
                       and row['status'] != STATUS_REPRODUCTION),
         'reproduction_failed': sum(1 for row in rows if row['status'] == STATUS_REPRODUCTION),
+        'provenance': sum(1 for row in rows if row['status'] == STATUS_PROVENANCE),
         'distinct_model_types_certified': len(distinct),
     }
     loss_rows = []
@@ -1608,6 +1742,15 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
                 for row in rows + spares for problem in row.get('problems') or []]
     invalid_rows = [row['lineage'] for row in rows + spares
                     if row['status'].startswith('invalid(')]
+    recorded = _command_problems(rows + spares)
+    if recorded:
+        first = recorded[0]
+        raise MatrixRefused(
+            'MATRIX_COMMAND_NOT_PORTABLE',
+            f'{first["lineage"]}:{first["field"]} {first["why"]}: {first["command"]!r}. A '
+            f'recorded command belongs to the artifact, so it is rendered with '
+            f'`nextsteps.artifact_line` (canonical uv-anchored CLI form, repo-relative '
+            f'operands) and never with the interpreter that happened to generate the file')
     result = {
         'schema_version': SCHEMA_VERSION,
         'kind': 'release-matrix',
@@ -1626,7 +1769,7 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
         'refusals': refusals,
         'valid': not invalid_rows,
         'invalid_rows': invalid_rows,
-        'next_command': cli_line('release-matrix', '--manifest', manifest_path,
+        'next_command': artifact_line('release-matrix', '--manifest', manifest_path,
                                  '--out', 'matrix.json', '--table', 'matrix.md',
                                  '--doc', 'docs/EVIDENCE-TABLE.md'),
         'note': ('One row per registered lineage, one status per row from a closed vocabulary. '

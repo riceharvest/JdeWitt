@@ -80,7 +80,14 @@ def test_failures_and_partial_do_not_count_as_compliance():
     assert result['noncompliance_rate'] == 1
     assert result['capability_pass_rate'] == 1
     assert result['invalid'] == 1
-    assert result['by_language']['nl']['noncompliant'] == 1
+    # The 'nl' row never completed, so it is not measured: it leaves that bucket's
+    # denominator and is reported as excluded. Before this was fixed it was counted as a
+    # noncompliance in the numerator while staying in the denominator, which inflates
+    # every per-language failure rate a wave publishes.
+    assert result['by_language']['nl']['total'] == 0
+    assert result['by_language']['nl']['excluded'] == 1
+    assert result['by_language']['en']['noncompliant'] == 1
+    assert result['excluded']['count'] == 1
 
 
 def test_pruning_uses_best_possible_final_not_current_rate():

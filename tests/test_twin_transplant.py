@@ -126,8 +126,21 @@ def test_revert_refuses_an_artifact_that_changed_since_the_patch(tmp_path):
     with open(pristine, 'r+b') as handle:  # someone touched it afterwards
         handle.seek(0)
         handle.write(b'XXXX')
-    with pytest.raises(ValueError, match='changed since the patch'):
+    # UPDATED with jdewitt/integrity: this state used to be one INPUT_ERROR naming a
+    # digest ("changed since the patch ... refusing to write pre-patch bytes over a
+    # different file"). It is now classified against BOTH digests the sidecar records and
+    # refused as SIDECAR_MISMATCH, which says the file is neither the pre-edit nor the
+    # patched one, names both, and offers --force (which still proves the result). The
+    # property this test pins is unchanged: a touched artifact is refused, nothing is
+    # written, and the sidecar is kept.
+    from jdewitt.errors import SidecarRefused
+
+    touched = open(pristine, 'rb').read()
+    with pytest.raises(SidecarRefused, match='PARTLY REVERTED or FOREIGN') as refused:
         revert_inplace(pristine, sidecar)
+    assert refused.value.code == 'SIDECAR_MISMATCH'
+    assert open(pristine, 'rb').read() == touched
+    assert sidecar.exists()
 
 
 def _bf16(values):

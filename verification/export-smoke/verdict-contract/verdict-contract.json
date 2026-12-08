@@ -1,0 +1,128 @@
+{
+ "cases": {
+  "header_only_on_a_readable_artifact": {
+   "as_a_boolean": {
+    "refused": "serving was not measured (header_only), so it has no verdict: header-only (--no-server): llama.cpp was not run, so serving is unmeasured"
+   },
+   "command": "-m jdewitt.export_smoke --gguf /tmp/verdict-contract-aec11z5s/good.gguf --out /tmp/verdict-contract-aec11z5s/c1.json --no-server",
+   "exit_code": 2,
+   "expected": {
+    "exit_code": 2,
+    "servable": "unmeasured"
+   },
+   "holds": true,
+   "stderr_tail": "",
+   "verdict": {
+    "infrastructure": "header_only",
+    "reason": "header-only (--no-server): llama.cpp was not run, so serving is unmeasured",
+    "servable": "unmeasured"
+   }
+  },
+  "malformed_header_no_server": {
+   "as_a_boolean": {
+    "boolean": false
+   },
+   "command": "-m jdewitt.export_smoke --gguf /tmp/verdict-contract-aec11z5s/truncated.gguf --out /tmp/verdict-contract-aec11z5s/c2.json --no-server",
+   "exit_code": 1,
+   "expected": {
+    "exit_code": 1,
+    "servable": false
+   },
+   "holds": true,
+   "stderr_tail": "",
+   "verdict": {
+    "reason": "header unreadable, so nothing was served: ValueError: declared GGUF read of 20 bytes exceeds the 0 bytes remaining in the file",
+    "servable": false
+   }
+  },
+  "readable_artifact_through_that_binary": {
+   "as_a_boolean": {
+    "refused": "serving was not measured (server_unavailable), so it has no verdict: llama-server never ran (error while loading shared libraries), so the artifact was never opened: no loader output"
+   },
+   "command": "-m jdewitt.export_smoke --gguf /tmp/verdict-contract-aec11z5s/good.gguf --out /tmp/verdict-contract-aec11z5s/c6.json --server /mnt/ssd/dev workspace/llama.cpp/build-master/bin/llama-server",
+   "exit_code": 2,
+   "expected": {
+    "exit_code": 2,
+    "servable": "unmeasured"
+   },
+   "holds": true,
+   "stderr_tail": "",
+   "verdict": {
+    "infrastructure": "server_unavailable",
+    "reason": "llama-server never ran (error while loading shared libraries), so the artifact was never opened: no loader output",
+    "servable": "unmeasured"
+   }
+  },
+  "server_binary_absent": {
+   "as_a_boolean": {
+    "refused": "serving was not measured (server_unavailable), so it has no verdict: the server half never started (no such file or directory: [Errno 2] No such file or directory: '/tmp/verdict-contract-aec11z5s/no-such-llama-server'), so no artifact was tested; point --server at a llama-server binary"
+   },
+   "command": "-m jdewitt.export_smoke --gguf /tmp/verdict-contract-aec11z5s/good.gguf --out /tmp/verdict-contract-aec11z5s/c4.json --server /tmp/verdict-contract-aec11z5s/no-such-llama-server",
+   "exit_code": 2,
+   "expected": {
+    "exit_code": 2,
+    "servable": "unmeasured"
+   },
+   "holds": true,
+   "stderr_tail": "",
+   "verdict": {
+    "infrastructure": "server_unavailable",
+    "reason": "the server half never started (no such file or directory: [Errno 2] No such file or directory: '/tmp/verdict-contract-aec11z5s/no-such-llama-server'), so no artifact was tested; point --server at a llama-server binary",
+    "servable": "unmeasured"
+   }
+  },
+  "server_binary_present_but_cannot_start": {
+   "as_a_boolean": {
+    "refused": "serving was not measured (server_unavailable), so it has no verdict: llama-server never ran (error while loading shared libraries), so the artifact was never opened: no loader output"
+   },
+   "command": "-m jdewitt.export_smoke --gguf /tmp/verdict-contract-aec11z5s/truncated.gguf --out /tmp/verdict-contract-aec11z5s/c5.json --server /mnt/ssd/dev workspace/llama.cpp/build-master/bin/llama-server",
+   "exit_code": 2,
+   "expected": {
+    "exit_code": 2,
+    "servable": "unmeasured"
+   },
+   "holds": true,
+   "stderr_tail": "",
+   "verdict": {
+    "infrastructure": "server_unavailable",
+    "reason": "llama-server never ran (error while loading shared libraries), so the artifact was never opened: no loader output",
+    "servable": "unmeasured"
+   }
+  },
+  "unreadable_header_no_server": {
+   "as_a_boolean": {
+    "refused": "serving was not measured (header_unreadable), so it has no verdict: the header could not be read (PermissionError: [Errno 13] Permission denied: '/tmp/verdict-contract-aec11z5s/unreadable.gguf'), so nothing was tested: an absence, not a not-servable artifact"
+   },
+   "command": "-m jdewitt.export_smoke --gguf /tmp/verdict-contract-aec11z5s/unreadable.gguf --out /tmp/verdict-contract-aec11z5s/c3.json --no-server",
+   "exit_code": 2,
+   "expected": {
+    "exit_code": 2,
+    "servable": "unmeasured"
+   },
+   "holds": true,
+   "stderr_tail": "",
+   "verdict": {
+    "infrastructure": "header_unreadable",
+    "reason": "the header could not be read (PermissionError: [Errno 13] Permission denied: '/tmp/verdict-contract-aec11z5s/unreadable.gguf'), so nothing was tested: an absence, not a not-servable artifact",
+    "servable": "unmeasured"
+   }
+  }
+ },
+ "fixture": {
+  "kv": {
+   "general.architecture": "contractarch",
+   "general.name": "verdict-contract"
+  },
+  "sha256": "8e93cadaa095a650b8b19374baa2e55233fd18bca809736f0c28ce63fe3c2425",
+  "tensors": 1,
+  "truncated_sha256": "04a1a85d3584fcff8b5eb466ff21c51f828f2dab8c03391b3dd3b5faa9fc637e"
+ },
+ "measured_at_commit": "e3f9cbc14b88677828aed981cd671c6aa01764d3",
+ "read": [
+  "exit 0 = served, 1 = not servable, 2 = nothing was measured: three states, three codes, so no count mixes an absence with a negative",
+  "the malformed-header case is the negative direction: the bytes were read and they are not a GGUF header, so `servable: false` is a reading of the artifact",
+  "the unreadable-header and absent-server cases are the absence direction: nothing was tested, so nothing is claimed about the artifact"
+ ],
+ "schema": "jdewitt.export-smoke-verdict-contract/1",
+ "server": "/mnt/ssd/dev workspace/llama.cpp/build-master/bin/llama-server"
+}

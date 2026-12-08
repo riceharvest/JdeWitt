@@ -286,6 +286,45 @@ GATES = (
                'not a defect, which is exactly why this code could not be machine-checked',
     },
     {
+        'name': 'provenance_audit',
+        'cmd': ('{py}', 'scripts/provenance_audit.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'every committed record names its base and the command that served it, '
+                      'and the debt register has not grown',
+                   1: 'a record is anonymous (no base, no serve argv) or the debt register grew: '
+                      'debt may only shrink'},
+        'why': 'p0: a board that cannot name the bytes it ran on and the argv that served them '
+               'is a screen with no provenance. Registered here because a gate-shaped script '
+               'outside the table is invisible to every run',
+    },
+    {
+        'name': 'pytest_ratchet',
+        'cmd': ('{py}', 'scripts/pytest_ratchet.py'),
+        'group': _EXTRA, 'fast': False, 'green': 0,
+        'expect': {0: 'failed+errors at or under the recorded ratchet, and collected has not '
+                      'shrunk',
+                   1: 'the failure count grew, or tests were deleted/skipped to hide one',
+                   2: 'the suite could not be measured at all (no summary, crash, or a path '
+                      'with a space in it)'},
+        'why': 'release-0.3: pytest was in NO table, which is how 84 failing tests and 8 import '
+               'errors coexisted with a green report. A ratchet, not a full pass, because a row '
+               'that cannot be green is a row everyone learns to ignore. Runs from a git-archive '
+               'copy under /tmp because a space in the worktree path corrupts judge readings; '
+               'about 4.5 minutes, so --fast skips it',
+    },
+    {
+        'name': 'rate_audit',
+        'cmd': ('{py}', 'scripts/rate_audit.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'every published rate carries a resolvable directive and its identifiers '
+                      'resolve against the artifact',
+                   1: 'a page states a rate with no rate-audit directive, or a declared '
+                      'identifier does not resolve'},
+        'why': 'p0: a rate with no denominator, exclusions, judge identity and reasoning '
+               'setting is prose, not a measurement. This row is RED on the tree at the commit '
+               'it was added and that red is the finding',
+    },
+    {
         'name': 'readme_verbatim',
         'cmd': ('{py}', 'scripts/readme_verbatim.py'),
         'group': _EXTRA, 'fast': False, 'green': 0,
@@ -338,7 +377,7 @@ MIN_GATES = 13
 
 # A gate-shaped script that is in scripts/ but in no row is invisible to every run. It is
 # a finding unless it is named here, with the reason it is not part of the shipped set.
-GATE_SHAPED = re.compile(r'_(audit|check|probe|verify|verbatim|diff|graph)\\.py$')
+GATE_SHAPED = re.compile(r'_(audit|check|probe|verify|verbatim|diff|graph)\.py$')
 WAIVED = {}
 
 # The gate-shaped scripts that existed before this table did, frozen here so they are
@@ -397,6 +436,9 @@ SCOPES = (
     (('verification/releases/matrix.json', 'verification/releases/matrix.manifest.json'),
      ('evidence_map', 'digest_audit', 'release_package'),
      'the counts every doc is checked against'),
+    (('verification/**',), ('provenance_audit',),
+     'every committed record must name its base and the argv that served it, or be in the '
+     'debt register'),
     (('docs/releases/**',), ('release_package', 'digest_audit'),
      'release records are scoped to their own tag'),
     (('jdewitt/tree_hf.py', 'jdewitt/hf.py', 'jdewitt/layout*.py', 'jdewitt/registry*.py',

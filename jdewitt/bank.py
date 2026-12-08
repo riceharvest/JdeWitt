@@ -10,7 +10,11 @@ before it downloads or edits anything:
   * does this artifact have an entry at all (BANK_MISS);
   * do its geometry and footprint agree, layer by layer (GEOMETRY_MISMATCH);
   * can this build decode the source tensors' quant type (UNSUPPORTED_QUANT);
-  * is the entry's bundle the bytes the entry pinned (BUNDLE_BAD_DIGEST).
+  * is the entry's bundle the bytes the entry pinned (BUNDLE_BAD_DIGEST);
+  * is that bundle one this tool can use at all, and can this interpreter read its
+    payload (`bundle.loadable`, `bundle.blocker`): a Space without torch resolves
+    geometry and says plainly that it could not read the payload, which is a verdict
+    rather than a claim of usability.
 
 The resolved report carries the concrete tensor names, the layer list, the per-kind
 strength and the edit types, so `bank-apply` never has to guess a name.
@@ -172,7 +176,18 @@ def _missing_text(missing):
 
 
 def _verify_bundle(bank_dir, entry):
-    """The entry's bundle must hash to the digest it pins, or nothing is applied."""
+    """The entry's bundle: the digest it pins, its structure, and whether it loads HERE.
+
+    `verified` used to be the whole answer after a sha256 comparison, which made
+    bank-check say "verified" about a bundle bank-apply then refused with
+    BUNDLE_REFUSED. The digest is still checked here, and then the bundle goes through
+    the same validator bank-apply uses (`registry.bundle_report` -> `inspect_bundle`),
+    which states separately what was verified and what could not be: a payload this
+    interpreter cannot read is ``loadable: false`` with the reason and the extra that
+    fixes it, never a bare "verified".
+    """
+    from .registry import bundle_report
+
     bundle = entry['bundle']
     path = Path(bank_dir) / bundle['file']
     if not path.is_file():
@@ -186,7 +201,7 @@ def _verify_bundle(bank_dir, entry):
             'BUNDLE_BAD_DIGEST',
             f'entry {entry["key"]!r} pins bundle {bundle["file"]!r} at sha256 '
             f'{bundle["sha256"]}, but the file hashes to {actual}')
-    return {'file': bundle['file'], 'sha256': actual, 'verified': True}
+    return bundle_report(path)
 
 
 def resolve(bank_dir, gguf, key=None):
@@ -324,6 +339,9 @@ def resolve(bank_dir, gguf, key=None):
                     'covered': all(name.casefold() in covered_types for name in source_types)},
         'measurement': entry['measurement'],
         'bundle': bundle,
+        'usable': bool(bundle['loadable']),
+        'usable_reason': (None if bundle['loadable'] else
+                          (bundle['blocker'] or {}).get('message')),
         'refusal': None,
     }
 

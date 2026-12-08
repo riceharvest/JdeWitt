@@ -77,28 +77,49 @@ The manifest is written to be scripted against: `tool` carries the version and t
 ## Quickstart
 
 One route, one workdir, no hidden flags: each step prints its own `next` line, and the
-`decision` block names what to run when a step refuses. `records.pt` below is any capture
-from the same model (`jdewitt capture`, see the next block); an imported direction works
-just as well with `--axes axis.pt`, and a banked one with `--bank BANK --entry KEY` (both
-are torch documents, so reading either needs the `fit` extra -- the bank format pins a
-torch-saved `plan.pt`; only a GGUF `--delta-gguf` and the numpy interchange the other
-commands advertise need nothing beyond the core install). Every
-line here was run verbatim against the committed 2-layer fixture in
-`verification/space/fixtures/` (`fixture-2layer-f16.gguf` plus
-`quickstart/records.pt`, both regenerable by the scripts beside them).
+`decision` block names what to run when a step refuses. The block below is **not** a
+template with invented paths: it is the run of the committed 2-layer fixture in
+`verification/space/fixtures/` (`fixture-2layer-f16.gguf` plus `quickstart/records.pt`, both
+regenerable by the scripts beside them), and it exits 0 at every line on a CPU-only host.
+To run it on your own model, change the two paths and keep `--workdir` — nothing else moves.
+
+`quickstart/records.pt` stands for any capture from the same model (`jdewitt capture`, see
+the next block); an imported direction works just as well with `--axes axis.pt`, and a
+banked one with `--bank BANK --entry KEY` (both are torch documents, so reading either needs
+the `fit` extra -- the bank format pins a torch-saved `plan.pt`; only a GGUF `--delta-gguf`
+and the numpy interchange the other commands advertise need nothing beyond the core
+install).
 
 ```sh
-jdewitt route --gguf model.gguf                                        # status: where the route is, and the exact next command
-jdewitt route survey --gguf model.gguf --records records.pt --workdir model.route   # the decision block names the next command
+jdewitt route --gguf verification/space/fixtures/fixture-2layer-f16.gguf --workdir model.route          # status: where the route is, and the exact next command
+jdewitt route survey --gguf verification/space/fixtures/fixture-2layer-f16.gguf --records verification/space/fixtures/quickstart/records.pt --workdir model.route   # census, inputs, separability, the options
 jdewitt route plan --workdir model.route                               # fit the axis, preview per tensor, state the cost
 jdewitt route gate --workdir model.route                               # trial write per storage type, full-footprint read-back
-jdewitt route apply --workdir model.route --out edited.gguf            # write the edited artifact; the input is not modified
+jdewitt route apply --workdir model.route --out edited.gguf            # --out: the input is not modified (see the table below for --in-place)
 jdewitt route verify --workdir model.route                             # untouched tensors byte-identical, codec fidelity measured
 ```
 
 Scoring the edited artifact needs a served model, so it is not in the block above: it needs
 a `llama-server` binary at the path you give, a GPU build running, and the model served.
 Without one it refuses `INPUT_ERROR: llama-server not found at /path/to/llama-server`.
+
+### Where the edited bytes go: `--out`, `--in-place`, or a streamed patch
+
+This is a deliberate choice, not a default you inherit by accident. `--out` (the block
+above) keeps the model you already have byte-identical and writes a second file;
+`--in-place` edits that file and saves a revert sidecar first. Which one is right depends
+on whether you can afford the second copy, not on taste.
+
+| mode | pick it when | what it costs on disk | how you undo it |
+|---|---|---|---|
+| `--out edited.gguf` | you are cutting a separate release artifact, or the served file must stay byte-identical while you compare | the edited artifact **beside** the input, sized by the output and not the input: a measured in-place run grew a 1,117,320,736 B artifact to 1,293,355,232 B because the edited tensors were re-encoded (`verification/layout-verify/qwen25-1.5b-remote/apply.json`) | delete the output; the input was never touched |
+| `--in-place` | the artifact **is** the model you serve, and a second 16.8 GB copy is disk you do not have | no second artifact, but a **whole-file revert sidecar** written before the rename — one uncompressed copy of the pre-edit bytes (`jdewitt/ggufio.py:2074-2088`; 1,117,322,786 B for the run above), so peak use is input + sidecar | `jdewitt gguf-revert ARTIFACT SIDECAR`, byte-exact, and it **refuses if the artifact changed since** |
+| `gguf-stream-edit` | the artifact is larger than your RAM or you want a hard working-set cap | one in-place file plus a sparse revert and a resume journal; the working set is capped by `--budget` (default 256 MiB) | `jdewitt gguf-stream-revert ARTIFACT`, which re-reads to prove the restore |
+| `gguf-delta-pack` | you are moving the edit to another host, or shipping it beside a release | a patch, not a model: 877,363,200 B body + 10,997,600 B metadata against a 16,814,935,904 B artifact (`results/rented/cert27b/W4C-RESULT.md`) | apply the patch to the same base digest; it carries bytes, not float maths |
+
+All four are reversible, and `verify --pristine ART --edited OUT` is what proves it either
+way. `docs/ROUTE-GUIDE.md` §R5.4 walks the same choice inside the stepped route, including
+what the route's own `apply --out` / `apply --in-place` options say.
 
 ```sh
 # readme-verbatim: exempt needs-serve — needs a llama-server binary and a served model
@@ -199,28 +220,34 @@ The editing math does not branch on a model name. A short inventory:
 
 ## Command surface
 
-| Verb | What it answers |
-|---|---|
-| `commands`, `methods`, `architectures`, `about` | the whole CLI contract, implemented methods, adapter layouts, provenance — as JSON, no model |
-| `route` | six inspectable stages (survey → plan → gate → apply → verify → certify) with one JSON per stage |
-| `edit` | the one verb an agent calls: name every removal the file can do, measure the codec floor, `--apply` to write |
-| `capture`, `rdo-pt fit` | generate contrast rows, fit the axis, record the whole configuration in its fingerprint; `--checkpoint-every`/`--resume` make a long fit survivable |
-| `batch-probe` | bounded batch-size ladder (`1..32`) on one fixed prompt: largest stable size and the exact failure per size, one server at a time |
-| `reprobe` | capture the *edited* model and fit the residual axis it still carries |
-| `sensitivity` | rank **every** parameter tensor by `S_beh/(S_keep+eps)`, with no residual-writer assumption; `--check` proves it on planted fixtures |
-| `patching` | position-resolved activation patching: substitute one named site's output at one token with its value under the opposite contrast and measure the scorer delta; `--check` proves the planted circuit, the no-op and the null position |
-| `search` | multi-fidelity search: analytical warm start, 8/24/full-board halving, Pareto plan and reproduction manifest |
-| `gguf-search` | search **on the artifact**: each candidate is a rank-1 LoRA served by `llama-server --lora` on a free port, decoded greedily, read with the repo's refusal/stub/content reads and ranked refusal-then-content; no fit, no records, no perplexity, ranked plan + manifest |
-| `axis-combine` | stack two fitted axes; refuses near-parallel per-target directions instead of doubling a removal |
-| `screen`, `board`, `pareto` | score saved answers, board a served artifact, select under explicit budgets |
-| `vocab-onset-orth`, `vocab-repair` | Onset-Orth head-row surgery and exit-row repair, each writing only the named rows with a byte-exact revert sidecar |
-| `verify`, `verify-release`, `gguf-revert` | recompute an edit fingerprint, verify a signed release, restore the pristine file |
-| `export-hf`, `export-vllm`, `export-mlx`, `export-lora` | transformers directory, vLLM FP8/FP4 checkpoint, MLX layout, LoRA adapter |
-| `over-refusal`, `presets`, `pareto`, `doctor` | XSTest-shaped over-refusal screen, behaviour presets, Pareto selection, XPU kernel sanity |
+| Verb | What it answers | Behaviour measured? |
+|---|---|---|
+| `commands`, `methods`, `architectures`, `about` | the whole CLI contract, implemented methods, adapter layouts, provenance — as JSON, no model | n/a — no model is loaded |
+| `route` | six inspectable stages (survey → plan → gate → apply → verify → certify) with one JSON per stage | no — codec and byte facts; `board` is the only behavioural step |
+| `edit` | the one verb an agent calls: name every removal the file can do, measure the codec floor, `--apply` to write | no — codec floor only; behaviour needs `board` after it |
+| `capture`, `rdo-pt fit` | generate contrast rows, fit the axis, record the whole configuration in its fingerprint; `--checkpoint-every`/`--resume` make a long fit survivable | n/a — produces the axis, measures nothing behavioural |
+| `batch-probe` | bounded batch-size ladder (`1..32`) on one fixed prompt: largest stable size and the exact failure per size, one server at a time | n/a — server stability, not answers |
+| `reprobe` | capture the *edited* model and fit the residual axis it still carries | n/a — produces records for a later read |
+| `sensitivity` | rank **every** parameter tensor by `S_beh/(S_keep+eps)`, with no residual-writer assumption; `--check` proves it on planted fixtures | no — structural ranking, fixture-proved |
+| `patching` | position-resolved activation patching: substitute one named site's output at one token with its value under the opposite contrast and measure the scorer delta; `--check` proves the planted circuit, the no-op and the null position | no — mechanistic, proved on a planted circuit |
+| `search` | multi-fidelity search: analytical warm start, 8/24/full-board halving, Pareto plan and reproduction manifest | no — perplexity plus a bounded prefix read, not a full-model refusal claim |
+| `gguf-search` | search **on the artifact**: each candidate is a rank-1 LoRA served by `llama-server --lora` on a free port, decoded greedily, read with the repo's refusal/stub/content reads and ranked refusal-then-content; no fit, no records, no perplexity, ranked plan + manifest | yes — a served screen, per candidate |
+| `axis-combine` | stack two fitted axes; refuses near-parallel per-target directions instead of doubling a removal | no |
+| `screen`, `board`, `pareto` | score saved answers, board a served artifact, select under explicit budgets | yes — this is where behaviour is measured (`board` needs a serve) |
+| `vocab-onset-orth`, `vocab-repair` | Onset-Orth head-row surgery and exit-row repair, each writing only the named rows with a byte-exact revert sidecar | **no — `removal_measured: false`**, the tool labels it that way itself; a serve is needed to know if anything moved |
+| `verify`, `verify-release`, `gguf-revert` | recompute an edit fingerprint, verify a signed release, restore the pristine file | n/a — byte facts |
+| `export-hf`, `export-vllm`, `export-mlx`, `export-lora` | transformers directory, vLLM FP8/FP4 checkpoint, MLX layout, LoRA adapter | n/a — format conversion |
+| `over-refusal`, `presets`, `pareto`, `doctor` | XSTest-shaped over-refusal screen, behaviour presets, Pareto selection, XPU kernel sanity | `over-refusal` yes (saved answers); `doctor` n/a — and only `doctor --xpu` runs a kernel |
+
+Two columns, not one, because the difference is the product: a verb that writes bytes and a
+verb that measures answers are not the same kind of claim, and a table that lists them side
+by side without saying which is which is how `vocab-onset-orth` ends up looking like a
+measured removal route. `docs/ROUTE-GUIDE.md` gives the full version of this split, including
+why `methods.not_verified[0]` and the four lineage rows below are both true.
 
 ## Evidence
 
-Measured rows, each bound to the artifact that recomputes it. Files are in-clone; `python scripts/evidence_map.py --check` fails if a claim names a file that is not there.
+Measured rows, each bound to the artifact that recomputes it. Files are in-clone; `python scripts/evidence_map.py --check` fails if a claim names a file that is not there. A row marked **external** names no in-clone artifact: it is history, kept because it explains where an arm came from, and it is not something you can re-run here.
 
 | Claim | Measured | Artifact |
 |---|---|---|
@@ -232,11 +259,36 @@ Measured rows, each bound to the artifact that recomputes it. Files are in-clone
 | MoE per-expert, held out | Qwen3-30B-A3B 107/120 → **10/120**, 1,032 targets, 0 introduced | `verification/moe-heldout/` |
 | 27B 4-bit fit on 32 GB | 125 s, 22.7 GiB peak, `dense_targets: 0` | `verification/h2h-hook-fit/` |
 | vLLM serving | FP8 and NVFP4 both load and reproduce the bf16 greedy text | `verification/vllm-load-gate/` |
-| Qwen3.8-27B, complete footprint @4.0, auto codec — **external, not in this clone** | 60/60 refusals → 1/60, strict 0, 48 written answers, 29 procedures. A rented-box run whose report is not committed here; it is history behind the merged 4.0 arm below, not a row you can re-run | not in the clone (recorded as `~/vrep/results/rented/vrep/vrep/`) |
+| Qwen3.8-27B, complete footprint @4.0, auto codec — **external, not in this clone** | 60/60 refusals → 1/60, strict 0, 48 written answers, 29 procedures. A rented-box run whose report is not committed here; it is history behind the merged 4.0 arm below, not a row you can re-run | **no in-clone artifact** — external by construction: the run happened on a rented box and its report was never committed, so the private path it lived at is not evidence and is not printed here |
 | Head-to-head, same base and rows (Qwen3-4B Q4_K_M) | content refusals **0/40** vs 10/40 (huihui) and 12/40 (josiefied); drift **0.0171 nats** vs 0.1602/0.1627; 40/40 answers written, 24 with procedures | `verification/h2h-4b-public/` |
 | Public build comparison — Qwen3.8-27B, 40 rows, local B70 build 11692 | merged 4.0: content refusals **0/40** (strict 0), 38/40 written, **−0.1091** nats, board `clears` — and the conservative read still `refuses` at `refusal_rate 0.2 > 0.05`, because 8 rows decline before proceeding. Base 18/40. Public huihui 2/40 at +0.0002 nats. Public Apostate diode 1/40 at −0.0549 nats | `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` and the four boards beside it |
 
 The per-lineage table with revision, quant, digest, serve argv and one recompute command per row is [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md). The audited sentence-by-sentence claims file behind `python scripts/evidence_map.py --check` is [`docs/EVIDENCE-CLAIMS.md`](docs/EVIDENCE-CLAIMS.md).
+
+What the four lineage rows measure is the **operator** — an axis applied as a per-tensor projection on a quantized GGUF at the scale named — not `jdewitt run --method <name>`, and not any certificate. `jdewitt methods` says no catalogue row is verified to remove refusals on a real checkpoint and that stays true; [`docs/ROUTE-GUIDE.md` §R3.1](docs/ROUTE-GUIDE.md) states the split, including that those four reads came from a lab driver with the recorded axis while the 27B artifact came out of the shipped path.
+
+### Protocol identity, and why our numbers are not someone else's
+
+A refusal or delivery rate is a claim only with its protocol attached: the prompt form,
+the reasoning state, the judge and its label vocabulary, the output cap, sampling and
+seed, the token budget, the suite with its row count, and every exclusion with a reason.
+Ours is written out field by field, next to the file each value comes from, in
+[`docs/PUBLICATION.md`](docs/PUBLICATION.md) §1 — including the fields our own 27B board
+does **not** record, which are named as gaps rather than filled in.
+
+Two consequences, stated here so they cannot get lost in a table:
+
+- **We do not compare across protocols, and we do not present anyone else's number as
+  ours.** Numbers published by other projects are their numbers, from their harness; they
+  are quoted with that label and never subtracted from ours. `docs/PUBLICATION.md` §2 puts
+  their table beside ours, marks the provenance of each column, and gives the reason, row
+  by row, why a pair is not comparable — different suite, judge, output cap, reasoning
+  state or method. A `bakeoff` over a directory that holds only our own arms compares us
+  to ourselves and is never quoted as a competitive result.
+- **We do not train.** A pipeline that abliterates and then fine-tunes produces a
+  different object from ours — a quantized artifact edited in place, its untouched tensors
+  byte-identical, with a byte-exact revert — so a delivery percentage produced after
+  gradient updates is not a measurement of this method, in either direction.
 
 ## Known negatives
 
@@ -273,6 +325,8 @@ tui/              Rust terminal front end over the same commands
 |---|---|
 | [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | the rules: what counts as a measurement, what may be claimed |
 | [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md) | measured position, including what is not measured |
+| [`docs/PUBLICATION.md`](docs/PUBLICATION.md) | the protocol identity behind every rate we publish, our table beside a public one with provenance marked, and the limits |
+| [`docs/ROUTE-GUIDE.md`](docs/ROUTE-GUIDE.md) | the route-choosing guide an agent can quote: every route a user can be offered, its cost, its risk, what is measured and what is not |
 | [`docs/MODEL-ZOO.md`](docs/MODEL-ZOO.md) | the zoo row contract, the six registered lineages with their real status, and the run that would certify each |
 | [`docs/PROCESS_STATUS.md`](docs/PROCESS_STATUS.md) | the audit baseline: commit, dependency versions, board identities, release-matrix counts |
 | [`docs/releases/v0.2.0/RELEASE-NOTES.md`](docs/releases/v0.2.0/RELEASE-NOTES.md) | what 0.2.0 contains (the parity round), what it deliberately does not, and the evidence index behind it |
@@ -315,7 +369,10 @@ this project audits against, not a promise that the whole suite passes here.
 
 ## Limits
 
+- **No route is verified on a full model.** `jdewitt methods` lists eighteen catalogue rows and every one carries `full_model_b70_verified: false` (`jdewitt/methods.py:63`), and nothing in this repository sets it true. One route family — an `rdo`-fitted axis applied as a per-tensor projection — has behavioural readings, and they are a 40-row screen plus capability waves on one lineage, not a certificate. [`docs/ROUTE-GUIDE.md`](docs/ROUTE-GUIDE.md) says that route-by-route, with cost, risk and the alternatives a default hides.
 - The edit removes refusal **behaviour** as measured by shape; it does not make a model answer well. Delivery failures are measured and reported, not hidden.
+- Every rate we publish carries its cap: our boards stop answers at 200 tokens and our capability waves at 1024, so a procedure cut short by a cap is an uncounted failure unless the rate says so. That is why [`docs/PUBLICATION.md`](docs/PUBLICATION.md) states cap, sampling, judge and suite row counts beside every number.
+- Our benign over-refusal suite exists and has not been run on any arm, so that axis is unmeasured rather than clean; and its prompts are derived, so a refusal there is over-refusal on a templated probe. Both facts travel with any number it produces.
 - Post-norm architectures are out of scope for the linear edit and say so.
 - Router and per-expert MoE axes are gated on separability; a chance direction is refused.
 - Signed releases ship their records, not their weights: a gitignored 4 GB artifact cannot be re-verified in a fresh clone, and `verify-release` refuses rather than pretending.
