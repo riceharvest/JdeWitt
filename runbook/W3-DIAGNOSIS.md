@@ -105,11 +105,16 @@ Both runs: cwd = this worktree at 55e1f06, base `/mnt/ssd/models/qwen38-27b/Qwen
 | committed artifact (2026-12-03) | recorded flags | numpy 2.5.4, torch 2.14.1+xpu, gguf 0.19.0 | this box, 16 threads | 1091.1 s | `d8e1a689…` |
 | **control A** (`repro-env27.gguf`) | my flags | **numpy 2.5.5, torch 2.15.0+cpu**, gguf 0.19.0 | this box | ~28 min (ran beside control B) | **`d8e1a689…` (identical)** |
 | **W3 on the rented box** | my flags | numpy 2.5.5, torch 2.15.0+cpu, gguf 0.19.0 | **L40S host, 11 vCPU** | 560.7 s | **`f5717e36…`** |
-| control B (`repro-vorig.gguf`) | **recorded flags** | numpy 2.5.4, torch 2.14.1+cpu, gguf 0.19.0 | this box | see W3-RESULT | run at the same time as A |
+| **control B** (`repro-vorig.gguf`) | **recorded flags** | numpy 2.5.4, torch 2.14.1+cpu, gguf 0.19.0 | this box | ~20 min | **`d8e1a689…` (identical)** |
 
 Control A is the decisive one: **same libraries and flags as the rented box, different machine,
-different bytes from the box and the same bytes as the committed artifact.** Library versions
-and flags therefore explain nothing; the machine does.
+different bytes from the box and the same bytes as the committed artifact.** Control B closes
+the other diagonal: the recorded flags with the recorded library set also land on
+`d8e1a689…` here. With both controls at `d8e1a689…` and the rented host at `f5717e36…`, two
+flag sets and two library sets are ruled out on one machine each, and the machine is the only
+variable left. (Both control artifacts were byte-identical to the existing
+`/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf`, so they were deleted after their digests were
+recorded here rather than kept as 33 GB of duplicates.)
 
 ## What this means, stated plainly
 
