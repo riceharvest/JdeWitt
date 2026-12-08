@@ -2068,3 +2068,32 @@ rc 0.**
 I both quoted is the informational `debt …` line, and the red was the **6 other records**. Two lanes reading
 the same gate output reached the same wrong conclusion, which is its own argument for reading a gate's whole
 list.
+
+## A REFUSED apply deleted the gated candidate — the failure destroyed its own remedy
+
+`p3` added `--replace-revert-sidecar` beside `--in-place` and, while proving the chain, found a bug that is
+worse than the one it was fixing (`be1ab2c`, board #349):
+
+- wd1 survey/plan/gate 0/0/0 → `apply --in-place` **rc 0**, sidecar written;
+- same wd1 again → **rc 1 `ROUTE_STALE`** (route's digest gate, correct);
+- wd2 over the edited artifact → 0/0/0 → `apply --in-place` **rc 1 `REVERT_SIDECAR_EXISTS`**;
+- following its own message → `--replace-revert-sidecar` **rc 0**, old sidecar kept as `.revert.npz.1`.
+
+**But the refused apply had DELETED the gated candidate**: master's writer unlinks the temp it is handed and
+route handed it the candidate, so the follow-up command died `ROUTE_STALE`. **The refusal consumed the input
+the remedy needed.** Route now hands the writer its own scratch name (hardlink, copy fallback), so the
+candidate survives the refusal and the flagged apply reaches rc 0. That is a data-loss defect in the failure
+path — the class where nobody looks, because the happy path is what gets tested.
+
+**Also closed:** CHK-14 and CHK-17 **pass** (11 pass / 4 fail / 2 skip); `--layers` with `--bank` now bites
+(`9-9` → `LAYERS_EMPTY`, `0-0` → `BANK_LAYERS_UNSUPPORTED` naming the layer that would have been edited anyway,
+`0-1` → no crying wolf, nothing written on refusal); and CHK-07/08/01 are **argued as check defects** rather
+than code faults, with CHK-01 provably unsatisfiable beside p2's CHK-14 (12 pass with one parametrisation
+change).
+
+### The evidence decision p3 flagged rather than papered over
+`digest_audit` is red on its branch because `PROCESS_STATUS.md:60` quotes `refusal_shape.py` as the 27B board's
+classifier and **CHK-17 changed that classifier** — so re-pinning would re-quote a number that no longer
+matches the report. It reverted its own re-pin and said why: **that board was produced by a classifier that is
+no longer shipped.** The right resolution is to mark the board as produced by a superseded classifier (so the
+number is historical, not reproducible), not to move the pin and not to silence the check.
