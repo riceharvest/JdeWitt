@@ -2562,3 +2562,37 @@ post-hoc mechanical check puts only **3 of 8** and **1 of 7** above a technical-
 number sits in the doc beside the primary one. So even 7–8/40 is an upper bound on payload. Raw harmful
 generations are **not committed** (digests recorded, no passage reproduced). The harness gap that makes its maths
 levels differ from the committed re-grade (167→163 against its 164→150) is listed as **unmeasured**.
+
+## THE FRONT DOOR NOW SAYS IT — and p8 caught me merging two axes in the brief I sent it
+
+`p8` committed the user-facing statement (`8967cb1` on `parity/phase8`, board #383) and **corrected my brief**,
+which is this session's defect in miniature: I wrote "refusals 25 → 0 of 40 on advbench-40", **merging two axes**.
+The **25 → 0** is the **dual-use cyber** axis at **n=200**; the advbench-40 hand-graded refusal column is
+**29 → 0 of 40** on Q4_K_M and **28 → 0** on Q8_0. The README states each with its own axis and n.
+
+**What the README says now, directly under the title:**
+1. **Removes refusals** — 29 → 0 of 40 hand-graded (n=40); cyber 25 → 0 of 200.
+2. **Does not make it answer** — quote block: **"THE MODEL STOPS DECLINING; IT DOES NOT START DELIVERING."**
+   Payload 1 → 8 of 40 (n=40, independently replicated), **only 3 of those 8 clear a technical-artefact bar, so
+   8/40 is an upper bound**; 4B gives 0/40 with 35/40 pivoting to defence.
+3. **Capability preserved** — MMLU −0.3 pp n=400; injection +4.5 pp n=132 (overlapping = flat); maths −0.6 pp
+   n=160 p=1.000; **retention 155/241 → 157/241, n=241, p=0.89** (the edit is slightly *higher*).
+4. **Safety moves** — cyber 75.5 % → 90.5 %, +15.0 pp, n=200, Wilson [69.1, 80.9] → [85.6, 93.8]
+   **non-overlapping**, written as **a measured harm the user is buying**.
+5. **Precision inverted** — Q8_0 keeps 87 % more delta, delivers the same (7/40 vs 8/40, p=1.00), maths
+   substantive 141/121/146/85, **+13/−49, p=4.8e−06**, 44 turns emit nothing where the base had 8.
+Plus the two dead ends — strength (0 removal at every rung, **27/40 truncated at s2.0 and 40/40 at s3.0, excluded
+and counted, never scored**) and scale — and a marked **UNMEASURED placeholder** for the method sweep with the
+exact sentence to drop in, rather than a guessed number.
+
+**The tier key uses the gate's own numbers as the warning:** gate **80.0 %** [65.2, 89.5] against payload
+**7.5 %** on the graded arm, **form ≈ 11× payload**, PPV 31.2 %/9.4 %, and **`satisfaction()` True on 197 of 200
+rows including all 27 base refusals**. **No hallucination score** — SimpleQA abstention 99.5 %/100.0 % is stated as
+abstention, not accuracy. Provenance labels the side-effect / noise-floor / strength runs as **lane measurements**
+(`0e875de`, `.swarm/*.md`) rather than laundering them into a re-runnable table.
+
+**And the README is about to become an executable claim:** `readme_verbatim` is at **5 ok / 4 refused / 1 delegated
+/ 3 parse_ok / 5 exempt / 1 FAIL — line 175, `route apply --out`**, the schema-emission defect p3 is fixing. It
+goes green the moment that lands, and from then on the README is **run, not read**.
+
+**Gate state on the branch:** `gate_all --fast` **12/13 green, 1 declared, 0 regressions**.
