@@ -269,7 +269,7 @@ GATES = (
     {
         'name': 'methodparity_report',
         'cmd': ('{py}', '-m', 'jdewitt.methodparity.report_doc', '--check'),
-        'group': _EXTRA, 'fast': True, 'green': 0,
+        'group': _CORE, 'fast': True, 'green': 0,
         'expect': {0: 'METHOD-PARITY.md re-renders to the committed bytes',
                    1: 'the page drifts from verification/p6-method-lab/report.json'},
         'why': 'p6 generates the method page; a hand-edited row is invisible without this',
@@ -277,7 +277,7 @@ GATES = (
     {
         'name': 'assemble_packet_check',
         'cmd': ('{py}', 'verification/releases/qwen38-27b/assemble_packet.py', '--check'),
-        'group': _EXTRA, 'fast': True, 'green': 0,
+        'group': _CORE, 'fast': True, 'green': 0,
         'expect': {0: 'every required wave is present and measured',
                    1: 'a required wave is present but has a measured problem',
                    2: 'the release spec is missing or is not a JSON object',
@@ -327,13 +327,14 @@ GATES = (
     {
         'name': 'readme_verbatim',
         'cmd': ('{py}', 'scripts/readme_verbatim.py'),
-        'group': _EXTRA, 'fast': False, 'green': 0,
+        'group': _CORE, 'fast': False, 'green': 0,
         'expect': {0: 'every fenced README command either runs or is marked exempt',
                    1: 'a fenced command failed, or a network/hub/device command is unmarked'},
-        'why': 'p3: the README is run, not read. Registered as extended rather than core '
-               'because its own state is red at the commit this row was added - the '
-               'exemptions were written against an older README than the one that landed, '
-               'so four lines still need marking. Extended keeps it visible and runnable '
+        'why': 'p3: the README is run, not read - the only gate that treats documentation '
+               'as an executable claim, and it found a command that had never worked. It is '
+               'CORE and it is RED until the schema fix lands: a red that is true beats a '
+               'green that never ran. Earlier this row sat in extended because its own state '
+               'was red, and four lines still need marking. Preceding note kept for history: '
                'without pretending it passes',
     },
     {
@@ -560,6 +561,24 @@ def selection(args):
     return [gate for gate in chosen if gate['group'] == _CORE]
 
 
+def describe_selection(args) -> str:
+    """The scope of this run, in words, so a green can never be quoted without it.
+
+    Five declared rows sat behind --extended and never ran in a round that was reported as
+    "15/15 green". A count without its selection is not a weaker claim, it is a different
+    one, so every run prints this line and the JSON carries it.
+    """
+    if args.paths:
+        return f'--paths {len(args.paths)} path(s)'
+    if args.since:
+        return f'--since {args.since}'
+    if args.extended:
+        return '--extended (every declared row)'
+    if args.fast:
+        return '--fast (core rows that are cheap)'
+    return 'core (default; the slow and 33 GB rows are NOT included)'
+
+
 def resolved(cmd, interpreter):
     return [part.replace('{py}', interpreter) for part in cmd]
 
@@ -660,9 +679,19 @@ def main(argv=None):
               file=sys.stderr)
         return 5
     env = child_env(overlay)
+    scope = describe_selection(args)
+    declared = [gate['name'] for gate in GATES]
+    skipped = [gate['name'] for gate in GATES if gate not in chosen]
     if not args.json:
         print(f'== interpreter {interpreter} [{deps}]')
         print(f'== commit {sha} ({subject[:70]})')
+        print(f'== selection {scope}: {len(chosen)} of {len(declared)} declared rows run')
+        if skipped:
+            print(f'== NOT RUN this round ({len(skipped)}): '
+                  + ', '.join(f'{name} [{next(g["group"] for g in GATES if g["name"] == name)}]'
+                              for name in skipped))
+            print('   an unrun gate is not a green gate; the verdict below is scoped to the '
+                  'selection, not to the table')
 
     results = []
     fresh = [name for name in unregistered() if name not in KNOWN_UNREGISTERED]
@@ -720,6 +749,9 @@ def main(argv=None):
 
     if args.json:
         print(json.dumps({'commit': sha, 'subject': subject, 'dirty': dirty,
+                          'selection': scope, 'declared_rows': len(declared),
+                          'rows_run': [gate['name'] for gate in chosen],
+                          'rows_not_run': skipped,
                           'interpreter': interpreter, 'core_deps': list(CORE_DEPS),
                           'overlay': overlay, 'environment': deps, 'probes': probes,
                           'gates': results,
