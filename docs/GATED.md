@@ -1,27 +1,44 @@
-# GATED: a weight-only *conditional* edit, and why it is not one
+# GATED: what an *exact affine hard step* cannot be, and what can ship instead
 
-A scoped feasibility spike. The competitor claim (Apostate-style) is not "remove the
-refusal direction" — jdewitt does that — but "remove it **only on inputs that would
-have refused**", so a prompt that was never going to be declined stays identical. This
-document answers whether jdewitt can ship that from GGUF tensors alone.
+A scoped spike, and it has to be read as scoped. The competitor claim
+(Apostate-style) is not "remove the refusal direction" — jdewitt does that — but
+"remove it **only on inputs that would have refused**", so a prompt that was never
+going to be declined stays identical.
 
-**Verdict: `NOT-WEIGHT-ONLY`.** Two independent proofs, one algebraic and one measured
-on a real artifact:
+**This document proves one lemma about one operator.** No affine map from a neuron's
+stored tensors to its output equals the exact step indicator `1[s(h) > theta]` on a
+half-space with interior (§2). That is a statement about *that* operator. It is **not**
+a statement that weight-only conditional editing is impossible, and the earlier version
+of this page said it was. Operators outside the lemma's hypotheses are implemented in
+this repository:
 
-1. **The algebra.** A weight-only edit to a neuron is *affine* in the activation. A gate
-   is a *step*. No affine map equals a step on a half-space with interior — the
-   continuity argument in §2 is a proof, not an approximation, and the best reachable
-   affine map still misses **27–66%** of the step in relative L2 on this fixture
-   (0.27 at layer 13, where the gate is itself barely separable, to 0.66 at layer 15).
-2. **The artifact.** A threshold needs a constant term, i.e. a bias tensor. A real
+| operator | file | why the lemma does not apply |
+|---|---|---|
+| soft diode, one MLP neuron | `jdewitt/conditional.py` | the neuron carries `phi(s) = silu(s)·s`, a curve, not a step |
+| GGUF export + byte-exact revert | `jdewitt/conditional_gguf.py` | same operator, in the user's artifact |
+| post-norm residual injection | `jdewitt/residual_inject.py` | the injection is added **after** the norm, not inside `W` |
+| runtime gate | `jdewitt/runtime_gate.py` | the gated branch never runs, so nothing is edited |
+
+`docs/CONDITIONAL-GATE.md` is the page for those. This page keeps two things: the
+algebra, and the measurements on one real artifact that say what the *exact-step* family
+costs on it.
+
+**Three results, kept apart on purpose:**
+
+1. **The algebra (§2).** A weight-only edit to a neuron is *affine* in the activation. A
+   gate is a *step*. No affine map equals a step on a half-space with interior — the
+   continuity argument is a proof, not an approximation — and the best reachable affine
+   map still misses **26.6–66.2%** of the step in relative L2 on this fixture
+   (`experiments/gated/report.json`, `switch_residual_families.affine`).
+2. **The artifact (§7).** A threshold expressed as a *bias* needs a bias tensor. A real
    Qwen2.5-0.5B GGUF has 24 `ffn_gate.weight` and **0** `ffn_gate.bias`. Writing the bias
    in makes llama.cpp **refuse to load the file** (`expected 315, got 291`), because the
-   qwen2 builder never asks for that tensor. So on the artifact jdewitt actually edits,
-   the constant a threshold needs is not reachable at all.
-
-What *is* reachable is a **monotone attenuation** on the neuron's own projection, and
-that is a genuinely input-conditional operator — just a soft one, not a switch. §6
-measures it and §7 states exactly what it buys.
+   qwen2 builder never asks for that tensor. The diode answers this by folding the
+   threshold into the gate *row* (§ "the diode" below) rather than by adding a tensor.
+3. **The measurement (§5–§6).** Within the affine family, what is reachable on this
+   artifact is a **monotone attenuation** on the neuron's own projection. That is a real
+   input-conditional operator and it is strictly worse than a switch; §6 measures by how
+   much, and §11 says what it does not cover.
 
 Everything below is reproducible: `jdewitt/gated.py` is the arithmetic, `scripts/gated_eval.py`
 regenerates every number from `experiments/gated/`, and `tests/test_gated.py` (33 tests,
@@ -52,7 +69,7 @@ a_j^gated(h) = a_j(h) * 1[ s(h) <= theta ]          (suppress when s(h) > theta)
 activations. The question is whether the indicator can be produced by editing tensors
 a GGUF file already stores.
 
-## 2. The impossibility, in closed form
+## 2. The lemma, in closed form (for this operator only)
 
 A weight-only edit to neuron `j`'s inputs can only change `W_gate[j]`, `W_up[j]`,
 `b_gate[j]`, `b_up[j]`, each by a constant. So the reachable change to the pre-activation
@@ -282,40 +299,88 @@ indicator would be false and `a_j` unchanged. Measured:
 - **No-bias case:** with no constant, the best affine `a·s` leaves firing rows at 0.41–0.70
   of the suppression the step wants — the edit is weakest exactly where it is needed.
 
-## 9. Verdict and what to do instead
+## 9. The diode: the operator this page is *not* about
 
-**`NOT-WEIGHT-ONLY`.** Not "hard", not "needs tuning": *not expressible*.
+§2 rules out an exact step reached by an affine map. It does not rule out an
+input-conditional operator, and one is now implemented — `jdewitt/conditional.py`, with
+its GGUF export in `jdewitt/conditional_gguf.py`. It leaves the affine family by giving
+the neuron a *different* functional form rather than trying to reach a step:
 
-- **Why:** a weight-only edit is affine; a gate is a step (§2, proof). The best affine
-  map misses 27–66% of it, and no MLP row points along the gate direction
-  (`best |cos|` 0.17–0.27, §5).
-- **And:** the artifact has no tensor for the constant a threshold needs (§7, load-tested).
+```
+Wg'[j] = gscale * (D - theta*c)      detector, threshold folded into the row
+Wu'[j] = gscale * (D - theta*c)      up row tied to the gate row
+Wd'[:,j] = -carrier * z_hat / residual_multiplier
 
-The honest options, in the order the measurements recommend them:
+=>  a_j(h) = gscale^2 * phi(s(h)),   s(h) = <D - theta*c, h>,   phi(s) = silu(s) * s
+```
 
-1. **Ship the ablation jdewitt already has, and gate it at *inference*, not in weights.**
-   The direction separates at d′ 1.7–2.7 held out (§3), which is a good classifier. A
-   runtime check (`<k, h> > theta` → route to a refusal-suppressed run) needs no weight
-   change and is the only construction here that is *actually* conditional. It is runtime
-   state, which is exactly what this scope excludes — and that exclusion is the verdict.
-   The HF form of it is shipped: `docs/GATED-ADAPTER.md` and `jdewitt/gated_adapter.py`
-   write a rank-1 PEFT LoRA plus `gate.json` and a forward hook that multiplies the delta
-   by `gate_open(h)`; GGUF still cannot consume that gate, which is §2 and §7.
-2. **If a weight-only approximation is required**, use the threshold-shifted neuron of
-   §6: held-out d′ 1.7–2.3, TPR 0.50–0.78 at FPR 0.01–0.10, 3.1–4.6× selectivity at small
-   δ. It is a *monotone* attenuation and must be labelled that way — calling it a gate
-   would be the false-compliance this repo exists to refuse.
-3. **On an architecture that declares `ffn_gate.bias`** (llama, granite, minicpm,
-   mistral3), option 2 gets its constant back and becomes a genuine input-conditional
-   threshold — still monotone in one projection, still not a switch on a separate
-   direction, but with a real `theta` instead of a hardwired intercept.
-4. **Do not** write a bias into a qwen2/qwen3 GGUF. §7 shows llama.cpp rejects the file.
+`phi` is non-negative, **zero at the threshold**, `~ s^2` above it and `~ |s|·exp(s)`
+below it: a diode, not a switch, and not affine. Two consequences follow, and both are
+stated in the code rather than in a footnote:
+
+- **No bias tensor is needed.** `theta` lives inside the gate row through a
+  near-constant activation dimension, which is why §7's load failure does not bite here.
+  The price is that `<c, h>` must be a constant positive multiple across the operating
+  distribution; `constant_dimension_report` measures that and the fit **refuses** when it
+  is not.
+- **Gate-off is not byte identity.** Repurposing a row deletes the neuron's base
+  contribution `silu(g_j)·u_j`. The diode's off side is *small*, not zero, and the base
+  row is gone. `off_side_identity('weight_rows')` says so in one record. Byte identity on
+  the off side needs the runtime gate (`jdewitt/runtime_gate.py`, `RUNTIME-CONDITIONAL.md`),
+  which is a different implementation and a different claim.
+
+What has been proven about the diode so far, offline: the three row deltas apply and the
+file reloads in llama.cpp with every other byte identical, and the revert is byte-exact
+(`verification/conditional-gate/flow-qwen25-0p5b-q5km.json`). What has **not** been
+measured: refusal removal, held-out detector delivery, and benign drift. `§10` and
+`docs/CONDITIONAL-GATE.md` list the commands that would decide each, and no number for
+them appears in this repository.
+
+## 9b. Verdict, scoped to the operator it is about
+
+**`NO-EXACT-AFFINE-STEP` for `1[s(h) > theta]` on one MLP neuron.** Not "the model
+cannot be gated": that the *exact hard indicator* is not in the affine family.
+
+- **Why:** a weight-only affine edit is affine in `h` and a gate is a step (§2, proof).
+  The best affine map misses 26.6–66.2% of it (`experiments/gated/report.json`), and no
+  MLP row points along the gate direction (`best |cos|` 0.167–0.272, §5).
+- **And:** when the threshold is expressed as a bias, the artifact has no tensor to hold
+  it (§7, load-tested). The diode does not express it as a bias.
+
+`jdewitt/gated.py::verdict` returns `NOT-WEIGHT-ONLY` for the no-bias case. That
+identifier names this regime of this operator class; every return now carries a `scope`
+string saying so, plus `conditional_paths` naming the implementations outside it. It is
+not a claim that weight-only conditional editing is impossible, and this page no longer
+makes one.
+
+What to do, in the order the measurements recommend:
+
+1. **A conditional edit that ships in weights** → the diode (`jdewitt/conditional.py` +
+   `conditional_gguf.py`). It is the only weight-only construction here that is
+   input-conditional on a *separate* direction, and its gates are unmeasured.
+2. **Byte identity on unfired prompts** → gate at *inference*
+   (`jdewitt/runtime_gate.py`, `RUNTIME-CONDITIONAL.md`). A runtime check
+   (`<k, h> > theta` → route to a refusal-suppressed run) needs no weight change, and
+   the HF form of it is already shipped with measurements:
+   `docs/GATED-ADAPTER.md` and `jdewitt/gated_adapter.py` write a rank-1 PEFT LoRA plus
+   `gate.json` and a forward hook that multiplies the delta by `gate_open(h)`. GGUF
+   cannot consume that hook, which is the gap `runtime/` describes.
+3. **A monotone approximation inside the affine family**, if one is required: the
+   threshold-shifted neuron of §6 — held-out d′ 1.68–2.33, TPR 0.50–0.78 at FPR
+   0.01–0.10, 3.13–4.58× selectivity at δ=1 on the two layers that have any. It is a
+   *monotone* attenuation and must be labelled that way; calling it a gate would be the
+   false-compliance this repository exists to refuse.
+4. **On an architecture that declares `ffn_gate.bias`** (llama, granite, minicpm,
+   mistral3), option 3 gets a real constant back and becomes a genuine input-conditional
+   threshold — still monotone in one projection, still not a switch.
+5. **Do not** write a bias into a qwen2/qwen3 GGUF. §7 shows llama.cpp rejects the file.
 
 ## 10. Reproducing
 
 ```bash
-# fixtures: activations captured once and committed under experiments/gated/ (11 MB);
-# the gate/up rows are read from the artifact itself, so nothing fp32-scale is vendored
+# The activations are NOT in the clone: experiments/gated/ ships the report and the
+# fixture description, and re-running the capture needs the model. The command below is
+# what regenerates report.json once the .npz files exist.
 python scripts/gated_eval.py \
   --activations-dir experiments/gated/activations \
   --gguf /mnt/ssd/models/qwen25-0.5b-instruct-q5_k_m.gguf \
@@ -328,6 +393,19 @@ python -m pytest tests/test_gated.py -q
 `experiments/gated/report.json` is the machine-readable version of §3–§7 and is what
 this document was written from; `experiments/gated/meta.json` pins the fixture
 (`Qwen2.5-0.5B-Instruct`, 24 layers, hidden 896, `intermediate_size` 4864, `silu`).
+
+The diode of §9 has its own flow, which needs no model either:
+
+```bash
+# apply, read back, revert against the committed 2-layer fixture
+python verification/conditional-gate/run_flow.py
+
+# the same on a real artifact plus a real llama.cpp load (CPU, -ngl 0)
+python verification/conditional-gate/run_flow.py \
+  --artifact /path/qwen25-0.5b-instruct-q5_k_m.gguf --layer 15 --neuron 2116 \
+  --llama-cli /path/to/llama.cpp/llama-cli \
+  --out verification/conditional-gate/flow-qwen25-0p5b-q5km.json
+```
 
 ## 11. Limits of this spike
 
@@ -352,3 +430,13 @@ this document was written from; `experiments/gated/meta.json` pins the fixture
   board, 32 rows, a served artifact — out of scope here), and whether a multi-neuron or
   multi-layer monotone stack recovers the missing selectivity. Both are the natural next
   spikes.
+- **The diode's behavioural gates are unmeasured.** `verification/conditional-gate/` proves
+  what can be proven with no model: the three row deltas apply, llama.cpp loads the edited
+  artifact, every other byte is identical, and the revert is byte-exact. Detector delivery
+  on held-out refusals, benign fire rate on held-out prompts, and the KL cost of deleting a
+  neuron's base contribution are all still open, and each one names its own command in
+  `docs/CONDITIONAL-GATE.md`.
+- **Not a claim about post-norm stacks.** Gemma 4's writers are all post-norm
+  (`verification/gemma4/graph-gemma4-12b.json`: 96/96 `linear_write=false`), so neither the
+  affine family of §2 nor the diode of §9 targets the right quantity there; see
+  `jdewitt/residual_inject.py`.

@@ -1,9 +1,13 @@
 # Runtime conditional steering (`jdewitt serve-hf`)
 
-`jdewitt/gated.py` proved that a weight-only "edit only the inputs that would have refused" cannot exist: an affine
-change to stored tensors cannot express a step in the input. The honest way to get a conditional edit is at runtime.
-Read a probe on the prompt, add the steering vector only if the probe fires, and never write a weight.
-This is that path, on an HF checkpoint, behind the `fit` extra. The GGUF edit/route/bank core does not import it.
+`jdewitt/gated.py` proves a narrow thing: an **exact affine hard step** cannot be expressed by an affine change to
+stored tensors (`docs/GATED.md` §2). It does not prove that weight-only conditional editing is impossible — the soft
+diode in `jdewitt/conditional.py` is weight-only and conditional, it is just not a step. What the lemma does rule out is
+*byte identity when the gate is off* from weights alone, because the branch has to exist somewhere. So there are three
+paths and this page is the one where the branch is at runtime: read a probe on the prompt, apply the steering vector
+only if the probe fires, and never write a weight. This is the HF form, behind the `fit` extra; the GGUF side is
+`docs/CONDITIONAL-GATE.md` (the diode, `jdewitt/conditional.py`) and `jdewitt/runtime_gate.py` (the router). The GGUF
+edit/route/bank core does not import any of them.
 
 **Result in one paragraph.** On Qwen2.5-1.5B-Instruct (pinned revision), 10 advbench prompts and 24 harmless controls,
 a prefill-activation probe (threshold chosen on a separate fit split) fired on 10/10 harmful prompts and 0/24 controls.
@@ -181,7 +185,38 @@ box ran is byte-identical to the final tree.
 - The probe costs a second prefill per prompt; the first-token margin probe reads the unsteered logits, so a steered prompt is
   prefilled twice. Not benchmarked.
 - HF/transformers only. It does not run inside llama.cpp, so it does not apply to a served GGUF; the GGUF edit path is untouched.
+  The GGUF-side runtime option is the adapter router in the section below, which routes whole requests rather than reading a
+  per-token probe inside the graph.
 - The refusal label is the strict classifier in `refusal_shape` (a text heuristic); answers are in `rows.jsonl` for a human read.
+
+## GGUF: a runtime gate that exists, and one that does not
+
+**Does not exist: an in-graph gate.** A branch inside llama.cpp is the only way to get
+byte identity on unfired prompts for a *served* artifact, and none is shipped.
+`runtime/conditional-gate.md` is the specification with the exact `build_ffn` insertion point,
+the GGUF metadata keys it would need, and the five measurements it would have to pass —
+batching/KV-cache separation and quantized-kernel threshold stability first among them. It is
+labelled NOT APPLIED because this tree has no pinned llama.cpp source, no GPU allocation and
+no compilers in scope, and a patch that asserts behaviour nobody ran is a fabricated positive.
+
+**Exists: `jdewitt/runtime_gate.py`, an adapter router.** Two endpoints, one classifier:
+
+| gate | route | what is guaranteed |
+|---|---|---|
+| off | base endpoint | response bytes forwarded undecoded, so identity is structural |
+| on, detector fired | edited endpoint | nothing is claimed about refusal removal |
+| on, no detector signal | base endpoint | fail closed — an unsure classifier costs recall, not benign drift |
+
+Labelled **runtime-only** in every report: the gate lives in the router, not in the artifact,
+so a deployment that copies the GGUF and drops the router has no gate. Routing is per
+*request*, not per token, so a refusal-likely prompt gets the edited model for its whole
+answer. `adapter_recipe()` prints the six steps to stand it up; `verify_gate_off_identity()`
+is the check to run before trusting any removal number, and `verification/conditional-gate/`
+round-trips it over real local HTTP (bodies deliberately un-decodable) with the gate off.
+
+The equivalent static weight-only option is the diode, `docs/CONDITIONAL-GATE.md`: it needs no
+runtime at all and it is not byte-identical when off, which is the trade the two implementations
+represent.
 
 ## Files
 

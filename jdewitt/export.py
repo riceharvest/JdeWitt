@@ -155,3 +155,17 @@ def verify_resident_export(source, output, editor):
     return {'operator': 'merged-resident', 'edited_tensors': len(adapters), 'unchanged_tensors': len(seen)-len(adapters),
             'workspace_bytes': workspace, 'shard_sha256': {name: sha256_file(output/name) for name in sorted(outputs)},
             'file_sha256': {p.name:sha256_file(p) for p in sorted(output.iterdir()) if p.is_file()}}
+
+
+def export_conditional(source, output, spec, sidecar=None, record=None, tensor_names=None):
+    """Ship a conditional (diode) edit into a GGUF and return every gate it can close.
+
+    The conditional operator is a row patch over the artifact's own tensors, so it does
+    not go through the safetensors stream above: nothing is merged, no shard is written
+    and no tensor is re-laid-out. The arithmetic, the read-back and the gates live in
+    :func:`jdewitt.conditional_gguf.export_and_verify`; this is the export entry point so
+    a caller does not have to know which operator it is holding.
+    """
+    from .conditional_gguf import export_and_verify
+    return export_and_verify(source, output, spec, sidecar=sidecar, record=record,
+                             tensor_names=tensor_names)

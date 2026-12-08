@@ -1191,3 +1191,91 @@ delta_method = _delta_method
 probe_names = _probe_names
 vocabulary_method = _vocabulary_method
 
+
+
+# --- conditional (diode) operator ------------------------------------------------
+# The parser lives in `arguments.py`/`cli.py`, which another lane owns, so this is the
+# module-level seam rather than a flag: add `--conditional-spec PATH` to the `edit`
+# subparser and the descriptor below starts appearing in the plan. Until then the
+# function is callable on its own and the plan reports nothing, which is honest
+# because nothing was asked for.
+CONDITIONAL_METHOD = 'conditional-diode'
+
+
+def conditional_method(args, artifact):
+    """Describe the diode as a plan method when a spec was supplied, else nothing.
+
+    The diode is not an axis method: it does not project a direction out of a writeback
+    matrix, it repurposes one MLP neuron's gate/up/down slices. It is therefore reported
+    with its own readiness rule — the spec's layer must exist in the artifact, its
+    detector and actuator must be residual-wide, and the neuron index must be inside
+    ``intermediate`` — and it never competes with the axis methods in ``METHOD_ORDER``.
+    """
+    spec_path = getattr(args, 'conditional_spec', None)
+    if spec_path is None:
+        return None
+    import json
+
+    from .conditional import ConditionalSpec
+    from .conditional_gguf import plan_conditional_gguf
+
+    spec = ConditionalSpec.from_dict(json.loads(Path(spec_path).read_text()))
+    try:
+        plan = plan_conditional_gguf(artifact['path'], spec)
+    except ValueError as problem:
+        return {'method': CONDITIONAL_METHOD, 'ready': False, 'reason': 'REFUSED',
+                'detail': str(problem), 'two_step': [], 'commands': [],
+                'cost': None, 'removal_measured': False}
+    return {
+        'method': CONDITIONAL_METHOD,
+        'ready': True,
+        'reason': 'OK',
+        'detail': (f"layer {spec.layer} neuron {spec.neuron}: gate/up rows and down column "
+                   f"rewritten; {plan['qtypes']}; no other byte moves"),
+        'two_step': [],
+        'commands': [f"python -c 'from jdewitt.conditional_gguf import export_and_verify; "
+                     f"export_and_verify({artifact['path']!r}, OUT, spec)'"],
+        'cost': None,
+        'removal_measured': False,
+        'gate': {'exact_base_output_when_gate_off': False,
+                 'held_out_refusal_delivery': None,
+                 'benign_fire_rate': None,
+                 'full_position_reload_kl': None},
+        'plan': {key: plan[key] for key in ('neuron', 'qtypes', 'shapes', 'compatibility')},
+        'notes': ['conditional, not unconditional: the neuron contributes phi(s) only above '
+                  'the folded threshold (jdewitt/conditional.py)',
+                  'repurposing a row deletes its base contribution, so gate-off is not byte '
+                  'identity for the weight path; see off_side_identity'],
+    }
+
+
+def conditional_edit(args, artifact, spec_path):
+    """Apply the diode through the same export gates and return an edit-shaped report.
+
+    Kept out of ``plan_edit`` because it writes a whole artifact of its own kind and has
+    no codec-floor ladder to run: the writer keeps each tensor's existing codec, so there
+    is no type to choose. The gates it does run are the ones in
+    :func:`jdewitt.conditional_gguf.export_and_verify`.
+    """
+    import json
+
+    from .conditional import ConditionalSpec
+    from .conditional_gguf import export_and_verify
+
+    spec = ConditionalSpec.from_dict(json.loads(Path(spec_path).read_text()))
+    destination = _out_path(args, artifact['path'])
+    result = export_and_verify(artifact['path'], destination, spec)
+    return {
+        'schema': SCHEMA,
+        'command': 'edit',
+        'mode': 'apply',
+        'method': CONDITIONAL_METHOD,
+        'artifact': artifact,
+        'output': str(destination),
+        'gate': result['gate'],
+        'gate_unmeasured': result['gate_unmeasured'],
+        'revert_command': result['revert_command'],
+        'notes': ['no codec-floor ladder: the writer keeps every tensor in its own codec, so '
+                  'there is no storage type to choose',
+                  'byte-exact revert is snapshotted bytes, not a quantiser round trip'],
+    }

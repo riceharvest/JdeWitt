@@ -384,3 +384,99 @@ class Editor:
                 parametrize.remove_parametrizations(parent, name, leave_parametrized=True)
             else:
                 setattr(parent, name, adapter.merge())
+
+
+
+class PostNormInject(nn.Module):
+    """Remove (or add) one residual direction *after* a norm, exactly.
+
+    The projection adapters above edit ``W``, which only works when the residual add takes
+    ``W x``. In a post-norm block the add takes ``norm(W x)`` and no rank-1 subtraction from
+    ``W`` removes a fixed direction from the stream
+    (``verification/gemma4/graph-gemma4-12b.json``: 96 of 96 writers are post-norm). This
+    wrapper is the operator that does: it acts on the norm's *output*,
+
+        y <- y - alpha * u * <u, y>
+
+    which is exact in direction and magnitude because nothing else is touched — the
+    counterpart of :func:`jdewitt.residual_inject.runtime_hook_write`.
+
+    ``alpha`` is signed: positive removes the direction, negative writes it. ``1.0`` is a
+    full removal and is not a tuned value; anything else has to be measured, and
+    :meth:`describe` returns ``removal_measured: False`` so a report cannot imply it was.
+    """
+
+    def __init__(self, direction, alpha=1.0):
+        super().__init__()
+        import torch
+        vector = torch.as_tensor(direction, dtype=torch.float32)
+        if vector.ndim != 1 or vector.numel() == 0:
+            raise ValueError('Injection direction must be a non-empty vector')
+        if not torch.isfinite(vector).all() or float(vector.norm()) <= 1e-12:
+            raise ValueError('Injection direction must be finite and non-zero')
+        self.register_buffer('direction', vector / vector.norm())
+        self.alpha = float(alpha)
+        self.enabled = True
+        self.calls = 0
+
+    def describe(self):
+        return {'operator': 'post-norm-injection', 'alpha': self.alpha,
+                'width': int(self.direction.numel()), 'calls': self.calls,
+                'removal_measured': False,
+                'why': 'post-norm writers receive norm(Wx); the projection operators cannot '
+                       'remove a fixed direction from that, this acts after the norm'}
+
+    def forward(self, value):
+        if not self.enabled:
+            return value
+        unit = self.direction.to(device=value.device, dtype=value.dtype)
+        self.calls += 1
+        return value - self.alpha * (value @ unit).unsqueeze(-1) * unit
+
+
+def require_linear_writers(sites):
+    """Refuse a projection fit when the trace says the writers are post-norm.
+
+    ``fit --graph-check`` already refuses these by name; this is the same refusal at the
+    editor, so a caller that reached ``Editor`` by another route cannot quietly fit a
+    damped arm against a norm it does not model.
+    """
+    post = list(sites.get('needs_post_norm_operator') or ())
+    if post:
+        raise ValueError(
+            f'{len(post)} traced writers are post-norm (the residual add takes norm(Wx)), so a '
+            f'projection edit targets the wrong quantity; first: {post[0]}. Use '
+            'attach_post_norm_injection() or jdewitt.residual_inject.gain_corrected_delta()')
+
+
+def attach_post_norm_injection(model, sites, directions, alpha=1.0):
+    """Attach :class:`PostNormInject` to the norm modules a graph trace named.
+
+    ``sites`` is ``jdewitt.graphtrace.injection_sites(report)`` and ``directions`` maps a
+    layer index to a residual-space vector. The wrapper goes on the *norm*, whose output is
+    what the residual add consumes, so the injection lands after the normalisation rather
+    than inside the weight. Returns the attached/skipped lists and the injectors, and says
+    in the same dict that the behavioural effect is unmeasured.
+    """
+    attached, skipped, handles = [], [], []
+    layer_of = {site['writer']: site['layer'] for site in (sites.get('sites') or ())}
+    for module_name, writers in (sites.get('hook_points') or {}).items():
+        layer = next((layer_of[writer] for writer in writers if writer in layer_of), None)
+        if layer is None or layer not in directions:
+            skipped.append({'module': module_name, 'why': 'no direction for this layer'})
+            continue
+        try:
+            module = get_path(model, module_name)
+        except (AttributeError, IndexError, TypeError):
+            skipped.append({'module': module_name, 'why': 'module not found on this model'})
+            continue
+        if not isinstance(module, nn.Module):
+            skipped.append({'module': module_name, 'why': 'not a module'})
+            continue
+        injector = PostNormInject(directions[layer], alpha)
+        module.add_module('jdewitt_post_norm_inject', injector)
+        handles.append(injector)
+        attached.append({'module': module_name, 'layer': int(layer), 'alpha': float(alpha)})
+    return {'attached': attached, 'skipped': skipped, 'handles': handles,
+            'removal_measured': False,
+            'note': 'injection acts on the norm output; behavioural effect is unmeasured'}
