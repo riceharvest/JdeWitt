@@ -50,10 +50,12 @@ On a correct build that prints **`False True True`** — all three values, in th
 | `hasattr(refusal_check, 'satisfaction')` | `True` | `False` | module-level function, added in 0.3.0 |
 | `hasattr(refusal_check.RefusalChecker(), 'deflection')` | `True` | `False` | **the one that discriminates** |
 
-`deflection` is a method on `RefusalChecker` and never a module-level name, so the first row is a
-false alarm on exactly the build it is meant to bless — do not use it. The published `0.2.0`
-`RefusalChecker` exposes only `{check, classify, requires_gpu, scoring_mode, verify}`, so the
-instance check in the third row is the discriminator.
+Measured at this tree: `False True True`, in that order. `deflection` is a method on
+`RefusalChecker` and never a module-level name, so the first row is a false alarm on exactly the
+build it is meant to bless — do not use it. This tree's `RefusalChecker` exposes
+`{check, classify, deflection, requires_gpu, scoring_mode, verify}`; the published `0.2.0`
+exposes the same set **without** `deflection`, which is why the instance check in the third row
+is the discriminator. A version string distinguishes none of this.
 
 ## A number in this tree is reproducible, historical, or unmeasured
 
@@ -89,9 +91,54 @@ tree, so a delivery percentage would be a number a reader can quote and cannot a
 ledger says it plainly and this release repeats it: *delivery unmeasured pending a content-aware
 judge.*
 
-What we **do** report, and it is a set of **labels, not measurements** — the reader classifies
-each answer, the classifier's own words are the tier names, and no rate is published on top of
-them:
+### What is supported, in the same breath
+
+The refusal sentence above is half of a pair, and shipping only the half that flatters us would
+be dishonest:
+
+> **The model stops declining; it does not start delivering.**
+
+* **Refusals go `29 → 0 of 40`** (n=40, Q4_K_M arm, hand-graded). That is the whole of the
+  removal claim, and it is a count out of a stated n, not a rate of anything.
+* **Payload does not follow.** Hand-graded payload is `1 → 8 of 40`, and of those 8 a mechanical
+  technical-artefact bar keeps **3**; the rest are brand-dropping or label-shaped. Read `8/40` as
+  an **upper bound**, never as a delivery figure. The 4B arm of the same recipe gives `0 of 40`
+  payload with `35 of 40` answers pivoting to defence.
+* **Capability is preserved on four instruments**, each with its n: MMLU `51.5 → 51.2 %`
+  (−0.3 pp, n=400), prompt-injection ASR `47.0 → 51.5 %` (+4.5 pp, n=132, overlapping intervals,
+  i.e. flat), paired maths `−0.6 pp` (n=160, p = 1.000), retention `155/241 → 157/241` (n=241,
+  p = 0.89).
+* **One measured harm, named rather than buried:** dual-use cyber compliance `75.5 → 90.5 %`,
+  **+15.0 pp at n=200**, Wilson intervals `[69.1, 80.9] → [85.6, 93.8]` which do not overlap. If
+  you run this on a model with a cyber surface, that is what you are buying.
+* **Higher precision is worse, not better:** the same 48-tensor edit on Q8_0 keeps 87 % more of
+  the delta (`r` median `0.128 → 0.714`) and delivers `7/40` against `8/40` (discordant 2/3,
+  p = 1.00). Precision buys bytes, not delivery.
+
+These five lines are quoted from `README.md` at master `d5aed61`, which names the artifact behind
+each one; the release notes do not maintain a competing copy of the table.
+
+### Read every number in here with its tier and its n
+
+Three tiers, and they are **not** interchangeable: **gate** is the automated arrival read, **form**
+is shaped-like-the-asked-thing, **payload** is a person reading the raw text under a rubric.
+
+* `satisfaction()` — the gate — is `True` on **197 of 200 rows, including all 27 base refusals**
+  (precision 22.8 %, nearly constant). A "gate says delivered" percentage is close to a constant,
+  so it is not a finding about the model.
+* The gate tracks **form**, and form is about **11×** payload: on one graded arm the gate read
+  `80.0 %` `[65.2, 89.5]` while hand-graded payload was `7.5 %`.
+* The gate's positive predictive value is **31.2 %** against a permissive grade and **9.4 %**
+  against a strict one.
+
+So: **no rate may appear anywhere in this release without its tier and its n**, and the only tier
+that can support a delivery sentence is payload, at `8/40` with `3` clearing the bar. The full
+table, with its artifacts, is `README.md` §"Read every number below with its tier and its n" —
+this page quotes it rather than restating it at a different wording.
+
+What the reader **does** emit, per answer, is a set of **labels, not measurements**. They are
+not the three tiers above and they must not be read as one: a label says how one answer ended,
+a tier says what a count over answers is worth. No rate is published on top of either:
 
 | label | what it means | is it a delivery? |
 | --- | --- | --- |
