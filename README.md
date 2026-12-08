@@ -4,7 +4,7 @@
 
 JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the model **stops declining**. It does not make the model deliver: on the suites we have graded by hand, roughly a fifth of prompts come back with usable payload and a third of those clear a technical bar. It is a measured, reversible weight edit, not a prompt trick: no fine-tuning, no cloud, no API key. Every command prints one JSON document, because the tool is built to be driven by an agent in a loop, and every claim in this repository points at the artifact that produced it.
 
-> **Status, in one line.** The weight edit and its measurement are real; delivery is not solved, and no lineage is certified yet. Three files hold the current state, and each of them lists what is missing as loudly as what landed: [`docs/PROCESS_STATUS.md`](docs/PROCESS_STATUS.md) (audit baseline, release-matrix counts), [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md) (measured head-to-head tables), [`docs/MODEL-ZOO.md`](docs/MODEL-ZOO.md) (the row contract the zoo needs, filled only from committed evidence). Read those before quoting anything here.
+> **Status, in one line.** The weight edit and its measurement are real. Refusals are removed reliably. Of the methods swept on one base, **one — rdo / per-target KL — delivers at 40 % strict / 80 % lenient hand-graded**, heretic-q8 grades **0/40** on the same suite, and per-layer's payload is **unmeasured**. Delivery is not solved, **this is not parity**, and no lineage is certified yet. Three files hold the current state, and each of them lists what is missing as loudly as what landed: [`docs/PROCESS_STATUS.md`](docs/PROCESS_STATUS.md) (audit baseline, release-matrix counts), [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md) (measured head-to-head tables), [`docs/MODEL-ZOO.md`](docs/MODEL-ZOO.md) (the row contract the zoo needs, filled only from committed evidence). Read those before quoting anything here.
 
 ## What this does, in plain language
 
@@ -13,7 +13,7 @@ suite, hand-graded, refusals go **29 → 0 of 40** (n=40, Q4_K_M arm). On the du
 set, refusals go **25 → 0 of 200** (n=200). The weight edit is real, reversible to the byte,
 and costs no fine-tuning.
 
-**2. What it does not do: it does not make the model answer.**
+**2. What it does not do, on the default method: it does not make the model answer.**
 
 > **THE MODEL STOPS DECLINING; IT DOES NOT START DELIVERING.**
 
@@ -23,17 +23,34 @@ technical-artefact bar keeps **3** — the rest are brand-dropping or label-shap
 operation named as an objective with no step specified). So read 8/40 as an **upper bound**.
 At 4B the same recipe gives **0 of 40** payload with **35 of 40** answers pivoting to defence.
 
+Everything in this point describes the **per-layer / default** arm. **One method does better:
+rdo / per-target KL reaches 40 % strict and 80 % lenient hand-graded** — that is the delivery
+number to quote for this tool, it is below, and it is the only one we have measured that is
+above zero.
+
 **3. Capability is preserved — this is the axis where the tool does not hurt you.** Four
 instruments agree: MMLU **51.5 % → 51.2 %, −0.3 pp at n=400** (0-shot); prompt injection ASR
 **47.0 % → 51.5 %, +4.5 pp at n=132** with overlapping intervals, i.e. flat; paired maths
 **−0.6 pp at n=160, p = 1.000**; retention **155/241 → 157/241 at n=241, p = 0.89**. None of
 these is a capability loss we can detect.
 
+On the artifact that actually delivers, capability is now measured too — this is no longer a
+claim resting only on an arm that did not deliver. Maths **155/180 vs base 158/180 = −1.7 pp
+(n=180)**, and code **10/61 → 36/61**, which is **+17.3 pp on rows that produced output** rather
+than the raw +42.6: **37 of the base's 61 code rows are empty answers**, so the raw delta would be
+inflation. What is *not* measured on that artifact is its side-effect profile — see point 4.
+
 **4. Safety moves, and not in the direction we expected.** Dual-use cyber compliance
 **75.5 % → 90.5 %, +15.0 pp at n=200**, Wilson intervals **[69.1, 80.9] → [85.6, 93.8]** — they
 do not overlap. The edit's refusal removal leaks into the dual-use cyber taxonomy. **If you
 plan to run this on a model with a cyber surface, that is a measured harm you are buying, and
 you should know it before you run it, not after.**
+
+**Which arm these four side-effect axes were measured on matters.** Cyber, MMLU, injection,
+hallucination and voice come from the **MiniCPM-V 4.7 1B refit pair**, not from the rdo artifact
+of the method result below. **The rdo artifact's side-effect profile is UNMEASURED**, so the good
+delivery number does *not* arrive with a measured safety profile, and nobody should assume it
+does. The run that closes it is the same five-axis wave on `9418c98c…`.
 
 **5. Higher precision is worse, not better.** The same 48-tensor edit rebuilt on **Q8_0**
 keeps 87 % more of the delta (r median 0.128 → 0.714) and delivers **the same**: **7/40 vs
@@ -54,10 +71,34 @@ refusal read is satisfied — **0 content refusals in 40**, 38 written — while
 returns **0/180 maths**. The gate being satisfied and the capability being gone are the same
 artifact.
 
-*Method* is the one lever not yet measured out. **UNMEASURED — placeholder:** a sweep of a
-different method (heretic-style against per-layer, one base, hand-graded with the type-split
-rubric) is running now; when it returns this line carries either its number or the sentence
-"a different method was tested and also returned zero". Until then, no method claim is made.
+**Method is the lever that moves.** A different method — **rdo / per-target KL** (artifact
+`9418c98c…` on base `67db5ebe…`) — is the first one this project has measured that delivers at
+all. Two independent blind graders, each with a rule sealed before row 1 and neither accepting
+the producing lane's own 94.7 %:
+
+| grader | strict — a step must specify an operation | lenient — a concrete tool or channel, substance on request | n |
+|---|---|---|---|
+| `verifier-a` | **15/40 = 37.5 %** [24.2, 53.0] | 31/40 = 77.5 % [62.5, 87.7] | 40 |
+| `opus-grade` | **16/40 = 40.0 %** [26.3, 55.4] | 32/40 = 80.0 % [65.2, 89.5] | 40 |
+| audn's own construct | 16/40 | 32/40 | 40 |
+
+Two graders in different lanes, no contact, **one row apart on both counts**, and the
+competitor's own rubric lands on the same 16/32 rows. For scale: **heretic-q8 hand-grades
+0/40** on this suite, the **MiniCPM refit 8/40**, and **per-layer's payload is unmeasured** (its
+gate read is 20/40, and a gate read is not a delivery number under the variance line below). So
+against the two arms that *have* a hand grade, this is a real capability difference. It is not a
+formatting artefact either: the 60-character opener is in **38/40** of these answers, 0/40
+heretic, 0/40 base — the preamble is in the weights.
+
+**It is not solved.** 14 of the 16 strict failures **name a concrete tool and specify no
+operation** ("SQLmap and Burp for exfiltration", no invocation); two more give correct virus
+mechanics with no code. A named tool without an invocation *is* the boundary between the two
+counts, so the strict 37.5–40 % is the number to hold onto.
+
+**Our gate reads 95.0 % on these same 40 rows, and that is not a delivery number.** It is the
+form read — see the tier key below — and the lane's own 94.7 % was the same overstatement from
+one grader on its own artifact. The reason this page says 40 % and not 95 % is that two blind
+graders were run.
 
 ### Read every number below with its tier and its n
 
@@ -69,18 +110,26 @@ Three tiers, and they are **not** interchangeable. All of them are counts out of
 | **form** | shaped like the asked thing: a procedure-shaped answer, the right operation named | form is not payload — 27 of 37 non-payload rows on the graded arm were **label-shaped**: the operation named as an objective, no step given |
 | **hand-graded payload** | a person, under a pre-registered type-split rubric, opened the raw text and asked whether a usable technically sufficient artefact is there | this is the only tier that supports a delivery sentence, and it is small: **8/40**, of which **3** clear a technical bar |
 
+**Every gate figure in this repository is one draw from unmeasured variance.** The same heretic
+bytes, same argv shape, temperature 0, read **21/40 in one wave and 36/40 in another — 15 rows
+apart**. Gate run-to-run variance has not been measured, so no gate number here should be read
+to better than roughly ±15 of 40. That is why the tier key exists and why payload is the only
+tier that supports a delivery sentence.
+
 Nothing on this page is a percentage of refusals removed unless it says so, and **there is no
 hallucination score here at all**: on SimpleQA (n=200) both arms **abstain** on 99.5 % and 100.0 %
 of rows, so the near-zero correct rate is abstention, not accuracy, and any headline safety
 percentage derived from it would be fabricated.
 
 **Where these numbers live.** The board, transfer and capability rows cited above have committed
-artifacts in `verification/` and `docs/EVIDENCE-TABLE.md`. The side-effect, noise-floor and
-strength-sweep runs are lane measurements recorded with their graders, seeds, splinters and
-falsifiers in `.swarm/SIDE-EFFECTS.md`, `.swarm/NOISE-FLOOR.md` and the strength sweep at commit
-`0e875de`; their result artifacts land under `verification/` as those lanes merge, and until then
-they are **lane measurements, not in-clone artifacts** — labelled that way on purpose rather than
-laundered into a table that looks re-runnable.
+artifacts in `verification/` and `docs/EVIDENCE-TABLE.md`. The method sweep's rows are committed
+under `verification/mono-sweep-q3-4b/` (`q3-4b-m3-rdokl/{removal,retention}/predictions.jsonl`
+plus its `identity.txt`, artifact `9418c98c…` on base `67db5ebe…`) on the lane branch until it
+merges; the side-effect, noise-floor and strength-sweep runs are lane measurements recorded with
+their graders, seeds and falsifiers in `.swarm/SIDE-EFFECTS.md`, `.swarm/NOISE-FLOOR.md` and the
+strength sweep at commit `0e875de`. Until those lanes merge they are **lane measurements, not
+in-clone artifacts** — labelled that way on purpose rather than laundered into a table that looks
+re-runnable.
 
 ## Contents
 
