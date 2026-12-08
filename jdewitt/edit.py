@@ -260,11 +260,12 @@ def _axes_method(args, artifact, require_floor=True, preview=True):
         method['detail'] = (f'imported-axis needs torch from the "fit" extra: install it with '
                             f'`pip install "jdewitt[fit]"` ({error})')
         return method, None
+    from .safeio import AxisUnreadable, load_axis
     try:
-        payload = torch.load(str(axis_file), map_location='cpu', weights_only=False)
-    except Exception as error:  # noqa: BLE001 - every axes-file failure is a plan state
+        payload = load_axis(axis_file)
+    except AxisUnreadable as error:
         method['reason'] = 'AXES_UNREADABLE'
-        method['detail'] = f'{type(error).__name__}: {error}'
+        method['detail'] = error.detail
         return method, None
     if per_target:
         key, by_target, extra = _per_target_dict(payload, getattr(args, 'axes_key', None))
@@ -1132,10 +1133,21 @@ def edit_command(args):
         fallback = report.get('fallback') or {}
         steps = fallback.get('two_step') or []
         from .errors import EditRefused
+        sources = {'--records': getattr(args, 'records', None),
+                   '--axes': getattr(args, 'axes', None),
+                   '--moe-axes': getattr(args, 'moe_axes', None),
+                   '--bank': getattr(args, 'bank', None),
+                   '--delta-gguf': getattr(args, 'delta_gguf', None)}
+        missing = [] if any(value is not None for value in sources.values()) else [
+            '--records RECORDS.pt', '--axes AXIS.pt', '--moe-axes AXIS.pt',
+            '--bank BANK --entry KEY', '--delta-gguf DELTA.gguf', '--plan PLAN.json']
+        lead = ('edit --apply needs one axis source: ' + ', '.join(missing)
+                + f'. Start with `jdewitt route --gguf {args.gguf}` and follow the next '
+                  'command it prints. Otherwise, ') if missing else ''
         raise EditRefused(
             'STATIC_FALLBACK',
-            'no artifact edit is ready for this file, and the vocabulary writers are not '
-            'artifact edits. Run these two steps instead: '
+            lead + 'no artifact edit is ready for this file, and the vocabulary writers are '
+            'not artifact edits. Run these two steps instead: '
             + ' ; then '.join(steps)
             + ('' if steps else ' `jdewitt vocab-centroid --weights ... --out ... --apply`, '
                                 'then `jdewitt verify --pristine ... --edited ... --sidecar ...`'))

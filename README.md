@@ -45,11 +45,27 @@ The manifest is written to be scripted against: `tool` carries the version and t
 
 ## Quickstart
 
+One route, one workdir, no hidden flags: each step prints its own `next` line, and the
+`decision` block names what to run when a step refuses. `records.pt` below is any capture
+from the same model (`jdewitt capture`, see the next block); an imported direction works
+just as well with `--axes axis.pt`, and a banked one with `--bank BANK --entry KEY`. Every
+line here was run verbatim against the committed 2-layer fixture in
+`verification/space/fixtures/` (`fixture-2layer-f16.gguf` plus
+`quickstart/records.pt`, both regenerable by the scripts beside them).
+
 ```sh
-jdewitt route --gguf model.gguf                  # survey the artifact, print the exact next command
-jdewitt edit --gguf model.gguf --apply --out edited.gguf   # plan the edit, prove the codec floor, write it
-jdewitt board --artifact model.gguf --out board.json   # refusal rate, capability drift, coherence flags
+jdewitt route --gguf model.gguf                                        # status: where the route is, and the exact next command
+jdewitt route survey --gguf model.gguf --records records.pt --workdir model.route   # the decision block names the next command
+jdewitt route plan --workdir model.route                               # fit the axis, preview per tensor, state the cost
+jdewitt route gate --workdir model.route                               # trial write per storage type, full-footprint read-back
+jdewitt route apply --workdir model.route --out edited.gguf            # write the edited artifact; the input is not modified
+jdewitt route verify --workdir model.route                             # untouched tensors byte-identical, codec fidelity measured
+jdewitt board --artifact edited.gguf --records records.pt --serve /path/to/llama-server --out board.json   # needs llama-server; --answers FILE scores saved answers on CPU instead
 ```
+
+`route plan` with no axis source refuses and names the exact operand it needs plus the
+command that produces it; `edit --apply` with no axis source does the same. Neither is
+guessed from `--help`.
 
 Fit your own axis instead of using a banked one:
 

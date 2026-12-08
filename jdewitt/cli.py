@@ -1557,6 +1557,7 @@ def _bench_legacy_argv(argv):
 def main():
     parser=build_parser()
     args=parser.parse_args(_bench_legacy_argv(sys.argv[1:]))
+    from .arguments import JOB_COMMANDS
     try:
         exit_code=None
         if args.command=='tree-ranker-data':
@@ -1893,8 +1894,8 @@ def main():
             from .registry import list_plans
             result=list_plans(args.registry)
         elif args.command=='plan-show':
-            from .registry import _read_json
-            result=_read_json(Path(args.registry)/'plans'/args.key/'meta.json')
+            from .registry import show_plan
+            result=show_plan(args.registry,args.key)
         elif args.command=='plan-load':
             from .registry import load_plan
             loaded=load_plan(args.registry,args.key,dict(zip(('layers','rank','hidden'),args.expect)) if args.expect else None,args.device)
@@ -2091,7 +2092,7 @@ def main():
         elif args.command=='run-doctor':
             from .agent import run_doctor
             result=run_doctor(args.output)
-        elif args.command in {'generate','score','status'}:
+        elif args.command in JOB_COMMANDS:
             from .job_cli import generate_job, score_job, status_job
             result={'generate':generate_job,'score':score_job,'status':status_job}[args.command](args)
         elif args.command=='verify-release':

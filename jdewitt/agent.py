@@ -1130,8 +1130,9 @@ def pt_tensor_diff(a, b, limit=100):
     for p_ in (a, b):
         if not p_.is_file():
             raise FileNotFoundError(str(p_))
-    raw_a = torch.load(a, map_location='cpu', weights_only=True)
-    raw_b = torch.load(b, map_location='cpu', weights_only=True)
+    from .safeio import load_checkpoint as load_tensor_document
+    raw_a = load_tensor_document(a)
+    raw_b = load_tensor_document(b)
 
     def flatten(obj, prefix, leaves):
         if isinstance(obj, torch.Tensor):

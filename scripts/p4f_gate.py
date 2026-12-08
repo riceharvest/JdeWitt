@@ -66,9 +66,9 @@ def ln(value):
 def command_fidelity(args):
     from jdewitt.gguf_adapters import (discover_writeback_targets, gguf_weight_shapes)
     from jdewitt.ggufio import compare_edit
-    import torch
+    from jdewitt.safeio import load_axis
 
-    payload = torch.load(args.axes, map_location='cpu', weights_only=False)
+    payload = load_axis(args.axes)
     axes = payload['axes'] if isinstance(payload, dict) else payload
     axes = axes.float()
     shapes = gguf_weight_shapes(args.base)

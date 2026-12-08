@@ -651,20 +651,17 @@ def audit_model(model, *, behaviour_loss, keep_loss, objective=None, estimator='
 
 def load_records(path, torch=None):
     """The ``.pt`` payload ``jdewitt capture`` wrote: ``{'records': [(meta, residual), ...]}``."""
-    torch = torch or require_torch()
     target = Path(path)
     if not target.is_file():
         raise GraphAuditRefused('GRAPH_AUDIT_INPUT',
                                 f'--records {path} is not a file; nothing was loaded and no plan exists')
+    from .safeio import RecordsUnreadable, load_records as load_records_safe
     try:
-        payload = torch.load(target, map_location='cpu', weights_only=True)
-    except TypeError:
-        # torch before weights_only= existed; the capture payload is dict/list/str/float/tensor.
-        payload = torch.load(target, map_location='cpu')
-    except Exception as error:
+        payload = load_records_safe(target)
+    except RecordsUnreadable as error:
         raise GraphAuditRefused('GRAPH_AUDIT_INPUT',
                                 f'--records {path} is not a readable capture .pt '
-                                f'({type(error).__name__}: {error}); pass the file `capture` wrote') from error
+                                f'({error.detail}); pass the file `capture` wrote') from error
     if not isinstance(payload, dict) or not isinstance(payload.get('records'), (list, tuple)):
         raise GraphAuditRefused('GRAPH_AUDIT_INPUT',
                                 f'--records {path} carries no "records" list; it is not a capture payload')

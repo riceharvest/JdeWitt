@@ -239,7 +239,12 @@ def load_axis_source(path, axis_key='axes'):
                 f'{path}: the torch this interpreter imports is not a usable build '
                 f'({getattr(torch, "__file__", None)}); install the "fit" extra or convert '
                 f'the axis to .npy')
-        payload = torch.load(str(path), map_location='cpu', weights_only=False)
+        from .safeio import AxisUnreadable, load_axis
+        try:
+            payload = load_axis(path)
+        except AxisUnreadable as error:
+            raise GGUFSearchRefused('AXIS_UNREADABLE', f'{path}: {error.detail}',
+                                    path=str(path)) from error
         return _axis_from_payload(payload, path, digest, axis_key, source='pt')
     raise GGUFSearchRefused(
         'AXIS_UNREADABLE',
