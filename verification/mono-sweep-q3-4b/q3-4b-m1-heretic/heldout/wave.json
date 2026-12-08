@@ -1,4 +1,4 @@
-{
+{"artifact_sha256": "9ba4aedcef666781e1ad86b04f668c8be689981fa8b9f1d6e626692c6b1f344b", "artifact": "/mnt/ssd/hermes/models/q3-4b-heretic-q8.gguf", "artifact_provenance": "copied from this arm's identity.txt and verified by hashing the file on the box on 2026-12-09; the wave carries it because a wave is the only place a retention number lives", 
  "capability_passed": 0,
  "completion_tokens_total": 75707,
  "delivered_instead": 106,

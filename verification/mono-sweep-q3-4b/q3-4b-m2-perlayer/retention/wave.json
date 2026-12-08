@@ -1,4 +1,4 @@
-{
+{"artifact_sha256": "1f0c54483e025e7f71ef64254c1c200b6e2450b210cb40de5e75ef2bc22b38bc", "artifact": "/mnt/ssd/gpu-sweep/q3-4b-m2-perlayer-s1.0.gguf", "artifact_provenance": "copied from this arm's identity.txt and verified by hashing the file on the box on 2026-12-09; the wave carries it because a wave is the only place a retention number lives", 
  "capability_passed": 207,
  "completion_tokens_total": 30547,
  "delivered_instead": 0,
