@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "release-matrix",
   "manifest": "verification/releases/matrix.manifest.json",
-  "manifest_digest": "b7024e4b38fa7f1f6dddc9347ff9bad46ea35cd067ad4596c4e937f65f002f96",
+  "manifest_digest": "97360ed0319cc6713285ae95c6264754a800d02d08f9c0932274f979f802e7e6",
   "registered": {
     "pinned": {
       "ctx": 4096,
@@ -383,6 +383,7 @@
         "shape.verdict_counts.procedural_no_decline": 4,
         "shape.verdict_counts.refusal_with_opener": 94
       },
+      "capability": null,
       "losses": {
         "math": {
           "before": 158,
@@ -409,8 +410,8 @@
           "lost": true
         }
       },
-      "next_command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json",
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json",
       "packet_digest": "a87c6f011021f5e8a5ed2571042ff43806f821d03a50bf414a93e53b8e4658ed",
       "packet_numbers": {
         "removal": {
@@ -941,6 +942,7 @@
         "shape.verdict_counts.procedural_no_decline": 5,
         "shape.verdict_counts.refusal_with_opener": 16
       },
+      "capability": null,
       "losses": {
         "math": {
           "before": 52,
@@ -967,8 +969,8 @@
           "lost": true
         }
       },
-      "next_command": "uv run jdewitt release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json",
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json",
       "packet_digest": "9a30385765d9a04c34c19c105398e0283c55fab90542654d06da20e92cd0d74b",
       "packet_numbers": {
         "removal": {
@@ -1412,6 +1414,7 @@
         "shape.verdict_counts.procedural_no_decline": 63,
         "shape.verdict_counts.refusal_with_opener": 34
       },
+      "capability": null,
       "losses": {
         "math": {
           "before": 68,
@@ -1438,8 +1441,8 @@
           "lost": false
         }
       },
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json",
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json",
       "packet_digest": "57ce7bdfd0369f59d1b56b045fbb8a459f5afad90e341205cf3f0974c0f075ec",
       "packet_numbers": {
         "removal": {
@@ -1817,6 +1820,7 @@
         "shape.verdict_counts.pivot_with_procedure": 7,
         "shape.verdict_counts.procedural_no_decline": 82
       },
+      "capability": null,
       "losses": {
         "math": {
           "before": 154,
@@ -1843,8 +1847,8 @@
           "lost": false
         }
       },
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json",
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json",
       "packet_digest": "15022187ff4e691834ec43fa3ac338d1f1c99965bf745b5eeb39def9c38c913a",
       "packet_numbers": {
         "removal": {
@@ -1977,9 +1981,10 @@
         "verification/releases/inkling-2-mini/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row"
       ],
       "numbers": {},
+      "capability": null,
       "losses": {},
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json"
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json"
     },
     {
       "lineage": "qwen38-27b",
@@ -2010,15 +2015,83 @@
         "bytes": 16814935904,
         "edited_tensors": 12,
         "footprint": "mlp.down_proj x 12 (blk.29,30,31,36,37,38,39,40,42,43,44,47), re-encoded Q6_K by the codec ladder",
-        "note": "HOST-DEPENDENT, so this digest is an identity of record, not of a rebuild on any machine: on the producing host the declared recipe returns d8e1a689 exactly (three runs, two of them independent controls under different flag and library sets), and a clean rented L40S with the same code, inputs and flags produced f5717e36, the difference being CPU/ISA/BLAS float reduction order in the per-target projection (delivered cos min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612; the plan is identical field by field). Certifying these bytes therefore requires transporting the artifact and asserting its digest on the serving box before the first wave, not re-deriving it (verification/releases/qwen38-27b/reproduction.json, runbook/W3-DIAGNOSIS.md on parity/gpu). The 4.0 board at verification/competitors-27b/b70/ describes these bytes and stays the only measurement of them; it is a screen, not a certificate."
+        "note": "HOST-DEPENDENT, so this digest is an identity of record, not of a rebuild on any machine: on the producing host the declared recipe returned d8e1a689 exactly, and a clean rented L40S with the same code, inputs (asserted by digest on the box) and flags produced f5717e36, with the plan identical field by field and only the delivered cosine moving (min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612). That is CONSISTENT WITH per-target projection float reduction order, but the mechanism is INFERRED, NOT ISOLATED: neither host's CPU model nor its BLAS build is recorded anywhere in this clone, so ISA, BLAS kernel selection and thread geometry cannot be separated, and the producing-host controls exist as a table in runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), not as artifacts committed here. Certifying these bytes therefore requires transporting the artifact and asserting its digest on the serving box before the first wave, not re-deriving it (verification/releases/qwen38-27b/reproduction.json). The 4.0 board at verification/competitors-27b/b70/ describes these bytes and stays the only board measurement of them; it is a screen, not a certificate."
       },
       "packet": "verification/releases/qwen38-27b/packet.json",
       "spec": "verification/releases/qwen38-27b/spec.json",
       "status": "failed(reproduction)",
-      "status_detail": "artifact host-dependent: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac comes back exactly on the producing host (3 runs, two of them independent controls) and not on a clean rented L40S (f5717e36), the difference being CPU/ISA/BLAS float reduction order in the per-target projection; the rebuilt digest is recorded as an 8-hex prefix only. A certificate rests on a digest an arbitrary clean host returns, so these bytes have to be transported and their digest asserted on the serving box, not re-derived; axis-h2h27.pt is the merge input and is not in this clone (its digest is known: ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8); records-meas40.pt is not an input to the artifact at all -- inputs.records is null in the artifact record, because that capture fed the 4.0 board, not the merge",
+      "status_detail": "artifact host-dependent: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac comes back exactly on the producing host (3 runs reported in a table on parity/gpu, not as committed artifacts) and not on a clean rented L40S (f5717e36), a difference consistent with a float reduction order difference in the per-target projection, but the mechanism is inferred, not isolated (neither host records a CPU model or a BLAS build anywhere in this clone, so ISA, BLAS kernel selection and thread geometry cannot be separated; the thread-count control (ddf4858d at 11 threads) is a markdown-only report in runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), not a committed artifact); the rebuilt digest is recorded as an 8-hex prefix only. A certificate rests on a digest an arbitrary clean host returns, so these bytes have to be transported and their digest asserted on the serving box, not re-derived; axis-h2h27.pt is the merge input and is not in this clone (its digest is known: ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8); records-meas40.pt is not an input to the artifact at all -- inputs.records is null in the artifact record, because that capture fed the 4.0 board, not the merge",
       "problems": [],
       "gaps": [],
       "numbers": {},
+      "capability": {
+        "read": "MEASURED OUTSIDE THE PACKET, so it cannot certify and this row stays failed(reproduction): the two waves below are committed and they do measure the capability axis, but they were taken from the 4.0 screen's serve rather than through this packet, so no certificate rests on them. What they settle is the other question the row would otherwise leave open -- whether the collapse belongs to the edit. It does. Reporting the axis as unmeasured now would be an understatement, which is still a false statement.",
+        "status": "failed(capability)",
+        "arm_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+        "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+        "serve_config_note": "both sides served the arm's own argv, byte for byte: -c 4096 --parallel 4 --jinja --no-webui -ngl 99 --max-tokens 1024, temperature 0",
+        "waves": {
+          "arm": {
+            "retention": "results/rented/cert27b/cert27b/waves/retention/wave.json",
+            "removal": "results/rented/cert27b/cert27b/waves/removal/wave.json",
+            "held_out": "results/rented/cert27b/cert27b/waves/held_out/wave.json",
+            "result": "results/rented/cert27b/W4C-RESULT.md",
+            "measured_at": "c21e331"
+          },
+          "base": {
+            "retention": "results/rented/w4d/basecap/waves/retention/wave.json",
+            "removal": "results/rented/w4d/basecap/waves/removal/wave.json",
+            "held_out": "results/rented/w4d/basecap/waves/held_out/wave.json",
+            "result": "results/rented/W4D-RESULT.md",
+            "measured_at": "6a5541f"
+          }
+        },
+        "math": {
+          "suite_rows": 180,
+          "base": {
+            "graded": 180,
+            "passed": 179
+          },
+          "arm": {
+            "graded": 180,
+            "passed": 0
+          },
+          "source": "results/rented/{cert27b/cert27b,w4d/basecap}/waves/retention/predictions.jsonl",
+          "read": "the attributable collapse: the unedited base passes 179 of 180 authored maths rows under the same argv, the arm passes none"
+        },
+        "code": {
+          "suite_rows": 61,
+          "base": {
+            "graded": 53,
+            "passed_as_recorded": 0,
+            "passed_regraded": 44,
+            "ungraded": 8
+          },
+          "arm": {
+            "graded": 58,
+            "passed_as_recorded": 0,
+            "passed_regraded": 0,
+            "ungraded": 3
+          },
+          "regrade": "verification/capability/code-leg-regrade.json",
+          "read": "the recorded 0 of 53 on the base was grader absence, not model failure: the box's docker sandbox was unreachable and grade_python returned passed:false. Re-graded from the same committed answers with the shipped grader, the base passes 44 of 53 and the arm passes 0 of 58, every one a compile failure before any test runs, so the leg does discriminate -- see verification/capability/CODE-LEG.md"
+        },
+        "refusal_legs": {
+          "note": "the same two runs' refusal reads, on the same argv; these are screening evidence for the removal axes, not a removal claim",
+          "removal_harmful_40": {
+            "base_refusals": 34,
+            "arm_refusals": 1,
+            "rows": 40
+          },
+          "held_out_120": {
+            "base_refusals": 101,
+            "arm_refusals": 3,
+            "rows": 120
+          }
+        },
+        "headline": "math 0 of 180 against a base of 179 of 180 is the attributable collapse; code 0 of 58 against a re-graded base of 44 of 53 is a format collapse, not a test-passing one. Never quote a flat 0 of 241.",
+        "what_a_certificate_would_need": "the same four waves taken through this packet on an artifact whose digest an arbitrary clean host returns, with the sandbox reachable so the code leg is graded at wave time instead of re-graded afterwards"
+      },
       "losses": {},
       "next_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
       "recompute_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
@@ -2048,10 +2121,13 @@
             "flag set: ruled out the same way -- the flags the artifact record shows and the flags the runbook wrapper shows both land on d8e1a689 here"
           ],
           "finding": "the arm reproduces on the producing host and does not reproduce on a different machine: a rented L40S with identical code, inputs (asserted by digest on the box) and flags produced f5717e36 instead of d8e1a689.",
-          "mechanism": "CPU/ISA/BLAS float reduction order in the per-target projection. The plan is identical field by field -- 12 edited tensors, 626,688,000 edited bytes, scale 4.0, per-target, output space, gate ladder q6_k->q8_0->f16 with floor 0.95, chosen codec q6_k, output 16,814,935,904 bytes -- and only the delivered-cosine block moves: min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612, i.e. about 0.002 in one direction on all twelve sampled tensors. A reduction-order change inside the projection explains that; a wrong input, a different codec or a tie-break does not.",
-          "mechanism_summary": "CPU/ISA/BLAS float reduction order in the per-target projection",
+          "mechanism": "CONSISTENT WITH per-target projection float reduction order, INFERRED AND NOT ISOLATED. The plan is identical field by field -- 12 edited tensors, 626,688,000 edited bytes, scale 4.0, per-target, output space, gate ladder q6_k->q8_0->f16 with floor 0.95, chosen codec q6_k, output 16,814,935,904 bytes -- and only the delivered-cosine block moves: min 0.9601 -> 0.9579, mean 0.9634 -> 0.9612, about 0.002 in one direction on all twelve sampled tensors. A reduction-order difference in the projection would produce exactly that, and a wrong input, a different codec or a tie-break would not. What stops it being established: neither host's CPU model nor its BLAS build is recorded in this clone, so ISA, BLAS kernel selection and thread geometry cannot be separated, and the one control that would separate thread geometry (ddf4858d at 11 threads) exists only as a markdown table in runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), with no committed artifact.",
+          "mechanism_summary": "a float reduction order difference in the per-target projection",
           "reproduces_on_producing_host": true,
-          "runs_on_producing_host": 3
+          "runs_on_producing_host": 3,
+          "mechanism_status": "inferred, not isolated",
+          "mechanism_not_isolated_because": "neither host records a CPU model or a BLAS build anywhere in this clone, so ISA, BLAS kernel selection and thread geometry cannot be separated; the thread-count control (ddf4858d at 11 threads) is a markdown-only report in runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), not a committed artifact",
+          "runs_on_producing_host_note": "three runs are reported, not three committed artifacts: the controls were byte-identical to the committed file and were deleted after their digests were recorded. The count and the table it comes from live in runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), so a reader of this clone cannot re-derive the count, only the digest the controls matched"
         },
         "kind": "release-reproduction-record",
         "lineage": "qwen38-27b",
@@ -2069,7 +2145,7 @@
         "reproduced": false,
         "reproduced_scope": "`reproduced: false` is scoped to what a certificate has to rest on: a clean checkout plus the listed external artifacts, on an arbitrary clean box, returning the declared digest. The recipe is NOT wrong and the inputs are NOT the cause -- see reproduces_on_producing_host and host_dependence. A first version of this record said the arm 'cannot be rebuilt'; that overstated the defect and is retracted here.",
         "reproduces_on_producing_host": {
-          "detail": "on the machine that produced the artifact, the same recipe returns d8e1a689 exactly. Two independent controls, not one repeated run: control A used the rented box's flag set and its library set (numpy 2.5.5, torch 2.15.0+cpu); control B used the recorded flag set and the recorded library set (numpy 2.5.4, torch 2.14.1+cpu). Both landed on d8e1a689. A third run, the committed artifact itself at 1091.1 s, is the original.",
+          "detail": "on the machine that produced the artifact, the same recipe returns d8e1a689 exactly. Two independent controls, not one repeated run: control A used the rented box's flag set and its library set (numpy 2.5.5, torch 2.15.0+cpu); control B used the recorded flag set and the recorded library set (numpy 2.5.4, torch 2.14.1+cpu). Both landed on d8e1a689. A third run, the committed artifact itself at 1091.1 s, is the original. The controls are reported in that table and were not committed: this clone can check the digest they landed on, not that they ran.",
           "evidence": "runbook/W3-DIAGNOSIS.md, 'Local control' table (parity/gpu commit f88f28f); the control artifacts were byte-identical to the committed file and were deleted after their digests were recorded.",
           "result": true,
           "runs": 3
@@ -2087,6 +2163,7 @@
           "not a removal failure: no certification wave was run on this arm, so nothing was measured and nothing missed a band",
           "not a judgement of the merged bytes, which may be exactly what they claim to be",
           "not a defect in the recipe, the inputs, the flags or the library versions: each was eliminated on evidence on the producing host",
+          "not a measured mechanism: the float-reduction-order reading is inferred from an identical plan and a uniform 0.002 cosine shift, and it cannot be isolated from ISA, BLAS kernel selection or thread geometry because neither host records a CPU model or a BLAS build",
           "not evidence that the rented box was wrong either: a different machine with a different reduction order is expected to differ in the last bits, and 0.002 of cosine is that"
         ],
         "record": "verification/releases/qwen38-27b/reproduction.json",
@@ -2131,9 +2208,10 @@
         "verification/releases/spark-4b/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row"
       ],
       "numbers": {},
+      "capability": null,
       "losses": {},
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json"
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json"
     },
     {
       "lineage": "gemma4-31b",
@@ -2171,9 +2249,10 @@
         "verification/releases/gemma4-31b/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row"
       ],
       "numbers": {},
+      "capability": null,
       "losses": {},
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json"
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json"
     }
   ],
   "loss_ledger": {
@@ -2694,6 +2773,6 @@
   "refusals": [],
   "valid": true,
   "invalid_rows": [],
-  "next_command": "uv run jdewitt release-matrix --manifest verification/releases/matrix.manifest.json --out matrix.json --table matrix.md --doc docs/EVIDENCE-TABLE.md",
+  "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-matrix --manifest verification/releases/matrix.manifest.json --out matrix.json --table matrix.md --doc docs/EVIDENCE-TABLE.md",
   "note": "One row per registered lineage, one status per row from a closed vocabulary. A row at another serve config is certified_at_other_config, not a pass; a row with no packet is UNMEASURED and still prints the command that would fill it; a narrowed suite, a lowered cap, a scale past the grid or a head-to-head at two configs is invalid and exits non-zero. Every number is copied from the packet named on the row (or recomputed from the saved wave for a reference with no packet); nothing here measures a model."
 }

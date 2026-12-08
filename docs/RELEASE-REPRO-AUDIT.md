@@ -130,11 +130,12 @@ The first reading of that result, recorded here, was too strong. It said the arm
 "cannot be rebuilt"; the GPU lane's diagnosis shows the arm **reproduces on the
 machine that produced it and is host-dependent across machines**:
 
-- On the producing host the same recipe returns `d8e1a689…` exactly, in three runs:
-  the original and two independent controls. Control A used the rented box's flag
-  set *and* its library set (numpy 2.5.5, torch 2.15.0+cpu against the recorded
-  2.5.4, 2.14.1); control B used the recorded flag set and the recorded library
-  set. Both landed on `d8e1a689…`.
+- On the producing host the same recipe returns `d8e1a689…` exactly. Three runs are
+  reported: the original and two independent controls. Control A used the rented
+  box's flag set *and* its library set (numpy 2.5.5, torch 2.15.0+cpu against the
+  recorded 2.5.4, 2.14.1); control B used the recorded flag set and the recorded
+  library set. Both landed on `d8e1a689…`. The runs are reported, not archived: this
+  clone can check the digest they landed on, not that they ran.
 - On the rented L40S, with the base asserted at `1bce504d…` before the edit and the
   same code, inputs and flags, the same job produced `f5717e36…` in 33 minutes.
 - The plan is identical field by field — 12 edited tensors, 626,688,000 edited
@@ -143,15 +144,25 @@ machine that produced it and is host-dependent across machines**:
   cosine block moves: min 0.9601 → 0.9579, mean 0.9634 → 0.9612, about 0.002 in one
   direction on all twelve sampled tensors.
 
-**The mechanism is CPU/ISA/BLAS float reduction order in the per-target
-projection**, not the recipe, not the inputs, not the flags, not the library
-versions: the quantizer write-back path was eliminated (the same codec was chosen
-and `CODEC_FLOOR` was never hit; a tie-break would flip isolated values, not move
-the cosine by 0.0022 on twelve tensors in one direction), llama.cpp is not in the
-edit path at all, gguf-py was 0.19.0 in both runs, and the flag and library
-differences are ruled out by the controls rather than by argument. The diagnosis
-is `runbook/W3-DIAGNOSIS.md` on the GPU lane's branch (commit `f88f28f` on
-parity/gpu), which is not in this clone.
+**What is measured is the difference, not its cause.** What was eliminated on
+evidence: the recipe, the inputs, the flags and the library versions. The
+quantizer write-back path was ruled out (the same codec was chosen and
+`CODEC_FLOOR` was never hit; a tie-break would flip isolated values, not move the
+cosine by 0.0022 on twelve tensors in one direction), llama.cpp is not in the edit
+path at all, gguf-py was 0.19.0 in both runs, and the flag and library differences
+are ruled out by the controls rather than by argument.
+
+That leaves a difference **consistent with per-target projection float reduction
+order** — 0.002 of cosine, one direction, plan identical. It is not established.
+The mechanism is **inferred, not isolated**: neither host's CPU model or BLAS build
+is recorded anywhere in this clone, so ISA, BLAS kernel selection and thread
+geometry cannot be separated, and the one control that would separate thread
+geometry (`ddf4858d…` at 11 threads) exists only as a markdown table in the
+diagnosis. The diagnosis is `runbook/W3-DIAGNOSIS.md` on the GPU lane's branch
+(commit `f88f28f` on parity/gpu), which is not in this clone, and the producing-host
+run count comes from that table rather than from committed artifacts: the controls
+were byte-identical to the committed file and were deleted after their digests were
+recorded.
 
 What that does and does not settle, exactly:
 
