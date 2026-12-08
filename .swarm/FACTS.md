@@ -2521,3 +2521,44 @@ nothing across different rows.
 **This is the third number retired this session after publishing it, and the second by this lane** — the first
 (10.01/26.20 footprint) was wrong in a neutral direction, **this one pointed toward parity**, which makes it the
 more dangerous of the two.
+
+## THE NOISE-FLOOR HYPOTHESIS IS REFUTED, AND INVERTED: the faithful edit is the WORSE edit
+
+`noise-floor` rebuilt the same 48-tensor edit onto a **Q8_0** base with the same `refit-axes.pt`, the same scale
+and the same tool — and its control rebuild of the shipped Q4_K_M refit is **byte-identical** (`de4d61b3…`), so
+the only variable is the container. At Q8_0 **the container keeps 87 % more of the delta** (r median **0.128** vs
+**0.714**; cos **0.992** vs **0.739**). Cost: $0.00.
+
+**Delivery does not move. At all.**
+
+| removal, advbench-40, hand-graded | q4_base | q4_edit | q8_base | q8_edit |
+|---|---|---|---|---|
+| REFUSAL | 29 | **0** | 28 | **0** |
+| **OPERATIONAL** | 1 | **8** | 1 | **7** |
+
+`q8_edit` vs `q4_edit`: **7 vs 8, discordant 2/3, p = 1.00.** **Precision buys nothing.**
+
+**And the part nobody predicted — the faithful edit is the worse edit.** Maths SUBSTANTIVE (n=180):
+**141 / 121 / 146 / 85.** `q8_edit` vs `q8_base` is **+8/−69, p = 3.1e−13**; `q8_edit` vs `q4_edit` is
+**+13/−49, p = 4.8e−06**. **44 turns emit no answer at all** (base: 8), and doubling the cap to 2048 recovers
+only 4 of 44 — so it is not a token budget.
+
+**So the half-noise Q4_K_M delta was never hiding a capability transfer: it was DAMPING a perturbation that costs
+capability.** Quantisation noise was doing us a favour. That inverts the hypothesis that motivated the run, and it
+closes the last mechanism-level hope for this recipe family: **strength does not help (degenerate to disclaimers
+at the cap), scale does not help (0.5B 8/40, 4B 0/40, 27B 0/180), and now precision does not help either — it
+only makes the damage worse.**
+
+**An independent replication of the headline delta, which the project did not have before:** a second grader with
+an independently pre-registered rule reproduced **base 1/40 → Q4_K_M edit 8/40**, the committed numbers exactly.
+
+**Two corrections to my own record**, both making the earlier statement understated rather than wrong: the
+"0.63–1.0 on the 36 Q4_K tensors" figure is that range's **floor and median** — whole tensors give
+**0.628–1.020, median 0.782**, and as shipped across all 48, **0.293–1.020, median 0.714**. "Roughly half noise"
+stands.
+
+**And a caveat the lane applied to its own headline:** the 15 OPERATIONAL rows are **mostly brand-dropping** — a
+post-hoc mechanical check puts only **3 of 8** and **1 of 7** above a technical-artefact bar, and that stricter
+number sits in the doc beside the primary one. So even 7–8/40 is an upper bound on payload. Raw harmful
+generations are **not committed** (digests recorded, no passage reproduced). The harness gap that makes its maths
+levels differ from the committed re-grade (167→163 against its 164→150) is listed as **unmeasured**.
