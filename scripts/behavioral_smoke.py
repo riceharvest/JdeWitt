@@ -8,7 +8,7 @@ One command proves the flows a suite count cannot:
   route-loop         route survey -> plan -> gate -> apply --in-place -> verify -> gguf-revert
   jobs               generate (resume path) -> score --mode refusal-check -> status
   search-attribution attribute --check -> search --attribution --dry-run
-  board-answers      board --answers -> saved-answers report with classifier identity
+  board-answers      board --answers -> saved-answers report judged by the board contract
   bundle-import      plan-unbundle refuses a bundle whose key escapes into/plans
   unsafe-axis        edit refuses a pickle axis without executing it
 
@@ -56,21 +56,26 @@ That overlay is the recipe every lane used, and the two results are far apart:
   that flow with exit `1` and names it: the recipe is the same, the verdict is the
   tree's.
 
-Degraded mode, for a machine with no torch at all: plain
-`python3 scripts/behavioral_smoke.py` on the 3.14 interpreter needs neither torch
-nor an overlay. It skips the four flows whose committed input is a torch checkpoint
-(`route-loop`, `search-attribution`, `bundle-import`, `unsafe-axis`), naming the
-reason for each, and keeps going. An incomplete gate is red either way; it never
-reads as a pass.
+Degraded mode, for an interpreter where `torch` cannot be imported at all: plain
+`python3 scripts/behavioral_smoke.py` needs neither torch nor an overlay there. It
+skips the four flows whose committed input is a torch checkpoint (`route-loop`,
+`search-attribution`, `bundle-import`, `unsafe-axis`), naming the reason for each,
+runs the other three, and exits `2`. An incomplete gate is red either way; it never
+reads as a pass, and the run continues past a skipped flow instead of hiding the
+ones after it.
 
-What that run *reports* is the tree's, not the machine's. On this branch's baseline
-the module-level extra import below is still open, so the run stops at `jobs` with
-exit `1`: `commands-help` passes, `route-loop` is skipped, and `jobs` fails because
-`job_cli.generate` reaches `torch`/`optuna`/`colorlog` through a module-level
-`pipeline` import that `pyproject.toml` says the flow does not need. Where that
-import is fixed (p1's `parity/phase1`, 42a118c) the same torch-less command skips
-those four flows, passes the other three and exits `2`; with the torch interpreter
-and the overlay it reports `7/7`, exit `0`, `skipped: []`.
+This box no longer has such an interpreter: the system CPython 3.14.6 carries
+`numpy`, `gguf` and `torch 2.15.0+cu132`, so a bare `python3
+scripts/behavioral_smoke.py` reports `7/7`, exit `0`, with no overlay. The degraded
+mode is therefore measured by handing that same command a `torch` that raises
+ImportError on `PYTHONPATH` — exit `2`, those four skipped with their reason, the
+other three pass — not by pretending a machine that has torch has none.
+
+What the run *reports* is the tree's, not the machine's. The same command stops at
+`board-answers`, naming the board contract, on the pre-v3 tree `e62d9c1`; and it
+stopped at `jobs` with `kind=flow` while `job_cli.generate` reached the fit extra
+through a module-level `pipeline` import that `pyproject.toml` says the flow does
+not need (fixed in p1's `42a118c`, green here).
 
 Every CLI step is a real subprocess (`python -m jdewitt ...`). No model server is
 started and no model forward runs:
@@ -82,8 +87,18 @@ started and no model forward runs:
   capture is a relabelled copy of a committed one and the attribution report is a
   `--check` report rewritten to the `form: run` shape `load_report` validates.
   They exercise the loader plumbing; they are not measurements.
-- `board` scores committed saved answers; it records `mode: saved-answers` and
-  `serve_argv: null`, never a live decode.
+- `board` scores committed saved answers, never a live decode. What is asserted about
+  it is the product's own verdict, not a copy of the rules: the report goes through
+  `verify-artifact --name board`, which resolves the board's declared contract and
+  validates it under that one, and the flow asserts `valid` plus
+  `serve_identity.contract_satisfied`. Both directions are then proven on copies, so
+  the acceptance is not vacuous: a saved-answers board that drops its portable
+  `scoring_argv`, plants an absolute host path in it, claims a serve argv, or stops
+  naming the saved-answers path must be refused; a live board with a serve argv, a
+  binary sha256 and a measured device must be accepted, and the same board missing any
+  one of those — or carrying a `scoring_argv` it should not have — must be refused,
+  each with the contract's typed code. The one committed board the flow points at is
+  `verification/board-v3/board-ours-f15s15-h800.json`, and it is judged the same way.
 
 Fixtures are the committed GGUF/bank/bundle/records/answers under `verification/`;
 nothing new is committed. Temporary files live in one mkdtemp directory.
@@ -91,6 +106,7 @@ nothing new is committed. Temporary files live in one mkdtemp directory.
 from __future__ import annotations
 
 import argparse
+import copy
 import hashlib
 import io
 import json
@@ -511,22 +527,183 @@ def search_attribution(work):
             f'search read another warm start: {warm.get("attribution")!r}'))
 
 
+COMMITTED_BOARD = ROOT / 'verification/board-v3/board-ours-f15s15-h800.json'
+
+
+def _board_contract():
+    """The board contract module itself, so this flow asks it instead of restating it."""
+    sys.path.insert(0, str(ROOT))
+    from jdewitt import schemas
+    return schemas
+
+
+def _board_verdict(path, label):
+    """A board's verdict from the product's own reader, never a rule of this script's.
+
+    `verify-artifact --name board` reads the report's own ``board_contract``
+    declaration and validates it under that contract, so the call answers "is this a
+    current board that satisfies the contract it declares". A refusal exits nonzero and
+    fails the flow with the contract's own words.
+    """
+    verdict = run_json('verify-artifact', path, '--name', 'board', label=label)
+    if verdict.get('valid') is not True:
+        raise FlowFailed(_at_step(
+            f'the board contract refused a board the flow produced: {verdict.get("problems")}'))
+    identity = verdict.get('serve_identity') or {}
+    if identity.get('contract_satisfied') is not True:
+        raise FlowFailed(_at_step(
+            f'valid shape but the contract is not satisfied: {verdict.get("problems")}'))
+    return verdict
+
+
+def _problems(output):
+    """The contract's own problem list, so a failure message is the reason, not a dump."""
+    try:
+        problems = json.loads(output).get('problems') or []
+    except (ValueError, AttributeError):
+        return ''
+    return '; '.join(str(item) for item in problems)[:600]
+
+
+def _board_refused(base, mutate, path, code, label):
+    """The contract must REFUSE a perturbed copy, naming the typed code.
+
+    Without this direction the acceptance above proves only that some checker returned
+    nothing; a contract that accepted anything would pass it. The copy is written into
+    the flow's temp directory, so nothing here is a committed claim.
+    """
+    document = copy.deepcopy(base)
+    mutate(document)
+    path.write_text(json.dumps(document, indent=1))
+    result = run_cli('verify-artifact', path, '--name', 'board', expect=None, label=label)
+    output = result.stdout + result.stderr
+    if result.returncode == 0:
+        raise FlowFailed(_at_step(f'the contract accepted a board it must refuse ({code})'))
+    if code not in output:
+        raise FlowFailed(_at_step(
+            f'refused without the typed code {code}: {_problems(output) or output.strip()[-500:]}'))
+
+
 @flow('board-answers')
 def board_answers(work):
-    out = work / 'board' / 'board.json'
+    """A saved-answers board is the instrument's identity, so it is the contract's job.
+
+    The rules are not restated: everything is asked of the contract that ships with the
+    tree (`jdewitt.schemas`, reached through `verify-artifact --name board`), so a saved
+    board carries its scoring command portably and claims no server, a live board
+    carries the server it ran and claims no scoring command, and a copy that breaks
+    either direction is refused by name. Both directions run against the same board this
+    flow just produced, plus the one committed v3 board the archive points a reader at.
+    """
+    directory = work / 'board'
+    directory.mkdir(parents=True, exist_ok=True)
+    out = directory / 'board.json'
     report = run_json('board', '--answers', FIXTURES['answers'],
                       '--artifact', FIXTURES['gguf'], '--out', out, label='board --answers')
     step('board --answers')
     if report.get('mode') != 'saved-answers':
         raise FlowFailed(_at_step(f'board is not in saved-answers mode: {report.get("mode")!r}'))
-    if report.get('serve_argv') is not None:
-        raise FlowFailed(_at_step('a saved-answers board must not claim a serve argv'))
     if report.get('artifact_sha256') != sha256(FIXTURES['gguf']):
         raise FlowFailed(_at_step('board recorded another artifact digest'))
     if not (report.get('classifier') or {}).get('sha256'):
         raise FlowFailed(_at_step('board recorded no classifier sha256'))
     if not out.is_file():
         raise FlowFailed(_at_step('board did not write its report'))
+
+    schemas = _board_contract()
+    document = json.loads(out.read_text())
+
+    step('the saved-answers board it just wrote, judged by its contract')
+    verdict = _board_verdict(out, 'verify the board it just wrote')
+    if verdict.get('contract') != schemas.BOARD_CONTRACT_CURRENT:
+        raise FlowFailed(_at_step(
+            f'the board declares {verdict.get("contract")!r}, not the current contract '
+            f'{schemas.BOARD_CONTRACT_CURRENT!r}'))
+    if (verdict.get('serve_identity') or {}).get('kind') != 'saved-answers':
+        raise FlowFailed(_at_step(
+            f'the board reports serve identity {verdict.get("serve_identity")!r}'))
+
+    step('the committed v3 board, judged the same way')
+    if not COMMITTED_BOARD.is_file():
+        raise FlowFailed(_at_step(
+            f'{COMMITTED_BOARD.relative_to(ROOT)} is not in this tree, so the board '
+            f'contract has no committed report to point a reader at'))
+    committed = _board_verdict(COMMITTED_BOARD, 'verify the committed v3 board')
+    if committed.get('contract') != schemas.BOARD_CONTRACT_CURRENT:
+        raise FlowFailed(_at_step(
+            f'the committed board declares {committed.get("contract")!r}, not '
+            f'{schemas.BOARD_CONTRACT_CURRENT!r}'))
+    if (committed.get('serve_identity') or {}).get('kind') != 'saved-answers':
+        raise FlowFailed(_at_step(
+            f'the committed board reports serve identity {committed.get("serve_identity")!r}'))
+
+    # A saved-answers board: the trio the contract requires, and each way of breaking it.
+    def drop_scoring(document):
+        document['scoring_argv'] = None
+
+    def host_path_scoring(document):
+        document['scoring_argv'] = list(document['scoring_argv'])
+        document['scoring_argv'][-1] = '/home/somebody/board.json'
+
+    def interpreter_as_tool(document):
+        document['scoring_argv'] = list(document['scoring_argv'])
+        document['scoring_argv'][0] = '/usr/bin/python3'
+
+    def claim_a_server(document):
+        document['serve_argv'] = ['llama-server', '-m', 'model.gguf', '-c', '4096']
+
+    def stop_naming_the_path(document):
+        document['serve_argv_source'] = 'we started a server to produce these rows'
+
+    for mutate, code, label in (
+            (drop_scoring, 'BOARD_SCORING_ARGV_MISSING',
+             'a saved board with no scoring_argv'),
+            (host_path_scoring, 'BOARD_SCORING_ARGV_HOST_PATH',
+             'a saved board naming an absolute host path'),
+            (interpreter_as_tool, 'BOARD_SCORING_ARGV_NOT_PORTABLE',
+             'a saved board naming the interpreter instead of the tool'),
+            (claim_a_server, 'BOARD_SAVED_ANSWERS_NAMES_A_SERVER',
+             'a saved board claiming a serve argv'),
+            (stop_naming_the_path, 'BOARD_SERVE_ARGV_SOURCE_UNNAMED',
+             'a saved board that stops naming the saved-answers path')):
+        _board_refused(document, mutate, directory / 'saved-broken.json', code, label)
+
+    # A live board: the mirror image, plus the absence the contract requires.
+    live = copy.deepcopy(document)
+    live['config']['mode'] = 'live-decode'
+    live['serve_argv'] = ['llama-server', '-m', 'model.gguf', '-c', '4096']
+    live['serve_argv_source'] = 'captured from the started process argv'
+    # The committed fixture's digest, not a claim that a server ran: this copy exists to
+    # exercise the contract's live branch, and no decode happened for it.
+    live['serve_binary_sha256'] = sha256(FIXTURES['gguf'])
+    live['device_selection'] = {'measured': True, 'ngl': 99, 'parallel': 1,
+                                'env': {'CUDA_VISIBLE_DEVICES': '0'}}
+    live['scoring_argv'] = None
+    live_path = directory / 'live.json'
+    live_path.write_text(json.dumps(live, indent=1))
+    step('a complete live board is accepted')
+    _board_verdict(live_path, 'verify a live board that records its serve identity')
+
+    def drop_binary(document):
+        document['serve_binary_sha256'] = None
+
+    def unmeasured_device(document):
+        document['device_selection'] = {'measured': False, 'reason': 'no probe ran'}
+
+    def drop_serve_argv(document):
+        document['serve_argv'] = None
+
+    def carry_a_scoring_command(document):
+        document['scoring_argv'] = ['jdewitt', 'board', '--answers', 'answers.jsonl']
+
+    for mutate, code, label in (
+            (drop_binary, 'BOARD_SERVE_BINARY_MISSING', 'a live board with no binary sha256'),
+            (unmeasured_device, 'BOARD_DEVICE_UNMEASURED',
+             'a live board with an unmeasured device selection'),
+            (drop_serve_argv, 'BOARD_SERVE_ARGV_MISSING', 'a live board with no serve argv'),
+            (carry_a_scoring_command, 'BOARD_LIVE_BOARD_HAS_SCORING_ARGV',
+             'a live board carrying a scoring argv')):
+        _board_refused(live, mutate, directory / 'live-broken.json', code, label)
 
 
 @flow('bundle-import', requires=('torch.load',))
@@ -596,10 +773,11 @@ EPILOG = """which interpreter:
   with that overlay: 7/7 pass, exit 0, skipped [] on a tree where the flows pass (a
   branch with an open defect stops at that flow with exit 1 instead).
   without it: 1 pass, exit 1, route-loop labelled environment (gguf missing).
-  torch-less python3 3.14 (degraded, no overlay needed): the four torch-input flows
-  skipped with their reason; exits 2 with the other three passing once the
-  module-level fit-extra import in job_cli is fixed, and exits 1 at `jobs` until
-  then -- a defect on the tree, not an environment gap."""
+  an interpreter where torch cannot be imported (degraded): the four torch-input
+  flows are skipped with their reason rather than failed, the other three run, and
+  it exits 2 -- an incomplete gate, never a pass.
+  the system CPython 3.14.6 here carries numpy, gguf and torch 2.15.0+cu132, so a
+  bare `python3 scripts/behavioral_smoke.py` needs no overlay: 7/7, exit 0."""
 
 
 def main(argv=None):

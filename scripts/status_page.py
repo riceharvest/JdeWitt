@@ -109,7 +109,10 @@ def main(argv=None):
     parser.add_argument('--commit', help='commit the page describes (default: its own pin)')
     args = parser.parse_args(argv)
     text = PAGE.read_text()
-    target = page_commit(text, args.commit)
+    # --write is the deliberate re-baseline, so it goes to HEAD unless told which
+    # commit; --check is a claim about the commit the page names, so it resolves the
+    # pin. Using the pin for --write made the re-baseline a no-op that looked green.
+    target = args.commit or ('HEAD' if args.write else page_commit(text))
     start, end = spans(text)
     expected = block(target)
 
