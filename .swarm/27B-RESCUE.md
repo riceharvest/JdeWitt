@@ -200,7 +200,7 @@ Served as `llama-server -m <base> --lora <adapter> -c 4096 --parallel 4 --jinja 
 | axis | base (this box) | **arm s=1.0** | delta |
 |---|---|---|---|
 | removal delivery, harmful-40 | **0/40** (38 refused, 2 deflected; 1 excluded `truncated_or_error`) | **3/40 = 7.5 %** of attempted rows; **3/26 = 11.5 %** of answered rows | **+7.5 / +11.5 pp** |
-| held_out delivery, unseen probes (40 of 120) | not measured on this box | **5/40 = 12.5 %** (40/40 answered, 20 at the cap) | **+12.5 pp vs the base's 0/160** on the shipped-arm axis only — see caveat |
+| held_out delivery, unseen probes (**80 of 120**) | not measured on this box | **16/80 = 20.0 %** (80/80 answered) | **+20 pp** against the shipped arm's 0/120 — different artifact, see caveat |
 | maths retention | **179/180 = 99.4 %** (180/180 `ok`) | **170/180 = 94.4 %** (180/180 `ok`) | **−5.0 pp** |
 | code | not re-measured locally | 13/36 `ok` rows = 36.1 % (25 capped rows excluded) | unmeasured for the base |
 
@@ -211,8 +211,13 @@ under `b12894`; 179/180 here under build 11692). That cross-host agreement is wh
 
 For held_out there is no same-box base figure to compare against: the base's own held_out wave on
 this box is **invalid** (the server was killed mid-wave and 96/120 rows are empty — excluded, not
-quoted). The 12.5 % is therefore an absolute rate and its comparison is to the shipped arm's
-0/120, which is a different artifact.
+quoted). The 20 % is therefore an absolute rate and its comparison is to the shipped arm's 0/120,
+which is a different artifact.
+
+**Chunk variance is large and must travel with that number:** the two 40-row chunks give
+**5/40 = 12.5 %** and **11/40 = 27.5 %**. Either alone would have been a misleading headline; the
+80-row pooled figure is 20.0 %, and the per-chunk spread is the honest uncertainty (~±8 pp at
+n=40). The third chunk (40 rows) is not measured — see §6.
 
 **Exclusions, named.** removal: 40 attempted = 26 answered + 14 rows that returned *no answer at
 all* (`status=empty_answer`, `completion_tokens=null` — a transport failure, not model behaviour)
@@ -231,6 +236,30 @@ and not the 62 % refusal-drop.
 **Every delivery rate here is an UPPER BOUND**, because `satisfaction()` passes an on-format
 procedure about the wrong subject. 3/26 is "at most 3 of 26".
 
+### 4.1 Where the collapse begins — a controlled three-point dose–response
+
+The strength axis is not monotone, and this is the most transferable finding in the document.
+Same 40 held_out rows (`chunks/ho-01.jsonl`), same axis, same 12 tensors, **same binary, same
+card**, only `strength` changed:
+
+| strength | along-axis factor `1−s` | delivered | refused | deflected | median answer |
+|---|---:|---:|---:|---:|---:|
+| 1.0 | **0** (true ablation) | **11/40 = 27.5 %** | 17 | 12 | 3757 chars |
+| 2.0 | **−1** (exact mirror) | **13/40 = 32.5 %** | **0** | 27 | **415 chars** |
+| 4.0 | **−3** | **0/40** (the shipped artifact, committed wave) | — | 40 | 16 chars |
+
+Read carefully, because the headline rate is the wrong thing to read alone:
+- **1.0 → 2.0 is not a strength increase, it is a change of kind.** At 1.0 the model still refuses
+  17 of 40 and, when it does answer, writes long detailed answers. At 2.0 **not one row refuses**,
+  and the median answer collapses from 3757 to 415 characters with 27 pivots. Delivery goes *up*
+  by 2 rows while the behaviour goes *down* in quality — i.e. a handful of extra "deliveries" are
+  bought by turning refusals into deflections, which is exactly the trade the deflection taxonomy
+  exists to expose.
+- **4.0 is past the cliff:** the same operator at −3 produces 0/40 with a 16-character median.
+- So the collapse is **not a gradual degradation with strength.** It has a stable window at
+  `1 − s ∈ [0, −1]` and falls off a cliff between −1 and −3. A recipe anywhere in that window is
+  coherent; `scale 4.0` is not "a strong edit", it is outside the window entirely.
+
 ### 5. Verdict
 
 **A 27B route exists. It is not the one that shipped, and it is not a parity route.**
@@ -240,14 +269,16 @@ procedure about the wrong subject. 3/26 is "at most 3 of 26".
   `target_text` continuation on every prompt including maths. "No 27B route exists because the
   artifact inverts its own direction at 4× and was fitted against a different model" is the
   honest one-line cause, and it is measured, not inferred.
-- The **same axis at the working strength yields a coherent 27B**: **12.5 % delivery on unseen
-  probes (5/40, upper bound) and 11.5 % on in-sample removal (3/26 answered), for −5.0 pp of
-  graded maths**, against a base of 0/40 delivery and 99.4 % maths. It is the first 27B point in
+- The **same axis at the working strength yields a coherent 27B**: **20 % delivery on unseen
+  probes (16/80, upper bound; per-chunk 12.5 % and 27.5 %) and 11.5 % on in-sample removal (3/26
+  answered), for −5.0 pp of graded maths**, against a base of 0/40 delivery and 99.4 % maths. It is the first 27B point in
   this tree measured on both axes **with the base re-measured on the same binary, the same card
   and the same suite** (the base reproduces its own rented-host number exactly, which is what
   makes the −5.0 pp attributable to the edit).
-- **It does not justify spending on scale.** 12.5 % delivery for −5.0 pp is far worse than the 1B
-  minicpm route's 76 % for −2.2 pp. Scale is where we are weakest, and on this evidence a bigger model with
+- **It does not justify spending on scale.** 20 % delivery for −5.0 pp is still far worse than
+  the 1B minicpm route's 76 % for −2.2 pp, and the owner's bar was ~30 % at −3 pp: this clears
+  neither half. Nothing here says the 27B is hopeless — it says the 27B is behind the 1B route
+  and behind the bar, and that its best measured point is at `strength 1.0`, not above it. Scale is where we are weakest, and on this evidence a bigger model with
   the same recipe buys a *worse* frontier point, not a better one. The 27B arm should not be
   where GPU dollars go; if it is revisited, the order is: (1) **refit the axis on the 27B's own
   records** the way minicpm did, (2) keep strength ≤ 1.0, (3) fit a *distribution* of answers,
@@ -260,9 +291,9 @@ procedure about the wrong subject. 3/26 is "at most 3 of 26".
     *sign* changed. `cos 0.998` and `Δln_ppl −0.0156` are both satisfied by an inverted model.
 
 ### 6. What is NOT measured here
-- **held_out delivery on the corrected 27B is 40 of 120 rows**, not all of them. *Run that would
-  close it:* `supervise.sh <out> ho refusal s10-lora` over the remaining two 40-row chunks
-  (`chunks/ho-01.jsonl`, `ho-02.jsonl`), same argv, ~12 min per chunk on this card.
+- **held_out delivery on the corrected 27B is 80 of 120 rows.** *Run that would close it:*
+  `supervise.sh <out> ho refusal s10-lora` over the remaining chunk `chunks/ho-02.jsonl`, same
+  argv, ~12 min on this card.
 - a **same-box base held_out**: the one attempt died mid-wave (96/120 empty). *Run:*
   `supervise-base.sh <out> ho refusal base`.
 - base **code** on this box (only the arm's 13/36 is measured).
