@@ -14,9 +14,11 @@ ledger — every rival with its pinned commit, evidence URL, claim, our state, g
 class, closure method and acceptance gate — is `docs/COMPETITOR-PARITY.md`; do not
 restate a row here, cite it there.
 
-Repository identity: Apostate is `heterodoxin/apostate`; `heretic-tech/apostate`
-and the PyPI package `apostate` are unrelated projects and are not sources here.
-OBLITERATUS 0.9.0 ships native GGUF tooling (`obliteratus gguf
+Repository identity: Apostate is `heterodoxin/apostate`. The two similarly named
+projects that are **not** it — the anti-detect browser repository that also owns
+the PyPI name `apostate` — are named and dated in `docs/COMPETITOR-PARITY.md`,
+which is the only place that records them; nothing here cites them. OBLITERATUS
+0.9.0 ships native GGUF tooling (`obliteratus gguf
 inspect|plan|apply|verify|audit|optimize`), so "cannot read GGUF" is not a claim
 against it; the remaining GGUF gap is native capture/fit/search, not editing.
 
