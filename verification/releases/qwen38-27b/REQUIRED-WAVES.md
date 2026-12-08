@@ -6,11 +6,27 @@ Artifact `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`
 `Qwen3.8-27B-UD-Q4_K_M.gguf`
 `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529`.
 
-**Status: unmeasured.** `spec.json` here is a contract, not a result. Eleven waves
-have to exist before `packet.json` can be assembled, and none of them is in this
-clone: `assemble_packet.py --check` reports `0 of 11 required waves present` and
-exits 3. Every axis in the spec is marked `unmeasured`. Nothing in this directory
-is a number anyone may quote.
+**Status: not reproducible, therefore not certifiable.** `spec.json` here is a
+contract, not a result. Eleven waves would have to exist before `packet.json`
+could be assembled, and none of them is in this clone: `assemble_packet.py --check`
+reports `0 of 11 required waves present`. Every axis in the spec is marked
+`unmeasured`. Nothing in this directory is a number anyone may quote.
+
+Before any of that, read `reproduction.json`. A clean rented L40S rebuilt the arm
+from its declared recipe and base `1bce504d…` (which matched the protocol base
+hash exactly) and produced `f5717e36…`, not the committed `d8e1a689…`. The inputs
+that produced the committed bytes, `records-meas40.pt` and `axis-h2h27.pt`, are
+not in this clone, so the recipe cannot be re-run from the repository. The matrix
+carries this row as **`failed(reproduction)`**, not `UNMEASURED` and not
+`failed(removal)`: nothing was measured and missed a band; the artifact has no
+identity a wave could certify.
+
+**No wave below can certify this arm** until either the inputs that produced the
+committed bytes are committed and the recipe returns `d8e1a689`, or the arm is
+regenerated from committed inputs and that new digest becomes the arm's identity
+(the 4.0 board in `verification/competitors-27b/b70/` would then have to be re-run
+against the new artifact before any of its numbers describe that arm). Until then
+this list is a work list for a later identity, not a path to a certificate.
 
 ## The spec is certification contract v2
 
@@ -193,6 +209,9 @@ them. Two specific traps on this base:
 `assemble_packet.py` refuses before certify runs, and prints the command for each
 absent wave:
 
+- the spec declares `reproduction.reproduced: false` → **REFUSED, exit 1**, before
+  any wave is considered: a wave on a different artifact is evidence about a
+  different arm;
 - a required wave with no `wave.json` or no `predictions.jsonl` → unmeasured;
 - `measured` not true in `wave.json` → unmeasured, never a zero;
 - a recorded `serve_config` that is not the spec slot → `config-mismatch` (R9);

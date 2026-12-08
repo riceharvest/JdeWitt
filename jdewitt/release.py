@@ -1686,6 +1686,32 @@ def audit_reproduction(spec_path, artifact_path=None, base_path=None, root=None)
             report['incomplete_reasons'].append(
                 f"{name}: {check['detail']}; supply --{name} PATH to reproduce the hash")
 
+    # A declared rebuild that came back different outranks the local hash check: a
+    # clone that has the file can confirm the bytes on record, but a clean box that
+    # re-ran the recipe and got another digest is the answer to the question this
+    # audit exists for, and it is a failure however the local file hashes.
+    declared = doc.get('reproduction')
+    if isinstance(declared, dict) and declared.get('reproduced') is False:
+        regenerated = (declared.get('regenerated_artifact_sha256')
+                       or declared.get('regenerated_artifact_sha256_prefix_8'))
+        absent = ', '.join(str(item) for item in declared.get('missing_inputs') or [])
+        report['declared_reproduction'] = {
+            'reproduced': False,
+            'expected_artifact_sha256': declared.get('expected_artifact_sha256'),
+            'regenerated_artifact_sha256': declared.get('regenerated_artifact_sha256'),
+            'regenerated_artifact_sha256_prefix_8': declared.get(
+                'regenerated_artifact_sha256_prefix_8'),
+            'missing_inputs': declared.get('missing_inputs') or [],
+            'record': declared.get('record'),
+            'source': declared.get('source'),
+        }
+        report['blocking_errors'].append(
+            f"declared reproduction: a clean rebuild produced {regenerated}, not "
+            f"{declared.get('expected_artifact_sha256') or artifact_decl.get('sha256')}"
+            f"{'' if declared.get('regenerated_artifact_sha256') else ' (8-hex prefix)'}"
+            f"{f'; the inputs that produced the committed bytes are not in the clone ({absent})' if absent else ''}"
+            f"{f'; record {declared.get('record')}' if declared.get('record') else ''}")
+
     if report['blocking_errors']:
         verdict = 'fail'
     elif report['incomplete_reasons']:

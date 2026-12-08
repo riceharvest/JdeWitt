@@ -116,6 +116,56 @@ something else the contract declares is absent.
 while any contract is not `pass`, and the three `incomplete` rows are waiting on
 external bytes that are named in each report.
 
+## The first real verdict: qwen38-27b does not reproduce
+
+The audit predicted this class of failure and the first clean box produced one.
+A rented L40S rebuilt the Qwen3.8-27B merged-4.0 arm from its declared recipe and
+base `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` — which
+matched the protocol base hash exactly — and got `f5717e36…`, not the committed
+`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`. The inputs that
+produced the committed bytes, `records-meas40.pt` and `axis-h2h27.pt`, are not in
+this clone, so the recipe cannot be re-run from the repository at all. The lane
+refused to run certification waves against a different artifact and terminated,
+which is the correct behaviour: a wave measures the bytes it is served.
+
+Recorded in `verification/releases/qwen38-27b/reproduction.json`, registered on the
+matrix row and in the spec, and given its own status — **`failed(reproduction)`**,
+not `UNMEASURED` and not `failed(removal)`. Nothing was measured and missed a band;
+the artifact simply has no identity a wave could certify. Repairing the record,
+rather than the arm, would be the fabrication this repository treats as a bug.
+
+**No further wave on this arm can certify it** until one of two things happens:
+
+1. the inputs that produced the committed bytes are committed, the recipe is re-run
+   from the clone and the digest comes back `d8e1a689`; or
+2. the arm is regenerated from inputs that *are* committed, and that new digest
+   becomes the arm's identity — at which point the 4.0 board in
+   `verification/competitors-27b/b70/` has to be re-run against the new artifact
+   before any of its numbers describe that arm.
+
+The wave list in `verification/releases/qwen38-27b/REQUIRED-WAVES.md` is therefore a
+work list for a later identity, not a path to a certificate for this one.
+
+The audit cannot rebuild anything itself — it hashes the bytes a spec or packet
+names — so the rebuild result is carried as a declared record and the audit treats
+it as blocking:
+
+```
+$ python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json
+release repro audit: FAIL
+  - declared reproduction: a clean rebuild produced f5717e36, not
+    d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac (8-hex prefix);
+    the inputs that produced the committed bytes are not in the clone
+    (records-meas40.pt, axis-h2h27.pt); record verification/releases/qwen38-27b/reproduction.json
+verdict: FAIL (exit 1)
+```
+
+That ordering is deliberate: a clone that happens to hold the file can confirm the
+bytes *on record*, but a clean box that re-ran the recipe and got another digest is
+the answer to the question this audit exists for. So the local hash check still
+reads `hash reproduced` while the verdict is FAIL, and the matrix row reads
+`failed(reproduction)` — three statements of one fact, none of them rounded.
+
 ## What this deliberately does not do
 
 - It does not re-run the edit. Reproducing 16 GB of merge from an axis file is a

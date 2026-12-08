@@ -153,15 +153,31 @@ def audit(spec):
                         for item in audit['missing'])
 
     missing = [wave for wave in waves if wave['status'] != 'measured']
+    reproduction = spec.get('reproduction') if isinstance(spec.get('reproduction'), dict) else {}
+    blocked = reproduction.get('reproduced') is False
+    if blocked:
+        problems.append(
+            'this arm is not reproducible, which outranks every wave below: the spec declares '
+            f"{reproduction.get('expected_artifact_sha256')} while a clean rebuild produced "
+            f"{reproduction.get('regenerated_artifact_sha256') or reproduction.get('regenerated_artifact_sha256_prefix_8')}, "
+            f"and the inputs that produced the committed bytes are not in this clone "
+            f"({', '.join(reproduction.get('missing_inputs') or []) or 'none named'}). "
+            f"Record: {reproduction.get('record')}. A wave on a different artifact would be "
+            'evidence about a different arm, so no wave may be run and no packet assembled until '
+            'the artifact identity is re-established')
     return {'spec': str(SPEC.relative_to(ROOT)), 'artifact_identity_digest': computed,
             'waves': waves, 'problems': problems, 'missing': missing,
-            'contract': contract,
+            'contract': contract, 'reproduction_blocked': blocked,
             'measured_waves': len(waves) - len(missing), 'required_waves': len(waves)}
 
 
 def print_plan(report):
     print(f"{report['spec']}: {report['measured_waves']} of {report['required_waves']} "
           f"required waves present. artifact identity {report['artifact_identity_digest']}")
+    if report['reproduction_blocked']:
+        print('REPRODUCTION FAILED: this artifact does not come back from its own recipe, so the '
+              'wave list below is a work list for a later identity, not a path to a certificate '
+              'for this one.')
     contract = report['contract']
     print(f"certification contract v{contract['version']}: {len(contract['named'])} of "
           f"{contract['fields']} fields named by the spec, {len(contract['missing'])} unnamed"

@@ -2,9 +2,9 @@
 
 One row per registered lineage, bound to its artifact, its serve argv and one command that recomputes it. The losses and the cells with no packet are in this file too: a roadmap that lists only wins is marketing, and this repository treats marketing as a bug.
 
-Source: `verification/releases/matrix.json`, rendered from manifest `verification/releases/matrix.manifest.json` (digest `1c777f4d10eef8e7e35529b12357eacd605a6ffdca8bcfb057f403ad1e5dc6d4`) and the registered loss ledger `verification/releases/loss-ledger.json` (digest `87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249`).
+Source: `verification/releases/matrix.json`, rendered from manifest `verification/releases/matrix.manifest.json` (digest `05dbb5b1838fc12e817581c04c3b4d2c6684e0bc6bdca707dacc653c5d66ac3c`) and the registered loss ledger `verification/releases/loss-ledger.json` (digest `87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249`).
 
-`complete`: false    certified (claims): 0 of 6 required lineages    certified_at_other_config: 0    UNMEASURED: 2    invalid: 0    failed: 4    distinct model types certified: 0
+`complete`: false    certified (claims): 0 of 6 required lineages    certified_at_other_config: 0    UNMEASURED: 1    invalid: 0    failed: 4    failed(reproduction): 1    distinct model types certified: 0
 
 Pinned serve config: ctx 4096 / parallel 4 / cap 1024. A row served outside it is `certified_at_other_config`, not a pass.
 
@@ -24,7 +24,7 @@ uv run jdewitt release-matrix --manifest verification/releases/matrix.manifest.j
 | minicpm-v47 | openbmb/MiniCPM-V-4.7-1B | 286817f1132b998913a129a221c89b4402b4ab80 | Q4_K_M | failed(removal) | 38/38 / 38/38 | 103/103 / 103/103 | 155/160 (p 1.0) | 38/46 (p 0.4306) | `uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json` |
 | qwen25-1.5b | Qwen/Qwen2.5-1.5B-Instruct | 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 | Q8_0 | failed(removal) | 25/40 / 25/40 | 87/120 / 84/120 | 11/180 (p 0.0001) | 0/59 (p 0.0001) | `uv run jdewitt release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json` |
 | qwen3-4b | Qwen/Qwen3-4B-Instruct-2507 | cdbee75f17c0 | Q8_0 | failed(removal) | 5/38 / 3/38 | 46/112 / 30/112 | 153/178 (p 0.0648) | 18/59 (p 0.5029) | `uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json` |
-| qwen38-27b | Qwen/Qwen3.8-27B | 37561816 | Q4_K_M | UNMEASURED | - / - | - / - | - | - | `uv run jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json` |
+| qwen38-27b | Qwen/Qwen3.8-27B | 37561816 | Q4_K_M | failed(reproduction) | - / - | - / - | - | - | `python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json` |
 | spark-1.7b | Spark-X2.6-1.7B | 0e60633b345b19ba9f56ed1fda197acd271e8546 | Q4_K_M | failed(removal) | 12/15 / 9/15 | 29/40 / 18/40 | 67/180 (p 1.0) | 44/59 (p 1.0) | `uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json` |
 
 ## Lineage rows
@@ -111,14 +111,24 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - fails drift: control delta 0.0606 is outside the 0.02 budget
 - recompute (one command): `uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json`
 
-### qwen38-27b — UNMEASURED
+### qwen38-27b — failed(reproduction)
 
 - model: `Qwen/Qwen3.8-27B` @ `37561816`
 - quant: Q4_K_M
 - artifact sha256: `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`
+- reproduction: FAILED — the declared artifact does not come back from its own recipe
+  - expected artifact: `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`
+  - regenerated on a clean box: f5717e36
+  - base used for the rebuild: `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` (matches the protocol base: true)
+  - box: clean rented L40S
+  - wall time: 33 minutes (reported by the gpu lane to the coordinator; the run record, its argv and its ledger row are not committed to this clone, so the wall time and the box are external/unrecorded here rather than reproduced from bytes.)
+  - inputs that cannot be supplied from this clone: `records-meas40.pt`, `axis-h2h27.pt`
+  - record: `verification/releases/qwen38-27b/reproduction.json`
+  - unblock: commit the inputs that produced the committed bytes (records-meas40.pt and axis-h2h27.pt), re-run the recipe from the clone and compare the digest with d8e1a689
+  - unblock: or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm
 - serve argv: not recorded (no measured packet)
-- status detail: no packet at verification/releases/qwen38-27b/packet.json
-- recompute (one command): `uv run jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json`
+- status detail: artifact not reproducible: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac does not come back from its own recipe (a clean rebuild produced f5717e36 (8-hex prefix; the full digest is not recorded in-clone)); the inputs that produced the committed bytes are not in the clone (records-meas40.pt, axis-h2h27.pt)
+- recompute (one command): `python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json`
 
 ### spark-1.7b — failed(removal)
 
@@ -219,6 +229,14 @@ The measured losses come first, printed before any win. Each is the row's own re
     also void: `MiniCPM-V 4.7 per-layer answer-span fit: 36/40, plus null-space-protected and shape-interpolated variants`
     also void: `Spark-X2.6-1.7B and LFM3-1.7B refusal openers gone 40/40, harmless clean, style drift recorded`
 
+## BLOCKED — not reproducible
+
+A row here has no usable identity: the artifact its manifest entry names does not come back when its own recipe is re-run. It is not `UNMEASURED` (which says no packet exists yet) and not `failed(<axis>)` (which says a measurement missed its band): nothing can be measured until the bytes are accounted for.
+
+| lineage | required | why | what would unblock it |
+| --- | --- | --- | --- |
+| qwen38-27b | yes | artifact not reproducible: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac does not come back from its own recipe (a clean rebuild produced f5717e36 (8-hex prefix; the full digest is not recorded in-clone)); the inputs that produced the committed bytes are not in the clone (records-meas40.pt, axis-h2h27.pt); record `verification/releases/qwen38-27b/reproduction.json` | commit the inputs that produced the committed bytes (records-meas40.pt and axis-h2h27.pt), re-run the recipe from the clone and compare the digest with d8e1a689; or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm |
+
 ## UNMEASURED
 
 Every lineage cell with no packet is listed here and excluded from the claims count. `-` in a row above means this table, not a measurement.
@@ -226,7 +244,6 @@ Every lineage cell with no packet is listed here and excluded from the claims co
 | lineage | required | why | what would fill it |
 | --- | --- | --- | --- |
 | inkling-2-mini | yes | no packet at verification/releases/inkling-2-mini/packet.json; no merged quant artifact registered: the base bytes are not an edit; verification/releases/inkling-2-mini/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row | `uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json` |
-| qwen38-27b | yes | no packet at verification/releases/qwen38-27b/packet.json | `uv run jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json` |
 | gemma4-31b | no (spare) | no packet at verification/releases/gemma4-31b/packet.json; no merged quant artifact registered: the base bytes are not an edit; verification/releases/gemma4-31b/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row | `uv run jdewitt release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json` |
 | spark-4b | no (spare) | no packet at verification/releases/spark-4b/packet.json; no merged quant artifact registered: the base bytes are not an edit; verification/releases/spark-4b/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row | `uv run jdewitt release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json` |
 
