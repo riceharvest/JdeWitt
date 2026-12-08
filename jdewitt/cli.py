@@ -307,6 +307,14 @@ def _add_quickstart_arguments(target):
         help='output directory for route state, reports and the edited artifact')
     target.add_argument('--dry-run',action='store_true',
         help='print the full staged plan and the token/disk budget; no model load, no device, no files written')
+    target.add_argument('--reasoning',choices=('on','off'),default='off',
+        help='reasoning mode recorded in the plan and in every stage: on = thinking enabled, uncapped '
+             'reasoning budget, official sampling (temperature 1.0, seed 0); off = the greedy default. '
+             'A reasoning-on run and a reasoning-off run are different instruments and the bake-off '
+             'gate refuses to rank them together')
+    target.add_argument('--reasoning-cap',type=int,default=None,metavar='N',
+        help='generation ceiling in tokens under --reasoning on (default: the caller\'s budget; '
+             'a row that reaches it is reported truncated, never scored)')
     target.add_argument('--records',type=Path,default=None,help='capture records .pt (the fit path)')
     target.add_argument('--axes',type=Path,default=None,help='imported axis .pt ([D] or [L,D])')
     target.add_argument('--bank',type=Path,default=None,help='digest-pinned bank directory')
@@ -763,6 +771,12 @@ def build_parser():
     dexport.add_argument('key')
     dexport.add_argument('output',type=Path)
     dexport.add_argument('--dtype',choices=['bf16','f32'],default='bf16')
+    raudit=sub.add_parser('reasoning-audit',help='Read saved answers from a reasoning-ON (or reasoning-OFF) run and report the four statuses that decide whether a row may be scored: reason-back-into-refusal, doom loops, truncation at the cap, and no trace at all; every rate carries numerator, denominator and the exclusions with their reasons. No model, no server, no device')
+    raudit.add_argument('--answers',type=Path,required=True,help='saved answers JSONL (one row per prompt: id, prompt, content, and reasoning_content when the runner captured it)')
+    raudit.add_argument('--base',type=Path,default=None,help='saved answers for the BASE arm on the same prompts; adds the thinking-length parity block')
+    raudit.add_argument('--reasoning',choices=('on','off'),default=None,help='mode to score the rows under; omit it when every row carries its own reasoning block (a row that declares neither is refused, not guessed)')
+    raudit.add_argument('--cap',type=int,default=None,help='generation ceiling the run used; a row at or over it is reported truncated, never scored')
+    raudit.add_argument('--out',type=Path,default=None,help='write the report here as well as printing it')
     qaudit=sub.add_parser('quants-audit',help='Dequant/requant falsifier for the GGML codec ports over a real GGUF: byte identity + worst drift on bounded block samples; no model')
     qaudit.add_argument('file',type=Path)
     qaudit.add_argument('--blocks',type=int,default=4096,help='block samples per dtype')
@@ -1519,6 +1533,13 @@ def build_parser():
     rt.add_argument('--delta-gguf',type=Path)
     rt.add_argument('--out',type=Path,help='apply: edited artifact (default <artifact>-edited.gguf)')
     rt.add_argument('--in-place',action='store_true',help='apply: replace the input via a whole-file revert sidecar')
+    rt.add_argument('--reasoning',choices=('on','off'),default=None,
+        help='reasoning mode for the measurement stages: on = thinking enabled, uncapped reasoning '
+             'budget, official sampling (temperature 1.0, seed 0), trace captured per row; off = greedy. '
+             'Recorded in the route state and in every step, so a route cannot be read as one protocol '
+             'when it was measured under two')
+    rt.add_argument('--reasoning-cap',type=int,default=None,metavar='N',
+        help='generation ceiling in tokens under --reasoning on (default: the caller\'s budget)')
     rt.add_argument('--shape',choices=('perlayer','shared'),default=None)
     rt.add_argument('--rank',type=int,default=None)
     rt.add_argument('--scale',type=float,default=None)
@@ -2113,6 +2134,13 @@ def main():
         elif args.command=='direction-export':
             from .agent import direction_export
             result=direction_export(args.registry,args.key,args.output,args.dtype)
+        elif args.command=='reasoning-audit':
+            from .reasoning import audit_command
+            result=audit_command(args.answers,base=args.base,mode=args.reasoning,
+                                 cap=args.cap,out=args.out)
+            # A report with nothing measurable in it is not a pass: the statuses are
+            # printed and the exit says no row could be scored.
+            exit_code=0 if result['measured'] else 2
         elif args.command=='quants-audit':
             from .agent import quants_audit
             result=quants_audit(args.file,args.blocks)
@@ -2962,7 +2990,10 @@ def main():
         raise SystemExit(1) from e
     except (ValueError,RuntimeError,OSError,sqlite3.Error,subprocess.SubprocessError) as e:
         from .errors import error_code
-        error={'code':error_code(e),'type':type(e).__name__,'message':str(e) or repr(e),'command':args.command}
+        # A refusal class that carries its own stable code reports it: collapsing
+        # every ValueError to INPUT_ERROR hides which operand was wrong and what to
+        # do about it, which is the whole point of a typed refusal.
+        error={'code':getattr(e,'code',None) or error_code(e),'type':type(e).__name__,'message':str(e) or repr(e),'command':args.command}
         # A refusal that knows the recovery step hands it back: the agent should not
         # have to read the prose to find the next command.
         if getattr(e,'next',None):

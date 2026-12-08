@@ -126,6 +126,12 @@ def _write_report(workdir, step, report):
     atomic_json(Path(workdir) / f'{step}.json', _clean(report))
 
 
+# Settings that describe how the run MEASURED, not how it edited. They are kept
+# beside the edit settings because two routes that differ here produced numbers
+# nobody may put in one table, but they are not edit parameters.
+MEASUREMENT_SETTINGS = ('reasoning', 'reasoning_cap')
+
+
 def _settings(args, state):
     out = dict(DEFAULTS)
     if state:
@@ -142,6 +148,19 @@ def _settings(args, state):
         value = getattr(args, key, None)
         if value is not None:
             out[key] = value
+    for key in MEASUREMENT_SETTINGS:
+        value = getattr(args, key, None)
+        if value is None:
+            continue
+        if state and (state.get('settings') or {}).get(key) not in (None, value):
+            from .errors import RouteRefused
+            raise RouteRefused(
+                'ROUTE_MEASUREMENT_MISMATCH',
+                f'this route was recorded with {key}={((state.get("settings") or {}).get(key))!r} '
+                f'and the command says {value!r}: one workdir cannot hold two measurement '
+                'configurations, so start a second workdir instead of relabelling this one',
+                None)
+        out[key] = value
     return out
 
 
@@ -380,6 +399,18 @@ def _stage_contract(step, workdir, view, state):
     }
 
 
+def _reasoning_block(state):
+    """The measurement configuration this route is under, in every step.
+
+    A route step that does not say whether thinking was on cannot be compared with
+    one that does, so the block is emitted per step rather than once per state.
+    """
+    from .reasoning import protocol_block, spec
+    settings = (state or {}).get('settings') or {}
+    return protocol_block(spec(settings.get('reasoning') or 'off',
+                               cap=settings.get('reasoning_cap')))
+
+
 def _base_report(step, state, workdir, view, evidence, risks, decision, started):
     recommended = decision.get('recommended')
     next_command = next((option['command'] for option in decision.get('options') or []
@@ -390,6 +421,7 @@ def _base_report(step, state, workdir, view, evidence, risks, decision, started)
         if step not in state_view['steps_done']:
             state_view['steps_done'] = state_view['steps_done'] + [step]
     return {'schema': SCHEMA_STEP, 'command': 'route', 'step': step, 'ok': True,
+            'reasoning': _reasoning_block(state),
             'state': state_view, 'artifact': view,
             'contract': _stage_contract(step, workdir, view, state),
             'evidence': evidence, 'risks': risks, 'decision': decision,
