@@ -229,6 +229,21 @@ caught by mtime and ctime, so a one-byte change to a 16 MiB fixture re-hashed an
 reported `hash-mismatch`, while touching the file without changing a byte re-hashed
 and still reported `reproduced`.
 
+Measured at commit `010644c` on this box, wall clock, 2026-12-08 — the same command
+before and after the cache, with nothing else changed:
+
+| command | cold (cache empty) | warm (cache hit) |
+|---|---:|---:|
+| `release_repro_audit verification/releases/qwen38-27b/spec.json` | 106.02 s | 0.27 s |
+| `release_repro_audit --all` (seven contracts, ~39 GB of artifacts) | 93.64 s | 0.50 s |
+| `release_repro_audit … --force-rehash` (re-reads regardless) | — | 81.27 s |
+| `verification/releases/qwen38-27b/assemble_packet.py --check` | 0.08 s | 0.08 s |
+
+The last row is the contrast worth keeping: `assemble_packet.py --check` was never
+slow here. It hashes the spec's *artifact block*, not the 16.8 GB file, so at `010644c`
+its whole cost is 0.08 s and the cache has nothing to do. The reproduction audit is
+the one that reads bytes, and it is where the wall clock was going.
+
 Two honest limits. A file rewritten in place with its mtime and ctime restored
 *and* a cache entry forged to match cannot be seen by any stat-keyed cache; ctime is
 in the key because nothing in user space can set it back, and `--force-rehash`
