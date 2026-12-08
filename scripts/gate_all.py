@@ -74,13 +74,21 @@ CORE_DEPS = ('numpy', 'gguf')
 # The documented recipe: b70-venv plus a pure-python gguf 0.19.0 on PYTHONPATH. A
 # vendored overlay directory is preferred; the /tmp path is the one earlier rounds used.
 OVERLAY_HINTS = ('/tmp/p0-gguf-overlay',)
+# A hollow module is the trap here: python3 3.14 imports `torch` and has no attributes,
+# so `import torch` alone says the dependency is there when nothing can use it.
 PROBE = ('import importlib\n'
          'missing = []\n'
-         'for name in ("numpy", "gguf", "torch"):\n'
+         'for name in ("numpy", "gguf"):\n'
          '    try:\n'
          '        importlib.import_module(name)\n'
          '    except Exception:\n'
          '        missing.append(name)\n'
+         'try:\n'
+         '    import torch\n'
+         '    if not (hasattr(torch, "Tensor") and getattr(torch, "__version__", "")):\n'
+         '        missing.append("torch(hollow)")\n'
+         'except Exception:\n'
+         '    missing.append("torch")\n'
          'print(",".join(missing))\n')
 
 def overlay_dir(explicit=None):
@@ -120,12 +128,17 @@ def choose_interpreter(explicit, overlay):
         seen.add(candidate)
         missing, rc = probe(candidate, env)
         probes.append({'interpreter': candidate, 'missing': missing, 'rc': rc})
-        unmet = [name for name in missing.split(',') if name in CORE_DEPS]
-        if rc == 0 and not unmet:
-            return candidate, probes
         if explicit:
-            break
-    return None, probes
+            unmet = [name for name in missing.split(',') if name in CORE_DEPS]
+            return (candidate if rc == 0 and not unmet else None), probes
+    # No explicit interpreter: the first candidate satisfying the core deps wins, except
+    # that a real torch beats a hollow one, because two gates are limited without it.
+    usable = [row for row in probes
+              if row['rc'] == 0 and not [n for n in row['missing'].split(',') if n in CORE_DEPS]]
+    for row in usable:
+        if 'torch' not in row['missing'] and 'torch(hollow)' not in row['missing']:
+            return row['interpreter'], probes
+    return (usable[0]['interpreter'] if usable else None), probes
 
 
 # --------------------------------------------------------------------------------------
@@ -423,7 +436,11 @@ def main(argv=None):
     deps = '+'.join(CORE_DEPS)
     if overlay and 'gguf' in native_missing.split(','):
         deps += f' (gguf via overlay {overlay})'
-    if 'torch' in (probes[-1]['missing'] or '').split(','):
+    chosen = next(row for row in probes if row['interpreter'] == interpreter)
+    torch_state = [n for n in chosen['missing'].split(',') if n.startswith('torch')]
+    if torch_state == ['torch(hollow)']:
+        deps += ' (torch is a hollow namespace here: validate_notebook and study_flow are limited)'
+    elif torch_state:
         deps += ' (no torch: validate_notebook and study_flow may be limited)'
 
     if args.list:
