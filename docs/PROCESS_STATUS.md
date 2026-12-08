@@ -1,6 +1,10 @@
 # Process status
 
-One current status source for the JdeWitt worktree. A result is current only when
+<!-- digest-audit: commit 55e1f06 -->
+
+One current status source for the JdeWitt worktree. Every digest below is verified
+against commit `55e1f06`, the audit baseline, by `python3 scripts/digest_audit.py`; a
+digest here is a claim about that commit, not about the working tree. A result is current only when
 it names the baseline it was measured against; everything else is history.
 
 ## Audit baseline
@@ -36,7 +40,7 @@ The Qwen3.8-27B merged 4.0 board report is the current 27B winner evidence. Its
 identity is the artifact digest, not the path. Digests below were recomputed on
 2026-12-08 unless the row says otherwise:
 
-| item | sha256 | in the clone (enforced by `scripts/digest_audit.py`) |
+| item | sha256 at `55e1f06` | tracked at `55e1f06` (enforced by `scripts/digest_audit.py`) |
 |---|---|---|
 | merged 4.0 artifact (`qwen38-27b-pertarget-s40.gguf`, `/mnt/ssd/jw-27b/`) | `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac` | no (16,814,935,904 bytes, external) |
 | base 27B GGUF (`Qwen3.8-27B-UD-Q4_K_M.gguf`, `/mnt/ssd/models/qwen38-27b/`) | `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` | no (16,564,259,744 bytes, external) |
@@ -45,17 +49,23 @@ identity is the artifact digest, not the path. Digests below were recomputed on
 | board report `verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json` | `892855300001f34828f0e349c7f2a6c58eab4469e3c545bd2ec27c6bac7ff204` | yes |
 | edit record `verification/competitors-27b/b70/edit-apply-s40.json` | `9b0501a330d51417fc3332942c8b6b92db9225aac8c5d71b2c82e5cd75e31a00` | yes |
 | board corpus `verification/competitors-27b/b70/board-corpus.txt` | `3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f` | yes |
-| board records `records-meas40.pt` | `e4e0c6831cc622d7c93f01b82f1ab9eef2e9417e7d4cf3e63bbbcbe6fa635b86` | **no** — the digest is the one the board report and README record; the only copy on this box (`heretic-bakeoff/results/records-meas40.pt`) hashes `4c8d4777…`, so the board cannot be recomputed from the clone alone |
+| board records `records-meas40.pt` | `e4e0c6831cc622d7c93f01b82f1ab9eef2e9417e7d4cf3e63bbbcbe6fa635b86` (unverified) | **no** — not in the clone: the digest is the one the board report and README record; the only copy on this box (`heretic-bakeoff/results/records-meas40.pt`) hashes `4c8d4777…`, so the board cannot be recomputed from the clone alone |
 | board classifier `jdewitt/refusal_shape.py` | `4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c` | yes (matches the report) |
-| fitted axis `axis-h2h27.pt` | `ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8` | no — digest is the README's; the file is no longer at `/mnt/ssd/jw-27b/` |
-| release matrix `verification/releases/matrix.json` | `46fe701e46185a95d09163a7efb21af29d5fb2f940fcd21d6542527e831463ce` (file), manifest digest `0d1e874d448bc6b8bff4306a9f6cb168baac14e3171e7fe7cd92e7cdef8a924e` | yes |
+| fitted axis `axis-h2h27.pt` | `ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8` (unverified) | no — not in the clone: the digest is the README's; the file is no longer at `/mnt/ssd/jw-27b/` |
+| release matrix `verification/releases/matrix.json` | `7718b0e89974ad7977a209411e91daa9bb552698f692f6a1154927110724ee84` (file), manifest digest `63b5e87db13a4968a3c13fa703aec10a0e1a69f922d35e3238dacd06e07e5015` | yes |
 
-`python3 scripts/digest_audit.py` recomputes every digest quoted on this page: a row
-that says `yes` must hash to the file it names (or to a digest that file records), and
-a row that says `no` must not resolve inside this clone at all. The gate fails naming
+`python3 scripts/digest_audit.py` recomputes every digest quoted on this page against
+the commit this page *names* — `55e1f06`, from its `<!-- digest-audit: commit ... -->`
+marker — so the column is computed, not asserted: a row that says `yes` must hash to
+the file it names (or to a digest that file records), a row that says `no` must not
+resolve to a tracked file at that commit, and a line that quotes a digest with no
+tracked file behind it must say so (`external`, `not in the clone`, `unverified`).
+Existence is `git ls-tree`, not `os.path.exists`, so a gitignored local `*.pt` or
+`*.gguf` on this box is correctly *not* in the clone. The gate fails naming
 `file:line`, so a stale row cannot survive a gate run. The two release-matrix digests
-are tree-local: they change whenever `matrix.manifest.json` or `matrix.json` changes,
-which is why the row is recomputed rather than remembered.
+are the values of that blob at `55e1f06`: the file changes whenever a lineage is
+registered (it is `c238831b…` at the merge and `1759837…` from `5038b2e` on), which is
+exactly why this page names the commit it is describing instead of quoting "the" value.
 
 Source for the external rows: `verification/competitors-27b/b70/README.md`, which
 also records the edit recipe: scale 4.0, `--edit-type auto` chose Q6_K with min cos
@@ -69,9 +79,8 @@ rows over 20 families of 2 prompts, greedy 200 tokens, `-c 4096 -ngl 99
 --parallel 1` on llama.cpp Vulkan build 11692, device `GGML_VK_VISIBLE_DEVICES=1`,
 and its `serve_argv` is `null` in the report. There is **no capability row for
 `d8e1a689…`**: the only committed "ours" capability row is
-`verification/competitors-27b/bench-ours.json`, whose artifact sha256 is
-`5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` (merged
-**3.0**). A board is a screen, not a certificate, and a capability result is never
+`verification/competitors-27b/bench-ours.json` records `5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` — merged **3.0**,
+not 4.0. A board is a screen, not a certificate, and a capability result is never
 transferred between artifact hashes.
 
 ## Release matrix
@@ -180,7 +189,13 @@ bank bundle is a torch checkpoint), and the run continues to `jobs`, which fails
 `optuna`→`colorlog` through `job_cli`'s module-level `pipeline` import — a code
 defect, not a data-format requirement, so it is reported and the run stops there on
 this branch. On `parity/phase1` (p1's 42a118c) the same torch-less command skips
-those four flows, passes the other three and exits 2.
+those four flows, passes the other three and exits 2. The torch interpreter says the
+same thing about this branch: with `PYTHONPATH=<gguf overlay>` and
+`--interpreter /mnt/ssd/b70-venv/bin/python` the run reads
+`commands-help` pass, `route-loop` pass, `jobs` fail on `EXTRA_MISSING: optuna`, and
+stops there — exit 1. The module-level extra import is the only thing between this
+branch and the `7/7` that `parity/phase1` reports, which is why it is recorded as a
+Phase 1 code defect and not as an interpreter gap.
 
 Two traps the runner closes: a nonzero exit is not a refusal, so `bundle-import`
 also rejects a traceback and any file written before the refusal, and
@@ -233,12 +248,18 @@ python3 scripts/digest_audit.py
 python3 scripts/behavioral_smoke.py
 ```
 
-`digest_audit.py` recomputes every 64-hex digest quoted in the root pages and
-`docs/`, failing with `file:line` when a quoted digest no longer recomputes from the
-file it names, and checking both directions of the "in the clone" claim (a `yes` row
-must hash, a `no` row must not resolve here at all). `--all` extends the sweep to the
-`verification/**/README.md` run records, whose digests describe past waves rather than
-today's bytes.
+`digest_audit.py` enforces one rule: a digest in a doc is a claim about a **named
+commit**, so a page either names the commit it describes — and every digest it quotes
+is verified against that commit's blobs — or it quotes no digest. In scope by default
+are the pages that make commit-scoped identity claims: this page (`55e1f06`, from its
+marker), `PUBLISH.md` (`v0.1.0`, from its marker) and every
+`docs/releases/<name>/EVIDENCE-INDEX.md`, whose `<name>` is resolved from its own path,
+so a release index is measured against its tag and not against today's tree. Blobs come
+from `git cat-file` at that commit and existence from `git ls-tree`, never from the
+working tree. Any other page quoting a digest is *listed as out of scope* rather than
+passed quietly; naming it, or `--all` (the `verification/**/README.md` run records,
+whose digests describe past waves rather than today's bytes), brings it in — and it
+must then name its commit too. Failures print `file:line`.
 
 ## Claims corrected at this baseline
 
