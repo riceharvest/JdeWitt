@@ -211,7 +211,13 @@ GATES = (
     },
     {
         'name': 'release_package',
-        'cmd': ('{py}', 'scripts/release_package.py', '--check'),
+        # --all checks every release directory that has a tag, at that tag: the invariant
+        # "never move or contradict a record" is what a routine row must protect. The
+        # default (tag-scoped, resolving docs/releases/<name>) cannot pass for a version
+        # that has not been cut - v0.3.0 names a tag that does not exist yet, and
+        # --against head reports the two files a cut still has to produce - so running it
+        # here would be a permanent red with no defect behind it.
+        'cmd': ('{py}', 'scripts/release_package.py', '--check', '--all'),
         'group': _CORE, 'fast': True, 'green': 0,
         'expect': {0: 'each release directory agrees with the matrix at the tag it names',
                    1: 'a release record drifts from the matrix at its own tag'},

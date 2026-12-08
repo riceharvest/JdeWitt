@@ -200,6 +200,28 @@ required-but-optional field alone could not express.
 * The two harmful screens share 15 of 40 prompts at the source, so "family-disjoint" is what the
   contract checks and "prompt-disjoint" is not what it gets.
 
+## What the wheel does not contain: the checks
+
+`scripts/` is not in the wheel. Measured on the built artifact,
+`jdewitt-0.3.0-py3-none-any.whl` carries 226 files in two top-level entries, `jdewitt/` and
+`jdewitt-0.3.0.dist-info/`, and no `scripts/` directory at all. So `scripts/evidence_map.py`,
+`scripts/provenance_audit.py`, `scripts/digest_audit.py`, `scripts/gate_all.py` and the rest of the
+verification harness are **not** something a user who installs from PyPI has.
+
+The consequence, said plainly: **the tool does not verify itself on a user's machine.** Every
+"the tree passes its own gates" claim in this file is about this repository at the commit named in
+the first paragraph, backed by committed records under `verification/` - it is not a promise that
+`pip install jdewitt` gives you the instruments that produced the numbers, nor a way to re-run them
+against your own artifacts. To run a check you need the source checkout, a pure-python `gguf` on
+`PYTHONPATH`, and the interpreter the gate names.
+
+Shipping the harness is a packaging change that is larger than it looks: `scripts/` is not a
+package, its entries import `jdewitt` and expect the repository as their working directory, and
+data-files placement would put a second copy of every generator beside an installed copy of the
+package it generates docs for - two sources of truth for the same bytes. It is deliberately not
+attempted in this cut. Until it is, this is the limitation, and it is the one a reader is most
+likely to trip over: **the numbers in here are reproducible only from the repository.**
+
 ## Files a cut must still produce
 
 `SHA256SUMS` and `EVIDENCE-INDEX.md` beside these notes, both computed from the artifacts at the
