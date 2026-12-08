@@ -611,6 +611,13 @@ def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.9
         # compared. A bare fingerprint block still passes straight through.
         if not isinstance(block, dict):
             raise ValueError(f'{claim} is not a fingerprint JSON object')
+        # A writer's record may carry the claim it makes under its own key instead of
+        # being one (`conditional_gguf` publishes it as `claim`), so a record is
+        # accepted for the claim inside it rather than rejected for the `gate` and
+        # `digests` blocks that share the file.
+        nested = block.get('claim')
+        if 'fingerprint' not in block and isinstance(nested, dict) and 'fingerprint' in nested:
+            block = nested
     temporary = None
     revert_log = None
     log = next((str(candidate) for candidate in (pristine, sidecar)

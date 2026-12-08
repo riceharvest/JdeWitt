@@ -284,6 +284,33 @@ a log states which bytes it can roll back, not what the edit was, so it cannot t
 describe, and a log interrupted before its trailer, both refuse with a typed
 `INPUT_ERROR` that names the format and points at `gguf-revert`.
 
+### The untouched-tensor guarantee as a claim `verify` can recompute
+
+`apply_conditional_gguf` reports `all_other_bytes_verbatim` about its own write, and a
+writer's self-report is not a check. The record now also carries `claim`, in the
+`jdewitt-claim-v1` shape `verify` already reads, so the guarantee is recomputed from the
+bytes:
+
+```bash
+python -m jdewitt verify --claim out.gguf.conditional.json --pristine base.gguf --edited out.gguf
+# verdict recomputes, exit 0, 4 of 4 claimed fields recomputed and match
+```
+
+`claim` binds to the pair by `pristine.sha256` / `edited.sha256` and carries the four
+fields `verify.compare_claim` recomputes — `edited`, `untouched`, `layers`,
+`edit_type`. On the qwen2.5-0.5b Q5_K_M fixture that reads `edited: 3`, `untouched: 288`
+of 291 tensors. Coverage is stated in the block rather than left to be discovered: the
+fingerprint compares stored type, dims and bytes of every tensor named in the base
+header, and covers **tensor bytes only** — the GGUF header and KV-metadata region and
+any bytes after the last tensor are not tensor data, so a flipped byte there is caught by
+the whole-file digests at binding time, before the fingerprint is consulted. Falsifiers:
+one flipped byte in an untouched tensor is `mismatch` (exit 1), and a claim whose digests
+are recomputed to match a corrupted file but whose fingerprint still says `3 / 288` is
+`mismatch` on `edited, untouched, edit_type` — the fingerprint, not the digest, catches
+that one. The pre-fix record (no `claim`) is the case that motivated this: `verify
+--claim` returned "claim has no field the files can recompute", exit 3, on the honest
+pair and on every corrupted file alike.
+
 ## 8. Wiring, and what this branch deliberately did not touch
 
 | surface | state |
