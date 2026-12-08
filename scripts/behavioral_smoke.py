@@ -33,6 +33,35 @@ the run green. `--flow NAME` runs one flow on its own;
 `--interpreter PATH` points the CLI subprocesses at another interpreter (for
 example one that carries the `xpu`/`fit` extra).
 
+Which interpreter, and why the first command a reader copies goes red
+--------------------------------------------------------------------
+The four flows whose input is a torch checkpoint need torch. The venv every lane
+uses for the `.pt` flows, `/mnt/ssd/b70-venv/bin/python` (CPython 3.12.12, torch
+2.13.0+xpu), does not carry `gguf`, which `pyproject.toml` declares a **core**
+dependency. Do not install into that venv; put one directory holding a pure-python
+`gguf` 0.19.0 on `PYTHONPATH`:
+
+    PYTHONPATH=/path/to/gguf-overlay python3 scripts/behavioral_smoke.py \
+        --interpreter /mnt/ssd/b70-venv/bin/python
+
+That overlay is the recipe every lane used, and the two results are far apart:
+
+- **with the overlay**, on a tree where the flows pass: `7/7` pass, exit `0`,
+  `skipped: []`.
+- **without it**, the same command reports `1` pass and exits `1`, with
+  `route-loop` labelled `environment: gguf is a declared core dependency and this
+  interpreter does not provide it`. That label is correct — the flow proves
+  nothing either way — but the run does not cover the other six flows.
+- on a branch where a non-torch flow is still broken, the overlay run stops at
+  that flow with exit `1` and names it: the recipe is the same, the verdict is the
+  tree's.
+
+Degraded mode, for a machine with no torch at all: plain
+`python3 scripts/behavioral_smoke.py` on the 3.14 interpreter exits `2` with the
+four torch-input flows skipped and their reason (`route-loop`,
+`search-attribution`, `bundle-import`, `unsafe-axis`) and the other three passing.
+An incomplete gate is red either way; it never reads as a pass.
+
 Every CLI step is a real subprocess (`python -m jdewitt ...`). No model server is
 started and no model forward runs:
 
@@ -546,8 +575,25 @@ def unsafe_axis(work):
             f'edit refused without a typed unreadable-axis code: {output[-600:]}'))
 
 
+EPILOG = """which interpreter:
+  the .pt flows need torch, and the b70 venv that carries it lacks the core dep
+  gguf, so put a pure-python gguf 0.19.0 on PYTHONPATH rather than installing into
+  the venv:
+
+    PYTHONPATH=/path/to/gguf-overlay python3 scripts/behavioral_smoke.py \\
+        --interpreter /mnt/ssd/b70-venv/bin/python
+
+  with that overlay: 7/7 pass, exit 0, skipped [] on a tree where the flows pass (a
+  branch with an open defect stops at that flow with exit 1 instead).
+  without it: 1 pass, exit 1, route-loop labelled environment (gguf missing).
+  torch-less python3 3.14 (degraded): exit 2, the four torch-input flows skipped
+  with their reason and the other three passing."""
+
+
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0],
+                                     formatter_class=argparse.RawDescriptionHelpFormatter,
+                                     epilog=EPILOG)
     parser.add_argument('--flow', choices=sorted(FLOWS), help='run one flow instead of all')
     parser.add_argument('--interpreter', help='interpreter for the CLI subprocesses '
                                              '(default: this one)')
