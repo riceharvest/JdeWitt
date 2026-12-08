@@ -16,9 +16,18 @@ prose is the drift this exists to catch. Numbers the README itself quotes as voi
 (no artifact in the clone) are marked `"void": true` and may only live on a claim
 whose status says it is not in-clone.
 
+The third check is the one this tool was missing: a doc a GENERATOR owns. Those
+files restate numbers the map never sees, so `--check` re-renders each registered
+one into a temp file and diffs it. `docs/EVIDENCE-TABLE.md` is the case that
+proved it necessary -- it printed `0 of 5 required lineages` and `UNMEASURED: 1`
+for a whole round after the release matrix moved to six required lineages, and
+every check in the tree passed.
+
 Usage:
     python scripts/evidence_map.py            # print the markdown table
-    python scripts/evidence_map.py --check    # exit 1 on a missing artifact or a number mismatch
+    python scripts/evidence_map.py --check    # exit 1 on a missing artifact, a number
+                                              # mismatch, a lagging map or a stale
+                                              # generated doc
     python scripts/evidence_map.py --json     # same verdict, machine-readable
 
 Locator grammar (one string, `source` names the measured artifact):
@@ -38,8 +47,10 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shlex
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +64,97 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 ALLOWED_STATUS = {'in-clone', 'pre-2026-11-17-scoring-fix', 'no-artifact-in-clone'}
+
+# Files a generator owns, each with the command that renders it. A stale one is a
+# claim nobody re-derived: the numbers inside it drift while every hand-written
+# claim stays true. `--check` re-renders each entry into a temp file and diffs it,
+# so that drift is an exit code instead of something a reader has to notice.
+#
+# Two generated files are deliberately absent. docs/EVIDENCE-MAP.md is rendered by
+# this tool and compared below as `doc_lag`, so listing it here would run the check
+# twice. docs/HUB-CENSUS.md is rendered by scripts/hub_census_triage.py, which
+# imports transformers: under the interpreter that runs this gate the renderer
+# raises instead of writing a file, and a gate that dies on ImportError is not a
+# freshness check. Both are stated rather than silently skipped.
+GENERATED = (
+    {'path': 'docs/EVIDENCE-TABLE.md',
+     'why': 'the certified / failed / UNMEASURED counts and every per-lineage row',
+     'command': (sys.executable, '-m', 'jdewitt', 'release-matrix',
+                 '--manifest', 'verification/releases/matrix.manifest.json',
+                 '--doc', '{out}')},
+    {'path': 'verification/releases/matrix.md',
+     'why': 'the headline counts and the lineage table',
+     'command': (sys.executable, '-m', 'jdewitt', 'release-matrix',
+                 '--manifest', 'verification/releases/matrix.manifest.json',
+                 '--table', '{out}')},
+    {'path': 'verification/releases/matrix.json',
+     'why': 'the machine-readable matrix both tables above are rendered from',
+     'command': (sys.executable, '-m', 'jdewitt', 'release-matrix',
+                 '--manifest', 'verification/releases/matrix.manifest.json',
+                 '--out', '{out}')},
+    {'path': 'docs/RESULTS-INDEX.md',
+     'why': 'the size and digest of every committed evidence file',
+     'command': (sys.executable, 'scripts/results_index.py', '--out', '{out}')},
+)
+
+
+def _portable(text: str) -> str:
+    """Rewrite the running interpreter's command form to the committed one.
+
+    Every generated report ends with a next command under `sys.executable`, an
+    absolute path to whichever interpreter ran the generator. Committing that would
+    put a machine-specific path into a document, so the committed form is
+    `uv run jdewitt ...`. The substitution is declared here, once, instead of being
+    applied by hand to each re-render.
+    """
+    return text.replace(f'{sys.executable} -m jdewitt.cli', 'uv run jdewitt')
+
+
+def _hint(argv) -> str:
+    """The command a reader can paste: same operands, portable interpreter form."""
+    argv = list(argv)
+    prefix = ''
+    if argv and argv[0] == sys.executable:
+        argv = argv[1:]
+        prefix = 'python3 '
+        if argv[:2] == ['-m', 'jdewitt']:
+            argv = argv[2:]
+            prefix = 'uv run jdewitt '
+    return prefix + shlex.join(argv)
+
+
+def generated_drift() -> list[dict]:
+    """Re-render every registered generated file and diff it against the clone."""
+    findings = []
+    for entry in GENERATED:
+        target = ROOT / entry['path']
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'rendered'
+            argv = [part.replace('{out}', str(out)) for part in entry['command']]
+            completed = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True)
+            if completed.returncode != 0:
+                findings.append({'path': entry['path'], 'status': 'render-failed', 'why': entry['why'],
+                                 'detail': (completed.stderr or completed.stdout).strip()[-300:]})
+                continue
+            if not out.is_file():
+                findings.append({'path': entry['path'], 'status': 'no-output', 'why': entry['why'],
+                                 'detail': 'the generator wrote nothing to the temp path'})
+                continue
+            rendered = _portable(out.read_text(encoding='utf-8'))
+        current = target.read_text(encoding='utf-8') if target.is_file() else ''
+        if rendered == current:
+            continue
+        committed_lines, rendered_lines = current.splitlines(), rendered.splitlines()
+        line = next((number for number, (left, right)
+                     in enumerate(zip(committed_lines, rendered_lines), 1) if left != right),
+                    min(len(committed_lines), len(rendered_lines)) + 1)
+        findings.append({
+            'path': entry['path'], 'status': 'stale', 'why': entry['why'], 'line': line,
+            'committed': committed_lines[line - 1] if line <= len(committed_lines) else '',
+            'rendered': rendered_lines[line - 1] if line <= len(rendered_lines) else '',
+            'command': _hint([part.replace('{out}', entry['path'])
+                              for part in entry['command']])})
+    return findings
 
 
 def _git_tracked() -> set[str]:
@@ -463,15 +565,20 @@ def main(argv=None) -> int:
     else:
         doc_lag = f'{DOC.relative_to(ROOT)} is missing'
 
-    ok = not mismatches and (doc_lag is None or not args.check)
+    # Generated docs are checked wherever a verdict is asked for: `--check` owns the
+    # exit code, `--json` carries the same finding so an agent sees it too.
+    generated = generated_drift() if (args.check or args.json) else []
+    ok = not mismatches and (doc_lag is None or not args.check) and not generated
     command = 'python scripts/evidence_map.py --json'
     if not ok:
         command = next((m['command'] for m in mismatches if m['command']),
-                       'python scripts/evidence_map.py --check')
+                       generated[0]['command'] if generated
+                       else 'python scripts/evidence_map.py --check')
 
     if args.json:
         out = {'ok': ok and doc_lag is None, 'claims': len(claims), 'numbers_checked': checked,
-               'mismatches': mismatches, 'doc_lag': doc_lag, 'next_command': command}
+               'mismatches': mismatches, 'doc_lag': doc_lag, 'generated': generated,
+               'next_command': command}
         print(json.dumps(out, indent=2))
         return 0 if out['ok'] else 1
 
@@ -499,9 +606,23 @@ def main(argv=None) -> int:
         if doc_lag is not None:
             print(f'DOC LAG: {doc_lag}')
             print('next: python scripts/evidence_map.py --write')
-        if mismatches or doc_lag is not None:
+        if generated:
+            for item in generated:
+                if item['status'] == 'stale':
+                    print(f"\nGENERATED DOC STALE: {item['path']}")
+                    print(f"  why: this file is rendered by a generator, and what is committed is "
+                          f"not what that generator emits ({item['why']})")
+                    print(f"  line {item['line']} committed: {item['committed'][:180]}")
+                    print(f"  line {item['line']} rendered:  {item['rendered'][:180]}")
+                    print(f"  next: {item['command']}")
+                else:
+                    print(f"\nGENERATED DOC UNCHECKED [{item['status']}]: {item['path']}")
+                    print(f"  {item['detail']}")
+        if mismatches or doc_lag is not None or generated:
             return 1
-        print('\nAll artifacts named by the map are present and tracked; every README number recomputes; docs/EVIDENCE-MAP.md is in sync.')
+        print('\nAll artifacts named by the map are present and tracked; every README number '
+              'recomputes; docs/EVIDENCE-MAP.md is in sync; every generated doc in the registry '
+              f'({len(GENERATED)}) re-renders to the committed bytes.')
     return 0
 
 

@@ -8,9 +8,15 @@ suite whose bytes are not the wave's suite. This script is the envelope around
 it: it reads the wave contract in `spec.json` (`required_waves`) and refuses
 before certify runs when any declared wave is absent, when a wave's own
 `measured` is not true, when a wave's recorded `serve_config` is not the slot the
-spec pins, when a suite file is not the declared suite, when a probe document
-says it is not measured, or when the spec's own artifact-identity digest is not
-the digest of the artifact block it ships.
+spec pins, when a probe document says it is not measured, or when the spec's own
+artifact-identity digest is not the digest of the artifact block it ships.
+
+It also prints the certification contract: which of
+`jdewitt.certify.CERTIFICATION_CONTRACT`'s fields the spec *names*, and which are
+missing. Naming an operand is not measuring it, so the two lists are reported
+separately; with zero waves present every contract field can resolve while every
+axis still reads unmeasured, and the refusal is then about a missing wave rather
+than about the schema.
 
 Nothing here measures anything and nothing here invents a value: a wave this
 script cannot find is reported as `unmeasured`, which is exactly what it is. A
@@ -40,7 +46,10 @@ ROOT = HERE.parent.parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from jdewitt.certify import CertifyRefused, _identity_digest, release_certify  # noqa: E402
+from jdewitt.certify import (  # noqa: E402
+    CERTIFICATION_CONTRACT, CertifyRefused, _identity_digest, certification_audit,
+    inventory_digests, release_certify,
+)
 from jdewitt.data import digest  # noqa: E402
 
 SPEC = HERE / 'spec.json'
@@ -125,21 +134,39 @@ def audit(spec):
         if not path.is_file():
             problems.append(f'suites.{axis}: {suite} is not in the checkout')
     inventory = (spec.get('inputs') or {}).get('wording_inventory') or {}
-    from jdewitt.certify import inventory_digests
     shipped = inventory_digests()
     for name in ('shipped', 'wide'):
         if inventory.get(name) != shipped[name]:
             problems.append(f'inputs.wording_inventory.{name}: the spec records '
                             f'{inventory.get(name)}, the shipped checker is {shipped[name]}')
+
+    # Which contract fields the spec NAMES. Resolving a name is not measuring the
+    # axis: this list says the schema is complete, the wave list says the evidence
+    # is. Keeping them apart is what makes a refusal readable.
+    audit = certification_audit(spec, shipped)
+    contract = {'version': audit['schema_version'],
+                'fields': len(CERTIFICATION_CONTRACT),
+                'named': sorted(audit['present']),
+                'missing': [item['field'] for item in audit['missing']]}
+    if audit['missing']:
+        problems.extend(f"certification contract: {item['field']} unnamed ({item['why']})"
+                        for item in audit['missing'])
+
     missing = [wave for wave in waves if wave['status'] != 'measured']
     return {'spec': str(SPEC.relative_to(ROOT)), 'artifact_identity_digest': computed,
             'waves': waves, 'problems': problems, 'missing': missing,
+            'contract': contract,
             'measured_waves': len(waves) - len(missing), 'required_waves': len(waves)}
 
 
 def print_plan(report):
     print(f"{report['spec']}: {report['measured_waves']} of {report['required_waves']} "
           f"required waves present. artifact identity {report['artifact_identity_digest']}")
+    contract = report['contract']
+    print(f"certification contract v{contract['version']}: {len(contract['named'])} of "
+          f"{contract['fields']} fields named by the spec, {len(contract['missing'])} unnamed"
+          f"{' -> ' + ', '.join(contract['missing']) if contract['missing'] else ''} "
+          "(a named field is an operand, not a measurement)")
     for wave in report['waves']:
         print(f"  [{wave['status']}] {wave['key']} ({wave['contract']}): {wave['detail']}")
         if wave['status'] != 'measured':
@@ -147,8 +174,9 @@ def print_plan(report):
     for problem in report['problems']:
         print(f'  CONTRACT PROBLEM: {problem}')
     if report['missing']:
-        print(f"\nUNMEASURED: {len(report['missing'])} required wave(s) are absent. No packet may be "
-              f"assembled for this arm, and no axis may be quoted as measured.")
+        print(f"\nUNMEASURED: {len(report['missing'])} required wave(s) are absent, so every axis "
+              f"is unmeasured. No packet may be assembled for this arm, and no axis may be "
+              f"quoted as measured.")
 
 
 def main(argv=None) -> int:

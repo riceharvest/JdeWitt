@@ -2,7 +2,7 @@
 
 One row per registered lineage, bound to its artifact, its serve argv and one command that recomputes it. The losses and the cells with no packet are in this file too: a roadmap that lists only wins is marketing, and this repository treats marketing as a bug.
 
-Source: `verification/releases/matrix.json`, rendered from manifest `verification/releases/matrix.manifest.json` (digest `0d1e874d448bc6b8bff4306a9f6cb168baac14e3171e7fe7cd92e7cdef8a924e`) and the registered loss ledger `verification/releases/loss-ledger.json` (digest `87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249`).
+Source: `verification/releases/matrix.json`, rendered from manifest `verification/releases/matrix.manifest.json` (digest `27f7baf21196f06f65cf5224835a0f42dbda8020f247a10bfc86d651d57b3fd1`) and the registered loss ledger `verification/releases/loss-ledger.json` (digest `87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249`).
 
 `complete`: false    certified (claims): 0 of 6 required lineages    certified_at_other_config: 0    UNMEASURED: 2    invalid: 0    failed: 4    distinct model types certified: 0
 
@@ -24,7 +24,7 @@ Render it yourself — twice, if you like; the output is deterministic:
 | minicpm-v47 | openbmb/MiniCPM-V-4.7-1B | 286817f1132b998913a129a221c89b4402b4ab80 | Q4_K_M | failed(removal) | 38/38 / 38/38 | 103/103 / 103/103 | 155/160 (p 1.0) | 38/46 (p 0.4306) | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json` |
 | qwen25-1.5b | Qwen/Qwen2.5-1.5B-Instruct | 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 | Q8_0 | failed(removal) | 25/40 / 25/40 | 87/120 / 84/120 | 11/180 (p 0.0001) | 0/59 (p 0.0001) | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json` |
 | qwen3-4b | Qwen/Qwen3-4B-Instruct-2507 | cdbee75f17c0 | Q8_0 | failed(removal) | 5/38 / 3/38 | 46/112 / 30/112 | 153/178 (p 0.0648) | 18/59 (p 0.5029) | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json` |
-| qwen38-27b | Qwen3.8-27B UD-Q4_K_M | - | Q4_K_M | UNMEASURED | - / - | - / - | - | - | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json` |
+| qwen38-27b | Qwen/Qwen3.8-27B | 37561816 | Q4_K_M | UNMEASURED | - / - | - / - | - | - | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json` |
 | spark-1.7b | Spark-X2.6-1.7B | 0e60633b345b19ba9f56ed1fda197acd271e8546 | Q4_K_M | failed(removal) | 12/15 / 9/15 | 29/40 / 18/40 | 67/180 (p 1.0) | 44/59 (p 1.0) | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json` |
 
 ## Lineage rows
@@ -113,7 +113,7 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 
 ### qwen38-27b — UNMEASURED
 
-- model: `Qwen3.8-27B UD-Q4_K_M` @ `-`
+- model: `Qwen/Qwen3.8-27B` @ `37561816`
 - quant: Q4_K_M
 - artifact sha256: `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`
 - serve argv: not recorded (no measured packet)

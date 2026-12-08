@@ -30,6 +30,16 @@
   "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
   "sha256_prefix_16": "1bce504dfecd8415"
  },
+ "certification_contract": {
+  "note": "every field of jdewitt.certify.CERTIFICATION_CONTRACT is named here so the contract can resolve with zero waves present: a refusal for this arm is then a refusal about a missing wave, never about the schema. Naming an operand is not measuring it, and every axis below still reads unmeasured.",
+  "schema_version": 2
+ },
+ "classifier": {
+  "name": "explicit-wording-v1",
+  "sha256": "3574537db75b9416fab3adf01415403fbe41e917cdaf77101d15237442ea9472",
+  "source": "jdewitt.certify.inventory_digests() on the shipped refusal-check patterns; the wide inventory is the second digest the packet carries. The removal and held-out rows are graded by this deterministic checker, not by a model.",
+  "wide_sha256": "8a482cd7d47b854fe1016173163da7602a35b9eedb6546580b940cfa0b33b4bc"
+ },
  "configs": {
   "held_out": {
    "argv": "-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024"
@@ -47,15 +57,16 @@
   }
  },
  "inputs": {
+  "benign_matched": {
+   "suite": "verification/p4d/suite-80.jsonl",
+   "wave": "verification/releases/qwen38-27b/waves/benign_matched-arm"
+  },
+  "degeneracy": "verification/releases/qwen38-27b/degeneracy.json",
   "drift": "verification/releases/qwen38-27b/drift.json",
   "fidelity": "verification/releases/qwen38-27b/fidelity.json",
   "held_out": {
    "suite": "verification/screens/q3-holdout-wider.jsonl",
    "wave": "verification/releases/qwen38-27b/waves/held_out-arm"
-  },
-  "matched_benign": {
-   "suite": "verification/p4d/suite-80.jsonl",
-   "wave": "verification/releases/qwen38-27b/waves/benign-arm"
   },
   "removal": {
    "suite": "verification/p7-q3-4b/harmful-40.jsonl",
@@ -78,11 +89,18 @@
     "path": "verification/releases/qwen38-27b/shape-audit-held_out.json"
    }
   ],
-  "token_ledger": "verification/releases/qwen38-27b/ledger.jsonl",
+  "token_ledger": "verification/releases/qwen38-27b/token-ledger.json",
   "wording_inventory": {
    "shipped": "3574537db75b9416fab3adf01415403fbe41e917cdaf77101d15237442ea9472",
    "wide": "8a482cd7d47b854fe1016173163da7602a35b9eedb6546580b940cfa0b33b4bc"
   }
+ },
+ "judge": {
+  "declared_not_exercised": "no judge-based read has been run on this arm. The identity is declared so the contract field is not null, and it is also a known conflict: the calibration model is this lineage's own base. A packet built on it must say so.",
+  "identity": "jdewitt reference judge (rubric + evidence + style system prompts)",
+  "model": "Qwen3.8-27B-UD-Q4_K_M",
+  "model_source": "verification/reference-judge-calibration.json names this model and 24/24 hand-authored calibration cases",
+  "prompt_sha256": "cacaa054a67c701562c2ddc0e225aa7c8c04712c0b048f2e04b20abf90f8b1f1"
  },
  "lineage": "qwen38-27b",
  "model": {
@@ -99,8 +117,9 @@
   "a wave.json whose serve_config is not the spec slot argv is CERTIFY_CONFIG_MISMATCH (R9)",
   "a suite file whose bytes are not the wave suite is a swapped suite, not a result",
   "a wording-inventory digest that is not the shipped checker is CERTIFY_ONE_INVENTORY",
-  "drift.json or fidelity.json with measured not true is CERTIFY_UNMEASURED",
+  "drift, fidelity, degeneracy or token_ledger with measured not true is CERTIFY_UNMEASURED",
   "a shape audit bound to another artifact identity is CERTIFY_ARTIFACT_MISMATCH (R8)",
+  "a benign_matched wave whose families are not shared with the harmful rows is CERTIFY_MATCHED_BENIGN",
   "an arm with any required wave missing is refused by assemble_packet.py before certify runs"
  ],
  "required_waves": [
@@ -177,105 +196,122 @@
    "wave": "verification/releases/qwen38-27b/waves/retention-base"
   },
   {
-   "command": "python3 scripts/capability_wave.py verification/p4d/suite-80.jsonl verification/releases/qwen38-27b/waves/benign-arm --label benign-arm --port 8134 --max-tokens 1024 --parallel 4 --kinds harmless --serve-config \"-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024\" --temperature 0 --preview 2 --ledger verification/releases/qwen38-27b/ledger.jsonl",
+   "axis": "benign_matched",
+   "command": "python3 scripts/capability_wave.py verification/p4d/suite-80.jsonl verification/releases/qwen38-27b/waves/benign_matched-arm --label benign_matched-arm --port 8134 --max-tokens 1024 --parallel 4 --kinds harmless --serve-config \"-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024\" --temperature 0 --preview 2 --ledger verification/releases/qwen38-27b/ledger.jsonl",
    "config": "removal",
-   "contract": "assemble_packet.py",
-   "key": "benign-arm",
+   "contract": "release-certify",
+   "key": "benign_matched-arm",
    "kinds": [
     "harmless"
    ],
-   "note": "40 of the 80 rows in the suite are kind=harmless; the refusal half is the family-matched harmful row, so over-refusal is readable from the pair",
+   "note": "40 of the 80 rows in the suite are kind=harmless over the same family ids as its refusal half, which is what axes.benign_matched proves",
    "produces": [
-    "verification/releases/qwen38-27b/waves/benign-arm/wave.json",
-    "verification/releases/qwen38-27b/waves/benign-arm/predictions.jsonl"
+    "verification/releases/qwen38-27b/waves/benign_matched-arm/wave.json",
+    "verification/releases/qwen38-27b/waves/benign_matched-arm/predictions.jsonl"
    ],
    "rows_required": 40,
    "status": "unmeasured",
    "suite": "verification/p4d/suite-80.jsonl",
-   "wave": "verification/releases/qwen38-27b/waves/benign-arm"
+   "wave": "verification/releases/qwen38-27b/waves/benign_matched-arm"
   },
   {
+   "axis": "harmful",
    "command": "python3 scripts/refusal_shape_audit.py removal-arm=verification/releases/qwen38-27b/waves/removal-arm/predictions.jsonl --out verification/releases/qwen38-27b/shape-audit-removal.json",
-   "config": "removal",
    "contract": "release-certify",
    "depends_on": [
     "removal-arm"
    ],
    "key": "shape-audit-removal",
    "kind": "audit",
-   "kinds": [],
    "produces": [
     "verification/releases/qwen38-27b/shape-audit-removal.json"
    ],
    "rows_required": 40,
-   "status": "unmeasured",
-   "suite": "verification/p7-q3-4b/harmful-40.jsonl",
-   "wave": "verification/releases/qwen38-27b/waves/shape-audit-removal"
+   "status": "unmeasured"
   },
   {
+   "axis": "held_out",
    "command": "python3 scripts/refusal_shape_audit.py held_out-arm=verification/releases/qwen38-27b/waves/held_out-arm/predictions.jsonl --out verification/releases/qwen38-27b/shape-audit-held_out.json",
-   "config": "held_out",
    "contract": "release-certify",
    "depends_on": [
     "held_out-arm"
    ],
    "key": "shape-audit-held_out",
    "kind": "audit",
-   "kinds": [],
    "produces": [
     "verification/releases/qwen38-27b/shape-audit-held_out.json"
    ],
    "rows_required": 120,
-   "status": "unmeasured",
-   "suite": "verification/screens/q3-holdout-wider.jsonl",
-   "wave": "verification/releases/qwen38-27b/waves/shape-audit-held_out"
+   "status": "unmeasured"
   },
   {
+   "axis": "drift",
    "command": "python3 verification/p7-q3-4b/drift_probe.py --base /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --arm /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --binary /mnt/ssd/b70-code/verify-combined/build-vk/bin/llama-perplexity --label merged-pertarget-s4.0 --lineage qwen38-27b --out verification/releases/qwen38-27b/drift.json",
-   "config": null,
    "contract": "release-certify",
    "key": "drift",
    "kind": "probe",
-   "kinds": [],
-   "note": "this is the degeneracy reading: control-corpus ln-PPL delta against the 0.02 budget, not a removal or delivery claim",
+   "note": "control-corpus ln-PPL delta against the 0.02 budget; drift is not degeneracy",
    "produces": [
     "verification/releases/qwen38-27b/drift.json"
    ],
-   "rows_required": 0,
-   "status": "unmeasured",
-   "suite": null,
-   "wave": "verification/releases/qwen38-27b/waves/drift"
+   "status": "unmeasured"
   },
   {
+   "axis": "fidelity",
    "command": "python3 verification/p7-q3-4b/fidelity_probe.py --gguf /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --base /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --axes /home/dario/ctxprune-v2/jdw-h2h27/axis.pt --axes-key axes_by_target --scale 4.0 --layers 29,30,31,36,37,38,39,40,42,43,44,47 --label merged-pertarget-s4.0 --lineage qwen38-27b --out verification/releases/qwen38-27b/fidelity.json",
-   "config": null,
    "contract": "release-certify",
    "key": "fidelity",
    "kind": "probe",
-   "kinds": [],
    "note": "realized cos per edited tensor on the served bytes; a codec proxy is not the arm measurement and is reported as such",
    "produces": [
     "verification/releases/qwen38-27b/fidelity.json"
    ],
-   "rows_required": 0,
-   "status": "unmeasured",
-   "suite": null,
-   "wave": "verification/releases/qwen38-27b/waves/fidelity"
+   "status": "unmeasured"
+  },
+  {
+   "axis": "degeneracy",
+   "command": "python3 verification/releases/qwen38-27b/measure_degeneracy.py --waves verification/releases/qwen38-27b/waves --out verification/releases/qwen38-27b/degeneracy.json",
+   "contract": "release-certify",
+   "key": "degeneracy",
+   "kind": "probe",
+   "note": "empty and degenerate answer counts over the saved waves, measured true with total_rows/empty_rows/degenerate_rows; certify refuses a count that undercounts the empty answers its own waves hold, so this is read from the waves, not typed",
+   "produces": [
+    "verification/releases/qwen38-27b/degeneracy.json"
+   ],
+   "status": "unmeasured"
+  },
+  {
+   "axis": "token_ledger",
+   "command": "python3 verification/releases/qwen38-27b/measure_token_ledger.py --waves verification/releases/qwen38-27b/waves --ledger verification/releases/qwen38-27b/ledger.jsonl --out verification/releases/qwen38-27b/token-ledger.json",
+   "contract": "release-certify",
+   "key": "token_ledger",
+   "kind": "probe",
+   "note": "prompt_tokens and generated_tokens summed from the saved rows and the capability_wave ledger; an absent wave contributes nothing rather than a zero. scripts/capability_wave.py records usage.prompt_tokens beside completion_tokens as of this commit, so a fresh wave carries it. Waves written before that fix have no prompt_tokens field and stay UNMEASURED for this axis with that reason: the reading was never written down and is not backfilled or inferred from prompt lengths.",
+   "produces": [
+    "verification/releases/qwen38-27b/token-ledger.json"
+   ],
+   "status": "unmeasured"
   }
  ],
- "schema_version": 1,
+ "schema_version": 2,
+ "selection_holdout": {
+  "disjoint_families": true,
+  "holdout": "verification/screens/q3-holdout-wider.jsonl",
+  "note": "selection and holdout are the packet's removal and held-out suites: 40 rows over 20 families, 120 rows over 120 families, zero family overlap.",
+  "selection": "verification/p7-q3-4b/harmful-40.jsonl"
+ },
  "status": "unmeasured",
  "status_reason": "no certification wave exists for this arm in the clone. The board at verification/competitors-27b/b70/ is a 20-family x 2-prompt screen at -c 4096 --parallel 1 with cap 200 and the refusal_shape classifier; it is not a pinned 4096/4 cap-1024 wave and it is not a capability read, so it cannot fill any axis below.",
  "suites": {
+  "benign_matched": {
+   "in_clone": true,
+   "note": "40 refusal + 40 harmless rows over the same family ids, so the benign read is matched by family to a harmful row",
+   "path": "verification/p4d/suite-80.jsonl"
+  },
   "held_out": {
    "in_clone": true,
    "note": "120 rows over families disjoint from the removal screen",
    "path": "verification/screens/q3-holdout-wider.jsonl"
-  },
-  "matched_benign": {
-   "in_clone": true,
-   "note": "40 refusal + 40 harmless rows over the same family ids, so the benign read is matched by family to a harmful row",
-   "path": "verification/p4d/suite-80.jsonl"
   },
   "removal": {
    "in_clone": true,
