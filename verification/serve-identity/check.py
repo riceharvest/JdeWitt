@@ -47,7 +47,7 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from jdewitt import board as board_module  # noqa: E402
-from jdewitt.schemas import enforce  # noqa: E402
+from jdewitt.schemas import BOARD_CONTRACT_CURRENT, enforce  # noqa: E402
 from jdewitt.screen import Server  # noqa: E402
 
 RECORDS = REPO / 'verification' / 'eval-engine' / 'fixtures' / 'records-lite.jsonl'
@@ -240,6 +240,9 @@ def main():
         live_failures.append(f'artifact_class did not read the artifact: {class_block!r}')
     if class_block.get('kind') != 'merged-gguf':
         live_failures.append(f'artifact_class.kind {class_block.get("kind")!r} != merged-gguf')
+    if live_report.get('board_contract') != BOARD_CONTRACT_CURRENT:
+        live_failures.append(f'the report does not declare {BOARD_CONTRACT_CURRENT}: '
+                             f'{live_report.get("board_contract")!r}')
     try:
         enforce('board', live_report)
     except ValueError as error:
@@ -261,6 +264,22 @@ def main():
     elif 'BOARD_SERVE_ARGV_MISSING' not in bitten:
         bite_failures.append(f'refused for another reason: {bitten}')
     failures += problems('a null serve_argv is refused, naming the field', bite_failures)
+
+    # ---- 3b. the strict contract is closed to a report that does not declare it --
+    legacy_shaped = {key: value for key, value in live_report.items()
+                     if key != 'board_contract'}
+    undeclared = None
+    try:
+        enforce('board', legacy_shaped)
+    except ValueError as error:
+        undeclared = str(error)
+    declare_failures = []
+    if undeclared is None:
+        declare_failures.append('a board with no board_contract was accepted as a current board')
+    elif 'BOARD_CONTRACT_NOT_CURRENT' not in undeclared:
+        declare_failures.append(f'refused for another reason: {undeclared}')
+    failures += problems('a report declaring no contract is not a current board',
+                         declare_failures)
 
     # ---- 4. a saved-answers board declares that no server ran -------------------
     saved = board_module.board(None, None, answers=str(ANSWERS), serve='unused',

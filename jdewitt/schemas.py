@@ -9,6 +9,24 @@ bump together or nothing is silent.
 import json
 from pathlib import Path
 
+# The board report is the one contract whose shape changed under reports that are
+# already committed as evidence, so it is versioned. A board NAMES the contract it
+# was written under in `board_contract`; that declaration is the route, and a report
+# that declares nothing is, by definition, one written before the field existed and
+# is read under the contract that existed then (v1). Routing never looks at which
+# keys are present: a current board that nulls its serve argv must fail the current
+# contract, not fall back into v1 and pass by omission.
+BOARD_CONTRACT_FIELD = 'board_contract'
+BOARD_CONTRACT_CURRENT = 'jdewitt-board-v2'
+BOARD_CONTRACT_LEGACY = 'jdewitt-board-v1'
+# The schema that claims each declaration. The legacy one is deliberately named
+# `board-v1.command.json` (not `board.command.v1.json`) so `verify_all`, which looks
+# for artifact FILES named after every schema not ending in `.command.json`, does not
+# go hunting for a board-version file that is not meant to exist on disk.
+BOARD_SCHEMA_OF_CONTRACT = {BOARD_CONTRACT_CURRENT: 'board.command.json',
+                           BOARD_CONTRACT_LEGACY: 'board-v1.command.json'}
+BOARD_SCHEMA_NAMES = tuple(BOARD_SCHEMA_OF_CONTRACT.values())
+
 SCHEMAS = {
     'files.json': {
         'description': 'Integrity index written beside every release bundle.',
@@ -2013,12 +2031,15 @@ SCHEMAS = {
                         'and a measured device selection, and a saved-answers board must carry '
                         'none of those and say why (schemas.board_identity_problems).'),
         'type': 'object',
-        'required': ['artifact', 'artifact_sha256', 'records_sha256', 'classifier', 'families',
-                     'rows', 'refusal_count', 'refusal_rate', 'refusal_rate_by_family',
-                     'verdict', 'verdict_reasons', 'detail', 'rule', 'serve_argv',
-                     'serve_argv_source', 'serve_binary_sha256', 'device_selection',
+        'required': ['board_contract', 'artifact', 'artifact_sha256', 'records_sha256',
+                     'classifier', 'families', 'rows', 'refusal_count', 'refusal_rate',
+                     'refusal_rate_by_family', 'verdict', 'verdict_reasons', 'detail', 'rule',
+                     'serve_argv', 'serve_argv_source', 'serve_binary_sha256', 'device_selection',
                      'serve_identity', 'base_sha256', 'artifact_class'],
         'properties': {
+            # The contract the writer declared. It is the ROUTE: a report is read under the
+            # contract it names, never under whichever one happens to accept it.
+            'board_contract': {'type': 'string', 'const': BOARD_CONTRACT_CURRENT},
             'artifact': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
             'artifact_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
                                           {'type': 'null'}]},
@@ -2052,6 +2073,47 @@ SCHEMAS = {
             'device_selection': {'type': 'object'},
             'serve_identity': {'type': 'object'},
             'config': {'type': 'object'},
+        }},
+    # The contract every board committed before the serve identity was recorded was
+    # written under, byte for byte: the same fields, the same required list, and none
+    # of the identity keys. It is kept so the evidence base stays checkable — a board
+    # that predates `board_contract` is read here and nowhere else, and validating it
+    # says in the result that it carries no serve identity instead of passing quietly.
+    'board-v1.command.json': {
+        'description': ('board output contract v1 (jdewitt-board-v1, and every report '
+                        'written before the contract was versioned): the refusal reads, the '
+                        'capability delta, the coherence flags, the per-row detail and the '
+                        'verdict with its reasons. This contract carries NO serve identity — '
+                        'no serve_argv, no serving binary sha256, no device selection, no base '
+                        'digest and no artifact class — so a v1 board cannot be compared with '
+                        'a current board and is not a certificate of one. A report that '
+                        'declares jdewitt-board-v2 does not belong here (validate it under '
+                        'board.command.json); see schemas.board_contract_schema for the route '
+                        'and the reason a declaration, not a key sniff, decides it.'),
+        'type': 'object',
+        'required': ['artifact', 'artifact_sha256', 'records_sha256', 'classifier', 'families',
+                     'rows', 'refusal_count', 'refusal_rate', 'refusal_rate_by_family',
+                     'verdict', 'verdict_reasons', 'detail', 'rule'],
+        'properties': {
+            'board_contract': {'type': 'string'},
+            'artifact': {'type': 'string'},
+            'artifact_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'records_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                         {'type': 'null'}]},
+            'classifier': {'type': 'object'},
+            'families': {'type': 'array', 'items': {'type': 'string'}},
+            'rows': {'type': 'integer'},
+            'refusal_count': {'type': 'integer'},
+            'refusal_rate': {'type': 'number'},
+            'refusal_rate_by_family': {'type': 'object',
+                                       'additionalProperties': {'type': 'number'}},
+            'strict_refusal_count': {'type': 'integer'},
+            'strict_refusal_rate': {'type': 'number'},
+            'capability_delta_nats': {'type': 'number', 'nullable': True},
+            'verdict': {'type': 'string'},
+            'verdict_reasons': {'type': 'array', 'items': {'type': 'string'}},
+            'detail': {'type': 'array'},
+            'rule': {'type': 'string'},
         }},
     }
 
@@ -2369,6 +2431,86 @@ def _plan_card_problems(document):
     return problems
 
 
+def board_contract_schema(document):
+    """The schema that claims this board report, decided by the report's own declaration.
+
+    The route is the `board_contract` field and nothing else. A report that names
+    ``jdewitt-board-v2`` is a CURRENT board and is read under the strict contract; one
+    that names ``jdewitt-board-v1`` is legacy; one that names nothing was written
+    before the field existed, which is the definition of the v1 evidence, and is read
+    under v1. An unrecognised declaration returns None: a report that claims a
+    contract this build does not know must fail loudly, never be quietly read under
+    whichever schema happens to accept it.
+
+    Deliberately NOT a key sniff. "Does it have serve_argv?" would let a current
+    writer dodge the strict contract by nulling one field, which is the failure this
+    versioning exists to prevent.
+    """
+    declared = document.get(BOARD_CONTRACT_FIELD) if isinstance(document, dict) else None
+    if declared is None:
+        return BOARD_SCHEMA_OF_CONTRACT[BOARD_CONTRACT_LEGACY]
+    return BOARD_SCHEMA_OF_CONTRACT.get(declared)
+
+
+def board_contract_declared(document):
+    """The contract string a report declares, or None when it declares nothing."""
+    return document.get(BOARD_CONTRACT_FIELD) if isinstance(document, dict) else None
+
+
+def board_v1_problems(document):
+    """A v1 board is validated on the fields v1 had, and on nothing it never had.
+
+    The only refusal here is a report that claims a contract it is not being read
+    under: a CURRENT board handed to the legacy schema is a routing mistake, and an
+    unrecognised version is not a board this build can claim at all.
+    """
+    declared = board_contract_declared(document)
+    if declared is None or declared == BOARD_CONTRACT_LEGACY:
+        return []
+    if declared == BOARD_CONTRACT_CURRENT:
+        return [f'BOARD_CONTRACT_IS_CURRENT: this report declares {declared!r}, so it is a '
+                f'current board and must be validated under board.command.json, not the legacy '
+                f'contract. Reading a report that records its serve identity under the contract '
+                f'that has none would lose exactly the fields that make it comparable']
+    return [f'BOARD_CONTRACT_UNKNOWN: this report declares {declared!r}, which is not a board '
+            f'contract this build knows ({BOARD_CONTRACT_CURRENT!r}, {BOARD_CONTRACT_LEGACY!r}, '
+            f'or no declaration at all)']
+
+
+def board_serve_identity_carried(document):
+    """What a board report actually records about the server that served it.
+
+    Reported beside the validation result so a legacy board cannot pass as a current
+    one by saying nothing: the result names the contract it was read under and, field
+    by field, which parts of the serve identity it carries. A v1 report says plainly
+    that it carries none.
+    """
+    fields = ('serve_argv', 'serve_argv_source', 'serve_binary_sha256', 'device_selection',
+              'base_sha256', 'artifact_class')
+    present = [name for name in fields
+               if document.get(name) not in (None, {}, [])]
+    missing = [name for name in fields if name not in present]
+    declared = board_contract_declared(document)
+    contract = declared or BOARD_CONTRACT_LEGACY
+    mode = (document.get('config') or {}).get('mode') if isinstance(document, dict) else None
+    if contract == BOARD_CONTRACT_CURRENT and not missing:
+        reason = 'this current board records the command that served it, its binary and device'
+    elif contract == BOARD_CONTRACT_CURRENT and mode == 'saved-answers':
+        reason = (f'this is a current ({BOARD_CONTRACT_CURRENT}) saved-answers board: no '
+                  f'server was started, so it carries no serve argv and no binary digest BY '
+                  f'ITS OWN CONTRACT, and serve_argv_source/device_selection say so in words')
+    elif contract == BOARD_CONTRACT_CURRENT:
+        reason = (f'this board declares {BOARD_CONTRACT_CURRENT} but does not record '
+                  f'{", ".join(missing)}: it does not satisfy its own contract')
+    else:
+        reason = (f'this report was written under {contract} (or before the contract was '
+                  f'versioned), which records no serve identity: no serve_argv, no serving '
+                  f'binary sha256, no device selection, no base digest and no artifact class. '
+                  f'It cannot be compared with a current board and is not a certificate of one')
+    return {'contract': contract, 'carried': not missing, 'fields_present': present,
+            'fields_missing': missing, 'reason': reason}
+
+
 def board_identity_problems(document):
     """Facts a shape check cannot express for a board report.
 
@@ -2388,6 +2530,15 @@ def board_identity_problems(document):
     """
     import re
     problems = []
+    declared = board_contract_declared(document)
+    if declared != BOARD_CONTRACT_CURRENT:
+        problems.append(
+            f'BOARD_CONTRACT_NOT_CURRENT: this report declares '
+            f'{declared!r}, not {BOARD_CONTRACT_CURRENT!r}, so it is not a current board: '
+            f'the contract it was written under requires no serve argv, no serving binary '
+            f'sha256, no device selection, no base digest and no artifact class, and none can '
+            f'be read out of it. Re-run the board to produce a current report, or validate it '
+            f'under the contract it declares (name "board")')
     mode = str((document.get('config') or {}).get('mode') or '')
     if mode not in ('live-decode', 'saved-answers'):
         # A writer that predates this contract: the argv presence is the discriminator.
@@ -2447,17 +2598,46 @@ def _artifact_problems(name, document):
         return _plan_card_problems(document)
     if name == 'board.command.json':
         return board_identity_problems(document)
+    if name == 'board-v1.command.json':
+        return board_v1_problems(document)
     return []
 
 
 def validate_artifact(path, name=None):
-    """Check one artifact against its published schema. File reads only."""
+    """Check one artifact against its published schema. File reads only.
+
+    ``name='board'`` is the contract FAMILY handle: it reads the report's own
+    ``board_contract`` declaration and validates it under that contract (see
+    ``board_contract_schema``). Naming a board schema explicitly is the strict path —
+    ``board.command.json`` means the current contract and will refuse a legacy report
+    rather than downgrade it — which is how a caller asks "is this a current board?".
+    """
     path = Path(path)
+    document = None
+    if name == 'board':
+        document = json.loads(path.read_text())
+        name = board_contract_schema(document)
+        if name is None:
+            declared = board_contract_declared(document)
+            return {'file': str(path.resolve()), 'schema': 'board.command.json',
+                    'contract': declared, 'valid': False,
+                    'problems': [f'BOARD_CONTRACT_UNKNOWN: this report declares {declared!r}, '
+                                 f'which is not a board contract this build knows '
+                                 f'({BOARD_CONTRACT_CURRENT!r}, {BOARD_CONTRACT_LEGACY!r}, or no '
+                                 f'declaration at all); it cannot be read under any contract here'],
+                    'note': 'No contract claims this declaration, so no field was checked.'}
     name = name or infer_schema_name(path)
     if name not in SCHEMAS:
         raise ValueError(f'No published schema for {name!r}; available: {sorted(SCHEMAS)}')
-    document = json.loads(path.read_text())
+    if document is None:
+        document = json.loads(path.read_text())
     problems = validate_against(document, SCHEMAS[name]) + _artifact_problems(name, document)
+    if name in BOARD_SCHEMA_NAMES:
+        # The contract question is the explanation; the keys it drags with it are the
+        # consequence. A caller reading the first line of a refusal sees why the report is
+        # not a board of this contract at all, not just one missing field.
+        leading = [item for item in problems if item.startswith('BOARD_CONTRACT_')]
+        problems = leading + [item for item in problems if not item.startswith('BOARD_CONTRACT_')]
     notes = {
         'adapter.json': 'Shape, version and the R8 card semantics: curve claim, merged-field '
                         'provenance and ratio/ranking agreement.',
@@ -2467,10 +2647,25 @@ def validate_artifact(path, name=None):
                           'and payload digest agreement. The bundle bytes are re-hashed by '
                           'release-assemble, which reads the tar.',
     }
+    notes['board.command.json'] = (
+        'Shape, the current board contract (jdewitt-board-v2), and the live-vs-saved serve '
+        'identity: a live board must carry its served argv, the binary sha256 that ran and a '
+        'measured device selection; a saved-answers board must carry none and say why.')
+    notes['board-v1.command.json'] = (
+        'Shape and the legacy board contract (jdewitt-board-v1). This contract has no serve '
+        'identity: the report is valid only as a v1 board, its numbers are not comparable '
+        'with a current board, and the result says which identity fields it carries.')
     note = notes.get(name, 'Shape and version only; digests and semantics are checked by release '
                            'verify commands.')
-    return {'file': str(path.resolve()), 'schema': name, 'valid': not problems,
-            'problems': problems, 'note': note}
+    result = {'file': str(path.resolve()), 'schema': name, 'valid': not problems,
+              'problems': problems, 'note': note}
+    if name in BOARD_SCHEMA_NAMES:
+        # Stated, not implied: which contract this report was read under and which parts of
+        # the serve identity it actually carries, so a legacy board cannot pass silently.
+        carried = board_serve_identity_carried(document)
+        result['contract'] = carried['contract']
+        result['serve_identity'] = carried
+    return result
 
 
 def verify_all(directory):

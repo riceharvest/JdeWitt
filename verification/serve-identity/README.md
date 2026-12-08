@@ -20,6 +20,7 @@ boards it asserted on into a fresh temp directory, whose path it echoes.
 | the contract refuses the stub | `schemas.enforce('board', report)` raises `BOARD_DEVICE_UNMEASURED`: a stand-in has no measured device selection, so it cannot be published as a live board |
 | real `screen.Server` | with only the socket replaced (`OfflineServer.complete`), the production `command_record()` writes the argv after a CUDA-OOM `-ngl` rewrite (`ngl_effective 0` vs `ngl 99`), the `--lora`, `-md`, `-c` and `--parallel` it was started with, the binary sha256, the `device_selection.env` the child received and its library paths; `enforce` accepts it |
 | the contract bites | the same report with `serve_argv` nulled is refused, naming `BOARD_SERVE_ARGV_MISSING` |
+| the contract is versioned | the board declares `board_contract: jdewitt-board-v2`, and the same report with that declaration stripped is refused as `BOARD_CONTRACT_NOT_CURRENT` (a v1 report cannot pass the current contract by omission) |
 | saved-answers | no server ran, so no argv and no binary digest, and `serve_argv_source` / `device_selection` say why in words; `enforce` accepts it |
 
 ## What it does not prove
