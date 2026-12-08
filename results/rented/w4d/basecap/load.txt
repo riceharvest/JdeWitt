@@ -1,0 +1,1 @@
+0.05.397.774 I srv    load_model: initializing, n_slots = 4, n_ctx_slot = 1024, kv_unified = 'false'

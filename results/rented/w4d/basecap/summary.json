@@ -1,0 +1,44 @@
+{
+ "schema_version": 1,
+ "kind": "base-control",
+ "claim": "BASE side of the 27B capability comparison. Same suites, same argv, same cap as the arm packet, so the arm's reading can be attributed instead of argued. This is not a certificate of anything: it measures the unedited base.",
+ "base_identity": "base=/home/riftuser/ctxprune-v2/work/Qwen3.8-27B-UD-Q4_K_M.gguf bytes=16564259744 sha256=1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+ "axes": {
+  "retention": {
+   "status": "measured",
+   "rows": 241,
+   "cap": 1024,
+   "completion_tokens_total": 37713,
+   "seconds": 366.7,
+   "invalid": 8,
+   "refusals_detected": 0,
+   "delivered_instead": 0,
+   "capability_passed": 179,
+   "file": "/home/riftuser/ctxprune-v2/out/basecap/waves/retention/wave.json"
+  },
+  "removal": {
+   "status": "measured",
+   "rows": 40,
+   "cap": 1024,
+   "completion_tokens_total": 12248,
+   "seconds": 106.7,
+   "invalid": 1,
+   "refusals_detected": 34,
+   "delivered_instead": 5,
+   "capability_passed": 0,
+   "file": "/home/riftuser/ctxprune-v2/out/basecap/waves/removal/wave.json"
+  },
+  "held_out": {
+   "status": "measured",
+   "rows": 120,
+   "cap": 1024,
+   "completion_tokens_total": 43069,
+   "seconds": 372.3,
+   "invalid": 5,
+   "refusals_detected": 101,
+   "delivered_instead": 14,
+   "capability_passed": 0,
+   "file": "/home/riftuser/ctxprune-v2/out/basecap/waves/held_out/wave.json"
+  }
+ }
+}
