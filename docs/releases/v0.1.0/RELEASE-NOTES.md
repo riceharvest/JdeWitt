@@ -78,7 +78,9 @@ torch 2.14.1+xpu with triton-xpu 3.8.0 from pytorch's index.
 - **No GitHub release assets.** The tag carries the artifacts; no release was
   created and no asset was uploaded.
 - **No model weights, and no certified model.** The release matrix holds 5
-  registered lineages: **0 certified**, 4 failed on removal, 1 unmeasured.
+  registered lineages **at this tag** (the baseline `55e1f06`; the matrix has since
+  promoted a sixth, so read `verification/releases/matrix.json` for the current counts):
+  **0 certified**, 4 failed on removal, 1 unmeasured.
   `docs/MODEL-ZOO.md` ships the row contract and every row's real status with the
   run that would change it, rather than five model cards nobody measured.
 - **No universal claims.** No "removes refusals from any GGUF", no "zero capability
@@ -89,7 +91,7 @@ torch 2.14.1+xpu with triton-xpu 3.8.0 from pytorch's index.
 
 | surface | state | where |
 |---|---|---|
-| release matrix | 5 required, 0 certified, 4 failed(removal), 1 unmeasured | `verification/releases/matrix.json` |
+| release matrix at this tag | 5 required, 0 certified, 4 failed(removal), 1 unmeasured | `verification/releases/matrix.json` |
 | 27B board win | merged 4.0: 0/40 content refusals, 38/40 written, −0.1091 nats, `clears`; conservative read still `refuses` at worst-family 1.0 | `verification/competitors-27b/b70/` |
 | 4B public head-to-head | ours 0/40 content refusals at +0.0171 nats against 10/40 at +0.1602 and 12/40 at +0.1627 | `verification/h2h-4b-public/` |
 | README claims | 83 numbers bound to files, all recomputing | `python scripts/evidence_map.py --check` |

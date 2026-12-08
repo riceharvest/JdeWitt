@@ -26,13 +26,18 @@ Rules this file follows, and expects to be held to:
 
 | count | value |
 |---|---:|
-| required lineages | 5 |
+| required lineages | 6 |
 | certified | 0 |
 | certified at another config | 0 |
 | failed | 4 |
-| unmeasured | 1 |
+| unmeasured | 2 |
 | invalid | 0 |
 | distinct model types certified | 0 |
+
+The sixth required lineage and the second unmeasured row are the same arm: `qwen38-27b`,
+registered at scale 4.0 with artifact `d8e1a689…` and no packet. These are the `counts`
+block of `verification/releases/matrix.json`, which is rendered by `jdewitt
+release-matrix`; the figures are quoted from that file, never typed.
 
 The four failed rows are removal failures and are never rounded up: `qwen3-4b`
 3/38 wide, `qwen25-1.5b` 25/40, `spark-1.7b` 9/15, `minicpm-v47` 38/38 against a
@@ -80,8 +85,8 @@ llama.cpp Vulkan build 11692, `-c 4096 --parallel 1`, greedy 200 tokens. Source:
 
 The merged 4.0 arm is a **board win, not a certified release**:
 
-1. **No packet.** There is no `spec.json` / `packet.json` for `d8e1a689…`, and the
-   release matrix does not register this lineage. The matrix has 0 certified.
+1. **No packet.** There is no `packet.json` for `d8e1a689…`. The matrix *does* register
+   this lineage — as a required one, unmeasured — so `certified` stays 0 of 6.
 2. **No capability row for this digest.** The capability numbers quoted elsewhere
    belong to the 3.0 artifact. They are not transferred here.
 3. **No machine-captured serve argv.** The board report's `serve_argv` is null

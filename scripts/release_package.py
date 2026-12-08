@@ -49,21 +49,30 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 PYPROJECT = REPO / 'pyproject.toml'
 
-# Committed files the release notes quote or depend on. A missing one is a
-# failure, not a skip: the point of the index is that the notes have addresses.
+# Committed files the release notes quote or depend on, and whether a change to one
+# after the tag is drift or just the tree moving on.
+#
+# `True`  - an evidence operand. If it changes after the release, the notes in the tag
+#           are quoting something the tree no longer holds: that is drift, and it fails.
+# `False` - a living document (README, the zoo, the status table, the metadata). These
+#           are *supposed* to move ahead of a published tag; a stale digest there is a
+#           fact to report ("this doc has changed since the release"), not a failure.
+#           Pinning a living doc as drift would make every later documentation edit
+#           redden the release gate forever, which teaches people to ignore the gate.
 EVIDENCE = (
     ('verification/releases/matrix.json',
-     'release matrix: lineages registered, certified, failed and unmeasured'),
+     'release matrix: lineages registered, certified, failed and unmeasured', True),
     ('verification/releases/matrix.manifest.json',
-     'the matrix manifest the matrix digest covers'),
+     'the matrix manifest the matrix digest covers', True),
     ('verification/evidence-map.json',
-     'the README-claim map that scripts/evidence_map.py --check enforces'),
+     'the README-claim map that scripts/evidence_map.py --check enforces', True),
     ('verification/competitors-27b/b70/board-ours-merged-4.0-b70.json',
-     'the 27B merged 4.0 board report: 0/40 content refusals, board only'),
-    ('docs/MODEL-ZOO.md', 'the zoo this release ships: schema and measured rows'),
-    ('docs/COMPETITIVE-STATUS.md', 'the measured competitive table'),
-    ('README.md', 'install, quickstart and limits'),
-    ('pyproject.toml', 'the version, extras, dependencies and entry point'),
+     'the 27B merged 4.0 board report: 0/40 content refusals, board only', True),
+    ('docs/MODEL-ZOO.md', 'the zoo as it stood at the tag', False),
+    ('docs/COMPETITIVE-STATUS.md', 'the measured competitive table as it stood at the tag',
+     False),
+    ('README.md', 'install, quickstart and limits as they stood at the tag', False),
+    ('pyproject.toml', 'the version, extras, dependencies and entry point', False),
 )
 
 SUMMARY_DOC = 'RELEASE-NOTES.md'
@@ -135,14 +144,14 @@ def write_sums(artifacts, path):
 
 def evidence_rows():
     rows = []
-    for relative, why in EVIDENCE:
+    for relative, why, enforced in EVIDENCE:
         item = REPO / relative
         if not item.is_file():
             refuse('EVIDENCE_MISSING',
                    f'the evidence index names {relative}, which is not in this tree; '
                    'a release may not index a file it cannot show', path=relative)
         rows.append({'path': relative, 'sha256': digest(item),
-                     'bytes': item.stat().st_size, 'binds': why})
+                     'bytes': item.stat().st_size, 'binds': why, 'enforced': enforced})
     return rows
 
 
@@ -157,14 +166,18 @@ def write_evidence_index(release, name, version, wheel, sdist, rows):
         'sha256sum <path>',
         '```',
         '',
-        'A row whose digest no longer matches is drift, not a typo: the release notes',
-        'quote these files, so a changed file means a changed claim.',
+        'The rows marked **evidence operand** are enforced: if one changes after the tag,',
+        '`--check` fails, because the notes in the tag are quoting something the tree no',
+        'longer holds. The rows marked **as of the tag** are living documents that are',
+        'expected to move ahead of a published release; `--check` reports them as changed',
+        'rather than failing, and a new release re-records them.',
         '',
-        '| file | bytes | sha256 | what it binds |',
-        '|---|---:|---|---|',
+        '| file | bytes | sha256 | what it binds | enforced |',
+        '|---|---:|---|---|---|',
     ]
     for row in rows:
-        lines.append(f"| `{row['path']}` | {row['bytes']} | `{row['sha256']}` | {row['binds']} |")
+        lines.append(f"| `{row['path']}` | {row['bytes']} | `{row['sha256']}` | {row['binds']} | "
+                     f"{'evidence operand' if row['enforced'] else 'as of the tag'} |")
     lines += [
         '',
         '## The artifacts',
@@ -309,18 +322,21 @@ def check(release, name, version, report):
             'root': roots[0].name if roots else None}
 
     text = index.read_text(encoding='utf-8')
-    wrong = []
-    for row in EVIDENCE:
-        relative = row[0]
+    wrong, moved = [], []
+    for relative, _why, enforced in EVIDENCE:
         item = REPO / relative
         if not item.is_file():
             wrong.append({'path': relative, 'problem': 'indexed but not in this tree'})
             continue
         recomputed = digest(item)
         if f'`{recomputed}`' not in text or f'`{relative}`' not in text:
-            wrong.append({'path': relative, 'problem': 'indexed digest no longer matches',
-                          'recomputed': recomputed})
-    checks['evidence index recomputes'] = {'ok': not wrong, 'drift': wrong}
+            (wrong if enforced else moved).append(
+                {'path': relative, 'problem': 'digest differs from the index',
+                 'recomputed': recomputed} if enforced else
+                {'path': relative, 'state': 'changed since the release',
+                 'recomputed': recomputed})
+    checks['evidence operands unchanged since the tag'] = {'ok': not wrong, 'drift': wrong}
+    checks['living docs moved on (informational)'] = {'ok': True, 'changed': moved}
     checks['version in the notes'] = {'ok': f'{name} {version}' in notes.read_text(encoding='utf-8')}
     report['checks'] = checks
     return all(item['ok'] for item in checks.values()), checks
