@@ -275,11 +275,14 @@ that build on that base, and it is not evidence about Heretic's Qwen3-4B arm.
 ## Numbers that are not checkable in this clone
 
 The rented-box runs behind the 27B scale ladder (5.0 → 4.0 → the merged artifact
-above) live outside this repository, in the paths the earlier revision of this
-file recorded (`~/vrep/…`, `results/rented/…`, `/home/dario/curh2h/…`). They are
-**external, not in the release matrix, and not reproducible from a clone**. The
-in-clone 27B evidence is the five board reports in
-`verification/competitors-27b/`; anything quoted from a rented run without one of
+above) that live outside this repository are named by the paths the earlier
+revision of this file recorded (`~/vrep/…`, `/home/dario/curh2h/…`). They are
+**external, not in the release matrix, and not reproducible from a clone**. What
+*is* committed from a rented box is the transport-and-certify run and the base
+control — `results/rented/cert27b/` and `results/rented/w4d/` — and the capability
+and refusal numbers in this file come from those records, not from the external
+ladder. The in-clone 27B board evidence otherwise is the five board reports in
+`verification/competitors-27b/`; anything quoted from a rented run with none of
 those files behind it is history, not a measurement, and this file does not carry
 it as a row.
 
