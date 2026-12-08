@@ -125,6 +125,25 @@ Also **not supported**, and not to be implied anywhere in this release:
   180 — that leg is attributable; the code leg is 0 of 58 against a re-graded base of 44 of 53 and
   is a format collapse, not a test-passing failure. Never a flat 0 of 241, never 0 of 53.
 
+## One contract change a `route` user will see
+
+`route apply` used to be unable to report a legitimate success. Its report must carry
+`original_sha256` and `revert_sidecar` in the evidence block — correctly, because an in-place
+edit with no sidecar is an edit nobody can undo — but `route apply --out edited.gguf` writes the
+edit to a **new file** and never touches the input, so there is no sidecar to name, and the
+command refused its own documented invocation with `ROUTE_EVIDENCE_INCOMPLETE`.
+
+The fix keeps both fields required and gives the null exactly one meaning:
+
+* `original_sha256` is always the **input** artifact's 64-hex digest, modified or not — it ties
+  the edit to the bytes it was planned against;
+* `revert_sidecar` is a path when the input was written over, and is `null` **only** with
+  `in_place: false` **and** a `revert_note` saying why. A null with `in_place: true`, or a null
+  with no note, is refused as `ROUTE_APPLY_REVERT_UNEXPLAINED`.
+
+So a reader can now tell "nothing was written over" from "the sidecar went missing", which a
+required-but-optional field alone could not express.
+
 ## Known limits of the instruments this release ships
 
 * The matched-benign suite that the certification path requires is 420 rows over 140 family ids

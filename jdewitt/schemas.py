@@ -7,6 +7,7 @@ answers.py; when a writer version bumps, both the const version and the schema
 bump together or nothing is silent.
 """
 import json
+import re
 from pathlib import Path
 
 # The board report is the one contract whose shape changed under reports that are
@@ -1139,7 +1140,20 @@ SCHEMAS = {
             # Per-step shape: the required keys of each step's evidence are declared in
             # ROUTE_EVIDENCE_KEYS and checked next to this table, because JSON Schema
             # cannot key a shape on the value of a sibling field.
-            'evidence': {'type': 'object'},
+            'evidence': {
+                'type': 'object',
+                'description': (
+                    'The measurements a step made, keyed by step (see ROUTE_EVIDENCE_KEYS). '
+                    "For step `apply`: `original_sha256` is the INPUT artifact's digest and "
+                    'is always a 64-hex string, because the input has a digest whether or not '
+                    'this step modified it. `revert_sidecar` names the file that restores the '
+                    'input, and is `null` ONLY when the edit went to a new file '
+                    '(`in_place: false`), in which case `revert_note` must say so -- there is '
+                    'nothing to revert because nothing was written over. A null sidecar with '
+                    '`in_place: true`, or a null with no note, is refused as '
+                    'ROUTE_APPLY_REVERT_UNEXPLAINED: a required field that can be null is only '
+                    'safe when the null has exactly one meaning.'),
+            },
             'risks': {'type': 'array',
                       'items': {'type': 'object',
                                 'required': ['code', 'severity', 'detail'],
@@ -3086,6 +3100,54 @@ def route_problems(document):
             problems.append(f'ROUTE_EVIDENCE_INCOMPLETE: a {document.get("step")} report must '
                             f'carry {absent} in its evidence block: the step measured them and '
                             'dropping one leaves a record nobody can check')
+    if document.get('step') == 'apply' and isinstance(evidence, dict):
+        problems.extend(_apply_evidence_problems(evidence))
+    return problems
+
+
+def _apply_evidence_problems(evidence: dict) -> list[str]:
+    """An apply report states its input digest, and its revert sidecar or the reason for none.
+
+    `revert_sidecar` was required as a string, which made the contract unable to express a
+    legitimate success: `route apply --out edited.gguf` writes the edit to a new file, never
+    touches the input, and therefore has no sidecar to name. The command refused with
+    ROUTE_EVIDENCE_INCOMPLETE on its own documented invocation (README.md:98).
+
+    The fix is not "drop the field" - the field is required because an in-place apply
+    without a sidecar is an edit a user cannot undo, which is the worst thing this tool
+    could emit. It is: keep it required, let it be `null` for exactly one reason, and make
+    the record SAY that reason. A null is legal only with `in_place: false` and a
+    non-empty `revert_note`; anything else is refused by name.
+    """
+    problems = []
+    digest = evidence.get('original_sha256')
+    if not isinstance(digest, str) or re.fullmatch(r'[0-9a-f]{64}', digest) is None:
+        problems.append(
+            'ROUTE_APPLY_INPUT_DIGEST_INVALID: an apply report must carry the input '
+            "artifact's sha256 as 64 lowercase hex characters, whether or not the step "
+            f'modified it (got {digest!r}); the digest is what ties the edit to the bytes '
+            'it was planned against')
+    sidecar = evidence.get('revert_sidecar', '<absent>')
+    in_place = evidence.get('in_place')
+    if sidecar is None:
+        note = evidence.get('revert_note')
+        if in_place is not False:
+            problems.append(
+                'ROUTE_APPLY_REVERT_UNEXPLAINED: revert_sidecar is null but in_place is '
+                f'{in_place!r}; a null sidecar is legal only when the edit went to a new '
+                'file (in_place: false), because an in-place edit with no sidecar is an '
+                'edit the user cannot undo')
+        elif not isinstance(note, str) or not note.strip():
+            problems.append(
+                'ROUTE_APPLY_REVERT_UNEXPLAINED: revert_sidecar is null with no revert_note; '
+                'a null must say why in one sentence (the input was not modified, so there '
+                'is nothing to revert), or the next reader cannot tell it from an edit that '
+                'lost its sidecar')
+    elif not isinstance(sidecar, str) or not sidecar.strip():
+        problems.append(
+            'ROUTE_APPLY_REVERT_INVALID: revert_sidecar must be the path that restores the '
+            f'input, or null with a revert_note when the input was not modified (got '
+            f'{sidecar!r})')
     return problems
 
 
