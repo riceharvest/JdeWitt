@@ -437,11 +437,18 @@ def multimodal_inputs(processor, row, text, device):
     embeddings. That is the whole claim of a multimodal capture here -- the text
     backbone conditioned on the media, never the media encoder's internals.
     """
+    # The row decides, not the checkpoint: a PLAIN TEXT row on a text-only checkpoint has
+    # no media to render, so a missing processor is not a failure for it. Raising here
+    # before reading row["inputs"] discarded every row of every text-only suite and
+    # reported that as success (rows_read 2, records_written 0), which blocked the whole
+    # capture -> plan -> gate -> apply -> verify walk.
+    inputs = row.get("inputs") or {}
+    if not (inputs.get("image") is not None or inputs.get("audio") is not None):
+        return None, {"media": None, "reason": "text row: no image or audio input to render"}
     if processor is None:
         raise ValueError("this row carries image/audio inputs but the checkpoint has no "
                          "processor, so the media cannot be rendered; refusing rather than "
                          "capturing the prompt text alone and calling it multimodal")
-    inputs = row.get("inputs") or {}
     kwargs, provenance = {}, {}
     images = inputs.get("image")
     audios = inputs.get("audio")

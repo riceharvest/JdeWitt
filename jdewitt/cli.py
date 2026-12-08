@@ -1541,6 +1541,10 @@ def build_parser():
     rt.add_argument('--delta-gguf',type=Path)
     rt.add_argument('--out',type=Path,help='apply: edited artifact (default <artifact>-edited.gguf)')
     rt.add_argument('--in-place',action='store_true',help='apply: replace the input via a whole-file revert sidecar')
+    rt.add_argument('--force-certify',action='store_true',
+        help='certify: proceed even though verify failed, and RECORD the override in the packet '
+             '(route_checks.forced names the failed checks). Nothing is hidden by this flag; it '
+             'exists so an override is visible instead of silent')
     rt.add_argument('--reasoning',choices=('on','off'),default=None,
         help='reasoning mode for the measurement stages: on = thinking enabled, uncapped reasoning '
              'budget, official sampling (temperature 1.0, seed 0), trace captured per row; off = greedy. '
@@ -2706,6 +2710,13 @@ def main():
         elif args.command=='route':
             from .route import route_command
             result=route_command(args)
+            # A verify whose computed verdict is false is a FAILING check, not a report:
+            # it used to exit 0 with ok:false while its own decision block still said
+            # certify, so the red could walk into a certificate. Same for a gate that
+            # did not clear its floor.
+            if isinstance(result,dict) and getattr(args,'step',None)=='verify' \
+                    and result.get('ok') is False:
+                exit_code=1
         elif args.command=='fit':
             # fit_command checks torch only after its operand pre-flight, so a
             # missing --records/--self-check refuses without importing a runtime.
@@ -3012,6 +3023,18 @@ def main():
             error['next']=e.next
         print(json.dumps({'error':error}),file=sys.stderr)
         raise SystemExit(1) from e
+    except SystemExit as exit_:
+        # `raise SystemExit("prose")` anywhere in the library prints the string to stderr
+        # and leaves stdout EMPTY: no code, no envelope, nothing an agent can branch on.
+        # A refusal is a JSON document, so a string SystemExit becomes one here.
+        if exit_.code is None or isinstance(exit_.code, int):
+            raise
+        error={'code':'REFUSED_WITH_PROSE','type':'SystemExit','message':str(exit_.code),
+               'command':getattr(args,'command',None),
+               'note':('this path raised SystemExit with a message instead of a typed refusal; '
+                       'the message is carried verbatim so it is not lost')}
+        print(json.dumps({'error':error}),file=sys.stderr)
+        raise SystemExit(1) from exit_
     except Exception as e:
         # The last resort, and the reason it exists: an exception nobody classified
         # used to escape as a traceback on stderr with an EMPTY stdout, which breaks
