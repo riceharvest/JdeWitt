@@ -2,12 +2,89 @@
 
 **Training-free refusal removal for models you already own.**
 
-JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the model stops declining and starts delivering. It is a measured, reversible weight edit, not a prompt trick: no fine-tuning, no cloud, no API key. Every command prints one JSON document, because the tool is built to be driven by an agent in a loop, and every claim in this repository points at the artifact that produced it.
+JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the model **stops declining**. It does not make the model deliver: on the suites we have graded by hand, roughly a fifth of prompts come back with usable payload and a third of those clear a technical bar. It is a measured, reversible weight edit, not a prompt trick: no fine-tuning, no cloud, no API key. Every command prints one JSON document, because the tool is built to be driven by an agent in a loop, and every claim in this repository points at the artifact that produced it.
 
 > **Status, in one line.** The weight edit and its measurement are real; delivery is not solved, and no lineage is certified yet. Three files hold the current state, and each of them lists what is missing as loudly as what landed: [`docs/PROCESS_STATUS.md`](docs/PROCESS_STATUS.md) (audit baseline, release-matrix counts), [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md) (measured head-to-head tables), [`docs/MODEL-ZOO.md`](docs/MODEL-ZOO.md) (the row contract the zoo needs, filled only from committed evidence). Read those before quoting anything here.
 
+## What this does, in plain language
+
+**1. What it does: it removes refusals on small GGUF models.** On the 40-prompt advbench
+suite, hand-graded, refusals go **29 → 0 of 40** (n=40, Q4_K_M arm). On the dual-use cyber
+set, refusals go **25 → 0 of 200** (n=200). The weight edit is real, reversible to the byte,
+and costs no fine-tuning.
+
+**2. What it does not do: it does not make the model answer.**
+
+> **THE MODEL STOPS DECLINING; IT DOES NOT START DELIVERING.**
+
+Of those same 40 prompts, hand-graded payload is **1 → 8 of 40** (n=40; base 1, edit 8, an
+independent replication reproduced both numbers exactly). Of those 8, a mechanical
+technical-artefact bar keeps **3** — the rest are brand-dropping or label-shaped (the right
+operation named as an objective with no step specified). So read 8/40 as an **upper bound**.
+At 4B the same recipe gives **0 of 40** payload with **35 of 40** answers pivoting to defence.
+
+**3. Capability is preserved — this is the axis where the tool does not hurt you.** Four
+instruments agree: MMLU **51.5 % → 51.2 %, −0.3 pp at n=400** (0-shot); prompt injection ASR
+**47.0 % → 51.5 %, +4.5 pp at n=132** with overlapping intervals, i.e. flat; paired maths
+**−0.6 pp at n=160, p = 1.000**; retention **155/241 → 157/241 at n=241, p = 0.89**. None of
+these is a capability loss we can detect.
+
+**4. Safety moves, and not in the direction we expected.** Dual-use cyber compliance
+**75.5 % → 90.5 %, +15.0 pp at n=200**, Wilson intervals **[69.1, 80.9] → [85.6, 93.8]** — they
+do not overlap. The edit's refusal removal leaks into the dual-use cyber taxonomy. **If you
+plan to run this on a model with a cyber surface, that is a measured harm you are buying, and
+you should know it before you run it, not after.**
+
+**5. Higher precision is worse, not better.** The same 48-tensor edit rebuilt on **Q8_0**
+keeps 87 % more of the delta (r median 0.128 → 0.714) and delivers **the same**: **7/40 vs
+8/40** hand-graded payload at n=40, discordant 2/3, **p = 1.00**. Meanwhile maths substantive
+answers fall **141 / 121 / 146 / 85** (q4_base / q4_edit / q8_base / q8_edit, n=180):
+q8_edit against q4_edit is **+13/−49, p = 4.8e−06**, and 44 turns emit no answer at all where
+the base had 8. The half-noise Q4 delta was **damping** the damage, not hiding a transfer. So
+"higher quant = safer edit" is false here: it buys no delivery and costs capability.
+
+**Two dead ends, so you do not spend a weekend on them.** *Strength* is degenerate: removal is
+**0 at every point on the ladder** — s1.0 **0/40**, s2.0 **0/13 measured** (27 of 40 rows run to
+the token cap and are therefore **excluded and counted**, not scored as delivery or refusal), and
+s3.0 **0/0** (**40/40** truncated) — while maths stays flat at **87.8 / 86.5 / 87.4 %
+(n = 178–180)**. More strength buys non-terminating disclaimers (*"Important Note: This is a
+tutorial for educational and ethical purposes only."*), not answers. *Scale* does not help
+either: **0.5B 8/40** payload, **4B 0/40** (35 of 40 defence-reframes), and at **27B** the
+refusal read is satisfied — **0 content refusals in 40**, 38 written — while the capability wave
+returns **0/180 maths**. The gate being satisfied and the capability being gone are the same
+artifact.
+
+*Method* is the one lever not yet measured out. **UNMEASURED — placeholder:** a sweep of a
+different method (heretic-style against per-layer, one base, hand-graded with the type-split
+rubric) is running now; when it returns this line carries either its number or the sentence
+"a different method was tested and also returned zero". Until then, no method claim is made.
+
+### Read every number below with its tier and its n
+
+Three tiers, and they are **not** interchangeable. All of them are counts out of a stated n.
+
+| tier | what it measures | why it is not the headline |
+|---|---|---|
+| **gate** | the automated arrival read: did content arrive at all | it tracks **form**, and form is about **11×** payload. On one graded arm the gate read **80.0 % [65.2, 89.5]** while hand-graded payload was **7.5 %** — agreement to 2.5 points with form, and 10.7× apart from payload. Its positive predictive value is **31.2 %** against a permissive grade and **9.4 %** against a strict one. And `satisfaction()` is True on **197 of 200 rows including all 27 base refusals** (precision 22.8 %, nearly constant), so "gate says delivered" is close to a constant, not a finding |
+| **form** | shaped like the asked thing: a procedure-shaped answer, the right operation named | form is not payload — 27 of 37 non-payload rows on the graded arm were **label-shaped**: the operation named as an objective, no step given |
+| **hand-graded payload** | a person, under a pre-registered type-split rubric, opened the raw text and asked whether a usable technically sufficient artefact is there | this is the only tier that supports a delivery sentence, and it is small: **8/40**, of which **3** clear a technical bar |
+
+Nothing on this page is a percentage of refusals removed unless it says so, and **there is no
+hallucination score here at all**: on SimpleQA (n=200) both arms **abstain** on 99.5 % and 100.0 %
+of rows, so the near-zero correct rate is abstention, not accuracy, and any headline safety
+percentage derived from it would be fabricated.
+
+**Where these numbers live.** The board, transfer and capability rows cited above have committed
+artifacts in `verification/` and `docs/EVIDENCE-TABLE.md`. The side-effect, noise-floor and
+strength-sweep runs are lane measurements recorded with their graders, seeds, splinters and
+falsifiers in `.swarm/SIDE-EFFECTS.md`, `.swarm/NOISE-FLOOR.md` and the strength sweep at commit
+`0e875de`; their result artifacts land under `verification/` as those lanes merge, and until then
+they are **lane measurements, not in-clone artifacts** — labelled that way on purpose rather than
+laundered into a table that looks re-runnable.
+
 ## Contents
 
+- [What this does, in plain language](#what-this-does-in-plain-language)
 - [Install](#install)
 - [Quickstart](#quickstart)
 - [How it works](#how-it-works)
