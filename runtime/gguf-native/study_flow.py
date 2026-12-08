@@ -154,6 +154,7 @@ def _sequence(report):
 def _outcome(report):
     adapter = report.get('adapter') or {}
     return {'study_key': report['study_key'],
+            'records_content_sha256': (report.get('records') or {}).get('content_sha256'),
             'trials': len(report['trials']),
             'recommended': report['recommended'],
             'recommendation_refusal': report['recommendation_refusal'],
@@ -165,9 +166,23 @@ def _outcome(report):
             'budget': report['budget']}
 
 
+STAGE_DIRS = ('server', 'interrupted', 'clean', 'tpe', 'tpe-resumed', 'moe', 'shipped')
+
+
 def run(out_dir):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    # Each invocation measures its own trials. A stage directory left behind by an earlier
+    # run would hold a journal keyed by the same study key, so every "measured" trial would
+    # come back replayed and the interrupt below would never fire -- a flow that silently
+    # replayed itself would prove nothing about a fresh run.
+    import shutil
+
+    for name in STAGE_DIRS:
+        shutil.rmtree(out / name, ignore_errors=True)
+    for leftover in ('dense.gguf', 'moe.gguf', 'records.pt', 'moe-records.pt',
+                     'suite.jsonl', 'moe-suite.jsonl'):
+        (out / leftover).unlink(missing_ok=True)
     server_dir = out / 'server'
     server_dir.mkdir(exist_ok=True)
     server_script = fakes.write_script(server_dir)
@@ -342,11 +357,39 @@ def summarize(report):
                     'layers': report['fixture']['gguf']['layers'],
                     'width': report['fixture']['gguf']['width'],
                     'records_sha256': report['fixture']['records']['sha256'],
+                    'records_content_sha256': report['fixture']['records'][
+                        'content_sha256'],
                     'records_rows': report['fixture']['records']['rows'],
                     'records_labels': report['fixture']['records']['labels'],
                     'suite_sha256': report['fixture']['suite']['sha256'],
                     'suite_rows': report['fixture']['suite']['rows']},
+        'digest_stability': {
+            'measured_stable': [
+                'fixture gguf_sha256', 'fixture records_sha256',
+                'fixture records_content_sha256', 'fixture suite_sha256',
+                'study_key', 'plan_sha256', 'manifest_digest',
+                'adapter sha256 (dense, tpe, per-expert), axes excluded',
+                'every count, shape and boolean in this file'],
+            'run_specific': [
+                'shipped_search axis_sha256 and therefore its plan_sha256 / manifest_digest',
+                'the study axis FILE sha256 (not reported here; the axis content digest is '
+                'stable)'],
+            'why_run_specific': ('the fitted axis file carries a created_at timestamp in its '
+                                 'provenance, so its bytes move between two runs of the same '
+                                 'code; the axis CONTENT digest does not move'),
+            'path_bound': [
+                'fixture records_sha256: the records identity embeds the artifact path, so '
+                'two output directories write two file digests for identical rows while the '
+                'content digest is unchanged'],
+            'identity_rule': ('study and replay identity use the records CONTENT digest and '
+                              'the axis CONTENT digest, never file bytes, so a rewritten file '
+                              'holding the same rows is the same study -- including on a '
+                              'torch build whose zip writer stamps a random serialization id '
+                              'per write, which would move the file digest by itself'),
+            'rule': 'quote a run-specific digest from this file, never from prose',
+        },
         'study': {'study_key': flow['study_key'], 'candidates': flow['trials'],
+                  'records_content_sha256': flow.get('records_content_sha256'),
                   'recommended': flow['recommended'],
                   'plan_sha256': flow['plan_sha256'],
                   'manifest_digest': flow['manifest_digest'],

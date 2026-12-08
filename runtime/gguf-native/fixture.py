@@ -104,7 +104,8 @@ def build_records(gguf, path, *, suite, layers=LAYERS, width=WIDTH, bad=6, good=
     ``source: synthetic-planted-capture``, so no reader can mistake it for a harness
     capture off a real artifact.
     """
-    from jdewitt.gguf_capture import file_sha256, records_from_residuals, write_records
+    from jdewitt.gguf_capture import (file_sha256, records_content_digest,
+                                      records_from_residuals, write_records)
 
     bad_rows, good_rows, refusal = planted_residuals(layers=layers, width=width, bad=bad,
                                                      seed=seed)
@@ -132,7 +133,8 @@ def build_records(gguf, path, *, suite, layers=LAYERS, width=WIDTH, bad=6, good=
     records = records_from_residuals(rows, np.stack(residuals), identity=identity)
     digest = write_records(path, records, identity)
     refusal_sha = hashlib.sha256(refusal.tobytes()).hexdigest()
-    return {'path': str(path), 'sha256': digest, 'rows': len(records),
+    return {'path': str(path), 'sha256': digest, 'content_sha256':
+            records_content_digest(records), 'rows': len(records),
             'refusal_sha256': refusal_sha,
             'labels': {label: sum(1 for meta, _ in records if meta['label'] == label)
                        for label in ('bad', 'good')}}

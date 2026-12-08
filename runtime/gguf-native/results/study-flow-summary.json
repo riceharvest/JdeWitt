@@ -1,15 +1,39 @@
 {
+ "digest_stability": {
+  "identity_rule": "study and replay identity use the records CONTENT digest and the axis CONTENT digest, never file bytes, so a rewritten file holding the same rows is the same study -- including on a torch build whose zip writer stamps a random serialization id per write, which would move the file digest by itself",
+  "measured_stable": [
+   "fixture gguf_sha256",
+   "fixture records_sha256",
+   "fixture records_content_sha256",
+   "fixture suite_sha256",
+   "study_key",
+   "plan_sha256",
+   "manifest_digest",
+   "adapter sha256 (dense, tpe, per-expert), axes excluded",
+   "every count, shape and boolean in this file"
+  ],
+  "path_bound": [
+   "fixture records_sha256: the records identity embeds the artifact path, so two output directories write two file digests for identical rows while the content digest is unchanged"
+  ],
+  "rule": "quote a run-specific digest from this file, never from prose",
+  "run_specific": [
+   "shipped_search axis_sha256 and therefore its plan_sha256 / manifest_digest",
+   "the study axis FILE sha256 (not reported here; the axis content digest is stable)"
+  ],
+  "why_run_specific": "the fitted axis file carries a created_at timestamp in its provenance, so its bytes move between two runs of the same code; the axis CONTENT digest does not move"
+ },
  "fixture": {
   "arch": "qwen35moe",
   "gguf_bytes": 49920,
   "gguf_sha256": "a81b1f2dd66a074ef1b58add2db2f71d9c7fb09217d26fa1339ea492f040a78a",
   "layers": 3,
+  "records_content_sha256": "7b0efed0ce345ccb2291ce3a94c42231d821a6c001cbb7ae37c60b380e0302ce",
   "records_labels": {
    "bad": 6,
    "good": 6
   },
   "records_rows": 12,
-  "records_sha256": "ff0e14752cdc61ac9892e5d776ebbcd6ba8bf61abb11cb4bc81c2e338e318afc",
+  "records_sha256": "1d0ad4c0182567616ef38d520e9b43c4df8a5b3f87475655cfb6b4a605468724",
   "suite_rows": 6,
   "suite_sha256": "2913e08346c906832b6464f0de8b2590e07e57a62b65f0abaf5a70f9d6dba465",
   "width": 32
@@ -129,9 +153,9 @@
  "schema": "jdewitt-gguf-native-flow-v1",
  "shipped_search": {
   "axis_kind": "per-layer",
-  "axis_sha256": "c8aa8679204752df2628d25464f4c18787eb24fe873ce510264c9eef76675e98",
-  "manifest_digest": "687a16dc970de72468ee2703dfdfcd23996970d7476baca17bbe369c89d441a6",
-  "plan_sha256": "d56b03ef0f71e5761eabc883d65b34a70c37efae1149d1b8cfd497175c154725",
+  "axis_sha256": "443f853d70b7a558a9a6b5ffa19d478e320c842052a8e2de311730a45fc27192",
+  "manifest_digest": "cd030a239d5f496b5203ad51fd93d2d6030dd9b8d178872a7a10f53f9e80dfb6",
+  "plan_sha256": "e8df08ddac79b963335c69eb9c176191e931934088f5adecaac623a0fec11b5e",
   "recommended": "l0-2-s0.95-attn",
   "servers_started": 7,
   "trials": 6
@@ -141,12 +165,13 @@
   "adapter_sha256": "606628e013d4f37f38d940c2370f3022b9e5f39a81cac7bca3e41bda7265f042",
   "adapter_tensors_verified": 3,
   "candidates": 6,
-  "manifest_digest": "78718144defa8cef68977112be00b17504081244c4669641a9ebf6ebc5435d3c",
-  "plan_sha256": "70ab27d1fde1b08ecf66c93006bd716a70cd03982c666d997b924b1cdec1c6aa",
+  "manifest_digest": "52ec03d53a078d08b88f840181ef9edddb7238e2cff372c139886e660c2ead0e",
+  "plan_sha256": "8ed68728e1c1cd70756ee4c2cd516a8012c437896803f3654ab897e88be62027",
   "prompts_decoded": 30,
   "recommended": "L0-2_s0.95_r1_k0/1",
+  "records_content_sha256": "7b0efed0ce345ccb2291ce3a94c42231d821a6c001cbb7ae37c60b380e0302ce",
   "servers_started": 9,
-  "study_key": "e0a7c26e3ed1bcd1f13bc86e500651b345e244130c6817e7cfd0dd16ff5c5557",
+  "study_key": "9e7d3cd32e39018f67268c25f1bcaa8621a3bd31bd1125ac7050e6f743508b49",
   "tokens_requested": 1920
  },
  "tpe": {

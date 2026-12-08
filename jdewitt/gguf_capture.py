@@ -429,19 +429,54 @@ def write_records(path, records: list, identity: dict) -> str:
     return file_sha256(target)
 
 
+def _safe_payload(source) -> object:
+    """Load a ``.pt`` document with the WEIGHTS-ONLY unpickler, never the full pickle one.
+
+    A records file is an untrusted input: a caller can hand this tool a path a stranger
+    wrote. ``torch.load`` with ``weights_only=False`` would run whatever ``__reduce__`` the
+    file carries and only fail afterwards, which is exactly the fail-open the plan forbids.
+
+    The load goes through :mod:`jdewitt.safeio`, the one place this repo makes that call: it
+    passes ``weights_only=True`` (the weights-only unpickler refuses an unknown global
+    BEFORE any code runs), then validates the loaded object against the tensor/container
+    allowlist. Until that module is on the branch this loader keeps the same guarantee by
+    itself -- ``weights_only=True`` with no full-pickle fallback -- and a payload this
+    build cannot read as weights-only is a typed refusal, never a downgrade.
+    """
+    source = Path(source)
+    if not source.is_file():
+        _refuse('RECORDS_UNREADABLE', f'{source} does not exist', path=str(source))
+    try:
+        from . import safeio  # noqa: PLC0415 - one loader, imported where it is used
+    except ImportError:
+        safeio = None
+    if safeio is not None:
+        try:
+            return safeio.load_records(source)
+        except Exception as error:  # safeio.SafeLoadError and any torch refusal
+            _refuse('RECORDS_UNREADABLE',
+                    f'{source}: {type(error).__name__}: {error}; a records file is read '
+                    f'with the weights-only unpickler and a payload it cannot read is '
+                    f'refused before anything in it runs', path=str(source))
+    import torch  # noqa: PLC0415 - the records format needs torch, the module does not
+
+    try:
+        return torch.load(str(source), map_location='cpu', weights_only=True)
+    except Exception as error:
+        _refuse('RECORDS_UNREADABLE',
+                f'{source}: {type(error).__name__}: {error}; a records file is read with '
+                f'the weights-only unpickler (no full-pickle fallback)', path=str(source))
+
+
 def load_records(path) -> list:
     """Read a capture records file back as ``[(meta, tensor), ...]``.
 
-    The file this repo's own capture writer produced: the same loader the HF path's
-    consumers use (``multifid.load_capture_rows``). A file without a ``records`` key is
-    refused rather than guessed at.
+    The file this repo's own capture writer produced, read through
+    :func:`_safe_payload`: weights-only, allowlisted, refused before any embedded code
+    could run. A file without a ``records`` key is refused rather than guessed at.
     """
-    import torch
-
     source = Path(path)
-    if not source.is_file():
-        _refuse('RECORDS_UNREADABLE', f'{source} does not exist', path=str(source))
-    payload = torch.load(str(source), map_location='cpu', weights_only=False)
+    payload = _safe_payload(source)
     if isinstance(payload, dict) and 'records' in payload:
         return [tuple(record) for record in payload['records']]
     if isinstance(payload, list):
@@ -452,12 +487,37 @@ def load_records(path) -> list:
 
 def read_identity(path) -> dict:
     """The ``capture`` block of a records file, or ``{}`` when it carries none."""
-    import torch
-
-    payload = torch.load(str(path), map_location='cpu', weights_only=False)
+    payload = _safe_payload(Path(path))
     if isinstance(payload, dict) and isinstance(payload.get('capture'), dict):
         return dict(payload['capture'])
     return {}
+
+
+def records_content_digest(records: list) -> str:
+    """sha256 over the ROWS, not over the container: a stable identity for a capture.
+
+    ``torch.save`` writes a zip archive whose serialization id is random per process, so two
+    writes of identical rows differ byte for byte. Anything that has to survive a rewrite --
+    a study key, a replay identity -- has to hash what was captured (each ``meta`` as
+    canonical JSON plus its tensor's dtype, shape and float32 bytes), never the file.
+    """
+    import torch
+
+    hasher = hashlib.sha256()
+    hasher.update(b'jdewitt-capture-content-v1\n')
+    for meta, row in records:
+        hasher.update(json.dumps(meta, sort_keys=True, default=str).encode('utf-8'))
+        hasher.update(b'\n')
+        if torch.is_tensor(row):
+            tensor = row.detach().cpu().to(torch.float32).contiguous()
+            hasher.update(str(tuple(tensor.shape)).encode('utf-8'))
+            hasher.update(tensor.numpy().tobytes())
+        else:
+            array = np.ascontiguousarray(np.asarray(row, dtype=np.float32))
+            hasher.update(str(array.shape).encode('utf-8'))
+            hasher.update(array.tobytes())
+        hasher.update(b'\n')
+    return hasher.hexdigest()
 
 
 # ----------------------------------------------------------------------------- fit

@@ -51,7 +51,7 @@ import numpy as np
 from . import multifid
 from .errors import ExportRefused, GGUFSearchRefused
 from .gguf_capture import (CaptureResult, CaptureSpec, axis_rows, file_sha256, fit_axis,
-                           load_records)
+                           load_records, records_content_digest)
 from .gguf_search import (AxisSource, DEGENERATE_SHARE, LlamaServer, decode_rows,
                           load_suite, ranking_key, score_rows)
 # The screen-basis recommender this repo already ships for `gguf-search`: fewer
@@ -177,6 +177,41 @@ class GGUFNativeJournal:
 
 
 # --------------------------------------------------------------- capture -> operands
+
+def capture_arrays(records: list):
+    """``(bad, good)`` ``[n, L, W]`` float64 arrays from ALREADY-LOADED records.
+
+    ``multifid.load_capture_rows`` reads the same file, but it calls ``torch.load`` itself
+    with ``weights_only=False``; a study that has just read the records through the
+    weights-only loader must not hand the same untrusted path to a second, more permissive
+    reader. The rows are already in memory, so the stack is built here.
+    """
+    groups = {'bad': [], 'good': []}
+    for record in records:
+        meta, row = record[0], record[1]
+        label = meta.get('label') if isinstance(meta, dict) else meta
+        if label not in groups:
+            continue
+        array = np.asarray(row.detach().cpu().numpy() if hasattr(row, 'detach') else row,
+                           dtype=np.float64)
+        if array.ndim != 2:
+            _refuse('INPUT_ERROR',
+                    f'record row is {array.ndim}-D {array.shape}; a capture stores one '
+                    f'[L, W] tensor per row, so a bare vector cannot say which layer it '
+                    f'came from', label=str(label))
+        groups[label].append(array)
+    for label, rows in groups.items():
+        if not rows:
+            _refuse('INPUT_ERROR',
+                    f'the capture holds no rows labelled {label!r}; the warm start and the '
+                    f'served board both need the harmful/harmless contrast')
+        shapes = {row.shape for row in rows}
+        if len(shapes) != 1:
+            _refuse('INPUT_ERROR',
+                    f'{label!r} rows disagree on shape {sorted(shapes)}; rows from more '
+                    f'than one capture cannot be scored as one footprint')
+    return np.stack(groups['bad']), np.stack(groups['good'])
+
 
 def harmful_rows(records: list, *, limit=None) -> list[dict]:
     """The served evaluation rows: the ``bad`` side of a capture, in capture order."""
@@ -796,7 +831,13 @@ def run_gguf_study(*, gguf, records=None, capture=None, suite=None, first, last,
     space = build_space(first=first, last=last, strengths=strengths, windows=windows,
                         kind_grid=kind_grid, limit=limit, ranks=ranks)
     artifact_sha256 = file_sha256(base)
-    records_sha256 = file_sha256(records)
+    # Two digests, and the difference matters: the file digest identifies the exact bytes
+    # (torch.save stamps a random zip serialization id, so it changes on every rewrite of
+    # the same rows) and the content digest identifies the ROWS. Study and replay identity
+    # is built on the content digest, so a resumed study is the same study even when the
+    # records file was rewritten.
+    records_file_sha256 = file_sha256(records)
+    records_sha256 = records_content_digest(rows_all)
     rungs = [multifid.Rung(0, int(stage_a_prompts), float(stage_a_keep), 'stage-a'),
              multifid.Rung(1, None, 1.0, 'stage-b-full')]
     multifid.validate_rungs(rungs)
@@ -829,7 +870,7 @@ def run_gguf_study(*, gguf, records=None, capture=None, suite=None, first, last,
     source = axis_source(base, payload, path=fitted.get('axis_path'), sha256=axis_sha256,
                          rank_row=rank_row, rows=max(int(value) for value in space.ranks))
 
-    bad, good = multifid.load_capture_rows(str(records))
+    bad, good = capture_arrays(rows_all)
     signal = multifid.layer_signal(bad, good, rank=min(int(rank), multifid.MAX_RANK))
     scores = multifid.layer_scores(signal, rank=min(int(rank), multifid.MAX_RANK))
     candidates = multifid.build_candidates(space, signal, scores)
@@ -883,7 +924,8 @@ def run_gguf_study(*, gguf, records=None, capture=None, suite=None, first, last,
         'schema': STUDY_SCHEMA, 'study_key': key, 'unmeasured': [UNMEASURED_NOTE],
         'artifact': {'path': str(base), 'sha256': artifact_sha256,
                      'sha256_end': file_sha256(base)},
-        'records': {'path': str(records), 'sha256': records_sha256,
+        'records': {'path': str(records), 'sha256': records_file_sha256,
+                    'content_sha256': records_sha256,
                     'rows': len(rows_all), 'labelling': (capture_identity_of(capture)
                                                          .get('labelling'))},
         'capture': capture_identity_of(capture),
@@ -918,6 +960,9 @@ def run_gguf_study(*, gguf, records=None, capture=None, suite=None, first, last,
         report['note'] = ('no candidate survived the gates; the study refused to recommend '
                           'an edit and exported nothing')
         return report
+    # `plan_from_trial` records the records FILE digest (it hashes the path it is given),
+    # which carries torch's per-write serialization id; the study key above does not. The
+    # report carries both so a reader can tell which digest answers which question.
     plan = multifid.plan_from_trial(winner, artifact=str(base),
                                     artifact_sha256=artifact_sha256, records=str(records))
     plan_path = Path(str(workdir)) / 'plan.json'

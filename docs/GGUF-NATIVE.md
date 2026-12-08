@@ -34,8 +34,9 @@ records_from_residuals(rows, residuals, *, identity, answers=None, shapes=None, 
     -> [(meta, tensor), ...]
 record_meta(row, *, shape=..., answer='', label=None, labelling='answer-shape') -> dict
 write_records(path, records, identity) -> sha256      # the HF capture's own file shape
-load_records(path) -> [(meta, tensor), ...]
+load_records(path) -> [(meta, tensor), ...]           # weights-only, allowlisted, fail-closed
 read_identity(path) -> dict
+records_content_digest(records) -> sha256             # the rows, not the container
 fit_axis(records, *, method='mean', rank=1, kinds=None, out_path=None) -> {payload, axis_sha256, axis_path}
 axis_rows(payload) -> (n_layers, rank, width) float32
 verify_records_contract(records, *, fields=None) -> {fields, count, rows_checked}
@@ -105,6 +106,54 @@ repository). Two refusals, both before any row is captured:
 
 The refusal carries both commits, so the fix is one checkout. There is deliberately no
 override: rows nobody can attribute to a revision are not rows this tool will fit.
+
+## Untrusted input: every `.pt` read is weights-only
+
+A records path is a caller-supplied file. `torch.load(..., weights_only=False)` runs whatever
+`__reduce__` the file carries and only fails afterwards, so a refusal that arrives after the
+code ran is not a refusal. Every `.pt` read on this path -- `load_records`, `read_identity`
+and therefore `run_gguf_study` -- goes through one loader, `gguf_capture._safe_payload`:
+
+- it calls `jdewitt.safeio.load_records` when that module is present (weights-only load plus
+  the tensor/container allowlist: the repo's single place for that call);
+- otherwise it calls `torch.load(..., weights_only=True)` itself, with **no full-pickle
+  fallback** -- a payload this build cannot read as weights-only is a typed
+  `RECORDS_UNREADABLE` refusal, never a downgrade;
+- either way the failure is reported in this module's own vocabulary, so a caller reads one
+  refusal set across capture, study and export.
+
+The study also stopped calling `multifid.load_capture_rows`, which reads the same file with
+`weights_only=False`: the rows are stacked in memory (`gguf_native.capture_arrays`) from the
+payload the safe loader already returned, so an untrusted path is never handed to a second,
+more permissive reader.
+
+Proved with a marker payload whose `__reduce__` returns a callable that writes a marker
+file, so the side effect can only happen at LOAD time (`torch.save` alone does not trigger
+it). The probe is committed -- `runtime/gguf-native/marker_probe.py`, whose report is
+`runtime/gguf-native/results/marker-probe.json` -- and exits non-zero if any loader executes
+it:
+
+```bash
+python runtime/gguf-native/marker_probe.py \
+    --json runtime/gguf-native/results/marker-probe.json
+```
+
+```
+load_records  refused=True  code=RECORDS_UNREADABLE  marker_written=False
+read_identity refused=True  code=RECORDS_UNREADABLE  marker_written=False
+control, same file, torch.load(weights_only=False)
+              refused=False                          marker_written=True
+pass: True
+```
+
+The control row is the point: the same file, read the old way, does not refuse and runs the
+embedded callable. `run_gguf_study` reaches the records only through `load_records`, so the
+study inherits the refusal.
+
+Two unsafe reads remain on paths this lane does not own and must not edit:
+`gguf_search.load_axis_source` (the axis loader @p1 is rewriting for exactly this, and the
+reason this lane's `gguf-search` bridge cannot claim that path) and
+`multifid.load_capture_rows` (used by `spanfit`/`search`, not by this study any more).
 
 ## Records contract: the same one `jdewitt capture` writes (task 5.1)
 
@@ -238,9 +287,10 @@ a different operator wearing the same name.
 Two digests carry the guarantee, and both are content digests rather than wall-clock or
 file-byte digests:
 
-- `study_key` = sha256 over `{schema, artifact path, artifact sha256, records sha256,
-  config}` where `config` is the space, rungs, gates, method, rank, kinds, tokens, sampler,
-  capture identity, suite digest and target;
+- `study_key` = sha256 over `{schema, artifact path, artifact sha256, records CONTENT
+  digest, config}`, where `config` is the space, rungs, gates, method, rank, kinds, tokens,
+  sampler, capture identity, suite digest and target, and the records digest is
+  `records_content_digest` -- the rows, not the file;
 - `trial_key` = sha256 over `{study_key, candidate id, rung index, axis_digest}`, where
   `axis_digest` hashes the fitted direction **numbers**. The axis *file* carries a
   `created_at` timestamp in its provenance, so hashing the file would make every resumed
@@ -269,11 +319,23 @@ Measured on the fixture flow (numbers from
 The 5.4 acceptance is the last four rows: an interrupted and an uninterrupted search produce
 the same trial sequence and the same final artifact hash.
 
-One honest caveat: the study key is bound to the *records file's* digest, and
-`torch.save` writes a zip archive with a random serialization id, so re-capturing the same
-rows produces a different file digest (and therefore a different study key) on purpose —
-different file, different provenance. Resuming an interrupted study on the same records file
-is exact; that is the case task 5.4 states.
+### Which digests are stable, measured
+
+Two identical runs of the flow into one directory, diffed field by field (the same table is
+in `runtime/gguf-native/results/study-flow-summary.json` under `digest_stability`):
+
+- **stable**: the fixture GGUF digest, the records file digest, the records content digest,
+  the suite digest, `study_key`, `plan_sha256`, `manifest_digest`, every adapter digest, and
+  every count, shape and boolean;
+- **run-specific**: the shipped search's axis file sha256 and therefore its plan and manifest
+  digests -- the fitted axis file carries a `created_at` timestamp in its provenance, so its
+  *bytes* move between runs while its *content* digest does not;
+- **path-bound**: the records file digest also embeds the artifact path, so two output
+  directories write two file digests for identical rows.
+
+Identity therefore follows content, not bytes: a rewritten records file holding the same rows
+is the same study, on any torch build -- including one whose zip writer stamps a random
+serialization id per write, which would move the file digest by itself.
 
 ## The committed fixture flow
 
@@ -285,7 +347,8 @@ python runtime/gguf-native/study_flow.py \
 ```
 
 Needs a torch-enabled interpreter (`numpy`, `gguf` and `torch`); no GPU, no model, no
-network, no token. It takes a few seconds and runs, in order: the fixture GGUF + planted
+network, no token. It clears its own stage directories first, because a journal left behind
+by an earlier run would replay every trial and the interrupt below would never fire. It takes a few seconds and runs, in order: the fixture GGUF + planted
 capture + suite; one study interrupted at server start 4 and resumed to completion; the same
 study uninterrupted; the TPE study interrupted at server start 3 and resumed; the per-expert
 3-D adapter and its verification; the merged export; and the shipped
