@@ -177,3 +177,34 @@ same axis + same flags rewrite to the same output sha256"* — unless that sente
 - the fix at source is either a deterministic (order-fixed) reduction in the per-target
   projection, or a recorded `runtime` block naming python/numpy/torch/gguf versions **and the
   BLAS thread count**, which is exactly what the evidence-identity defect needs anyway.
+
+## Addendum 2026-12-08T17:18Z - the same digest at master 3ddfe44
+
+Control C, run on this host against a worktree rebased onto master **3ddfe44**
+(jdewitt code identical to 3ddfe44; HEAD at run time `ef770d1`, only runbook and
+results files added after it). Same command as controls A and B, same axis file
+(`runbook/inputs/axis-h2h27.pt`, sha256 `ddae0da8...`):
+
+    /tmp/v27/bin/python -m jdewitt edit --gguf /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf \
+        --axes runbook/inputs/axis-h2h27.pt --per-target --scale 4.0 --edit-type auto --apply \
+        --out /mnt/ssd/jw-27b/repro-master.gguf
+
+```
+START 16:52:38Z
+EXIT=0
+d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac  /mnt/ssd/jw-27b/repro-master.gguf
+END 17:18:17Z
+```
+
+25 min 39 s, numpy 2.5.5 / torch 2.15.0+cpu, delivered `min_cos` 0.9601 and
+`mean_cos` 0.9634 over 12 edited tensors - the same readings as control A.
+
+Two conclusions:
+1. The certified digest is **not** a 55e1f06-only fact. The edit path at master
+   3ddfe44 reproduces `d8e1a689...` on the authoring host, so the packet's
+   artifact identity survives the commit move.
+2. The rented L40S still produces `f5717e36...` from the same code, inputs and
+   flags. The divergence is the host (CPU/BLAS and thread count), not the commit,
+   not the axis file, not the merge order. `d8e1a689...` is reproducible here and
+   only here - which is exactly why the certification waves transport its bytes
+   instead of re-running the edit.
