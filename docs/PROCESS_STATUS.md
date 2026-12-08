@@ -305,6 +305,7 @@ python3 scripts/evidence_map.py --check
 python3 scripts/architecture_config_audit.py
 python3 scripts/digest_audit.py
 python3 scripts/status_page.py --check
+python3 scripts/absence_audit.py
 python3 scripts/behavioral_smoke.py
 ```
 
@@ -316,6 +317,16 @@ have quoted a number and did not — and a page quoting another file's stale out
 read as asserting it, which is why the fix for that case is deleting the sentence
 rather than correcting the quote. Both are reasons to point at the artifact instead
 of copying it, which is what the release-matrix section above now does.
+
+`absence_audit.py` is the third of the same family: a doc may not call a method absent
+while the package ships it. The authority is `jdewitt.methods.method_catalog()` — a
+method whose status is `implemented` may not be described as absent, `lab-reference-only`
+must be described as lab-only, and a small alias map covers shipped prose names that have
+no catalogue row (bias projection ships as `ggufio.project_tensors_inplace` and
+`ggufio.sibling_bias_edits`, and both are re-checked against the tree on every run so the
+map cannot rot). It reads one line at a time and matches only where the method is the
+subject of the absence claim, which is how it stays quiet on `the flag is absent` or a
+competitor's `not implemented:` column.
 
 `status_page.py --check` covers the other two facts this page states about itself: the
 commit it is written against and the package version, both generated from the tree

@@ -20,12 +20,16 @@ says, and also when the page's ``<!-- digest-audit: commit NAME -->`` pin names 
 different commit from the block: the digests below the block are claims about *that*
 commit, so a block and a pin that disagree describe two trees at once.
 
-`--write` regenerates the block from `pyproject.toml` and the current `HEAD`, and
-moves the digest pin with it. It does not touch the digests themselves — recomputing
+`--check` resolves the commit the page names — its digest pin — not `HEAD`, because a
+page that states a baseline is a claim about that commit and must be able to be green
+in the same commit that contains it. `--commit NAME` overrides.
+
+`--write` regenerates the block from `pyproject.toml` and `HEAD`, and moves the digest
+pin with it. It does not touch the digests themselves — recomputing
 those is a read of the named commit's blobs, which is `scripts/digest_audit.py`'s job,
 and it will fail loudly if a row no longer recomputes.
 
-    python3 scripts/status_page.py --check    # the gate
+    python3 scripts/status_page.py --check    # the gate: resolves the page's own pin
     python3 scripts/status_page.py --write    # re-baseline the page to HEAD
 """
 from __future__ import annotations
@@ -57,6 +61,22 @@ def version():
     return found.group(1)
 
 
+def page_commit(text, override=None):
+    """The commit the page describes: its own pin, unless told otherwise.
+
+    A page that states a baseline commit is making a claim about *that* commit, and
+    the digest gate below it resolves the same name. Defaulting to HEAD made the gate
+    impossible to pass on the tree that contains it: committing the baseline block
+    moved HEAD, so the block started naming a commit that was no longer HEAD. The
+    default is therefore the page's own pin, `--commit` overrides it, and the gate
+    still refuses when the block and the pin name different commits.
+    """
+    if override:
+        return override
+    found = PIN.search(text)
+    return found.group(1) if found else 'HEAD'
+
+
 def baseline(name='HEAD'):
     """(short name, subject) for the commit the page describes."""
     sha = git('rev-parse', '--short', name)
@@ -86,16 +106,17 @@ def main(argv=None):
     parser.add_argument('--write', action='store_true',
                         help='regenerate the block and move the digest pin to HEAD')
     parser.add_argument('--check', action='store_true', help='verify the block (default)')
-    parser.add_argument('--commit', default='HEAD', help='commit the page describes')
+    parser.add_argument('--commit', help='commit the page describes (default: its own pin)')
     args = parser.parse_args(argv)
     text = PAGE.read_text()
+    target = page_commit(text, args.commit)
     start, end = spans(text)
-    expected = block(args.commit)
+    expected = block(target)
 
     if args.write:
         if start == -1 or end == -1:
             raise SystemExit(f'{PAGE.name}: no generated block to replace; paste it after the title')
-        sha, _ = baseline(args.commit)
+        sha, _ = baseline(target)
         updated = text[:start] + expected + text[end + len(END):]
         pin = PIN.search(updated)
         if pin and pin.group(1) != sha:
@@ -121,7 +142,7 @@ def main(argv=None):
             print(f'  {line}', file=sys.stderr)
         print('  fix with: python3 scripts/status_page.py --write', file=sys.stderr)
         failures += 1
-    sha, _ = baseline(args.commit)
+    sha, _ = baseline(target)
     pin = PIN.search(text)
     if pin is None:
         print(f'{PAGE.relative_to(ROOT)}: no digest-audit pin; the digests below claim '
