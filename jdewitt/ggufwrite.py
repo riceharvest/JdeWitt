@@ -61,6 +61,11 @@ def parse_container(path):
             raise ValueError(f'{path} is GGUF version {version}; this writer handles 3')
         tensor_count = struct.unpack('<Q', handle.read(8))[0]
         kv_count = struct.unpack('<Q', handle.read(8))[0]
+        # A corrupted count field makes the loops below read far past the file: the
+        # struct reads raise struct.error or, on a huge count, MemoryError, which
+        # reached the user as a traceback (dogfood F18). Validate first, then parse.
+        from .gguf_header import validate as _validate_header
+        _validate_header(path)
         kv_start = handle.tell()
         alignment = 32
         for _ in range(kv_count):
