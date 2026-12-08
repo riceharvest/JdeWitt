@@ -228,6 +228,158 @@ def _record_step(state, step, report, options):
     state['updated_at'] = _now()
 
 
+# The contract of every stage, in one table. It exists because "what do I pass this
+# step" is the question an agent gets wrong: the operands are read from the state
+# file when they were passed once, so a step that looks optional is not, and a step
+# that looks required may already be satisfied. Naming the required inputs, the
+# current state, the exact command, the expected output and the refusal codes per
+# stage turns that into a field instead of an inference.
+STAGE_CONTRACT = {
+    'survey': {
+        'requires': {'--gguf': 'readable GGUF artifact (header only, never decoded whole)',
+                     '--workdir': 'optional: defaults to <artifact>.route'},
+        'optional': {'--records': 'capture .pt, surveyed for separability and identity',
+                     '--axes': 'imported axis .pt',
+                     '--bank': 'digest-pinned bank directory',
+                     '--entry': 'bank entry key, with --bank',
+                     '--delta-gguf': 'explicit delta GGUF'},
+        'produces': ('survey.json', 'route.json (atomic; the state every later step reads)'),
+        'expected_output': 'tensor-type census, writeback map and widths, input readiness, '
+                           'per-layer separability, coded risks, and the plan command',
+        'refusal_codes': ('ROUTE_INPUT', 'INPUT_ERROR', 'FILE_NOT_FOUND'),
+        'resets': 'a survey drops the plan/gate/apply/verify/certify records of a previous run',
+    },
+    'plan': {
+        'requires': {'state': 'a survey of the same workdir (state file present)',
+                     'one_of': ('--records', '--axes', '--bank', '--delta_gguf')},
+        'optional': {'--shape': 'perlayer (default) or shared',
+                     '--rank': 'subspace rank (default 1)',
+                     '--scale': 'requested strength (default 1.0)',
+                     '--axis_space': 'output (default) or input',
+                     '--layers': "footprint 'a-b'",
+                     '--min_cos': 'realized-edit floor (default 0.95)'},
+        'produces': ('plan.json',),
+        'expected_output': 'chosen method, per-tensor rows, codec preview and cost, the exact '
+                           'gate command',
+        'refusal_codes': ('ROUTE_ORDER', 'ROUTE_STALE', 'ROUTE_INPUT', 'NO_VERIFIED_ADAPTER',
+                          'FILE_NOT_FOUND'),
+        'resets': 'a plan drops the gate/apply/verify/certify records',
+    },
+    'gate': {
+        'requires': {'state': 'a plan of the same workdir',
+                     'artifact': 'the same sha256 the plan was computed on'},
+        'optional': {'--edit_type': 'auto (ladder over storage types) or one type'},
+        'produces': ('gate.json', '<workdir>/candidates/<type>/*'),
+        'expected_output': 'FULL-footprint realized cos per storage type, the winning candidate '
+                           'and its sha256',
+        'refusal_codes': ('ROUTE_ORDER', 'ROUTE_STALE', 'ROUTE_INPUT', 'CODEC_FLOOR',
+                          'REWRITE_PLAN'),
+        'resets': 'a gate drops the apply/verify/certify records',
+    },
+    'apply': {
+        'requires': {'state': 'a gate of the same workdir with a winner',
+                     'winner': 'the gated candidate file still present and unchanged'},
+        'optional': {'--out': 'edited artifact path (default <artifact>-edited.gguf)',
+                     '--in_place': 'replace the input through a whole-file revert sidecar'},
+        'produces': ('apply.json', 'the edited GGUF (copied, only edited tensors re-encoded)',
+                     'the revert sidecar when --in_place'),
+        'expected_output': 'promoted artifact path, sha256, byte size, untouched-tensor identity '
+                           'and the verify command',
+        'refusal_codes': ('ROUTE_ORDER', 'ROUTE_STALE', 'FILE_EXISTS', 'ROUTE_INPUT'),
+        'resets': 'an apply drops the verify/certify records',
+    },
+    'verify': {
+        'requires': {'state': 'an apply of the same workdir',
+                     'artifact': 'the edited artifact present and unchanged'},
+        'optional': {},
+        'produces': ('verify.json',),
+        'expected_output': 're-read confirmation that the edited artifact carries the gated edit '
+                           'and that every untouched tensor is byte-identical',
+        'refusal_codes': ('ROUTE_ORDER', 'ROUTE_STALE', 'VERIFY_MISMATCH'),
+        'resets': 'nothing: verify never rewrites the artifact',
+    },
+    'certify': {
+        'requires': {'state': 'a verify of the same workdir',
+                     'evidence': 'saved wave/board evidence for the arm being certified'},
+        'optional': {},
+        'produces': ('certify.json', 'packet.json'),
+        'expected_output': 'the certification packet, or a typed refusal naming the evidence that '
+                           'is missing. removal_measured is false because route measures bytes.',
+        'refusal_codes': ('ROUTE_ORDER', 'ROUTE_STALE', 'CERTIFY_MISSING_AXIS',
+                          'CERTIFY_UNMEASURED'),
+        'resets': 'nothing: certify only reads',
+    },
+}
+
+STATUS_CONTRACT = {
+    'requires': {'--workdir': 'a route directory (a fresh one is read-only)',
+                 '--gguf': 'the artifact, on first contact'},
+    'optional': {},
+    'produces': ('nothing',),
+    'expected_output': 'the artifact view, the stages already done, the stages remaining and '
+                       'their exact commands',
+    'refusal_codes': ('ROUTE_INPUT', 'FILE_NOT_FOUND'),
+    'resets': 'nothing: status opens no file for writing',
+}
+
+
+def _stage_contract(step, workdir, view, state):
+    """The per-stage contract, resolved against THIS workdir's state.
+
+    ``required_now`` is the part an agent can act on without knowing the tool: the
+    operands this stage still needs, and whether the state already satisfies the
+    dependency. The command is quoted for the current interpreter, so it runs here.
+    The state is the caller's in-memory copy, not a re-read: after a step runs, the
+    report must describe the state that step left behind, not the one on disk before
+    it was saved.
+    """
+    from .nextsteps import contract_command
+
+    table = STAGE_CONTRACT.get(step) or STATUS_CONTRACT
+    inputs = (state or {}).get('inputs') or {}
+    settings = (state or {}).get('settings') or {}
+    done = [row['step'] for row in (state or {}).get('history') or []]
+    if step in STEPS and step not in done:
+        # The report describes the state this step leaves behind, the same way the
+        # state block does; a contract that said 'nothing done' next to a step that
+        # just ran would send an agent back to re-run it.
+        done = done + [step]
+    stage = step if step in STEPS else (done[-1] if done else 'none')
+    index = STEPS.index(step) if step in STEPS else None
+    prerequisites = list(STEPS[:index]) if index is not None else []
+    missing = [name for name in prerequisites if name not in done]
+    held = {key: bool(inputs.get(key)) for key in ('records', 'axes', 'bank', 'delta_gguf')}
+    required_now = []
+    if step != 'status':
+        if missing:
+            required_now.append({'need': f'route {missing[0]}',
+                                 'next': contract_command(missing[0], workdir, artifact=view.get('path'))})
+        if step == 'plan' and not any(held.values()):
+            required_now.append({'need': 'one of --records/--axes/--bank/--delta-gguf',
+                                 'next': contract_command('plan', workdir, artifact=view.get('path'),
+                                                          records='RECORDS.pt')})
+        if step == 'survey' and not view.get('path'):
+            required_now.append({'need': '--gguf ARTIFACT.gguf', 'next': None})
+    return {
+        'step': step,
+        'required_inputs': table['requires'],
+        'optional_inputs': table['optional'],
+        'current_state': {'stage': stage, 'steps_done': done,
+                          'prerequisites_done': [name for name in prerequisites if name in done],
+                          'prerequisites_missing': missing,
+                          'inputs_held': held, 'settings': settings,
+                          'artifact_sha256': (state or {}).get('artifact_sha256')},
+        'required_now': required_now,
+        'exact_command': contract_command(step, workdir, artifact=view.get('path')),
+        'expected_output': table['expected_output'],
+        'produces': list(table['produces']),
+        'refusal_codes': [{'code': code,
+                           'clears_with': contract_command(step, workdir, artifact=view.get('path'))}
+                          for code in table['refusal_codes']],
+        'resets': table['resets'],
+    }
+
+
 def _base_report(step, state, workdir, view, evidence, risks, decision, started):
     recommended = decision.get('recommended')
     next_command = next((option['command'] for option in decision.get('options') or []
@@ -239,6 +391,7 @@ def _base_report(step, state, workdir, view, evidence, risks, decision, started)
             state_view['steps_done'] = state_view['steps_done'] + [step]
     return {'schema': SCHEMA_STEP, 'command': 'route', 'step': step, 'ok': True,
             'state': state_view, 'artifact': view,
+            'contract': _stage_contract(step, workdir, view, state),
             'evidence': evidence, 'risks': risks, 'decision': decision,
             'next': next_command,
             'history': ((state or {}).get('history') or [])[-8:],

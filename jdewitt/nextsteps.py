@@ -65,6 +65,31 @@ def cli_line(*args):
     return shlex.join(cli_command(*args))
 
 
+def contract_command(step, workdir, artifact=None, **options):
+    """The exact `route` command for one stage, quoted for this interpreter.
+
+    The contract block of a route report must hand back a command that runs HERE,
+    so it goes through the same resolver as every other next line rather than
+    being written as prose. ``artifact`` adds the ``--gguf`` the first step needs;
+    later steps read it from the state file, so passing it again would be noise.
+    A None/False option is dropped, a True option becomes a bare flag, and every
+    other value is quoted (a placeholder like ``RECORDS.pt`` stays one argv item).
+    """
+    args = ['route', '--workdir', str(workdir)]
+    if artifact is not None:
+        args.extend(['--gguf', str(artifact)])
+    args.append(step)
+    for key, value in options.items():
+        if value is None or value is False:
+            continue
+        flag = '--' + key.replace('_', '-')
+        if value is True:
+            args.append(flag)
+        else:
+            args.extend([flag, str(value)])
+    return cli_line(*args)
+
+
 def with_comment(line, comment):
     """A next line plus its human note, kept OUT of the argv.
 
