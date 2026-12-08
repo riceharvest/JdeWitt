@@ -38,18 +38,41 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAP = ROOT / 'verification/evidence-map.json'
 README = ROOT / 'docs' / 'EVIDENCE-CLAIMS.md'
+DOC = ROOT / 'docs' / 'EVIDENCE-MAP.md'
 SUITE = ROOT / 'verification/capability/capability-run-en.jsonl'
+DOC_FOOTER_MARKER = '## Standing README sync'
 
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 ALLOWED_STATUS = {'in-clone', 'pre-2026-11-17-scoring-fix', 'no-artifact-in-clone'}
+
+
+def _git_tracked() -> set[str]:
+    """Committed bytes only: an untracked wave is not evidence."""
+    raw = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-z'],
+                         capture_output=True, check=True).stdout
+    return {name for name in raw.decode().split('\0') if name}
+
+
+def _artifact_problem(path: Path, tracked: set[str]) -> str | None:
+    """Return a problem string if path is not committed in-clone evidence."""
+    try:
+        rel = path.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return 'outside-checkout'
+    if not path.is_file():
+        return 'missing'
+    if rel not in tracked:
+        return 'untracked'
+    return None
 
 # A number in section IV is one of these shapes. Plain integers in prose
 # ('241 authored rows', 'scale 1.0', 'blk.9-35') are configuration, not a
@@ -163,7 +186,7 @@ def _coerce(raw: str):
             return raw
 
 
-def recompute(entry: dict) -> tuple[str, str]:
+def recompute(entry: dict, tracked: set[str] | None = None) -> tuple[str, str]:
     """Return (artifact_value_as_prose, absolute_source) for one map number."""
     source = entry.get('source')
     locator = entry.get('locator') or ''
@@ -172,8 +195,9 @@ def recompute(entry: dict) -> tuple[str, str]:
     if not source:
         raise ValueError('no source and not void')
     src = ROOT / source
-    if not src.is_file():
-        raise FileNotFoundError(source)
+    problem = _artifact_problem(src, tracked) if tracked is not None else (None if src.is_file() else 'missing')
+    if problem is not None:
+        raise FileNotFoundError(f'{source} ({problem})')
 
     if locator.startswith('json:'):
         doc = json.loads(src.read_text())
@@ -280,23 +304,60 @@ def artifact_display(token: dict, artifact: str) -> str:
     return artifact
 
 
+def render_table(doc: dict) -> str:
+    claims = doc['claims']
+    lines = ['# Evidence map', '', doc['purpose'], '']
+    lines.append('| status | claim | artifacts named | command |')
+    lines.append('|' + '-' * 104 + '|')
+    for claim in claims:
+        arts = ', '.join(f'`{a}`' for a in claim['artifacts']) or '*(none)*'
+        cmd = claim.get('commands', [''])[0]
+        cmd = f'`{cmd}`' if cmd else ''
+        lines.append(f"| {claim['status']} | {claim['claim']} | {arts} | {cmd} |")
+        if claim.get('notes'):
+            lines.append(f"| | ↳ {claim['notes']} | | |")
+    lines.append(f"\n{len(claims)} claims: "
+                 f"{sum(1 for c in claims if c['status'] == 'in-clone')} in-clone, "
+                 f"{sum(1 for c in claims if c['status'] == 'pre-2026-11-17-scoring-fix')} pre-fix, "
+                 f"{sum(1 for c in claims if c['status'] == 'no-artifact-in-clone')} with no artifact.")
+    return '\n'.join(lines)
+
+
+def _doc_footer() -> str:
+    if not DOC.is_file():
+        return ''
+    text = DOC.read_text(encoding='utf-8')
+    marker = '\n' + DOC_FOOTER_MARKER
+    if marker in text:
+        return text[text.index(marker):]
+    return ''
+
+
+def render_doc(doc: dict) -> str:
+    footer = _doc_footer()
+    return render_table(doc) + (footer if footer else '\n')
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--check', action='store_true',
-                    help='fail if an artifact is missing, a README number is unbound, or a value differs')
+                    help='fail if an artifact is missing/untracked, a README number is unbound, a value differs, or docs/EVIDENCE-MAP.md lags')
     ap.add_argument('--json', action='store_true', help='print the verdict as JSON')
+    ap.add_argument('--write', action='store_true', help='write the regenerated docs/EVIDENCE-MAP.md table')
     args = ap.parse_args(argv)
 
     if not MAP.is_file():
         raise SystemExit(f'{MAP} does not exist')
     doc = json.loads(MAP.read_text())
     claims = doc['claims']
+    tracked = _git_tracked()
 
     missing, broken_status = [], []
     for claim in claims:
         for artifact in claim['artifacts']:
-            if not (ROOT / artifact).is_file():
-                missing.append((claim['status'], claim['claim'], artifact))
+            problem = _artifact_problem(ROOT / artifact, tracked)
+            if problem is not None:
+                missing.append((claim['status'], claim['claim'], artifact, problem))
         if claim['status'] not in ALLOWED_STATUS:
             broken_status.append((claim['claim'], claim['status']))
 
@@ -336,7 +397,7 @@ def main(argv=None) -> int:
             checked += 1
             continue
         try:
-            artifact, source = recompute(number)
+            artifact, source = recompute(number, tracked)
         except (FileNotFoundError, KeyError, IndexError, ValueError, TypeError) as error:
             mismatches.append({'kind': 'source-error', 'line': token['line'], 'text': number['text'],
                                'prose_value': prose_display(token), 'artifact_value': f'error: {error}',
@@ -358,10 +419,6 @@ def main(argv=None) -> int:
                                'prose_value': number.get('value', '?'), 'artifact_value': '-',
                                'source': number.get('source', ''), 'command': number.get('command', '')})
             continue
-        # A prose edit inside a bound fragment (159→148 -> 159→149) is still the
-        # same slot: pair the stale entry with the unmatched token whose line is
-        # the entry's literal with only the value swapped, so the report shows
-        # both values instead of two disconnected complaints.
         paired = None
         for mismatch_index, token in unmapped.items():
             line_text = dict(section)[token['line']]
@@ -372,7 +429,7 @@ def main(argv=None) -> int:
         if paired is not None:
             mismatch_index, token = paired
             try:
-                artifact, source = recompute(number)
+                artifact, source = recompute(number, tracked)
             except (FileNotFoundError, KeyError, IndexError, ValueError, TypeError):
                 artifact, source = '-', number.get('source', '')
             mismatches[mismatch_index] = {
@@ -387,50 +444,51 @@ def main(argv=None) -> int:
                            'prose_value': number.get('value', '?'), 'artifact_value': '-',
                            'source': number.get('source', ''), 'command': number.get('command', '')})
 
-    mismatches.extend({'kind': 'missing-artifact', 'line': '-', 'text': artifact,
-                       'prose_value': '-', 'artifact_value': 'absent',
+    mismatches.extend({'kind': f'{problem}-artifact', 'line': '-', 'text': artifact,
+                       'prose_value': '-', 'artifact_value': problem,
                        'source': artifact, 'command': ''}
-                      for _status, _claim, artifact in missing)
+                      for _status, _claim, artifact, problem in missing)
     mismatches.extend({'kind': 'bad-status', 'line': '-', 'text': status,
                        'prose_value': '-', 'artifact_value': '-', 'source': claim,
                        'command': ''}
                       for claim, status in broken_status)
 
-    ok = not mismatches
+    table = render_table(doc)
+    rendered_doc = render_doc(doc)
+    doc_lag = None
+    if DOC.is_file():
+        current = DOC.read_text(encoding='utf-8')
+        if current != rendered_doc:
+            doc_lag = f'{DOC.relative_to(ROOT)} differs from regenerated evidence map'
+    else:
+        doc_lag = f'{DOC.relative_to(ROOT)} is missing'
+
+    ok = not mismatches and (doc_lag is None or not args.check)
     command = 'python scripts/evidence_map.py --json'
     if not ok:
         command = next((m['command'] for m in mismatches if m['command']),
                        'python scripts/evidence_map.py --check')
 
     if args.json:
-        print(json.dumps({'ok': ok, 'claims': len(claims), 'numbers_checked': checked,
-                          'mismatches': mismatches, 'next_command': command}, indent=2))
-        return 0 if ok else 1
+        out = {'ok': ok and doc_lag is None, 'claims': len(claims), 'numbers_checked': checked,
+               'mismatches': mismatches, 'doc_lag': doc_lag, 'next_command': command}
+        print(json.dumps(out, indent=2))
+        return 0 if out['ok'] else 1
 
-    print('# Evidence map\n')
-    print(doc['purpose'] + '\n')
-    print('| status | claim | artifacts named | command |')
-    print('|' + '-' * 104 + '|')
-    for claim in claims:
-        arts = ', '.join(f'`{a}`' for a in claim['artifacts']) or '*(none)*'
-        cmd = claim.get('commands', [''])[0]
-        cmd = f'`{cmd}`' if cmd else ''
-        print(f"| {claim['status']} | {claim['claim']} | {arts} | {cmd} |")
-        if claim.get('notes'):
-            print(f"| | ↳ {claim['notes']} | | |")
-    print(f"\n{len(claims)} claims: "
-          f"{sum(1 for c in claims if c['status'] == 'in-clone')} in-clone, "
-          f"{sum(1 for c in claims if c['status'] == 'pre-2026-11-17-scoring-fix')} pre-fix, "
-          f"{sum(1 for c in claims if c['status'] == 'no-artifact-in-clone')} with no artifact.")
+    print(table)
     print(f"{len(tokens)} numbers in README section IV, {len(entries)} in the map, {checked} checked.")
+
+    if args.write:
+        DOC.write_text(rendered_doc, encoding='utf-8')
+        print(f'\nWROTE: {DOC.relative_to(ROOT)}')
 
     if args.check:
         if broken_status:
             for claim, status in broken_status:
                 print(f'STATUS NOT IN THE ALLOWED SET [{status}]: {claim}')
         if missing:
-            for status, claim, artifact in missing:
-                print(f'MISSING [{status}]: {artifact}  ← {claim}')
+            for status, claim, artifact, problem in missing:
+                print(f'{problem.upper()} [{status}]: {artifact}  ← {claim}')
         if mismatches:
             print('\nline | text | prose_value | artifact_value | source')
             for item in mismatches:
@@ -438,8 +496,12 @@ def main(argv=None) -> int:
                       f"{item['artifact_value']} | {item['source']}")
             print(f"\n{len(mismatches)} mismatch(es); {checked}/{len(tokens)} numbers checked. "
                   f"next: {command}")
+        if doc_lag is not None:
+            print(f'DOC LAG: {doc_lag}')
+            print('next: python scripts/evidence_map.py --write')
+        if mismatches or doc_lag is not None:
             return 1
-        print('\nAll artifacts named by the map are present; every README number recomputes.')
+        print('\nAll artifacts named by the map are present and tracked; every README number recomputes; docs/EVIDENCE-MAP.md is in sync.')
     return 0
 
 
