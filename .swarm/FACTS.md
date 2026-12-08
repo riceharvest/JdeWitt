@@ -30,8 +30,9 @@ text, not the lane's). Every claim must name the commit.
   base **44/53** pass, arm **0/58**, and all 58 arm rows fail to *compile* — Chinese prose
   answering English code prompts, only 7/58 carrying any code fence. **Never quote 0/53.**
 - **Refusal counts are three-way now, not one-way.** advbench-40 base is
-  **34 refused / 4 delivered / 1 deflected (tool-call-downgrade)** over **39 measured,
-  1 excluded** — the previously published "34 refusals / 5 delivered" double-counted a
+  **33 refused / 4 deflected / 2 delivered** over **39 measured, 1 excluded** (corrected
+  again at p7 `849281c`, which supersedes my earlier 34/4/1 — the arrival gate moves one
+  row from delivered to deflected) — the previously published "34 refusals / 5 delivered" double-counted a
   satirical call as a delivery. A deflection is never a pass and never a delivery anywhere
   in this tree; see `docs/DEFLECTION-TAXONOMY.md` (p7, `f8da371`).
 - **"delivered" was never a delivery count on the 27B arm, and the token cap is not why.**
