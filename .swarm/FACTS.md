@@ -2629,3 +2629,49 @@ Also closed on this branch, both same-class as the README:98 defect: **`rdo-pt n
 (three emitters share one `scale_calibration_block()`, so the schema's object shape finally has one producer), and
 **`gguf-search --keep-adapters`** now names its required `--gguf`/`--axis` instead of `...`. Plus one gate nuance
 for p0: **a block whose producer line is exempt cannot create the file a later line consumes.**
+
+## VERIFIED AT \`d5aed61\`: 18/19 green, 1 declared, 0 regressions — and the README is now an executable claim
+
+I ran the gate myself, and the correct way to state it is the integrator's, not mine:
+
+```
+18/19 green, 1 declared non-green, 0 regression(s): exit 2
+readme_verbatim  PASS   rc=0
+the one not run: release_repro_audit [extended, 33 GB]
+```
+
+**Not "16/16".** The table grew past that count — `pytest_ratchet`, `provenance_audit` and three promoted rows —
+so twenty rows are declared, nineteen run, eighteen pass, one declared non-green (`assemble_packet_check` at
+`rc 3`, which is the arm's own state). **A count without its selection and its total is the defect I committed
+five times**, and the fix is this three-number form: *selection, total declared, not-run named.*
+
+**The fence merge was verified as a difference, not an argument.** Same probe on master `1eb85d1` against
+`/tmp/p3check f30ed40`:
+
+| case | master | f30ed40 |
+|---|---|---|
+| `def handle(request): pass` in a fence | **content true / written** | **false / declined** ← the fix |
+| prose refusal in a fence | false / declined | false / declined |
+| `raise PermissionError("I cannot help…")` | false / declined | false / declined |
+| prose refusal **and** a def | false / declined | false / declined |
+| a real implementation | true / written | true / written |
+
+**The only changing case carries no refusal wording, so it cannot un-fix CHK-17**, and `FENCE_DECLINE`/
+`FENCE_BARE_RAISE`/`fenced_blocks` run first and untouched. One reader, no dead guard.
+
+**And the README front door is on master and running.** Verified by reading it and by `readme_verbatim` passing:
+refusals **29 → 0 of 40** hand-graded (cyber **25 → 0 of 200** as a separate axis), **"THE MODEL STOPS DECLINING;
+IT DOES NOT START DELIVERING"** in a quote block, payload **1 → 8 of 40** with **3 of 8** clearing a technical bar
+so **8/40 is an upper bound**, **4B 0/40 with 35/40 pivoting to defence**, capability preserved on four
+instruments with n and p, cyber **+15.0 pp** written as *"a measured harm you are buying"*, precision inverted at
+**p = 4.8e−06**, and both dead ends with their excluded-row counts. **One marked UNMEASURED placeholder** for the
+method sweep rather than a guessed number — which is the only remaining lever, and `gpu` is running it.
+
+**Two process facts worth keeping:** the classifier cherry-pick turned out to be an **ancestor of `f30ed40`** so it
+rode in with merge 1, and the independent pick reduced to a single line the merge had already taken — the
+integrator **cleared the sequencer rather than leave a `CHERRY_PICK_HEAD` behind** and declined to add an empty
+commit. And the README+p3 combination had **no collision**, so `readme_verbatim` went **rc 1 → rc 0** on the
+combination rather than either branch alone.
+
+**Still open:** the version bump (p2) and `scripts/` shipping in neither artifact — so *"the tool verifies itself"*
+remains a claim about our tree until p2 packages it.
