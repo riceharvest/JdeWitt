@@ -57,10 +57,20 @@ That overlay is the recipe every lane used, and the two results are far apart:
   tree's.
 
 Degraded mode, for a machine with no torch at all: plain
-`python3 scripts/behavioral_smoke.py` on the 3.14 interpreter exits `2` with the
-four torch-input flows skipped and their reason (`route-loop`,
-`search-attribution`, `bundle-import`, `unsafe-axis`) and the other three passing.
-An incomplete gate is red either way; it never reads as a pass.
+`python3 scripts/behavioral_smoke.py` on the 3.14 interpreter needs neither torch
+nor an overlay. It skips the four flows whose committed input is a torch checkpoint
+(`route-loop`, `search-attribution`, `bundle-import`, `unsafe-axis`), naming the
+reason for each, and keeps going. An incomplete gate is red either way; it never
+reads as a pass.
+
+What that run *reports* is the tree's, not the machine's. On this branch's baseline
+the module-level extra import below is still open, so the run stops at `jobs` with
+exit `1`: `commands-help` passes, `route-loop` is skipped, and `jobs` fails because
+`job_cli.generate` reaches `torch`/`optuna`/`colorlog` through a module-level
+`pipeline` import that `pyproject.toml` says the flow does not need. Where that
+import is fixed (p1's `parity/phase1`, 42a118c) the same torch-less command skips
+those four flows, passes the other three and exits `2`; with the torch interpreter
+and the overlay it reports `7/7`, exit `0`, `skipped: []`.
 
 Every CLI step is a real subprocess (`python -m jdewitt ...`). No model server is
 started and no model forward runs:
@@ -586,8 +596,10 @@ EPILOG = """which interpreter:
   with that overlay: 7/7 pass, exit 0, skipped [] on a tree where the flows pass (a
   branch with an open defect stops at that flow with exit 1 instead).
   without it: 1 pass, exit 1, route-loop labelled environment (gguf missing).
-  torch-less python3 3.14 (degraded): exit 2, the four torch-input flows skipped
-  with their reason and the other three passing."""
+  torch-less python3 3.14 (degraded, no overlay needed): the four torch-input flows
+  skipped with their reason; exits 2 with the other three passing once the
+  module-level fit-extra import in job_cli is fixed, and exits 1 at `jobs` until
+  then -- a defect on the tree, not an environment gap."""
 
 
 def main(argv=None):

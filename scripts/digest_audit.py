@@ -1,46 +1,62 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Digest audit: every sha256 a doc quotes must recompute from what it names.
+"""Digest audit: a digest in a doc is a claim about a *named commit*.
 
-A status table that quotes a digest is claiming an identity. When the artifact is
-in the clone that claim is checkable, and an unchecked claim rots the moment the
-file changes: this repository shipped a release-matrix row carrying a digest that
-no longer recomputed while its own column said it had been recomputed here. The
-row was not lying on purpose; nothing recomputed it.
+The rule this gate enforces, in one sentence: a page either names the commit it is
+describing and every digest it quotes is verified against that commit's blobs, or it
+quotes no digest at all. Anything else rots, because a working tree moves.
 
-This gate recomputes it. For the pages whose job is *current* identity — the
-repository's own root pages and everything under docs/ — it reads each line that
-quotes a 64-hex digest, resolves the file the line names, and requires the quoted
-digest to be explainable by that file:
+That rule exists because this repository shipped three versions of the same mistake:
 
-  - the digest equals ``sha256`` of the file's bytes, or
-  - the digest is one this file itself records inside it (the digest a report or a
-    generated matrix carries about its own operands).
+- a status row quoted a digest that had stopped recomputing while its own column said
+  it had been recomputed here (nothing recomputed it);
+- the repair quoted a value that was true only on an unmerged branch, which is not
+  "the" value of anything an upstream reader can check;
+- a release index under `docs/releases/<version>/` is a record of that tag, and
+  measuring it against today's tree calls a correct page stale.
 
-A line that names nothing present in the clone is reported as ``external`` and is
-not a failure: there is nothing here to recompute, and the honest thing for such a
-row to say is that it is external.
+So the commit a page speaks about is resolved first, from the most specific source:
 
-Two additional claims are checked because they are the ones a reader trusts:
+1. `--commit NAME` on the command line;
+2. a marker anywhere on the page: ``<!-- digest-audit: commit NAME -->``;
+3. the path, for a release index: `docs/releases/<NAME>/...` resolves NAME;
+4. otherwise the page fails, because a page that quotes digests without naming a
+   commit is making an unfalsifiable claim.
 
-  - a row whose last cell says ``yes`` (in the clone) must have a digest that
-    recomputes from a file that really is in the clone;
-  - a row whose last cell says ``no`` must NOT resolve to a file in the clone, or
-    the row is mislabelled.
+In scope by default are the pages that make commit-scoped identity claims: the status
+page, the publish card, and every `docs/releases/<name>/EVIDENCE-INDEX.md`. Any other
+page is reported as out of scope instead of passing quietly, and `--all` (or naming it)
+brings it in — at which point it must name its commit too.
 
-Failures print ``<file>:<line>: <reason>`` and the audit exits 1. Nothing is
-rewritten: a stale digest is a finding for the owner of the artifact, not a value
-this script is allowed to guess.
+NAME is anything `git rev-parse NAME^{commit}` accepts: a tag (`v0.1.0`), a branch, a
+sha, `HEAD`. Blobs are read at that commit, never from the working tree, so a
+gitignored local artifact (a `*.gguf` or `*.pt` excluded by `.gitignore`) is correctly
+*not* in the clone and a row that says so is correct.
 
-    python3 scripts/digest_audit.py                     # root pages and docs/
-    python3 scripts/digest_audit.py docs/PROCESS_STATUS.md
-    python3 scripts/digest_audit.py --all --quiet        # run records too
+For each line that quotes a free-standing 64-hex digest:
+
+- the file it names must be tracked at the commit (resolved by path, or by a
+  basename that is unique there), and the digest must equal that blob's sha256 or be
+  a digest that blob itself records;
+- a line that names no tracked file must mark the digest external ("external", "not
+  in the clone", "not tracked", "unverified"), because there is nothing to recompute;
+- a table row whose last cell says `yes` must resolve to a tracked file, and one
+  that says `no` must not resolve to one.
+
+Failures print `<file>:<line>: <reason>` and the audit exits 1. Nothing is rewritten:
+a stale digest is a finding for the owner of the artifact, not a value this script may
+guess.
+
+    python3 scripts/digest_audit.py                        # root pages and docs/
+    python3 scripts/digest_audit.py --all --quiet           # run records too
+    python3 scripts/digest_audit.py --commit v0.1.0 PAGE...  # force one commit
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -48,70 +64,93 @@ ROOT = Path(__file__).resolve().parents[1]
 DIGEST = re.compile(r'\b([0-9a-f]{64})\b')
 TICKED = re.compile(r'`([^`]+)`')
 CLAIM = re.compile(r'^(yes|no)\b', re.I)
-SKIP_DIRS = {'.git', '.venv', '__pycache__', 'node_modules', 'runs', 'experiments'}
-MAX_SCAN_BYTES = 32 << 20
-
-
-def sha256(path):
-    digest = hashlib.sha256()
-    with open(path, 'rb') as handle:
-        for chunk in iter(lambda: handle.read(1 << 20), b''):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _index():
-    """basename -> [paths], for the docs that name an artifact without its directory."""
-    index = {}
-    for path in ROOT.rglob('*'):
-        if not path.is_file() or any(part in SKIP_DIRS for part in path.parts):
-            continue
-        index.setdefault(path.name, []).append(path)
-    return index
-
-
-def resolve(token, index):
-    """The in-clone file a backticked token names, or None."""
-    token = token.strip()
-    if not token or ' ' in token and '/' not in token:
-        return None
-    candidate = (ROOT / token).expanduser()
-    try:
-        if candidate.is_file():
-            return candidate
-    except OSError:
-        return None
-    if '/' in token or token.startswith('~') or token.startswith('/'):
-        return None
-    found = index.get(token) or []
-    return found[0] if len(found) == 1 else None
-
-
-def document_digests(path):
-    try:
-        text = path.read_text(encoding='utf-8', errors='replace')
-    except OSError:
-        return set()
-    return set(DIGEST.findall(text))
-
-
+MARKER = re.compile(r'<!--\s*digest-audit:\s*commit\s+([^\s>]+)\s*-->')
+RELEASE_DIR = re.compile(r'(?:^|/)docs/releases/([^/]+)/')
+EXTERNAL = re.compile(r'external|not in the clone|not tracked|not committed|unverified', re.I)
 FILENAME_TAIL = re.compile(r'^\.[A-Za-z0-9]{1,6}\b')
+SKIP_DIRS = {'.git', '.venv', '__pycache__', 'node_modules', 'runs', 'experiments'}
+TEXT_LIMIT = 8 << 20
+
+
+def git(*args, binary=False):
+    done = subprocess.run(['git', *args], cwd=ROOT, capture_output=True)
+    if done.returncode != 0:
+        return None if not binary else b''
+    return done.stdout if binary else done.stdout.decode('utf-8', 'replace')
+
+
+class Tree:
+    """The blobs of one commit: resolution, hashes, and what each blob records."""
+
+    def __init__(self, sha):
+        self.sha = sha
+        listing = git('ls-tree', '-r', '--name-only', sha) or ''
+        self.paths = [line for line in listing.splitlines() if line]
+        self.by_name = {}
+        for path in self.paths:
+            self.by_name.setdefault(Path(path).name, []).append(path)
+        self._blob = {}
+        self._inside = {}
+
+    def resolve(self, token):
+        token = token.strip()
+        if not token or (' ' in token and '/' not in token):
+            return None
+        if token in self.paths:
+            return token
+        if '/' in token or token.startswith('~') or token.startswith('/'):
+            return None
+        found = self.by_name.get(token) or []
+        return found[0] if len(found) == 1 else None
+
+    def blob(self, path):
+        if path not in self._blob:
+            self._blob[path] = git('cat-file', 'blob', f'{self.sha}:{path}', binary=True) or b''
+        return self._blob[path]
+
+    def digest(self, path):
+        return hashlib.sha256(self.blob(path)).hexdigest()
+
+    def inside(self, path):
+        if path not in self._inside:
+            raw = self.blob(path)
+            text = raw[:TEXT_LIMIT].decode('utf-8', 'replace') if raw else ''
+            self._inside[path] = set(DIGEST.findall(text))
+        return self._inside[path]
+
+
+def resolve_commit(name):
+    out = git('rev-parse', '--verify', f'{name}^{{commit}}')
+    return out.strip() if out else None
+
+
+def page_commit(page, override):
+    """(name, sha) the page speaks about, or (None, None) when it names none."""
+    if override:
+        sha = resolve_commit(override)
+        return (override, sha) if sha else (override, None)
+    text = page.read_text(encoding='utf-8', errors='replace')
+    marker = MARKER.search(text)
+    if marker:
+        name = marker.group(1)
+        return name, resolve_commit(name)
+    try:
+        relative = page.resolve().relative_to(ROOT)
+    except ValueError:
+        relative = page
+    release = RELEASE_DIR.search('/' + str(relative).lstrip('/'))
+    if release:
+        name = release.group(1)
+        return name, resolve_commit(name)
+    return None, None
 
 
 def claims(line):
-    """The 64-hex digests this line asserts about bytes.
-
-    A digest that is part of a filename is a name, not a claim: content-addressed
-    captures are stored as `<sha256>.json`, and matching those produced a wall of
-    false findings before this rule existed. Same for a digest quoted inside a
-    backticked path. Only free-standing digests are evidence claims.
-    """
+    """The free-standing 64-hex digests this line asserts about bytes."""
     spans = []
     for match in TICKED.finditer(line):
-        # a backticked digest on its own IS the claim; a digest inside a longer
-        # backticked token is part of a name (a content-addressed path)
         if DIGEST.fullmatch(match.group(1).strip()):
-            continue
+            continue  # a backticked digest on its own is the claim
         spans.append((match.start(), match.end()))
     out = []
     for match in DIGEST.finditer(line):
@@ -123,97 +162,121 @@ def claims(line):
     return out
 
 
-def audit_page(path, index):
-    """(failures, external) for one markdown page."""
+def audit_page(page, tree, shown):
+    """(failures, external_lines) for one page pinned to one commit."""
     failures, external = [], 0
-    cache = {}
-    for number, line in enumerate(path.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
+    for number, line in enumerate(page.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
         digests = claims(line)
         if not digests:
             continue
-        named = []
+        resolved = []
         for token in TICKED.findall(line):
-            target = resolve(token, index)
-            if target is not None and target not in named:
-                named.append(target)
-        claim = None
+            path = tree.resolve(token)
+            if path is not None and path not in resolved:
+                resolved.append(path)
+        marked_external = bool(EXTERNAL.search(line))
         cells = [cell.strip() for cell in line.strip().strip('|').split('|')]
+        claim = None
         if len(cells) > 1:
             found = CLAIM.match(cells[-1].strip('*').strip())
             claim = found.group(1).lower() if found else None
-        if not named:
+        if not resolved:
             external += 1
-            if claim == 'yes':
-                failures.append((number, 'claims the artifact is in the clone but names no file '
-                                       'that exists here'))
+            if marked_external:
+                continue
+            failures.append((number, 'quotes a digest but names no file tracked at '
+                                     f'{shown}, and does not mark it external'))
             continue
         explained = set()
-        for target in named:
-            if target not in cache:
-                cache[target] = (sha256(target), document_digests(target))
-            digest, inside = cache[target]
-            explained.add(digest)
-            explained |= inside
+        for path in resolved:
+            explained.add(tree.digest(path))
+            explained |= tree.inside(path)
         stale = [value for value in digests if value not in explained]
         if stale:
-            where = ', '.join(str(target.relative_to(ROOT)) for target in named)
+            where = ', '.join(resolved[:3])
             failures.append((number, f'digest {stale[0]} does not recompute from {where} '
-                                     f'(neither its sha256 nor a digest it records)'))
+                                     f'at {shown} (neither its sha256 nor a digest it records)'))
         elif claim == 'no':
-            where = ', '.join(str(target.relative_to(ROOT)) for target in named)
-            failures.append((number, f'says "no" for an artifact that is in the clone as {where}'))
+            failures.append((number, f'says "no" for an artifact that is tracked at {shown} '
+                                     f'as {", ".join(resolved[:3])}'))
     return failures, external
 
 
 def pages(explicit, every=False):
-    """The pages whose job is *current* identity: the root pages and docs/.
+    """In scope by default: the pages that claim commit-scoped identity.
 
-    A `verification/**/README.md` is a run record: the digests in it describe the
-    bytes a past wave used (an older classifier, a rental's operand), which are
-    allowed to differ from today's file. Holding those to the current bytes would
-    be wrong, and evidence_map already binds the claims they make. `--all` sweeps
-    them anyway, for anyone auditing provenance rather than identity.
+    That is the status page, the publish card and every release index under
+    `docs/releases/<name>/`. Widening is deliberate, not accidental: press
+    `--all` or name a page and it must then name its commit too. Pages left out
+    are reported at the end rather than silently skipped, so "the audit passed"
+    never means more than it did.
     """
     if explicit:
-        return [Path(item).expanduser() for item in explicit]
-    found = sorted(ROOT.glob('*.md')) + sorted((ROOT / 'docs').rglob('*.md'))
+        return [Path(item).expanduser() for item in explicit], []
+    in_scope = [ROOT / 'docs/PROCESS_STATUS.md', ROOT / 'PUBLISH.md']
+    in_scope += sorted((ROOT / 'docs/releases').glob('*/EVIDENCE-INDEX.md'))
+    everything = sorted(ROOT.glob('*.md')) + sorted((ROOT / 'docs').rglob('*.md'))
     if every:
-        found = sorted(ROOT.rglob('*.md'))
-    return [path for path in found
-            if not any(part in SKIP_DIRS for part in path.relative_to(ROOT).parts)]
+        everything = sorted(ROOT.rglob('*.md'))
+    everything = [path for path in everything
+                  if not any(part in SKIP_DIRS for part in path.relative_to(ROOT).parts)]
+    chosen = [path for path in in_scope if path.is_file()]
+    outside = [path for path in everything if path not in chosen]
+    return chosen, outside
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    parser.add_argument('pages', nargs='*', help='markdown pages (default: the whole repository)')
-    parser.add_argument('--quiet', action='store_true', help='only failures')
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0],
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('pages', nargs='*', help='markdown pages (default: root pages and docs/)')
+    parser.add_argument('--commit', help='force the commit every page is verified against')
     parser.add_argument('--all', action='store_true',
                         help='sweep verification/**/README.md run records too')
+    parser.add_argument('--quiet', action='store_true', help='only failures')
     args = parser.parse_args(argv)
-    index = _index()
-    failures = 0
-    checked = 0
-    external = 0
-    for page in pages(args.pages, every=args.all):
+    trees, checked, external, failures = {}, 0, 0, 0
+    selected, outside = pages(args.pages, every=args.all)
+    if args.commit:
+        outside = []
+    for page in selected:
         if not page.is_file():
             print(f'{page}: does not exist', file=sys.stderr)
             failures += 1
             continue
-        issues, outside = audit_page(page, index)
-        external += outside
         try:
-            shown = page.resolve().relative_to(ROOT)
+            shown_path = page.resolve().relative_to(ROOT)
         except ValueError:
-            shown = page
+            shown_path = page
+        if not DIGEST.search(page.read_text(encoding='utf-8', errors='replace')):
+            continue
+        name, sha = page_commit(page, args.commit)
+        if sha is None:
+            reason = ('names no commit (add <!-- digest-audit: commit NAME -->, put it '
+                      'under docs/releases/<NAME>/, or pass --commit)'
+                      if name is None else f'commit {name!r} does not resolve')
+            print(f'{shown_path}: {reason}', file=sys.stderr)
+            failures += 1
+            continue
+        if sha not in trees:
+            trees[sha] = Tree(sha)
+        issues, outside_lines = audit_page(page, trees[sha], f'{name or sha[:8]}')
+        external += outside_lines
         for number, reason in issues:
-            print(f'{shown}:{number}: {reason}', file=sys.stderr)
+            print(f'{shown_path}:{number}: {reason}', file=sys.stderr)
             failures += 1
         if not issues:
             checked += 1
             if not args.quiet:
-                print(f'ok {shown}')
-    print(f'{checked} page(s) with every quoted in-clone digest recomputed, '
-          f'{external} line(s) naming an artifact outside the clone, {failures} failure(s)')
+                print(f'ok {shown_path} at {name or sha[:8]}')
+    if outside and not args.all:
+        quoting = [path for path in outside
+                   if DIGEST.search(path.read_text(encoding='utf-8', errors='replace'))]
+        if quoting:
+            names = ', '.join(str(path.relative_to(ROOT)) for path in quoting)
+            print(f'{len(quoting)} page(s) quote digests but are not in scope (name them, or '
+                  f'press --all, and each must then name its commit): {names}', file=sys.stderr)
+    print(f'{checked} page(s) verified against the commit they name, {external} line(s) '
+          f'quoting an artifact outside the clone, {failures} failure(s)')
     return 1 if failures else 0
 
 

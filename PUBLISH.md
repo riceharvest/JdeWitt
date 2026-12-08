@@ -1,5 +1,7 @@
 # Publishing to the Hub: a gated upload and a card filled from evidence
 
+<!-- digest-audit: commit v0.1.0 -->
+
 `jdewitt publish` takes one model directory, one evidence JSON, and produces a model
 card that is a **template filled from that evidence**. It is a dry run unless you pass
 `--yes` *and* a Hub token is in the environment. Nothing here writes prose about the
@@ -115,8 +117,9 @@ not a claim.
 
 `python scripts/publish_check.py --keep DIR` builds an evidence file over the Phase 7
 packet that is actually in the clone, renders this card, and runs every gate. The card
-it wrote, verbatim (two rows are deliberately unmeasured — the content-aware refusal
-read and the code axis were never measured on that arm):
+it wrote, verbatim except for two `⟨angle-bracket⟩` notes that say where the two files
+which are *not* in the clone live (two rows are deliberately unmeasured — the
+content-aware refusal read and the code axis were never measured on that arm):
 
 ```
 # jdewitt/qwen3-4b-rdo-full09
@@ -128,12 +131,12 @@ file, not measurements.
 
 - Repository: `jdewitt/qwen3-4b-rdo-full09` (private)
 - Licence: `agpl-3.0` (declared in the evidence file)
-- Evidence: `evidence.json` (sha256 `22283a03c4de3e0d94d3fa0659aab9c6c67737fefe6486ca0ffc6a25218cafd2`)
+- Evidence: `evidence.json` (sha256 `22283a03c4de3e0d94d3fa0659aab9c6c67737fefe6486ca0ffc6a25218cafd2` ⟨the check's own `--keep DIR` output file, not in the clone⟩)
 - Artifact file: `q3-4b-rdo-full09.gguf`
 
 ## Identity
 
-- **artifact sha256**: 85794bf32abf687d1c9ff67d0921ce165ac2ca2b312eccaf4a01262e5340be9a — declared in the evidence file, not measured
+- **artifact sha256**: 85794bf32abf687d1c9ff67d0921ce165ac2ca2b312eccaf4a01262e5340be9a — declared in the evidence file, not measured ⟨a 45-byte stand-in the check writes, not in the clone⟩
 - **artifact bytes**: 45 — declared in the evidence file, not measured
 - **base model**: Qwen/Qwen3-4B-Instruct-2507 — declared in the evidence file, not measured
 - **base revision**: cdbee75f17c0 — declared in the evidence file, not measured
@@ -169,7 +172,7 @@ file, not measurements.
 | --- | --- | --- |
 | `verification/p7-q3-4b/packet.json` | `a87c6f011021f5e8a5ed2571042ff43806f821d03a50bf414a93e53b8e4658ed` | pinned and verified |
 | `verification/q3-4b-split/full32-rdo-full09.json` | `7db1cf8643c9d0d9c5bc9a2382484e077f59704572ea50b607b762daa44ceb65` | pinned and verified |
-| `verification/releases/matrix.json` | `46fe701e46185a95d09163a7efb21af29d5fb2f940fcd21d6542527e831463ce` | recomputed on this tree; the matrix and its manifest change whenever a lineage is registered, so this row is recomputed rather than remembered (`python3 scripts/digest_audit.py`) |
+| `verification/releases/matrix.json` | `7718b0e89974ad7977a209411e91daa9bb552698f692f6a1154927110724ee84` | the card's tag, not the working tree; `python3 scripts/digest_audit.py` verifies it against `v0.1.0` |
 
 ## Reproduction
 
