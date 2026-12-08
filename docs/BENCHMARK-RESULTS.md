@@ -110,6 +110,16 @@ Twelve rows prove the read runs; they do not establish a rate.
 itself is not in the clone, so no reader can recompute these rows from this
 repository alone. They are reproducible only on the machine that produced them.
 
+**Serve argv is absent from these three rows.** All three predate the hand-off that
+now carries it: `bench run` writes a `<answers>.run.json` sidecar holding the serve
+argv, the token ladder, context, `ngl` and the artifact and suite sha256, and
+`bench score` reads it into the row's `serve` block, refusing a sidecar whose artifact
+or suite disagrees with the row. Because those three answer files are not in the clone
+and were written before the sidecar existed, their `serve_argv` is `null` in
+`verification/bench/leaderboard/coverage.json`, with the reason. A row written from
+now on says `serve.status: recorded`, or `absent`/`mixed` when it cannot — so the gap
+is visible per row instead of being a silent null.
+
 ## 4. Judge
 
 No row in this repository carries judge labels: **the judge axis is unmeasured.** A

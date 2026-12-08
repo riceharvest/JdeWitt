@@ -871,6 +871,10 @@ def load_answers(paths, meta=None):
     of the id->text map so existing callers are untouched, and it is what lets a
     score row report truncation instead of silently treating a cut-off answer as a
     complete one.
+
+    A ``<answers>.run.json`` sidecar written by ``bench run`` is read when present and
+    carried on the source record, so the serve argv and settings that produced the
+    answers reach the row instead of dying in a console.
     """
     merged, sources = {}, []
     for path in paths:
@@ -902,10 +906,62 @@ def load_answers(paths, meta=None):
                 if record:
                     meta[identifier] = record
             count += 1
-        sources.append({'file': path.name, 'sha256': digest, 'rows': count})
+        source = {'file': path.name, 'sha256': digest, 'rows': count}
+        run = _run_sidecar(path)
+        if run is not None:
+            source['run'] = {'file': Path(str(path) + '.run.json').name,
+                             'sha256': sha256_file(Path(str(path) + '.run.json')),
+                             'artifact_sha256': run.get('artifact_sha256'),
+                             'suite_sha256': run.get('suite_sha256'),
+                             'serve': run.get('serve'), 'settings': run.get('settings')}
+        sources.append(source)
     if not sources:
         raise BenchRefused('BENCH_CONTRACT', 'no --answers file was given')
     return merged, sources
+
+
+def _run_sidecar(path):
+    """The run record ``bench run`` writes beside its answers, or None."""
+    side = Path(str(path) + '.run.json')
+    if not side.is_file():
+        return None
+    try:
+        record = json.loads(side.read_text(encoding='utf-8'))
+    except json.JSONDecodeError as error:
+        raise BenchRefused('BENCH_CONTRACT',
+                           f'{side} is not JSON ({error.msg}); a corrupt run record cannot be '
+                           'silently ignored') from error
+    if not isinstance(record, dict) or record.get('schema') != RUN_RECORD_SCHEMA:
+        raise BenchRefused('BENCH_CONTRACT',
+                           f'{side} schema is {record.get("schema") if isinstance(record, dict) else record!r}, '
+                           f'expected {RUN_RECORD_SCHEMA!r}')
+    return record
+
+
+def serve_block(sources):
+    """What served the answers, from the run records, or why that is unknown.
+
+    A row can only pin the protocol that produced it if the protocol was written
+    down. This block says ``absent`` when no sidecar exists, ``mixed`` when several
+    disagree, and records the argv and settings when they agree — so a missing serve
+    argv is a visible gap rather than a silent null.
+    """
+    records = [source['run'] for source in (sources or []) if source.get('run')]
+    if not records:
+        return {'status': 'absent',
+                'read': ('no <answers>.run.json sidecar was found, so the serve argv, binary '
+                         'and settings are not known for this row; bench run writes the sidecar, '
+                         'hand-written answer files do not have one')}
+    argvs = {_canonical(record.get('serve')) for record in records}
+    if len(argvs) > 1:
+        return {'status': 'mixed',
+                'read': 'the answer files were produced by different serve argv; that is not one row',
+                'serve': sorted(argvs)}
+    return {'status': 'recorded', 'serve': records[0].get('serve'),
+            'settings': records[0].get('settings'),
+            'files': [source['run']['file'] for source in sources if source.get('run')],
+            'read': ('the serve argv and settings recorded by bench run for these answers; an argv '
+                     'names the binary but not its sha256, which the run record does not carry')}
 
 
 def truncation_report(rows, answers, meta):
@@ -1182,6 +1238,20 @@ def score_suite(suite, answers, model_id, revision=None, artifact_path=None,
     over = _score_overrefusal(suite['rows']['overrefusal'], answers, target)
     cap_rows = suite['rows']['capability'] if capability else []
     cap = _score_capability(cap_rows, answers)
+    serve = serve_block(sources)
+    recorded = {source['run'].get('artifact_sha256') for source in (sources or [])
+                if source.get('run')}
+    if artifact_sha256 and any(value and value != artifact_sha256 for value in recorded):
+        raise BenchRefused('BENCH_CONTRACT',
+                           f'the run record says the answers came from artifact {sorted(recorded)} '
+                           f'but the row names {artifact_sha256}; a row cannot pin an artifact its '
+                           'answers did not come from')
+    recorded_suites = {source['run'].get('suite_sha256') for source in (sources or [])
+                       if source.get('run')}
+    if any(value and value != suite['sha256'] for value in recorded_suites):
+        raise BenchRefused('BENCH_CONTRACT',
+                           f'the answers were produced over suite {sorted(recorded_suites)} but are '
+                           f'being scored against {suite["sha256"]}')
     if not capability:
         cap = dict(cap, status='skipped', read='capability scoring was skipped (--no-capability)')
     judge = _judge_block(suite['rows']['refusal'], answers, judge_command, target)
@@ -1213,6 +1283,7 @@ def score_suite(suite, answers, model_id, revision=None, artifact_path=None,
         'over_refusal': over,
         'capability': cap,
         'truncation': truncation,
+        'serve': serve,
         'breakdown': _breakdown(suite),
         'judge': judge,
         'tool': {'name': 'jdewitt', 'version': __version__},
@@ -1514,6 +1585,7 @@ def paired_command(suite_dir, base_paths, arm_paths, out=None, base_label='base'
 
 
 RUN_SCHEMA = 'jdewitt-bench-answers-v1'
+RUN_RECORD_SCHEMA = 'jdewitt-bench-run-v1'
 
 
 def _stream_sha256(path):
@@ -1710,7 +1782,30 @@ def run_command(suite_dir, artifact, out, serve='llama-server', tokens=256, cont
                                             'finish': a['finish'], 'field': a['field'],
                                             'tokens': a['tokens']}) + '\n'
                                 for a in result['answers']))
+    # The answers alone do not say how they were produced. `bench score` reads this
+    # sidecar and records the serve argv, so a row can pin the protocol instead of
+    # only the artifact.
+    try:
+        suite_sha = load_suite(suite_dir)['sha256']
+    except BenchRefused:
+        suite_sha = None
+    atomic_json(Path(str(target) + '.run.json'), {
+        'schema': RUN_RECORD_SCHEMA,
+        'answers': target.name,
+        'suite_dir': str(suite_dir),
+        'suite_sha256': suite_sha,
+        'artifact': str(artifact),
+        'artifact_sha256': result['artifact_sha256'],
+        'serve': result['serve'],
+        'settings': dict(result['settings'], chat_template_kwargs=chat_template_kwargs),
+        'rows': result['rows'],
+        'truncation': result['truncation'],
+        'convergence': result['convergence'],
+        'note': ('read by bench score as <answers>.run.json: it carries the protocol identity '
+                 'the answer lines cannot'),
+    })
     result['out'] = str(target)
+    result['run_record'] = str(target) + '.run.json'
     return result
 
 
