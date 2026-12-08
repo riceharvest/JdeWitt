@@ -110,6 +110,87 @@ the bytes free and the `--dry-run` that verifies the same sidecar without the ro
 * Replacing a sidecar that describes the artifact's *current* bytes is allowed without a
   flag: the pre-edit bytes are the same, so nothing is lost.
 
+## Chaining in-place edits through `route` — a user-visible change
+
+`route apply --in-place` goes through the same writer as `edit --in-place`, so the rule
+above applies to it too. That makes **two** refusals reachable on the route path, and the
+first one a user meets is not the one the sidecar rule names.
+
+Measured on a two-chain sequence (a fixture artifact, `base.gguf`, a packed delta, and a
+fresh route workdir per chain):
+
+```
+route survey --gguf base.gguf --delta-gguf delta.gguf --workdir wd1   # rc 0
+route plan   --workdir wd1                                            # rc 0
+route gate   --workdir wd1                                            # rc 0
+route apply  --workdir wd1 --in-place                                 # rc 0, ok:true
+    -> base.gguf is edited and base.gguf.revert.npz holds the pristine bytes
+
+route apply --workdir wd1 --in-place        # rc 1 ROUTE_STALE:
+    "the artifact changed since the gate; re-run survey/plan/gate"
+```
+
+Re-running the *same* workdir is refused by the digest gate the route already had: the
+artifact no longer hashes to what the gate measured, so applying again from that plan is
+refused before any writer runs. That is correct and unchanged — but it means a second
+in-place edit needs a **fresh route** over the now-edited artifact:
+
+```
+route survey --gguf base.gguf --delta-gguf delta.gguf --workdir wd2   # rc 0
+route plan   --workdir wd2                                            # rc 0
+route gate   --workdir wd2                                            # rc 0
+route apply  --workdir wd2 --in-place                                 # rc 1
+    REVERT_SIDECAR_EXISTS: base.gguf.revert.npz already exists and holds pre-edit
+    sha256 ed7ca111fbcb9ffd, while this artifact hashes to 539f80722ce8fa5e. Writing
+    this edit's sidecar would destroy the only copy of the bytes that undo the EARLIER
+    edit, and one revert afterwards would land on the intermediate edit and report
+    itself byte-exact. Nothing was edited. Revert the earlier edit first, or re-run the
+    same command with --replace-revert-sidecar ...
+```
+
+**The behaviour change, stated plainly:** before this, that second `route apply
+--in-place` silently overwrote `base.gguf.revert.npz`, and a single `gguf-revert`
+afterwards landed on the intermediate edit, reported `complete: true, byte_exact: true`,
+and left the pristine model unrecoverable. Now it refuses and writes nothing. A workflow
+that used to "succeed" and quietly lose the undo trail now stops — that is the point, but
+it is a change a caller can see, so it is written down here.
+
+**The trap in that message as it stands today:** the refusal names
+`--replace-revert-sidecar`, and **`route` does not accept that flag yet** — it exists on
+`edit` only. On the route path the named remedy answers rc 2
+`ARGUMENT_ERROR: unrecognized arguments: --replace-revert-sidecar`. So today the two
+recoveries that actually work are:
+
+1. *Do not chain.* Undo the first edit before making the second:
+   `gguf-revert base.gguf base.gguf.revert.npz`, then run the route again.
+2. *Chain through `edit` instead of `route`:*
+   `jdewitt edit --gguf base.gguf --in-place --replace-revert-sidecar …`, which renames
+   the first sidecar to `base.gguf.revert.npz.1` and names it in
+   `revert_sidecar_replaced`. Both reverts then stay possible: the new sidecar first,
+   then `.1`.
+
+**The interface change that removes the trap** (route is another lane's file, so this is
+recorded rather than made): add the flag to the route parser —
+
+```python
+rt.add_argument('--replace-revert-sidecar', action='store_true',
+                help='apply: keep an existing revert sidecar as <sidecar>.1 and chain '
+                     'this edit instead of refusing REVERT_SIDECAR_EXISTS')
+```
+
+— and pass it into the writer (`jdewitt/route.py`, the `apply_in_place` call):
+
+```python
+apply_in_place(Path(artifact), candidate, report,
+               replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
+```
+
+The writer already does the rest: it preserves the old sidecar, sets
+`revert_sidecar_replaced` and `revert_sidecar_note` in the report, and `route`'s apply
+document already surfaces `report['revert_sidecar']`, so the preserved path needs no new
+plumbing. Until that lands, the refusal's own advice is one command short of runnable on
+this path.
+
 ## Streamed apply: resume is idempotent, and a torn journal is not a life sentence
 
 `gguf-stream-edit` writes `<artifact>.stream.journal` (JSONL, chained digests) and
