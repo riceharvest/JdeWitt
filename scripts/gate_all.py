@@ -34,6 +34,9 @@ dirty, so no claim this run makes is about a commit.
 
 Three rules this file enforces because the project kept breaking them:
 
+* a row may carry its own ``timeout`` (seconds) when its cost is known: the 900 s default
+  is a budget for cheap rows, and a slow row that borrows it reports contention as a
+  regression. ``pytest_ratchet`` carries 2400.
 * it prints the commit it ran at, and refuses to run on a dirty tree — a green run that
   does not name a commit is the defect that cost this session four rounds;
 * a gate's interpreter is stated, not inherited, because `b70-venv` has no `gguf` and a
@@ -300,6 +303,11 @@ GATES = (
     {
         'name': 'pytest_ratchet',
         'cmd': ('{py}', 'scripts/pytest_ratchet.py'),
+        # 4.4 min alone, but a shared box running another suite at the same time took it
+        # past the global 900 s and the row reported a timeout that was contention, not a
+        # regression. A row whose cost is known gets its own budget instead of borrowing
+        # the default; the default stays 900 s for everything cheap.
+        'timeout': 2400,
         'group': _CORE, 'fast': False, 'green': 0,
         'expect': {0: 'failed+errors at or under the recorded ratchet, and collected has not '
                       'shrunk',
@@ -704,11 +712,12 @@ def main(argv=None):
     for gate in chosen:
         cmd = resolved(gate['cmd'], interpreter)
         try:
+            budget = min(args.timeout, gate['timeout']) if gate.get('timeout') else args.timeout
             done = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env=env,
-                                  stdin=subprocess.DEVNULL, timeout=args.timeout)
+                                  stdin=subprocess.DEVNULL, timeout=budget)
             rc, out = done.returncode, (done.stdout or '') + (done.stderr or '')
         except subprocess.TimeoutExpired:
-            rc, out = 'timeout', f'{gate["name"]}: exceeded {args.timeout}s and was killed\n'
+            rc, out = 'timeout', f'{gate["name"]}: exceeded {budget}s and was killed\n'
         except FileNotFoundError:
             rc, out = 127, f'{cmd[0]}: not found on PATH\n'
         tolerated_codes = TOLERATED.get(gate['name'], ())
