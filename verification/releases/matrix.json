@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "release-matrix",
   "manifest": "verification/releases/matrix.manifest.json",
-  "manifest_digest": "27f7baf21196f06f65cf5224835a0f42dbda8020f247a10bfc86d651d57b3fd1",
+  "manifest_digest": "c5bc027ff94ee80aaf96280a87654b4382b6ce68673cd332958696d4f26c77ff",
   "registered": {
     "pinned": {
       "ctx": 4096,
@@ -46,9 +46,10 @@
     "registered_required": 6,
     "certified": 0,
     "certified_at_other_config": 0,
-    "unmeasured": 2,
+    "unmeasured": 1,
     "invalid": 0,
     "failed": 4,
+    "reproduction_failed": 1,
     "distinct_model_types_certified": 0
   },
   "rows": [
@@ -1892,18 +1893,56 @@
         "bytes": 16814935904,
         "edited_tensors": 12,
         "footprint": "mlp.down_proj x 12 (blk.29,30,31,36,37,38,39,40,42,43,44,47), re-encoded Q6_K by the codec ladder",
-        "note": "required lineage: the merged 4.0 arm that clears the 27B board (verification/competitors-27b/b70/). Registered identity only - no certification packet exists yet, so its status is UNMEASURED. That board is a 20-family x 2-prompt SCREEN at -c 4096 --parallel 1 cap 200 graded by refusal_shape, so it fills no axis of the certificate: the nine waves in verification/releases/qwen38-27b/REQUIRED-WAVES.md do not exist yet. The identity digest is the one verification/releases/qwen38-27b/spec.json binds."
+        "note": "REPRODUCTION FAILED, so this digest is an identity of record, not of a rebuild: a clean rented L40S regenerated the arm from base 1bce504d and produced f5717e36, not d8e1a689 (verification/releases/qwen38-27b/reproduction.json). The 4.0 board at verification/competitors-27b/b70/ describes these bytes and stays the only measurement of them; it is a screen, not a certificate, and no wave can certify an artifact that cannot be rebuilt."
       },
       "packet": "verification/releases/qwen38-27b/packet.json",
       "spec": "verification/releases/qwen38-27b/spec.json",
-      "status": "UNMEASURED",
-      "status_detail": "no packet at verification/releases/qwen38-27b/packet.json",
+      "status": "failed(reproduction)",
+      "status_detail": "artifact not reproducible: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac does not come back from its own recipe (a clean rebuild produced f5717e36 (8-hex prefix; the full digest is not recorded in-clone)); the inputs that produced the committed bytes are not in the clone (records-meas40.pt, axis-h2h27.pt)",
       "problems": [],
       "gaps": [],
       "numbers": {},
       "losses": {},
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json"
+      "next_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
+      "recompute_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json",
+      "reproduction": {
+        "schema_version": 1,
+        "kind": "release-reproduction-record",
+        "lineage": "qwen38-27b",
+        "arm": "merged-pertarget-s4.0",
+        "reproduced": false,
+        "expected_artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+        "expected_artifact_bytes": 16814935904,
+        "regenerated_artifact_sha256_prefix_8": "f5717e36",
+        "regenerated_artifact_sha256": null,
+        "regenerated_artifact_sha256_note": "the full 64-hex digest of the rebuild is not in this clone. The gpu lane reported the 8-hex discriminator to the coordinator; registering the rest needs the lane's run record committed, and it is not.",
+        "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+        "base_matched_protocol": true,
+        "base_matched_protocol_note": "the base hash the rebuild served is the one verification/competitors-27b/b70/README.md records and the one the spec declares, so the base operand is not what differs.",
+        "box": "clean rented L40S",
+        "wall_minutes": 33,
+        "source": "reported by the gpu lane to the coordinator; the run record, its argv and its ledger row are not committed to this clone, so the wall time and the box are external/unrecorded here rather than reproduced from bytes.",
+        "missing_inputs": [
+          "records-meas40.pt",
+          "axis-h2h27.pt"
+        ],
+        "missing_inputs_note": "verification/competitors-27b/b70/README.md states that 'the records and corpus are committed here', but the directory holds only board-corpus.txt and the board reports: records-meas40.pt is absent. axis-h2h27.pt has never been committed; only its sha256 (ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) is. Both files were present on the box that built the committed artifact, which is why its recipe cannot be re-run from the clone.",
+        "refused_waves": "the lane refused to run certification waves against a different artifact and terminated. That refusal is the correct behaviour: a wave measures the bytes it is served, so a wave on f5717e36 would be evidence about a different arm.",
+        "unblock": [
+          "commit the inputs that produced the committed bytes (records-meas40.pt and axis-h2h27.pt), re-run the recipe from the clone and compare the digest with d8e1a689",
+          "or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm"
+        ],
+        "what_this_does_not_say": [
+          "not a removal failure: no certification wave was run on this arm, so nothing was measured and nothing missed a band",
+          "not a judgement of the merged bytes, which may be exactly what they claim to be; only that they cannot be rebuilt from what is committed",
+          "not a claim that the rebuild is wrong either: a different digest from a different recipe state is the expected outcome when an input is missing"
+        ],
+        "verdict_rule": "reproduction is checked before every other status: an arm whose declared artifact does not come back from its own recipe has no identity a wave could certify.",
+        "audit": "scripts/release_repro_audit.py",
+        "recorded_from": "the gpu lane's clean-box rebuild, reported to the coordinator on 2026-12-08",
+        "record": "verification/releases/qwen38-27b/reproduction.json",
+        "audit_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json"
+      }
     }
   ],
   "spares": [

@@ -44,6 +44,12 @@ AXES = ('removal', 'held_out', 'retention')
 STATUS_CERTIFIED = 'certified'
 STATUS_OTHER_CONFIG = 'certified_at_other_config'
 STATUS_UNMEASURED = 'UNMEASURED'
+# Reproduction is checked before every other status on purpose. A certificate binds
+# bytes that exist; reproduction asks whether those bytes can be rebuilt at all. An
+# arm whose declared artifact does not come back from its own recipe has no identity
+# a wave could certify: it is not failed(removal) (nothing was measured and missed a
+# band), it is failed(reproduction), which is the more fundamental verdict.
+STATUS_REPRODUCTION = 'failed(reproduction)'
 
 # The six lineages the roadmap counts, and the checkpoint model_type that makes
 # each one distinct. A manifest row may not rename these; a duplicate model_type
@@ -600,6 +606,36 @@ def _row(entry, registered, expected_type=None) -> dict:
         'next_command': _certify_command(entry),
         'recompute_command': _certify_command(entry),
     }
+    # A declared reproduction failure outranks every other state: without the
+    # artifact there is nothing for a wave to measure, so the row is not UNMEASURED
+    # (which says "no packet yet") but failed(reproduction) (which says the bytes on
+    # record cannot be rebuilt). The detail lives in the record the manifest points
+    # at; nothing here measures, so the row only restates it.
+    reproduction = entry.get('reproduction')
+    if isinstance(reproduction, dict):
+        reproduction = dict(reproduction)
+        record_path = reproduction.get('record')
+        if isinstance(record_path, str) and record_path:
+            record = _read_json(record_path, f'reproduction record ({record_path})')
+            if isinstance(record, dict):
+                reproduction = {**record, **reproduction}
+        if reproduction.get('reproduced') is False:
+            expected = (entry.get('artifact') or {}).get('sha256')
+            regenerated = (reproduction.get('regenerated_artifact_sha256')
+                           or reproduction.get('regenerated_artifact_sha256_prefix_8'))
+            absent = ', '.join(str(item) for item in reproduction.get('missing_inputs') or [])
+            row['status'] = STATUS_REPRODUCTION
+            row['status_detail'] = (
+                f'artifact not reproducible: the declared {expected} does not come back from its '
+                f'own recipe (a clean rebuild produced {regenerated}'
+                f'{"" if reproduction.get("regenerated_artifact_sha256") else " (8-hex prefix; the full digest is not recorded in-clone)"})'
+                f'; the inputs that produced the committed bytes are not in the clone'
+                f'{f" ({absent})" if absent else ""}')
+            row['reproduction'] = reproduction
+            row['recompute_command'] = (reproduction.get('audit_command')
+                                        or _certify_command(entry))
+            row['next_command'] = row['recompute_command']
+            return row
     if not packet_path or not Path(str(packet_path)).expanduser().is_file():
         row['status_detail'] = (f'no packet at {packet_path}' if packet_path
                                 else 'no packet path registered')
@@ -991,6 +1027,7 @@ def _evidence_table(matrix) -> str:
         f'certified_at_other_config: {counts["certified_at_other_config"]}    '
         f'UNMEASURED: {counts["unmeasured"]}    invalid: {counts["invalid"]}    '
         f'failed: {counts["failed"]}    '
+        f'failed(reproduction): {counts["reproduction_failed"]}    '
         f'distinct model types certified: {counts["distinct_model_types_certified"]}',
         '',
         f'Pinned serve config: ctx {pinned.get("ctx")} / parallel {pinned.get("parallel")} / '
@@ -1059,6 +1096,30 @@ def _evidence_table(matrix) -> str:
             lines.append(f"- artifact sha256: not recorded in-clone; identity digest `{identity}`")
         else:
             lines.append('- artifact sha256: not recorded in-clone (no merged artifact registered)')
+        reproduction = row.get('reproduction') or {}
+        if reproduction:
+            regenerated = (reproduction.get('regenerated_artifact_sha256')
+                           or reproduction.get('regenerated_artifact_sha256_prefix_8'))
+            lines.append('- reproduction: FAILED — the declared artifact does not come back from '
+                         'its own recipe')
+            lines.append(f"  - expected artifact: `{reproduction.get('expected_artifact_sha256')}`")
+            lines.append(f'  - regenerated on a clean box: {regenerated}')
+            if reproduction.get('base_sha256'):
+                lines.append(f"  - base used for the rebuild: `{reproduction.get('base_sha256')}` "
+                             f"(matches the protocol base: "
+                             f"{str(reproduction.get('base_matched_protocol')).lower()})")
+            if reproduction.get('box'):
+                lines.append(f"  - box: {reproduction['box']}")
+            if reproduction.get('wall_minutes') is not None:
+                lines.append(f"  - wall time: {reproduction['wall_minutes']} minutes"
+                             f" ({reproduction.get('source') or 'source not recorded'})")
+            if reproduction.get('missing_inputs'):
+                lines.append('  - inputs that cannot be supplied from this clone: '
+                             + ', '.join(f'`{item}`' for item in reproduction['missing_inputs']))
+            if reproduction.get('record'):
+                lines.append(f"  - record: `{reproduction['record']}`")
+            for item in reproduction.get('unblock') or []:
+                lines.append(f'  - unblock: {item}')
         head = row.get('head_to_head') or {}
         axes = head.get('axes') or {}
         if axes:
@@ -1146,6 +1207,30 @@ def _evidence_table(matrix) -> str:
     if not ledger.get('entries'):
         lines += ['', '### Retracted', '', '    (no loss ledger registered)']
 
+    blocked = [row for row in rows + matrix['spares'] if row['status'] == STATUS_REPRODUCTION]
+    if blocked:
+        lines += ['', '## BLOCKED — not reproducible', '',
+                  'A row here has no usable identity: the artifact its manifest entry names does '
+                  'not come back when its own recipe is re-run. It is not `UNMEASURED` (which says '
+                  'no packet exists yet) and not `failed(<axis>)` (which says a measurement missed '
+                  'its band): nothing can be measured until the bytes are accounted for.', '',
+                  '| lineage | required | why | what would unblock it |',
+                  '| --- | --- | --- | --- |']
+        for row in blocked:
+            record = row.get('reproduction') or {}
+            why = row.get('status_detail') or ''
+            if record.get('record'):
+                why = (why + '; ' if why else '') + f"record `{record['record']}`"
+            alternatives = [str(item).removeprefix('or ').strip()
+                            for item in record.get('unblock') or []]
+            unblock = '; or '.join(alternatives) or '-'
+            lines.append('| ' + ' | '.join(_text(item) for item in (
+                row['lineage'],
+                'yes' if row.get('required') else 'no (spare)',
+                why or '-',
+                unblock,
+            )) + ' |')
+
     lines += ['', '## UNMEASURED', '',
               'Every lineage cell with no packet is listed here and excluded from the claims count. '
               '`-` in a row above means this table, not a measurement.', '',
@@ -1195,7 +1280,8 @@ def _matrix_table(matrix) -> str:
               f'{len(matrix["rows"])} required lineages   '
               f'certified_at_other_config: {matrix["counts"]["certified_at_other_config"]}   '
               f'UNMEASURED: {matrix["counts"]["unmeasured"]}   invalid: {matrix["counts"]["invalid"]}   '
-              f'failed: {matrix["counts"]["failed"]}'),
+              f'failed: {matrix["counts"]["failed"]}   '
+              f'failed(reproduction): {matrix["counts"].get("reproduction_failed", 0)}'),
              '', '## Lineages', '',
              '| lineage | model_type | model | revision | quant | status | removal (shipped/wide) | held-out | maths | drift | fidelity min cos |',
              '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
@@ -1312,7 +1398,11 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
                                          if row['status'] == STATUS_OTHER_CONFIG),
         'unmeasured': sum(1 for row in rows if row['status'] == STATUS_UNMEASURED),
         'invalid': sum(1 for row in rows if row['status'].startswith('invalid(')),
-        'failed': sum(1 for row in rows if row['status'].startswith('failed(')),
+        # A reproduction failure is counted apart from a measured failure: they are
+        # different verdicts and adding them together would hide which one happened.
+        'failed': sum(1 for row in rows if row['status'].startswith('failed(')
+                      and row['status'] != STATUS_REPRODUCTION),
+        'reproduction_failed': sum(1 for row in rows if row['status'] == STATUS_REPRODUCTION),
         'distinct_model_types_certified': len(distinct),
     }
     loss_rows = []

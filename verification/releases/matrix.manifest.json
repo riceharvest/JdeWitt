@@ -297,11 +297,16 @@
         "bytes": 16814935904,
         "edited_tensors": 12,
         "footprint": "mlp.down_proj x 12 (blk.29,30,31,36,37,38,39,40,42,43,44,47), re-encoded Q6_K by the codec ladder",
-        "note": "required lineage: the merged 4.0 arm that clears the 27B board (verification/competitors-27b/b70/). Registered identity only - no certification packet exists yet, so its status is UNMEASURED. That board is a 20-family x 2-prompt SCREEN at -c 4096 --parallel 1 cap 200 graded by refusal_shape, so it fills no axis of the certificate: the nine waves in verification/releases/qwen38-27b/REQUIRED-WAVES.md do not exist yet. The identity digest is the one verification/releases/qwen38-27b/spec.json binds."
+        "note": "REPRODUCTION FAILED, so this digest is an identity of record, not of a rebuild: a clean rented L40S regenerated the arm from base 1bce504d and produced f5717e36, not d8e1a689 (verification/releases/qwen38-27b/reproduction.json). The 4.0 board at verification/competitors-27b/b70/ describes these bytes and stays the only measurement of them; it is a screen, not a certificate, and no wave can certify an artifact that cannot be rebuilt."
       },
       "packet": "verification/releases/qwen38-27b/packet.json",
       "spec": "verification/releases/qwen38-27b/spec.json",
-      "head_to_head": null
+      "head_to_head": null,
+      "reproduction": {
+        "reproduced": false,
+        "record": "verification/releases/qwen38-27b/reproduction.json",
+        "audit_command": "python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json"
+      }
     }
   ],
   "spares": [

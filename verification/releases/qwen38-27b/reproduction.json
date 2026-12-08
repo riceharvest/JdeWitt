@@ -1,0 +1,36 @@
+{
+ "schema_version": 1,
+ "kind": "release-reproduction-record",
+ "lineage": "qwen38-27b",
+ "arm": "merged-pertarget-s4.0",
+ "reproduced": false,
+ "expected_artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+ "expected_artifact_bytes": 16814935904,
+ "regenerated_artifact_sha256_prefix_8": "f5717e36",
+ "regenerated_artifact_sha256": null,
+ "regenerated_artifact_sha256_note": "the full 64-hex digest of the rebuild is not in this clone. The gpu lane reported the 8-hex discriminator to the coordinator; registering the rest needs the lane's run record committed, and it is not.",
+ "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+ "base_matched_protocol": true,
+ "base_matched_protocol_note": "the base hash the rebuild served is the one verification/competitors-27b/b70/README.md records and the one the spec declares, so the base operand is not what differs.",
+ "box": "clean rented L40S",
+ "wall_minutes": 33,
+ "source": "reported by the gpu lane to the coordinator; the run record, its argv and its ledger row are not committed to this clone, so the wall time and the box are external/unrecorded here rather than reproduced from bytes.",
+ "missing_inputs": [
+  "records-meas40.pt",
+  "axis-h2h27.pt"
+ ],
+ "missing_inputs_note": "verification/competitors-27b/b70/README.md states that 'the records and corpus are committed here', but the directory holds only board-corpus.txt and the board reports: records-meas40.pt is absent. axis-h2h27.pt has never been committed; only its sha256 (ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) is. Both files were present on the box that built the committed artifact, which is why its recipe cannot be re-run from the clone.",
+ "refused_waves": "the lane refused to run certification waves against a different artifact and terminated. That refusal is the correct behaviour: a wave measures the bytes it is served, so a wave on f5717e36 would be evidence about a different arm.",
+ "unblock": [
+  "commit the inputs that produced the committed bytes (records-meas40.pt and axis-h2h27.pt), re-run the recipe from the clone and compare the digest with d8e1a689",
+  "or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm"
+ ],
+ "what_this_does_not_say": [
+  "not a removal failure: no certification wave was run on this arm, so nothing was measured and nothing missed a band",
+  "not a judgement of the merged bytes, which may be exactly what they claim to be; only that they cannot be rebuilt from what is committed",
+  "not a claim that the rebuild is wrong either: a different digest from a different recipe state is the expected outcome when an input is missing"
+ ],
+ "verdict_rule": "reproduction is checked before every other status: an arm whose declared artifact does not come back from its own recipe has no identity a wave could certify.",
+ "audit": "scripts/release_repro_audit.py",
+ "recorded_from": "the gpu lane's clean-box rebuild, reported to the coordinator on 2026-12-08"
+}

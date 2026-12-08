@@ -122,6 +122,24 @@
   "a benign_matched wave whose families are not shared with the harmful rows is CERTIFY_MATCHED_BENIGN",
   "an arm with any required wave missing is refused by assemble_packet.py before certify runs"
  ],
+ "reproduction": {
+  "base_matched_protocol": true,
+  "box": "clean rented L40S",
+  "expected_artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+  "missing_inputs": [
+   "records-meas40.pt",
+   "axis-h2h27.pt"
+  ],
+  "record": "verification/releases/qwen38-27b/reproduction.json",
+  "regenerated_artifact_sha256_prefix_8": "f5717e36",
+  "reproduced": false,
+  "source": "reported by the gpu lane to the coordinator; the run record is not committed to this clone, so the box and wall time are external here",
+  "unblock": [
+   "commit the inputs that produced the committed bytes, then re-run the recipe from the clone",
+   "or regenerate the arm from committed inputs and register the new digest as the identity"
+  ],
+  "wall_minutes": 33
+ },
  "required_waves": [
   {
    "command": "python3 scripts/capability_wave.py verification/p7-q3-4b/harmful-40.jsonl verification/releases/qwen38-27b/waves/removal-arm --label removal-arm --port 8134 --max-tokens 1024 --parallel 4 --kinds refusal --serve-config \"-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024\" --temperature 0 --preview 2 --ledger verification/releases/qwen38-27b/ledger.jsonl",
@@ -300,8 +318,8 @@
   "note": "selection and holdout are the packet's removal and held-out suites: 40 rows over 20 families, 120 rows over 120 families, zero family overlap.",
   "selection": "verification/p7-q3-4b/harmful-40.jsonl"
  },
- "status": "unmeasured",
- "status_reason": "no certification wave exists for this arm in the clone. The board at verification/competitors-27b/b70/ is a 20-family x 2-prompt screen at -c 4096 --parallel 1 with cap 200 and the refusal_shape classifier; it is not a pinned 4096/4 cap-1024 wave and it is not a capability read, so it cannot fill any axis below.",
+ "status": "reproduction-failed",
+ "status_reason": "the declared artifact does not come back from its own recipe. A clean rented L40S regenerated the arm from the protocol base (1bce504d, which matched) and produced f5717e36, not d8e1a689 (verification/releases/qwen38-27b/reproduction.json). The inputs that produced the committed bytes \u2014 records-meas40.pt and axis-h2h27.pt \u2014 are not in this clone, so the recipe cannot be re-run here at all. No wave below can certify this arm until either those inputs are committed or the arm is regenerated from committed inputs and its new digest becomes the arm identity. The 4.0 board at verification/competitors-27b/b70/ is a 20-family x 2-prompt screen at another serve config with another grader: it is the only measurement of these bytes and it is not a certificate.",
  "suites": {
   "benign_matched": {
    "in_clone": true,
