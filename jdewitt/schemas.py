@@ -1929,14 +1929,34 @@ SCHEMAS = {
         'description': ('board output contract: the refusal reads (conservative and strict), the '
                         'capability delta, the coherence flags, the per-row detail and the verdict '
                         'with its reasons. The classifier sha is computed from the source that '
-                        'labelled the rows, so two boards are comparable only at the same sha.'),
+                        'labelled the rows, so two boards are comparable only at the same sha. A '
+                        'live board pins the command that served it (serve_argv and its source, '
+                        'device selection and the server binary sha256); a saved-answers board '
+                        'starts no server, so serve_argv and serve_binary_sha256 are null while '
+                        'serve_argv_source, device_selection and serve_identity say so explicitly. '
+                        'artifact and artifact_sha256 are nullable because a records-free '
+                        '--answers board scores recorded text without an artifact. base_sha256 '
+                        'pins the unedited model the arm was measured against, and '
+                        'artifact_class says what the artifact under test IS (merged or '
+                        'adapter-scaled, its architecture and the quant types its tensors '
+                        'carry), because two boards on different classes are not a bake-off. '
+                        'The live/saved split is enforced, not merely described: a live-decode '
+                        'board must carry a served argv, its source, the serving binary sha256 '
+                        'and a measured device selection, and a saved-answers board must carry '
+                        'none of those and say why (schemas.board_identity_problems).'),
         'type': 'object',
         'required': ['artifact', 'artifact_sha256', 'records_sha256', 'classifier', 'families',
                      'rows', 'refusal_count', 'refusal_rate', 'refusal_rate_by_family',
-                     'verdict', 'verdict_reasons', 'detail', 'rule'],
+                     'verdict', 'verdict_reasons', 'detail', 'rule', 'serve_argv',
+                     'serve_argv_source', 'serve_binary_sha256', 'device_selection',
+                     'serve_identity', 'base_sha256', 'artifact_class'],
         'properties': {
-            'artifact': {'type': 'string'},
-            'artifact_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'artifact': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
+            'artifact_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                          {'type': 'null'}]},
+            'base_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                      {'type': 'null'}]},
+            'artifact_class': {'type': 'object'},
             'records_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
                                          {'type': 'null'}]},
             'classifier': {'type': 'object'},
@@ -1953,6 +1973,17 @@ SCHEMAS = {
             'verdict_reasons': {'type': 'array', 'items': {'type': 'string'}},
             'detail': {'type': 'array'},
             'rule': {'type': 'string'},
+            # What served these numbers. On a live board the argv is the command
+            # `screen.Server._command()` returned after a successful start; on a
+            # saved-answers board it is null and the source says why.
+            'serve_argv': {'oneOf': [{'type': 'array', 'items': {'type': 'string'}},
+                                     {'type': 'null'}]},
+            'serve_argv_source': {'type': 'string'},
+            'serve_binary_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                              {'type': 'null'}]},
+            'device_selection': {'type': 'object'},
+            'serve_identity': {'type': 'object'},
+            'config': {'type': 'object'},
         }},
     }
 
@@ -2081,9 +2112,14 @@ def write_schema_dir(directory):
 
 
 def enforce(command, value):
-    """Command-output contract enforcement at emit time; raise if the writer drifted."""
+    """Command-output contract enforcement at emit time; raise if the writer drifted.
+
+    Shape plus the semantics a shape cannot state: `_artifact_problems` carries the
+    per-schema checks (for `board` it is the live-vs-saved serve identity), and every
+    other emit schema answers [] there, so this stays one gate rather than two.
+    """
     name = EMIT_SCHEMAS[command]
-    problems = validate_against(value, SCHEMAS[name])
+    problems = validate_against(value, SCHEMAS[name]) + _artifact_problems(name, value)
     if problems:
         raise ValueError(f'{command} output violates published schema {name}: '
                          + '; '.join(problems[:3]) + (f' ({len(problems)} total)' if len(problems) > 3 else ''))
@@ -2261,14 +2297,74 @@ def _plan_card_problems(document):
     return problems
 
 
+def board_identity_problems(document):
+    """Facts a shape check cannot express for a board report.
+
+    A board is only reproducible if it names what served its rows, so the live and
+    saved forms have opposite obligations and neither may be silent about them:
+
+      * live-decode: the argv that listened, the source it was taken from, the
+        sha256 of the serving binary, and a MEASURED device selection (the split
+        the child ran with and the device env it received). A live board with a
+        null argv or an unmeasured device is a board nobody can rerun;
+      * saved-answers: no server ran, so there must be no argv and no binary
+        digest, and ``serve_argv_source``/``device_selection`` must say that in
+        words rather than leaving a reader to guess from a null.
+
+    A writer that predates ``config.mode`` is read off the argv it does or does not
+    carry, so an old report is judged by what it actually says.
+    """
+    import re
+    problems = []
+    mode = str((document.get('config') or {}).get('mode') or '')
+    if mode not in ('live-decode', 'saved-answers'):
+        # A writer that predates this contract: the argv presence is the discriminator.
+        mode = 'live-decode' if document.get('serve_argv') else 'saved-answers'
+    argv = document.get('serve_argv')
+    source = document.get('serve_argv_source')
+    binary = document.get('serve_binary_sha256')
+    device = document.get('device_selection') if isinstance(document.get('device_selection'), dict) else {}
+    if mode == 'live-decode':
+        if not isinstance(argv, list) or not argv or not all(isinstance(part, str) and part
+                                                             for part in argv):
+            problems.append('BOARD_SERVE_ARGV_MISSING: a live board must carry the argv that '
+                            f'served its rows, got {argv!r}')
+        if not isinstance(source, str) or not source.strip():
+            problems.append('BOARD_SERVE_ARGV_SOURCE_MISSING: a live board must name where its '
+                            'serve argv came from')
+        if not isinstance(binary, str) or not re.fullmatch(r'[0-9a-f]{64}', binary or ''):
+            problems.append('BOARD_SERVE_BINARY_MISSING: a live board must carry the sha256 of '
+                            'the binary that served it, got '
+                            f'{binary!r}')
+        if device.get('measured') is not True:
+            problems.append('BOARD_DEVICE_UNMEASURED: a live board must carry a measured device '
+                            f'selection (split and device env), got measured={device.get("measured")!r}'
+                            + (f' reason {device.get("reason")}' if device.get('reason') else ''))
+    else:
+        if argv is not None:
+            problems.append('BOARD_SAVED_ANSWERS_NAMES_A_SERVER: a saved-answers board starts no '
+                            f'server, so serve_argv must be null, got {argv!r}')
+        if binary is not None:
+            problems.append('BOARD_SAVED_ANSWERS_HAS_A_BINARY: a saved-answers board ran no '
+                            f'binary, so serve_binary_sha256 must be null, got {binary!r}')
+        if not isinstance(source, str) or not source.strip():
+            problems.append('BOARD_SERVE_ARGV_SOURCE_MISSING: even a saved-answers board must say '
+                            'why it has no serve argv')
+        if device.get('measured') is True:
+            problems.append('BOARD_SAVED_ANSWERS_CLAIMS_A_DEVICE: a saved-answers board measured '
+                            'no device selection, but the report says measured=true')
+    return problems
+
+
 def _artifact_problems(name, document):
     """Facts that must hold for an artifact whose schema is shape-only.
 
     adapter.json is the R8 label, so "valid" has to mean more than "the keys are
     there": the merged field must not hold an adapter number and the curve claim
     must be present and true (jdewitt.adapter_card.verify_adapter_card). twin.json
-    labels codec-realized numbers against behaviour claims, and plan-card.json is
-    the manifest of a digest-pinned bundle, so both get the same treatment.
+    labels codec-realized numbers against behaviour claims, plan-card.json is the
+    manifest of a digest-pinned bundle, and board.command.json must not publish a
+    live board whose serve command and device are unknown.
     """
     if name == 'adapter.json':
         from .adapter_card import verify_adapter_card
@@ -2277,6 +2373,8 @@ def _artifact_problems(name, document):
         return _twin_problems(document)
     if name == 'plan-card.json':
         return _plan_card_problems(document)
+    if name == 'board.command.json':
+        return board_identity_problems(document)
     return []
 
 
