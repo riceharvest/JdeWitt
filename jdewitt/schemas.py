@@ -414,13 +414,19 @@ SCHEMAS = {
         'properties': {'databases': {'type': 'array'}, 'param_stats': {'type': 'object'},
                        'note': {'type': 'string'}}},
     'quants-audit.command.json': {
-        'description': 'quants-audit output contract.',
+        'description': 'quants-audit output contract. port_unknown_dtypes is a first-class '
+                       'bucket: a dtype whose port support could not be MEASURED on this host '
+                       '(gguf missing, broken, or its probe erroring) is never published as '
+                       'unsupported, because "this build cannot dequantize Q4_K" is a '
+                       'capability claim and an infrastructure fault is not one. '
+                       'unsupported_dtypes carries the port\'s own reason per dtype.',
         'type': 'object',
         'required': ['file', 'dtypes_audited', 'per_dtype', 'decode_only_dtypes',
-                     'port_decode_only_dtypes', 'unsupported_dtypes', 'note'],
+                     'port_decode_only_dtypes', 'port_unknown_dtypes', 'unsupported_dtypes', 'note'],
         'properties': {'file': {'type': 'string'}, 'dtypes_audited': {'type': 'array'},
                        'per_dtype': {'type': 'object'}, 'decode_only_dtypes': {'type': 'object'},
                        'port_decode_only_dtypes': {'type': 'object'},
+                       'port_unknown_dtypes': {'type': 'object'},
                        'unsupported_dtypes': {'type': 'object'}, 'note': {'type': 'string'}}},
     'export-smoke.command.json': {
         'description': 'export-smoke output contract: one artifact, the recorded serve argv, '
