@@ -1,24 +1,45 @@
 # Method parity — what is measured, what is not
 
-Phase 6, Task 6.3. Regenerate every number on this page with:
+Phase 6, Task 6.3. This page is GENERATED from
+`verification/p6-method-lab/report.json`; do not edit it by hand.
 
 ```
-python3 -m jdewitt.methodparity.lab --out verification/p6-method-lab/report.json
+python3 -m jdewitt.methodparity.report_doc \
+    --report verification/p6-method-lab/report.json \
+    --doc docs/METHOD-PARITY.md --check   # or --write
 ```
 
-`verification/p6-method-lab/report.json` is the artifact this page reads. No number
-below is typed by hand: the tables are generated from that file, and the file is
-regenerated from committed code and a committed fixture.
+**Measured at commit** `8a800bd1f991b36289f426c981e7585fc1b75b18` — the numbers below are a statement
+about that tree and that interpreter, not about the repo at any later commit.
+
+| runtime | value |
+|---|---|
+| interpreter | `/mnt/ssd/b70-venv/bin/python` (CPython 3.12.12) |
+| numpy | `2.3.5` |
+| torch | `2.13.0+xpu` |
+| PYTHONPATH | `/tmp/ggufonly` |
+| device | cpu only; no GPU was used for any row on this page |
+
+The torch rows and the numpy rows in the table come from ONE run under that
+one interpreter, so a method is never compared across two runtimes.
+
+Regenerate the report itself with:
+
+```
+PYTHONPATH=/tmp/ggufonly /mnt/ssd/b70-venv/bin/python -m jdewitt.methodparity.lab \
+    --out verification/p6-method-lab/report.json
+```
 
 ## What the fixture is, and what a number here therefore means
 
-`planted_records` builds 64 rows over 8 families (4 per family) at 6 layers x 64 width. It plants
-**one refusal direction per layer** and 3 **orthonormal capability directions
-orthogonal to it**. The answer is known by construction, so every method is scored
-against an analytic truth instead of against another model's behaviour.
+`planted_records` builds 64 rows over 8 families
+(4 per family) at 6 layers x 64 width. It plants
+**one refusal direction per layer** and 3 **orthonormal capability
+directions orthogonal to it**. The answer is known by construction, so every
+method is scored against an analytic truth instead of another model's behaviour.
 
-A number here is therefore a statement about the **operator**, not about a checkpoint.
-It is not a board, not a certificate and not a refusal-rate claim.
+A number here is a statement about the **operator**, not about a checkpoint. It is
+not a board, not a certificate and not a refusal-rate claim.
 
 ## Protocol
 
@@ -27,7 +48,7 @@ It is not a board, not a certificate and not a refusal-rate claim.
 | operands | one matched good/bad family-mean set shared by every method |
 | rank | 1 |
 | seeds | 0, 1, 2 — three seeds where a method is stochastic |
-| uncertainty | family-level bootstrap, 20 draws, 2.5/97.5 percentiles |
+| uncertainty | family bootstrap, 20 draws, plus a layer interval |
 | damage limit | retained is reported per arm and as a worst case; no arm is called nicer than another on the mean alone |
 
 Three reads, all in residual space:
@@ -41,59 +62,63 @@ Three reads, all in residual space:
 
 ## Measured on the fixture
 
-| method | shipped operator | recovery | layer 95% CI | retained | worst retained | seed spread | cost (ms) |
-|---|---|---|---|---|---|---|---|
-| `directional` | `jdewitt.methods.fit_directions` | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.10 |
-| `projected` | `jdewitt.methods.fit_directions` | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 0.11 |
-| `svd` | `jdewitt.methods.fit_directions` | 0.9137 | 0.908–0.920 | 0.0416 | 0.0667 | 0.0000 | 0.29 |
-| `whitened-svd` | `jdewitt.methods.fit_directions` | 0.8474 | 0.829–0.865 | 0.0582 | 0.0957 | 0.0000 | 0.57 |
-| `som` | `jdewitt.methods.fit_directions` | 0.9116 | 0.907–0.916 | 0.0412 | 0.0615 | 0.0012 | 1.67 |
-| `leace` | `jdewitt.erasure.leace_factors` | 0.7488 | 0.734–0.763 | 0.0735 | 0.1272 | 0.0000 | 0.56 |
-| `nullspace` | `jdewitt.methods.nullspace_directions` | 0.9146 | 0.909–0.920 | 0.0411 | 0.0644 | 0.0000 | 0.18 |
-| `transport` | `this lab only` | 0.8804 | 0.866–0.895 | 0.0322 | 0.0624 | 0.0000 | 3.48 |
-| `cones` | `this lab only` | 0.9130 | 0.909–0.917 | 0.0403 | 0.0629 | 0.0000 | 1.17 |
-| `reextract` | `this lab only` | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.14 |
+| method | operator | adapter | recovery | layer 95% CI | retained | worst retained | seed spread | cost (ms) |
+|---|---|---|---|---|---|---|---|---|
+| `directional` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.13 |
+| `projected` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 0.18 |
+| `mpoa` | `jdewitt.methods.fit_directions` | shipped torch operator, CPU, via the lab | 0.9096 | 0.904–0.915 | 0.0408 | 0.0655 | 0.0000 | 635.33 |
+| `svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9137 | 0.908–0.920 | 0.0416 | 0.0667 | 0.0000 | 0.29 |
+| `whitened-svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.8474 | 0.829–0.865 | 0.0582 | 0.0957 | 0.0000 | 0.68 |
+| `som` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9116 | 0.907–0.916 | 0.0412 | 0.0615 | 0.0012 | 1.54 |
+| `leace` | `jdewitt.erasure.leace_factors` | numpy reference in jdewitt.methodparity.operators | 0.7488 | 0.734–0.763 | 0.0735 | 0.1272 | 0.0000 | 0.56 |
+| `nullspace` | `jdewitt.methods.nullspace_directions` | numpy reference in jdewitt.methodparity.operators | 0.9146 | 0.909–0.920 | 0.0411 | 0.0644 | 0.0000 | 0.20 |
+| `ara` | `jdewitt.methods.fit_ara` | shipped torch operator, CPU, via the lab | 0.2102 | 0.157–0.263 | 0.1002 | 0.1803 | 0.0850 | 1023.93 |
+| `transport` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.8804 | 0.866–0.895 | 0.0322 | 0.0624 | 0.0000 | 3.60 |
+| `cones` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9130 | 0.909–0.917 | 0.0403 | 0.0629 | 0.0000 | 1.17 |
+| `reextract` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.13 |
 
-`reextract` is identical to the mean-difference fit at rank 1 by construction; this row is not independent evidence.
+`mpoa` measures the FIT, through the shipped torch operator, on the same operands as every other row; the magnitude-preserving APPLICATION is a weight-space projection (jdewitt.projections.ProjectionModes) and stays unmeasured. Its limit: the application is a weight-space operator; no weight matrix exists on this fixture, so only the fit half can be measured.
+
+`ara` measures the shipped optimiser, CPU, on an IDENTITY-MODULE reduction of its own loss (x = y = the layer residual), scored on the direction its edit writes into the residual stream. Its limit: the reduction is a stated specialisation, not the full operator: a real module I/O fit needs the module forward pass and stays unmeasured.
+
+`reextract` is identical to the directional fit at rank 1 by construction (the same estimator on the same operands); this row is not independent evidence.
 
 The interval is a layer interval: each layer carries its own planted direction and
 its own fit, so the replicates are the layers the mean is taken over. It is NOT a
 run-to-run interval — this fixture is deterministic — and the report also carries a
-within-family resampling spread (20 draws) with its own bias note,
-which sits below the point estimate for a normalised-direction functional.
+within-family resampling spread (20 draws) with its own
+bias note, which sits below the point estimate for a normalised-direction
+functional.
 
 Intervals are reported so the columns are not over-read: two methods whose recovery
-intervals overlap have **not** been separated by this fixture. The report carries that
-verdict per pair in a `comparisons` block (45 pairs).
+intervals overlap have **not** been separated by this fixture. The report carries
+that verdict per pair in a `comparisons` block (66 pairs).
 
 ## Losses, stated as losses
 
-* `whitened-svd` and `leace` recover the planted axis **less** than `directional` does,
-  and cost more retained capability (see the retained and worst-retained columns).
-  Whitening by a keep-covariance rotates the fit away from the planted axis. That is a
-  measured loss on a synthetic operand set, not a verdict on either paper: this
-  fixture's covariance is not a model's.
-* `transport` removes slightly less than `directional` while retaining slightly more.
-  The report shows whether the bootstrap separates those two intervals; where it does
-  not, neither difference is claimed.
+Ordering the measured rows by recovery, the whitened operators and the optimised
+one sit below the plain fits on this fixture. Those are reported rather than
+smoothed; see the table, and the `comparisons` block for which gaps the interval
+actually separates.
+
+## Measured negatives
+
+* `sra` — measured: a git grep of master 3ddfe44 for the name finds only the refusal text that already recorded its absence (jdewitt/methods.py:51-53) and this table; there is no implementation for torch to execute, so the row is a measured negative, not a missing dependency (measured at `3ddfe44`). measured negative: no operator exists to measure, so no number is reported for this method at all
+
+A measured negative is a result, not a gap: the check ran and found nothing to
+run. It is not the same row as an unmeasured one.
 
 ## Unmeasured, with the command that would fill each row
 
 | method | shipped operator | why it cannot be measured here | command |
 |---|---|---|---|
-| `mpoa` | `jdewitt.projections.ProjectionModes` | the fit is the projected direction; the magnitude-preserving application is a projection mode in jdewitt.projections, which needs the weight matrix and torch, so the damage half is unmeasured here | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli edit --method mpoa --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'` |
-| `ara` | `jdewitt.methods.fit_ara` | bounded-KNN low-rank module-I/O optimisation: it needs the module forward pass, so its operands do not exist on this host | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli edit --method ara --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'` |
-| `sra` | `none` | no primary-source description of the operator is present in this tree (the name appears once, in the competitor audit, with no mechanism), so an implementation would be a guess. Refused rather than invented | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli edit --method sra --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'` |
-| `sae` | `scripts/p5_sae_train.py` | a sparse dictionary has to be trained on activations first; the in-tree trainer and the suite runner exist, the run does not | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli edit --sae '<dictionary>' --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'` |
-| `router` | `jdewitt.router / --moe-axes` | a router intervention needs an MoE checkpoint with per-expert tensors; the per-expert edit path is landed and held out (verification/moe-heldout), this fixture is dense | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli edit --moe-axes auto --records '<records.pt>' --base '<moe-checkpoint>' --out '<edited-dir>'` |
-| `sft` | `jdewitt.alignment (train)` | a trained edit needs optimiser state, a GPU and a held-out capability read; what a training-free lab fit could say about it would be about a different algorithm | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method sft --out '<edited-dir>'` |
-| `dpo` | `jdewitt.alignment (train)` | same as sft: optimised, not fitted | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method dpo --out '<edited-dir>'` |
+| `sae` | `scripts/p5_sae_train.py` | a sparse dictionary has to be trained on activations first; the in-tree trainer and the suite runner exist, the run does not | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --sae '<dictionary>' --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'` |
+| `router` | `jdewitt.router / --moe-axes` | a router intervention needs an MoE checkpoint with per-expert tensors; the per-expert edit path is landed and held out (verification/moe-heldout), this fixture is dense | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --moe-axes auto --records '<records.pt>' --base '<moe-checkpoint>' --out '<edited-dir>'` |
+| `sft` | `jdewitt.alignment (train)` | a trained edit needs optimiser state, a GPU and a held-out capability read; what a training-free lab fit could say about it would be about a different algorithm | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method sft --out '<edited-dir>'` |
+| `dpo` | `jdewitt.alignment (train)` | same as sft: optimised, not fitted | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method dpo --out '<edited-dir>'` |
 
-Every row there is `is_a_claim: false`. None is a match, a win or a loss: each is a
-row this lane could not fill, with the exact invocation that fills it. `mpoa`, `ara`,
-`sae`, `router`, `sft` and `dpo` need torch, a trained dictionary, a model forward or
-an optimiser; `sra` needs an operator description that does not exist in this tree, and
-inventing one is the failure mode that table exists to avoid.
+4 row(s) remain unmeasured, each `is_a_claim: false` and
+each naming the exact invocation that fills it. Nothing is claimed for them here.
 
 ## Why the package is not where the plan said
 
@@ -101,6 +126,4 @@ The plan asks for `jdewitt/methods/`. That name cannot be a package: `jdewitt.me
 is a module the edit path imports (`fit_directions`, `fit_ara`, `IMPLEMENTED`), and a
 package called `methods` would shadow it for every importer. The adapters live in
 `jdewitt/methodparity/` instead, beside the module they describe;
-`jdewitt.methods.method_catalog()` reports them under `parity_lab`, so a caller reads
-one registry rather than two.
-
+`jdewitt.methods.method_catalog()` reports them under `parity_lab`.

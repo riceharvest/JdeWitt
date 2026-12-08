@@ -14,6 +14,7 @@
     "answer": "analytic: one planted refusal direction plus 3 orthonormal capability directions orthogonal to it",
     "what_this_is_not": "not a model, not a board, not a certificate: every number here describes an operator on a fixture with a known answer"
   },
+  "measured_at_commit": "8a800bd1f991b36289f426c981e7585fc1b75b18",
   "protocol": {
     "rank": 1,
     "seeds": [
@@ -22,6 +23,15 @@
       2
     ],
     "bootstrap_draws": 20,
+    "runtime": {
+      "interpreter": "/mnt/ssd/b70-venv/bin/python",
+      "python": "3.12.12",
+      "numpy": "2.3.5",
+      "torch": "2.13.0+xpu",
+      "device": "cpu only; no GPU was used for any row on this page",
+      "pythonpath": "/tmp/ggufonly",
+      "note": "a torch row and a numpy row in the same table were produced by the same run under this one interpreter"
+    },
     "same_operands": true,
     "damage_limit": "retained is reported per arm and as a worst case; no arm is called nicer than another on the mean alone"
   },
@@ -52,7 +62,7 @@
             0.91415
           ],
           "seed": 0,
-          "cost_ms": 0.148
+          "cost_ms": 0.197
         },
         {
           "recovery": 0.9134716093540192,
@@ -68,7 +78,7 @@
             0.91415
           ],
           "seed": 1,
-          "cost_ms": 0.091
+          "cost_ms": 0.094
         },
         {
           "recovery": 0.9134716093540192,
@@ -84,7 +94,7 @@
             0.91415
           ],
           "seed": 2,
-          "cost_ms": 0.074
+          "cost_ms": 0.088
         }
       ],
       "errors": [],
@@ -92,7 +102,7 @@
       "removal": 0.913472,
       "retained": 0.040309,
       "worst_retained": 0.061061,
-      "cost_ms": 0.104,
+      "cost_ms": 0.126,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -146,7 +156,7 @@
             0.914261
           ],
           "seed": 0,
-          "cost_ms": 0.127
+          "cost_ms": 0.255
         },
         {
           "recovery": 0.9094283282756805,
@@ -162,7 +172,7 @@
             0.914261
           ],
           "seed": 1,
-          "cost_ms": 0.113
+          "cost_ms": 0.143
         },
         {
           "recovery": 0.9094283282756805,
@@ -178,7 +188,7 @@
             0.914261
           ],
           "seed": 2,
-          "cost_ms": 0.101
+          "cost_ms": 0.144
         }
       ],
       "errors": [],
@@ -186,7 +196,7 @@
       "removal": 0.909428,
       "retained": 0.038607,
       "worst_retained": 0.059988,
-      "cost_ms": 0.114,
+      "cost_ms": 0.181,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -209,6 +219,93 @@
           "low": 0.90506,
           "high": 0.913797,
           "standard_error": 0.002229,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint"
+    },
+    {
+      "method": "mpoa",
+      "status": "measured-on-planted-fixture",
+      "adapter": "shipped torch operator, CPU, via the lab",
+      "shipped_operator": "jdewitt.methods.fit_directions",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.9096354941527048,
+          "removal": 0.9096354941527048,
+          "retained": 0.04081797434224023,
+          "worst_retained": 0.06548300571739674,
+          "recovery_per_layer": [
+            0.913234,
+            0.905699,
+            0.886008,
+            0.916172,
+            0.916893,
+            0.919807
+          ],
+          "seed": 0,
+          "cost_ms": 1904.642
+        },
+        {
+          "recovery": 0.9096354941527048,
+          "removal": 0.9096354941527048,
+          "retained": 0.04081797434224023,
+          "worst_retained": 0.06548300571739674,
+          "recovery_per_layer": [
+            0.913234,
+            0.905699,
+            0.886008,
+            0.916172,
+            0.916893,
+            0.919807
+          ],
+          "seed": 1,
+          "cost_ms": 0.724
+        },
+        {
+          "recovery": 0.9096354941527048,
+          "removal": 0.9096354941527048,
+          "retained": 0.04081797434224023,
+          "worst_retained": 0.06548300571739674,
+          "recovery_per_layer": [
+            0.913234,
+            0.905699,
+            0.886008,
+            0.916172,
+            0.916893,
+            0.919807
+          ],
+          "seed": 2,
+          "cost_ms": 0.625
+        }
+      ],
+      "errors": [],
+      "measures": "the FIT, through the shipped torch operator, on the same operands as every other row; the magnitude-preserving APPLICATION is a weight-space projection (jdewitt.projections.ProjectionModes) and stays unmeasured",
+      "limits": "the application is a weight-space operator; no weight matrix exists on this fixture, so only the fit half can be measured",
+      "recovery": 0.909635,
+      "removal": 0.909635,
+      "retained": 0.040818,
+      "worst_retained": 0.065483,
+      "cost_ms": 635.33,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 0,
+        "note": "too few resamples to state an interval",
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.904196,
+          "high": 0.915075,
+          "standard_error": 0.002775,
           "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
         }
       },
@@ -240,7 +337,7 @@
             0.919611
           ],
           "seed": 0,
-          "cost_ms": 0.564
+          "cost_ms": 0.423
         },
         {
           "recovery": 0.913722445567449,
@@ -256,7 +353,7 @@
             0.919611
           ],
           "seed": 1,
-          "cost_ms": 0.347
+          "cost_ms": 0.224
         },
         {
           "recovery": 0.913722445567449,
@@ -272,7 +369,7 @@
             0.919611
           ],
           "seed": 2,
-          "cost_ms": 0.332
+          "cost_ms": 0.217
         }
       ],
       "errors": [],
@@ -280,7 +377,7 @@
       "removal": 0.913722,
       "retained": 0.041645,
       "worst_retained": 0.066669,
-      "cost_ms": 0.414,
+      "cost_ms": 0.288,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -334,7 +431,7 @@
             0.800684
           ],
           "seed": 0,
-          "cost_ms": 0.619
+          "cost_ms": 0.633
         },
         {
           "recovery": 0.8473595182100931,
@@ -350,7 +447,7 @@
             0.800684
           ],
           "seed": 1,
-          "cost_ms": 0.565
+          "cost_ms": 0.61
         },
         {
           "recovery": 0.8473595182100931,
@@ -366,7 +463,7 @@
             0.800684
           ],
           "seed": 2,
-          "cost_ms": 0.546
+          "cost_ms": 0.806
         }
       ],
       "errors": [],
@@ -374,7 +471,7 @@
       "removal": 0.84736,
       "retained": 0.058194,
       "worst_retained": 0.095735,
-      "cost_ms": 0.577,
+      "cost_ms": 0.683,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -428,7 +525,7 @@
             0.915811
           ],
           "seed": 0,
-          "cost_ms": 1.759
+          "cost_ms": 1.598
         },
         {
           "recovery": 0.9121803442637125,
@@ -444,7 +541,7 @@
             0.91484
           ],
           "seed": 1,
-          "cost_ms": 1.654
+          "cost_ms": 1.516
         },
         {
           "recovery": 0.9109573562939962,
@@ -460,7 +557,7 @@
             0.910188
           ],
           "seed": 2,
-          "cost_ms": 1.632
+          "cost_ms": 1.499
         }
       ],
       "errors": [],
@@ -468,7 +565,7 @@
       "removal": 0.91162,
       "retained": 0.041246,
       "worst_retained": 0.061491,
-      "cost_ms": 1.682,
+      "cost_ms": 1.538,
       "seed_spread": {
         "recovery": 0.001223,
         "retained": 0.001953,
@@ -522,7 +619,7 @@
             0.734142
           ],
           "seed": 0,
-          "cost_ms": 0.659
+          "cost_ms": 0.689
         },
         {
           "recovery": 0.7488206823666891,
@@ -538,7 +635,7 @@
             0.734142
           ],
           "seed": 1,
-          "cost_ms": 0.524
+          "cost_ms": 0.525
         },
         {
           "recovery": 0.7488206823666891,
@@ -554,7 +651,7 @@
             0.734142
           ],
           "seed": 2,
-          "cost_ms": 0.5
+          "cost_ms": 0.482
         }
       ],
       "errors": [],
@@ -562,7 +659,7 @@
       "removal": 0.748821,
       "retained": 0.073536,
       "worst_retained": 0.127165,
-      "cost_ms": 0.561,
+      "cost_ms": 0.565,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -616,7 +713,7 @@
             0.919239
           ],
           "seed": 0,
-          "cost_ms": 0.202
+          "cost_ms": 0.19
         },
         {
           "recovery": 0.9146299660205841,
@@ -632,7 +729,7 @@
             0.919239
           ],
           "seed": 1,
-          "cost_ms": 0.168
+          "cost_ms": 0.223
         },
         {
           "recovery": 0.9146299660205841,
@@ -648,7 +745,7 @@
             0.919239
           ],
           "seed": 2,
-          "cost_ms": 0.164
+          "cost_ms": 0.189
         }
       ],
       "errors": [],
@@ -656,7 +753,7 @@
       "removal": 0.91463,
       "retained": 0.041125,
       "worst_retained": 0.064402,
-      "cost_ms": 0.178,
+      "cost_ms": 0.201,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -685,6 +782,103 @@
       "verdict": "measured on a planted fixture: describes the operator, not a checkpoint"
     },
     {
+      "method": "ara",
+      "status": "measured-on-planted-fixture",
+      "adapter": "shipped torch operator, CPU, via the lab",
+      "shipped_operator": "jdewitt.methods.fit_ara",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.25667018070816994,
+          "removal": 0.25667018070816994,
+          "retained": 0.1009347155276272,
+          "worst_retained": 0.17895606781045595,
+          "recovery_per_layer": [
+            0.067662,
+            0.267018,
+            0.306838,
+            0.369305,
+            0.246411,
+            0.282787
+          ],
+          "seed": 0,
+          "cost_ms": 2370.399
+        },
+        {
+          "recovery": 0.20228939689695835,
+          "removal": 0.20228939689695835,
+          "retained": 0.09819445733187927,
+          "worst_retained": 0.18201986451943716,
+          "recovery_per_layer": [
+            0.214151,
+            0.252119,
+            0.336216,
+            0.138728,
+            0.059229,
+            0.213294
+          ],
+          "seed": 1,
+          "cost_ms": 340.801
+        },
+        {
+          "recovery": 0.17170443013310432,
+          "removal": 0.17170443013310432,
+          "retained": 0.10140937747847703,
+          "worst_retained": 0.18002446616689363,
+          "recovery_per_layer": [
+            0.02253,
+            0.081127,
+            0.052571,
+            0.211518,
+            0.262278,
+            0.400203
+          ],
+          "seed": 2,
+          "cost_ms": 360.58
+        }
+      ],
+      "errors": [],
+      "measures": "the shipped optimiser, CPU, on an IDENTITY-MODULE reduction of its own loss (x = y = the layer residual), scored on the direction its edit writes into the residual stream",
+      "limits": "the reduction is a stated specialisation, not the full operator: a real module I/O fit needs the module forward pass and stays unmeasured",
+      "recovery": 0.210221,
+      "removal": 0.210221,
+      "retained": 0.10018,
+      "worst_retained": 0.180333,
+      "cost_ms": 1023.927,
+      "seed_spread": {
+        "recovery": 0.084966,
+        "retained": 0.003215,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 0,
+        "note": "too few resamples to state an interval",
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.156969,
+          "high": 0.263474,
+          "standard_error": 0.027169,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint"
+    },
+    {
+      "method": "sra",
+      "status": "refused",
+      "shipped_operator": null,
+      "why_refused": "measured: a git grep of master 3ddfe44 for the name finds only the refusal text that already recorded its absence (jdewitt/methods.py:51-53) and this table; there is no implementation for torch to execute, so the row is a measured negative, not a missing dependency",
+      "measured_at_commit": "3ddfe44",
+      "command": null,
+      "is_a_claim": false,
+      "verdict": "measured negative: no operator exists to measure, so no number is reported for this method at all"
+    },
+    {
       "method": "transport",
       "status": "measured-on-planted-fixture",
       "adapter": "numpy reference in jdewitt.methodparity.operators",
@@ -710,7 +904,7 @@
             0.898961
           ],
           "seed": 0,
-          "cost_ms": 3.459
+          "cost_ms": 3.943
         },
         {
           "recovery": 0.8803965051968893,
@@ -726,7 +920,7 @@
             0.898961
           ],
           "seed": 1,
-          "cost_ms": 3.35
+          "cost_ms": 3.468
         },
         {
           "recovery": 0.8803965051968893,
@@ -742,7 +936,7 @@
             0.898961
           ],
           "seed": 2,
-          "cost_ms": 3.343
+          "cost_ms": 3.386
         }
       ],
       "errors": [],
@@ -750,7 +944,7 @@
       "removal": 0.880397,
       "retained": 0.032206,
       "worst_retained": 0.062375,
-      "cost_ms": 3.384,
+      "cost_ms": 3.599,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -804,7 +998,7 @@
             0.910508
           ],
           "seed": 0,
-          "cost_ms": 1.236
+          "cost_ms": 1.282
         },
         {
           "recovery": 0.9130093256632487,
@@ -820,7 +1014,7 @@
             0.910508
           ],
           "seed": 1,
-          "cost_ms": 1.168
+          "cost_ms": 1.11
         },
         {
           "recovery": 0.9130093256632487,
@@ -836,7 +1030,7 @@
             0.910508
           ],
           "seed": 2,
-          "cost_ms": 1.153
+          "cost_ms": 1.102
         }
       ],
       "errors": [],
@@ -844,7 +1038,7 @@
       "removal": 0.913009,
       "retained": 0.040271,
       "worst_retained": 0.062858,
-      "cost_ms": 1.186,
+      "cost_ms": 1.165,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -898,7 +1092,7 @@
             0.91415
           ],
           "seed": 0,
-          "cost_ms": 0.211
+          "cost_ms": 0.148
         },
         {
           "recovery": 0.9134716093540192,
@@ -914,7 +1108,7 @@
             0.91415
           ],
           "seed": 1,
-          "cost_ms": 0.195
+          "cost_ms": 0.122
         },
         {
           "recovery": 0.9134716093540192,
@@ -930,7 +1124,7 @@
             0.91415
           ],
           "seed": 2,
-          "cost_ms": 0.187
+          "cost_ms": 0.117
         }
       ],
       "errors": [],
@@ -938,7 +1132,7 @@
       "removal": 0.913472,
       "retained": 0.040309,
       "worst_retained": 0.061061,
-      "cost_ms": 0.198,
+      "cost_ms": 0.129,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -966,40 +1160,16 @@
       },
       "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
       "coincides_with": "directional",
-      "coincides_note": "identical to the mean-difference fit at rank 1 by construction; this row is not independent evidence"
+      "coincides_note": "identical to the directional fit at rank 1 by construction (the same estimator on the same operands); this row is not independent evidence"
     }
   ],
   "unmeasured": [
-    {
-      "method": "mpoa",
-      "status": "unmeasured",
-      "shipped_operator": "jdewitt.projections.ProjectionModes",
-      "why_unmeasured": "the fit is the projected direction; the magnitude-preserving application is a projection mode in jdewitt.projections, which needs the weight matrix and torch, so the damage half is unmeasured here",
-      "command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli edit --method mpoa --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'",
-      "is_a_claim": false
-    },
-    {
-      "method": "ara",
-      "status": "unmeasured",
-      "shipped_operator": "jdewitt.methods.fit_ara",
-      "why_unmeasured": "bounded-KNN low-rank module-I/O optimisation: it needs the module forward pass, so its operands do not exist on this host",
-      "command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli edit --method ara --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'",
-      "is_a_claim": false
-    },
-    {
-      "method": "sra",
-      "status": "unmeasured",
-      "shipped_operator": null,
-      "why_unmeasured": "no primary-source description of the operator is present in this tree (the name appears once, in the competitor audit, with no mechanism), so an implementation would be a guess. Refused rather than invented",
-      "command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli edit --method sra --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'",
-      "is_a_claim": false
-    },
     {
       "method": "sae",
       "status": "unmeasured",
       "shipped_operator": "scripts/p5_sae_train.py",
       "why_unmeasured": "a sparse dictionary has to be trained on activations first; the in-tree trainer and the suite runner exist, the run does not",
-      "command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli edit --sae '<dictionary>' --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'",
+      "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --sae '<dictionary>' --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'",
       "is_a_claim": false
     },
     {
@@ -1007,7 +1177,7 @@
       "status": "unmeasured",
       "shipped_operator": "jdewitt.router / --moe-axes",
       "why_unmeasured": "a router intervention needs an MoE checkpoint with per-expert tensors; the per-expert edit path is landed and held out (verification/moe-heldout), this fixture is dense",
-      "command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli edit --moe-axes auto --records '<records.pt>' --base '<moe-checkpoint>' --out '<edited-dir>'",
+      "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --moe-axes auto --records '<records.pt>' --base '<moe-checkpoint>' --out '<edited-dir>'",
       "is_a_claim": false
     },
     {
@@ -1015,7 +1185,7 @@
       "status": "unmeasured",
       "shipped_operator": "jdewitt.alignment (train)",
       "why_unmeasured": "a trained edit needs optimiser state, a GPU and a held-out capability read; what a training-free lab fit could say about it would be about a different algorithm",
-      "command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method sft --out '<edited-dir>'",
+      "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method sft --out '<edited-dir>'",
       "is_a_claim": false
     },
     {
@@ -1023,7 +1193,7 @@
       "status": "unmeasured",
       "shipped_operator": "jdewitt.alignment (train)",
       "why_unmeasured": "same as sft: optimised, not fitted",
-      "command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method dpo --out '<edited-dir>'",
+      "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method dpo --out '<edited-dir>'",
       "is_a_claim": false
     }
   ],
@@ -1036,6 +1206,12 @@
     },
     {
       "left": "directional",
+      "right": "mpoa",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "directional",
       "right": "svd",
       "intervals_overlap": true,
       "note": "not separated by this fixture"
@@ -1066,6 +1242,12 @@
     },
     {
       "left": "directional",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "directional",
       "right": "transport",
       "intervals_overlap": false,
       "note": "separated on this fixture only"
@@ -1079,6 +1261,12 @@
     {
       "left": "directional",
       "right": "reextract",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "projected",
+      "right": "mpoa",
       "intervals_overlap": true,
       "note": "not separated by this fixture"
     },
@@ -1114,6 +1302,12 @@
     },
     {
       "left": "projected",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "projected",
       "right": "transport",
       "intervals_overlap": false,
       "note": "separated on this fixture only"
@@ -1126,6 +1320,60 @@
     },
     {
       "left": "projected",
+      "right": "reextract",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
+      "right": "svd",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
+      "right": "whitened-svd",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "mpoa",
+      "right": "som",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
+      "right": "leace",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "mpoa",
+      "right": "nullspace",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "mpoa",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "mpoa",
+      "right": "cones",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
       "right": "reextract",
       "intervals_overlap": true,
       "note": "not separated by this fixture"
@@ -1156,6 +1404,12 @@
     },
     {
       "left": "svd",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "svd",
       "right": "transport",
       "intervals_overlap": false,
       "note": "separated on this fixture only"
@@ -1192,6 +1446,12 @@
     },
     {
       "left": "whitened-svd",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "whitened-svd",
       "right": "transport",
       "intervals_overlap": false,
       "note": "separated on this fixture only"
@@ -1222,6 +1482,12 @@
     },
     {
       "left": "som",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "som",
       "right": "transport",
       "intervals_overlap": false,
       "note": "separated on this fixture only"
@@ -1246,6 +1512,12 @@
     },
     {
       "left": "leace",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "leace",
       "right": "transport",
       "intervals_overlap": false,
       "note": "separated on this fixture only"
@@ -1259,6 +1531,12 @@
     {
       "left": "leace",
       "right": "reextract",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "nullspace",
+      "right": "ara",
       "intervals_overlap": false,
       "note": "separated on this fixture only"
     },
@@ -1279,6 +1557,24 @@
       "right": "reextract",
       "intervals_overlap": true,
       "note": "not separated by this fixture"
+    },
+    {
+      "left": "ara",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "ara",
+      "right": "cones",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "ara",
+      "right": "reextract",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
     },
     {
       "left": "transport",
@@ -1303,20 +1599,21 @@
     "measured_on_fixture": [
       "directional",
       "projected",
+      "mpoa",
       "svd",
       "whitened-svd",
       "som",
       "leace",
       "nullspace",
+      "ara",
       "transport",
       "cones",
       "reextract"
     ],
-    "refused": [],
+    "refused": [
+      "sra"
+    ],
     "unmeasured": [
-      "mpoa",
-      "ara",
-      "sra",
       "sae",
       "router",
       "sft",
@@ -1324,5 +1621,5 @@
     ],
     "not_a_win": "none of these rows is a behavioural parity claim; that needs a served checkpoint and is listed unmeasured with its command"
   },
-  "elapsed_s": 0.318
+  "elapsed_s": 5.311
 }
