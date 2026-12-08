@@ -204,6 +204,24 @@ def _verify_bundle(bank_dir, entry):
     return bundle_report(path)
 
 
+def _bundle_refusal(entry, bundle):
+    """The in-band refusal for a resolved entry whose bundle cannot be used here.
+
+    ``BUNDLE_REFUSED`` is the code `bank-apply` raises for the same two situations --
+    a bundle that is not a plan bundle, and a payload this interpreter cannot read --
+    so the command a user runs first and the command that writes report one code, not
+    two. None when the payload was read and the entry is usable.
+    """
+    if bundle['loadable']:
+        return None
+    blocker = bundle.get('blocker') or {}
+    return {'code': 'BUNDLE_REFUSED',
+            'message': (f'entry {entry["key"]!r} pins bundle {bundle["file"]!r}, whose sha256 '
+                        f'matches, but it cannot be applied here: '
+                        f'{blocker.get("message") or blocker.get("detail") or "not loadable"}'),
+            'requires': blocker.get('requires')}
+
+
 def resolve(bank_dir, gguf, key=None):
     """Resolve one artifact against the bank, or raise the typed refusal.
 
@@ -339,10 +357,12 @@ def resolve(bank_dir, gguf, key=None):
                     'covered': all(name.casefold() in covered_types for name in source_types)},
         'measurement': entry['measurement'],
         'bundle': bundle,
-        'usable': bool(bundle['loadable']),
-        'usable_reason': (None if bundle['loadable'] else
-                          (bundle['blocker'] or {}).get('message')),
-        'refusal': None,
+        # `ok` is the gate: the CLI maps it to the exit code, the way every other
+        # report-carrying command in this tree does. `refusal` is the same in-band
+        # {'code','message'} shape `space_loop` writes, so a caller that cannot apply
+        # this entry is told why instead of reading a null beside a failed check.
+        'ok': bool(bundle['loadable']),
+        'refusal': _bundle_refusal(entry, bundle),
     }
 
 
