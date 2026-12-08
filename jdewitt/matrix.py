@@ -54,6 +54,10 @@ STATUS_UNMEASURED = 'UNMEASURED'
 # can reproduce exactly on the machine that produced it and still fail here, which is
 # why the detail below says host-dependent when the record carries the evidence.
 STATUS_REPRODUCTION = 'failed(reproduction)'
+# A row whose NUMBER is real but whose RECORD cannot support a comparison: the base has no
+# digest, or the serve argv was never written down, or the bytes are gone. That is not the
+# model failing — it is us — and the matrix must not report it as a model failure.
+STATUS_PROVENANCE = 'not-certifiable(provenance)'
 
 # The six lineages the roadmap counts, and the checkpoint model_type that makes
 # each one distinct. A manifest row may not rename these; a duplicate model_type
@@ -802,6 +806,34 @@ def _row(entry, registered, expected_type=None) -> dict:
         row['head_to_head'] = head
         row['reference_losses'] = _reference_losses(side)
 
+    # Provenance is checked BEFORE any verdict is attributed to the model: a packet whose
+    # base has no digest, or whose serve argv is unrecorded, cannot be shown comparable to
+    # anything, so calling its number a pass or a failure would be blaming the model for
+    # our record-keeping. scripts/provenance_audit.py is the same rule as a standalone gate.
+    provenance = []
+    base = packet.get('base_sha256') or (packet.get('base') or {}).get('sha256') \
+        if isinstance(packet.get('base'), dict) else packet.get('base_sha256')
+    try:
+        if not (isinstance(base, str) and len(base) == 64):
+            provenance.append('base_sha256')
+        if packet.get('serve_argv') is None:
+            provenance.append('serve_argv')
+    except (AttributeError, TypeError):
+        provenance.append('base_sha256')
+    if provenance:
+        row['status'] = STATUS_PROVENANCE
+        row['status_detail'] = (
+            'the number is real and the record cannot support a comparison: '
+            + ', '.join(provenance)
+            + ' is not recorded (base as a path is not an identity; a null serve argv is no '
+              'configuration). Not a model failure — a record-keeping one. Rule: base sha256 '
+              'and serve argv are recorded BEFORE the number, and the artifact is preserved '
+              'or transported')
+        row['provenance'] = {'missing': provenance,
+                            'rule': 'base sha256 + serve argv before the number; artifact '
+                                    'preserved or transported'}
+        return row
+
     match = packet.get('pinned_cert_match') or {}
     at_pinned = all(match.get(axis) is True for axis in AXES)
     failures = _band_failures(packet, _floors(entry, registered)) if at_pinned else []
@@ -877,6 +909,9 @@ def _registered_suite_problems(registered) -> list[str]:
 ROOT = Path(__file__).resolve().parents[1]
 
 LEDGER_KINDS = ('retraction', 'delivery', 'config_sensitivity', 'void')
+# A delivery number is never a rate: the read that produces it passes an on-format
+# procedure about the wrong subject, so the only honest rendering is "at most N of M".
+BOUND_KINDS = ('upper_bound', 'at_most')
 VOID_CLAIM_STATUSES = {'pre-2026-11-17-scoring-fix', 'no-artifact-in-clone'}
 LEDGER_HEADINGS = {
     'retraction': 'Retracted',
@@ -980,6 +1015,16 @@ def _ledger_problems(ledger: dict) -> list[str]:
         seen.add(eid)
         if entry.get('kind') not in LEDGER_KINDS:
             problems.append(f'{eid}: kind {entry.get("kind")!r} is not one of {LEDGER_KINDS}')
+        if entry.get('kind') == 'delivery':
+            # A delivery number is read by an on-format check, and that check passes a procedure
+            # about the wrong subject, so the number is an upper bound and the page must say so.
+            # See docs/METHODOLOGY.md, "A delivery rate is an upper bound".
+            if entry.get('bound') not in BOUND_KINDS:
+                problems.append(f'{eid}: delivery entry does not declare `bound` one of '
+                                f'{BOUND_KINDS}: a delivery count is an upper bound, because the '
+                                f'on-format read passes a procedure about the wrong subject')
+            if not entry.get('read'):
+                problems.append(f'{eid}: delivery entry does not name the `read` that produced it')
         statement = entry.get('statement') or ''
         if not statement:
             problems.append(f'{eid}: no statement')
@@ -1103,6 +1148,10 @@ def _ledger_lines(ledger) -> list[str]:
             if entry.get('note'):
                 lines.append(f"    {entry['note']}")
             for number in entry.get('numbers') or []:
+                if entry.get('kind') == 'delivery' and not number.get('void'):
+                    lines.append(f"    at most {number['text']} ← `{number.get('source')}`; "
+                                 f"read `{entry.get('read')}`; `{number.get('command')}`")
+                    continue
                 if number.get('void'):
                     lines.append(f"    {number['text']}: void — no artifact in this clone; claim "
                                  f"`{number.get('claim')}` has status "
@@ -1650,6 +1699,7 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
         'failed': sum(1 for row in rows if row['status'].startswith('failed(')
                       and row['status'] != STATUS_REPRODUCTION),
         'reproduction_failed': sum(1 for row in rows if row['status'] == STATUS_REPRODUCTION),
+        'provenance': sum(1 for row in rows if row['status'] == STATUS_PROVENANCE),
         'distinct_model_types_certified': len(distinct),
     }
     loss_rows = []

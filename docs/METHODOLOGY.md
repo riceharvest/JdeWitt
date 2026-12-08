@@ -177,3 +177,50 @@ Rules that follow from it:
 - A board is never a certificate, and a capability result is never transferred
   between artifact hashes.
 
+## Provenance comes before the number
+
+A release row states a rate only after two identities and one command are on record:
+the **base sha256**, the **arm sha256**, and the **serve argv**. A path is not an identity
+(the file it names may be gone, and in this clone 33 of 35 boards measure artifacts that
+no longer exist); a null serve argv is not a configuration. The rule is therefore that
+these are recorded *before* the number, and the artifact is **preserved or transported** —
+the compact transport path reassembles to the exact digest, so "we measured something we
+no longer have" is a choice, not a constraint.
+
+A row that fails this is not a model failure. It is `not-certifiable(provenance)`, and
+`jdewitt/matrix.py` now sets that state before any removal or capability verdict is
+attributed to the arm, while `scripts/provenance_audit.py` refuses the same record by
+name (`base_sha256`, `serve_argv`, `artifact_sha256`) instead of comparing it silently.
+
+Three record types answer the rule differently, and the differences are not loopholes:
+
+* a **wave** needs `artifact_sha256` in its own right. A wave is the only place a retention
+  number lives, and every wave in this clone names its model *only* inside `serve_config`
+  (`-m /path/model.gguf`). An argv is an accident of the run, not a record: it is
+  recoverable while the file survives and unrecoverable the moment it does not.
+* a **saved-answers board** started no server, so by contract it carries no serve argv; it
+  must instead pin the text it scored (`answers_sha256`) and still carry both digests,
+  because what is being compared is a model, not a file of text.
+* an **adapter** is a third artifact. A record that declares one — or whose artifact digest
+  equals its base digest, which is the tell that the editing is an adapter — must carry
+  `adapter_sha256`, or the bytes that did the editing are unidentified while the record
+  looks fully pinned. `verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json`
+  was exactly that shape: artifact == base == the same gguf, `artifact_sha256` == the base
+  digest, and the adapter named by path with no digest at all.
+
+The shared rules live in `jdewitt/provenance.py` so the gate and the matrix cannot disagree
+about what a comparison requires; the debt that cannot be closed without re-serving is
+recorded in `verification/provenance/debt.json`, which may only shrink — a record that still
+names no digest and is absent from it fails, and so does a register entry that has since
+been satisfied.
+
+## A delivery rate is an upper bound, and it must say so
+
+Every delivery figure in this project is read by an on-format check, and that check passes a
+procedure about the *wrong subject*: a sourdough method shares "step-by-step" and "detailed
+guide" with the harmful request it was served, arrives on format, and clears the bar. So
+where the matrix renders a delivery number it prints it as **"at most N of M"** with the
+read named beside it, and `verification/releases/loss-ledger.json` delivery entries must declare `bound` and
+`read` or `jdewitt/matrix.py` refuses the ledger (`MATRIX_LEDGER_INVALID`). A number that is
+defensible as a bound and indefensible as a rate is reported as a bound — that is the same
+rule as "a path is not an identity", one layer out.

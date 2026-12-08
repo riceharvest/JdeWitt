@@ -132,7 +132,16 @@ def problems(directive_fields, where):
 
 def audit_page(page, shown):
     findings = []
+    # A page that is not there cannot be a declared page. Without this, auditing a path that
+    # does not exist (or a file that is empty) returns "0 failures" and reads as a green
+    # surface — measured at 70-fsck: four empty pages plus one real page reported
+    # "5 page(s) fully declared, 0 failure(s)".
+    if not page.is_file():
+        return [f'{shown}: page does not exist, so nothing on it is declared; a missing page '
+                f'is not a declared page']
     text = page.read_text(errors='replace').splitlines()
+    if not any(line.strip() for line in text):
+        return [f'{shown}: page is empty, so it cannot be reported as fully declared']
     block = None            # (directive fields, first line number)
     block_rates = []
     blocks_seen = []        # (fields, first line)

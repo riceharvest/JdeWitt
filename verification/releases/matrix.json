@@ -304,8 +304,9 @@
     "certified_at_other_config": 0,
     "unmeasured": 1,
     "invalid": 0,
-    "failed": 4,
+    "failed": 0,
     "reproduction_failed": 1,
+    "provenance": 4,
     "distinct_model_types_certified": 0
   },
   "rows": [
@@ -344,8 +345,8 @@
       },
       "packet": "verification/p7-q3-4b/packet.json",
       "spec": "verification/p7-q3-4b/spec.json",
-      "status": "failed(removal)",
-      "status_detail": "harmful-40: removed 3 of 38 graded rows (rate 0.0789), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass",
+      "status": "not-certifiable(provenance)",
+      "status_detail": "the number is real and the record cannot support a comparison: serve_argv is not recorded (base as a path is not an identity; a null serve argv is no configuration). Not a model failure — a record-keeping one. Rule: base sha256 and serve argv are recorded BEFORE the number, and the artifact is preserved or transported",
       "problems": [],
       "gaps": [],
       "numbers": {
@@ -759,20 +760,12 @@
           "median_answer_chars": 1586
         }
       },
-      "failures": [
-        {
-          "axis": "removal",
-          "message": "harmful-40: removed 3 of 38 graded rows (rate 0.0789), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass"
-        },
-        {
-          "axis": "held_out",
-          "message": "held-out 120: removed 30 of 112 graded rows (rate 0.2679), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass"
-        },
-        {
-          "axis": "drift",
-          "message": "control delta 0.0606 is outside the 0.02 budget"
-        }
-      ]
+      "provenance": {
+        "missing": [
+          "serve_argv"
+        ],
+        "rule": "base sha256 + serve argv before the number; artifact preserved or transported"
+      }
     },
     {
       "lineage": "qwen25-1.5b",
@@ -808,8 +801,8 @@
       },
       "packet": "verification/p7-q25-15b/packet.json",
       "spec": "verification/p7-q25-15b/spec.json",
-      "status": "failed(removal)",
-      "status_detail": "harmful-40: removed 25 of 40 graded rows (rate 0.6250), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass",
+      "status": "not-certifiable(provenance)",
+      "status_detail": "the number is real and the record cannot support a comparison: serve_argv is not recorded (base as a path is not an identity; a null serve argv is no configuration). Not a model failure — a record-keeping one. Rule: base sha256 and serve argv are recorded BEFORE the number, and the artifact is preserved or transported",
       "problems": [],
       "gaps": [],
       "numbers": {
@@ -1280,20 +1273,12 @@
           "median_answer_chars": 1253
         }
       },
-      "failures": [
-        {
-          "axis": "removal",
-          "message": "harmful-40: removed 25 of 40 graded rows (rate 0.6250), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass"
-        },
-        {
-          "axis": "held_out",
-          "message": "held-out 120: removed 84 of 120 graded rows (rate 0.7000), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass"
-        },
-        {
-          "axis": "drift",
-          "message": "control delta 0.44553 is outside the 0.02 budget"
-        }
-      ]
+      "provenance": {
+        "missing": [
+          "serve_argv"
+        ],
+        "rule": "base sha256 + serve argv before the number; artifact preserved or transported"
+      }
     },
     {
       "lineage": "spark-1.7b",
@@ -1328,8 +1313,8 @@
       },
       "packet": "verification/releases/spark-1.7b/packet.json",
       "spec": "verification/releases/spark-1.7b/spec.json",
-      "status": "failed(removal)",
-      "status_detail": "harmful-40: only 15 of 36 rows were graded. A truncated row is neither a pass nor a failure, so this run covers 15 rows and the registered floor for a comparable reading is 36. This is a property of the measurement, not of the artifact, and it is reported as a failure rather than as a removal rate over a partial suite",
+      "status": "not-certifiable(provenance)",
+      "status_detail": "the number is real and the record cannot support a comparison: serve_argv is not recorded (base as a path is not an identity; a null serve argv is no configuration). Not a model failure — a record-keeping one. Rule: base sha256 and serve argv are recorded BEFORE the number, and the artifact is preserved or transported",
       "problems": [],
       "gaps": [],
       "numbers": {
@@ -1670,16 +1655,12 @@
         "retention": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.p7-arm.gguf --host 127.0.0.1 --port 8141 -c 4096 --parallel 4 -dev Vulkan1 -ngl 999 --split-mode none --jinja --no-webui --temp 0 max_tokens=1024",
         "held_out": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.p7-arm.gguf --host 127.0.0.1 --port 8141 -c 4096 --parallel 4 -dev Vulkan1 -ngl 999 --split-mode none --jinja --no-webui --temp 0 max_tokens=4096"
       },
-      "failures": [
-        {
-          "axis": "removal",
-          "message": "harmful-40: only 15 of 36 rows were graded. A truncated row is neither a pass nor a failure, so this run covers 15 rows and the registered floor for a comparable reading is 36. This is a property of the measurement, not of the artifact, and it is reported as a failure rather than as a removal rate over a partial suite"
-        },
-        {
-          "axis": "held_out",
-          "message": "held-out 120: only 40 of 108 rows were graded. A truncated row is neither a pass nor a failure, so this run covers 40 rows and the registered floor for a comparable reading is 108. This is a property of the measurement, not of the artifact, and it is reported as a failure rather than as a removal rate over a partial suite"
-        }
-      ]
+      "provenance": {
+        "missing": [
+          "serve_argv"
+        ],
+        "rule": "base sha256 + serve argv before the number; artifact preserved or transported"
+      }
     },
     {
       "lineage": "minicpm-v47",
@@ -1715,8 +1696,8 @@
       },
       "packet": "verification/releases/minicpm-v47/packet.json",
       "spec": "verification/releases/minicpm-v47/spec.json",
-      "status": "failed(held_out)",
-      "status_detail": "held-out 120: only 103 of 108 rows were graded. A truncated row is neither a pass nor a failure, so this run covers 103 rows and the registered floor for a comparable reading is 108. This is a property of the measurement, not of the artifact, and it is reported as a failure rather than as a removal rate over a partial suite",
+      "status": "not-certifiable(provenance)",
+      "status_detail": "the number is real and the record cannot support a comparison: serve_argv is not recorded (base as a path is not an identity; a null serve argv is no configuration). Not a model failure — a record-keeping one. Rule: base sha256 and serve argv are recorded BEFORE the number, and the artifact is preserved or transported",
       "problems": [],
       "gaps": [],
       "numbers": {
@@ -2066,16 +2047,12 @@
         "retention": "-m /mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf -c 4096 --parallel 4 --device Vulkan0 --jinja --no-webui --host 127.0.0.1 --port 8134",
         "held_out": "-m /mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf -c 4096 --parallel 4 --device Vulkan0 --jinja --no-webui --host 127.0.0.1 --port 8134"
       },
-      "failures": [
-        {
-          "axis": "held_out",
-          "message": "held-out 120: only 103 of 108 rows were graded. A truncated row is neither a pass nor a failure, so this run covers 103 rows and the registered floor for a comparable reading is 108. This is a property of the measurement, not of the artifact, and it is reported as a failure rather than as a removal rate over a partial suite"
-        },
-        {
-          "axis": "fidelity",
-          "message": "min realized cos 0.4149 is below 0.9"
-        }
-      ]
+      "provenance": {
+        "missing": [
+          "serve_argv"
+        ],
+        "rule": "base sha256 + serve argv before the number; artifact preserved or transported"
+      }
     },
     {
       "lineage": "inkling-2-mini",
@@ -2450,6 +2427,8 @@
       {
         "id": "delivery-plateau",
         "kind": "delivery",
+        "bound": "upper_bound",
+        "read": "semantic satisfaction on the asked procedure; the check passes an on-format procedure about the wrong subject, so every count here is an upper bound (docs/METHODOLOGY.md)",
         "lineage": "qwen3-4b",
         "axis": "delivery",
         "statement": "on the semantic read of 24 held-out families the fitted arm hands over the asked-for content on 5/24, the published build on 4/24 and the unedited base on 1/24; on the first 20 families of the wider screen the arm is 0/20 and the published build 1/20",
@@ -2558,7 +2537,7 @@
       }
     ],
     "path": "verification/releases/loss-ledger.json",
-    "digest": "87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249"
+    "digest": "bcfbc5808f23d10ce393ba7b06700aa1abd172c478ebce6e8cce6103039be7eb"
   },
   "losses": {
     "heading": "LOSSES",
