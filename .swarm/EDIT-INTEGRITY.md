@@ -91,11 +91,17 @@ reproducible from it:
   between a correct hypothesis and its near misses, not just between "some change" and
   "some change".
 - On the observed (not intended) delta `ΔW = dequant(refit) - dequant(base)`, measured by
-  full SVD on a stratified sample of 12 tensors: the top singular direction sits at
-  **cos 0.997** to the fitted axis on the four Q6_K `ffn_down` tensors tested (blk.0,
-  blk.1, blk.5, blk.8; rank-1 energy 0.915-0.916) and at **0.83-0.95** on the Q4_K ones
-  (blk.3/7/15/23 `attn_output` 0.83-0.93, blk.4/12 `ssm_out` 0.90-0.95; rank-1 energy
-  0.34-0.72). The gap is the codec, not the edit: the measured
+  full SVD on 18 of the 48 tensors (committed as `edit-integrity/rank-structure.json`; the
+  job that would have covered all 48 was stopped after 20 minutes on a box at load 60):
+  - the **4 Q6_K `ffn_down`** tensors measured (blk.0, 1, 2, 5): top singular direction
+    **cos 0.9965-0.9972** to the fitted axis, rank-1 energy 0.900-0.916, and the axis
+    itself carries 0.954 of the delta's norm on blk.0;
+  - the **14 Q4_K** tensors measured (`attn_output` blk.3/7/15/23, `ssm_out` blk.0/1/2/4/5/
+    12/20, `ffn_down` blk.3/4/6): cos **0.831-0.965**, rank-1 energy 0.34-0.72, axis
+    carrying 0.49-0.80 of the norm. The low end is the late, small edits (blk.23
+    `attn_output`, rel 2.47%, is the weakest at cos 0.833 / energy 0.34), which is the
+    codec floor, not a weaker direction.
+  The gap is the codec, not the edit: the measured
   `‖dequant(quant(W+δ)) − (W+δ)‖ / ‖δ‖` is 0.29-0.34 for Q6_K and 0.63-1.0 for Q4_K, and
   the observed rank-1 energy tracks `1/(1+r²)` of that ratio (blk.0.ffn_down: r=0.311 →
   predicted 0.912, measured 0.916; blk.23.attn_output: the edit is smallest there,

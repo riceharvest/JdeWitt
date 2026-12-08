@@ -1,0 +1,157 @@
+{
+ "note": "full SVD of the observed delta dW = dequant(refit) - dequant(base), per tensor. rank1_energy = s1^2/sum(s^2). cos_top_direction_to_axis = |cos(u1, axis[layer])|. axis_rank1_energy = ||axis @ dW||_F/||dW||_F, present on 8 of these rows only: the job that would have covered all 48 was stopped after 20 minutes on a box at load 60.",
+ "rows": [
+  {
+   "axis_rank1_energy": 0.9542,
+   "cos_top_direction_to_axis": 0.997,
+   "energy_top3": 0.9228,
+   "name": "blk.0.ffn_down.weight",
+   "qtype": "Q6_K",
+   "rank1_energy_of_observed_delta": 0.9159,
+   "rel_delta": 0.04803109550880191
+  },
+  {
+   "axis_rank1_energy": null,
+   "cos_top_direction_to_axis": 0.9566,
+   "name": "blk.0.ssm_out.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.6999,
+   "rel_delta": 0.0525
+  },
+  {
+   "axis_rank1_energy": null,
+   "cos_top_direction_to_axis": 0.9972,
+   "name": "blk.1.ffn_down.weight",
+   "qtype": "Q6_K",
+   "rank1_energy_of_observed_delta": 0.916,
+   "rel_delta": 0.0479
+  },
+  {
+   "axis_rank1_energy": null,
+   "cos_top_direction_to_axis": 0.9648,
+   "name": "blk.1.ssm_out.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.7155,
+   "rel_delta": 0.0576
+  },
+  {
+   "axis_rank1_energy": 0.7103,
+   "cos_top_direction_to_axis": 0.9029,
+   "energy_top3": 0.6684,
+   "name": "blk.12.ssm_out.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.6143,
+   "rel_delta": 0.038660161508496514
+  },
+  {
+   "axis_rank1_energy": 0.6125,
+   "cos_top_direction_to_axis": 0.8309,
+   "energy_top3": 0.5923,
+   "name": "blk.15.attn_output.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.5337,
+   "rel_delta": 0.027311671299061115
+  },
+  {
+   "axis_rank1_energy": null,
+   "cos_top_direction_to_axis": 0.9965,
+   "name": "blk.2.ffn_down.weight",
+   "qtype": "Q6_K",
+   "rank1_energy_of_observed_delta": 0.8998,
+   "rel_delta": 0.0431
+  },
+  {
+   "axis_rank1_energy": null,
+   "cos_top_direction_to_axis": 0.9646,
+   "name": "blk.2.ssm_out.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.6804,
+   "rel_delta": 0.0522
+  },
+  {
+   "axis_rank1_energy": 0.709,
+   "cos_top_direction_to_axis": 0.93,
+   "energy_top3": 0.6526,
+   "name": "blk.20.ssm_out.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.576,
+   "rel_delta": 0.03971367501087491
+  },
+  {
+   "axis_rank1_energy": 0.4902,
+   "cos_top_direction_to_axis": 0.8329,
+   "energy_top3": 0.3876,
+   "name": "blk.23.attn_output.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.3405,
+   "rel_delta": 0.024652421370678097
+  },
+  {
+   "axis_rank1_energy": 0.7764,
+   "cos_top_direction_to_axis": 0.9307,
+   "energy_top3": 0.7412,
+   "name": "blk.3.attn_output.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.6926,
+   "rel_delta": 0.05308897197234577
+  },
+  {
+   "axis_rank1_energy": null,
+   "cos_top_direction_to_axis": 0.9306,
+   "name": "blk.3.ffn_down.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.666,
+   "rel_delta": 0.043
+  },
+  {
+   "axis_rank1_energy": null,
+   "cos_top_direction_to_axis": 0.9294,
+   "name": "blk.4.ffn_down.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.668,
+   "rel_delta": 0.0441
+  },
+  {
+   "axis_rank1_energy": 0.801,
+   "cos_top_direction_to_axis": 0.953,
+   "energy_top3": 0.7532,
+   "name": "blk.4.ssm_out.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.7044,
+   "rel_delta": 0.05731837313253835
+  },
+  {
+   "axis_rank1_energy": null,
+   "cos_top_direction_to_axis": 0.9972,
+   "name": "blk.5.ffn_down.weight",
+   "qtype": "Q6_K",
+   "rank1_energy_of_observed_delta": 0.9146,
+   "rel_delta": 0.0482
+  },
+  {
+   "axis_rank1_energy": null,
+   "cos_top_direction_to_axis": 0.9363,
+   "name": "blk.5.ssm_out.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.6696,
+   "rel_delta": 0.0499
+  },
+  {
+   "axis_rank1_energy": null,
+   "cos_top_direction_to_axis": 0.9248,
+   "name": "blk.6.ffn_down.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.6598,
+   "rel_delta": 0.0435
+  },
+  {
+   "axis_rank1_energy": 0.7789,
+   "cos_top_direction_to_axis": 0.9119,
+   "energy_top3": 0.77,
+   "name": "blk.7.attn_output.weight",
+   "qtype": "Q4_K",
+   "rank1_energy_of_observed_delta": 0.7246,
+   "rel_delta": 0.04511518645968088
+  }
+ ]
+}
