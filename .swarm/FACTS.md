@@ -1029,13 +1029,13 @@ decider, with hand-grading as the calibration set. `.swarm/dogfood/opus-grade.md
 as verifiable substrings) is that calibration set and it is the most valuable artifact this swarm has
 produced, because it is the only place where a label is checked against a human read.
 
-## rate_audit: the 70-failure split (measured at master `f4e41ee`)
+## rate_audit: the 70-failure split (measured at master `6ec4d2a`)
 
 The count has been reported for rounds and has not moved the product, so it is now split. Command:
 `python3 scripts/rate_audit.py` against the **master** copies of the five claim pages (`git show
-f4e41ee:docs/<page>.md` into a temp dir, then run the gate on those paths) → **70 findings**, the same
-70 my branch reports, but the branch text of three of the pages is 138 lines behind master, so the
-per-line list below is the master one.
+master:docs/<page>.md` into a temp dir, then run the gate on those paths) → **70 findings**, the same
+70 my branch reports, but the branch text of three of the pages is behind master, so the per-line
+list below is the master one.
 
 | class | n | what it is | fix |
 |---|---:|---|---|
@@ -1050,6 +1050,19 @@ Reading: the tree does not contain an invented rate, and it does not contain a c
 either. 64 of the 70 are gate defects (15) or missing declarations (49); the 15 restatements of a
 generated artifact are the only ones that can drift, and they are the ones to delete. Nothing here
 revives any delivery rate — the standing retraction below still governs.
+
+(c) verified empty at master, by the criterion the owner set: `git grep -E "70 ?%|78 ?%|-2\.2 ?(point|pp)" master
+-- docs runbook` → **no human-readable hit** (the only match is a `.whl` binary). So no page still quotes
+the retracted 70 % / 78 % / −2.2 pp, and there is no re-pinning owed.
+
+**Two traps I hit measuring this, both the same shape:**
+1. The canonical worktree's HEAD is on `verifier-a/minicpm-verdict`, and at that commit **none of the
+   five claim pages exist**. Auditing `HEAD:docs/<page>.md` therefore produced empty files and
+   `5 page(s) fully declared, 0 failure(s)` — a green that measured nothing. Only `master` (`6ec4d2a`)
+   carries the pages. Name the branch, not `HEAD`.
+2. `scripts/rate_audit.py` treated an absent or empty page as a page with no findings, which is how (1)
+   stayed quiet. Fixed at `6f5357c`: a page that is not there, or is empty, is now a finding
+   (`page does not exist…` / `page is empty…`), proven by auditing four empty files → 6 failures.
 
 ## help_audit at p3 `9eb76a1`: a fix, not a silence (measured)
 
