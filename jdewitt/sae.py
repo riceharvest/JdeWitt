@@ -138,7 +138,8 @@ def load(path) -> SAE:
     ``'state_dict'`` key; extra keys (fit metadata, hyperparameters) are ignored.
     Weights-only loading, CPU, no model class and no code execution from the file.
     """
-    payload = torch.load(path, map_location='cpu', weights_only=True)
+    from .safeio import load_checkpoint as load_sae_archive
+    payload = load_sae_archive(path)
     if isinstance(payload, dict) and isinstance(payload.get('state_dict'), dict):
         payload = payload['state_dict']
     if not isinstance(payload, dict):

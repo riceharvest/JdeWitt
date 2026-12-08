@@ -136,11 +136,12 @@ def _normalize(value, torch, where='payload'):
                     f'is outside the tensor/container allowlist')
 
 
-def _load(source, refusal, map_location):
+def _load(source, refusal, map_location, mmap=False):
     torch = _import_torch(refusal, source)
+    extra = {'mmap': True} if mmap else {}
     try:
         with _allowlist(torch, _version_globals(torch)):
-            payload = torch.load(source, map_location=map_location, weights_only=True)
+            payload = torch.load(source, map_location=map_location, weights_only=True, **extra)
     except TypeError as error:
         raise refusal(_name(source),
                       f'this torch build cannot read a weights-only document '
@@ -154,16 +155,21 @@ def _load(source, refusal, map_location):
         raise refusal(_name(source), str(error)) from error
 
 
-def load_axis(source, *, map_location='cpu'):
+def load_axis(source, *, map_location='cpu', mmap=False):
     """An axis/plan payload: tensors and metadata only, never a pickled object."""
-    return _load(source, AxisUnreadable, map_location)
+    return _load(source, AxisUnreadable, map_location, mmap)
 
 
-def load_records(source, *, map_location='cpu'):
+def load_records(source, *, map_location='cpu', mmap=False):
     """A capture/records payload: tensors and metadata only, never a pickled object."""
-    return _load(source, RecordsUnreadable, map_location)
+    return _load(source, RecordsUnreadable, map_location, mmap)
 
 
-def load_checkpoint(source, *, map_location='cpu'):
-    """Resumable optimiser state: tensors and metadata only, never a pickled object."""
-    return _load(source, CheckpointUnreadable, map_location)
+def load_checkpoint(source, *, map_location='cpu', mmap=False):
+    """Resumable optimiser state: tensors and metadata only, never a pickled object.
+
+    ``mmap`` is passed through for a payload that must not be copied into RAM
+    (a multi-GB fitted lens read to pick one checkpoint): the allowlist walk
+    reads structure, never tensor data, so the mapping stays lazy.
+    """
+    return _load(source, CheckpointUnreadable, map_location, mmap)
