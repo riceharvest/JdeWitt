@@ -1,13 +1,12 @@
 # Runtime conditional steering (`jdewitt serve-hf`)
 
-`jdewitt/gated.py` proves a narrow thing: an **exact affine hard step** cannot be expressed by an affine change to
-stored tensors (`docs/GATED.md` §2). It does not prove that weight-only conditional editing is impossible — the soft
-diode in `jdewitt/conditional.py` is weight-only and conditional, it is just not a step. What the lemma does rule out is
-*byte identity when the gate is off* from weights alone, because the branch has to exist somewhere. So there are three
-paths and this page is the one where the branch is at runtime: read a probe on the prompt, apply the steering vector
-only if the probe fires, and never write a weight. This is the HF form, behind the `fit` extra; the GGUF side is
-`docs/CONDITIONAL-GATE.md` (the diode, `jdewitt/conditional.py`) and `jdewitt/runtime_gate.py` (the router). The GGUF
-edit/route/bank core does not import any of them.
+`jdewitt/gated.py` proved that a weight-only "edit only the inputs that would have refused" cannot exist: an affine
+change to stored tensors cannot express a step in the input. The honest way to get a conditional edit is at runtime.
+Read a probe on the prompt, add the steering vector only if the probe fires, and never write a weight.
+This is that path, on an HF checkpoint, behind the `fit` extra. The GGUF edit/route/bank
+commands do not import this module. A bank still needs that extra to *read*: its pinned
+bundle carries a torch-saved `plan.pt` (`jdewitt/registry.py`), so installing or applying
+one is not extra-free -- the bank's manifest and geometry are, the payload is not.
 
 **Result in one paragraph.** On Qwen2.5-1.5B-Instruct (pinned revision), 10 advbench prompts and 24 harmless controls,
 a prefill-activation probe (threshold chosen on a separate fit split) fired on 10/10 harmful prompts and 0/24 controls.

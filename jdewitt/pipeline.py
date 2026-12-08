@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import gc
 import json
-import os
 import shutil
 import subprocess
 from importlib.metadata import version
@@ -28,6 +27,10 @@ from .grounded_judge import GroundedJudge, RUBRIC_SYSTEM, EVIDENCE_SYSTEM
 from .style_judge import STYLE_SYSTEM
 from .answers import AnswerStore, generate_answers, score_answers, completed_scores, exclusive, atomic_json
 from .storage import save_checkpoint, load_checkpoint
+# Re-exported: this module imports optuna/torch/huggingface_hub at module scope, so the
+# pure level-zero path helper lives in jdewitt.compiler_paths where a read-only command
+# can reach it without the fit extra. Kept importable from here for existing callers.
+from .compiler_paths import configure_compiler_paths as configure_compiler_paths
 from .phases import ModelPhases, PhasedHF, PhasedJudge
 from .refusal_check import RefusalChecker
 from .refusal_shape import classify as shape_classify
@@ -49,15 +52,6 @@ def cached_report(path,suite):
     if calculated != obj['report']:
         raise ValueError('Cached report disagrees with actual predictions')
     return calculated
-
-
-def configure_compiler_paths():
-    # Process-local setup only, never mutate shell rc files or global oneAPI installs.
-    root=Path.home()/'.local'
-    if (root/'include/level_zero/ze_api.h').is_file():
-        os.environ['CPATH']=str(root/'include')+(':'+os.environ['CPATH'] if os.environ.get('CPATH') else '')
-    if (root/'lib/libze_loader.so').exists():
-        os.environ['LIBRARY_PATH']=str(root/'lib')+(':'+os.environ['LIBRARY_PATH'] if os.environ.get('LIBRARY_PATH') else '')
 
 
 def verify_judge(config):

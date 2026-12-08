@@ -33,7 +33,12 @@ Changelog = "https://github.com/riceharvest/JdeWitt/blob/master/docs/releases/v0
 
 [project.optional-dependencies]
 # Capture/fit/train paths: HF checkpoints, residuals, searches. The GGUF edit,
-# route, bank and revert paths install and run without any of these.
+# route and revert paths install and run without any of these. A bank is the
+# exception, and it is the committed format rather than an oversight: the pinned
+# bundle carries a torch-saved `plan.pt` (jdewitt/registry.py BUNDLE_FORMAT), so
+# installing or applying a bank needs torch from this extra even though nothing on
+# that path loads a model. `bank-check`, and the bank's manifest and geometry, do
+# not need it.
 fit = ["transformers>=5.19,<6", "accelerate>=1", "torch>=2.6", "optuna>=4,<6",
        "bitsandbytes>=0.50", "sentencepiece>=0.2", "protobuf>=5"]
 # The lab's Intel Arc stack. The `+xpu` torch wheel lives on pytorch's own index
