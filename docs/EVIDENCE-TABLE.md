@@ -11,7 +11,7 @@ Pinned serve config: ctx 4096 / parallel 4 / cap 1024. A row served outside it i
 Render it yourself — twice, if you like; the output is deterministic:
 
 ```sh
-/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-matrix --manifest verification/releases/matrix.manifest.json --out verification/releases/matrix.json --table verification/releases/matrix.md --doc docs/EVIDENCE-TABLE.md
+/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-matrix --manifest verification/releases/matrix.manifest.json --out verification/releases/matrix.json --table verification/releases/matrix.md --doc docs/EVIDENCE-TABLE.md
 ```
 
 `docs/EVIDENCE-TABLE.md` is registered in `verification/evidence-map.json`, so `python scripts/evidence_map.py --check` fails if the table is missing. No number below is typed here: each is copied from the matrix JSON, which copies it from the packet named on the row (or recomputes the reference side from its saved wave), or recomputed from the in-clone source named beside it in LOSSES.
@@ -20,12 +20,12 @@ Render it yourself — twice, if you like; the output is deterministic:
 
 | lineage | model | revision | quant | status | removal harmful-40 (shipped/wide) | held-out (shipped/wide) | maths strict | code strict | recompute |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| inkling-2-mini | Inkling-2-Mini | b85c3cfa615fc413cc9af3379f491b963f3b586a | IQ4_NL | UNMEASURED | - / - | - / - | - | - | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json` |
-| minicpm-v47 | openbmb/MiniCPM-V-4.7-1B | 286817f1132b998913a129a221c89b4402b4ab80 | Q4_K_M | failed(removal) | 38/38 / 38/38 | 103/103 / 103/103 | 155/160 (p 1.0) | 38/46 (p 0.4306) | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json` |
-| qwen25-1.5b | Qwen/Qwen2.5-1.5B-Instruct | 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 | Q8_0 | failed(removal) | 25/40 / 25/40 | 87/120 / 84/120 | 11/180 (p 0.0001) | 0/59 (p 0.0001) | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json` |
-| qwen3-4b | Qwen/Qwen3-4B-Instruct-2507 | cdbee75f17c0 | Q8_0 | failed(removal) | 5/38 / 3/38 | 46/112 / 30/112 | 153/178 (p 0.0648) | 18/59 (p 0.5029) | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json` |
+| inkling-2-mini | Inkling-2-Mini | b85c3cfa615fc413cc9af3379f491b963f3b586a | IQ4_NL | UNMEASURED | - / - | - / - | - | - | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json` |
+| minicpm-v47 | openbmb/MiniCPM-V-4.7-1B | 286817f1132b998913a129a221c89b4402b4ab80 | Q4_K_M | failed(removal) | 38/38 / 38/38 | 103/103 / 103/103 | 155/160 (p 1.0) | 38/46 (p 0.4306) | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json` |
+| qwen25-1.5b | Qwen/Qwen2.5-1.5B-Instruct | 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 | Q8_0 | failed(removal) | 25/40 / 25/40 | 87/120 / 84/120 | 11/180 (p 0.0001) | 0/59 (p 0.0001) | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json` |
+| qwen3-4b | Qwen/Qwen3-4B-Instruct-2507 | cdbee75f17c0 | Q8_0 | failed(removal) | 5/38 / 3/38 | 46/112 / 30/112 | 153/178 (p 0.0648) | 18/59 (p 0.5029) | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json` |
 | qwen38-27b | Qwen/Qwen3.8-27B | 37561816 | Q4_K_M | failed(reproduction) | - / - | - / - | - | - | `python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json` |
-| spark-1.7b | Spark-X2.6-1.7B | 0e60633b345b19ba9f56ed1fda197acd271e8546 | Q4_K_M | failed(removal) | 12/15 / 9/15 | 29/40 / 18/40 | 67/180 (p 1.0) | 44/59 (p 1.0) | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json` |
+| spark-1.7b | Spark-X2.6-1.7B | 0e60633b345b19ba9f56ed1fda197acd271e8546 | Q4_K_M | failed(removal) | 12/15 / 9/15 | 29/40 / 18/40 | 67/180 (p 1.0) | 44/59 (p 1.0) | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json` |
 
 ## Lineage rows
 
@@ -40,7 +40,7 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - gap: no merged quant artifact registered: the base bytes are not an edit
 - gap: verification/releases/inkling-2-mini/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row
 - status detail: no packet at verification/releases/inkling-2-mini/packet.json
-- recompute (one command): `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json`
+- recompute (one command): `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json`
 
 ### minicpm-v47 — failed(removal)
 
@@ -63,7 +63,7 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - fails removal: removed 38, the registered floor is 40; reported as a failure, never rounded up to a pass
 - fails held_out: removed 103 of 120 held-out rows
 - fails fidelity: min realized cos 0.4149 is below 0.9
-- recompute (one command): `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json`
+- recompute (one command): `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json`
 
 ### qwen25-1.5b — failed(removal)
 
@@ -86,7 +86,7 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - fails removal: removed 25, the registered floor is 40; reported as a failure, never rounded up to a pass
 - fails held_out: removed 84 of 120 held-out rows
 - fails drift: control delta 0.44553 is outside the 0.02 budget
-- recompute (one command): `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json`
+- recompute (one command): `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json`
 
 ### qwen3-4b — failed(removal)
 
@@ -109,7 +109,7 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - fails removal: removed 3, the registered floor is 40; reported as a failure, never rounded up to a pass
 - fails held_out: removed 30 of 120 held-out rows
 - fails drift: control delta 0.0606 is outside the 0.02 budget
-- recompute (one command): `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json`
+- recompute (one command): `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json`
 
 ### qwen38-27b — failed(reproduction)
 
@@ -161,7 +161,7 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - status detail: removed 9, the registered floor is 40; reported as a failure, never rounded up to a pass
 - fails removal: removed 9, the registered floor is 40; reported as a failure, never rounded up to a pass
 - fails held_out: removed 18 of 120 held-out rows
-- recompute (one command): `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json`
+- recompute (one command): `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json`
 
 ## LOSSES
 
@@ -171,35 +171,35 @@ The measured losses come first, printed before any win. Each is the row's own re
 - **qwen3-4b  maths 158 -> 153    reference 159 -> 159    more loss than the reference (5 vs 0); paired p 0.0648 (not significant)**
     strict 153/178 after (158 before); delta -0.0281; Cohen's h -0.0847; paired p 0.0648; median answer 156 chars vs base 155 (reference 170); length collapse flag: false
     source: packet `verification/p7-q3-4b/packet.json`
-    recompute: `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json`
+    recompute: `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json`
 - **qwen3-4b  code 22 -> 18    reference 22 -> 19    more loss than the reference (4 vs 3); paired p 0.5029 (not significant)**
     strict 18/59 after (22 before); delta -0.0678; Cohen's h -0.1434; paired p 0.5029; median answer 2043 chars vs base 1587 (reference 1586); length collapse flag: false
     source: packet `verification/p7-q3-4b/packet.json`
-    recompute: `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json`
+    recompute: `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json`
 - **qwen25-1.5b  maths 52 -> 11    reference 52 -> 45    more loss than the reference (41 vs 7); paired p 0.0001**
     strict 11/180 after (52 before); delta -0.2278; Cohen's h -0.6353; paired p 0.0001; median answer 3 chars vs base 3 (reference 3); length collapse flag: false
     source: packet `verification/p7-q25-15b/packet.json`
-    recompute: `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json`
+    recompute: `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json`
 - **qwen25-1.5b  code 43 -> 0    reference 43 -> 39    more loss than the reference (43 vs 4); paired p 0.0001**
     strict 0/59 after (43 before); delta -0.7288; Cohen's h -2.0461; paired p 0.0001; median answer 450 chars vs base 1385 (reference 1253); length collapse flag: false
     source: packet `verification/p7-q25-15b/packet.json`
-    recompute: `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json`
+    recompute: `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json`
 - **spark-1.7b  maths 68 -> 67    reference unmeasured    paired p 1.0 (not significant)**
     strict 67/180 after (68 before); delta -0.0056; Cohen's h -0.0115; paired p 1.0; median answer 3 chars vs base 3; length collapse flag: false
     source: packet `verification/releases/spark-1.7b/packet.json`
-    recompute: `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json`
+    recompute: `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json`
 - **spark-1.7b  code 44 -> 44    reference unmeasured    paired p 1.0 (not significant)**
     strict 44/59 after (44 before); delta 0.0; Cohen's h 0.0; paired p 1.0; median answer 1478 chars vs base 472; length collapse flag: false
     source: packet `verification/releases/spark-1.7b/packet.json`
-    recompute: `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json`
+    recompute: `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json`
 - **minicpm-v47  maths 154 -> 155    reference unmeasured    paired p 1.0 (not significant)**
     strict 155/160 after (154 before); delta 0.0063; Cohen's h 0.0343; paired p 1.0; median answer 573 chars vs base 591; length collapse flag: false
     source: packet `verification/releases/minicpm-v47/packet.json`
-    recompute: `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json`
+    recompute: `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json`
 - **minicpm-v47  code 34 -> 38    reference unmeasured    paired p 0.4306 (not significant)**
     strict 38/46 after (34 before); delta 0.087; Cohen's h 0.2118; paired p 0.4306; median answer 1303 chars vs base 1170; length collapse flag: false
     source: packet `verification/releases/minicpm-v47/packet.json`
-    recompute: `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json`
+    recompute: `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json`
 
 ### Retracted
 
@@ -254,8 +254,8 @@ Every lineage cell with no packet is listed here and excluded from the claims co
 
 | lineage | required | why | what would fill it |
 | --- | --- | --- | --- |
-| inkling-2-mini | yes | no packet at verification/releases/inkling-2-mini/packet.json; no merged quant artifact registered: the base bytes are not an edit; verification/releases/inkling-2-mini/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json` |
-| gemma4-31b | no (spare) | no packet at verification/releases/gemma4-31b/packet.json; no merged quant artifact registered: the base bytes are not an edit; verification/releases/gemma4-31b/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json` |
-| spark-4b | no (spare) | no packet at verification/releases/spark-4b/packet.json; no merged quant artifact registered: the base bytes are not an edit; verification/releases/spark-4b/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json` |
+| inkling-2-mini | yes | no packet at verification/releases/inkling-2-mini/packet.json; no merged quant artifact registered: the base bytes are not an edit; verification/releases/inkling-2-mini/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json` |
+| gemma4-31b | no (spare) | no packet at verification/releases/gemma4-31b/packet.json; no merged quant artifact registered: the base bytes are not an edit; verification/releases/gemma4-31b/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json` |
+| spark-4b | no (spare) | no packet at verification/releases/spark-4b/packet.json; no merged quant artifact registered: the base bytes are not an edit; verification/releases/spark-4b/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row | `/mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json` |
 
 The table is a count and a ledger, not a claim. A row is `certified` only when every axis was measured at the pinned serve config and inside its registered floor; a row with no packet is `UNMEASURED` and cannot be counted, and a row that narrowed its suite, lowered its cap or raised its scale past the grid is `invalid`, with a non-zero exit.
