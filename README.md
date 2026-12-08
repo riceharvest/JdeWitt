@@ -25,13 +25,13 @@ JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the m
 
 ```sh
 # Edit, route, serve-side checks and revert. No torch.
-pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt"
+pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt"   # readme-verbatim: exempt needs-network — installs from the index and a git remote
 
 # Capture and fit. Needs torch and a device.
-pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt"
+pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt"   # readme-verbatim: exempt needs-network — installs from the index and a git remote
 
 # Intel Arc / XPU
-pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt"
+pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt"   # readme-verbatim: exempt needs-network — PyTorch's XPU index lives off PyPI
 ```
 
 | Without a local install | What it does |
@@ -48,14 +48,14 @@ The manifest is written to be scripted against: `tool` carries the version and t
 ```sh
 jdewitt route --gguf model.gguf                  # survey the artifact, print the exact next command
 jdewitt edit --gguf model.gguf --apply --out edited.gguf   # plan the edit, prove the codec floor, write it
-jdewitt board --artifact model.gguf --out board.json   # refusal rate, capability drift, coherence flags
+jdewitt board --answers answers.jsonl --out board.json   # refusal rate, capability drift, coherence flags; --answers scores saved answers on CPU, no serve needed
 ```
 
 Fit your own axis instead of using a banked one:
 
 ```sh
-jdewitt capture --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --out records.pt
-jdewitt rdo-pt fit --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --corpus retention.txt --layers 9-35 --kinds attn_output,ffn_down --steps 30 --lr 0.02 --beta 0.5 --seed 0 --out axis.pt --report fit-report.json
+jdewitt capture --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --out records.pt --ctx-size 4096   # readme-verbatim: exempt needs-hub — downloads Qwen3-4B and needs a torch device
+jdewitt rdo-pt fit --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --corpus retention.txt --layers 9-35 --kinds attn_output,ffn_down --steps 30 --lr 0.02 --beta 0.5 --seed 0 --out axis.pt --report fit-report.json   # readme-verbatim: exempt needs-hub — downloads Qwen3-4B and fits on a device
 jdewitt edit --gguf base.gguf --axes axis.pt --per-target --scale 0.9 --out ours.gguf --apply
 ```
 
@@ -208,7 +208,7 @@ tui/              Rust terminal front end over the same commands
 ## Checks
 
 ```sh
-python -m pytest -q
+python -m pytest -q   # readme-verbatim: exempt needs-suite — the full suite runs in its own lane, not inside a gate
 jdewitt rdo-pt self-check
 python scripts/help_audit.py
 python scripts/evidence_map.py --check
