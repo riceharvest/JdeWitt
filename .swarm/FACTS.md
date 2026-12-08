@@ -1998,3 +1998,41 @@ zero new failures.** The two names that differ,
 `tests/test_token_floor.py::test_floor_enforced_makes_the_token_budget_a_terminal_state_not_truncation`,
 **both fail on master's current tip as well** — they are master's, not the lane's. Falsifiers **10/10 PASS** at
 the tip; every code file byte-identical to the commit they measured.
+
+## VERIFIED AT `e568fc8`: master is 14/15, and the last red is a register-design question, not a fault
+
+I ran `scripts/gate_all.py` myself rather than accepting the integrator's table:
+
+```
+14/15 green, 0 declared non-green, 1 regression(s): exit 1
+provenance_audit  REGRESSION rc=1  debt verification/vocab-remap/weight-arm/waves/s100/
+                                  retention-cap192/wave.json: artifact_sha256 (unrecoverable)
+```
+
+**Fourteen of fifteen green**, including `evidence_map` (**rc 0 with ZERO findings**, 31 claims / 83 numbers),
+`digest_audit` (0 failures), `rate_audit` (5 pages fully declared), `help_audit`, `ruff`, `status_page`,
+`release_package` and `behavioral_smoke`. Ten reds have closed this session.
+
+**What the last red actually is — and it is a design question, not a defect.** The register holds **167
+records, 6 failures, 161 carried**:
+- **1 NEW debt:** `verification/judge/board-delivery-audit.json`, first at `7c2fca4` (2026-12-08), no
+  `base_sha256` at all, `serve_argv` null — **born anonymous**, which is precisely what a only-shrinks rule
+  should catch. p7's call: give it identity, or **reclassify it as a report rather than a board** with the
+  reason recorded in the register so an anonymous file is allowed *by name and date*, not silently.
+- **5 OLD debt**, all created 2026-11-22…25 **before the register existed** (the five `packet.json` records,
+  `serve_argv` null only). These can never be resolved — the run records are gone — so a gate that fails on
+  them fails forever.
+
+**So "may only shrink" needs the mechanism that makes it true:** a dated, reasoned allowlist for accepted old
+debt, so the gate passes on debt it inherited and fails on debt it is given. A passing gate that hides a
+growing list is worse than a red one; a permanently red gate is worse than both, because everyone learns to
+ignore it. p1 owns the determination.
+
+**Correction carried from the integrator:** the brief I sent p1 named the retention-cap192 wave as one of the
+six. **It is not** — it is already carried debt, and the gate surfaces it first simply because it lists
+alphabetically. p1's real list is the anonymous judge audit plus the five packets.
+
+**And a stale fact of mine:** `pyproject.toml` and `jdewitt/__init__.py` still read **0.2.0** on master, so
+p2's bump is on its branch and has not landed; `status_page --write` was correctly a no-op. The version
+collision hazard I recorded earlier is therefore **still open**, merely diagnosed. That is exactly the
+distinction between a finding and a fix, and it is why the ledger names commits.
