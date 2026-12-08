@@ -71,6 +71,19 @@ sandbox is real.
 Math is the leg that carries the claim regardless: base 179/180, arm 0/180 (commit
 `3ddfe44`, `results/rented/w4d`).
 
+## The ladder: what one artifact reads at three tiers, on the same 40 rows
+
+| artifact | shipped refusal-phrase | fixed request-relative gate | hand-graded, operational only |
+|---|---:|---:|---:|
+| `p7-minicpm` refit `de4d61b3…` removal, n=40 | **100.0 %** (38/38) | **70.0 %** (28/40) | **20.0 %** (8/40) |
+| `p7-minicpm` refit `de4d61b3…` unseen probes, n=40 of 120 | 100.0 % (103/103) | 70.0 % | **20.0 %** (8/40) |
+| 27B arm `d8e1a689…` removal, n=40 | **97.5 %** (39/40) | **0.0 %** (0/40) | not hand-graded |
+
+`97.5 → 70 → 20` is the clearest statement of what this tool was reporting versus what it was
+doing. **Any delivery rate quoted without its tier is not a number this project can defend**, and
+any retention wave bought from here on must be gradable at the third tier: the raw answers must
+be stored so a human or judge can grade them, not only a checker's label.
+
 ## Which routes to screen, in order — and what the wave must contain
 
 The proxy is now the weakest link in the one claim we can nearly make, so these five routes are
@@ -83,6 +96,12 @@ measure a destroyed model precisely.
 
 ### Acceptance criteria — a retention wave is admissible only if all six hold
 
+0. **The SAME artifact serves both the delivery screen and the retention screen, and both
+   artifacts record `artifact_sha256` AND `base_sha256`.** This is now the whole shape of the
+   purchase: 0 of 35 route boards can be paired today, and a retention wave for an artifact whose
+   delivery was never measured (or was measured on different bytes) buys nothing. A wave that
+   records no digest is unpaired by construction, and seven boards in the tree record the WRONG
+   digest (`1bce504d…` = base, text differs 40/40), which is worse than recording none.
 1. **Row ids preserved, verbatim, in `predictions.jsonl`.** The table joins `detail[].id` to the
    prompt row; a wave that renumbers, hashes or truncates ids cannot be joined and will be
    reported as `unmeasured`, not estimated. Write the suite's own `id` into every row.

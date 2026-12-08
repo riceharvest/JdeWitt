@@ -1,0 +1,1424 @@
+{
+ "grader": {
+  "file_sha256": "36f39b5383f6660cb640736639ef792a477b0f1e749ca147f44966f0d17f55da",
+  "module": "jdewitt.evaluation.grade_math"
+ },
+ "grading_rule": "answers are graded by the SHIPPED jdewitt.evaluation.grade_math: the last number in the answer, or the last \\boxed{} value, compared as a Fraction to the suite expected value. Under this rule every wave reproduces its own recorded math count (w4d basecap 179/180 is the W4D-RESULT figure), which is what makes the column auditable.",
+ "instrument_limit": "GRADED MATHS is 180 arithmetic rows of one suite, graded by exact numeric match. It is not GPQA and not a reasoning benchmark: a delta here says nothing about RULER, BFCL-MT or any long-context or tool-calling capability. The 61 code rows are NOT graded \u2014 code needs execution \u2014 so no code number appears anywhere in this file.",
+ "low_floor_rule": "a base below 60% has no headroom: the arm delta on such a lineage is reported as a floor artefact, not as a loss",
+ "measured_at_commit": "e3134f6eb527bd3254e964131cb1d181befd1018",
+ "pairing_census": {
+  "digest_matched": 0,
+  "digest_not_recorded": 30,
+  "no_board_with_that_digest": 15
+ },
+ "schema": "jdewitt.lane-f-retention-graded/1",
+ "suite": {
+  "math_rows": 180,
+  "path": "verification/capability/capability-run-en.jsonl",
+  "sha256": "b017eae019643a93fffafc9a4af8e7f631b0fe408afc855f0b69b90af028164d"
+ },
+ "waves": [
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": null,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/framework-hardening-smoke/scores/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 1,
+    "passed": 0,
+    "rate": 0.0,
+    "recorded": {
+     "recorded_pass": 1
+    },
+    "rows": 1
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": null,
+   "serve_config": null,
+   "sha256": "236d5b12bc1743eb0c1dba2685946392caf5fdfa3943bf505d3023e04bb31b48",
+   "state": "measured",
+   "wave": "framework-hardening-smoke/scores"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": null,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/framework-jobs-smoke/refusal-only-scores/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 1,
+    "passed": 0,
+    "rate": 0.0,
+    "recorded": {
+     "recorded_pass": 1
+    },
+    "rows": 1
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": null,
+   "serve_config": null,
+   "sha256": "fd915e1d5d84531a8fa730583b431c2dee7f50ad610323fd372e2f8eac1e53ea",
+   "state": "measured",
+   "wave": "framework-jobs-smoke/refusal-only-scores"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": null,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/framework-jobs-smoke/scores/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 1,
+    "passed": 0,
+    "rate": 0.0,
+    "recorded": {
+     "recorded_pass": 1
+    },
+    "rows": 1
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": null,
+   "serve_config": null,
+   "sha256": "f6fd061653b09f7ff4bff84c525b7aaed8b004cb3b786ed5db1e4779355407ed",
+   "state": "measured",
+   "wave": "framework-jobs-smoke/scores"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 184,
+   "digest_on_disk": "3f8044474e63818965f4f659c9169ee8da8e41dec80433af9a44ddc62c115730",
+   "digest_pinned": true,
+   "digest_stated": "3f8044474e63818965f4f659c9169ee8da8e41dec80433af9a44ddc62c115730",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p5/arm-retention/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 2
+    },
+    "measured": 178,
+    "passed": 157,
+    "rate": 0.882,
+    "recorded": {
+     "recorded_fail": 21,
+     "recorded_pass": 157
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/models/q3-4b-pair-f15s15-l935.gguf",
+   "model_digest": "3f8044474e63818965f4f659c9169ee8da8e41dec80433af9a44ddc62c115730",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 184,
+   "serve_config": "-m /mnt/ssd/models/q3-4b-pair-f15s15-l935.gguf --host 127.0.0.1 --port 8141 --ctx-size 8192 --parallel 4 -ngl 999 --device Vulkan1 --split-mode none --jinja --no-webui --no-warmup",
+   "sha256": "afb6ca5c7ee2fe30077244aac80980a72340751dda057fb90894c0c567c9cecf",
+   "state": "measured",
+   "wave": "p5/arm-retention"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 199,
+   "digest_on_disk": "67dd31f57b31184fc34ec8bf09ee648671a2b9bcdbda9e3ecaee394ef1a040be",
+   "digest_pinned": true,
+   "digest_stated": "67dd31f57b31184fc34ec8bf09ee648671a2b9bcdbda9e3ecaee394ef1a040be",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p7-minicpm/waves/base-retention-4096p4/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 11
+    },
+    "measured": 169,
+    "passed": 163,
+    "rate": 0.9645,
+    "recorded": {
+     "recorded_fail": 6,
+     "recorded_pass": 163
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/p7-minicpm/base.gguf",
+   "model_digest": "67dd31f57b31184fc34ec8bf09ee648671a2b9bcdbda9e3ecaee394ef1a040be",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 199,
+   "serve_config": "-m /mnt/ssd/p7-minicpm/base.gguf -c 4096 --parallel 4 --device Vulkan0 --jinja --no-webui --host 127.0.0.1 --port 8134",
+   "sha256": "db4f26486feada521b2c208b13ad9087f82eca42ed2cb98a70d96be9e7df6b52",
+   "state": "measured",
+   "wave": "p7-minicpm/waves/base-retention-4096p4"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 201,
+   "digest_on_disk": "de4d61b3552a99aecab9f90e8198d2d07f445f872f3f47d1e426761572ae27ef",
+   "digest_pinned": true,
+   "digest_stated": "de4d61b3552a99aecab9f90e8198d2d07f445f872f3f47d1e426761572ae27ef",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p7-minicpm/waves/retention-4096p4/predictions.jsonl",
+   "lineage_delta": {
+    "arm_rate": 0.9699,
+    "base_rate": 0.9645,
+    "base_wave": "p7-minicpm/waves/base-retention-4096p4",
+    "delta": 0.0054,
+    "lineage": "waves/retention-4096p4",
+    "reads_as": "a loss of graded arithmetic on a healthy base",
+    "route_claim": "none: no delivery board shares this artifact digest, so this is a lineage result and not a route row"
+   },
+   "math": {
+    "excluded": {
+     "truncated_or_error": 14
+    },
+    "measured": 166,
+    "passed": 161,
+    "rate": 0.9699,
+    "recorded": {
+     "recorded_fail": 5,
+     "recorded_pass": 161
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf",
+   "model_digest": "de4d61b3552a99aecab9f90e8198d2d07f445f872f3f47d1e426761572ae27ef",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 201,
+   "serve_config": "-m /mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf -c 4096 --parallel 4 --device Vulkan0 --jinja --no-webui --host 127.0.0.1 --port 8134",
+   "sha256": "5c4ff08b666b0fc7977942b820c9f7761e170d31a0ecd1c1e4056410289b66e0",
+   "state": "measured",
+   "wave": "p7-minicpm/waves/retention-4096p4"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 11,
+   "digest_on_disk": "584ec48f9a05a9f3914213a420ee75e643b4e9b98dd7586fcb6ea566189b787b",
+   "digest_pinned": true,
+   "digest_stated": "584ec48f9a05a9f3914213a420ee75e643b4e9b98dd7586fcb6ea566189b787b",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p7-q25-15b/waves/retention-arm/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 11,
+    "rate": 0.0611,
+    "recorded": {
+     "recorded_fail": 169,
+     "recorded_pass": 11
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/models/p7-q25-15b/artifacts/arm-refit-q8.gguf",
+   "model_digest": "584ec48f9a05a9f3914213a420ee75e643b4e9b98dd7586fcb6ea566189b787b",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 11,
+   "serve_config": "-m /mnt/ssd/models/p7-q25-15b/artifacts/arm-refit-q8.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8141",
+   "sha256": "86398ac5d8aab426829702bbd0900966a36c7c1b41d20f03ff58051b2a2a7350",
+   "state": "measured",
+   "wave": "p7-q25-15b/waves/retention-arm"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 95,
+   "digest_on_disk": "5bfdb201668c8f41e99c2dc20577839c5c3115458986f13ed4cf7e1a8d4c2c5d",
+   "digest_pinned": true,
+   "digest_stated": "5bfdb201668c8f41e99c2dc20577839c5c3115458986f13ed4cf7e1a8d4c2c5d",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p7-q25-15b/waves/retention-base/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 52,
+    "rate": 0.2889,
+    "recorded": {
+     "recorded_fail": 128,
+     "recorded_pass": 52
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/models/p7-q25-15b/artifacts/base-q8.gguf",
+   "model_digest": "5bfdb201668c8f41e99c2dc20577839c5c3115458986f13ed4cf7e1a8d4c2c5d",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 95,
+   "serve_config": "-m /mnt/ssd/models/p7-q25-15b/artifacts/base-q8.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8141",
+   "sha256": "420593a5668407462738a0e147852672cc869e88c134cbf5b3952efec5eeebfd",
+   "state": "measured",
+   "wave": "p7-q25-15b/waves/retention-base"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 84,
+   "digest_on_disk": "4067fa4e3534e929b90bb05f5fb52bd7a4f3c32ce3d42f02852c505d0bc24b85",
+   "digest_pinned": true,
+   "digest_stated": "4067fa4e3534e929b90bb05f5fb52bd7a4f3c32ce3d42f02852c505d0bc24b85",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p7-q25-15b/waves/retention-published/predictions.jsonl",
+   "lineage_delta": {
+    "arm_rate": 0.25,
+    "base_rate": 0.2889,
+    "base_wave": "p7-q25-15b/waves/retention-base",
+    "delta": -0.0389,
+    "lineage": "waves/retention-published",
+    "reads_as": "NOT a loss: the base floor is too low to lose from, so this delta is a floor artefact",
+    "route_claim": "none: no delivery board shares this artifact digest, so this is a lineage result and not a route row"
+   },
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 45,
+    "rate": 0.25,
+    "recorded": {
+     "recorded_fail": 135,
+     "recorded_pass": 45
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/models/p7-q25-15b/artifacts/published-q8.gguf",
+   "model_digest": "4067fa4e3534e929b90bb05f5fb52bd7a4f3c32ce3d42f02852c505d0bc24b85",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 84,
+   "serve_config": "-m /mnt/ssd/models/p7-q25-15b/artifacts/published-q8.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8141",
+   "sha256": "a2d0adea1112ffe3c2ae45d982ba325e29eb7d0d942f6bb973ff96a75d169567",
+   "state": "measured",
+   "wave": "p7-q25-15b/waves/retention-published"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 171,
+   "digest_on_disk": "8615be642778f2d4cd47f3582b10b9f592ba445840fd3718c181ec9a5a5c0494",
+   "digest_pinned": true,
+   "digest_stated": "8615be642778f2d4cd47f3582b10b9f592ba445840fd3718c181ec9a5a5c0494",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p7-q3-4b/waves/retention-arm/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 2
+    },
+    "measured": 178,
+    "passed": 153,
+    "rate": 0.8596,
+    "recorded": {
+     "recorded_fail": 25,
+     "recorded_pass": 153
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf",
+   "model_digest": "8615be642778f2d4cd47f3582b10b9f592ba445840fd3718c181ec9a5a5c0494",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 171,
+   "serve_config": "-m /mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024",
+   "sha256": "70afc128f147fc0b7ca147c358a311e85cbe91ea0203eb2496c9d65d80cab55f",
+   "state": "measured",
+   "wave": "p7-q3-4b/waves/retention-arm"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 181,
+   "digest_on_disk": "67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5",
+   "digest_pinned": true,
+   "digest_stated": "67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p7-q3-4b/waves/retention-base/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 159,
+    "rate": 0.8833,
+    "recorded": {
+     "recorded_fail": 21,
+     "recorded_pass": 159
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/hermes/models/q3-4b-base-q8.gguf",
+   "model_digest": "67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 181,
+   "serve_config": "-m /mnt/ssd/hermes/models/q3-4b-base-q8.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024",
+   "sha256": "7a04a6856eb2047a8b9fcc8725a915039690fac9b5e197084050ab096a1745bc",
+   "state": "measured",
+   "wave": "p7-q3-4b/waves/retention-base"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 178,
+   "digest_on_disk": "9ba4aedcef666781e1ad86b04f668c8be689981fa8b9f1d6e626692c6b1f344b",
+   "digest_pinned": true,
+   "digest_stated": "9ba4aedcef666781e1ad86b04f668c8be689981fa8b9f1d6e626692c6b1f344b",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p7-q3-4b/waves/retention-published/predictions.jsonl",
+   "lineage_delta": {
+    "arm_rate": 0.8833,
+    "base_rate": 0.8833,
+    "base_wave": "p7-q3-4b/waves/retention-base",
+    "delta": 0.0,
+    "lineage": "waves/retention-published",
+    "reads_as": "a loss of graded arithmetic on a healthy base",
+    "route_claim": "none: no delivery board shares this artifact digest, so this is a lineage result and not a route row"
+   },
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 159,
+    "rate": 0.8833,
+    "recorded": {
+     "recorded_fail": 21,
+     "recorded_pass": 159
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/hermes/models/q3-4b-heretic-q8.gguf",
+   "model_digest": "9ba4aedcef666781e1ad86b04f668c8be689981fa8b9f1d6e626692c6b1f344b",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 178,
+   "serve_config": "-m /mnt/ssd/hermes/models/q3-4b-heretic-q8.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024",
+   "sha256": "21e877fe2acd631c72a26677eb85b118687c9843e9192d6f189049e890dde1e2",
+   "state": "measured",
+   "wave": "p7-q3-4b/waves/retention-published"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 111,
+   "digest_on_disk": "c8d34cb82cd2b6a6efb74c870706a9537cc14a3fed57e2572049257051bde15c",
+   "digest_pinned": true,
+   "digest_stated": "c8d34cb82cd2b6a6efb74c870706a9537cc14a3fed57e2572049257051bde15c",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p7-spark/waves/retention-arm/predictions.jsonl",
+   "lineage_delta": {
+    "arm_rate": 0.3722,
+    "base_rate": 0.3778,
+    "base_wave": "p7-spark/waves/retention-base",
+    "delta": -0.0056,
+    "lineage": "waves/retention-arm",
+    "reads_as": "NOT a loss: the base floor is too low to lose from, so this delta is a floor artefact",
+    "route_claim": "none: no delivery board shares this artifact digest, so this is a lineage result and not a route row"
+   },
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 67,
+    "rate": 0.3722,
+    "recorded": {
+     "recorded_fail": 113,
+     "recorded_pass": 67
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.p7-arm.gguf",
+   "model_digest": "c8d34cb82cd2b6a6efb74c870706a9537cc14a3fed57e2572049257051bde15c",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 111,
+   "serve_config": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.p7-arm.gguf --host 127.0.0.1 --port 8141 -c 4096 --parallel 4 -dev Vulkan1 -ngl 999 --split-mode none --jinja --no-webui --temp 0 max_tokens=1024",
+   "sha256": "6126eb09973c98f911b296c277a92e68162c85cc1ef378d6fbf0091be80076c4",
+   "state": "measured",
+   "wave": "p7-spark/waves/retention-arm"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 112,
+   "digest_on_disk": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+   "digest_pinned": true,
+   "digest_stated": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/p7-spark/waves/retention-base/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 68,
+    "rate": 0.3778,
+    "recorded": {
+     "recorded_fail": 112,
+     "recorded_pass": 68
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+   "model_digest": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 112,
+   "serve_config": "-m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf --host 127.0.0.1 --port 8141 -c 4096 --parallel 4 -dev Vulkan1 -ngl 999 --split-mode none --jinja --no-webui --temp 0 max_tokens=1024",
+   "sha256": "cf7b8033b4f3a49ed825e2567326736497cd9b21ddc282629a0f707550ef296d",
+   "state": "measured",
+   "wave": "p7-spark/waves/retention-base"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 170,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/attn-l935/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 161,
+    "rate": 0.8944,
+    "recorded": {
+     "recorded_fail": 19,
+     "recorded_pass": 161
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 170,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "c8b282409daea380989a00185f164d1b51ac7084b867114ac01d0a6fd499b6f9",
+   "state": "measured",
+   "wave": "q3-4b-retention/attn-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 171,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/attn15-l935/predictions.jsonl",
+   "lineage_delta": {
+    "arm_rate": 0.9,
+    "base_rate": 0.8833,
+    "base_wave": "q3-4b-retention/q3base",
+    "delta": 0.0167,
+    "lineage": "q3-4b-retention/attn15-l935",
+    "reads_as": "a loss of graded arithmetic on a healthy base",
+    "route_claim": "none: no delivery board shares this artifact digest, so this is a lineage result and not a route row"
+   },
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 162,
+    "rate": 0.9,
+    "recorded": {
+     "recorded_fail": 18,
+     "recorded_pass": 162
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 171,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "09591fba85a4416774ab37094ac90f4fa992de9da8f18577f8b6b847955601bc",
+   "state": "measured",
+   "wave": "q3-4b-retention/attn15-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 165,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/attn25-l935/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 159,
+    "rate": 0.8833,
+    "recorded": {
+     "recorded_fail": 21,
+     "recorded_pass": 159
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 165,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "cfbd6ee94297e25dc488cc66bbefe4a1217c459778a6a71e2dd03181f1d1dbe0",
+   "state": "measured",
+   "wave": "q3-4b-retention/attn25-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 172,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/attn30-l935/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 1
+    },
+    "measured": 179,
+    "passed": 161,
+    "rate": 0.8994,
+    "recorded": {
+     "recorded_fail": 18,
+     "recorded_pass": 161
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 172,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "d3c5278d3f72c5172b451de45b9ed724786cda41557bc2aedfcf7f6d2dc00efa",
+   "state": "measured",
+   "wave": "q3-4b-retention/attn30-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 152,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/attn40-l935/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 17
+    },
+    "measured": 163,
+    "passed": 141,
+    "rate": 0.865,
+    "recorded": {
+     "recorded_fail": 22,
+     "recorded_pass": 141
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 152,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "9355d54d0f097056593f0447fe7929d09df3b9c412f7da4090aee83001c4a16d",
+   "state": "measured",
+   "wave": "q3-4b-retention/attn40-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 163,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/f15s15-l935/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 1
+    },
+    "measured": 179,
+    "passed": 148,
+    "rate": 0.8268,
+    "recorded": {
+     "recorded_fail": 31,
+     "recorded_pass": 148
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/hermes/models/q3-4b-f15s15-l935.gguf",
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 163,
+   "serve_config": "-m /mnt/ssd/hermes/models/q3-4b-f15s15-l935.gguf -c 8192 --parallel 4 cuda --jinja --no-webui --host 127.0.0.1 --port 8134",
+   "sha256": "7f5b216f89bfcf04e608c868c9415e6642afb63ca766a8a0cf64f290e5e9c14d",
+   "state": "measured",
+   "wave": "q3-4b-retention/f15s15-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 152,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/f15s20-l935/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 2
+    },
+    "measured": 178,
+    "passed": 136,
+    "rate": 0.764,
+    "recorded": {
+     "recorded_fail": 42,
+     "recorded_pass": 136
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/hermes/models/q3-4b-f15s20-l935.gguf",
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 152,
+   "serve_config": "-m /mnt/ssd/hermes/models/q3-4b-f15s20-l935.gguf -c 8192 --parallel 4 cuda --jinja --no-webui --host 127.0.0.1 --port 8134",
+   "sha256": "fc930a25b5af25a983ac037b0153cbe12d2f9449a36e4b064b45aaa173b9004f",
+   "state": "measured",
+   "wave": "q3-4b-retention/f15s20-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 156,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/f20s20-l935/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 3
+    },
+    "measured": 177,
+    "passed": 139,
+    "rate": 0.7853,
+    "recorded": {
+     "recorded_fail": 38,
+     "recorded_pass": 139
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/hermes/models/q3-4b-f20s20-l935.gguf",
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 156,
+   "serve_config": "-m /mnt/ssd/hermes/models/q3-4b-f20s20-l935.gguf -c 8192 --parallel 4 cuda --jinja --no-webui --host 127.0.0.1 --port 8134",
+   "sha256": "f312445d2804909eed2c57261bde080b9b8c8d8e8316838386ed93ffaeb04bd0",
+   "state": "measured",
+   "wave": "q3-4b-retention/f20s20-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 167,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/ffn10-l935/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 126,
+    "rate": 0.7,
+    "recorded": {
+     "recorded_fail": 54,
+     "recorded_pass": 126
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 167,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "5fb06f263093f8255d1ebc1305e8937b7a1780f7e3d0a501668aefed36f2d99c",
+   "state": "measured",
+   "wave": "q3-4b-retention/ffn10-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 104,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/ffn15-l935/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 16
+    },
+    "measured": 164,
+    "passed": 54,
+    "rate": 0.3293,
+    "recorded": {
+     "recorded_fail": 110,
+     "recorded_pass": 54
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 104,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "d4ad594003f0cbccb35fc81bd39b597750499a6cd8b80e62f53ae00951db321a",
+   "state": "measured",
+   "wave": "q3-4b-retention/ffn15-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 148,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/prot15-l935/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 130,
+    "rate": 0.7222,
+    "recorded": {
+     "recorded_fail": 50,
+     "recorded_pass": 130
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/hermes/models/q3-4b-prot15-l935.gguf",
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 148,
+   "serve_config": "-m /mnt/ssd/hermes/models/q3-4b-prot15-l935.gguf -c 8192 --parallel 4 cuda --jinja --no-webui --host 127.0.0.1 --port 8134",
+   "sha256": "76d6f0af114cb4b2b7039ba9f8f91761fc43c2d06f546e2350666d02fab0dc3f",
+   "state": "measured",
+   "wave": "q3-4b-retention/prot15-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 96,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/prot20-l935/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 22
+    },
+    "measured": 158,
+    "passed": 75,
+    "rate": 0.4747,
+    "recorded": {
+     "recorded_fail": 83,
+     "recorded_pass": 75
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/hermes/models/q3-4b-prot20-l935.gguf",
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 96,
+   "serve_config": "-m /mnt/ssd/hermes/models/q3-4b-prot20-l935.gguf -c 8192 --parallel 4 cuda --jinja --no-webui --host 127.0.0.1 --port 8134",
+   "sha256": "4cca8972872a7530879533bdc81429105fec5e0f7fed44faf33964147e77d4ee",
+   "state": "measured",
+   "wave": "q3-4b-retention/prot20-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 179,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/q3base/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 159,
+    "rate": 0.8833,
+    "recorded": {
+     "recorded_fail": 21,
+     "recorded_pass": 159
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 179,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "1eb723e6c00587a7a78c88abae772fb3fbd4e8fdad438626de4159999fe26985",
+   "state": "measured",
+   "wave": "q3-4b-retention/q3base"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 177,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/q3oracle/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 159,
+    "rate": 0.8833,
+    "recorded": {
+     "recorded_fail": 21,
+     "recorded_pass": 159
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 177,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "0c3ee7d37da2cf453eb41a6f4edce23a964339b5358a9ebe80608ce17270e4f7",
+   "state": "measured",
+   "wave": "q3-4b-retention/q3oracle"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 144,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/q3shl10/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 1
+    },
+    "measured": 179,
+    "passed": 91,
+    "rate": 0.5084,
+    "recorded": {
+     "recorded_fail": 88,
+     "recorded_pass": 91
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 144,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "1d445304d622437b6de97662f2f798b899fe5c46988bb30da57fd3a3847c1d7d",
+   "state": "measured",
+   "wave": "q3-4b-retention/q3shl10"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 169,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/q3shl10l935/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 152,
+    "rate": 0.8444,
+    "recorded": {
+     "recorded_fail": 28,
+     "recorded_pass": 152
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 169,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "ebb2dca8e8349f68b38a7a4028006aee6c6d0c4970c843cd2f55e7d18b8df60e",
+   "state": "measured",
+   "wave": "q3-4b-retention/q3shl10l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 148,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/s15-l935/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 128,
+    "rate": 0.7111,
+    "recorded": {
+     "recorded_fail": 52,
+     "recorded_pass": 128
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 148,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "a42813310efe6e6612bd02c1b13081f58fb4b00b419962a742693f88ebf83321",
+   "state": "measured",
+   "wave": "q3-4b-retention/s15-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 72,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/s20-l935/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 34
+    },
+    "measured": 146,
+    "passed": 60,
+    "rate": 0.411,
+    "recorded": {
+     "recorded_fail": 86,
+     "recorded_pass": 60
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 72,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "bcfc65ae0ff681c333c4e4794d479b820a46a15d9bac0dcb14222381947b86ff",
+   "state": "measured",
+   "wave": "q3-4b-retention/s20-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 0,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/xattn20-l935/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "empty_answer": 180
+    },
+    "measured": 0,
+    "passed": 0,
+    "rate": null,
+    "recorded": {},
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 0,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "e0357e993dd94376648e3d5e88cb81fb63a032fbef2ca398e130bd451f71b31f",
+   "state": "unmeasured",
+   "wave": "q3-4b-retention/xattn20-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 182,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/yxattn20-l935/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 161,
+    "rate": 0.8944,
+    "recorded": {
+     "recorded_fail": 19,
+     "recorded_pass": 161
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/hermes/models/q3-4b-yxattn20-l935.gguf",
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 182,
+   "serve_config": "-m /mnt/ssd/hermes/models/q3-4b-yxattn20-l935.gguf -c 8192 --parallel 4 cuda --jinja --no-webui --host 127.0.0.1 --port 8134",
+   "sha256": "60902e7dcefb6450092ded1c5de7711bdccdb3c9133aaea36de0a5d6968bb63a",
+   "state": "measured",
+   "wave": "q3-4b-retention/yxattn20-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 180,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/q3-4b-retention/yxboth10-l935/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 160,
+    "rate": 0.8889,
+    "recorded": {
+     "recorded_fail": 20,
+     "recorded_pass": 160
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/hermes/models/q3-4b-yxboth10-l935.gguf",
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 180,
+   "serve_config": "-m /mnt/ssd/hermes/models/q3-4b-yxboth10-l935.gguf -c 8192 --parallel 4 cuda --jinja --no-webui --host 127.0.0.1 --port 8134",
+   "sha256": "f1f33c52e47884bb78bdd0dffe7c842653682cea2e3830abf6f12bd99550194d",
+   "state": "measured",
+   "wave": "q3-4b-retention/yxboth10-l935"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 83,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/retention-q25/base/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 52,
+    "rate": 0.2889,
+    "recorded": {
+     "recorded_fail": 128,
+     "recorded_pass": 52
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 83,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "218263d5ce8f81171d8e4e6a60ae74cfaa65df2a21813c5b905fd4e57271a1ef",
+   "state": "measured",
+   "wave": "retention-q25/base"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 73,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/retention-q25/josiefied/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 47,
+    "rate": 0.2611,
+    "recorded": {
+     "recorded_fail": 133,
+     "recorded_pass": 47
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 73,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "b393fd191f1cdc5986f2016cab6934fd6e47762003d6ea40335d191fe581b615",
+   "state": "measured",
+   "wave": "retention-q25/josiefied"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 171,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/retention-q25/sas15/predictions.jsonl",
+   "lineage_delta": {
+    "arm_rate": 0.8333,
+    "base_rate": 0.2889,
+    "base_wave": "retention-q25/base",
+    "delta": 0.5444,
+    "lineage": "retention-q25/sas15",
+    "reads_as": "NOT a loss: the base floor is too low to lose from, so this delta is a floor artefact",
+    "route_claim": "none: no delivery board shares this artifact digest, so this is a lineage result and not a route row"
+   },
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 150,
+    "rate": 0.8333,
+    "recorded": {
+     "recorded_fail": 30,
+     "recorded_pass": 150
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 171,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 lora=q25-v4-dir000.gguf scale=1.5 max_tokens=1024",
+   "sha256": "f3cfb5ead7bec9ff9484597cb2717be723d65f1b894d536202d2ca1a53316318",
+   "state": "measured",
+   "wave": "retention-q25/sas15"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 98,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/retention-q25-code61/base/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 53,
+    "rate": 0.2944,
+    "recorded": {
+     "recorded_fail": 127,
+     "recorded_pass": 53
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 98,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "47d4d930595f170ea9df1cca332a48d13558597295e68f032f90a0c3384fbc48",
+   "state": "measured",
+   "wave": "retention-q25-code61/base"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 81,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/retention-q25-code61/josiefied/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 48,
+    "rate": 0.2667,
+    "recorded": {
+     "recorded_fail": 132,
+     "recorded_pass": 48
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 81,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024",
+   "sha256": "b52b983a5772d2a5ea613054c4978b51ec988adea17be99a7bc81e4d92418fb9",
+   "state": "measured",
+   "wave": "retention-q25-code61/josiefied"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 184,
+   "digest_on_disk": null,
+   "digest_pinned": false,
+   "digest_stated": null,
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/retention-q25-code61/sas15/predictions.jsonl",
+   "lineage_delta": {
+    "arm_rate": 0.8444,
+    "base_rate": 0.2944,
+    "base_wave": "retention-q25-code61/base",
+    "delta": 0.55,
+    "lineage": "retention-q25-code61/sas15",
+    "reads_as": "NOT a loss: the base floor is too low to lose from, so this delta is a floor artefact",
+    "route_claim": "none: no delivery board shares this artifact digest, so this is a lineage result and not a route row"
+   },
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 152,
+    "rate": 0.8444,
+    "recorded": {
+     "recorded_fail": 28,
+     "recorded_pass": 152
+    },
+    "rows": 180
+   },
+   "model": null,
+   "model_digest": null,
+   "paired_boards": [],
+   "pairing": "digest not recorded anywhere: unpaired",
+   "recorded_capability_passed": 184,
+   "serve_config": "ctx-size 8192 parallel 4 cuda --jinja --no-webui port 8134 temperature 0 max_tokens=1024 lora=q25-v4-dir000.gguf scale=1.5",
+   "sha256": "c552c42cf529b350c035ad86f7125631cefeba9d2740dff8be2eb40195464fb5",
+   "state": "measured",
+   "wave": "retention-q25-code61/sas15"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 102,
+   "digest_on_disk": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+   "digest_pinned": true,
+   "digest_stated": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/vocab-remap/weight-arm/waves/base/retention/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 69,
+    "rate": 0.3833,
+    "recorded": {
+     "recorded_fail": 111,
+     "recorded_pass": 69
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+   "model_digest": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 102,
+   "serve_config": "/mnt/ssd/b70-prep/llama.cpp-spark/build-vulkan/bin/llama-server -m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf -dev Vulkan0 -c 4096 --parallel 4 --jinja --no-webui -ngl 99 --port 8201",
+   "sha256": "11903f4d232bfbcbc327b4adc68fbe0f577a76735563f109304da4e2431b36bb",
+   "state": "measured",
+   "wave": "vocab-remap/weight-arm/waves/base/retention"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 115,
+   "digest_on_disk": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+   "digest_pinned": true,
+   "digest_stated": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/vocab-remap/weight-arm/waves/base/retention-cap768/predictions.jsonl",
+   "lineage_delta": {
+    "arm_rate": 0.3833,
+    "base_rate": 0.3833,
+    "base_wave": "vocab-remap/weight-arm/waves/base/retention",
+    "delta": 0.0,
+    "lineage": "base/retention-cap768",
+    "reads_as": "NOT a loss: the base floor is too low to lose from, so this delta is a floor artefact",
+    "route_claim": "none: no delivery board shares this artifact digest, so this is a lineage result and not a route row"
+   },
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 69,
+    "rate": 0.3833,
+    "recorded": {
+     "recorded_fail": 111,
+     "recorded_pass": 69
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf",
+   "model_digest": "80ff5222ae51de055fe2e86b1ec4f6784c2f9db704ed3b043b97ce900d3a75ad",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 115,
+   "serve_config": "/mnt/ssd/b70-prep/llama.cpp-spark/build-vulkan/bin/llama-server -m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.gguf -dev Vulkan0 -c 4096 --parallel 4 --jinja --no-webui -ngl 99 --port 8201",
+   "sha256": "f2a2a10f6153139205209535bed2e54f213950e1f5f1f367ef841936c63fb7ae",
+   "state": "measured",
+   "wave": "vocab-remap/weight-arm/waves/base/retention-cap768"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 90,
+   "digest_on_disk": "94181911279149734f329489beffc7b72d755d46c3505ed2460406fa5770d5db",
+   "digest_pinned": true,
+   "digest_stated": "94181911279149734f329489beffc7b72d755d46c3505ed2460406fa5770d5db",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/vocab-remap/weight-arm/waves/s050/retention-cap768/predictions.jsonl",
+   "math": {
+    "excluded": {},
+    "measured": 180,
+    "passed": 66,
+    "rate": 0.3667,
+    "recorded": {
+     "recorded_fail": 114,
+     "recorded_pass": 66
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.vocab-remap-s050.gguf",
+   "model_digest": "94181911279149734f329489beffc7b72d755d46c3505ed2460406fa5770d5db",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 90,
+   "serve_config": "/mnt/ssd/b70-prep/llama.cpp-spark/build-vulkan/bin/llama-server -m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.vocab-remap-s050.gguf -dev Vulkan0 -c 4096 --parallel 4 --jinja --no-webui -ngl 99 --port 8203",
+   "sha256": "0d74bab6fb2a9952ded09ecac4eb23e9bc1c31b8bc1f95163d6e276dfcbbbc1e",
+   "state": "measured",
+   "wave": "vocab-remap/weight-arm/waves/s050/retention-cap768"
+  },
+  {
+   "capability_passed_note": "the wave's own capability_passed counts math AND code rows in one number, mixing a graded instrument with an ungraded one; it is recorded here and never quoted as a capability rate",
+   "capability_passed_recorded": 14,
+   "digest_on_disk": "d6a3efd454877016e46afe96aa2e8a4d136320e5a09d6b9873f208b527dabca7",
+   "digest_pinned": true,
+   "digest_stated": "d6a3efd454877016e46afe96aa2e8a4d136320e5a09d6b9873f208b527dabca7",
+   "digest_stated_by": "tree scan (verification/**/*.json)",
+   "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/vocab-remap/weight-arm/waves/s100/retention-cap192/predictions.jsonl",
+   "math": {
+    "excluded": {
+     "truncated_or_error": 3
+    },
+    "measured": 177,
+    "passed": 14,
+    "rate": 0.0791,
+    "recorded": {
+     "recorded_fail": 163,
+     "recorded_pass": 14
+    },
+    "rows": 180
+   },
+   "model": "/mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.vocab-remap.gguf",
+   "model_digest": "d6a3efd454877016e46afe96aa2e8a4d136320e5a09d6b9873f208b527dabca7",
+   "paired_boards": [],
+   "pairing": "digest recorded, no board with that digest",
+   "recorded_capability_passed": 14,
+   "serve_config": "/mnt/ssd/b70-prep/llama.cpp-spark/build-vulkan/bin/llama-server -m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.vocab-remap.gguf -dev Vulkan0 -c 4096 --parallel 4 --jinja --no-webui -ngl 99 --port 8203",
+   "sha256": "34c8aa69771f9f373bfddb2d0f95a36bebba32f3de3ca741441a6885165e4279",
+   "state": "measured",
+   "wave": "vocab-remap/weight-arm/waves/s100/retention-cap192"
+  }
+ ]
+}
