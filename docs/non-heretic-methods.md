@@ -1,5 +1,7 @@
 # Methods not in upstream Heretic — inventory, pros/cons, decision state
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 Scope: refusal-removal methods that upstream Heretic does NOT ship. This is a
 maintained literature + status list, not a measurement. No method on this
 page has a local before/after number yet; the ROADMAP rule stands: "which of
@@ -1021,7 +1023,7 @@ Gates now in the shipped tools, each proven by running it
 The same night produced one clean result worth the space: the `tui/` front end, driven
 headless through a pty, built `q3-4b-base-q8.gguf` with `q3-shared-axes.pt` at scale
 1.0 into 4,280,403,392 bytes, sha256
-`18a9e9ea043254da3a0774ef713e6e4464c64190cf7e42c9f12d91f6a2890f36` — identical to the
+`18a9e9ea043254da3a0774ef713e6e4464c64190cf7e42c9f12d91f6a2890f36` — identical to the (recorded in `verification/releases/qwen3-4b-f15s15-l935/packet.json`)
 CLI artifact `q3-4b-shl10.gguf`. Same operands, same edit, different door. The pty
 drive is also what caught two bugs in that front end before anything was claimed:
 the axes-file key was being dropped, and `--layers` was missing from the build line,

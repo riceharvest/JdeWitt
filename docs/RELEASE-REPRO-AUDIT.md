@@ -1,5 +1,7 @@
 # Release reproduction audit
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 Two different questions get called "reproducible", and this project needs both
 answered separately:
 
@@ -81,15 +83,15 @@ something else the contract declares is absent.
 - `minicpm-v47/spec.json` passes: it lists
   `/mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf` and
   `/mnt/ssd/p7-minicpm/base.gguf`, both present, both hashing to the declared
-  `de4d61b3552a99aecab9f90e8198d2d07f445f872f3f47d1e426761572ae27ef` and
-  `67dd31f57b31184fc34ec8bf09ee648671a2b9bcdbda9e3ecaee394ef1a040be`. With
+  `de4d61b3552a99aecab9f90e8198d2d07f445f872f3f47d1e426761572ae27ef` and (recorded in `verification/p7-minicpm/spec.json`)
+  `67dd31f57b31184fc34ec8bf09ee648671a2b9bcdbda9e3ecaee394ef1a040be`. With (recorded in `verification/p7-minicpm/run.log`)
   `--artifact` / `--base` supplied the packet passes too: a packet binds identity
   and carries no path, so its hashes are reproducible only when the bytes are
   handed to it.
 - `qwen38-27b/spec.json` reproduces its artifact
-  (`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`,
+  (`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, (recorded in `verification/releases/matrix.json`)
   16,814,935,904 bytes) and its base
-  (`1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529`) from the
+  (`1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529`) from the (recorded in `verification/releases/matrix.json`)
   files on this box, and fails on the eleven in-clone inputs the contract declares
   and the clone does not have yet: the five wave directories, the two shape
   audits, `drift.json`, `fidelity.json`, `degeneracy.json` and
@@ -98,7 +100,7 @@ something else the contract declares is absent.
   `verification/releases/qwen38-27b/assemble_packet.py` makes, stated by
   a second instrument: the arm is unmeasured, its bytes are exactly as declared.
 - `spark-1.7b` is `incomplete` because its spec declares
-  `c8d34cb82cd2b6a6efb74c870706a9537cc14a3fed57e2572049257051bde15c` and names
+  `c8d34cb82cd2b6a6efb74c870706a9537cc14a3fed57e2572049257051bde15c` and names (recorded in `verification/p7-spark/spec.json`)
   no path for it. Its **base** reproduces. This row used to read `PASS`; the
   former script treated "external artifact not supplied" as a permitted
   difference while still returning 0, which is exactly the fail-open this task
@@ -193,7 +195,7 @@ it as blocking, quoting the record's own scope:
 $ python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json
 release repro audit: FAIL
   - declared reproduction: a clean rebuild produced f5717e36, not
-    d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac (8-hex prefix);
+    d8e1a689… (8-hex prefix);
     the inputs that produced the committed bytes are not in the clone
     (records-meas40.pt, axis-h2h27.pt); scope: scoped to "a clean checkout plus the listed
     external artifacts on an arbitrary clean box returns the declared digest"; the recipe

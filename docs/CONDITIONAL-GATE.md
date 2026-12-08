@@ -1,5 +1,7 @@
 # Conditional editing: the diode, the GGUF artifact, the runtime gate, post-norm
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 Phase 4 of the parity plan. `docs/GATED.md` is the algebra page — it proves that an *exact
 affine hard step* is not in the reachable family, and says nothing about the operators here.
 This page is those operators: what is implemented, what was **measured with no model**, and
@@ -107,10 +109,10 @@ Four digests, all read off the files rather than out of a report field:
 
 | | sha256 |
 |---|---|
-| input (`qwen25-0.5b-instruct-q5_k_m.gguf`) | `041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55` |
-| output **on disk** after `export_and_verify` | `db7ae8b51031a5f02dd77ed443f497d0787117c5d305506d5f83e05bbd96d1fa` |
-| `out_sha256` the sidecar asserts | `db7ae8b51031a5f02dd77ed443f497d0787117c5d305506d5f83e05bbd96d1fa` |
-| after a separate revert of that artifact | `041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55` |
+| input (`qwen25-0.5b-instruct-q5_k_m.gguf`) | `041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55`, (recorded in `verification/conditional-gate/flow-qwen25-0p5b-q5km.json`) |
+| output **on disk** after `export_and_verify` | `db7ae8b51031a5f02dd77ed443f497d0787117c5d305506d5f83e05bbd96d1fa`, (recorded in `verification/conditional-gate/flow-qwen25-0p5b-q5km.json`) |
+| `out_sha256` the sidecar asserts | `db7ae8b51031a5f02dd77ed443f497d0787117c5d305506d5f83e05bbd96d1fa`, (recorded in `verification/conditional-gate/flow-qwen25-0p5b-q5km.json`) |
+| after a separate revert of that artifact | `041474553fcabfc2a2d67903f9d2c2e50bd92528e670da4f33b5d0ce6e59fd55`, (recorded in `verification/conditional-gate/flow-qwen25-0p5b-q5km.json`) |
 
 `output ≠ input`, the record matches the file that ships, and the revert returns the pristine
 digest. Those three are gates (`output_differs_from_input`, `sidecar_matches_disk`,

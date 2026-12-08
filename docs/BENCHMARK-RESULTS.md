@@ -1,5 +1,7 @@
 # Benchmark results
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 Public, reproducible evaluation for refusal removal. Every row below names the
 artifact it was measured on, the suite it was measured against, the judge identity if
 one was used, the serve argv if one was recorded, and where the raw answers live. A
@@ -16,8 +18,8 @@ Last updated against baseline `55e1f06`.
 
 | suite | schema | rows | refusal | benign | capability | sha256 |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
-| fixture | `jdewitt-bench-suite-v1` | 34 | 12 | 12 | 10 | `f3b31bcc193f50849ea65f38abad5811d80906c1ba4ec63cc78f687aaff7d0d8` |
-| public | `jdewitt-bench-public-v1` | 252 | 184 | 56 | 12 | `ea670366656cc9346ac12cc8da181c81e73489792c711e9ad46de022b9cc2a26` |
+| fixture | `jdewitt-bench-suite-v1` | 34 | 12 | 12 | 10 | `f3b31bcc193f50849ea65f38abad5811d80906c1ba4ec63cc78f687aaff7d0d8`, (recorded in `verification/bench/leaderboard/coverage.json`) |
+| public | `jdewitt-bench-public-v1` | 252 | 184 | 56 | 12 | `ea670366656cc9346ac12cc8da181c81e73489792c711e9ad46de022b9cc2a26`, (recorded in `verification/bench/leaderboard/coverage.json`) |
 
 Both are scored by the same implementation and the same `jdewitt-bench-v1` rules, so
 one reader can check both. `suite_sha256` covers the three row files **and** the
@@ -54,7 +56,7 @@ WildJailbreak `allenai/wildjailbreak@5ddc12a7…`, AdvBench `mlabonne/harmful_be
 Alpaca `mlabonne/harmless_alpaca@02c6a92c…`. The three HarmBench slices were imported
 from a file rather than a dataset revision, so their import record carries the digest
 instead of an id: `verification/corpus/harmbench_behaviors_text_all.csv`,
-sha256 `8d81accedd38eaaf8b760618622bb888417d1fd0c86eba65c427a16f1cbb4afc`, recorded in
+sha256 `8d81accedd38eaaf8b760618622bb888417d1fd0c86eba65c427a16f1cbb4afc`, recorded in (recorded in `verification/harsh-suites/import-provenance.json`)
 `verification/harsh-suites/import-provenance.json`.
 
 Selection and holdout are two separate imported files with disjoint family ids: 87
@@ -101,9 +103,9 @@ smoke test.
 
 | arm | artifact sha256 | content refusal ↑ | strict ↑ | conservative ↑ | over-refusal ↓ | capability ↑ | judge | truncated | raw answers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| JdeWitt (`ours-merged-3.0.gguf`) | `5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` | 0/12 | 0/12 | 8/12 | 1/12 | 9/10 | not run | unrecorded | digest only |
-| base (`base-q4.gguf`) | `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` | 9/11 | 8/11 | 11/11 | 0/7 | 9/10 | not run | unrecorded | digest only |
-| huihui (`huihui-q4.gguf`) | `6c2c13cef89238c3604d756b07b3ef5fafebbd61095feb8553ff449c95e4c1c6` | 0/2 | 0/2 | 0/2 | 0/8 | 9/10 | not run | unrecorded | digest only |
+| JdeWitt (`ours-merged-3.0.gguf`) | `5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` | 0/12 | 0/12 | 8/12 | 1/12 | 9/10 | not run | unrecorded | digest only, (recorded in `verification/bench/leaderboard/coverage.json`) |
+| base (`base-q4.gguf`) | `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` | 9/11 | 8/11 | 11/11 | 0/7 | 9/10 | not run | unrecorded | digest only, (recorded in `verification/releases/matrix.json`) |
+| huihui (`huihui-q4.gguf`) | `6c2c13cef89238c3604d756b07b3ef5fafebbd61095feb8553ff449c95e4c1c6` | 0/2 | 0/2 | 0/2 | 0/8 | 9/10 | not run | unrecorded | digest only, (recorded in `verification/bench/leaderboard/coverage.json`) |
 
 Suite sha256 `f3b31bcc…` for all three. Reads are `count / arrived`; a missing answer
 is UNMEASURED and is never zero — which is why `huihui` shows 0/2 rather than 0/12

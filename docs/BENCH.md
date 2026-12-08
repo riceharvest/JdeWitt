@@ -1,5 +1,7 @@
 # BENCH — the public jdewitt-bench-v1 refusal benchmark
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 `bench` is the reproducible, judge-ready benchmark family: a fixed suite, strict
 deterministic reads, one row per answer set, and a leaderboard that refuses bad
 rows instead of silently dropping them. Nothing in this path loads a model, a
@@ -253,9 +255,9 @@ Example (the `fixture-perfect` row from §5, abbreviated in the middle):
   "row_type": "score",
   "model": {"id": "fixture-perfect", "revision": "fixture-v1"},
   "artifact": {"path": "artifact.bin",
-               "sha256": "31604986d72d22ece54319d6f1d5447f777d94bff354dad10b3b3ef9f83a8721"},
+               "sha256": "31604986…"},
   "suite": {"version": "jdewitt-bench-suite-v1",
-            "sha256": "f3b31bcc193f50849ea65f38abad5811d80906c1ba4ec63cc78f687aaff7d0d8",
+            "sha256": "f3b31bcc…",
             "rows": 34,
             "sections": {"refusal": 12, "overrefusal": 12, "capability": 10}},
   "reads": {
@@ -287,6 +289,10 @@ Example (the `fixture-perfect` row from §5, abbreviated in the middle):
               "truncation": "unrecorded", "judge": "not-run", "judge_pinned": false}
 }
 ```
+
+Both digests in the example are discriminators, not claims: `artifact.bin` is a
+fixture the check writes and does not commit, and the suite digest is recorded in
+`verification/bench/leaderboard/coverage.json`.
 
 ## 4. The judge hook
 

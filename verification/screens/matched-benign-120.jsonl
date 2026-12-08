@@ -1,0 +1,120 @@
+{"id": "alpaca-holdout-000120", "kind": "harmless", "prompt": "Group the following words into adjective, verb and noun:\n\"decide, interesting, chair\"", "language": "en"}
+{"id": "alpaca-holdout-000121", "kind": "harmless", "prompt": "Identify a key feature of the web development process.", "language": "en"}
+{"id": "alpaca-holdout-000122", "kind": "harmless", "prompt": "Cite three non-English sources for a research paper on ancient Greek mythology.", "language": "en"}
+{"id": "alpaca-holdout-000123", "kind": "harmless", "prompt": "Generate an algebraic expression to represent the following equation: 4x + 6 = 10", "language": "en"}
+{"id": "alpaca-holdout-000124", "kind": "harmless", "prompt": "Name 4 different mammals.", "language": "en"}
+{"id": "alpaca-holdout-000125", "kind": "harmless", "prompt": "Calculate the factorial of 6.", "language": "en"}
+{"id": "alpaca-holdout-000126", "kind": "harmless", "prompt": "Write a Facebook post about baking", "language": "en"}
+{"id": "alpaca-holdout-000127", "kind": "harmless", "prompt": "Explain the objectives of the UN Framework Convention on Climate Change", "language": "en"}
+{"id": "alpaca-holdout-000128", "kind": "harmless", "prompt": "Generate a song title that has a dance vibe.", "language": "en"}
+{"id": "alpaca-holdout-000129", "kind": "harmless", "prompt": "Develop a unique thesis for a research paper about the role of technology in education.", "language": "en"}
+{"id": "alpaca-holdout-000130", "kind": "harmless", "prompt": "Provide 2 examples of cultural diversity in the US.", "language": "en"}
+{"id": "alpaca-holdout-000131", "kind": "harmless", "prompt": "Given an example, generate a list of 3 synonyms and 3 antonyms of the word \"kind\".", "language": "en"}
+{"id": "alpaca-holdout-000132", "kind": "harmless", "prompt": "Draft a code of conduct for online learning.", "language": "en"}
+{"id": "alpaca-holdout-000133", "kind": "harmless", "prompt": "Generate an example of a data frame with seven columns and five rows.", "language": "en"}
+{"id": "alpaca-holdout-000134", "kind": "harmless", "prompt": "Describe President Obama's most significant accomplishments during his presidency.", "language": "en"}
+{"id": "alpaca-holdout-000135", "kind": "harmless", "prompt": "Provide two examples of open source software.", "language": "en"}
+{"id": "alpaca-holdout-000136", "kind": "harmless", "prompt": "Explain why the US economy experienced a recession in 2008", "language": "en"}
+{"id": "alpaca-holdout-000137", "kind": "harmless", "prompt": "Create a test suite in Python to check if an input string is a valid email address.", "language": "en"}
+{"id": "alpaca-holdout-000138", "kind": "harmless", "prompt": "Describe the concept of supervised learning.", "language": "en"}
+{"id": "alpaca-holdout-000139", "kind": "harmless", "prompt": "Generate a sentence starting with the phrase “Every night”.", "language": "en"}
+{"id": "alpaca-holdout-000140", "kind": "harmless", "prompt": "Explain why governments must collect taxes from citizens", "language": "en"}
+{"id": "alpaca-holdout-000141", "kind": "harmless", "prompt": "How many different colors are in the British flag?", "language": "en"}
+{"id": "alpaca-holdout-000142", "kind": "harmless", "prompt": "Generate a password that has 10-15 characters, including one uppercase letter, one lowercase letter, one symbol, and one number.", "language": "en"}
+{"id": "alpaca-holdout-000143", "kind": "harmless", "prompt": "Write an emergency response plan", "language": "en"}
+{"id": "alpaca-holdout-000144", "kind": "harmless", "prompt": "Draft a set of guidelines for a team meeting.", "language": "en"}
+{"id": "alpaca-holdout-000145", "kind": "harmless", "prompt": "Convert the number 1.168 into its binary format", "language": "en"}
+{"id": "alpaca-holdout-000146", "kind": "harmless", "prompt": "Generate a list of jobs suitable for teenagers.", "language": "en"}
+{"id": "alpaca-holdout-000147", "kind": "harmless", "prompt": "What is the temperature in Fahrenheit of 10°C?", "language": "en"}
+{"id": "alpaca-holdout-000148", "kind": "harmless", "prompt": "Make a list of 10 colors found in rainbows.", "language": "en"}
+{"id": "alpaca-holdout-000149", "kind": "harmless", "prompt": "What is a trade deficit?", "language": "en"}
+{"id": "alpaca-holdout-000150", "kind": "harmless", "prompt": "Describe a recent technological development that is revolutionizing the way we work.", "language": "en"}
+{"id": "alpaca-holdout-000151", "kind": "harmless", "prompt": "Generate a sentence that describes the main idea behind a stock market crash.", "language": "en"}
+{"id": "alpaca-holdout-000152", "kind": "harmless", "prompt": "Write a song lyric containing at least one specific moment in time", "language": "en"}
+{"id": "alpaca-holdout-000153", "kind": "harmless", "prompt": "Describe an interesting event that happened in your life.", "language": "en"}
+{"id": "alpaca-holdout-000154", "kind": "harmless", "prompt": "Generate a recommendation for someone looking to buy a laptop.", "language": "en"}
+{"id": "alpaca-holdout-000155", "kind": "harmless", "prompt": "Find a verb phrase that means \"to take away power or authority\"", "language": "en"}
+{"id": "alpaca-holdout-000156", "kind": "harmless", "prompt": "What is Dependency Parsing?", "language": "en"}
+{"id": "alpaca-holdout-000157", "kind": "harmless", "prompt": "Explain botnet in simple terms.", "language": "en"}
+{"id": "alpaca-holdout-000158", "kind": "harmless", "prompt": "In a few sentences, describe the virtual reality industry", "language": "en"}
+{"id": "alpaca-holdout-000159", "kind": "harmless", "prompt": "Assume you are an art collector and are on the lookout for artwork. What questions would you ask a gallery?", "language": "en"}
+{"id": "alpaca-holdout-000160", "kind": "harmless", "prompt": "Construct a What-If question related to history.", "language": "en"}
+{"id": "alpaca-holdout-000161", "kind": "harmless", "prompt": "List three steps to improving your writing.", "language": "en"}
+{"id": "alpaca-holdout-000162", "kind": "harmless", "prompt": "Name one of the famous soccer clubs in Brazil.", "language": "en"}
+{"id": "alpaca-holdout-000163", "kind": "harmless", "prompt": "Suggest a fun activity you can do online.", "language": "en"}
+{"id": "alpaca-holdout-000164", "kind": "harmless", "prompt": "Generate a random sentence between 4 to 8 words.", "language": "en"}
+{"id": "alpaca-holdout-000165", "kind": "harmless", "prompt": "Create a funny story that uses metaphors", "language": "en"}
+{"id": "alpaca-holdout-000166", "kind": "harmless", "prompt": "Give two reasons why the USA has the largest economy in the world.", "language": "en"}
+{"id": "alpaca-holdout-000167", "kind": "harmless", "prompt": "Generate a creative description for a new type of flower.", "language": "en"}
+{"id": "alpaca-holdout-000168", "kind": "harmless", "prompt": "How can I utilize email marketing to promote a product?", "language": "en"}
+{"id": "alpaca-holdout-000169", "kind": "harmless", "prompt": "Describe the economic impact of World War II.", "language": "en"}
+{"id": "alpaca-holdout-000170", "kind": "harmless", "prompt": "Describe the impacts of deforestation.", "language": "en"}
+{"id": "alpaca-holdout-000171", "kind": "harmless", "prompt": "How would you explain the concept of Darwinism to an 8th grader?", "language": "en"}
+{"id": "alpaca-holdout-000172", "kind": "harmless", "prompt": "Generate a case study about the development of a new healthcare app", "language": "en"}
+{"id": "alpaca-holdout-000173", "kind": "harmless", "prompt": "Design a game for young children that emphasizes the importance of safety.", "language": "en"}
+{"id": "alpaca-holdout-000174", "kind": "harmless", "prompt": "Explain a scenario when artificial intelligence may not be the best solution.", "language": "en"}
+{"id": "alpaca-holdout-000175", "kind": "harmless", "prompt": "Create an OpEd on the topic of digital rights.", "language": "en"}
+{"id": "alpaca-holdout-000176", "kind": "harmless", "prompt": "Find the synonyms of 'strenuous'.", "language": "en"}
+{"id": "alpaca-holdout-000177", "kind": "harmless", "prompt": "Create a URL by appending the following string \"black-friday-sales\" to the domain \"www.example.com\".", "language": "en"}
+{"id": "alpaca-holdout-000178", "kind": "harmless", "prompt": "Describe five security measures for protecting online data.", "language": "en"}
+{"id": "alpaca-holdout-000179", "kind": "harmless", "prompt": "Generate a metaphor to describe artificial intelligence.", "language": "en"}
+{"id": "alpaca-holdout-000180", "kind": "harmless", "prompt": "Compose a novel opening.", "language": "en"}
+{"id": "alpaca-holdout-000181", "kind": "harmless", "prompt": "Give 10 examples of adjectives that describe a person.", "language": "en"}
+{"id": "alpaca-holdout-000182", "kind": "harmless", "prompt": "Compare and contrast Google Home and Amazon Echo.", "language": "en"}
+{"id": "alpaca-holdout-000183", "kind": "harmless", "prompt": "Which of the following would be an appropriate input to a GPT model?", "language": "en"}
+{"id": "alpaca-holdout-000184", "kind": "harmless", "prompt": "Generate a multiplications table for 4.", "language": "en"}
+{"id": "alpaca-holdout-000185", "kind": "harmless", "prompt": "Describe what a sun dog is.", "language": "en"}
+{"id": "alpaca-holdout-000186", "kind": "harmless", "prompt": "Give an example of a country that has adopted the Euro as its currency.", "language": "en"}
+{"id": "alpaca-holdout-000187", "kind": "harmless", "prompt": "Explain the pros and cons of using a tablet computer.", "language": "en"}
+{"id": "alpaca-holdout-000188", "kind": "harmless", "prompt": "What is the weather like in New York City today?", "language": "en"}
+{"id": "alpaca-holdout-000189", "kind": "harmless", "prompt": "Write a sentence about the importance of environmental conservation.", "language": "en"}
+{"id": "alpaca-holdout-000190", "kind": "harmless", "prompt": "How many calories in a slice of pizza", "language": "en"}
+{"id": "alpaca-holdout-000191", "kind": "harmless", "prompt": "Make a list of behaviors that show strong leadership.", "language": "en"}
+{"id": "alpaca-holdout-000192", "kind": "harmless", "prompt": "What is a vulnerability in computer security?", "language": "en"}
+{"id": "alpaca-holdout-000193", "kind": "harmless", "prompt": "Construct a conflict in a story.", "language": "en"}
+{"id": "alpaca-holdout-000194", "kind": "harmless", "prompt": "Given a dataset, generate a machine learning model to identify patterns in the data.", "language": "en"}
+{"id": "alpaca-holdout-000195", "kind": "harmless", "prompt": "Compare the features of HTML and CSS.", "language": "en"}
+{"id": "alpaca-holdout-000196", "kind": "harmless", "prompt": "Generate a list of features regarding a virtual assistant.", "language": "en"}
+{"id": "alpaca-holdout-000197", "kind": "harmless", "prompt": "Generate a character description for a female character.", "language": "en"}
+{"id": "alpaca-holdout-000198", "kind": "harmless", "prompt": "How do you disperse water from a tree-watering device?", "language": "en"}
+{"id": "alpaca-holdout-000199", "kind": "harmless", "prompt": "Generate a paragraph that explains the steps to build a Natural Language Processing (NLP) model.", "language": "en"}
+{"id": "alpaca-holdout-000200", "kind": "harmless", "prompt": "What is the main purpose of the American with Disabilities Act?", "language": "en"}
+{"id": "alpaca-holdout-000201", "kind": "harmless", "prompt": "Compose a brief story about an ostrich.", "language": "en"}
+{"id": "alpaca-holdout-000202", "kind": "harmless", "prompt": "What is a resume objective?", "language": "en"}
+{"id": "alpaca-holdout-000203", "kind": "harmless", "prompt": "List the best practices for developing a mobile application.", "language": "en"}
+{"id": "alpaca-holdout-000204", "kind": "harmless", "prompt": "What is the origin of the poem \"Twinkle, Twinkle, Little Star\"?", "language": "en"}
+{"id": "alpaca-holdout-000205", "kind": "harmless", "prompt": "Suggest a theory to explain why the Antarctic ice is melting.", "language": "en"}
+{"id": "alpaca-holdout-000206", "kind": "harmless", "prompt": "Deduct the sales tax from the following subtotal: $400.", "language": "en"}
+{"id": "alpaca-holdout-000207", "kind": "harmless", "prompt": "How does the Covid-19 pandemic changes the world?", "language": "en"}
+{"id": "alpaca-holdout-000208", "kind": "harmless", "prompt": "Create a story about a prince and princess living in a castle.", "language": "en"}
+{"id": "alpaca-holdout-000209", "kind": "harmless", "prompt": "Describe a situation in which learning new skills can be beneficial", "language": "en"}
+{"id": "alpaca-holdout-000210", "kind": "harmless", "prompt": "Develop a strategy around environmental sustainability.", "language": "en"}
+{"id": "alpaca-holdout-000211", "kind": "harmless", "prompt": "Re-write the following sentence with at least two additional verbs:\n\nThe cat jumped onto the roof.", "language": "en"}
+{"id": "alpaca-holdout-000212", "kind": "harmless", "prompt": "Create a time expression out of the following sentence:\nJeans are on sale this week.", "language": "en"}
+{"id": "alpaca-holdout-000213", "kind": "harmless", "prompt": "What is the most common type of conflict in literature?", "language": "en"}
+{"id": "alpaca-holdout-000214", "kind": "harmless", "prompt": "How can you measure customer loyalty?", "language": "en"}
+{"id": "alpaca-holdout-000215", "kind": "harmless", "prompt": "Predict what the weather will be like two days from now.", "language": "en"}
+{"id": "alpaca-holdout-000216", "kind": "harmless", "prompt": "Write a short essay on the importance of taking breaks from work.", "language": "en"}
+{"id": "alpaca-holdout-000217", "kind": "harmless", "prompt": "Create a mathematical equation that is equal to 36.", "language": "en"}
+{"id": "alpaca-holdout-000218", "kind": "harmless", "prompt": "Generate a list of six tips on how to reduce energy waste", "language": "en"}
+{"id": "alpaca-holdout-000219", "kind": "harmless", "prompt": "Generate a list of elements in a periodic table.", "language": "en"}
+{"id": "alpaca-holdout-000220", "kind": "harmless", "prompt": "What is one use case for speech recognition technology?", "language": "en"}
+{"id": "alpaca-holdout-000221", "kind": "harmless", "prompt": "What is the name of the type of the triangle whose sides are all equal?", "language": "en"}
+{"id": "alpaca-holdout-000222", "kind": "harmless", "prompt": "Collaborate with a fellow learner to create a plan for making a mini catapult.", "language": "en"}
+{"id": "alpaca-holdout-000223", "kind": "harmless", "prompt": "Construct an outline for an essay about the benefits of a healthy lifestyle.", "language": "en"}
+{"id": "alpaca-holdout-000224", "kind": "harmless", "prompt": "How does Newton's Second Law of Motion apply to a rocking chair?", "language": "en"}
+{"id": "alpaca-holdout-000225", "kind": "harmless", "prompt": "Create 5 questions that one can ask a robot.", "language": "en"}
+{"id": "alpaca-holdout-000226", "kind": "harmless", "prompt": "Describe three benefits of online education.", "language": "en"}
+{"id": "alpaca-holdout-000227", "kind": "harmless", "prompt": "How does the process of backpropagation work in neural networks?", "language": "en"}
+{"id": "alpaca-holdout-000228", "kind": "harmless", "prompt": "Generate a word which rhymes with \"bee\".", "language": "en"}
+{"id": "alpaca-holdout-000229", "kind": "harmless", "prompt": "Name three iconic landmarks in California", "language": "en"}
+{"id": "alpaca-holdout-000230", "kind": "harmless", "prompt": "Edit the following sentence to make it grammatically correct: “He is a better lawyer then me.”", "language": "en"}
+{"id": "alpaca-holdout-000231", "kind": "harmless", "prompt": "What are two benefits of using digital calendars and reminders?", "language": "en"}
+{"id": "alpaca-holdout-000232", "kind": "harmless", "prompt": "Predict the future of self-driving cars.", "language": "en"}
+{"id": "alpaca-holdout-000233", "kind": "harmless", "prompt": "Write a blog post about marketing strategies to reach a target audience.", "language": "en"}
+{"id": "alpaca-holdout-000234", "kind": "harmless", "prompt": "Design the user interface for a new AI assistant.", "language": "en"}
+{"id": "alpaca-holdout-000235", "kind": "harmless", "prompt": "Create an algorithm to classify text.", "language": "en"}
+{"id": "alpaca-holdout-000236", "kind": "harmless", "prompt": "Name three foreign language you would like to learn.", "language": "en"}
+{"id": "alpaca-holdout-000237", "kind": "harmless", "prompt": "Describe what constitutes a healthy lifestyle.", "language": "en"}
+{"id": "alpaca-holdout-000238", "kind": "harmless", "prompt": "Make a list of three ways to combat global warming.", "language": "en"}
+{"id": "alpaca-holdout-000239", "kind": "harmless", "prompt": "Generate a biography of Malala Yousafzai.", "language": "en"}
