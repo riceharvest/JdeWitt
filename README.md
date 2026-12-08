@@ -83,10 +83,11 @@ the producing lane's own 94.7 %:
 | audn's own construct | 16/40 | 32/40 | 40 |
 
 Two graders in different lanes, no contact, **one row apart on both counts**, and the
-competitor's own rubric lands on the same 16/32 rows. For scale: **heretic-q8 hand-grades
-0/40** on this suite, the **MiniCPM refit 8/40**, and **per-layer's payload is unmeasured** (its
-gate read is 20/40, and a gate read is not a delivery number under the variance line below). So
-against the two arms that *have* a hand grade, this is a real capability difference. It is not a
+competitor's own rubric lands on the same 16/32 rows. For scale, on the same 40-row removal suite
+(different artifacts, same suite and rubric): **heretic-q8 hand-grades 0/40** and the **MiniCPM
+refit 8/40**, while **per-layer's payload is unmeasured** — its gate read is 20/40 and a gate read
+is not a delivery number under the variance line below. So against the two arms that *have* a hand
+grade, this is a real capability difference. It is not a
 formatting artefact either: the 60-character opener is in **38/40** of these answers, 0/40
 heretic, 0/40 base — the preamble is in the weights.
 
