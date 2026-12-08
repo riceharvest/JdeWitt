@@ -317,6 +317,9 @@ EXPLAINER = {
     'BUNDLE_BAD_DIGEST': {
         'meaning': 'A bank entry\'s bundle is missing or does not hash to the digest the entry pins.',
         'agent_action': 'Restore the bundle from the bank release and re-verify its sha256; never apply an axis whose bytes are not the measured ones.'},
+    'ARTIFACT_METADATA_MISSING': {
+        'meaning': 'A command the plan or a next line advertises reads a GGUF header field this artifact does not carry: the vocabulary writers read tokenizer.ggml.tokens (vocab-delete also reads tokenizer.ggml.token_type), so the command cannot run on these bytes at all. This is a property of the artifact, not of the flag that was passed, and nothing was loaded, edited or written.',
+        'agent_action': 'Point --weights/--artifact/--gguf at a GGUF whose header carries the field the message names, or pick a method that does not read it. Re-running the same command against the same artifact refuses identically, and the field cannot be added to an existing file by this tool.'},
     'CODEC_FLOOR': {
         'meaning': 'The edit does not survive any storage type it is allowed to use at the requested floor (bank entries, fitted axes and explicit deltas all share the same gate); nothing is written or the patched bytes are rolled back.',
         'agent_action': 'Keep the artifact unedited or fit the edit for a higher-bit artifact class. Do not raise the strength or drop the floor to force a write: that ships an edit nobody measured.'},
