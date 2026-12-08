@@ -698,6 +698,13 @@ EXPLAINER = {
                    'Nothing was written.',
         'agent_action': 'The refusal names the layers the delta actually edits: pass one of '
                         'those, or drop --layers to edit all of them.'},
+    'BANK_LAYERS_UNSUPPORTED': {
+        'meaning': 'A --layers scope reaches a banked axis, and bank-apply in this build '
+                   'applies the entry to every tensor the entry names, so the scope cannot be '
+                   'honoured. Nothing was written.',
+        'agent_action': 'Apply the same edit as an explicit delta with `edit --delta-gguf '
+                        '<delta.gguf> --layers <scope>`, or drop --layers to edit the layers the '
+                        'entry names (the refusal lists them).'},
     'LAYERS_UNSCOPED_TENSOR': {
         'meaning': 'The delta carries a tensor with no block index (output.weight, '
                    'token_embd.weight), which no layer set can confine. Nothing was written.',
