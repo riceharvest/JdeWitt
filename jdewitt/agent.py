@@ -691,7 +691,62 @@ def score_sensitivity(directory,min_confidences=(0.5,0.7,0.9)):
             'note':'Offline recount of saved verdicts under alternative decision floors; no rejudging happened.'}
 
 
-def gguf_edit(path, out, specs, delta_gguf=None, strength=1.0):
+def parse_layer_scope(spec):
+    """``'20-24,30'`` -> ``{20, ..., 24, 30}``. Refuses instead of naming nothing.
+
+    A layer spec that cannot be read is a request the caller cannot have meant, and
+    silently returning an empty set is what made ``--layers abc`` edit every layer
+    while reporting success (F15). Same for a backwards range: ``9-3`` names no
+    layer, so it refuses rather than covering nothing.
+    """
+    from .errors import EditRefused
+
+    text = str(spec).strip()
+    ids = set()
+    for part in text.split(','):
+        part = part.strip()
+        if not part:
+            continue
+        if part.count('-') > 1:
+            raise EditRefused('LAYERS_INVALID',
+                              f'--layers {text!r} is not a layer range: {part!r} carries more '
+                              'than one dash. Write first-last (0-23) or a list (0,2,5)')
+        if '-' in part:
+            start, end = part.split('-')
+            if not (start.strip().isdigit() and end.strip().isdigit()):
+                raise EditRefused('LAYERS_INVALID',
+                                  f'--layers {text!r} is not a layer range: {part!r} is not '
+                                  'first-last (0-23)')
+            if int(end) < int(start):
+                raise EditRefused('LAYERS_INVALID',
+                                  f'--layers {text!r} is backwards: {part!r} ends below where it '
+                                  'starts, so it names no layer')
+            ids.update(range(int(start), int(end) + 1))
+        elif part.isdigit():
+            ids.add(int(part))
+        else:
+            raise EditRefused('LAYERS_INVALID',
+                              f'--layers {text!r} is not a layer range: {part!r} is not a layer '
+                              'number. Write first-last (0-23) or a list (0,2,5)')
+    if not ids:
+        raise EditRefused('LAYERS_INVALID', f'--layers {text!r} names no layer')
+    return ids
+
+
+def block_index(name):
+    """The transformer block a GGUF tensor name belongs to, or None.
+
+    ``blk.7.attn_output.weight`` -> 7. A tensor with no block index (``output.weight``,
+    ``token_embd.weight``) cannot be confined to a layer set at all, and that is a
+    different answer from "outside the set" — see the caller.
+    """
+    parts = str(name).split('.')
+    if len(parts) > 2 and parts[0] == 'blk' and parts[1].isdigit():
+        return int(parts[1])
+    return None
+
+
+def gguf_edit(path, out, specs, delta_gguf=None, strength=1.0, layers=None):
     """Edit quantized GGUF tensors: dequantize -> add delta -> requantize in place.
 
     ``specs`` are ``NAME=DELTA.NPY`` pairs holding float32 deltas with the
@@ -700,9 +755,24 @@ def gguf_edit(path, out, specs, delta_gguf=None, strength=1.0):
     ``strength``. Everything outside the edited tensors (header, metadata,
     tensor info, all other tensor bytes) is copied byte for byte; offsets do
     not move because each edited tensor keeps its exact block count.
+
+    ``layers`` confines the edit to a layer set. It used to be accepted and dropped
+    on this path: ``--layers 9-9`` on a 2-layer artifact wrote a byte-identical file,
+    exited 0 and reported two edited tensors, so "confine this edit to 20-24" on a
+    64-layer model edited all 64 (F15). A set that matches nothing here, a tensor that
+    carries no block index, and ``strength`` 0 all refuse with their own code rather
+    than writing a file that does not do what it says.
     """
     import numpy as np
+    from .errors import EditRefused
     from .ggufio import edit_tensors
+    if strength == 0:
+        raise EditRefused(
+            'STRENGTH_NO_EFFECT',
+            '--strength 0 multiplies every --delta-gguf tensor by zero, so the write would be '
+            'byte-identical to the input while the report claimed the tensors were edited. '
+            'Drop --strength (1.0 is the full delta), or pass a non-zero multiplier')
+    wanted = None if layers is None else parse_layer_scope(layers)
     deltas = {}
     for spec in specs:
         name, sep, file = spec.partition('=')
@@ -745,7 +815,30 @@ def gguf_edit(path, out, specs, delta_gguf=None, strength=1.0):
         delta_gguf_names = names
     else:
         delta_gguf_names = []
+    scope = None
+    if wanted is not None:
+        unscoped = sorted(name for name in deltas if block_index(name) is None)
+        if unscoped:
+            raise EditRefused(
+                'LAYERS_UNSCOPED_TENSOR',
+                f'--layers {layers} cannot confine {", ".join(unscoped)}: that tensor carries no '
+                'block index, so it is not in any layer. Drop --layers to edit it, or repack the '
+                'delta without it')
+        kept = {name: values for name, values in deltas.items() if block_index(name) in wanted}
+        outside = sorted(name for name in deltas if name not in kept)
+        if not kept:
+            present = sorted({block_index(name) for name in deltas})
+            raise EditRefused(
+                'LAYERS_EMPTY',
+                f'--layers {layers} names no tensor this delta carries: it edits layers {present}, '
+                f'so the write would be byte-identical to the input while the report claimed an '
+                f'edit. Pass a layer in {present}, or drop --layers to edit all of them')
+        deltas = kept
+        scope = {'requested': str(layers), 'layers': sorted(wanted),
+                 'kept': sorted(kept), 'outside': outside}
     result = edit_tensors(path, out, deltas)
+    if scope is not None:
+        result['layers'] = scope
     # A static (CPU, no-model) write cannot embed a fingerprint in a file the way
     # `rewrite_with_edits` does for fitted axes, so it leaves the same block in a
     # sidecar beside the output. `verify` resolves that sidecar when no --claim is
@@ -2137,7 +2230,7 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
     import struct
     import sys
 
-    from .nextsteps import cli_line
+    from .nextsteps import cli_line, environment_line
 
     blockers = []
     warnings = []
@@ -2169,7 +2262,8 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
             extras[pkg]['unknown_reason'] = reason
         if required and installed is False:
             block('EXTRA_MISSING', f'required package {pkg} is not installed',
-                  f'{shlex.quote(sys.executable)} -m pip install {pkg}', package=pkg)
+                  environment_line(f'{shlex.quote(sys.executable)} -m pip install {pkg}',
+                                   f'installs the missing {pkg}'), package=pkg)
         elif installed is False and reason:
             # Something is on the import path under this name and it is not an
             # installed build (a namespace with no __init__.py, no dist-info). A
@@ -2179,7 +2273,9 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
             if required:
                 block('EXTRA_UNUSABLE', f'required package {pkg} is on the import path but is '
                                         f'not an installed build ({reason})',
-                      f'{shlex.quote(sys.executable)} -m pip install --force-reinstall {pkg}',
+                      environment_line(
+                          f'{shlex.quote(sys.executable)} -m pip install --force-reinstall {pkg}',
+                          f'replaces the {pkg} namespace with an installed build'),
                       package=pkg, error=reason)
             else:
                 warn('EXTRA_HOLLOW', f'{pkg} is on the import path but is not an installed build, so '
@@ -2190,7 +2286,10 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
             # preflight, not a missing package: report it as unknown and block on
             # the probe rather than telling the user to install what may be there.
             block('EXTRA_UNKNOWN', f'could not determine whether required package {pkg} is installed ({reason})',
-                  f'{shlex.quote(sys.executable)} -c "from importlib import metadata; print(metadata.version(\'{pkg}\'))"',
+                  environment_line(
+                      f'{shlex.quote(sys.executable)} -c "from importlib import metadata; '
+                      f'print(metadata.version(\'{pkg}\'))"',
+                      f'reports what metadata says about {pkg}'),
                   package=pkg, error=reason)
 
     # Device visibility (no device access / no model load).
@@ -2310,7 +2409,10 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
                     artifact_report['gguf_error'] = f'{type(error).__name__}: {error}'
                     block('ARTIFACT_HEADER_UNKNOWN',
                           f'could not inspect the artifact header: the GGUF parser is not importable ({type(error).__name__}: {error})',
-                          f'{shlex.quote(sys.executable)} -c "from jdewitt.ggufwrite import parse_container; print(parse_container(\'{ap}\')[\'version\'])"',
+                          environment_line(
+                              f'{shlex.quote(sys.executable)} -c "from jdewitt.ggufwrite import '
+                              f'parse_container; print(parse_container(\'{ap}\')[\'version\'])"',
+                              'runs the header parser directly to see why it would not import'),
                           path=str(ap), error=f'{type(error).__name__}: {error}')
                 else:
                     try:
@@ -2428,7 +2530,10 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
                 block('SUITE_UNVERIFIED',
                       f'could not check the suite: our own suite reader is not importable '
                       f'({type(error).__name__}: {error})',
-                      f'{shlex.quote(sys.executable)} -c "import jdewitt.data; print(jdewitt.data.__file__)"',
+                      environment_line(
+                          f'{shlex.quote(sys.executable)} -c "import jdewitt.data; '
+                          f'print(jdewitt.data.__file__)"',
+                          'imports our own suite reader directly to see why it failed'),
                       path=str(sp), error=f'{type(error).__name__}: {error}')
             else:
                 try:
