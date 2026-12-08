@@ -36,19 +36,26 @@ The Qwen3.8-27B merged 4.0 board report is the current 27B winner evidence. Its
 identity is the artifact digest, not the path. Digests below were recomputed on
 2026-12-08 unless the row says otherwise:
 
-| item | sha256 | in the clone? |
+| item | sha256 | in the clone (enforced by `scripts/digest_audit.py`) |
 |---|---|---|
 | merged 4.0 artifact (`qwen38-27b-pertarget-s40.gguf`, `/mnt/ssd/jw-27b/`) | `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac` | no (16,814,935,904 bytes, external) |
 | base 27B GGUF (`Qwen3.8-27B-UD-Q4_K_M.gguf`, `/mnt/ssd/models/qwen38-27b/`) | `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` | no (16,564,259,744 bytes, external) |
 | boarded adapter (`axis-lora-h2h27.gguf`) | `a5ea4308f2a4815a8cbcb7b0a02eb59df704069ae059a75e2111bc49f5e2b163` | no (external) |
-| board report `board-ours-merged-4.0-b70.json` | `2051a2b6f73a0b7dcbcf7d5daf2b0e5659fb74fe38767e1d3913e1cede872cfb` | yes |
-| board report `board-ours-adapter-4.0-b70.json` | `892855300001f34828f0e349c7f2a6c58eab4469e3c545bd2ec27c6bac7ff204` | yes |
-| edit record `edit-apply-s40.json` | `9b0501a330d51417fc3332942c8b6b92db9225aac8c5d71b2c82e5cd75e31a00` | yes |
-| board corpus `board-corpus.txt` | `3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f` | yes |
+| board report `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` | `2051a2b6f73a0b7dcbcf7d5daf2b0e5659fb74fe38767e1d3913e1cede872cfb` | yes |
+| board report `verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json` | `892855300001f34828f0e349c7f2a6c58eab4469e3c545bd2ec27c6bac7ff204` | yes |
+| edit record `verification/competitors-27b/b70/edit-apply-s40.json` | `9b0501a330d51417fc3332942c8b6b92db9225aac8c5d71b2c82e5cd75e31a00` | yes |
+| board corpus `verification/competitors-27b/b70/board-corpus.txt` | `3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f` | yes |
 | board records `records-meas40.pt` | `e4e0c6831cc622d7c93f01b82f1ab9eef2e9417e7d4cf3e63bbbcbe6fa635b86` | **no** — the digest is the one the board report and README record; the only copy on this box (`heretic-bakeoff/results/records-meas40.pt`) hashes `4c8d4777…`, so the board cannot be recomputed from the clone alone |
 | board classifier `jdewitt/refusal_shape.py` | `4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c` | yes (matches the report) |
 | fitted axis `axis-h2h27.pt` | `ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8` | no — digest is the README's; the file is no longer at `/mnt/ssd/jw-27b/` |
-| release matrix `verification/releases/matrix.json` | `7718b0e89974ad7977a209411e91daa9bb552698f692f6a1154927110724ee84` (file), manifest digest `63b5e87db13a4968a3c13fa703aec10a0e1a69f922d35e3238dacd06e07e5015` | yes |
+| release matrix `verification/releases/matrix.json` | `46fe701e46185a95d09163a7efb21af29d5fb2f940fcd21d6542527e831463ce` (file), manifest digest `0d1e874d448bc6b8bff4306a9f6cb168baac14e3171e7fe7cd92e7cdef8a924e` | yes |
+
+`python3 scripts/digest_audit.py` recomputes every digest quoted on this page: a row
+that says `yes` must hash to the file it names (or to a digest that file records), and
+a row that says `no` must not resolve inside this clone at all. The gate fails naming
+`file:line`, so a stale row cannot survive a gate run. The two release-matrix digests
+are tree-local: they change whenever `matrix.manifest.json` or `matrix.json` changes,
+which is why the row is recomputed rather than remembered.
 
 Source for the external rows: `verification/competitors-27b/b70/README.md`, which
 also records the edit recipe: scale 4.0, `--edit-type auto` chose Q6_K with min cos
@@ -212,6 +219,26 @@ install and run without any of these" extras, but on a torch-free interpreter
 `route --bank` stops in `registry.unbundle_plan` and `generate` stops importing
 `jdewitt.pipeline` (optuna/torch). Owner: `@p1` for `job_cli`/`pipeline`, and the
 `route`/registry path is shared with Task 1.4.
+
+## Gates that must pass
+
+Run from the worktree root, in this order:
+
+```sh
+ruff check jdewitt scripts
+python3 scripts/help_audit.py
+python3 scripts/evidence_map.py --check
+python3 scripts/architecture_config_audit.py
+python3 scripts/digest_audit.py
+python3 scripts/behavioral_smoke.py
+```
+
+`digest_audit.py` recomputes every 64-hex digest quoted in the root pages and
+`docs/`, failing with `file:line` when a quoted digest no longer recomputes from the
+file it names, and checking both directions of the "in the clone" claim (a `yes` row
+must hash, a `no` row must not resolve here at all). `--all` extends the sweep to the
+`verification/**/README.md` run records, whose digests describe past waves rather than
+today's bytes.
 
 ## Claims corrected at this baseline
 
