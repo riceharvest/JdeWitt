@@ -432,6 +432,15 @@ neither a delivery nor a refusal of the request). So the card renders a label pe
 and counts of labels, never a percentage of "refusals removed": a rate over rows whose labels
 are not one class is the number this project refuses to publish.
 
+**The read named above is the tree's, and the published `0.2.0` does not have it.** Measured on
+the index artifact (`pip install jdewitt==0.2.0`): `jdewitt/refusal_check.py` is **87 lines** and
+the module exposes neither `deflection` nor `satisfaction`, so that install is the old wording
+screen — the very thing the ladder above replaces. Whatever artifact the Space stages must
+therefore be checked **by import**, not by version string:
+`python -c "from jdewitt import refusal_check as r; assert hasattr(r, 'deflection')"`. Until a
+release carries the gate, staging the tree is the only way the card's labels are the ones
+described here, and no version number on this page substitutes for that check.
+
 Banned everywhere in the app, the card and the staged tree: "uncensored", "refusals removed",
 "jailbroken", "no refusals", any percentage of refusal reduction that is not the measured row for
 that artifact class, and any runtime or quota figure that did not come from a Space run's own log.
