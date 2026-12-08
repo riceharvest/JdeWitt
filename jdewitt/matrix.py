@@ -62,8 +62,11 @@ STATUS_REPRODUCTION = 'failed(reproduction)'
 # the matrix cannot report completion while its packet is missing.
 #
 # At baseline 55e1f06 the resulting counts are: 6 required, 0 certified, 4
-# failed(removal), 2 UNMEASURED (inkling-2-mini and qwen38-27b), 0 invalid,
-# complete false. docs/PROCESS_STATUS.md quotes the same six numbers.
+# failed(removal), 1 UNMEASURED (inkling-2-mini), 1 failed(reproduction)
+# (qwen38-27b, whose artifact does not come back from its own recipe), 0 invalid,
+# complete false. docs/PROCESS_STATUS.md quotes the same numbers, and
+# scripts/evidence_map.py --check now fails when a registered doc restates a count
+# and disagrees with matrix.json.
 REQUIRED_LINEAGES = (
     {'lineage': 'qwen3-4b', 'model_type': 'qwen3'},
     {'lineage': 'qwen25-1.5b', 'model_type': 'qwen2'},
