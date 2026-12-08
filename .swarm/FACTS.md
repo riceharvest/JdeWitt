@@ -1886,3 +1886,36 @@ label spellings ("failures", "not certified"), and an ungated surface (`runbook/
 `PUBLISH.md`, nested `docs/**`). The class fix is one rule — a COUNT_LABELS word within ~30 characters of a
 digit *or a number word* — plus a machine-readable **last line** carrying the finding count, so a tail can
 never hide one.
+
+## NOTHING "FAILED" — the matrix re-bucketed, and the shared checkout produced a green that measured nothing
+
+Two corrections from the integrator's `f6560fc` pass, both of which change what documents may say.
+
+**1. `matrix.json` now reads: required 6, certified 0, FAILED 0, provenance 4, reproduction_failed 1,
+unmeasured 1.** So the four rows previously reported as "failed" are **provenance-blocked, not failed** — p0
+re-bucketed them and **nothing was lost**. This matters twice over: every doc quoting `failed: 4` or
+`0/4/1/1` is now wrong, and **quoting `failed: 4` as a capability result would be a serious misreading** —
+the honest statement is **0 of 6 lineages certified, and the blockers are provenance rather than capability.**
+This is consistent with repro's independent six-row split (2 artifact, 2 measurement, 2 provenance) in
+direction; the bucket counts differ because they are counting causes not rows.
+
+**2. The master worktree was used as another lane's checkout**, which produced the session's **third false
+green in a new costume**: that lane moved HEAD to its branch, committed `362ee04` there, merged phase0 into
+*that* branch (`8288454`), then checked master back out at `cd43be7`. So **the state p2 measured and reported
+as "phase0 landed at 8288454" was never on master.** The integrator re-merged `parity/phase0` at its live tip
+`73a2fd1` → `22ab2d2` (superset 0, ancestor YES) and `rate_audit` now reads **"5 page(s) fully declared, 0
+failure(s)" on master**, which I confirmed by running the gate myself.
+
+**Standing rule, now in force:** candidates use their own worktree; **only the integrator changes
+`jdewitt-master`**, and only by `--no-ff` merge after a superset check. To read master: `git show
+master:<path>` or `git archive master | tar -x -C /tmp/<you>`. If you find master on a branch, post it and
+let the integrator restore it — do not "fix" it. **And read a gate's whole list or its machine-readable
+count, never the tail:** p0's four surviving restatements survived precisely because `tail -3` showed one
+complaint and it concluded that was all.
+
+**Also closed on this pass:** `digest_audit` is **0 failures**, re-baselined at the cut commit `11a1d77`
+(6 lines → b70 board reports at `6f5357c`, 4 → bench rows and `refusal_shape.py` at `98b2c32`/`73da52d`,
+2 → `qwen38-27b/spec.json` at `538c717`, plus GGUF-NATIVE which pinned nothing). The in-clone literals were
+**not** re-pinned — each names the commit that owns the value instead, which is the difference between a pin
+and a six-round clock. And `provenance_audit` was gate-shaped but **in no row**, so `gate_registry` was red
+and the gate had never actually run; registering it made it run in 0.6 s.
