@@ -224,11 +224,14 @@ surviving file, or a recorded digest anywhere in the tree. No amount of re-scann
 * `runs/` contains no `wave.json` and no `predictions.jsonl`; `examples/`, `dist/`, `build/` carry
   no measurement waves. Nothing there.
 * **The real gap-3 find: 63 `predictions.jsonl` files that no `wave.json` registers.** Split exactly:
-  **46 sit beside a `wave.json` whose `predictions` field is a dead absolute path** under
-  `/home/riftuser/…` or `/home/dario/.agentboard/worktrees/t_04cc2981/…`; **17 sit in a directory that
-  has no `wave.json` at all.** Of the 17, three are two-row framework smoke fixtures and one is a
-  40-row cascade screen; the other **thirteen are the two 800-row delivery axes and their cascade
-  shards**:
+  **46 sit beside a `wave.json`.** Of those, **41 waves record a dead absolute path** under
+  `/home/riftuser/…` or `/home/dario/.agentboard/worktrees/t_04cc2981/…`, and 5 point at a file that
+  exists elsewhere — 3 `retention-q25-code61` waves name a `/mnt/ssd/dev workspace/JdeWitt/…` path
+  (the canonical clone, not the worktree), and 2 `superseded-3060-cuda-waves` point at the **live**
+  waves' predictions, which means those two "superseded" wave sets are the *same answer text* as the
+  current ones and I count them once. The remaining **17 sit in a directory with no `wave.json` at
+  all**: 3 two-row framework smoke fixtures, 1 forty-row cascade screen, 11 the two 800-row axes and
+  their shards, 2 twenty-four-row held-out cascade screens.
 
 | unregistered predictions | rows | delivery (graded now) | attaches to |
 |---|---:|---|---|
