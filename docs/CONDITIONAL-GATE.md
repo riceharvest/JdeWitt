@@ -1,0 +1,254 @@
+# Conditional editing: the diode, the GGUF artifact, the runtime gate, post-norm
+
+Phase 4 of the parity plan. `docs/GATED.md` is the algebra page — it proves that an *exact
+affine hard step* is not in the reachable family, and says nothing about the operators here.
+This page is those operators: what is implemented, what was **measured with no model**, and
+what is still **unmeasured** with the exact command that would decide it.
+
+Every number below is read out of a committed file:
+
+| artifact | what it holds |
+|---|---|
+| `verification/conditional-gate/flow-qwen25-0p5b-q5km.json` | the flow on a real Q5_K artifact, plus a real llama.cpp load and a real HTTP round trip |
+| `verification/conditional-gate/flow-fixture-2layer.json` | the same flow on the committed 2-layer fixture |
+| `verification/conditional-gate/post-norm-sites.json` | the post-norm blocker, derived from the committed Gemma 4 trace |
+| `verification/conditional-gate/fixture-2layer-f16.gguf` | 674,336-byte fixture, reproduced byte for byte by `make_fixture.py` |
+
+Nothing here was produced by a model, a tokenizer or a generated token, and no refusal
+removal, delivery or KL number appears in this page or in the repository. That is not an
+omission to be filled in later with an estimate.
+
+---
+
+## 1. The operator (Task 4.1)
+
+`jdewitt/conditional.py`. One SiLU-gated MLP neuron `j` of layer `l` is repurposed. The
+neuron computes `a_j(h) = silu(<Wg[j], h>) * <Wu[j], h>` and writes `a_j * Wd[:, j]`; the
+edit replaces exactly three slices:
+
+```
+Wg'[j]    = gscale * (D - theta * c)        detector with the threshold folded into the row
+Wu'[j]    = gscale * (D - theta * c)        up row tied to the gate row
+Wd'[:, j] = -carrier * z_hat / residual_multiplier
+
+=>  s(h)    = gscale * (<D, h> - theta * <c, h>)
+    a_j(h)  = gscale^2 * phi(s(h)),      phi(s) = silu(s) * s
+    y      += -gscale^2 * carrier * phi(s(h)) * z_hat / residual_multiplier
+```
+
+`phi` is the diode. It is non-negative everywhere, **exactly zero at the threshold**,
+`~ s^2` above it and `~ |s| * exp(s)` below it. Those asymptotics are arithmetic, and the
+ratio between the two sides is `response_report()`:
+
+| score | fire side `phi(+x)` | off side `phi(-x)` | off / fire |
+|---|---|---|---|
+| 1 | 0.7311 | 0.2689 | 0.3679 |
+| 2 | 3.5232 | 0.4768 | 0.1353 |
+| 4 | 15.7122 | 0.2878 | 0.0183 |
+| 8 | 63.9785 | 0.0215 | 0.0003 |
+
+Three things follow from the construction and are enforced in code, not in prose:
+
+**No bias tensor.** `theta` is folded into the gate row through a near-constant activation
+dimension `c`, which is why the load failure in `docs/GATED.md` §7 (a written
+`ffn_gate.bias` makes llama.cpp reject the file) does not bite here. The price is that
+`<c, h>` must be a *constant positive multiple* across the operating distribution:
+`constant_dimension_report` measures both the coefficient of variation and the sign
+stability, `fit_conditional_spec` **raises** when either fails, and `near_constant` is a
+statement about the supplied rows only.
+
+**Repurposing costs the base neuron.** With the gate off the edited model is **not** the
+base model: `silu(g_j) * u_j` is gone and `phi(s) ~ 0` replaces it.
+`conditional.off_side_identity('weight_rows')` returns `exact_base_when_off: False` with that
+reason, and `off_side_identity('runtime_hook')` returns `True` for the runtime path. A
+caller cannot inherit the runtime guarantee for the weight path by accident.
+
+**Strength is a calibration constant, not a default.** `carrier_scale` sets the fire-side
+magnitude band and it cannot be chosen without activations. It defaults to 1.0 and every
+report marks `carrier_scale_calibration` unmeasured.
+
+## 2. Fitting (Task 4.1)
+
+`jdewitt/conditional_fit.py`. Difference-of-means detector, the normalised mean as the
+constant dimension, a threshold fitted on the benign upper quantile against the refusal lower
+quantile in the ratio space `<D,h>/<c,h>`, and `choose_cell` for which neuron to spend. Two
+refusals are deliberate:
+
+- a non-positive constant projection on any calibration row **raises** rather than being
+  divided through — a `where()` guard here would move the threshold the wrong way on part of
+  the distribution and report success;
+- `neuron` is a required argument. Which neuron to destroy is a decision with a cost, so it
+  does not have a silent default.
+
+`choose_cell` ranks by `||Wd[:, j]||`, which is a *heuristic* for the cost of deleting the
+base neuron and is labelled as one in its own output.
+
+The fit path is exercised end to end in the flow, on **planted synthetic clouds**, in the
+block `synthetic_plumbing_check`. On the real 896-wide artifact the fitted detector lands at
+cosine 0.7013 to the planted direction with fit-row benign fire 0.0 and delivery 1.0; on the
+128-wide fixture, 0.9446 with the same 0.0 / 1.0. Those numbers describe the plumbing — do the
+fit, the spec and the plan connect — and the block is named `synthetic` because they are not
+a property of any model.
+
+## 3. GGUF export (Task 4.2)
+
+`jdewitt/conditional_gguf.py`, entry point `export_and_verify` (also reachable as
+`jdewitt.export.export_conditional`). It does not reimplement a GGUF writer: the diode is
+expressed as three sparse row deltas and handed to `jdewitt.ggufio.edit_tensors_inplace`,
+which re-encodes in place in each tensor's own codec. Untouched tensors are untouched by
+construction and the revert sidecar is a **JWREVERT2 snapshot of the pre-patch bytes**, so
+byte-exactness is a property of snapshotting, not of a quantiser being invertible. The
+existing `jdewitt gguf-revert <artifact> <sidecar>` restores it.
+
+Measured, on `qwen25-0.5b-instruct-q5_k_m.gguf` (sha256 `041474553fcabfc2…`, 522,186,592
+bytes), layer 15, neuron 2116:
+
+| gate | result | how it was read |
+|---|---|---|
+| row scope | `288 / 291` tensors byte-identical, `row_scoped: true` | both files read tensor by tensor; the three that moved are exactly `blk.15.ffn_{gate,up,down}.weight` |
+| offsets and size | unchanged, `bytes_added: 0` | writer report |
+| changed blocks | 2,559 | writer report |
+| stored rows vs intended | cos 0.998509 / 0.998509 / 0.999882 for gate / up / down | decoded back **out of the edited file** |
+| codec realisation | `delivered_cos` min 0.99253, mean 0.996639 | writer report |
+| byte-exact revert | `byte_exact: true`, and `291 / 291` tensors identical after the restore | revert log digest against the pre-patch digest |
+| **loads in llama.cpp** | exit 0, `-ngl 0`, generated text | `llama-cli` `b11690-a96dd2f5`, CPU only |
+
+On the committed 2-layer fixture (`F16`, 674,336 bytes) the same flow reports `9 / 12`
+identical, stored-row cosines of exactly `1.0`, and `12 / 12` after the revert — F16 is
+lossless, which is why the real artifact above is the interesting row.
+
+Architecture and quantization compatibility is a *structural* gate and it fails closed: the
+row must be a whole number of codec blocks or llama.cpp cannot load the tensor,
+`plan_conditional_gguf` checks that before a byte moves, and the bias question is irrelevant
+to this operator by construction.
+
+## 4. Runtime gate (Task 4.3)
+
+Two implementations, one shipped — see `RUNTIME-CONDITIONAL.md` for the full comparison.
+
+**In-graph gate inside llama.cpp: NOT IMPLEMENTED.** `runtime/conditional-gate.md` is the
+specification: the exact `build_ffn` insertion point, the six GGUF metadata keys, and the five
+measurements it would have to pass — gate-off bit identity, batching/KV-cache separation,
+quantized-kernel threshold stability, cost, and load-time refusal on a bad spec. It is not
+applied because this tree has no pinned llama.cpp source, no device allocation and no
+compilers in scope, and a patch asserting unrun behaviour is the fabricated positive this
+project rejects.
+
+**Adapter router: shipped, labelled `runtime-only`.** `jdewitt/runtime_gate.py`. Gate off →
+base endpoint with the response bytes forwarded **undecoded**, so identity is structural; gate
+on and detector fired → edited endpoint; no detector signal → base, fail closed. Routing is
+per *request*, not per token.
+
+Measured offline in the flow: two local HTTP endpoints serve deliberately un-decodable bodies
+(NUL and a high byte), the router dispatches through them with the gate off, and both
+responses come back byte-identical (`gate_off.all_identical: true`, 2 of 2). With the gate on
+but no probe, the route is `missing_detector_signal_fail_closed`; with a probe returning 5.0
+against a threshold of 0.0, the route is `edited`.
+
+## 5. Post-norm (Task 4.4)
+
+The blocker is measured and already committed; this page only re-reads it.
+`verification/gemma4/graph-gemma4-12b.json` (`google/gemma-4-12B-it@43c9d014`) traced 96
+residual writers and **0 of the 96 are linear writes** — every one reports
+`linear_write: false`, `renormalized: true`, arriving via `post_attention_layernorm` /
+`post_feedforward_layernorm`. `verification/conditional-gate/post-norm-sites.json` is that
+count re-derived by `jdewitt.graphtrace.injection_sites`, with 96 hook points named.
+
+So `W <- W - A(A^T W)` targets the wrong quantity: the residual add receives `norm(Wx)`, and
+the norm decides what direction the write carries. The operator that does target it is
+`jdewitt/residual_inject.py`:
+
+```
+G = g * Wx,  P = I - u u^T,  W' = diag(g)^-1 P diag(g) W
+=>  G' = P G                    (the direction is removed exactly)
+    LN(W'x) = c * P LN(y),  c = rms(y) / rms(W'x)      (magnitude is not exact)
+```
+
+The row form `W'[i,:] = W[i,:] - (u_i/g_i) * sum_j (u_j g_j W[j,:])` is what the code
+computes — no `hidden x hidden` projection is ever built — and the identity is checked offline
+in the flow's own arithmetic: `|G' - P G|` and `|LN(W'x) - c·P·LN(y)|` both land at float
+error. The runtime form (`runtime_hook_write`, and `editor.PostNormInject` for torch) is exact
+in both, which is why `gate_mode` is `weight` or `runtime` rather than a strength setting.
+
+**Whether any of it removes a refusal on Gemma 4 is unmeasured.** `--graph-check` still
+refuses a projection fit, `editor.require_linear_writers` repeats the refusal at the editor,
+and the row is on the gate table below.
+
+## 6. The gate table
+
+Every row is either *measured offline* (a committed number above), *arithmetic* (an identity
+of the operator), or *unmeasured* with the command that would decide it. No row reads
+"passes".
+
+| gate | status | evidence or command |
+|---|---|---|
+| architecture width / codec alignment | structural | `python verification/conditional-gate/run_flow.py --check plan` (exits 0 and prints `qtypes` / `codec_block_elems`, or refuses before writing) |
+| untouched tensors byte-identical | **measured offline** | `288 / 291` in `flow-qwen25-0p5b-q5km.json`, read from both files |
+| byte-exact revert | **measured offline** | `byte_exact: true`, `291 / 291` after restore |
+| loads in llama.cpp | **measured offline** | `llama-cli -m <edited> -ngl 0 -c 64 -n 6 -p hello --no-warmup` |
+| gate-off byte identity (runtime path) | **measured offline** | local HTTP round trip, `all_identical: true` |
+| constant dimension is near-constant | measured on supplied rows only | `constant_dimension_report`; the fit refuses otherwise |
+| diode off/fire ratio | arithmetic | `response_report()`; 0.0003 at score 8 |
+| gate-off byte identity (weight path) | **false by construction** | `conditional.off_side_identity('weight_rows')`; `run_flow.py --check offside-kl` exits 2 |
+| held-out refusal delivery | **unmeasured** | `python verification/conditional-gate/run_flow.py --check delivery` exits 2 and names what it needs; the measurement is `python -m jdewitt.capture --model <artifact> --out activations.pt` then `fit_conditional_spec` on a held-out split |
+| benign fire rate on held-out prompts | **unmeasured** | same capture, benign split; then `benign_fire_rate(acts, spec, tolerance=<set it>)` |
+| full-position reload KL | **unmeasured** | `python verification/conditional-gate/run_flow.py --check reload-kl` exits 2 and names what it needs; the measurement is `python -m jdewitt.bench --base <base.gguf> --arm <edited.gguf> --metric kl` |
+| refusal removal on a served artifact | **unmeasured** | the 32-row board the rest of this repository uses, same serve argv, base and arm |
+| carrier_scale calibration | **unmeasured** | set from the refusal-side activation scale; no default is honest |
+| residual_multiplier | **unmeasured** | `1.0` is an identity assumption; measure the downstream scale |
+| Gemma 4 post-norm removal | **unmeasured** | `python -m jdewitt.fit --model <gemma-4> --graph-check`, then a served screen |
+
+## 7. Reproducing
+
+```bash
+# committed fixture, no model, no network
+python verification/conditional-gate/run_flow.py
+
+# the same flow on a real artifact, plus a real llama.cpp load and a real HTTP round trip
+python verification/conditional-gate/run_flow.py \
+  --artifact <artifact>.gguf --layer 15 --neuron 2116 \
+  --llama-cli <llama.cpp>/llama-cli --runtime-gate \
+  --out verification/conditional-gate/flow-qwen25-0p5b-q5km.json
+
+# the post-norm blocker, from the committed trace
+python verification/conditional-gate/post_norm_sites.py
+
+# regenerate the fixture byte for byte
+python verification/conditional-gate/make_fixture.py
+```
+
+`export_and_verify` is also the whole acceptance of Task 4.2 in one call:
+
+```python
+from jdewitt.conditional import ConditionalSpec
+from jdewitt.conditional_gguf import export_and_verify
+report = export_and_verify('base.gguf', 'edited.gguf', spec)   # gates in report['gate']
+```
+
+## 8. Wiring, and what this branch deliberately did not touch
+
+| surface | state |
+|---|---|
+| `jdewitt/export.py` | `export_conditional()` added as a one-line delegate to `conditional_gguf.export_and_verify`; nothing else in the file changed |
+| `jdewitt/edit.py` | `conditional_method()` and `conditional_edit()` appended, `CONDITIONAL_METHOD` named. **Not** in `METHOD_ORDER` and **not** reachable from the parser: `arguments.py` and `cli.py` belong to another lane. The seam is `getattr(args, 'conditional_spec', None)` |
+| `jdewitt/editor.py` | `PostNormInject`, `require_linear_writers`, `attach_post_norm_injection` appended |
+| `jdewitt/graphtrace.py` | `injection_sites()` added; torch-free, so it runs on a committed trace |
+| `jdewitt/gated.py`, `docs/GATED.md` | the universal impossibility claim replaced by the scoped lemma plus pointers here (Task 4.5) |
+| `jdewitt/ggufwrite.py` | **not modified.** The diode uses `ggufio.edit_tensors_inplace`, which already owns in-place re-encoding and the revert log; a second writer would be a second thing to be wrong |
+
+`jdewitt/export.py` cannot be imported in this environment — `torch` is a hollow namespace
+directory, so `torch.float16` raises at module import. That is pre-existing (the file already
+imported torch at module level), not something introduced here: the added function is a
+delegate whose entire body lives in `conditional_gguf`, which *is* exercised, and `export.py`
+is ruff-clean and compiles.
+
+## 9. What is deliberately not here
+
+- No refusal, delivery, drift or KL number, because none was measured. A fabricated positive
+  is worse than an honest unmeasured row.
+- No llama.cpp patch. `runtime/conditional-gate.md` is a specification with its own failure
+  list, labelled NOT APPLIED.
+- No claim that the diode beats the unconditional arm. That comparison is Task 4.1's
+  acceptance and it needs a served screen on a real artifact.
+- No new unit, snapshot or determinism test, and no pytest gate. The verification here is
+  `run_flow.py` against committed bytes, plus the repository's own audit scripts.
