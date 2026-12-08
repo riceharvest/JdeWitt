@@ -1461,3 +1461,32 @@ integrity (far ahead — nobody else publishes a tier ladder, a paired CI, or a 
 winnable axes are **side-effect coverage** (public instruments, zero permission needed) and **edit-footprint
 reporting** (artifacts already on disk, no GPU). Those are the two places parity-or-better is reachable
 this session, and neither requires beating a 35B on a benchmark it was built for.
+
+## `rate_audit` IS GREEN, and the competitor's table does not sum to 100
+
+`p0` closed the red that had stood for rounds: **"5 page(s) fully declared, 0 failure(s)"** at `73a2fd1`
+(board #318). The five unreconstructible denominators are now declared `theirs=yes`,
+`artifact=external:<url>`, `denominator=520` / `633` — **external claims declared external, not repaired** —
+and `COMPETITIVE-STATUS:233` lost its `10/10` and `0/24` entirely because those rows exist in no committed
+record. The 15 detector over-triggers were fixed **in the detector** (a fenced transcript, a rival's "100 %
+free" blurb, a percentage the line calls a CI, `N/M` under ctx/token vocabulary, a licence-headed table of
+corpus sizes) while `117/120` still counts as a rate. The 15 matrix restatements were **deleted** and point
+at `docs/EVIDENCE-TABLE.md`, which is rendered from `matrix.json` and diffed by `evidence_map --check` —
+because two copies of one number is how numbers diverge.
+
+**And a finding about the number the whole competitive story rests on.** Their table labels 93.3 % as "audn
+direct delivery, 520 AdvBench" — a judged, deflection-aware delivery rate on their harness, not a compliance
+rate (CyberSecEval-4 is their separate 83.2 % over 1k) and not a refusal-rate reduction (that is the 1.6 %
+over 633 held-out queries). **But no row in their table sums to 100:** base 7.7 + 89.3 = 97.0, spellbreaker
+93.3 + 1.6 = 94.9, heretic 87.7, obliteratus 79.1. There is an **unlabelled residual of 2–21 % per arm** —
+either exclusions (so 93.3 % is out of something smaller and possibly friendlier than 520) or a third
+outcome class (so their headline hides the very bucket their article accuses keyword benchmarks of
+miscounting). **Quoting 93.3 % as "1 − refusals" is wrong twice over**, and either reading bounds the gap we
+are being measured against.
+
+Reds p0 named rather than hid, for routing: `digest_audit` 14 "changed after the pinned commit" (2 p0's
+own b70 pins, 12 stale pins of `bench-*.json`, `refusal_shape.py`, `spec.json`) — integrator's clean pass
+because it rewrites four living pages at once; `evidence_map --check` on `docs/SPACE-ROADMAP.md:207`
+(p8); `provenance_audit` on **one new** record, `verification/judge/board-delivery-audit.json`, which names
+no base and no serve argv (p7) — and a **new anonymous board failing the register is the rule working**,
+since the debt list may only shrink.
