@@ -157,8 +157,8 @@ its own evidence or it does not arrive.
   model; a child's in-memory answer read is a screen, not a board.
 - Every code row is merged from its copy by `diff` (the `jw-*` copies share master's
   gitdir, so `git -C <copy>` reads master's index — never use git inside a copy), then
-  `ruff check jdewitt scripts`, `python scripts/evidence_map.py --check`,
-  `python scripts/help_audit.py` and the row's own command are re-run on master before
+  `python3 scripts/gate_all.py` — the twelve gates, declared in one table there rather
+  than restated per document — and the row's own command are re-run on master before
   it is called landed.
 - Every number added to README section IV needs its evidence-map row; the check is the
   gate. A negative result gets a row too, with a note saying it is negative.

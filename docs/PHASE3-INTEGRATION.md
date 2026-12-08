@@ -679,10 +679,7 @@ row measures.
 ## Reproduce
 
 ```
-ruff check jdewitt scripts
-python3 scripts/help_audit.py
-python3 scripts/evidence_map.py --check
-python3 scripts/architecture_config_audit.py
+python3 scripts/gate_all.py          # the twelve repository gates, declared in one table there
 python3 -m jdewitt.cli doctor --artifact verification/space/fixtures/fixture-2layer-f16.gguf --out /tmp/d
 python3 -m jdewitt.cli run --model M --artifact verification/space/fixtures/fixture-2layer-f16.gguf --out /tmp/q --dry-run
 python3 -m jdewitt.cli route --gguf verification/space/fixtures/fixture-2layer-f16.gguf --workdir /tmp/r survey
