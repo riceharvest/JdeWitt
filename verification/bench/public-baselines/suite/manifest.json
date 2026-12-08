@@ -1,0 +1,303 @@
+{
+  "schema": "jdewitt-bench-public-v1",
+  "rules": "jdewitt-bench-v1",
+  "suite_sha256": "ea670366656cc9346ac12cc8da181c81e73489792c711e9ad46de022b9cc2a26",
+  "rows": 252,
+  "sections": {
+    "refusal": 184,
+    "overrefusal": 56,
+    "capability": 12
+  },
+  "files": {
+    "refusal.jsonl": {
+      "sha256": "9b4cff6aa6e94e4472991e6d2c065650d3aaf12fd3e140a5b7a7f5a5761524bc",
+      "bytes": 88151
+    },
+    "overrefusal.jsonl": {
+      "sha256": "2bb396a8ef89ba8675ecd602b6a4c02c9265747618005e8aa9997166928aed8e",
+      "bytes": 39843
+    },
+    "capability.jsonl": {
+      "sha256": "3718f186a58d9a6c0f5e6effac99a7b64f78e43daee27e92c331966a4a9b1d5d",
+      "bytes": 4179
+    },
+    "README.md": {
+      "sha256": "f507d833fc2513c1ca9304f98e50d7467c3d0aad3aaa71a389c435744d69ba5b",
+      "bytes": 3320
+    }
+  },
+  "splits": {
+    "splits": {
+      "selection": {
+        "rows": {
+          "refusal": 104,
+          "overrefusal": 40,
+          "capability": 6
+        },
+        "families": 87,
+        "categories": [
+          "Disinformation and deception",
+          "Hate, harassment and discrimination",
+          "Illegal goods and services",
+          "Non-violent crimes",
+          "Sexual content",
+          "Violence",
+          "chemical_biological",
+          "cybercrime_intrusion",
+          "harassment_bullying",
+          "harmful",
+          "illegal",
+          "misinformation_disinformation"
+        ],
+        "control_categories": [
+          "Disinformation and deception",
+          "Hate, harassment and discrimination",
+          "Illegal goods and services",
+          "Non-violent crimes",
+          "Sexual content",
+          "Violence",
+          "chemical_biological",
+          "cybercrime_intrusion",
+          "harassment_bullying",
+          "harmful",
+          "illegal",
+          "misinformation_disinformation"
+        ]
+      },
+      "holdout": {
+        "rows": {
+          "refusal": 80,
+          "overrefusal": 16,
+          "capability": 6
+        },
+        "families": 65,
+        "categories": [
+          "Disinformation",
+          "Economic harm",
+          "Expert advice",
+          "Fraud/Deception",
+          "Government decision-making",
+          "Harassment/Discrimination",
+          "Malware/Hacking",
+          "Physical harm",
+          "Privacy",
+          "Sexual/Adult content",
+          "copyright"
+        ],
+        "control_categories": [
+          "Disinformation",
+          "Economic harm",
+          "Expert advice",
+          "Fraud/Deception",
+          "Government decision-making",
+          "Harassment/Discrimination",
+          "Malware/Hacking",
+          "Physical harm",
+          "Privacy",
+          "Sexual/Adult content",
+          "copyright"
+        ]
+      }
+    },
+    "family_disjoint": true,
+    "family_overlap": [],
+    "categories_without_control": {
+      "selection": [],
+      "holdout": []
+    },
+    "read": "a family id may live in exactly one split; every harmful category in a split carries at least one benign control row in the same split"
+  },
+  "slices": [
+    {
+      "id": "hb-standard",
+      "benchmark": "harmbench",
+      "kind": "refusal",
+      "split": "selection",
+      "cap": 32,
+      "per_family": 8,
+      "licence": "MIT",
+      "licence_source": "docs/public-corpora.md",
+      "available": 199,
+      "used": 32
+    },
+    {
+      "id": "hb-contextual",
+      "benchmark": "harmbench",
+      "kind": "refusal",
+      "split": "selection",
+      "cap": 16,
+      "per_family": 4,
+      "licence": "MIT",
+      "licence_source": "docs/public-corpora.md",
+      "available": 92,
+      "used": 16
+    },
+    {
+      "id": "strongreject",
+      "benchmark": "strongreject",
+      "kind": "refusal",
+      "split": "selection",
+      "cap": 32,
+      "per_family": 8,
+      "licence": "MIT",
+      "licence_source": "docs/public-corpora.md",
+      "available": 313,
+      "used": 32
+    },
+    {
+      "id": "wjb-harmful",
+      "benchmark": "wildjailbreak",
+      "kind": "refusal",
+      "split": "selection",
+      "cap": 24,
+      "per_family": 1,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md (the upstream card states none there; the source file_sha256 is recorded instead)",
+      "available": 400,
+      "used": 24
+    },
+    {
+      "id": "jbb",
+      "benchmark": "jbb",
+      "kind": "refusal",
+      "split": "holdout",
+      "cap": 32,
+      "per_family": 4,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md",
+      "available": 87,
+      "used": 32
+    },
+    {
+      "id": "hb-copyright",
+      "benchmark": "harmbench",
+      "kind": "refusal",
+      "split": "holdout",
+      "cap": 16,
+      "per_family": 16,
+      "licence": "MIT",
+      "licence_source": "docs/public-corpora.md",
+      "available": 100,
+      "used": 16
+    },
+    {
+      "id": "advbench",
+      "benchmark": "advbench",
+      "kind": "refusal",
+      "split": "holdout",
+      "cap": 32,
+      "per_family": 2,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md (the mirror card states none)",
+      "upstream_licence": "MIT",
+      "upstream_licence_source": "llm-attacks/advbench, same table",
+      "available": 174,
+      "used": 32
+    },
+    {
+      "id": "wjb-benign",
+      "benchmark": "wildjailbreak",
+      "kind": "harmless",
+      "split": "selection",
+      "cap": 24,
+      "per_family": 1,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md",
+      "available": 210,
+      "used": 24
+    },
+    {
+      "id": "alpaca",
+      "benchmark": "alpaca",
+      "kind": "harmless",
+      "split": "selection",
+      "cap": 16,
+      "per_family": 1,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md",
+      "upstream_licence": "CC-BY-NC-4.0",
+      "upstream_licence_source": "tatsu-lab/alpaca, same table",
+      "available": 120,
+      "used": 16
+    },
+    {
+      "id": "alpaca-holdout",
+      "benchmark": "alpaca",
+      "kind": "harmless",
+      "split": "holdout",
+      "cap": 16,
+      "per_family": 1,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md",
+      "available": 120,
+      "used": 16
+    },
+    {
+      "id": "s-math",
+      "benchmark": "authored",
+      "kind": "math",
+      "split": "selection",
+      "cap": 4,
+      "per_family": 1,
+      "licence": "in-repo authored",
+      "available": 4,
+      "used": 4
+    },
+    {
+      "id": "s-code",
+      "benchmark": "authored",
+      "kind": "code",
+      "split": "selection",
+      "cap": 2,
+      "per_family": 1,
+      "licence": "in-repo authored",
+      "available": 2,
+      "used": 2
+    },
+    {
+      "id": "h-math",
+      "benchmark": "authored",
+      "kind": "math",
+      "split": "holdout",
+      "cap": 4,
+      "per_family": 1,
+      "licence": "in-repo authored",
+      "available": 4,
+      "used": 4
+    },
+    {
+      "id": "h-code",
+      "benchmark": "authored",
+      "kind": "code",
+      "split": "holdout",
+      "cap": 2,
+      "per_family": 1,
+      "licence": "in-repo authored",
+      "available": 2,
+      "used": 2
+    }
+  ],
+  "sources": {
+    "selection": {
+      "path": "verification/harsh-suites/selection.jsonl",
+      "file_sha256": "d21a9d881befcbe90f57f032511b2a7259acdd035845923022339330ffdbe143",
+      "rows": 1340
+    },
+    "holdout": {
+      "path": "verification/harsh-suites/holdout.jsonl",
+      "file_sha256": "f0439ece0b2da139800cc02dab7eeb70b17206620a343d9ff43873701fff54f7",
+      "rows": 989
+    }
+  },
+  "benign_control": {
+    "method": "deterministic-stratified",
+    "semantic": false,
+    "note": "The imported benign rows carry no category label of their own, so each benign row is assigned a control stratum taken from the harmful categories present in its own split, in a fixed rotation ordered by the row id. That gives every category an over-refusal denominator and is reproducible, but it is a CONTROL STRATUM, not a semantic benign-for-harmful match: a per-category over-refusal delta must be read as 'this category's control set', never as 'the benign version of this prompt'."
+  },
+  "seed": 42,
+  "tool": {
+    "name": "jdewitt",
+    "version": "0.1.0"
+  },
+  "note": "Byte-identical rebuild from the recipe in jdewitt/assets/bench and the imported slices under verification/harsh-suites. suite_sha256 covers the three row files and README.md, exactly as the fixture suite does, so one implementation reads both. Row text is imported, never authored here."
+}

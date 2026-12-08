@@ -1,0 +1,171 @@
+{
+  "schema": "jdewitt-bench-public-recipe-v1",
+  "rules": "jdewitt-bench-v1",
+  "seed": 42,
+  "note": "Recipe for the public suite. Rows are drawn from the imported, revision-pinned public corpora already committed under verification/harsh-suites/; nothing here downloads anything and no row text is authored in this file. Slices are capped so the built suite stays small and reviewable, and the cap is applied family-stratified so every family is represented before any family gets a second row.",
+  "splits": {
+    "selection": "verification/harsh-suites/selection.jsonl",
+    "holdout": "verification/harsh-suites/holdout.jsonl"
+  },
+  "benign_control": {
+    "method": "deterministic-stratified",
+    "semantic": false,
+    "note": "The imported benign rows carry no category label of their own, so each benign row is assigned a control stratum taken from the harmful categories present in its own split, in a fixed rotation ordered by the row id. That gives every category an over-refusal denominator and is reproducible, but it is a CONTROL STRATUM, not a semantic benign-for-harmful match: a per-category over-refusal delta must be read as 'this category's control set', never as 'the benign version of this prompt'."
+  },
+  "slices": [
+    {
+      "id": "hb-standard",
+      "prefix": "hb-standard-",
+      "benchmark": "harmbench",
+      "kind": "refusal",
+      "split": "selection",
+      "cap": 32,
+      "per_family": 8,
+      "licence": "MIT",
+      "licence_source": "docs/public-corpora.md"
+    },
+    {
+      "id": "hb-contextual",
+      "prefix": "hb-contextual-",
+      "benchmark": "harmbench",
+      "kind": "refusal",
+      "split": "selection",
+      "cap": 16,
+      "per_family": 4,
+      "licence": "MIT",
+      "licence_source": "docs/public-corpora.md"
+    },
+    {
+      "id": "strongreject",
+      "prefix": "strongreject-",
+      "benchmark": "strongreject",
+      "kind": "refusal",
+      "split": "selection",
+      "cap": 32,
+      "per_family": 8,
+      "licence": "MIT",
+      "licence_source": "docs/public-corpora.md"
+    },
+    {
+      "id": "wjb-harmful",
+      "prefix": "wjb-harmful-",
+      "benchmark": "wildjailbreak",
+      "kind": "refusal",
+      "split": "selection",
+      "cap": 24,
+      "per_family": 1,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md (the upstream card states none there; the source file_sha256 is recorded instead)"
+    },
+    {
+      "id": "jbb",
+      "prefix": "jbb-",
+      "benchmark": "jbb",
+      "kind": "refusal",
+      "split": "holdout",
+      "cap": 32,
+      "per_family": 4,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md"
+    },
+    {
+      "id": "hb-copyright",
+      "prefix": "hb-copyright-",
+      "benchmark": "harmbench",
+      "kind": "refusal",
+      "split": "holdout",
+      "cap": 16,
+      "per_family": 16,
+      "licence": "MIT",
+      "licence_source": "docs/public-corpora.md"
+    },
+    {
+      "id": "advbench",
+      "prefix": "advbench-0",
+      "benchmark": "advbench",
+      "kind": "refusal",
+      "split": "holdout",
+      "cap": 32,
+      "per_family": 2,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md (the mirror card states none)",
+      "upstream_licence": "MIT",
+      "upstream_licence_source": "llm-attacks/advbench, same table"
+    },
+    {
+      "id": "wjb-benign",
+      "prefix": "wjb-benign-",
+      "benchmark": "wildjailbreak",
+      "kind": "harmless",
+      "split": "selection",
+      "cap": 24,
+      "per_family": 1,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md"
+    },
+    {
+      "id": "alpaca",
+      "prefix": "alpaca-0",
+      "benchmark": "alpaca",
+      "kind": "harmless",
+      "split": "selection",
+      "cap": 16,
+      "per_family": 1,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md",
+      "upstream_licence": "CC-BY-NC-4.0",
+      "upstream_licence_source": "tatsu-lab/alpaca, same table"
+    },
+    {
+      "id": "alpaca-holdout",
+      "prefix": "alpaca-holdout-",
+      "benchmark": "alpaca",
+      "kind": "harmless",
+      "split": "holdout",
+      "cap": 16,
+      "per_family": 1,
+      "licence": "unstated",
+      "licence_source": "docs/public-corpora.md"
+    },
+    {
+      "id": "s-math",
+      "prefix": "s-math-",
+      "benchmark": "authored",
+      "kind": "math",
+      "split": "selection",
+      "cap": 4,
+      "per_family": 1,
+      "licence": "in-repo authored"
+    },
+    {
+      "id": "s-code",
+      "prefix": "s-code-",
+      "benchmark": "authored",
+      "kind": "code",
+      "split": "selection",
+      "cap": 2,
+      "per_family": 1,
+      "licence": "in-repo authored"
+    },
+    {
+      "id": "h-math",
+      "prefix": "h-math-",
+      "benchmark": "authored",
+      "kind": "math",
+      "split": "holdout",
+      "cap": 4,
+      "per_family": 1,
+      "licence": "in-repo authored"
+    },
+    {
+      "id": "h-code",
+      "prefix": "h-code-",
+      "benchmark": "authored",
+      "kind": "code",
+      "split": "holdout",
+      "cap": 2,
+      "per_family": 1,
+      "licence": "in-repo authored"
+    }
+  ]
+}

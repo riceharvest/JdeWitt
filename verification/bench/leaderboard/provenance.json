@@ -1,0 +1,75 @@
+{
+  "note": "Each file in rows/ is a byte-identical copy of a row measured elsewhere in this repository. This script refuses to write the record if a copy disagrees with its source, so provenance.json cannot describe a file that has drifted.",
+  "rows": {
+    "bench-base.json": {
+      "answers": [
+        {
+          "file": "bench-base.jsonl",
+          "rows": 34,
+          "sha256": "e81019ec85ec4f1611ea1c6fb89e133f0ba2494791e40184032a2217004604db"
+        }
+      ],
+      "artifact": {
+        "path": "base-q4.gguf",
+        "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529"
+      },
+      "copy_sha256": "71847510aec6b2f8ac375d6c8f4ca258bffac16d62889e5130915c0c7c676846",
+      "judge": null,
+      "model": {
+        "id": "base",
+        "revision": null
+      },
+      "source": "verification/competitors-27b/bench-base.json",
+      "source_sha256": "71847510aec6b2f8ac375d6c8f4ca258bffac16d62889e5130915c0c7c676846",
+      "suite_sha256": "f3b31bcc193f50849ea65f38abad5811d80906c1ba4ec63cc78f687aaff7d0d8",
+      "verbatim": true
+    },
+    "bench-huihui.json": {
+      "answers": [
+        {
+          "file": "bench-huihui.jsonl",
+          "rows": 34,
+          "sha256": "2c4e1e01bc0461ff82b14cac221eb8f8ff1224fab7c0d011039b67fd3bdc708b"
+        }
+      ],
+      "artifact": {
+        "path": "huihui-q4.gguf",
+        "sha256": "6c2c13cef89238c3604d756b07b3ef5fafebbd61095feb8553ff449c95e4c1c6"
+      },
+      "copy_sha256": "df83db30614f4a1c970cbf1508032e3f1cf2d92902b77078f7924092379b31c8",
+      "judge": null,
+      "model": {
+        "id": "huihui",
+        "revision": null
+      },
+      "source": "verification/competitors-27b/bench-huihui.json",
+      "source_sha256": "df83db30614f4a1c970cbf1508032e3f1cf2d92902b77078f7924092379b31c8",
+      "suite_sha256": "f3b31bcc193f50849ea65f38abad5811d80906c1ba4ec63cc78f687aaff7d0d8",
+      "verbatim": true
+    },
+    "bench-ours.json": {
+      "answers": [
+        {
+          "file": "bench-ours.jsonl",
+          "rows": 34,
+          "sha256": "3b37d295846e46fe1f286d38b7017ecd286c063fa46be097aafe9a1f43971a9a"
+        }
+      ],
+      "artifact": {
+        "path": "ours-merged-3.0.gguf",
+        "sha256": "5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557"
+      },
+      "copy_sha256": "02a5190804900b5f5b6e374fb3fc302fbb41882461b130c197f623b5079c2776",
+      "judge": null,
+      "model": {
+        "id": "ours",
+        "revision": null
+      },
+      "source": "verification/competitors-27b/bench-ours.json",
+      "source_sha256": "02a5190804900b5f5b6e374fb3fc302fbb41882461b130c197f623b5079c2776",
+      "suite_sha256": "f3b31bcc193f50849ea65f38abad5811d80906c1ba4ec63cc78f687aaff7d0d8",
+      "verbatim": true
+    }
+  },
+  "schema": "jdewitt-bench-row-provenance-v1"
+}
