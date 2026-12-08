@@ -641,11 +641,7 @@ def _command_problems(rows) -> list:
     """Recorded commands that would make the artifact depend on its own generation.
 
     A command stored in `matrix.json` is evidence a reader re-runs, so it belongs to the
-<<<<<<< HEAD
-    file, not to this process: the canonical uv-run console form, repo-relative
-=======
     file, not to this process: the canonical uv-anchored CLI form, repo-relative
->>>>>>> master
     operands. A generator that emits its own interpreter path makes the bytes a function
     of how it was invoked, which is the defect this guard exists to keep out — the same
     rule as `BOARD_SCORING_ARGV_HOST_PATH` one artifact over, and it fires before anything
@@ -658,22 +654,14 @@ def _command_problems(rows) -> list:
             if not command:
                 continue
             parts = shlex.split(command.split('  #', 1)[0])
-<<<<<<< HEAD
-            # the uv console form for a CLI verb, `uv run python ...` for a script or a
-=======
             # an uv-anchored CLI verb, or the uv-anchored python for a script or a
->>>>>>> master
             # module: both are uv-anchored and name no interpreter path. Anything else
             # (`python3`, an absolute interpreter, a bare console script) is a command
             # whose meaning depends on the reader's PATH, which is what this refuses.
             if tuple(parts[:2]) != ('uv', 'run') or parts[2:3] not in (['jdewitt'], ['python']):
                 problems.append({'lineage': row.get('lineage'), 'field': field,
                                  'command': command,
-<<<<<<< HEAD
-                                 'why': 'does not start with the canonical uv console form '
-=======
                                  'why': 'does not start with the canonical uv-anchored CLI prefix '
->>>>>>> master
                                         'or `uv run python`'})
             for part in parts:
                 if part.startswith('/') or part.startswith('~'):
@@ -1761,11 +1749,7 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
             'MATRIX_COMMAND_NOT_PORTABLE',
             f'{first["lineage"]}:{first["field"]} {first["why"]}: {first["command"]!r}. A '
             f'recorded command belongs to the artifact, so it is rendered with '
-<<<<<<< HEAD
-            f'`nextsteps.artifact_line` (canonical uv console form, repo-relative '
-=======
             f'`nextsteps.artifact_line` (canonical uv-anchored CLI form, repo-relative '
->>>>>>> master
             f'operands) and never with the interpreter that happened to generate the file')
     result = {
         'schema_version': SCHEMA_VERSION,
