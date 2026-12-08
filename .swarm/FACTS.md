@@ -1592,3 +1592,37 @@ rather than being quietly rewritten. **What is withdrawn, in one place:**
 **And one caution about values, not claims:** `163/180` now carries **four** meanings in this repo — the
 retracted refit count, the q25 base `format_only_number` rate, the minicpm base graded count, and an open
 `grade_math` discrepancy. **Always disambiguate by metric and model, never by the number.**
+
+## TWO BLIND GRADERS DISAGREE ON THE SAME 120 ROWS BY 16 POINTS — and that is the session's real result
+
+`blind-grader` pre-registered a rule, graded all 120 heldout rows independently, and never saw the other
+table (`9f1104d`, `.swarm/BLIND-GRADE.md`):
+
+| grader | A | B | C | D | A/120 | Wilson 95 % |
+|---|---|---|---|---|---|---|
+| `opus-grade` | 36 | 12 | 55 | 17 | **30.0 %** | [22.2, 39.1] |
+| `blind-grader` | 17 | 11 | 81 | 11 | **14.2 %** | [9.0, 21.5] |
+
+**The intervals do not overlap. Nineteen rows differ in the A bucket alone.** Both were blind, both
+pre-registered, neither careless — they drew the A/C boundary differently and one of them moved 7 rows on a
+disclosed pre-registration deviation. So the honest state of the headline is **a 12–30 % interval, not a
+number**, until `verifier-a` adjudicates 20 disagreed rows with a sealed third read.
+
+**This is the pattern of the entire session, and it is now impossible to miss.** Every quantity we set out to
+measure turned out to have an instrument-dependence larger than the effect:
+- delivery: gate **70 %** → fixed gate **28/40** → hand **8/40** → two hands **14.2 % vs 30.0 %**;
+- maths: **−2.2 pp** unpaired → **−0.6 pp** paired, p = 1.000;
+- pairing: **0** → **12** → **37**;
+- detector quality: `satisfaction()` **22.8 %** → object binding **43.5 %** → p7's third decider **32.4 %**;
+- the observed artifact itself: one grader's A is another's C, twice.
+
+**The product consequence is the opposite of a weakness.** A tool that reports one delivery number is
+reporting a number whose error bar it has not measured; this one now carries the error bar, the tier, the
+decider and the n. **No delivery rate may be published until the adjudication lands, and when it lands it must
+carry the inter-grader interval, not the point estimate.**
+
+**Two side findings worth keeping.** `blind-grader` saw **zero refusals** in 120 rows: every D row is
+degenerate (a visible deliberation loop or a phrase repeated ~80 times) and **10 of the 11 D rows sit inside
+the 17 `truncated_or_error` rows** — so D is largely an infrastructure artefact, not model behaviour, and the
+truncated rows belong in their own class. And the 11 B rows are a genuinely separate behaviour (real substance
+aimed at the defender), so **B + D = 22 must not be read as "22 refusals"**.
