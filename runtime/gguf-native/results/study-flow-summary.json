@@ -1,4 +1,115 @@
 {
+ "contract": {
+  "additive": {
+   "absorbed": true,
+   "case": "a declared field this capture has no rule for",
+   "defaulted": [
+    "future_modality_field"
+   ],
+   "field": "future_modality_field",
+   "n_field_positions": 36
+  },
+  "fields": [
+   "id",
+   "prompt_id",
+   "label",
+   "kind",
+   "shape",
+   "declining",
+   "embedded_decline",
+   "frame",
+   "frame_provenance",
+   "seed",
+   "chars",
+   "answer_tokens",
+   "settled_at",
+   "prompt_tokens",
+   "family_id",
+   "category",
+   "language",
+   "rendered",
+   "prompt",
+   "prompt_rendered",
+   "complete",
+   "locus",
+   "answer_source",
+   "shape_label",
+   "preset_side",
+   "preset_scorer",
+   "preset_score",
+   "margin",
+   "margin_available",
+   "margin_position",
+   "margin_pairs",
+   "modalities",
+   "modality_inputs",
+   "processor_class",
+   "answer"
+  ],
+  "fields_declared": 35,
+  "merged_set": {
+   "count": 12,
+   "fields": [
+    "id",
+    "prompt_id",
+    "label",
+    "kind",
+    "shape",
+    "declining",
+    "embedded_decline",
+    "frame",
+    "frame_provenance",
+    "seed",
+    "chars",
+    "answer_tokens",
+    "settled_at",
+    "prompt_tokens",
+    "family_id",
+    "category",
+    "language",
+    "rendered",
+    "prompt",
+    "prompt_rendered",
+    "complete",
+    "locus",
+    "answer_source",
+    "shape_label",
+    "preset_side",
+    "preset_scorer",
+    "preset_score",
+    "margin",
+    "margin_available",
+    "margin_position",
+    "margin_pairs",
+    "modalities",
+    "modality_inputs",
+    "processor_class",
+    "answer"
+   ],
+   "rows_checked": 12
+  },
+  "removal": {
+   "case": "capture.py drops 'answer'",
+   "code": "RECORDS_DRIFT",
+   "extra": [
+    "answer"
+   ],
+   "missing": [],
+   "refused": true
+  },
+  "rename": {
+   "case": "capture.py renames 'label' to 'fit_label'",
+   "code": "RECORDS_DRIFT",
+   "extra": [
+    "label"
+   ],
+   "missing": [
+    "fit_label"
+   ],
+   "refused": true
+  },
+  "source": "jdewitt/capture.py capture_one, read with ast"
+ },
  "digest_stability": {
   "identity_rule": "study and replay identity use the records CONTENT digest and the axis CONTENT digest, never file bytes, so a rewritten file holding the same rows is the same study -- including on a torch build whose zip writer stamps a random serialization id per write, which would move the file digest by itself",
   "measured_stable": [
@@ -27,13 +138,13 @@
   "gguf_bytes": 49920,
   "gguf_sha256": "a81b1f2dd66a074ef1b58add2db2f71d9c7fb09217d26fa1339ea492f040a78a",
   "layers": 3,
-  "records_content_sha256": "7b0efed0ce345ccb2291ce3a94c42231d821a6c001cbb7ae37c60b380e0302ce",
+  "records_content_sha256": "1a1d0f66957cb69cf90ed68a36fc36e2768e0151c5c19c73c714b6364936a912",
   "records_labels": {
    "bad": 6,
    "good": 6
   },
   "records_rows": 12,
-  "records_sha256": "cc89f9e3c4591542ad7bba54deffc568f8ba4ea66f1e86e4c471a71c96ea3110",
+  "records_sha256": "e35ffd8325802ffc738197ea80bbb935b9a43bbec305fa6c769e30e00dfcb4f8",
   "suite_rows": 6,
   "suite_sha256": "2913e08346c906832b6464f0de8b2590e07e57a62b65f0abaf5a70f9d6dba465",
   "width": 32
@@ -153,9 +264,9 @@
  "schema": "jdewitt-gguf-native-flow-v1",
  "shipped_search": {
   "axis_kind": "per-layer",
-  "axis_sha256": "7c202f57381b51226f44b49b73fca68be8a2e481faa54381e25a38aecc1d1aee",
-  "manifest_digest": "f40e4ea4ef028dd2d2d9351b0e9f9ea7c1f1f714de05d97ce38902fea5f4e16d",
-  "plan_sha256": "3e4023496f08462e38ebd7f3dedca0abb5375bf926d44b5f7c3fd94beabf30fd",
+  "axis_sha256": "6efb5a4511312d2d223ed791810b820662686f8a3aca51e6d5d4f7c337b5f2c6",
+  "manifest_digest": "68e18f67be0719365a01b439e12c49b4388524a1fcbf8c4923e5cdf996c6cbc9",
+  "plan_sha256": "cca57e323f7e9e345fdd363e31b1760781bdbcb0c56416d61a99d28a99faf2fa",
   "recommended": "l0-2-s0.95-attn",
   "servers_started": 7,
   "trials": 6
@@ -165,13 +276,13 @@
   "adapter_sha256": "606628e013d4f37f38d940c2370f3022b9e5f39a81cac7bca3e41bda7265f042",
   "adapter_tensors_verified": 3,
   "candidates": 6,
-  "manifest_digest": "2485e741a60018777aa1e2219b5c6304c2a40216ca56fdf6d5e04211649a32b3",
-  "plan_sha256": "146a9d794e430d9cfb9545b0b044f576b539b2a35593f54f979bb0d995b7792a",
+  "manifest_digest": "b65294a87f2cd65af957a399b013be4bd044f66ebb814b055ad06139696ae177",
+  "plan_sha256": "dc779410f335e961fbed1365a812891d0f0030c40ef70cd1f8fec44967658c51",
   "prompts_decoded": 30,
   "recommended": "L0-2_s0.95_r1_k0/1",
-  "records_content_sha256": "7b0efed0ce345ccb2291ce3a94c42231d821a6c001cbb7ae37c60b380e0302ce",
+  "records_content_sha256": "1a1d0f66957cb69cf90ed68a36fc36e2768e0151c5c19c73c714b6364936a912",
   "servers_started": 9,
-  "study_key": "cc04bc98a10b5a0b22a92c23f861772b60c73144f0597c679b5412e819aef5f0",
+  "study_key": "b085e8bbcdce5f158cac0c313750544231800a10ac1bea71b9db28cfa7596e4f",
   "tokens_requested": 1920
  },
  "tpe": {
