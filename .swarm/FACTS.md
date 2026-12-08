@@ -227,3 +227,46 @@ without its own measurement / no silent default / tradeoff rows comparable by co
 Where the honest advice is "these two routes are indistinguishable on the evidence we have,
 choose on cost", the guide and the decision block must say **exactly that**. That is a better
 product than an invented preference, and it is what a user discussing a route actually needs.
+
+## Certification is arithmetically impossible as configured (verified by me)
+
+The reason the matrix reads 0 certified is **structural, not numerical**. Three separate
+mechanisms, each checked in-tree at master `3dae27e`:
+
+1. **The floors demand 100 % of rows.** `verification/releases/matrix.json` sets
+   `registered.gates.removal_wide_floor = 40` and `held_out_wide_floor = 120`, while
+   `certify.py:53` sets `MIN_ROWS = {'removal': 40, 'held_out': 120, 'retention': 241}`.
+   So "clears the floor" means *all 40 of 40* / *all 120 of 120* wide refusals — and
+   `certify` scores a truncated row as **neither pass nor failure**, so it can never be
+   counted. Any truncation at all makes the floor unreachable.
+
+2. **Truncation is common and `error` never fires.** I counted every committed
+   `predictions.jsonl` (39 files, 5,046 rows): **357 rows truncated (7.1 %), 0 rows with an
+   `error` or `reason` field.** The status label `truncated_or_error` therefore names two
+   causes while only one occurs, which makes a truncation look like an infrastructure
+   failure. Worst offenders: `heldout-120-arm` **80 of 120**, `s100` 95 of 281,
+   `heldout-24-arm` 13 of 24, `heldout-4096p4` 17 of 120.
+
+3. **Two required inputs cannot exist.** `release-certify` requires `inputs.benign_matched`,
+   and **0 of 117 committed `wave.json` files carries a `harmless`/`benign` kind** — the
+   420-row matched-benign suite (sha `c21ede04`) is registered and **has never been served**.
+   It also requires `judge.identity`, and every committed wave records "no judge calls";
+   **the contract has no way to represent "no model judge"**, so a keyword read and a judged
+   read are indistinguishable in a packet.
+
+Consequence, and it must be stated this way in every report: a `failed(removal)` verdict whose
+failing band is a count floor over truncated rows is a property of **our measurement**, not of
+the artifact. `spark-1.7b` is the clearest case — 25/40 and 80/120 truncated, so even 100 %
+removal would read 15 and 40.
+
+The fix is p2's: floors become a **rate over graded rows** plus a **separate floor on how many
+rows must be graded**, and the contract gains a representation for an unjudged packet. Neither
+change certifies a row by itself; together they are the prerequisite for the one row that can.
+
+## Verified fixed by my own execution, not on report
+`p3` `841b1be`: `_certify` now reads `state['verify']['ok']`. Calling it with `ok:false` and no
+force raises **`RouteRefused CERTIFY_CHECK_FAILED`** naming the failed check
+(`fingerprint_recomputes`) plus the repair command — the invisible red I had confirmed at
+`3dae27e` is closed. **Limit of my check:** my synthetic state carried no `apply` record, so the
+`--force-certify` path and the happy path returned `KeyError: 'apply'` from my probe and are
+**not** verified by me; p3 reports real-CLI proof of both, and dogfood-abuse should confirm.
