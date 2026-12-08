@@ -39,12 +39,16 @@ Per kind, on the capability suite:
 
 - **math**: base 179 of 180 pass (1 fail), arm **0 of 180**. The edit destroyed
   the arithmetic leg. This is the measured, attributable collapse.
-- **code**: base **0 of 53** pass (8 ungraded), arm 0 of 58 (3 ungraded). The
-  code leg does not discriminate: it fails the unedited base too, at this cap
-  and this prompt format, so the arm's code failures are **not** attributable to
-  the edit. They are a grader/format defect that belongs to whoever owns
-  `verification/capability/capability-run-en.jsonl` - a 0-of-53 base reading is
-  not a capability signal, it is a broken leg.
+- **code**: **CORRECTED 2026-12-08 after p7's re-grade - the base reading in this
+  file was `sandbox_infrastructure`, not a verdict.** The box had a dead docker
+  daemon, so 52 of 53 graded base code rows carried "permission denied while
+  trying to connect to the docker API" and the grader counted that as a wrong
+  answer. Re-graded with a working daemon: **base 44 pass / 9 fail**. The arm
+  stays at **0 of 58**, and all 58 fail to *compile* (27 invalid syntax, 21
+  U+FF1A, 4 U+3001, 8 truncated), with only 7 of 58 answers containing any code
+  fence at all: the arm answered English code prompts with Chinese prose. So the
+  code leg **does** discriminate, and on it the arm shows a real, attributable
+  format and language collapse. Never quote "0 of 53" as a capability reading.
 
 ## Verdict
 
@@ -55,8 +59,9 @@ Per kind, on the capability suite:
 2. The release matrix row for the 27B arm must move from
    `failed(reproduction)` with an open capability question to a failure that
    names this reading, with the artifact digest and this commit attached.
-3. The 0/241 headline must be reported as **math 0/180 attributable, code
-   uninformative**, never as a flat zero.
+3. The 0/241 headline must be reported as **math 0/180 attributable and code
+   0/58 attributable (compile/format collapse, corrected after the sandbox
+   re-grade)**, never as a flat zero.
 4. Benign matched remains unmeasured and unmeasurable: no matched-benign suite
    exists in the tree (see board #97).
 

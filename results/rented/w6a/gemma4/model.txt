@@ -1,0 +1,1 @@
+model=/home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf bytes=17651001568 sha256=179cfb99212709597eae5929112cfca677e1bbf566178b479ae1da0c4772874b rev=59dde24573e7e61570dba08b18a2e1fe246955ed
