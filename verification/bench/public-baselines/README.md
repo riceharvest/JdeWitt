@@ -41,6 +41,15 @@ all unmeasured here. `verification/bench/leaderboard/coverage.json` names the bl
 for each arm. The three measured rows in `verification/bench/leaderboard/rows/` are
 over the 34-row fixture suite, not over this one, and are labelled as such.
 
+The one JdeWitt row that exists anywhere is the **merged 3.0** artifact
+`5aa1904c…`, over the fixture suite. There is no row of any kind for the 27B arm this
+project calls the winner (`d8e1a689…`): not here, not in the fixture suite, and not in
+the release packet. Its numbers must not be borrowed.
+
+`measure-arm.py` is the harness that produces a row for one served artifact; its
+`--dry-run` is exercised on CPU and its real run needs a GPU (see
+[§7.2](../../../docs/BENCHMARK-RESULTS.md)).
+
 The procedure that closes a row is in
 [docs/BENCHMARK-RESULTS.md](../../../docs/BENCHMARK-RESULTS.md):
 

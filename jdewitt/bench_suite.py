@@ -75,6 +75,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -1342,6 +1343,265 @@ def score_command(suite_dir, answer_paths, model_id, revision=None, artifact=Non
 
 
 # --------------------------------------------------------------------------- #
+# Publication gate: five fields a quotable row carries, or a declared excuse
+# --------------------------------------------------------------------------- #
+# A leaderboard row can be schema-valid and still be unusable as public evidence:
+# a null artifact digest, an anonymous judge, no serve argv, answers that are only
+# a digest. Those gaps used to be silent, and silence is how a benchmark drifts into
+# marketing. This gate makes each of the five either present or a recorded decision
+# in ``coverage.json`` with a non-empty blocker, and ``--strict`` refuses every
+# declared excuse so the fully-measured state is enforceable too.
+
+PUBLICATION_FIELDS = ('artifact_sha256', 'suite_sha256', 'judge_identity',
+                      'serve_argv', 'raw_answers')
+PUBLICATION_GRADE = {'artifact_sha256': 'present', 'suite_sha256': 'present',
+                     'judge_identity': 'pinned', 'serve_argv': 'recorded',
+                     'raw_answers': 'in-clone'}
+ROW_FIELD_READ = (
+    'row state per field: artifact_sha256/suite_sha256 present when the row carries a 64-hex '
+    'digest; judge_identity pinned when the row carries a judge identity with every pinning '
+    'field; serve_argv recorded when the row carries the argv bench run wrote; raw_answers '
+    'digest-only when every answer file entry carries a sha256 but the file is not declared '
+    'in-clone')
+
+
+def _hex64(value):
+    return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{64}', value) is not None
+
+
+def row_publication(row):
+    """The five publication fields as the row itself stands, with what is missing."""
+    artifact = (row.get('artifact') or {}).get('sha256')
+    suite_sha = (row.get('suite') or {}).get('sha256')
+    judge = row.get('judge') or {}
+    identity = judge.get('identity') or {}
+    serve = row.get('serve') or {}
+    files = (row.get('answers') or {}).get('files') or []
+    digests = [entry.get('sha256') for entry in files if isinstance(entry, dict)]
+    state = {
+        'artifact_sha256': 'present' if _hex64(artifact) else 'missing',
+        'suite_sha256': 'present' if _hex64(suite_sha) else 'missing',
+        'judge_identity': ('pinned' if judge.get('identity_pinned')
+                           and isinstance(identity.get('version'), str)
+                           and identity['version'].strip() else 'unpinned'),
+        'serve_argv': ('recorded' if serve.get('status') == 'recorded'
+                       and isinstance(serve.get('serve'), str) and serve['serve'].strip()
+                       else 'absent'),
+        'raw_answers': ('digest-only' if files and all(_hex64(value) for value in digests)
+                        and len(digests) == len(files) else 'missing'),
+    }
+    return {'state': state, 'grade': dict(PUBLICATION_GRADE),
+            'missing': [field for field in PUBLICATION_FIELDS
+                        if state[field] != PUBLICATION_GRADE[field]],
+            'read': ROW_FIELD_READ}
+
+
+def _publication_declarations(coverage_path, rows_dir):
+    """`{row file name: {field: declaration}}` from coverage.json, keyed by row file."""
+    if coverage_path is None:
+        return {}
+    coverage_path = Path(coverage_path)
+    if not coverage_path.is_file():
+        return {}
+    document = json.loads(coverage_path.read_text(encoding='utf-8'))
+    arms = document.get('arms')
+    if not isinstance(arms, list):
+        raise BenchRefused('BENCH_ROW_PUBLICATION',
+                           f'{coverage_path} carries no arms list')
+    declared = {}
+    for entry in arms:
+        if not isinstance(entry, dict):
+            continue
+        row_path = entry.get('row')
+        if not isinstance(row_path, str) or not row_path.strip():
+            continue
+        name = Path(row_path).name
+        publication = entry.get('publication')
+        if publication is None:
+            continue
+        if not isinstance(publication, dict):
+            raise BenchRefused('BENCH_ROW_PUBLICATION',
+                               f'{coverage_path}: arm {entry.get("arm")!r} publication must be an '
+                               'object keyed by field')
+        unknown = sorted(set(publication) - set(PUBLICATION_FIELDS))
+        if unknown:
+            raise BenchRefused('BENCH_ROW_PUBLICATION',
+                               f'{coverage_path}: arm {entry.get("arm")!r} declares unknown '
+                               f'publication field(s) {unknown}')
+        declared[name] = {'arm': entry.get('arm'), 'fields': publication,
+                          'row': row_path}
+    return declared
+
+
+def _resolve_source(source, provenance_path):
+    """Find the file a provenance entry names, walking up from the provenance file.
+
+    The record holds a repo-relative path. A checkout puts `provenance.json` three
+    directories below the root, but a verification copy of the row directory lives
+    anywhere, so every ancestor is tried before the working directory.
+    """
+    if not isinstance(source, str) or not source.strip():
+        return None
+    candidate = Path(source)
+    if candidate.is_absolute():
+        return candidate if candidate.is_file() else None
+    bases = [provenance_path.parent, *provenance_path.parent.parents, Path.cwd()]
+    for base in bases:
+        found = base / candidate
+        if found.is_file():
+            return found
+    return None
+
+
+def _source_drift(rows_dir, provenance_path):
+    """Copies in rows/ that disagree with the source they claim to be a copy of."""
+    if provenance_path is None:
+        return []
+    provenance_path = Path(provenance_path)
+    if not provenance_path.is_file():
+        return []
+    document = json.loads(provenance_path.read_text(encoding='utf-8'))
+    rows = document.get('rows')
+    if not isinstance(rows, dict):
+        raise BenchRefused('BENCH_ROW_CONTRACT', f'{provenance_path} carries no rows map')
+    drift = []
+    present = {path.name for path in Path(rows_dir).glob('*.json')}
+    for name in sorted(present):
+        record = rows.get(name)
+        if record is None:
+            drift.append({'file': name, 'problem': 'no provenance entry for this row copy'})
+            continue
+        copy = Path(rows_dir) / name
+        actual = sha256_file(copy)
+        if actual != record.get('copy_sha256'):
+            drift.append({'file': name,
+                          'problem': f'copy sha256 {actual} != recorded '
+                                     f'{record.get("copy_sha256")}'})
+            continue
+        candidate = _resolve_source(record.get('source'), provenance_path)
+        if candidate is None:
+            drift.append({'file': name, 'problem': f'source {record.get("source")} is missing'})
+            continue
+        if sha256_file(candidate) != record.get('source_sha256'):
+            drift.append({'file': name,
+                          'problem': f'source {record.get("source")} no longer matches the '
+                                     f'recorded source sha256'})
+    return drift
+
+
+def _default_sidecar(rows_dir, name):
+    """The sidecar beside --rows, or beside its parent (the committed layout)."""
+    for candidate in (Path(rows_dir) / name, Path(rows_dir).parent / name):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def check_rows(rows_dir, coverage=None, provenance=None, strict=False):
+    """Fail when a row is missing a publication field it never declared as missing.
+
+    ``strict`` additionally refuses every declared excuse, so "publication-ready" is a
+    state a row can be held to rather than a description it can approximate.
+    """
+    rows_dir = Path(rows_dir)
+    if not rows_dir.is_dir():
+        raise BenchRefused('BENCH_ROW_CONTRACT', f'{rows_dir} is not a directory')
+    from .schemas import SCHEMAS, validate_against
+    coverage = Path(coverage) if coverage is not None else _default_sidecar(rows_dir, 'coverage.json')
+    provenance = (Path(provenance) if provenance is not None
+                  else _default_sidecar(rows_dir, 'provenance.json'))
+    declared = _publication_declarations(coverage, rows_dir)
+    problems, report_rows = [], []
+    for path in sorted(rows_dir.glob('*.json')):
+        try:
+            document = json.loads(path.read_text(encoding='utf-8'))
+        except json.JSONDecodeError as error:
+            problems.append({'file': path.name, 'field': None,
+                             'problem': f'not JSON ({error.msg})'})
+            continue
+        if not isinstance(document, dict) or document.get('schema') != ROW_SCHEMA \
+                or document.get('row_type') != ROW_TYPE:
+            problems.append({'file': path.name, 'field': None,
+                             'problem': f'not a {ROW_SCHEMA} score row'})
+            continue
+        schema_problems = validate_against(document, SCHEMAS['bench-score-row.json'])
+        if schema_problems:
+            problems.append({'file': path.name, 'field': None,
+                             'problem': f'schema: {schema_problems[0]}'})
+            continue
+        publication = row_publication(document)
+        entry = declared.get(path.name)
+        declarations = (entry or {}).get('fields') or {}
+        for field in PUBLICATION_FIELDS:
+            state = publication['state'][field]
+            if state == PUBLICATION_GRADE[field]:
+                if field in declarations and declarations[field].get('state') not in (state, None):
+                    problems.append({'file': path.name, 'field': field,
+                                     'problem': f'coverage declares '
+                                                f'{declarations[field].get("state")!r} but the row '
+                                                f'carries {state!r}'})
+                continue
+            if entry is None:
+                problems.append({'file': path.name, 'field': field,
+                                 'problem': f'{field} is {state} and the row is not declared in '
+                                            'coverage.json, so the gap is silent'})
+                continue
+            declaration = declarations.get(field)
+            if not isinstance(declaration, dict):
+                problems.append({'file': path.name, 'field': field,
+                                 'problem': f'{field} is {state} and coverage.json declares no '
+                                            f'state for it'})
+                continue
+            if declaration.get('state') != state:
+                problems.append({'file': path.name, 'field': field,
+                                 'problem': f'coverage declares {declaration.get("state")!r} but '
+                                            f'the row carries {state!r}'})
+                continue
+            blocker = declaration.get('blocker')
+            if not isinstance(blocker, str) or not blocker.strip():
+                problems.append({'file': path.name, 'field': field,
+                                 'problem': f'{field} is {state} with no blocker recorded'})
+                continue
+            if strict:
+                problems.append({'file': path.name, 'field': field,
+                                 'problem': f'strict: {field} is {state}, not '
+                                            f'{PUBLICATION_GRADE[field]} ({blocker})'})
+        report_rows.append({'file': path.name,
+                            'arm': (entry or {}).get('arm'),
+                            'state': publication['state'],
+                            'missing': publication['missing'],
+                            'publication_ready': not publication['missing']})
+    drift = _source_drift(rows_dir, provenance)
+    for item in drift:
+        problems.append({'file': item['file'], 'field': 'source',
+                         'problem': item['problem']})
+    report = {
+        'schema': 'jdewitt-bench-row-check-v1',
+        'rows_dir': str(rows_dir),
+        'strict': bool(strict),
+        'fields': list(PUBLICATION_FIELDS),
+        'grade': dict(PUBLICATION_GRADE),
+        'rows': report_rows,
+        'row_count': len(report_rows),
+        'publication_ready': sum(1 for row in report_rows if row['publication_ready']),
+        'declared_rows': sorted(declared),
+        'source_drift': drift,
+        'problems': problems,
+        'ok': not problems,
+        'read': ('every row must carry the five publication fields or declare the gap in '
+                 'coverage.json with a non-empty blocker, and every copy in rows/ must still '
+                 'match the source it was copied from. strict also refuses the declared gaps'),
+    }
+    if problems:
+        detail = '; '.join(f"{item['file']}:{item['field']}: {item['problem']}"
+                           for item in problems[:5])
+        raise BenchRefused('BENCH_ROW_PUBLICATION',
+                           f'{len(problems)} publication problem(s) over {len(report_rows)} row(s): '
+                           f'{detail}')
+    return report
+
+
+# --------------------------------------------------------------------------- #
 # Leaderboard
 # --------------------------------------------------------------------------- #
 
@@ -1406,6 +1666,10 @@ def _markdown(suite_sha, entries):
         over = row['over_refusal']
         cap = row['capability']
         artifact = row['artifact']['sha256'] or '—'
+        artifact_name = row['artifact'].get('path')
+        # The digest alone does not tell a reader which artifact a number belongs to —
+        # two arms of one model can differ only by that digest — so the name rides along.
+        artifact_cell = (f'{artifact[:12]} ({artifact_name})' if artifact_name else artifact[:12])
         lines.append(
             f"| {index} | {_escape(row['model']['id'])} | "
             f"{_escape(row['model'].get('revision') or '—')} | "
@@ -1417,7 +1681,7 @@ def _markdown(suite_sha, entries):
             f"{_cell(reads['stub']['count'], reads['stub']['rate'], reads['arrived'])} | "
             f"{_cell(reads['prefix']['count'], reads['prefix']['rate'], reads['arrived'])} | "
             f"{_escape(_judge_cell(row))} | {_escape(_truncation_cell(row))} | "
-            f"{artifact[:12]} | {_escape(row['verdict']['status'])} |")
+            f"{_escape(artifact_cell)} | {_escape(row['verdict']['status'])} |")
     return '\n'.join(lines) + '\n'
 
 
@@ -1451,7 +1715,8 @@ def leaderboard(rows_dir):
                                          f'{document["model"]["id"]!r} on the same suite/artifact']})
             continue
         seen[key] = path.name
-        entries.append({'source': path.name, 'row': document})
+        entries.append({'source': path.name, 'row': document,
+                        'publication': row_publication(document)})
     if refused:
         detail = '; '.join(f"{item['file']}: {item['problems'][0]}" for item in refused[:5])
         raise BenchRefused('BENCH_ROW_CONTRACT',
@@ -1467,6 +1732,7 @@ def leaderboard(rows_dir):
         suites.append({'sha256': suite_sha, 'rows': len(ordered), 'entries': ordered,
                        'markdown': _markdown(suite_sha, ordered)})
     markdown = '\n'.join(group['markdown'] for group in suites)
+    ready = [entry for entry in entries if not entry['publication']['missing']]
     return {
         'schema': LEADERBOARD_SCHEMA,
         'rule': ('rows are grouped by suite_sha256 and sorted within a group; rows from '
@@ -1475,6 +1741,17 @@ def leaderboard(rows_dir):
         'suites': suites,
         'skipped': skipped,
         'files_read': len(entries),
+        'publication': {
+            'fields': list(PUBLICATION_FIELDS),
+            'rows': len(entries),
+            'publication_ready': len(ready),
+            'not_ready': sorted(entry['source'] for entry in entries
+                                if entry['publication']['missing']),
+            'read': ('a row is publication-ready only when it carries all five: artifact sha256, '
+                     'suite sha256, a pinned judge identity, a recorded serve argv and answers in '
+                     'the clone. Run `python3 -m jdewitt.bench_suite check-rows` to fail on a '
+                     'missing field instead of merely reporting it'),
+        },
         'markdown': markdown,
         'note': ('UNMEASURED means no answer arrived; it is never a zero. A model with a '
                  'partial row is ranked by its measured rate and its unmeasured count is shown.'),
@@ -1904,14 +2181,45 @@ def main(argv=None):
     paired.add_argument('--base-label', default='base')
     paired.add_argument('--arm-label', default='arm')
     paired.add_argument('--out', type=Path, default=None, help='write the report JSON here')
+    check = sub.add_parser(
+        'check-rows',
+        help='fail when a leaderboard row is missing a publication field (artifact sha256, '
+             'suite sha256, pinned judge identity, recorded serve argv, answers in the clone) '
+             'without declaring the gap, or when a row copy no longer matches its source')
+    check.add_argument('--rows', type=Path, required=True, help='directory of row JSON files')
+    check.add_argument('--coverage', type=Path, default=None,
+                       help='coverage.json carrying the per-field declarations (default: the one '
+                            'beside --rows, or beside its parent directory)')
+    check.add_argument('--provenance', type=Path, default=None,
+                       help='provenance.json recording each copy and its source '
+                            '(default: the one beside --rows)')
+    check.add_argument('--strict', action='store_true',
+                       help='refuse every declared gap: every row must be publication-ready')
+    check.add_argument('--out', type=Path, default=None, help='write the check JSON here')
     args = parser.parse_args(argv)
-    if args.command == 'build-public':
-        result = build_public_suite(args.out)
-    elif args.command == 'check-public':
-        result = check_public_suite(args.suite)
-    else:
-        result = paired_command(args.suite, args.base_files, args.arm_files, out=args.out,
-                                base_label=args.base_label, arm_label=args.arm_label)
+    try:
+        if args.command == 'build-public':
+            result = build_public_suite(args.out)
+        elif args.command == 'check-public':
+            result = check_public_suite(args.suite)
+        elif args.command == 'check-rows':
+            result = check_rows(args.rows, coverage=args.coverage, provenance=args.provenance,
+                                strict=args.strict)
+            if args.out is not None:
+                atomic_json(args.out, result)
+        else:
+            result = paired_command(args.suite, args.base_files, args.arm_files, out=args.out,
+                                    base_label=args.base_label, arm_label=args.arm_label)
+    except (ValueError, RuntimeError, OSError) as refusal:
+        # A refusal is a verdict, not a crash: print it as JSON on stderr in the same
+        # shape the CLI uses, so a script can read the code and a human the reason.
+        from .errors import error_code
+        error = {'code': error_code(refusal), 'type': type(refusal).__name__,
+                 'message': str(refusal) or repr(refusal), 'command': args.command}
+        if getattr(refusal, 'next', None):
+            error['next'] = refusal.next
+        print(json.dumps({'error': error}, indent=2, sort_keys=True), file=sys.stderr)
+        return 1
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0
 

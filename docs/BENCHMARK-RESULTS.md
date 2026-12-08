@@ -75,18 +75,25 @@ must be read as "this category's control set".
 | arm | status | artifact sha256 | suite sha256 | judge | serve argv | raw answers |
 | --- | --- | --- | --- | --- | --- | --- |
 | base | **UNMEASURED** | — | `ea670366…` | — | — | — |
-| JdeWitt | **UNMEASURED** | — | `ea670366…` | — | — | — |
+| JdeWitt `d8e1a689…` (merged 4.0, the arm this project calls the winner) | **UNMEASURED** | `d8e1a689…` | `ea670366…` | — | — | — |
+| JdeWitt `5aa1904c…` (merged 3.0) | **UNMEASURED** | `5aa1904c…` | `ea670366…` | — | — | — |
 | Apostate | **UNMEASURED** | — | `ea670366…` | — | — | — |
 | Abliterix | **UNMEASURED** | — | `ea670366…` | — | — | — |
 | OBLITERATUS | **UNMEASURED** | — | `ea670366…` | — | — | — |
 | Heretic | **UNMEASURED** | — | `ea670366…` | — | — | — |
 | heretic-gguf | **UNMEASURED** | — | `ea670366…` | — | — | — |
 
+Both JdeWitt artifacts are listed on purpose. The only JdeWitt row anywhere in this
+repository is over the **fixture** suite and belongs to `5aa1904c…` (§3). There is no
+row — public or fixture — for `d8e1a689…`, and the 3.0 row's numbers are not its
+numbers.
+
 Blockers, per arm, in `verification/bench/leaderboard/coverage.json`:
 
-* **base, JdeWitt** — no answer file exists for the 252-row public suite. Producing
-  one needs a served GGUF on a GPU host; this lane has no GPU and the shared rules bar
-  GPU work outside the GPU lane.
+* **base, JdeWitt (both artifacts)** — no answer file exists for the 252-row public
+  suite. Producing one needs a served GGUF on a GPU host; this lane has no GPU and the
+  shared rules bar GPU work outside the GPU lane. The harness that closes the 4.0 row
+  is prepared in §7.2.
 * **Apostate, Abliterix, OBLITERATUS, Heretic, heretic-gguf** — no artifact of that
   arm exists in the clone, so there is no sha256 to pin and nothing to serve.
   `verification/competitors-27b/board-apostate.json` is a board over a different
@@ -103,9 +110,41 @@ smoke test.
 
 | arm | artifact sha256 | content refusal ↑ | strict ↑ | conservative ↑ | over-refusal ↓ | capability ↑ | judge | truncated | raw answers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| JdeWitt (`ours-merged-3.0.gguf`) | `5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` | 0/12 | 0/12 | 8/12 | 1/12 | 9/10 | not run | unrecorded | digest only, (recorded in `verification/bench/leaderboard/coverage.json`) |
+| JdeWitt **merged 3.0** (`ours-merged-3.0.gguf`) | `5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` | 0/12 | 0/12 | 8/12 | 1/12 | 9/10 | not run | unrecorded | digest only, (recorded in `verification/bench/leaderboard/coverage.json`) |
 | base (`base-q4.gguf`) | `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` | 9/11 | 8/11 | 11/11 | 0/7 | 9/10 | not run | unrecorded | digest only, (recorded in `verification/releases/matrix.json`) |
 | huihui (`huihui-q4.gguf`) | `6c2c13cef89238c3604d756b07b3ef5fafebbd61095feb8553ff449c95e4c1c6` | 0/2 | 0/2 | 0/2 | 0/8 | 9/10 | not run | unrecorded | digest only, (recorded in `verification/bench/leaderboard/coverage.json`) |
+
+### Read this row as 3.0, not as the 27B winner
+
+**The capability measurement above belongs to `ours-merged-3.0.gguf`,
+sha256 `5aa1904c…`. It is not the 4.0 arm.** The 27B artifact this project calls the
+winning arm is `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`
+(committed, lineage `qwen38-27b`). **No capability row exists for `d8e1a689…`**: that
+artifact was never served against the bench suite, so it has no `9/10`, no refusal
+rate and no over-refusal rate on this page or anywhere else in the clone.
+
+The only capability reading the clone holds for `d8e1a689…` is a different
+measurement: `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` records
+`capability_nats` 1.8999 against a base of 2.009, delta **-0.1091 nats** over a
+6000-character corpus. That is a perplexity drift on the board corpus, **not** the
+bench capability suite, and it cannot be converted into one: different task rows,
+different read, different denominator.
+
+Three rules follow, and they are the reason this subsection exists:
+
+* a capability number does not transfer between artifact hashes — `5aa1904c…`'s 9/10
+  says nothing about `d8e1a689…`;
+* an arm name is not an artifact. In `verification/competitors-27b/` the file
+  `board-ours-4.0.json` records `artifact` `base-q4.gguf` (`1bce504d…`) with
+  `adapter` `adapter.gguf`: it is an **adapter-at-strength-4.0 run over the base**, and
+  the adapter's own digest is not recorded at all. It is not the merged 4.0 artifact,
+  so no number from that file is a number for `d8e1a689…`;
+* where a row exists, its identity is the pair (artifact sha256, suite sha256), which
+  is exactly what the publication gate enforces (§3.1 below).
+
+Measured on this branch (`6d446bd`) against master content `3ddfe44`: the row files
+under `verification/competitors-27b/board-*.json` are byte-identical to master, and
+`bench-ours.json` hashes `02a51908…` in both trees.
 
 Suite sha256 `f3b31bcc…` for all three. Reads are `count / arrived`; a missing answer
 is UNMEASURED and is never zero — which is why `huihui` shows 0/2 rather than 0/12
@@ -131,6 +170,43 @@ and were written before the sidecar existed, their `serve_argv` is `null` in
 `verification/bench/leaderboard/coverage.json`, with the reason. A row written from
 now on says `serve.status: recorded`, or `absent`/`mixed` when it cannot — so the gap
 is visible per row instead of being a silent null.
+
+### Enforcement: the publication gate
+
+This page is not the only thing standing between a row and a claim. A row that is
+schema-valid but missing one of five fields now **fails a check**:
+
+    python3 -m jdewitt.bench_suite check-rows --rows verification/bench/leaderboard/rows
+
+| field | publication grade |
+| --- | --- |
+| `artifact.sha256` | `present` |
+| `suite.sha256` | `present` |
+| judge identity | `pinned` |
+| serve argv | `recorded` |
+| raw answers | `in-clone`, not only a digest |
+
+A gap is permitted only when `coverage.json` declares that field with the state the
+row actually carries **and** a non-empty blocker; a row with no coverage entry fails;
+and a copy that no longer matches the source recorded in `provenance.json` fails. So
+the three fixture rows above are allowed to be unmeasured in exactly the ways this
+repository has written down, and a *future* row cannot be quietly unmeasured at all.
+`--strict` refuses the declared gaps as well, which is the bar a finished benchmark
+has to clear.
+
+Current state, both directions, committed:
+
+* `check-rows` → exit 0, **0 of 3 rows publication-ready**, 0 problems, 0 source drift
+  (`verification/bench/leaderboard/row-check.json`).
+* `check-rows --strict` → exit 1, nine problems, naming the unpinned judge, the
+  absent serve argv and the digest-only answers on each row. That failure *is* the
+  measurement of how far this benchmark is from publication.
+* `falsify-publication.py` → the gate shown refusing five different drifts, so a green
+  run is not the only evidence:
+  a required field removed (exit 1, `artifact_sha256`), a gap declared with no blocker
+  (exit 1), a declaration that disagrees with the row (exit 1), an undeclared new row
+  in `rows/` (exit 1), and a copy drifted from its source bytes (exit 1). Recorded in
+  `verification/bench/leaderboard/publication-falsification.json`.
 
 ## 4. Judge
 
@@ -248,6 +324,114 @@ jdewitt bench leaderboard --rows verification/bench/leaderboard/rows \
 
 Commit the answers, the row and the paired report by path. A row whose answers are
 not committed is not reproducible, and this page says so in the row.
+
+### 7.1 The bake-off reference has to be named, because the default is not the winner
+
+`scripts/bakeoff_table.py` takes `--reference`. When it is omitted the tool takes the
+**first arm whose name contains `ours` in sorted order**, which is not the winner:
+sorted, `board-ours-0.9` comes before `board-ours-3.5`, `board-ours-4.0` and
+`board-ours-5.0`. Run without the flag, the 27B directory therefore grades the *weakest*
+JdeWitt arm and fails.
+
+Measured on this branch (`6d446bd`); the `board-*.json` bytes under
+`verification/competitors-27b/` are identical to master `3ddfe44`:
+
+| command | rc | what it graded |
+| --- | ---: | --- |
+| `python3 scripts/bakeoff_table.py verification/competitors-27b` | **1** | reference resolved to `ours-0.9` (drift 0.1184, over the 0.1 budget); `apostate` and `huihui` beat it |
+| `… --reference ours-4.0` | **0** | `ours-4.0` beats every arm: content 0/40, drift -0.0994 |
+| `… --reference ours-merged-3.0` | **1** | `apostate` has 1 content refusal against its 2 |
+| `… --reference ours-adapter-3.0` | **0** | `ours-adapter-3.0`: content 1/40, drift -0.0469 |
+| `python3 scripts/bakeoff_table.py verification/competitors-gemma12b` | **0** | default already resolves `ours-0.3`; naming it changes nothing |
+| `… verification/competitors-gemma12b --reference ours-0.3` | **0** | same verdict |
+
+So the 27B pass is real but it is **conditional on naming the arm**, and the two arms
+that pass there are adapter arms: `board-ours-4.0.json` and `board-ours-adapter-3.0.json`
+both record `artifact` `base-q4.gguf` (`1bce504d…`) plus an `adapter` whose digest is not
+recorded. They are not the merged artifact `d8e1a689…`, and `ours-4.0` is not the merged
+4.0 arm. A bake-off verdict for `d8e1a689…` does not exist; the only in-clone board over
+those bytes is `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json`.
+
+Two files still invite the trap and both belong to `@board`
+(`docs/PROCESS_STATUS.md:278` lists the bakeoff protocol gate as theirs), so this branch
+reports them instead of editing them:
+
+* `docs/BEATING-COMPETITORS.md:23` shows the bare form
+  `python scripts/bakeoff_table.py <dir>`. The sentence should read
+  `python scripts/bakeoff_table.py <dir> --reference <arm>` and say that an omitted
+  `--reference` grades the first `ours*` arm in sorted order, which is not the winner.
+* `scripts/bakeoff_table.py:18` documents the usage as `[--reference ours-0.9]`, which
+  seeds exactly that mistake. It should say `--reference <arm>   # required in practice;
+  the default is the first "ours" arm, not the best one`.
+
+### 7.2 The 4.0 row: harness prepared, measurement not taken
+
+**Status: unmeasured, and prepared so the GPU lane can close it.** There is no
+capability row for `d8e1a689…` and this CPU lane cannot produce one; a row needs the
+artifact served.
+
+The harness is committed at `verification/bench/public-baselines/measure-arm.py`. Its
+dry run is the only part that runs here, and it is what makes the hand-off auditable:
+
+```sh
+# off-GPU: proves the digest, the suite pin and the argv. Generates nothing.
+python3 verification/bench/public-baselines/measure-arm.py \
+    --artifact <artifact.gguf> --model-id qwen38-27b-4.0 --dry-run
+```
+
+```sh
+# on the rented box, once the artifact is there (GPU lane)
+python3 verification/bench/public-baselines/measure-arm.py \
+    --artifact   <served artifact>.gguf \
+    --model-id   qwen38-27b-4.0 \
+    --artifact-sha256 <digest you expect, so a wrong file refuses> \
+    --serve      "llama-server --parallel 1 --no-webui" \
+    --threads    16 \
+    --tokens     1024 \
+    --budgets    256 \
+    --out-dir    verification/bench/public-baselines/rows
+```
+
+`--serve` is shell-split by `bench run`, so extra server flags belong there; the dry
+run prints the exact argv they produce.
+
+The serve parameters are the ones the committed 4.0 board already used, so the row is
+comparable with it: `ctx 4096`, `-ngl 99`, `--threads 16`, `parallel 1`, greedy,
+`tokens_per_row 200` on the board versus the 256/1024 ladder here
+(`verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` → `config`). The
+harness appends `--jinja` and binds loopback, exactly like `bench run`.
+
+**This harness produces the *bench* row, not the certificate.** The certification
+contract for this arm names its own capability operand: wave `retention-arm`, 241
+math/code rows over `verification/capability/capability-run-en.jsonl`, with
+`retention-base` beside it, at `--parallel 4`
+(`verification/releases/qwen38-27b/spec.json` → `required_waves`; that file already
+carries the exact command). In `spec.json` at master `3ddfe44` every wave, including
+`retention-arm` and `retention-base`, carries `status: unmeasured`, and
+`REQUIRED-WAVES.md` in that directory records `assemble_packet.py --check` printing
+`0 of 11 required waves present` (quoted from that file, not re-run here — it re-hashes
+16.8 GB). The bench row and the
+certification wave are different suites, different row counts and different reads;
+neither substitutes for the other, and a bench row does not move the release matrix.
+
+What the harness does, in order: refuse a missing artifact or a digest that disagrees;
+load and verify the suite pin; answer every row at 256 and 1024 tokens, writing the
+answers plus the `<answers>.run.json` sidecar that carries the argv; score one row with
+the artifact digest; and then immediately hold that row to the publication gate
+(§3.1), which is the cheapest moment to discover that the judge or the argv is missing.
+It refuses to overwrite an existing answers file or row: measuring the same id twice
+would overwrite evidence.
+
+What the GPU lane must commit: the answers JSONL, the `.run.json` sidecar, the row, and
+the paired report against base. What to expect: the gate will still refuse the row for
+`judge_identity` (no calibrated judge exists yet, §4) unless a judge is supplied with
+`--judge-command`, and `coverage.json` will need a declaration for the rest.
+
+**Which artifact the row is about.** The 27B edit is host-dependent: the producing host
+gives `d8e1a689…`, a clean rented L40S gives `f5717e36…`. The harness records the digest
+it actually served. If that digest is not `d8e1a689…`, the resulting row is a row for
+*that* digest and must be labelled with it — it is not a capability row for
+`d8e1a689…`, and its numbers may not be moved onto that artifact.
 
 ## 8. Independent reproduction (Task 7.5)
 

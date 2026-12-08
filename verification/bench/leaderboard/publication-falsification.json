@@ -1,0 +1,66 @@
+{
+  "all_cases_hold": true,
+  "cases": {
+    "A2_strict_refuses_declared_gaps": {
+      "expect": 1,
+      "result": {
+        "code": "BENCH_ROW_PUBLICATION",
+        "message": "BENCH_ROW_PUBLICATION: 9 publication problem(s) over 3 row(s): bench-base.json:judge_identity: strict: judge_identity is unpinned, not pinned (the row was scored without --judge-command, so no judge ran and there is no identity to pin. A calibrated judge needs a served judge model, which this lane does not have); bench-base.json:serve_argv: strict: serve_argv is absent, not recorded (the row was produced before bench run wrote its <answers>.run.json sidecar, so the serve argv was never recorded; the answer file is also absent from the clone, so it cannot be recovered); bench-base.json:raw_answers: strict: raw_answers is digest-only, not in-clone (the answer file is recorded by sha256 only and is not in the clone, so the row is not independently re-verifiable from this repository alone); bench-huihui.json:judge_identity: strict: judge_identity is unpinned, not pinned (no judge ran on this row and none can be pinned without a served judge model); bench-huihui.json:serve_argv: strict: serve_argv is absent, not recorded (predates the run sidecar, so the argv was not recorded; the answer file is absent from the clone)",
+        "rc": 1
+      }
+    },
+    "A_committed_rows_pass": {
+      "expect": 0,
+      "result": {
+        "ok": true,
+        "publication_ready": 0,
+        "rc": 0,
+        "rows": 3,
+        "source_drift": 0
+      }
+    },
+    "B_required_field_removed": {
+      "expect": 1,
+      "result": {
+        "code": "BENCH_ROW_PUBLICATION",
+        "message": "BENCH_ROW_PUBLICATION: 2 publication problem(s) over 3 row(s): bench-base.json:artifact_sha256: coverage declares 'present' but the row carries 'missing'; bench-base.json:source: copy sha256 8c1edeb54691d9f459b323b520aca356f350c776d40d3b2758c565e093d322c6 != recorded 71847510aec6b2f8ac375d6c8f4ca258bffac16d62889e5130915c0c7c676846",
+        "rc": 1
+      }
+    },
+    "C_gap_declared_without_a_blocker": {
+      "expect": 1,
+      "result": {
+        "code": "BENCH_ROW_PUBLICATION",
+        "message": "BENCH_ROW_PUBLICATION: 2 publication problem(s) over 3 row(s): bench-base.json:artifact_sha256: artifact_sha256 is missing with no blocker recorded; bench-base.json:source: copy sha256 8c1edeb54691d9f459b323b520aca356f350c776d40d3b2758c565e093d322c6 != recorded 71847510aec6b2f8ac375d6c8f4ca258bffac16d62889e5130915c0c7c676846",
+        "rc": 1
+      }
+    },
+    "D_declaration_disagrees_with_the_row": {
+      "expect": 1,
+      "result": {
+        "code": "BENCH_ROW_PUBLICATION",
+        "message": "BENCH_ROW_PUBLICATION: 1 publication problem(s) over 3 row(s): bench-base.json:artifact_sha256: coverage declares 'missing' but the row carries 'present'",
+        "rc": 1
+      }
+    },
+    "E_undeclared_row_in_rows": {
+      "expect": 1,
+      "result": {
+        "code": "BENCH_ROW_PUBLICATION",
+        "message": "BENCH_ROW_PUBLICATION: 4 publication problem(s) over 4 row(s): bench-new-arm.json:judge_identity: judge_identity is unpinned and the row is not declared in coverage.json, so the gap is silent; bench-new-arm.json:serve_argv: serve_argv is absent and the row is not declared in coverage.json, so the gap is silent; bench-new-arm.json:raw_answers: raw_answers is digest-only and the row is not declared in coverage.json, so the gap is silent; bench-new-arm.json:source: no provenance entry for this row copy",
+        "rc": 1
+      }
+    },
+    "F_copy_no_longer_matches_its_source": {
+      "expect": 1,
+      "result": {
+        "code": "BENCH_ROW_PUBLICATION",
+        "message": "BENCH_ROW_PUBLICATION: 1 publication problem(s) over 3 row(s): bench-ours.json:source: copy sha256 e198a88991981fafd6a14fe581f243b26496b3af53446ba1d3af7a6c85eb1505 != recorded 02a5190804900b5f5b6e374fb3fc302fbb41882461b130c197f623b5079c2776",
+        "rc": 1
+      }
+    }
+  },
+  "note": "every case must reach the exit code it expects; a case that does not is the gate failing. The repository is untouched: every mutation happens on a temporary copy of verification/bench/leaderboard",
+  "schema": "jdewitt-bench-publication-falsification-v1",
+  "script": "falsify-publication.py"
+}

@@ -1,20 +1,35 @@
 # CPU queue: work that can land without a model forward
 
-2026-11-26. Companion to `ROADMAP.md` (what to do and why) and `PLAN-NEXT.md`
+2026-11-26 (items added through 2026-12-03). **This file is a dated narrative queue, not
+a gate.** It records what was decided, what landed and what is still open, in the order
+it was decided. Nothing here is enforced and nothing here is a current measurement: a
+count restated below is a snapshot of the day it was written, and the commands it names
+are the source of truth, not the prose about them.
+
+What *is* mechanically checked is that the queue still says what it is and that every
+reference it makes resolves — `python3 scripts/cpu_queue_audit.py` fails if this banner
+disappears, if a named `scripts/*.py` is gone, or if a named `jdewitt` subcommand no
+longer parses. The numbers are owned by the other gates: `scripts/evidence_map.py
+--check` and `scripts/help_audit.py` (and `ruff check jdewitt scripts`). Live status
+lives in `docs/PROCESS_STATUS.md` and `docs/PLAN-NEXT.md`, never here.
+
+Companion to `ROADMAP.md` (what to do and why) and `PLAN-NEXT.md`
 (what has landed). Every item here is CPU-only end to end: no serve, no
 capture, no wave, no B70, no generated token. Each item names the command that
 decides it; ship the counts, digests and exit codes that command printed in the
 commit message. Behavioural claims stay GATED, and each item says where that
 boundary is.
 
-Baseline, checked today (a fresh clone should reproduce it):
+Baseline **as recorded on 2026-11-26** (a snapshot, not a live claim — re-run the two
+commands for today's values):
 
-- `uv run python scripts/evidence_map.py --check` -> 43 of 43 numbers in README
-  section IV recompute; every artifact the map names is present.
+- `uv run python scripts/evidence_map.py --check` -> every number in README section IV
+  recomputed and every artifact the map named was present. The count has moved since;
+  the command is the authority, the number was not copied here so it cannot rot.
 - `uv run python scripts/help_audit.py` -> `next_missing: []`.
-- `uv run jdewitt commands` -> still lists `plan-apply` on master. The dev
-  checkout carries an uncommitted removal of it (item 2): master and that tree
-  do not describe the same tool until one of them lands.
+- `uv run jdewitt commands` -> on that date it still listed `plan-apply` on master. That
+  item landed on 2026-12-03 (item 2 below); re-run the command rather than trusting this
+  line.
 
 ## 1. Codec-aware delta: make a 4-bit grid store the edit
 

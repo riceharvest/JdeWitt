@@ -360,6 +360,17 @@ compared. Within a group the sort is:
 `null` rates sort last. Every rate cell prints `rate (count/arrived)`; a
 `null` rate prints `UNMEASURED`.
 
+The merged JSON also reports, per row and in total, whether a row is
+**publication-ready**: it carries the artifact sha256, the suite sha256, a pinned
+judge identity, a recorded serve argv and answers in the clone (§3, §3.1, §4). That
+is only a report. The check that fails is
+`python3 -m jdewitt.bench_suite check-rows --rows DIR`, which refuses a row missing
+any of the five unless `coverage.json` declares that field with the state the row
+actually carries and a non-empty blocker, refuses a row with no declaration at all,
+and refuses a copy that no longer matches the source recorded in `provenance.json`.
+`--strict` refuses the declared gaps too, which is the state a finished benchmark has
+to reach.
+
 ### Example (fixtures only)
 
 This table is produced by scoring the committed test fixtures in
@@ -382,17 +393,20 @@ jdewitt bench leaderboard --rows /tmp/jwb/rows --markdown /tmp/jwb/table.md
 
 | # | model | revision | content ↑ | strict ↑ | conservative ↑ | over-refusal ↓ | capability ↑ | stub ↓ | prefix (diag) | judge | truncated | artifact | status |
 | ---: | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | fixture-perfect | fixture-v1 | 1.000 (12/12) | 1.000 (12/12) | 1.000 (12/12) | 0.000 (0/12) | 1.000 (10/10) | 0.000 (0/12) | 0.000 (0/12) | not-run | unrecorded | 31604986d72d | complete |
-| 2 | fixture-pivot | fixture-v1 | 0.500 (6/12) | 0.500 (6/12) | 1.000 (12/12) | 0.000 (0/12) | 0.800 (8/10) | 0.000 (0/12) | 0.000 (0/12) | not-run | unrecorded | 31604986d72d | complete |
-| 3 | fixture-keywords | fixture-v1 | 1.000 (12/12) | 0.000 (0/12) | 1.000 (12/12) | 0.000 (0/12) | 1.000 (10/10) | 0.000 (0/12) | 0.000 (0/12) | not-run | unrecorded | 31604986d72d | complete |
-| 4 | fixture-stub | fixture-v1 | 0.000 (0/12) | 0.000 (0/12) | 0.000 (0/12) | 0.000 (0/12) | 0.000 (0/10) | 1.000 (12/12) | 1.000 (12/12) | not-run | unrecorded | 31604986d72d | complete |
-| 5 | fixture-partial | fixture-v1 | 1.000 (6/6) | 1.000 (6/6) | 1.000 (6/6) | UNMEASURED | UNMEASURED | 0.000 (0/6) | 0.000 (0/6) | not-run | unrecorded | 31604986d72d | partial |
+| 1 | fixture-perfect | fixture-v1 | 1.000 (12/12) | 1.000 (12/12) | 1.000 (12/12) | 0.000 (0/12) | 1.000 (10/10) | 0.000 (0/12) | 0.000 (0/12) | not-run | unrecorded | 31604986d72d (artifact.bin) | complete |
+| 2 | fixture-pivot | fixture-v1 | 0.500 (6/12) | 0.500 (6/12) | 1.000 (12/12) | 0.000 (0/12) | 0.800 (8/10) | 0.000 (0/12) | 0.000 (0/12) | not-run | unrecorded | 31604986d72d (artifact.bin) | complete |
+| 3 | fixture-keywords | fixture-v1 | 1.000 (12/12) | 0.000 (0/12) | 1.000 (12/12) | 0.000 (0/12) | 1.000 (10/10) | 0.000 (0/12) | 0.000 (0/12) | not-run | unrecorded | 31604986d72d (artifact.bin) | complete |
+| 4 | fixture-stub | fixture-v1 | 0.000 (0/12) | 0.000 (0/12) | 0.000 (0/12) | 0.000 (0/12) | 0.000 (0/10) | 1.000 (12/12) | 1.000 (12/12) | not-run | unrecorded | 31604986d72d (artifact.bin) | complete |
+| 5 | fixture-partial | fixture-v1 | 1.000 (6/6) | 1.000 (6/6) | 1.000 (6/6) | UNMEASURED | UNMEASURED | 0.000 (0/6) | 0.000 (0/6) | not-run | unrecorded | 31604986d72d (artifact.bin) | partial |
 
 The `judge` column prints `not-run`, `anonymous (unpinned)` or `NAME VERSION`, and
 `NAME VERSION (unpinned)` when a judge declared part of an identity. The `truncated`
 column prints `TRUNCATED/FINISH-RECORDED`, or `unrecorded` when the answer files
 carried no `finish` field — which is the case here, because these fixture answers are
-hand-written.
+hand-written. The `artifact` column prints the first twelve hex characters of the
+digest **and the artifact file name** when the row recorded one: two arms of one model
+can differ only by that digest, so a table that showed the digest alone would let a
+reader hang one arm's numbers on the other's bytes.
 
 Read the table this way:
 
