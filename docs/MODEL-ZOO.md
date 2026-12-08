@@ -10,8 +10,12 @@ registers **six** lineages as required and reports `certified: 0`, `failed: 4`,
 `failed(reproduction): 1`, `unmeasured: 1`. A zoo that printed six "certified" cards
 today would be six fabricated positives, so every card below states what its packet
 actually measured and names the run that would change the status. Rows without a
-packet are marked unmeasured and are not offered as downloads; a row whose artifact
-does not come back from its own recipe is marked `failed(reproduction)`.
+packet are marked unmeasured and are not offered as downloads; a row is marked
+`failed(reproduction)` when an **arbitrary clean host** does not return its declared
+digest — a statement about reproducibility on someone else's machine, not about a
+broken recipe. The arm that carries that status today reproduces exactly on the host
+that produced it ("It does reproduce on the producing host", below), and host-dependent reduction order is enough to
+trigger it on a different one.
 
 Nothing here is a weight download. JdeWitt ships an **edit operation**, not model
 files: a card tells you which base to fetch, which artifact digest a measurement
@@ -227,7 +231,7 @@ A board is a suite and a verdict, not a certificate, so these arms are not cards
 above: they are the evidence the `qwen38-27b` row points at. Both of ours are in
 the repository. Read them as measurements of the **committed bytes**
 `d8e1a689…` — not as a property of the arm, which is `failed(reproduction)`
-because those bytes do not come back from its own recipe, and not as a
+because a clean host returns a different digest for the same recipe, and not as a
 measurement of the rebuild (`f5717e36…`), which no wave has been run on and which
 differs from the committed bytes by reduction order, not by recipe. A wave on
 different bytes would be evidence about a different arm, so these numbers stop at
