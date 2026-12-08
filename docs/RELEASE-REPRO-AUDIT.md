@@ -89,10 +89,10 @@ something else the contract declares is absent.
   and carries no path, so its hashes are reproducible only when the bytes are
   handed to it.
 - `qwen38-27b/spec.json` reproduces its artifact
-  (`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, (recorded in `verification/releases/matrix.json`)
+  (`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac` — `artifact.sha256` in `verification/releases/qwen38-27b/spec.json`,
   16,814,935,904 bytes) and its base
-  (`1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529`) from the (recorded in `verification/releases/matrix.json`)
-  files on this box, and fails on the eleven in-clone inputs the contract declares
+  (`1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` — `base.sha256` in `verification/releases/qwen38-27b/spec.json`)
+  from the files on this box, and fails on the eleven in-clone inputs the contract declares
   and the clone does not have yet: the five wave directories, the two shape
   audits, `drift.json`, `fidelity.json`, `degeneracy.json` and
   `token-ledger.json`. (Twelve blocking errors, not eleven: those eleven inputs plus
