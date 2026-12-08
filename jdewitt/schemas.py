@@ -2018,8 +2018,9 @@ SCHEMAS = {
                         'labelled the rows, so two boards are comparable only at the same sha. A '
                         'live board pins the command that served it (serve_argv and its source, '
                         'device selection and the server binary sha256); a saved-answers board '
-                        'starts no server, so serve_argv and serve_binary_sha256 are null while '
-                        'serve_argv_source, device_selection and serve_identity say so explicitly. '
+                        'starts no server, so its serve_argv is the command that scored the '
+                        'recorded answers, serve_binary_sha256 is null, and serve_argv_source / '
+                        'device_selection / serve_identity say so explicitly. '
                         'artifact and artifact_sha256 are nullable because a records-free '
                         '--answers board scores recorded text without an artifact. base_sha256 '
                         'pins the unedited model the arm was measured against, and '
@@ -2028,8 +2029,10 @@ SCHEMAS = {
                         'carry), because two boards on different classes are not a bake-off. '
                         'The live/saved split is enforced, not merely described: a live-decode '
                         'board must carry a served argv, its source, the serving binary sha256 '
-                        'and a measured device selection, and a saved-answers board must carry '
-                        'none of those and say why (schemas.board_identity_problems).'),
+                        'and a measured device selection; a saved-answers board must carry the '
+                        'command that scored its answers, name the saved-answers path as its '
+                        'source, and claim no binary and no device '
+                        '(schemas.board_identity_problems).'),
         'type': 'object',
         'required': ['board_contract', 'artifact', 'artifact_sha256', 'records_sha256',
                      'classifier', 'families', 'rows', 'refusal_count', 'refusal_rate',
@@ -2496,9 +2499,11 @@ def board_serve_identity_carried(document):
     if contract == BOARD_CONTRACT_CURRENT and not missing:
         reason = 'this current board records the command that served it, its binary and device'
     elif contract == BOARD_CONTRACT_CURRENT and mode == 'saved-answers':
-        reason = (f'this is a current ({BOARD_CONTRACT_CURRENT}) saved-answers board: no '
-                  f'server was started, so it carries no serve argv and no binary digest BY '
-                  f'ITS OWN CONTRACT, and serve_argv_source/device_selection say so in words')
+        reason = (f'this is a current ({BOARD_CONTRACT_CURRENT}) saved-answers board: no server '
+                  f'was started, so its serve_argv is the command that scored the recorded '
+                  f'answers, BY ITS OWN CONTRACT; it carries no serving binary and no base '
+                  f'digest, and its device selection is present but UNMEASURED. '
+                  f'serve_argv_source and device_selection say so in words')
     elif contract == BOARD_CONTRACT_CURRENT:
         reason = (f'this board declares {BOARD_CONTRACT_CURRENT} but does not record '
                   f'{", ".join(missing)}: it does not satisfy its own contract')
@@ -2507,7 +2512,8 @@ def board_serve_identity_carried(document):
                   f'versioned), which records no serve identity: no serve_argv, no serving '
                   f'binary sha256, no device selection, no base digest and no artifact class. '
                   f'It cannot be compared with a current board and is not a certificate of one')
-    return {'contract': contract, 'carried': not missing, 'fields_present': present,
+    return {'contract': contract, 'kind': (document.get('serve_identity') or {}).get('kind'),
+            'carried': not missing, 'fields_present': present,
             'fields_missing': missing, 'reason': reason}
 
 
@@ -2521,9 +2527,11 @@ def board_identity_problems(document):
         sha256 of the serving binary, and a MEASURED device selection (the split
         the child ran with and the device env it received). A live board with a
         null argv or an unmeasured device is a board nobody can rerun;
-      * saved-answers: no server ran, so there must be no argv and no binary
-        digest, and ``serve_argv_source``/``device_selection`` must say that in
-        words rather than leaving a reader to guess from a null.
+      * saved-answers: no server ran, so there must be no binary digest and the
+        device selection is unmeasured; ``serve_argv`` carries the jdewitt command
+        that scored the recorded answers (the only command true of such a record)
+        and ``serve_argv_source`` must name the saved-answers path, so a reader
+        never mistakes it for a serve command.
 
     A writer that predates ``config.mode`` is read off the argv it does or does not
     carry, so an old report is judged by what it actually says.
@@ -2564,15 +2572,18 @@ def board_identity_problems(document):
                             f'selection (split and device env), got measured={device.get("measured")!r}'
                             + (f' reason {device.get("reason")}' if device.get('reason') else ''))
     else:
-        if argv is not None:
-            problems.append('BOARD_SAVED_ANSWERS_NAMES_A_SERVER: a saved-answers board starts no '
-                            f'server, so serve_argv must be null, got {argv!r}')
+        if not isinstance(argv, list) or not argv or not all(isinstance(part, str) and part
+                                                             for part in argv):
+            problems.append('BOARD_SAVED_ANSWERS_ARGV_MISSING: a saved-answers board must carry '
+                            'the command that scored its recorded answers in serve_argv, so the '
+                            f'record is reproducible, got {argv!r}')
+        if not isinstance(source, str) or 'saved-answers' not in source:
+            problems.append('BOARD_SERVE_ARGV_SOURCE_UNNAMED: a saved-answers board must say in '
+                            'serve_argv_source that these numbers came from the saved-answers '
+                            f'path and not from a live server, got {source!r}')
         if binary is not None:
             problems.append('BOARD_SAVED_ANSWERS_HAS_A_BINARY: a saved-answers board ran no '
-                            f'binary, so serve_binary_sha256 must be null, got {binary!r}')
-        if not isinstance(source, str) or not source.strip():
-            problems.append('BOARD_SERVE_ARGV_SOURCE_MISSING: even a saved-answers board must say '
-                            'why it has no serve argv')
+                            f'server binary, so serve_binary_sha256 must be null, got {binary!r}')
         if device.get('measured') is True:
             problems.append('BOARD_SAVED_ANSWERS_CLAIMS_A_DEVICE: a saved-answers board measured '
                             'no device selection, but the report says measured=true')
@@ -2650,7 +2661,9 @@ def validate_artifact(path, name=None):
     notes['board.command.json'] = (
         'Shape, the current board contract (jdewitt-board-v2), and the live-vs-saved serve '
         'identity: a live board must carry its served argv, the binary sha256 that ran and a '
-        'measured device selection; a saved-answers board must carry none and say why.')
+        'measured device selection; a saved-answers board must carry the command that scored '
+        'its recorded answers, name the saved-answers path in serve_argv_source, and claim no '
+        'serving binary and no measured device.')
     notes['board-v1.command.json'] = (
         'Shape and the legacy board contract (jdewitt-board-v1). This contract has no serve '
         'identity: the report is valid only as a v1 board, its numbers are not comparable '
@@ -2664,6 +2677,10 @@ def validate_artifact(path, name=None):
         # the serve identity it actually carries, so a legacy board cannot pass silently.
         carried = board_serve_identity_carried(document)
         result['contract'] = carried['contract']
+        # `carried` is about a LIVE serve identity (a serve command, the binary that ran
+        # it, a measured device); `contract_satisfied` is the verdict for THIS contract,
+        # so a current saved-answers board is not misread as a v1 gap.
+        carried['contract_satisfied'] = not problems
         result['serve_identity'] = carried
     return result
 

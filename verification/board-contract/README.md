@@ -53,9 +53,15 @@ them pass.
 
 ## The five board reports that do not validate, and both counts
 
-`board-*.json` files under `verification/`: **39**. Two of those are
+At `3ddfe44`, `board-*.json` files under `verification/`: **39**. Two of those are
 `board-reads/boards/` sidecars that never carried rows (`$.artifact: required and
 missing`), so the board reports are **37** — and **32 of 37 validate**.
+
+`verification/board-v2/board-ours-f15s15-h800.json` adds one **current** report
+(`jdewitt-board-v2`, produced through the saved-answers path), so the counts are now
+40 files / 38 board reports / **33 validate — 32 legacy and 1 current**. The legacy
+column does not move: the same 32 validate and the same 5 fail, and none of the five
+became invalid through this work.
 
 The other **five** do not, under either contract, because they predate classifier
 identity. Each fails on exactly one field, `$.classifier`, and each was already

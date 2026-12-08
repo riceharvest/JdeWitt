@@ -281,25 +281,45 @@ def main():
     failures += problems('a report declaring no contract is not a current board',
                          declare_failures)
 
-    # ---- 4. a saved-answers board declares that no server ran -------------------
+    # ---- 4. a saved-answers board names the command that scored it --------------
+    # No server starts, so the only argv true of the record is the scoring command.
+    # The contract requires it and requires the source to say it is not a serve command.
+    scoring = ['jdewitt', 'board', '--answers', 'verification/eval-engine/fixtures/'
+               'loop-answers.jsonl', '--tokens', '32']
     saved = board_module.board(None, None, answers=str(ANSWERS), serve='unused',
                                families=1, prompts=8, tokens=32,
-                               perplexity_binary=str(tmp / 'no-such-llama-perplexity'))
+                               perplexity_binary=str(tmp / 'no-such-llama-perplexity'),
+                               scoring_argv=scoring)
     (tmp / 'saved.json').write_text(json.dumps(saved, indent=2))
     saved = json.loads((tmp / 'saved.json').read_text())
     saved_failures = []
-    if saved['serve_argv'] is not None or saved['serve_binary_sha256'] is not None:
-        saved_failures.append('a saved-answers board names a server it never started')
+    if saved['serve_argv'] != scoring:
+        saved_failures.append(f'serve_argv {saved["serve_argv"]!r} is not the scoring command')
+    if saved['serve_binary_sha256'] is not None:
+        saved_failures.append('a saved-answers board named a server binary that never ran')
     if 'saved-answers' not in str(saved['serve_argv_source']):
-        saved_failures.append(f'serve_argv_source does not say why: '
+        saved_failures.append(f'serve_argv_source does not name the saved-answers path: '
                               f'{saved["serve_argv_source"]!r}')
+    if 'not a serve command' not in str(saved['serve_argv_source']):
+        saved_failures.append('serve_argv_source does not say the argv is not a serve command')
     if (saved['device_selection'] or {}).get('measured') is not False:
         saved_failures.append('a saved-answers board claims a measured device selection')
     try:
         enforce('board', saved)
     except ValueError as error:
         saved_failures.append(f'a saved-answers board violates its own contract: {error}')
-    failures += problems('saved-answers board -> no argv, no binary, says why', saved_failures)
+    # ... and a saved board that reports no scoring command is refused.
+    anonymous = dict(saved, serve_argv=None)
+    refused_anonymous = None
+    try:
+        enforce('board', anonymous)
+    except ValueError as error:
+        refused_anonymous = str(error)
+    if refused_anonymous is None or 'BOARD_SAVED_ANSWERS_ARGV_MISSING' not in refused_anonymous:
+        saved_failures.append(f'a saved-answers board with no argv was accepted: '
+                              f'{refused_anonymous!r}')
+    failures += problems('saved-answers board -> the scoring command, named as such',
+                         saved_failures)
 
     print()
     if failures:

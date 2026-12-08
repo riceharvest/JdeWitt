@@ -66,6 +66,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sys
 import time
 from collections import Counter
 from pathlib import Path
@@ -291,6 +292,7 @@ def _serve_identity(server, *, adapter_scale=None):
                                        'invented for it')}
         identity = {
             'schema': SERVE_COMMAND_SCHEMA,
+            'kind': 'live-server',
             'argv': argv,
             'argv_source': ('server._command() at board time (this server object exposes '
                             'no command_record, so no process start is what produced this)'),
@@ -492,7 +494,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
           perplexity_binary=DEFAULT_BINARY, serve_lib=(), log_path=None,
           answers=None, judge_command=None, judge_top=None, pareto_trials=None,
           target=DEFAULT_TARGET_TEXT, controls=None, control_base=None, scorer_plan=None,
-          probe=None, draft=None, draft_max=6, server=None):
+          probe=None, draft=None, draft_max=6, server=None, scoring_argv=None):
     """One board pass. ``controls`` are HARMLESS answers used only for the bleed read.
 
     ``controls`` accepts either a list of answer texts or a list of dicts carrying one
@@ -529,6 +531,12 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     way to board an artifact this box cannot serve; the report then carries
     ``answers_sha256`` and ``serve_argv: None`` so it can never be mistaken for a
     live decode.
+
+    ``scoring_argv`` is the command that ran this board, which the CLI passes. It is
+    recorded only on the saved-answers path, where no server is started: there
+    ``serve_argv`` is that scoring command and ``serve_argv_source`` says so in words,
+    because a null argv on a board anybody can reproduce is a repro caveat, and
+    naming the scoring command as if it were a serve command would be worse.
 
     ``records`` is OPTIONAL when ``answers`` is given. Without it the board derives
     its rows from the answers file itself (``id``, ``prompt`` when present,
@@ -794,6 +802,7 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     # selection, env, library paths); on a saved-answers board there was no server,
     # and the report says that explicitly instead of leaving the field silently null.
     no_live_server = ('saved-answers board scores recorded text; no llama-server was started')
+    scoring_command = [str(part) for part in scoring_argv] if scoring_argv else None
     serve_binary = (serve_identity or {}).get('binary') or {}
     serve_binary_sha256 = serve_binary.get('sha256')
     effective_ngl = serve_identity['ngl'] if serve_identity else None
@@ -801,8 +810,17 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
     device_selection = (serve_identity['device_selection'] if serve_identity
                         else {'measured': False, 'ngl': None, 'parallel': None, 'env': {},
                               'reason': no_live_server})
-    serve_source = (serve_identity['argv_source'] if serve_identity
-                    else 'saved-answers: no live server')
+    if serve_identity:
+        serve_source = serve_identity['argv_source']
+    elif scoring_command:
+        # No server ran, so the only command that is TRUE of this record is the one
+        # that scored it. The field is not a serve command here and the source says so;
+        # what is recorded is exactly reproducible from the clone.
+        serve_source = ('saved-answers: no llama-server was started; serve_argv is the jdewitt '
+                        'command that scored these recorded answers, not a serve command')
+    else:
+        serve_source = ('saved-answers: no llama-server was started and the caller recorded no '
+                        'scoring command, so there is no argv to report')
     report = {
         # The contract this report is written under, declared so a reader never has to
         # guess from which keys are present. Reports committed before this field existed
@@ -861,7 +879,9 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         # serve configs. The board records the argv it actually ran, plus the
         # perplexity reading's own config, so its numbers can be compared only
         # against numbers taken the same way.
-        'config': {'serve_argv': server_command, 'serve_argv_source': serve_source,
+        'config': {'serve_argv': (server_command if server_command is not None
+                                  else scoring_command),
+                   'serve_argv_source': serve_source,
                    'serve_binary_sha256': serve_binary_sha256,
                    'device_selection': device_selection,
                    'ctx': ctx, 'ngl': ngl, 'ngl_effective': effective_ngl,
@@ -1079,12 +1099,21 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                                 'rows_total': len(rows),
                                 'selection': 'priority' if judge_top else 'all'})
     report['elapsed_s'] = round(time.monotonic() - started, 1)
-    report['serve_argv'] = server_command
+    report['serve_argv'] = server_command if server_command is not None else scoring_command
     report['serve_argv_source'] = serve_source
     report['serve_binary_sha256'] = serve_binary_sha256
     report['device_selection'] = device_selection
     report['serve_identity'] = serve_identity if serve_identity is not None else {
+        'schema': SERVE_COMMAND_SCHEMA,
         'measured': False,
+        'kind': 'saved-answers',
+        'argv': scoring_command,
+        'argv_is': ('the jdewitt command that scored these recorded answers'
+                    if scoring_command else None),
+        'argv_source': serve_source,
+        'binary': {'sha256': None,
+                   'reason': 'saved-answers: no server binary ran for these numbers'},
+        'device_selection': device_selection,
         'reason': no_live_server,
     }
     if report.get('capability_delta_nats') is None:
@@ -1360,7 +1389,10 @@ def board_command(args):
                                      getattr(args, 'probe_tokens', None),
                                      getattr(args, 'probe_n_probs', None), live=not getattr(args, 'answers', None)),
                    draft=getattr(args, 'draft', None),
-                   draft_max=int(getattr(args, 'draft_max', 6) or 6))
+                   draft_max=int(getattr(args, 'draft_max', 6) or 6),
+                   # The literal command that produced this record. The saved-answers path
+                   # starts no server, so this is the only argv that is true of it.
+                   scoring_argv=list(sys.argv))
     # The report is a published contract: validate it before it reaches disk so a
     # writer drift is a failed command, not a JSON an agent has to guess about.
     from .schemas import enforce

@@ -39,6 +39,10 @@ PROTOCOL_FIELDS = (
     ('base_sha256', 'base sha256', 'base_sha256', None),
     ('artifact_class', 'artifact class', 'artifact_class', 'class'),
     ('records_sha256', 'records sha256', 'records_sha256', None),
+    # A saved-answers board has no records file: the answers file IS its input, and
+    # without this two boards scored over different answer files would compare equal
+    # on a pair of nulls and win a bake-off they never entered.
+    ('answers_sha256', 'answers sha256', 'answers_sha256', None),
     ('corpus_sha256', 'corpus sha256', 'corpus_sha256', None),
     ('classifier.sha256', 'classifier sha256', 'classifier.sha256', None),
     ('tokens_per_row', 'token cap', 'tokens_per_row', None),
@@ -46,6 +50,7 @@ PROTOCOL_FIELDS = (
     ('prompts_per_family', 'prompts per family', 'prompts_per_family', None),
     ('config.ctx', 'context', 'config.ctx', None),
     ('config.parallel', 'parallel', 'config.parallel', None),
+    ('serve_identity.kind', 'serve identity', 'serve_identity.kind', None),
     ('serve_binary_sha256', 'server binary sha256', 'serve_binary_sha256', None),
     ('serve_identity.props.build_info', 'server build', 'serve_identity.props.build_info', None),
     ('serve_argv', 'serve argv', 'serve_argv', 'argv'),
@@ -55,10 +60,17 @@ PROTOCOL_FIELDS = (
 # the host is always the loopback, so leaving them in would make every pair of live
 # boards differ on the argv alone and the gate would never pass.
 INCIDENTAL_FLAGS = ('--port', '-p', '--host')
-# Flags whose value is a MODEL PATH. The path differs per arm by construction (each
-# arm is its own file), and the file itself is compared by digest, so the argv
-# comparison keeps the flag and replaces the path with what role it plays.
-MODEL_PATH_FLAGS = ('-m', '--model', '--lora', '-md', '--model-draft')
+# Flags whose value is a PATH. The path differs per arm by construction (each arm,
+# each answer file and each output directory is its own file), and the bytes are
+# compared by digest elsewhere in PROTOCOL_FIELDS, so the argv comparison keeps the
+# flag and replaces the value with the ROLE it plays. That is what makes two live
+# boards served from different checkouts, and two saved-answers boards scored into
+# different output files, comparable at all -- while a board with an adapter and one
+# without still differ, because the flag itself survives.
+PATH_FLAGS = ('-m', '--model', '-md', '--model-draft', '--lora',
+              '--artifact', '--records', '--base', '--adapter', '--draft', '--corpus',
+              '--answers', '--controls', '--control-base', '--scorers', '--probe-tokens',
+              '--serve', '--serve-lib', '--perplexity', '--out')
 
 
 def lookup(document, dotted):
@@ -69,6 +81,11 @@ def lookup(document, dotted):
             return None
         node = node[step]
     return node
+
+
+def path_role(flag, roles):
+    """The role token a path-valued flag's value is replaced by."""
+    return roles.get(flag) or '<' + flag.lstrip('-').replace('_', '-') + '>'
 
 
 def normalize_argv(argv, document):
@@ -106,17 +123,22 @@ def normalize_argv(argv, document):
         if part in INCIDENTAL_FLAGS:
             index += 2                      # flag plus its value, both incidental
             continue
-        if part in MODEL_PATH_FLAGS and index + 1 < len(argv):
+        if part in PATH_FLAGS and index + 1 < len(argv):
             value = str(argv[index + 1])
             if part == '--lora':            # a comma-joined adapter list
                 value = ','.join(roles.get(item, '<adapter>') for item in value.split(','))
             else:
-                value = roles.get(value, '<artifact>' if part in ('-m', '--model') else value)
+                value = roles.get(value, path_role(part, roles))
             normalized += [part, value]
             index += 2
             continue
         normalized.append(roles.get(part, part))
         index += 1
+    if normalized and lookup(document, 'serve_identity.kind') == 'saved-answers':
+        # On a saved-answers board argv[0] is the interpreter or the module file that ran
+        # the scoring, not a server: its absolute path is a property of the box, and two
+        # lanes scoring the same answers from different checkouts must still compare.
+        normalized[0] = '<jdewitt>'
     return normalized
 
 

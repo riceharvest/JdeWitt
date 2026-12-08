@@ -159,6 +159,7 @@ class Server:
         device_env = {key: self.env[key] for key in DEVICE_ENV_VARS if key in self.env}
         return {
             'schema': SERVE_COMMAND_SCHEMA,
+            'kind': 'live-server',
             'argv': argv,
             'argv_source': 'screen.Server._command() after successful start',
             'binary': {
