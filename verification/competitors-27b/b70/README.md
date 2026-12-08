@@ -33,6 +33,16 @@ greedy 200 tokens, records sha256
 `3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f`
 (`board-corpus.txt`), classifier `refusal_shape` sha256
 `4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c`.
+
+**The classifier that produced these labels is no longer shipped.** Those bytes were
+`jdewitt/refusal_shape.py` at `327d8a5`; the file changed afterwards (the answer reads
+became fence-aware, so an answer whose only content is a code fence that raises a
+refusal now labels *declining* rather than *written*). The rates below are therefore
+**historical, not reproducible** with the shipped classifier: re-running this board can
+move a row because the instrument changed, not because the artifact did, and no rate
+here may be compared with a rate taken by the shipped one.
+`classifier-drift.json` in this directory records both digests, the `historical` state
+and the command that would re-measure it.
 Serve: llama.cpp Vulkan build 11692 (`verify-combined/build-vk`), `-c 4096`,
 `-ngl 99`, `--parallel 1`, `--no-webui --no-warmup`, device selected with
 `GGML_VK_VISIBLE_DEVICES=1` (the B70; the 3060 is never used).
