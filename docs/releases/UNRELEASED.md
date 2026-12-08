@@ -102,6 +102,13 @@ commit that carries the change; `git log --oneline 0732bee..<cut>` reproduces th
   and is immutable. If this cut is not uploaded (no token, no decision), say so in the notes
   rather than implying a published history that does not exist; if it is uploaded, record the
   upload time, the host it ran from, and that no signature exists yet.
+- **The PyPI listing must not repeat `0.2.0`'s "not published" text.** The 0.2.0 long
+  description still says `pip install jdewitt` does not work and points at a
+  `docs/releases/…whl` path only a clone has (dogfood F24). That text is frozen with the
+  published artifact and cannot be edited; the fix is the next release's description, which
+  must open with the install line, name the index as live, and carry the wheel's own digests
+  rather than a repo-relative path. Check it by pasting the rendered description into a clean
+  venv before uploading, not after.
 
 ## To cut this
 
