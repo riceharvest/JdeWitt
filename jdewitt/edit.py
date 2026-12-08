@@ -93,13 +93,23 @@ def _digest_is_hex64(value):
         character in '0123456789abcdef' for character in value)
 
 
-def require_record_identity(report):
+def require_record_identity(report, extra_inputs=()):
     """Refuse a record that cannot name its inputs, its base or the bytes it wrote.
 
     This is the record contract, enforced where the record is made rather than
     documented and hoped for: a path-only record is worse than no record, because
     it reads as evidence. Raises ``RECORD_IDENTITY_MISSING`` naming every field
     that is absent, so a caller can fix all of them at once.
+
+    ``extra_inputs`` is how an operator *extends* this contract instead of running a
+    sibling check beside it: each entry is either ``'name'``, whose triple lives in
+    ``report['inputs']`` as ``name``/``name_sha256``/``name_bytes``, or
+    ``('block', 'name')``, whose triple lives in ``report[block]`` under those same
+    three keys. `edit --conditional-spec` passes ``(('conditional', 'spec'),)``, so
+    the spec bytes are required by the one contract rather than by a second function
+    in the CLI -- a parallel check leaves the shared one satisfiable by deleting the
+    field it was supposed to protect. The code and the wording stay this function's,
+    so a caller branches on one vocabulary.
     """
     from .errors import EditRefused
 
@@ -121,6 +131,24 @@ def require_record_identity(report):
             missing.append(f'inputs.{key}_sha256')
         if type(inputs.get(f'{key}_bytes')) is not int:
             missing.append(f'inputs.{key}_bytes')
+    for entry in extra_inputs or ():
+        if isinstance(entry, str):
+            block, key, prefix = inputs, entry, 'inputs.'
+        elif isinstance(entry, (tuple, list)) and len(entry) == 2:
+            block_name, key = entry
+            block, prefix = (report.get(block_name) or {}), f'{block_name}.'
+        else:
+            raise ValueError(
+                'extra_inputs takes a key or a (block, key) pair; '
+                f'{entry!r} is neither, so the record contract cannot be extended by it')
+        if block.get(key) is None:
+            # Same rule as a built-in operand: the path is what names the operand, and
+            # a digest without one would identify bytes nothing points at.
+            missing.append(f'{prefix}{key}')
+        if not _digest_is_hex64(block.get(f'{key}_sha256')):
+            missing.append(f'{prefix}{key}_sha256')
+        if type(block.get(f'{key}_bytes')) is not int:
+            missing.append(f'{prefix}{key}_bytes')
     runtime = report.get('runtime') or {}
     # Every field must be PRESENT and say something, including "unknown": an
     # absent distribution is None with the reason on the block, never guessed.
