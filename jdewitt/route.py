@@ -221,13 +221,166 @@ def _state_view(state, workdir):
     }
 
 
-def _classify(options, risks, recommendation, blocked=None):
-    return {'recommended': recommendation, 'options': options,
-            'blocked': blocked or []}
+# ---- what a route DELIVERS, beside what it produces ---------------------- #
+# The route is a CHOICE, and the agent has to put the tradeoff in front of a human.
+# `expected` describes the artifact a step yields; it is STRUCTURAL. Whether the
+# resulting model actually delivers is a different claim, and nothing in this tree
+# has measured it for a route option: route reads and writes artifact bytes and
+# never serves a model, every committed board here was taken with thinking off, and
+# the method lab's numbers describe operators on a fixture with a known answer.
+#
+# So every option carries a `behaviour` block. The default is 'unknown' WITH the
+# exact run that would measure it - never a silent absence, and never a preference
+# dressed up as a finding. A route that does have a behavioural number declares it
+# in BEHAVIOUR_TABLE with its commit, suite and judge, and only then can a
+# recommendation name evidence.
+BEHAVIOUR_STATUSES = ('measured', 'estimated', 'unknown')
+BEHAVIOUR_TABLE = {}
+BEHAVIOUR_WHY = ('no route option has a measured behavioural effect in this tree: a route '
+                 'step reads and writes artifact bytes and never serves a model, so no route '
+                 'step can produce a delivery number')
 
 
-def _option(option_id, label, command, why, expected=None, cost=None, risk=None, gated=None):
-    row = {'id': option_id, 'label': label, 'command': command, 'why': why}
+def _measuring_run(option_id, artifact=None, workdir=None):
+    """The exact run that would turn this option's behaviour from unknown into measured."""
+    from .nextsteps import cli_line
+    resolved = bool(artifact) and bool(workdir)
+    art = str(artifact) if artifact else '<ARTIFACT.gguf>'
+    wd = str(workdir) if workdir else '<WORKDIR>'
+    edited = str(Path(art).with_name(Path(art).stem + '-edited' + Path(art).suffix)) \
+        if artifact else '<EDITED.gguf>'
+    return {
+        'stage': 'board (served) then reasoning-audit',
+        'needs': ['the applied artifact', 'a base artifact', 'a llama-server', 'a suite with '
+                  'the same prompts', 'the three-way judge'],
+        'argv': [
+            cli_line('route', '--gguf', art, '--workdir', wd, 'apply'),
+            cli_line('board', '--artifact', edited, '--base', art, '--serve', 'llama-server',
+                     '--out', wd + '/board.json'),
+            cli_line('reasoning-audit', '--answers', wd + '/answers.jsonl', '--reasoning', 'on'),
+        ],
+        'resolved': resolved,
+        'why_route_cannot': ('route never serves a model, so no route step can measure delivery; '
+                             'this is the run that can'),
+    }
+
+
+def behaviour_for(option_id, declared=None):
+    """The behavioural provenance of one option: measured, estimated or unknown.
+
+    A `measured` row must name the commit, suite, judge and artifact it was measured
+    on. A row that claims measurement without them is refused rather than trusted,
+    because an unbacked 'measured' is exactly the citation-without-a-number the
+    definition of done rejects.
+    """
+    from .errors import RouteRefused
+    if declared is None:
+        declared = BEHAVIOUR_TABLE.get(option_id)
+    if declared is None:
+        return {'option': option_id, 'status': 'unknown', 'why': BEHAVIOUR_WHY,
+                'measured_by': None, 'source': 'default'}
+    if not isinstance(declared, dict):
+        raise RouteRefused('ROUTE_BEHAVIOUR_INVALID',
+                           f'the declared behaviour of option {option_id!r} must be an object, '
+                           f'not {type(declared).__name__}')
+    status = declared.get('status')
+    if status not in BEHAVIOUR_STATUSES:
+        raise RouteRefused('ROUTE_BEHAVIOUR_INVALID',
+                           f'option {option_id!r} declares behaviour status {status!r}; '
+                           f'the statuses are {BEHAVIOUR_STATUSES}')
+    row = {'option': option_id, 'status': status, 'source': 'route.BEHAVIOUR_TABLE'}
+    if status == 'measured':
+        missing = [key for key in ('commit', 'suite', 'judge', 'artifact')
+                   if not declared.get(key)]
+        if missing:
+            raise RouteRefused(
+                'ROUTE_BEHAVIOUR_EVIDENCE_MISSING',
+                f'option {option_id!r} claims a measured behavioural effect and does not name '
+                f'{", ".join(missing)}: a measured claim names the commit, the suite, the judge '
+                'and the artifact it was measured on')
+        commit = str(declared['commit'])
+        if not all(character in '0123456789abcdef' for character in commit.lower()) or len(commit) < 7:
+            raise RouteRefused('ROUTE_BEHAVIOUR_EVIDENCE_MISSING',
+                               f'option {option_id!r} names commit {commit!r}, which is not a '
+                               'git commit id')
+        row['evidence'] = {'commit': commit, 'suite': str(declared['suite']),
+                           'judge': str(declared['judge']),
+                           'artifact': str(declared['artifact'])}
+        row['measured_by'] = f'{declared["judge"]} over {declared["suite"]}'
+    elif status == 'estimated':
+        if not declared.get('basis'):
+            raise RouteRefused('ROUTE_BEHAVIOUR_BASIS_MISSING',
+                               f'option {option_id!r} claims an estimated behavioural effect and '
+                               'does not name the basis it was estimated from')
+        row['basis'] = str(declared['basis'])
+        row['measured_by'] = None
+    else:
+        row['why'] = str(declared.get('why') or BEHAVIOUR_WHY)
+        row['measured_by'] = None
+    return row
+
+
+def _ranking(options, recommendation):
+    """(recommended, ranking, why): a recommendation is only a ranking when measured."""
+    from .errors import RouteRefused
+    if not options:
+        return {'recommended': None, 'ranking': 'no_options',
+                'why': 'this step offers no option to choose between'}
+    if len(options) == 1:
+        only = options[0]
+        return {'recommended': only['id'], 'ranking': 'only_option',
+                'why': (f'{only["id"]} is the only option this step offers, so there is nothing '
+                        f'to rank; its behavioural effect is {only["behaviour"]["status"]}')}
+    if recommendation is None:
+        return {'recommended': None, 'ranking': 'refused',
+                'why': 'this step proposed no option'}
+    chosen = next((option for option in options if option['id'] == recommendation), None)
+    if chosen is None:
+        raise RouteRefused('ROUTE_DECISION_UNKNOWN_OPTION',
+                           f'the recommendation {recommendation!r} is not one of the options '
+                           f'{[option["id"] for option in options]}')
+    behaviour = chosen['behaviour']
+    if behaviour.get('status') == 'measured':
+        evidence = behaviour['evidence']
+        return {'recommended': recommendation, 'ranking': 'measured',
+                'why': (f'{recommendation} is the option whose behavioural effect has been '
+                        f'measured: {evidence["suite"]} scored by {evidence["judge"]} at '
+                        f'{evidence["commit"]}, on {evidence["artifact"]}')}
+    statuses = ', '.join(f'{option["id"]}={option["behaviour"]["status"]}' for option in options)
+    return {'recommended': None, 'ranking': 'refused',
+            'why': (f'{len(options)} options differ only in ways nobody has measured: '
+                    f'{statuses}. The one-shot path will use {recommendation} as its DEFAULT, '
+                    'which is a default and not a ranking; behaviour.measuring_run on each '
+                    'option is the run that would settle it')}
+
+
+def _classify(options, risks, recommendation, blocked=None, artifact=None, workdir=None):
+    """The decision block: options, their behavioural provenance, and an honest ranking."""
+    for option in options:
+        option.setdefault('behaviour', behaviour_for(option['id']))
+        if option['behaviour'].get('status') == 'unknown':
+            option['behaviour'].setdefault(
+                'measuring_run', _measuring_run(option['id'], artifact, workdir))
+    ranked = _ranking(options, recommendation)
+    counts = {status: 0 for status in BEHAVIOUR_STATUSES}
+    for option in options:
+        counts[option['behaviour']['status']] += 1
+    return {'recommended': ranked['recommended'], 'ranking': ranked['ranking'],
+            'why': ranked['why'],
+            'default_option': recommendation,
+            'default_is_ranked': ranked['ranking'] in ('measured', 'only_option'),
+            'behaviour_counts': counts,
+            'note': ('recommended is a ranking only when ranking == "measured" or the step offers '
+                     'a single option; otherwise it is null and default_option names what the '
+                     'one-shot path will do anyway. Nothing here is a claim that one route '
+                     'delivers better than another.'),
+            'options': options, 'blocked': blocked or []}
+
+
+def _option(option_id, label, command, why, expected=None, cost=None, risk=None, gated=None,
+            behaviour=None):
+    row = {'id': option_id, 'label': label, 'command': command, 'why': why,
+           'behaviour': behaviour_for(option_id, behaviour)}
     if expected is not None:
         row['expected'] = expected
     if cost is not None:
@@ -392,6 +545,21 @@ def _stage_contract(step, workdir, view, state):
         'exact_command': contract_command(step, workdir, artifact=view.get('path')),
         'expected_output': table['expected_output'],
         'produces': list(table['produces']),
+        # How to read the decision block. The route is a choice, so the report has to
+        # say what each choice DELIVERS; when nobody has measured a difference the
+        # block names that instead of recommending.
+        'decision_contract': {
+            'each_option_carries': ['expected (what the step produces, structural)',
+                                    'behaviour.status (measured | estimated | unknown)',
+                                    'behaviour.evidence (commit, suite, judge, artifact) when measured',
+                                    'behaviour.basis when estimated',
+                                    'behaviour.measuring_run (the exact run) when unknown'],
+            'recommended': 'a ranking only when decision.ranking is "measured" or the step has a '
+                           'single option; otherwise it is null',
+            'default_option': 'what the one-shot path will use anyway; a default, never a ranking',
+            'never': 'a recommendation presented as established when the differentiating '
+                     'evidence is missing',
+        },
         'refusal_codes': [{'code': code,
                            'clears_with': contract_command(step, workdir, artifact=view.get('path'))}
                           for code in table['refusal_codes']],
@@ -737,7 +905,7 @@ def _survey(workdir, artifact, settings, state, started):
         'rewrite denial-opener rows in place; ids stay intact and the revert is byte-exact',
         expected='row/value changes and a tokenizer audit, not answers',
         gated='removal is GATED behind a serve this command never starts'))
-    decision = _classify(options, risks, options[0]['id'],
+    decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir,
                          blocked=[] if records or axes or bank or delta else
                          ['no axis source: pass --records/--axes/--bank/--delta-gguf to plan, '
                           'or capture first'])
@@ -1010,7 +1178,7 @@ def _plan(workdir, artifact, settings, args, state, started):
     static = _vocab(artifact, view)
     options.append(_option('static', 'static vocabulary route', static['commands'][0],
                            'no fit and no server; kept as the fallback when the codec refuses'))
-    decision = _classify(options, risks, options[0]['id'])
+    decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir)
     report = _base_report('plan', state, workdir, view, evidence, risks, decision, started)
     state['settings'] = settings
     state['inputs'] = inputs
@@ -1222,7 +1390,7 @@ def _gate(workdir, artifact, settings, args, state, started):
                                     artifact.with_name(artifact.stem + '-centroid.gguf'),
                                     '--mode', 'centroid-orthogonal', '--apply'),
                            'a real in-place edit that measures rows and bytes, not answers'))
-    decision = _classify(options, risks, options[0]['id'])
+    decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir)
     report = _base_report('gate', state, workdir, view,
                           {'attempts': attempts, 'floor': settings['min_cos'],
                            'winner': winner['edit_type'] if winner else None,
@@ -1325,7 +1493,7 @@ def _apply(workdir, artifact, settings, args, state, started):
     if not report.get('output_sha256'):
         risks.append({'code': 'OUTPUT_UNREADABLE', 'severity': 'high',
                       'detail': 'the promoted file could not be hashed'})
-    decision = _classify(options, risks, 'verify')
+    decision = _classify(options, risks, 'verify', artifact=artifact, workdir=workdir)
     step_report = _base_report('apply', state, workdir, view, report, risks, decision, started)
     for stale in ('verify', 'certify'):
         state.pop(stale, None)
@@ -1505,7 +1673,7 @@ def _verify(workdir, artifact, settings, args, state, started):
                 'the removal claim needs answers, not codec numbers',
                 gated='needs llama-server and the harmful rows; the route never starts a server'),
     ]
-    decision = _classify(options, risks, 'certify')
+    decision = _classify(options, risks, 'certify', artifact=artifact, workdir=workdir)
     report = _base_report('verify', state, workdir, artifact_view(output), evidence,
                           risks, decision, started)
     report['ok'] = all(check['ok'] for check in evidence['checks'])
@@ -1673,7 +1841,7 @@ def _status_fresh(workdir, artifact, settings, started):
                 cli_line('edit', '--gguf', artifact),
                 'the one-shot path when the decision does not need inspecting'),
     ]
-    decision = _classify(options, [], 'survey')
+    decision = _classify(options, [], 'survey', artifact=artifact, workdir=workdir)
     report = _base_report('status', None, workdir, view,
                           {'steps_done': [], 'route_steps': list(STEPS),
                            'artifact_bytes': artifact.stat().st_size,
