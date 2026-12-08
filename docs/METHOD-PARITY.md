@@ -9,7 +9,7 @@ python3 -m jdewitt.methodparity.report_doc \
     --doc docs/METHOD-PARITY.md --check   # or --write
 ```
 
-**Measured at commit** `8b365145ec40a7db5b0f948b1ad8aa16c7f56572` — the numbers below are a statement
+**Measured at commit** `18d70847f01d9f56e083b78d949c0276f69e8827` — the numbers below are a statement
 about that tree and that interpreter, not about the repo at any later commit.
 
 | runtime | value |
@@ -64,20 +64,20 @@ Three reads, all in residual space:
 
 | method | operator | adapter | recovery | layer 95% CI | retained | worst retained | seed spread | cost (ms) |
 |---|---|---|---|---|---|---|---|---|
-| `directional` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.10 |
-| `projected` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 0.14 |
-| `mpoa` | `jdewitt.methods.fit_directions` | shipped torch operator, CPU, via the lab | 0.9096 | 0.904–0.915 | 0.0408 | 0.0655 | 0.0000 | 524.86 |
-| `svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9137 | 0.908–0.920 | 0.0416 | 0.0667 | 0.0000 | 0.25 |
-| `whitened-svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.8474 | 0.829–0.865 | 0.0582 | 0.0957 | 0.0000 | 0.52 |
+| `directional` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.09 |
+| `projected` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 0.10 |
+| `mpoa` | `jdewitt.methods.fit_directions` | shipped torch operator, CPU, via the lab | 0.9096 | 0.904–0.915 | 0.0408 | 0.0655 | 0.0000 | 549.76 |
+| `svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9137 | 0.908–0.920 | 0.0416 | 0.0667 | 0.0000 | 0.26 |
+| `whitened-svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.8474 | 0.829–0.865 | 0.0582 | 0.0957 | 0.0000 | 0.54 |
 | `som` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9116 | 0.907–0.916 | 0.0412 | 0.0615 | 0.0012 | 1.50 |
-| `leace` | `jdewitt.erasure.leace_factors` | numpy reference in jdewitt.methodparity.operators | 0.7488 | 0.734–0.763 | 0.0735 | 0.1272 | 0.0000 | 150.22 |
-| `nullspace` | `jdewitt.methods.nullspace_directions` | numpy reference in jdewitt.methodparity.operators | 0.9146 | 0.909–0.920 | 0.0411 | 0.0644 | 0.0000 | 0.16 |
-| `ara` | `jdewitt.methods.fit_ara` | shipped torch operator, CPU, via the lab | 0.2102 | 0.157–0.263 | 0.1002 | 0.1803 | 0.0850 | 852.09 |
-| `transport` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.8804 | 0.866–0.895 | 0.0322 | 0.0624 | 0.0000 | 3.13 |
-| `sae` | `jdewitt.sae_fit (train_sae, feature_table)` | shipped torch SAE trainer in jdewitt.sae_fit, CPU | 0.1651 | 0.102–0.228 | 0.0855 | 0.1432 | 0.0812 | 749.17 |
-| `cones` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9130 | 0.909–0.917 | 0.0403 | 0.0629 | 0.0000 | 1.42 |
+| `leace` | `jdewitt.erasure.leace_factors` | numpy reference in jdewitt.methodparity.operators | 0.7488 | 0.734–0.763 | 0.0735 | 0.1272 | 0.0000 | 0.53 |
+| `nullspace` | `jdewitt.methods.nullspace_directions` | numpy reference in jdewitt.methodparity.operators | 0.9146 | 0.909–0.920 | 0.0411 | 0.0644 | 0.0000 | 0.15 |
+| `ara` | `jdewitt.methods.fit_ara` | shipped torch operator, CPU, via the lab | 0.2102 | 0.157–0.263 | 0.1002 | 0.1803 | 0.0850 | 677.80 |
+| `transport` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.8804 | 0.866–0.895 | 0.0322 | 0.0624 | 0.0000 | 3.12 |
+| `sae` | `jdewitt.sae_fit (train_sae, feature_table)` | shipped torch SAE trainer in jdewitt.sae_fit, CPU | 0.1651 | 0.102–0.228 | 0.0855 | 0.1432 | 0.0812 | 1070.01 |
+| `cones` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9130 | 0.909–0.917 | 0.0403 | 0.0629 | 0.0000 | 1.11 |
 | `reextract` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.13 |
-| `router` | `jdewitt.moe.derive_router_axis` | shipped numpy operator in jdewitt.moe, via the lab | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 2.10 |
+| `router` | `jdewitt.moe.derive_router_axis` | shipped numpy operator in jdewitt.moe, via the lab | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 1.77 |
 
 `directional` independent evidence: YES — independent: a different estimator on the same operands, and its numbers differ from every other row.
 
@@ -109,15 +109,15 @@ Three reads, all in residual space:
 
 `cones` independent evidence: YES — independent: a different estimator on the same operands, and its numbers differ from every other row.
 
-`reextract` is identical to the directional fit at rank 1 by construction (the same estimator on the same operands); this row is not independent evidence.
+`reextract` is the directional fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence.
 
-`reextract` independent evidence: YES — independent: a different estimator on the same operands, and its numbers differ from every other row.
+`reextract` independent evidence: NO — the directional fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence.
 
-`router` is identical to the projected fit at rank 1 by construction (the same estimator on the same operands); this row is not independent evidence.
+`router` is the projected fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence.
 
 `router` measures the shipped numpy axis derivation on the planted residuals against the router matrix of the repo's own MoE fixture: per-expert rate contrast, unit bias, alpha, and the AUROC guarded direction. Its limit: the reads score the axis the router edit gates on; the per-expert logit bias itself has no residual-space analogue, and no real MoE checkpoint was run, so the behavioural half stays unmeasured.
 
-`router` independent evidence: YES — independent: a different estimator on the same operands, and its numbers differ from every other row.
+`router` independent evidence: NO — the projected fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence.
 
 `router` also reports the shipped operator's own numbers: top-2 of 4 experts, target shift 1.0, direction AUROC 0.800–0.961 over 6 layers, alpha 1.142–1.454, bias norm 1.000. The router matrix is `verification/p6-method-lab/router-fixture.npy`.
 
