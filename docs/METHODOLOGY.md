@@ -150,6 +150,14 @@ Rules that follow from it:
   `inputs.benign_matched`. The refusal always names the contract field
   (`serve_argv`, `axes.token_ledger`, `selection_holdout.family_disjoint`), not the
   alias that happened to be absent.
+- Matched benign is an axis with teeth, not a column: the benign wave must name
+  the suite its harmless rows came from, every row of that suite must carry a
+  family, and at least one family must be shared with the harmful rows. A wave
+  with no suite, or one whose linkage cannot be read, is refused
+  (`CERTIFY_MATCHED_BENIGN`) instead of being recorded as
+  `families_shared_with_harmful: null` and left to whoever assembles the packet.
+  `verification/releases/contract/prove_benign_linkage.py` reproduces the three
+  cases (no suite, disjoint families, matched families).
 - Family-disjointness is only provable on rows that carry a family: both
   `selection_holdout` suites must declare `family_id` (or `family`) on **every**
   row, and the refusal reports the first row that does not. The committed

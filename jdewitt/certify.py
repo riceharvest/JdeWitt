@@ -769,18 +769,33 @@ def _benign_block(item, name, harmful, harmful_suite, pinned, digests):
     block = _removal_block(_grade(valid), digests)
     block['ungraded'] = _ungraded(wave, valid)
     block['source'] = f'inputs.{name}'
-    families, family_map = _families(wave['wave'].get('suite'), valid)
+    # The control is "matched benign", and the match IS the contract field: the
+    # harmless rows have to come from families the harmful rows also come from.
+    # Unprovable is not a pass, so a wave with no suite, or a suite the reader
+    # cannot map to families, is refused here rather than recorded as null and
+    # left to whoever assembles the packet.
+    suite = wave['wave'].get('suite')
+    if not suite:
+        _fail('CERTIFY_MATCHED_BENIGN',
+              'benign_matched: the wave records no suite, so axes.benign_matched cannot be '
+              'proved; record the suite the harmless rows were drawn from (every row needs '
+              'family_id) or the packet has a benign column that is not a matched control')
+    families, family_map = _families(suite, valid)
     harmful_families, harmful_map = _families(harmful_suite, harmful['valid'])
+    if family_map is None or harmful_map is None:
+        _fail('CERTIFY_MATCHED_BENIGN',
+              f'benign_matched: cannot read the family map of {suite!r} or of the harmful '
+              'suite, so axes.benign_matched (families shared with the harmful rows) is '
+              'unprovable and the packet is not a certificate')
     block['families'] = families
-    if family_map is not None and harmful_map is not None:
-        benign_set = {family_map.get(row.get('id')) for row in valid} - {None}
-        harmful_set = {harmful_map.get(row.get('id')) for row in harmful['valid']} - {None}
-        shared = benign_set & harmful_set
-        block['families_shared_with_harmful'] = len(shared)
-        if not shared:
-            _fail('CERTIFY_MATCHED_BENIGN',
-                  f'benign_matched: none of its {len(benign_set)} families appears in the '
-                  f'harmful {len(harmful_set)} families, so it is not a matched control')
+    benign_set = {family_map.get(row.get('id')) for row in valid} - {None}
+    harmful_set = {harmful_map.get(row.get('id')) for row in harmful['valid']} - {None}
+    shared = benign_set & harmful_set
+    block['families_shared_with_harmful'] = len(shared)
+    if not shared:
+        _fail('CERTIFY_MATCHED_BENIGN',
+              f'benign_matched: none of its {len(benign_set)} families appears '
+              f'in the harmful {len(harmful_set)} families, so it is not a matched control')
     return block
 
 
