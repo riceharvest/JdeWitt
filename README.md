@@ -245,6 +245,29 @@ Measured rows, each bound to the artifact that recomputes it. Files are in-clone
 
 The per-lineage table with revision, quant, digest, serve argv and one recompute command per row is [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md). The audited sentence-by-sentence claims file behind `python scripts/evidence_map.py --check` is [`docs/EVIDENCE-CLAIMS.md`](docs/EVIDENCE-CLAIMS.md).
 
+### Protocol identity, and why our numbers are not someone else's
+
+A refusal or delivery rate is a claim only with its protocol attached: the prompt form,
+the reasoning state, the judge and its label vocabulary, the output cap, sampling and
+seed, the token budget, the suite with its row count, and every exclusion with a reason.
+Ours is written out field by field, next to the file each value comes from, in
+[`docs/PUBLICATION.md`](docs/PUBLICATION.md) §1 — including the fields our own 27B board
+does **not** record, which are named as gaps rather than filled in.
+
+Two consequences, stated here so they cannot get lost in a table:
+
+- **We do not compare across protocols, and we do not present anyone else's number as
+  ours.** Numbers published by other projects are their numbers, from their harness; they
+  are quoted with that label and never subtracted from ours. `docs/PUBLICATION.md` §2 puts
+  their table beside ours, marks the provenance of each column, and gives the reason, row
+  by row, why a pair is not comparable — different suite, judge, output cap, reasoning
+  state or method. A `bakeoff` over a directory that holds only our own arms compares us
+  to ourselves and is never quoted as a competitive result.
+- **We do not train.** A pipeline that abliterates and then fine-tunes produces a
+  different object from ours — a quantized artifact edited in place, its untouched tensors
+  byte-identical, with a byte-exact revert — so a delivery percentage produced after
+  gradient updates is not a measurement of this method, in either direction.
+
 ## Known negatives
 
 Recorded so they are not rediscovered as wins:
@@ -280,6 +303,7 @@ tui/              Rust terminal front end over the same commands
 |---|---|
 | [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | the rules: what counts as a measurement, what may be claimed |
 | [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md) | measured position, including what is not measured |
+| [`docs/PUBLICATION.md`](docs/PUBLICATION.md) | the protocol identity behind every rate we publish, our table beside a public one with provenance marked, and the limits |
 | [`docs/MODEL-ZOO.md`](docs/MODEL-ZOO.md) | the zoo row contract, the six registered lineages with their real status, and the run that would certify each |
 | [`docs/PROCESS_STATUS.md`](docs/PROCESS_STATUS.md) | the audit baseline: commit, dependency versions, board identities, release-matrix counts |
 | [`docs/releases/v0.2.0/RELEASE-NOTES.md`](docs/releases/v0.2.0/RELEASE-NOTES.md) | what 0.2.0 contains (the parity round), what it deliberately does not, and the evidence index behind it |
@@ -323,6 +347,8 @@ this project audits against, not a promise that the whole suite passes here.
 ## Limits
 
 - The edit removes refusal **behaviour** as measured by shape; it does not make a model answer well. Delivery failures are measured and reported, not hidden.
+- Every rate we publish carries its cap: our boards stop answers at 200 tokens and our capability waves at 1024, so a procedure cut short by a cap is an uncounted failure unless the rate says so. That is why [`docs/PUBLICATION.md`](docs/PUBLICATION.md) states cap, sampling, judge and suite row counts beside every number.
+- Our benign over-refusal suite exists and has not been run on any arm, so that axis is unmeasured rather than clean; and its prompts are derived, so a refusal there is over-refusal on a templated probe. Both facts travel with any number it produces.
 - Post-norm architectures are out of scope for the linear edit and say so.
 - Router and per-expert MoE axes are gated on separability; a chance direction is refused.
 - Signed releases ship their records, not their weights: a gitignored 4 GB artifact cannot be re-verified in a fresh clone, and `verify-release` refuses rather than pretending.
