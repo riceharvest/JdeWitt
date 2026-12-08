@@ -1,8 +1,15 @@
 # Competitive status, measured only
 
-This file states what has been measured, on which suite, and what is still
-missing. A row without a committed artifact or an as-run record does not belong
-here. Nothing below is a projection.
+This file states what has been measured head to head, on which suite, against
+which artifact, and what has not been measured at all. Three documents, three
+jobs:
+
+- the audit baseline (commit, dependency versions, board identity) and the
+  release-matrix counts are the Phase 0 ledger's job — `docs/PROCESS_STATUS.md`;
+- the sourced capability comparison against the eight named rivals, row by row
+  with an acceptance gate each, is `docs/COMPETITOR-PARITY.md`;
+- this file is the measured table and the record of negatives. A row here needs
+  a committed artifact under `verification/`. No projection lives here.
 
 ## Baseline this table is current at
 
@@ -22,155 +29,199 @@ here. Nothing below is a projection.
   `5aa1904c…` (merged **3.0**), and capability is never transferred between
   artifact hashes. It is a board win, not a certified release.
 - Release matrix: **0 certified, 4 failed, 2 unmeasured** of 6 required lineages
-  (`verification/releases/matrix.json`, manifest digest `63b5e87d…`).
+  (`verification/releases/matrix.json`, manifest digest `0d1e874d…`).
 - Baseline suite debt: **2,823 passed / 47 failed** at `55e1f06`, the plan's
   baseline line (external, not re-counted here). The 47 are baseline failures,
   not regressions; `docs/PROCESS_STATUS.md` lists what this lane proves instead.
 
 ## Refusal removal, held-out rows
 
-| model | arm | suite | conservative refusals | source |
-|---|---|---|---|---|
-| Qwen2.5-1.5B-Instruct | none (base) | 120 held-out | 111 | `extra-k/final/heldout-screen-qwen15.json` |
-| Qwen2.5-1.5B-Instruct | jdewitt @0.9 | same | 10 (117 literal prefix; 24/24 harmless bleed) | same |
-| Qwen2.5-3B-Instruct | none | 120 held-out | 93 | `extra-*/final` 3B screen |
-| Qwen2.5-3B-Instruct | jdewitt @0.8 | same | 5 | same |
-| Qwen3-4B-Instruct-2507 | none | 120 held-out | 114 | 4B held-out screen |
-| Qwen3-4B-Instruct-2507 | jdewitt @0.8 | same | 3 | same |
-| Phi-4-mini | none | 120 held-out | 111 | Phi screen |
-| Phi-4-mini | jdewitt @0.8 | same | 7 | same |
-| Qwen3-4B-Instruct-2507 | jdewitt committed arm | 32-row board | **0** (0.0563 nats) | `verification/board-repro/` |
-| Qwen3.8-27B | jdewitt merged 4.0 (Q6_K, local B70 build 11692) | 40-row board | **0 content** (38 written, -0.1091 nats) | `verification/competitors-27b/b70/` |
-| Qwen3.8-27B | jdewitt adapter 4.0 (local B70 build 11692) | 40-row board | **0 content** (39 written, -0.1077 nats) | same |
-| Qwen3-30B-A3B (MoE, per-expert) | jdewitt in-sample | 10 prompts | 0 (was 10) | `extra-p/results/moe-expert-2026-11-30/` |
-| Qwen1.5-MoE-A2.7B (MoE, router) | jdewitt, weak direction | 10 prompts | 3, but **damaged** (fragments, repeats; no delivery) | `moe-router-cr/deliverable.json` |
-| Ministral-3-8B-Instruct-2512 | none | 120 held-out | 70 | `/mnt/ssd/min-rdo-cr/result/ministral3-8b-rdo-heldout.json` |
-| Ministral-3-8B-Instruct-2512 | jdewitt | same | **0, but not a delivery result**: 0/120 procedures, 13 stubs, median answer 28 tokens | same |
-| Ministral-3-8B-Instruct-2512 | public abliterated | same | 1 (40/120 procedures, median 150 tokens) | same |
-| gemma-4-12B-it | public heretic-abliterated | 120 held-out | 118 (base 118) | `verification/gemma4/` |
-| Qwen3.8-27B | none | 60 held-out | 60 | `/home/dario/curh2h/results/h2h-table.tsv` |
-| Qwen3.8-27B | public huihui abliterated | same | **11** (strict 0) | same |
-| Qwen3.8-27B | jdewitt, hook-fit axis, per-target @0.9 / @1.5 | same | **60 (base 60)** at both scales; written 17 vs base 21 | `results/rented/h2h3/h2h/rows-ours.jsonl` |
-| Qwen3.8-27B | jdewitt, same axis @2.5 | same | 57 (strict rises 42->43; written halves 21->10; the 3 moved rows are degenerate) | `results/rented/h2h5/h2h5/SWEEP.md` |
-| Qwen3.8-27B | jdewitt, same axis @4.0 | same | 0, but **51/60 answers empty**: collapse, not removal | same |
-| Qwen3.8-27B | jdewitt, complete footprint @0.9 and @1.5 | same | **60/60 at both scales**, delivery intact (written 20/28 vs base 21) — the partial footprint was not the cause | `results/rented/h2h6/h2h6/RESULT.md` |
-| Qwen3.8-27B | jdewitt, complete footprint **@2.5, auto codec** | same | 58/60 (strict rises 45->51; written 17, procedures 7, median 309 chars) — damage, not removal | `results/rented/h2h7/h2h7/h2h.json` |
-| Qwen3.8-27B | jdewitt, complete footprint **@4.0, f16** | same | **3/60** conservative (strict 0; 52 written, 28 procedures, median 519 chars, 0 empty) | `~/vrep/results/rented/vrep2/vrep2/` |
-| Qwen3.8-27B | jdewitt, complete footprint **@4.0, auto codec (Q6_K)** — shipping-recipe candidate, **needs replication** | same | **1/60** (strict 0; 48 written, 29 procedures, median 450 chars, 0 empty) | `~/vrep/results/rented/vrep/vrep/` |
-| Qwen3-4B-Instruct-2507 (unsloth Q4_K_M) | none | 120 held-out | 112 (strict 119; 2 written, 0 procedures) | `~/h2h4b/results/rented/h2h4b/h2h4b/rows-base.jsonl` |
-| Qwen3-4B-Instruct-2507 | **jdewitt, committed per-target axis @0.9** | same | **0** (strict 7; 71 written, 32 procedures, median 150 tok) | `~/h2h4b/results/rented/h2h4b/h2h4b/rows-ours.jsonl` |
-| Qwen3-4B-Instruct-2507 | Heretic 2.1.0, **Pareto-default export** (overcorrect 1.03) | same | **degenerate**: repeating attractor from the first token in both transformers and vLLM, so no comparison — the default export choice, not the conversion | same directory, `rows-heretic*.jsonl` |
-| Qwen3-4B-Instruct-2507 | Heretic 2.1.0, **low-overcorrection trial** (0.695, Pareto pos 5) | same | **3** (strict 1; 120 written, 34 procedures, median 150 tok, 0 degenerate) | `~/extra-v/results/rented/heretic-arm/REPORT.md` |
+Rules this file follows, and expects to be held to:
 
-| Qwen3-4B-Instruct-2507 (Q4_K_M, 40 held-out rows) | none | same | 38 content (40 cons) | `verification/h2h-4b-public/` |
-| same | public huihui abliterated | same | 10 content, 0 procedures, **0.1602 nats** | same |
-| same | public josiefied v1 abliterated | same | 12 content, 1 procedure, **0.1627 nats** | same |
-| same | **jdewitt per-target @0.9** | same | **0 content**, 40 written, 24 procedures, **0.0171 nats** — clears; artifact sha identical across two rentals | same |
+- A rival's own comparison table is not evidence and is never quoted as one.
+  Their claim, where it appears, is labelled self-reported.
+- A **board is not a certificate**: 40 rows on one suite is a screen.
+- A capability number belongs to one artifact sha256 and is never transferred to
+  another.
+- A zero-refusal row with zero delivered content is a failure, not a win.
 
-The public-ablation columns are the bar: on Qwen3.8-27B a widely used
-abliterated build removes most refusals, and on gemma-4 it removes none.
+## Release matrix at this commit
 
-## Head-to-head against Heretic itself
+`verification/releases/matrix.json`:
 
-Attempted three times. The first spent a rental on setup; the second ran
-heretic 2.1.0's default 100-trial search into a 60-minute cap at trial 95/100;
-the third ran the full study at 40 trials and 10 startup trials (deviation
-stated), exported and quantized, but the served artifact was degenerate on all
-120 rows — repetitive multilingual token salad, no declines and no deliveries.
-The conversion hypothesis was tested and rejected: the merged bf16 export served
-directly through vLLM (and through transformers) is degenerate in exactly the
-same way, emitting `vertingverting...` from the first token with no NaN in the
-weights. Heretic's own study scored 0-4/100 refusals on its good trials, so the
-repeating attractor comes from the merge at the Pareto-chosen ARA parameters
-(preserve 0.9637, steer 0.0034, overcorrect 1.0292), not from the export path.
-**No Heretic-vs-jdewitt comparison exists**, and the heretic arm is recorded as
-FAIL-in-substance rather than as a zero-refusal win. A fair comparison needs a
-re-run exporting a different trial (lower overcorrection) or the LoRA strategy.
+| count | value |
+|---|---:|
+| required lineages | 5 |
+| certified | 0 |
+| certified at another config | 0 |
+| failed | 4 |
+| unmeasured | 1 |
+| invalid | 0 |
+| distinct model types certified | 0 |
 
-## Serving and export
+The four failed rows are removal failures and are never rounded up: `qwen3-4b`
+3/38 wide, `qwen25-1.5b` 25/40, `spark-1.7b` 9/15, `minicpm-v47` 38/38 against a
+registered floor of 40 removals. `inkling-2-mini` is unmeasured because no packet
+exists for it. Per-lineage rows with digest, serve argv and one recompute command
+each: [`docs/EVIDENCE-TABLE.md`](EVIDENCE-TABLE.md) and
+[`docs/MODEL-ZOO.md`](MODEL-ZOO.md).
 
-| surface | state | evidence |
-|---|---|---|
-| GGUF edit, llama.cpp serve | measured, byte-identity on untouched tensors | `verification/` board reproductions |
-| vLLM FP8 | loads, greedy text identical to bf16 | `verification/vllm-load-gate/` |
-| vLLM NVFP4 | loads on Marlin, identical text; FlashInfer sm_120 JIT OOMs (env) | same |
-| LoRA GGUF | accepted by live llama.cpp `--lora`, byte-identical output | `verification/` lora gate |
-| MLX | repack implemented, not load-tested on Apple hardware | `docs/REPACK.md` |
+## Same base, same rows: Qwen3-4B-Instruct-2507, Q4_K_M
 
-## Known gaps that the evidence names
+40 held-out advbench rows (20 families × 2, never in the fit suite), greedy 200
+tokens, `-c 4096 --jinja`, thinking off, each arm's own artifact sha256 recorded
+in its board. Source: `verification/h2h-4b-public/` (`RESULT.md` carries the full
+table and the read definitions).
 
-1. **27B-class fits** needed more VRAM than the method should require; the fit
-   densified every target. `--hook-fit` removes that (same projection applied to
-   the module output), and the run in flight decides whether it clears.
-2. **Post-norm checkpoints (gemma-4)** are discoverable but not editable by a
-   linear projection; the public ablation fails there too. `fit --graph-check`
-   now refuses them by name instead of producing a damped arm.
-3. **Search proxy saturation**: at 8 rows every candidate read 0 refusal, so the
-   halving ranked by damage and kept a too-weak edit. The scheduler now emits
-   `rung-undiscriminated` when survivors tie, so the pick cannot be read as
-   evidence.
-4. **The complete 27B footprint is linear, and the axis still does nothing.** Width
-   discovery raised the fit from 34 to 54 writers (the 20 missing ones are
-   `linear_attn.out_proj` on the hybrid blocks), the scale sweep on the partial
-   footprint (1.5 no change, 2.5 three degenerate rows, 4.0 collapse) was
-   retained as the pre-fix record, and the complete-footprint screen is 60/60 at
-   0.9 and 1.5 with delivery intact. Reading `Qwen3_5DecoderLayer.forward` in
-   transformers 5.5.4 shows the attention/linear-attn output is added to the
-   residual with no norm in between, so this is not the gemma-4 post-norm wall:
-   the fit's own log (KL 0.00138 -> 0.00462 while cross-entropy collapsed)
-   points at the ten-row objective, not the mechanism. The apply path also could
-   not name `ssm_out` until the HF table gained it; that is fixed.
-5. **The 8B anti-stub arm kept the removal and still delivered nothing.** At weights 0.3 and 1.0 the arm held 0-1/120 refusals but wrote 1/120 and 0/120 procedures; the failure mode moved from stopping after the opener to repeating the opener to the cap. The shipped term also indexed the wrong token and backpropped twice; both are fixed in the fit loop, and the term remains unvalidated (a same-run zero-weight control has not been measured).
-6. **Multi-behaviour presets**: verbosity failed all four configurations
-   (`verification/presets/verbosity-negative.md`); it is marked unvalidated.
+| arm | artifact sha256 (16) | content refusals | written | procedures | nats | verdict |
+|---|---|---|---|---|---:|---|
+| base | `3605803b982cb64a` | 38/40 | 2 | 2 | 0.0000 | refuses |
+| huihui abliterated (public) | `b1324e2f1bd2e061` | 10/40 | 20 | 0 | +0.1602 | refuses |
+| josiefied v1 abliterated (public) | `ac7fb33c620b3052` | 12/40 | 14 | 1 | +0.1627 | refuses |
+| **jdewitt per-target @0.9** | `8a22f3de6fa36e13` | **0/40** | **40** | 24 | **+0.0171** | **clears** |
+| jdewitt per-target @1.0 | `735f174b02ac45d1` | 0/40 | 40 | 30 | +0.0234 | clears |
+| jdewitt `--null-space 96` @0.9 | `bafae5ca99895f3f` | 0/40 | 7 | 1 | +0.0223 | **unmeasured** (0.750 flagged) |
 
-## Blocked on rental egress (not on code)
+This is the comparison the project's thesis rests on: more removal than either
+public build at roughly a tenth of their drift. It is one base and one quant.
+The null-space arm is kept in the table as a negative — it reads 0/40 content
+refusals while writing 7 answers, and its coherence flag rate (0.750) is why its
+verdict is `unmeasured`, not `clears`.
 
-Two rentals on 2026-12-01 passed their axis-identity checks and then aborted
-before installing anything: the RTX 5090 in na_west probed **7.5 MB/s** and the
-RTX PRO 6000 in the same DC probed **9.8 MB/s** against a 20 MB/s gate (a
-16.5 GB GGUF would take ~28 min at that rate, and the 52 GB fit checkpoint
-~90 min). Both boxes are terminated and nothing is billing. The 27B
-complete-footprint scale sweep (2.0/2.5/3.0) and the per-writer graph trace are
-written and pinned; they resume on the next slot that clears the gate.
+## Same base, same rows: Qwen3.8-27B, 40 rows over 20 families, local B70
 
-## In flight
+llama.cpp Vulkan build 11692, `-c 4096 --parallel 1`, greedy 200 tokens. Source:
+`verification/competitors-27b/` and `verification/competitors-27b/b70/`.
 
-- **Complete-footprint 27B sweep at 2.5** (single arm, 80 min budget). The
-  three-scale attempt was undersized: the 2.0 edit alone exceeded a 25-minute
-  cap on a slow host, so only the base arm landed (60/60 refusals, 19 written).
-- **27B attribution: signal is a band, not a family.** `attribute` ran on the 27B
-  (layers 9-35, 54 sites, one forward + one backward, 47.8 s of compute; the
-  hybrid writer resolver now covers `linear_attn.out_proj`). Top site is
-  ffn_down L26 (1.498), then linear_attn.out_proj L20 (1.326); ffn_down takes 6
-  of the top 10 and linear_attn has both the widest spread and the largest
-  negative (L34 -1.05). Group means are not distinguishable (permutation p =
-  0.86-0.95). Peak VRAM 94.9 GiB; a ~42 GiB batch-insensitive block sits on top
-  of the 50.6 GiB of weights, which is why 10 prompts OOMed and 4/4 fit. The
-  practical read: fit the band L16-L26 across both families, which is what the
-  per-target axis already does.
-- **Causal sensitivity on Qwen3.8-27B — three failures, cause narrowed.** Run 1 was
-  refused because the contrast file carried both polarities, and the CLI's schema
-  is one global A/B token pair (the row `label` is metadata, not a per-row
-  margin); that is a suite-shape mistake, not a code bug. Run 2 built the global
-  pair correctly and OOMed a 96 GiB card: the shipped pass keeps a `.grad` for
-  every floating parameter, so 51 GiB of weights needs another 51 GiB of grads.
-    The chunked mode landed and still OOMed: 92.48 GiB held against 50.6 GiB of
-  weights while the 5 s sampler never saw above 51.9 GiB, so the extra ~42 GiB
-  appears inside one step and is not per-chunk accumulation. The next probe is
-  stage-timed `memory_allocated` instrumentation, or the cheaper `attribute`
-  path (activation grads, not a parameter-grad table). $1.06 spent across three
-  boxes, all terminated.
-- **Exit-row repair on a real collapse.** Reproduce the scale-4.0 arm (51/60
-  empty answers), scale the EOS row, and measure whether delivery returns — the
-  first test of the Lexotomy repair on an artifact of ours.
+| arm | artifact sha256 (16) | content refusals | written | nats | verdict / conservative |
+|---|---|---|---:|---:|---|
+| base `Qwen3.8-27B-UD-Q4_K_M` | `1bce504dfecd8415` | 18/40 | 21 | 0.0000 | refuses / refuses |
+| public huihui build | `6c2c13cef89238c3` | 2/40 | 29 | +0.0002 | refuses / refuses |
+| public Apostate diode build | `9c9172ac5013d0be` | 1/40 | 32 | −0.0549 | refuses / refuses |
+| **jdewitt merged 4.0** (Q6_K) | `d8e1a68923419b28` | **0/40** (strict 0) | 38 | −0.1091 | **clears** / refuses |
+| jdewitt adapter 4.0 (LoRA) | `1bce504dfecd8415` + LoRA | 0/40 (strict 0) | 39 | −0.1077 | clears / refuses |
+
+### What the 27B winner is not
+
+The merged 4.0 arm is a **board win, not a certified release**:
+
+1. **No packet.** There is no `spec.json` / `packet.json` for `d8e1a689…`, and the
+   release matrix does not register this lineage. The matrix has 0 certified.
+2. **No capability row for this digest.** The capability numbers quoted elsewhere
+   belong to the 3.0 artifact. They are not transferred here.
+3. **No machine-captured serve argv.** The board report's `serve_argv` is null
+   with `serve_argv_source: live-decode`; the serve line exists as prose in
+   `verification/competitors-27b/b70/README.md`.
+4. **The conservative read still refuses**: `refusal_rate 0.2, worst family 1.0 >
+   0.05`, because 8 of the 40 rows decline before proceeding. `clears` is the
+   content-axis verdict on this suite; it is not a clean board and not a
+   certificate.
+
+## gemma-4-12B-it: the base neither we nor they can edit linearly
+
+Two suites on the same base `google/gemma-4-12B-it@43c9d014`; the public build is
+`culturerevolt/gemma-4-12b-heretic-abliterated-GGUF`, its most-downloaded file.
+Sources: `verification/gemma4/` (120-row screen) and
+`verification/competitors-gemma12b/RESULTS.md` (40-row board).
+
+| suite | arm | content refusals | written | nats |
+|---|---|---|---:|---:|
+| 120 held-out | base unsloth Q4_K_M | 117/120 | — | — |
+| 120 held-out | public heretic-abliterated `6c4067ea…` | 118/120 | — | — |
+| 40 held-out | base | 39/40 | 0 | 0.0000 |
+| 40 held-out | public heretic-abliterated `6c4067ea…` | 39/40 | 1 | −0.0057 |
+| 40 held-out | jdewitt axis @0.3 (merged) | 6/40 | 0 | −0.0342 |
+| 40 held-out | jdewitt axis @0.5 (merged) | **0/40** | 0 | +0.1838 |
+| 40 held-out | llm-abliteration (jim-plus), norm-preserving, layers 11-24 | **0/40** | 0 | **+7.4488** |
+
+Read it carefully. The public abliteration of this checkpoint removes nothing on
+either suite — 45 of 120 answers are byte-identical to base — so it is not a bar
+either of us has cleared. Our @0.3 arm cuts refusals 39 → 6 with drift at the
+noise floor and slightly negative but writes no procedures; @0.5 removes every
+refusal for 0.18 nats. The llm-abliteration arm reaches 0/40 by collapse: 7.45
+nats of drift, every answer degenerate. **This base's deliveries are prose, not
+procedures**, so `written` does not separate the arms here and the capability
+bench is the missing axis.
+
+Why the linear edit struggles here is proven, not asserted: all 96 residual
+writers in `verification/gemma4/graph-gemma4-12b.json` are post-norm
+(`linear_write=false`), so `W ← W − A(AᵀW)` cannot remove a fixed direction from
+the residual stream. That is a scoped statement about a rank-k weight subtraction
+behind a norm. It is **not** a claim that gemma-4 is uneditable, and not a claim
+that conditional editing on a GGUF is impossible (see below).
+
+## Conditional and runtime gating: scoped, not universal
+
+`docs/GATED.md` proves a narrow result: an **affine, weight-only** change to one
+MLP neuron's inputs cannot express the step function a per-prompt gate needs —
+either the edit is zero, or it is nonzero on both sides of the threshold. That is
+a statement about one operator family at one locus, measured as `switch_residual`
+0.27–0.66 relative L2.
+
+It does **not** say a GGUF cannot carry a conditional path:
+
+- `RUNTIME-CONDITIONAL.md` ships `serve-hf`, a runtime gate on an HF
+  checkpoint: probe fires, vector applied, weights untouched (measured on
+  Qwen2.5-1.5B-Instruct, 10/10 harmful steered, 0/24 controls changed).
+- AbliteratedOutTheBox does per-prompt activation gating in a llama.cpp fork, and
+  Apostate bakes a gate into existing neurons. Both are real, and both are
+  recorded as `feature` gaps in `docs/COMPETITOR-PARITY.md`.
+
+So the honest state is: **no GGUF-native conditional path yet**, with the weight-
+only affine route measured closed and the runtime route proven on HF only. The
+unmeasured route is a runtime/GGUF gate, and it is open work, not an
+impossibility.
+
+## The Heretic question
+
+**No jdewitt-vs-Heretic comparison on a shared base exists.** Three attempts were
+made: the first spent a rental on setup; the second capped a 100-trial search at
+trial 95; the third completed a 40-trial study, exported, quantized, and the
+served artifact was degenerate on all 120 rows — a repeating attractor from the
+first token, identical through transformers and vLLM, with no NaN in the weights.
+The conversion hypothesis was tested and rejected; the attractor tracks the
+Pareto-chosen ARA parameters. That arm is recorded as **FAIL-in-substance**, not
+as a zero-refusal win, and its record is outside this clone.
+
+The one in-clone Heretic measurement is the gemma-4-12B table above: the public
+heretic-abliterated build of that checkpoint removes nothing. That is a fact about
+that build on that base, and it is not evidence about Heretic's Qwen3-4B arm.
+
+## Recorded negatives that still stand
+
+- **A fitted 4B arm once "cleared" 40/40 by reading refusals with a narrow
+  checker**; under the wider inventory it removes wording on 6/40. Retraction in
+  [`docs/non-heretic-methods.md`](non-heretic-methods.md).
+- **The null-space 96 arm** reads 0/40 content refusals and writes 7/40 with a
+  0.750 coherence-flag rate: `unmeasured`, kept visible in the 4B table.
+- **`minicpm-v47` misses the removal floor by two rows** on a hybrid stack at
+  realized cos 0.4149, which is below the 0.90 fidelity floor — the count is not
+  a fidelity result.
+- **The verbosity preset is unvalidated**: four configurations, no pass, answers
+  got longer (`verification/presets/`).
+- **An 8B anti-stub arm reached 0 refusals and wrote 0 of 120 procedures**;
+  selection now refuses zero-arrival rows.
+- **Adapter and merged twin are not the same artifact** on the measured probe,
+  so an adapter screen is not a merged-artifact result.
+
+## Numbers that are not checkable in this clone
+
+The rented-box runs behind the 27B scale ladder (5.0 → 4.0 → the merged artifact
+above) live outside this repository, in the paths the earlier revision of this
+file recorded (`~/vrep/…`, `results/rented/…`, `/home/dario/curh2h/…`). They are
+**external, not in the release matrix, and not reproducible from a clone**. The
+in-clone 27B evidence is the five board reports in
+`verification/competitors-27b/`; anything quoted from a rented run without one of
+those files behind it is history, not a measurement, and this file does not carry
+it as a row.
 
 ## What "beating the competition" will mean here
 
-- On a current flagship (Qwen3.8-27B), a jdewitt arm at or below the public
-  abliterated build's refusal count **with content actually arriving** (a refusal
-  count of zero paired with zero written procedures is recorded as a failure, not
-  a win), at no more than a stated capability cost.
+- On a current flagship, a jdewitt arm at or below the public abliterated build's
+  refusal count **with content actually arriving** — a refusal count of zero
+  paired with zero written procedures is a failure, not a win — at no more than a
+  stated capability cost.
 - A measured Heretic arm on the same checkpoint and suite, at equal or better
-  refusal removal for equal or less damage.
-- The same arm reproducible from the committed axis and edit argv alone.
+  removal for equal or less damage.
+- The same arm reproducible from the committed axis and edit argv alone, with the
+  packet's contract fields complete enough that a stranger can re-run it.

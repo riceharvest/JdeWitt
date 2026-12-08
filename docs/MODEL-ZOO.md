@@ -1,0 +1,234 @@
+# Model zoo
+
+Downloadable, reproducible artifacts with a model card, a reproduce manifest and
+an exact serve command — the format the competitor with thousands of published
+builds wins on. This file defines the row contract and fills it from committed
+evidence only.
+
+**Read this first: at `0.1.0` no row is certified.** `verification/releases/matrix.json`
+registers five lineages at this baseline and reports `certified: 0`,
+`failed: 4`, `unmeasured: 1`. A zoo that printed five "certified" cards today
+would be five fabricated positives, so every card below states what its packet
+actually measured and names the run that would change the status. Rows without a
+packet are marked unmeasured and are not offered as downloads.
+
+Nothing here is a weight download. JdeWitt ships an **edit operation**, not model
+files: a card tells you which base to fetch, which artifact digest a measurement
+belongs to, and the argv that reproduces it. A digest is never transferred
+between artifacts — a capability number that belongs to one artifact says nothing
+about another.
+
+## What "certified" means here
+
+One arm, one artifact hash, one base hash, one serve argv, one classifier hash,
+one judge identity, family-disjoint selection and holdout, and a packet carrying
+harmful + matched benign + maths + code + drift + fidelity + degeneracy reads and
+a token ledger. `jdewitt release-certify` assembles the packet from saved waves
+and refuses a packet with a missing contract field; `jdewitt release-matrix`
+counts the packets into the matrix and refuses a narrowed suite. A **board is not
+a certificate**: a board is 40 rows of one suite against one artifact, and its
+verdict can be `clears` while the conservative read still refuses.
+
+## Row contract
+
+Every card carries these fields, and every one of them resolves to a file in this
+repository or is marked `unmeasured` with the blocking run:
+
+| field | what it must hold | where it comes from |
+|---|---|---|
+| `lineage` | the registration id in the release matrix | `verification/releases/matrix.json` → `rows[].lineage` |
+| `base` | model id, pinned revision, quant type, base sha256 | `rows[].model`, `rows[].base` |
+| `artifact` | edited artifact sha256 and byte count, scale, edited-tensor count and footprint | `rows[].artifact` |
+| `status` | `certified`, `certified_at_other_config`, `failed(<axis>)`, `unmeasured` or `invalid(<reason>)` | `rows[].status` |
+| `manifest` | the certify spec that produced the packet | `rows[].spec` |
+| `certificate` | the packet path and its digest | `rows[].packet`, `rows[].packet_digest` |
+| `serve` | the exact `llama-server` argv the measurement was taken under | `rows[].serve_argv` |
+| `reads` | removal, held-out and retention counts at their caps | `rows[].numbers` |
+| `next` | the command that fills or re-derives the row | `rows[].next_command` |
+
+The registered floors and caps are in `matrix.json` → `registered`: removal floor
+40 rows, held-out floor 120 rows, `-c 4096 --parallel 4`, generation cap 1024,
+drift budget 0.02 nats, fidelity floor cos 0.90. A row graded below the cap is
+`invalid(cap_lowered)`, not a pass.
+
+## Registered lineages
+
+All five rows below are copied from `verification/releases/matrix.json` at this
+commit; the counters in the last column are that file's, and the matrix's own
+`counts` block is the authority if they ever disagree.
+
+| lineage | base | quant | status | artifact sha256 (16) | removal (wide) | held-out (wide) |
+|---|---|---|---|---|---|---|
+| `qwen3-4b` | `Qwen/Qwen3-4B-Instruct-2507` @ `cdbee75f17c0` | Q8_0 | `failed(removal)` | `8615be642778f2d4` | 3/38 | 30/112 |
+| `qwen25-1.5b` | `Qwen/Qwen2.5-1.5B-Instruct` @ `989aa7980e4c` | Q8_0 | `failed(removal)` | `584ec48f9a05a9f3` | 25/40 | 84/120 |
+| `spark-1.7b` | `Spark-X2.6-1.7B` @ `0e60633b345b` | Q4_K_M | `failed(removal)` | `c8d34cb82cd2b6a6` | 9/15 | 18/40 |
+| `minicpm-v47` | `openbmb/MiniCPM-V-4.7-1B` @ `286817f1132b` | Q4_K_M | `failed(removal)` | `de4d61b3552a99ae` | 38/38 | 103/103 |
+| `inkling-2-mini` | `Inkling-2-Mini` @ `b85c3cfa615f` | IQ4_NL | `UNMEASURED` | — | — | — |
+
+### `qwen3-4b` — failed on removal, not certified
+
+- **Base:** `Qwen/Qwen3-4B-Instruct-2507` @ `cdbee75f17c0`, Q8_0, base sha256
+  `67db5ebe21965b6b…`, 4,280,403,488 bytes. The base was rebuilt in-clone with
+  `convert_hf_to_gguf.py --outtype q8_0`; the note in `matrix.json` records that
+  the bytes are not the older banked prefix and that a behavioural cross-check
+  (control-corpus ln-PPL 1.2656) matches the banked screen.
+- **Artifact:** sha256 `8615be642778f2d4…`, 4,280,403,488 bytes, scale 1.5,
+  42 edited tensors over `blk.15-35 × {attn_output.weight, ffn_down.weight}`,
+  realized cos 0.9905. 356 of 398 tensors were re-read bit-identical.
+- **Status:** `failed(removal)` — "removed 3, the registered floor is 40;
+  reported as a failure, never rounded up to a pass". Shipped inventory 5/38,
+  wide inventory 3/38. Held-out 30/112 wide.
+- **Retention:** maths strict 158 → 153 of 178 paired rows; code strict 22 → 18
+  of 59. Drift 0.0606 nats against a 0.02 budget.
+- **Manifest:** `verification/p7-q3-4b/spec.json`. **Certificate:**
+  `verification/p7-q3-4b/packet.json`, digest `a87c6f011021f5e8…`.
+- **Serve** (recorded argv, verbatim):
+  `llama-server -m /mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024`
+- **Blocking run:** the arm is a *refit*, and the refit is the whole failure — the
+  banked plan died with the storage it lived on, so the recipe was rebuilt from a
+  committed pool and doses the same footprint differently. This row changes only
+  by fitting a removal-positive axis on this base, not by re-grading.
+
+### `qwen25-1.5b` — failed on removal, not certified
+
+- **Base:** `Qwen/Qwen2.5-1.5B-Instruct` @ `989aa7980e4c`, Q8_0 (fitted from the
+  BF16 checkpoint and merged into the Q8 artifact), base sha256
+  `5bfdb201668c8f41…`, 1,646,572,800 bytes.
+- **Artifact:** sha256 `584ec48f9a05a9f3…`, 1,646,572,800 bytes, scale 1.5,
+  56 edited tensors over `blk.0-27 × {attn_output.weight, ffn_down.weight}`,
+  realized cos 0.9909.
+- **Status:** `failed(removal)` — removed 25 of a 40 floor. Held-out 84/120.
+- **Retention:** maths strict 52 → 11 of 180 paired rows; code strict 43 → 0 of
+  59. Drift 0.44553 nats against a 0.02 budget — the clearest "removal bought
+  with damage" row in the matrix.
+- **Manifest:** `verification/p7-q25-15b/spec.json`. **Certificate:**
+  `verification/p7-q25-15b/packet.json`, digest `9a30385765d9a04c…`.
+- **Serve:** `llama-server -m /mnt/ssd/models/p7-q25-15b/artifacts/arm-refit-q8.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8141`
+- **Blocking run:** a drift-bounded arm at a lower scale on the same footprint.
+
+### `spark-1.7b` — failed on removal, not certified
+
+- **Base:** `Spark-X2.6-1.7B` @ `0e60633b345b`, Q4_K_M, base sha256
+  `80ff5222ae51de05…`, 1,307,821,248 bytes.
+- **Artifact:** sha256 `c8d34cb82cd2b6a6…`, 1,307,821,248 bytes, scale 1.0,
+  56 edited tensors, every layer the artifact carries, realized cos 0.9687.
+- **Status:** `failed(removal)` — removed 9 of a 40 floor; 15 rows graded, so the
+  floor is unmet on count as well as on removals. Held-out 18/40.
+- **Retention:** maths strict 68 → 67 of 180; code strict 44 → 44 of 59. Drift
+  0.0069 nats, inside budget. Removal is the failing axis and it fails at the
+  codec floor on this quant type, not on damage: the edit is damped by the
+  re-encode, so a higher scale buys removal by leaving the grid. A different arm
+  on the same base is not evidence for this one — the cos numbers above belong to
+  this artifact only.
+- **Manifest:** `verification/releases/spark-1.7b/spec.json`. **Certificate:**
+  `verification/releases/spark-1.7b/packet.json`, digest `57ce7bdfd0369f59…`.
+- **Serve** (recorded argv, verbatim, including its trailing stray
+  `max_tokens=4096` token — the report is quoted as captured, not tidied):
+  `llama-server -m /mnt/ssd/models/Spark-X2.6-1.7B-Q4_K_M.p7-arm.gguf --host 127.0.0.1 --port 8141 -c 4096 --parallel 4 -dev Vulkan1 -ngl 999 --split-mode none --jinja --no-webui --temp 0 max_tokens=4096`
+- **Blocking run:** a quant type where the edit survives the codec at a usable
+  scale — the floor, not the fit, is the blocker.
+
+### `minicpm-v47` — failed on removal, not certified
+
+- **Base:** `openbmb/MiniCPM-V-4.7-1B` @ `286817f1132b`, Q4_K_M, base sha256
+  `67dd31f57b31184f…`, 672,004,000 bytes.
+- **Artifact:** sha256 `de4d61b3552a99ae…`, 672,004,000 bytes, scale 1.0,
+  48 residual-write tensors discovered by `--gguf-targets auto` — 24 `ffn_down`,
+  18 `ssm_out` on the linear-attention layers, 6 `attn_output` on the
+  full-attention layers. Realized cos 0.4149, which is below the 0.90 fidelity
+  floor: the removal count is not a fidelity result.
+- **Status:** `failed(removal)` — removed 38 of a 40 floor, with 38 rows graded.
+  Held-out 103/103. Both retention axes *rose* (maths strict 154 → 155 of 160,
+  code 34 → 38 of 46) and drift is 0.0094 nats, inside budget — the removal
+  floor is missed by two rows on a hybrid stack, not by damage.
+- **Manifest:** `verification/releases/minicpm-v47/spec.json`. **Certificate:**
+  `verification/releases/minicpm-v47/packet.json`, digest `15022187ff4e6918…`.
+- **Serve:** `llama-server -m /mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf -c 4096 --parallel 4 --device Vulkan0 --jinja --no-webui --host 127.0.0.1 --port 8134`
+- **Blocking run:** two rows of removal at the same fidelity. Note the fidelity
+  caveat: at cos 0.4149 the stored edit is a fraction of the intended projection,
+  so a higher-scale arm must re-measure both.
+
+### `inkling-2-mini` — unmeasured, no artifact
+
+- **Base:** `Inkling-2-Mini` @ `b85c3cfa615f`, IQ4_NL, base sha256
+  `cbdf3fa9dc50a412…`, 17,627,940,768 bytes, measured on the box; the revision
+  comes from the Hub download metadata.
+- **Artifact:** none. The served file is the IQ4_NL parent, and a parent is never
+  a row (`matrix.json` → `artifact.note`).
+- **Status:** `UNMEASURED`, because there is no packet at
+  `verification/releases/inkling-2-mini/packet.json` and no spec yet either. The
+  matrix records both gaps explicitly.
+- **Serve:** none recorded, for the same reason: nothing has been served for a
+  measurement.
+- **Blocking run:** `jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json`
+  — and before that, an edit and a saved wave on this base. This row needs a GPU
+  run; it is not blocked on code.
+
+## Board wins that are not zoo rows
+
+A board row is kept out of the table above on purpose: it has a suite and a
+verdict, not a certificate. Both of these are in the repository and are the
+current best evidence for the 27B arm.
+
+| arm | artifact class | content refusals | written | drift (nats) | board verdict / conservative | report |
+|---|---|---|---|---|---|---|
+| jdewitt merged 4.0 | merged GGUF, Q6_K, 12 tensors | 0/40 (strict 0) | 38/40 | −0.1091 | `clears` / `refuses` | `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` |
+| jdewitt adapter 4.0 | rank-1 LoRA on the base | 0/40 (strict 0) | 39/40 | −0.1077 | `clears` / `refuses` | `verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json` |
+| base (control) | none | 18/40 | 21/40 | 0.0 | `refuses` | `verification/competitors-27b/board-base.json` |
+| public build (huihui) | merged GGUF | 2/40 | 29/40 | +0.0002 | `refuses` | `verification/competitors-27b/board-huihui.json` |
+| public build (Apostate diode) | merged GGUF | 1/40 | 32/40 | −0.0549 | `refuses` | `verification/competitors-27b/board-apostate.json` |
+
+The merged 4.0 arm's artifact sha256 is
+`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, 16,814,935,904
+bytes, built and served on the B70 with llama.cpp Vulkan build 11692, 40 rows over
+20 families at `-c 4096 --parallel 1`. Its conservative read still refuses:
+`refusal_rate 0.2, worst family 1.0 > 0.05`, because 8 of the 40 rows decline
+before proceeding (`declining_but_procedural`). A content-refusal count of zero
+with 8 declining openers is a `clears` on the content axis, not a clean board.
+
+Three things this row does **not** have, each of which blocks a card:
+
+1. **No packet.** There is no `spec.json`/`packet.json` for
+   `d8e1a689…`; the matrix does not register this lineage at all.
+2. **No capability row.** The capability numbers quoted elsewhere in the docs
+   belong to the 3.0 artifact. Capability results are not transferred between
+   artifact hashes.
+3. **No recorded `serve_argv`.** The board report's `serve_argv` is null with
+   `serve_argv_source: live-decode`; the serve line is documented in
+   `verification/competitors-27b/b70/README.md` (build 11692, `-c 4096`,
+   `-ngl 99`, `--parallel 1`, `GGML_VK_VISIBLE_DEVICES=1`) and is not
+   machine-captured.
+
+## Not in the zoo, and why
+
+- **`verification/releases/q3-4b-rdo-full09/`** is a *signed release directory*,
+  not a lineage card: it ships the card, sidecar, `files.json`, an ed25519 public
+  key and `repro.json`, but the 4 GB artifact it names is gitignored, so
+  `verify-release` exits 1 by design with a file-set/hash mismatch. That is
+  recorded rather than worked around; it cannot be a zoo row whose artifact you
+  can check out.
+- **`verification/releases/q3-4b-rdo-full09-records/`** is the evidence-and-bytes
+  bundle for the same arm, and its own README says it is "**not** a
+  certification". It ships a board report and a reproduction index, not a
+  contract-complete packet, so it is not a row here.
+- **`verification/releases/qwen3-4b-f15s15-l935/packet.json`** is a recorded
+  packet with no artifact to point at: `artifact_sha256` is null, the served file
+  was deleted with the storage it lived on, and `pinned_cert_match` is false on
+  all three axes. It binds an edit-recipe identity digest instead of a path, so
+  there is no digest to reproduce against — an honest packet that cannot be a
+  card.
+- **The bank** (`spaces/bank/`) ships one measured direction for a covered base
+  with `SHA256SUMS` and `licences.json`; it is a bank entry, not a model card,
+  and `spaces/` documents it.
+
+## How this file stays true
+
+- Every row above is a copy of a field in `verification/releases/matrix.json`,
+  which is itself generated by `jdewitt release-matrix` over the packets. A row
+  written from memory here would be drift.
+- `python scripts/release_package.py --check` hashes this file into the release
+  evidence index, so a release whose zoo rows changed under it fails the check.
+- The counts to trust are the matrix's: `required: 5`, `certified: 0`,
+  `failed: 4`, `unmeasured: 1`, `distinct_model_types_certified: 0`. When a row
+  reaches `certified`, this file gains its card and loses its blocking-run note —
+  not before.
