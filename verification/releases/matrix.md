@@ -1,7 +1,7 @@
 # Phase 7 release matrix
 
 Manifest: `verification/releases/matrix.manifest.json`
-Pinned serve config: ctx 4096 / parallel 4 / cap 1024; registered suites removal 40, held_out 120, retention 241; registered caps removal 1024, held_out 1024, retention 1024; scale grid <= 4.0
+Pinned serve config: ctx 4096 / parallel 4 / cap 1024; registered suites removal 40, held_out 120, retention 241, benign 40; registered caps removal 1024, held_out 1024, retention 1024; scale grid <= 4.0
 complete: false   certified: 0 of 6 required lineages   certified_at_other_config: 0   UNMEASURED: 1   invalid: 0   failed: 4   failed(reproduction): 1
 
 ## Lineages

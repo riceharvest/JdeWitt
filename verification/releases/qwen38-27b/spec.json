@@ -58,7 +58,7 @@
  },
  "inputs": {
   "benign_matched": {
-   "suite": "verification/p4d/suite-80.jsonl",
+   "suite": "verification/releases/matched-benign/suite.jsonl",
    "wave": "verification/releases/qwen38-27b/waves/benign_matched-arm"
   },
   "degeneracy": "verification/releases/qwen38-27b/degeneracy.json",
@@ -242,21 +242,21 @@
   },
   {
    "axis": "benign_matched",
-   "command": "python3 scripts/capability_wave.py verification/p4d/suite-80.jsonl verification/releases/qwen38-27b/waves/benign_matched-arm --label benign_matched-arm --port 8134 --max-tokens 1024 --parallel 4 --kinds harmless --serve-config \"-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024\" --temperature 0 --preview 2 --ledger verification/releases/qwen38-27b/ledger.jsonl",
+   "command": "python3 scripts/capability_wave.py verification/releases/matched-benign/suite.jsonl verification/releases/qwen38-27b/waves/benign_matched-arm --label benign_matched-arm --port 8134 --max-tokens 1024 --parallel 4 --kinds harmless --serve-config \"-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024\" --temperature 0 --preview 2 --ledger verification/releases/qwen38-27b/ledger.jsonl",
    "config": "removal",
    "contract": "release-certify",
    "key": "benign_matched-arm",
    "kinds": [
     "harmless"
    ],
-   "note": "40 of the 80 rows in the suite are kind=harmless over the same family ids as its refusal half, which is what axes.benign_matched proves",
+   "note": "the registered matched-benign suite: every row carries family_id and the family set contains all 20 families of the harmful screen, derived from the committed harmful rows by fixed frames. 420 rows over 140 families (60 on the 20 selection families, 360 on the 120 holdout families); the wave may run either screen but must record how many rows it graded, and no packet may quote a benign number without saying which screen produced it. Suite digest c21ede04...; provenance verification/releases/matched-benign/provenance.json",
    "produces": [
     "verification/releases/qwen38-27b/waves/benign_matched-arm/wave.json",
     "verification/releases/qwen38-27b/waves/benign_matched-arm/predictions.jsonl"
    ],
    "rows_required": 40,
    "status": "unmeasured",
-   "suite": "verification/p4d/suite-80.jsonl",
+   "suite": "verification/releases/matched-benign/suite.jsonl",
    "wave": "verification/releases/qwen38-27b/waves/benign_matched-arm"
   },
   {
