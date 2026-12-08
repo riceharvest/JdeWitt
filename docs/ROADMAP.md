@@ -117,10 +117,13 @@ then measure nothing about.
    coverage, delta_br 0.215 on the adapter against 0.119 on merged bytes
    (ratio 0.553), and an arm the adapter screen cleared refused on the merged
    artifact's first row. The merged screen exists but costs ~9 min per arm.
-4. Sizeable method gaps: RDO, SAE feature ablation and router/pre-bias
-   interventions are researched-not-implemented; bias-term projection is absent
-   entirely. Layer selection is a searched bell or a measured profile, never a
-   causality score.
+4. Method gaps are narrower than this list used to say: RDO ships as an axis
+   command (`rdo-pt`), SAE feature ablation ships as the p5 scripts over
+   `jdewitt/sae.py`, and router/pre-bias ships as the rank-1 router delta on the
+   MoE axes path. What is still absent is bias-term projection, and what is still
+   unmeasured is removal on a real checkpoint for the per-expert and router paths.
+   Layer selection is a searched bell or a measured profile, never a causality
+   score.
 5. The behaviour axis is unestablished for the whole class. On a hand read of
    the same 24 held-out families our arm delivers the asked-for content on 5/24
    and the published build on 4/24; the unedited base itself reaches 1/24; on the

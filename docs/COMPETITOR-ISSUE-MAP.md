@@ -2,12 +2,25 @@
 
 Snapshot 2026-12-01. Method: `gh issue list` and `gh pr list` (state=all, up to 100
 each) across eleven repositories — `p-e-w/heretic`, `wuwangzhang1216/abliterix`,
-`elder-plinius/OBLITERATUS`, `heretic-tech/apostate`, `MoriNoNushi/heretic-gguf`,
+`elder-plinius/OBLITERATUS`, `heterodoxin/apostate`, `MoriNoNushi/heretic-gguf`,
 `FailSpy/abliterator`, `jwest33/abliterator`, `Orion-zhen/abliteration`,
 `FiditeNemini/mlx-abliteration`, `heterodoxin/AbliteratedOutTheBox`,
 `Tsadoq/ErisForge` — 580 titles in total, sixteen issue bodies read in full. This
 file records only what those reports show, mapped to what this repository does
 about each one.
+
+This file is an issue-report snapshot, not the gap list. The sourced capability
+ledger — every rival with its pinned commit, evidence URL, claim, our state, gap
+class, closure method and acceptance gate — is `docs/COMPETITOR-PARITY.md`; do not
+restate a row here, cite it there.
+
+Repository identity: Apostate is `heterodoxin/apostate`. The two similarly named
+projects that are **not** it — the anti-detect browser repository that also owns
+the PyPI name `apostate` — are named and dated in `docs/COMPETITOR-PARITY.md`,
+which is the only place that records them; nothing here cites them. OBLITERATUS
+0.9.0 ships native GGUF tooling (`obliteratus gguf
+inspect|plan|apply|verify|audit|optimize`), so "cannot read GGUF" is not a claim
+against it; the remaining GGUF gap is native capture/fit/search, not editing.
 
 ## Theme counts over the 580 titles
 
@@ -54,6 +67,9 @@ about each one.
   variant induced refusal on benign prompts.
 - #709: the Lexotomy reproduction instructions point at assets absent from the
   published tree.
+- Note: 0.9.0 ships a native GGUF toolkit (`obliteratus gguf ...`). The
+  hardcoded-topology finding above is in the fit/surgery path, not evidence that
+  it cannot edit GGUF.
 
 **The older libraries fail on environment and dependency drift.**
 - FailSpy #24: the whole library is coupled to TransformerLens; moving to

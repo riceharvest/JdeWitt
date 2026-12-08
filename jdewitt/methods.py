@@ -27,7 +27,16 @@ DIRECTION_METHODS = {'directional','projected','mpoa','svd','whitened-svd','som'
 # and ARA its own learned factors; neither consumes a layer profile.
 PROFILE_METHODS = DIRECTION_METHODS - {'leace'}
 LAYER_PROFILES = ('searched', 'discriminative')
-IMPLEMENTED = DIRECTION_METHODS | {'ara'}
+# These three ship, and their entrypoint is not the generic `run` verb the two
+# projection families use: RDO is its own command, the SAE path is the p5
+# scripts, and the router edit is carried by the MoE axes path. Calling them
+# researched-not-implemented was a stale claim: `rdo-pt fit` produced the axis
+# that clears the 27B board, `jdewitt/sae.py` + `sae_fit.py` produced the
+# committed SAE reports, and `jdewitt/moe.py` carries the router delta.
+ENTRYPOINTS = {'rdo': 'rdo-pt fit|self-check',
+               'sae': 'scripts/p5_sae_train.py',
+               'router-prebias': 'edit --moe-axes'}
+IMPLEMENTED = DIRECTION_METHODS | {'ara', 'rdo', 'sae', 'router-prebias'}
 TRAINING_METHODS = {'sft','dpo'}
 
 
@@ -35,14 +44,26 @@ def method_catalog():
     return {'scope': 'Explicit implementations, not guarantees of refusal removal or exact paper reproduction.',
             'methods': {name: {'status': 'implemented' if name in IMPLEMENTED | TRAINING_METHODS else 'researched-not-implemented',
                                'sources': urls, 'full_model_b70_verified': False,
-                               'entrypoint': 'run' if name in IMPLEMENTED else 'train' if name in TRAINING_METHODS else None,
+                               'entrypoint': ENTRYPOINTS.get(name) or ('run' if name in IMPLEMENTED else 'train' if name in TRAINING_METHODS else None),
                                'notes': {'som': 'Deterministic 1-D SOM over harmful family means, then subtract harmless centroid; orthonormalized directions.',
                                          'leace': 'Linear covariance erasure, no affine mean-restoration term.',
                                          'ara': 'Bounded KNN low-rank module-I/O optimization, then layer-strength search; dense modules only.',
-                                         'rdo': 'Selector, not an edit: fits an axis (jdewitt.rdo; the paper\'s idea, not its operator). '
-                                                'The P4f merged-bytes ladder did not show lower drift at equal removal beyond the '
-                                                'ladder noise on Spark 1.7B Q4_K_M, so it stays an axis source, not an implemented edit. '
-                                                'Falsifier: runs/p4/selection.json (committed copy verification/p4f/selection.json).'}.get(name,'')}
+                                         'rdo': 'Ships as an axis source, not a projection edit: `rdo-pt fit` refines a direction '
+                                                'against a linear refusal probe (jdewitt.rdo; the paper\'s idea, not its operator). '
+                                                'The per-target axis it fitted on Qwen3.8-27B (axis-h2h27.pt, twelve mlp.down_proj '
+                                                'writers) merged at scale 4.0 produced the artifact that clears the 27B board '
+                                                '(verification/competitors-27b/b70/), and `rdo-pt self-check` replays the fit. '
+                                                'What stays UNMEASURED is the drift claim: the P4f merged-bytes ladder did not '
+                                                'show lower drift at equal removal beyond the ladder noise on Spark 1.7B Q4_K_M. '
+                                                'Falsifier: runs/p4/selection.json (committed copy verification/p4f/selection.json).',
+                                         'sae': 'TopK SAE training (jdewitt.sae_fit) plus feature and span ablation and a resident '
+                                                'feature edit (jdewitt.sae), driven by scripts/p5_sae_train.py and '
+                                                'scripts/p5_sae_sweep.py. Evidence: verification/p5/sae/ (capacity sweep, feature '
+                                                'table, digests) and verification/sae-feature-ablation/. Not a `jdewitt` CLI verb.',
+                                         'router-prebias': 'Additive rank-1 router edit alpha * bias (x) direction (jdewitt.moe '
+                                                           'RouterDelta), with router-tensor discovery, an axis digest and planning, '
+                                                           'carried by the MoE axes path (`edit --moe-axes`). Untouched router rows '
+                                                           'stay byte-identical, like every other unedited tensor.'}.get(name,'')}
                         for name, urls in SOURCES.items()},
             'edit_surface': {
                 'scope': 'Which projections are edited. Both sides remove the same direction; they differ in where it is removed.',
@@ -60,9 +81,9 @@ def method_catalog():
             'not_verified': ['that any of this removes refusals on a real checkpoint',
                              'that the read side is more effective than the write-back side, or by how much',
                              'that the discriminative profile beats a searched shape on a real model',
-                             'expert-granular router profiling/suppression; independently learned expert directions '
-                             'are implemented as the per-expert (MoE) edit path (`--moe-axes`, see MOE.md), but '
-                             'that path itself is not measured for refusal removal on a real checkpoint']}
+                             'expert-granular router profiling/suppression: the router edit ships (RouterDelta, '
+                             '`--moe-axes`), but no committed run measures either the per-expert path or the router '
+                             'delta for refusal removal on a real checkpoint (MOE.md)']}
 
 
 def finite_option(options, name, low=0., high=float('inf'), integer=False):

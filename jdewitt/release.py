@@ -398,6 +398,58 @@ def read_evidence(directory):
     return chain
 
 
+CERTIFICATION_CONTRACT_INCOMPLETE = 'CERTIFICATION_CONTRACT_INCOMPLETE'
+
+
+def certification_identity(evaluation):
+    """The certification contract an evaluation record carries, or None.
+
+    A packet that says ``certifiable: true`` must name every field of the
+    contract; a legacy packet may stay reproducible but is reported as
+    non-certifiable. The contract lives in ``jdewitt.certify`` so the certifier
+    and the release verifier cannot drift into two definitions.
+    """
+    if not isinstance(evaluation, dict):
+        return None
+    block = evaluation.get('certification')
+    if block is None:
+        return None
+    if not isinstance(block, dict):
+        raise ReleaseRefused(CERTIFICATION_CONTRACT_INCOMPLETE,
+                             'certification is not a JSON object')
+    certifiable = block.get('certifiable')
+    if not isinstance(certifiable, bool):
+        raise ReleaseRefused(CERTIFICATION_CONTRACT_INCOMPLETE,
+                             'certification.certifiable must be true or false')
+    status = block.get('status')
+    contract = block.get('contract') if isinstance(block.get('contract'), dict) else {}
+    missing = [str(item.get('field') if isinstance(item, dict) else item)
+               for item in (block.get('missing') or [])]
+    if certifiable:
+        from .certify import CERTIFICATION_CONTRACT
+        absent = [field for field in CERTIFICATION_CONTRACT if field not in contract]
+        if absent or missing:
+            raise ReleaseRefused(
+                CERTIFICATION_CONTRACT_INCOMPLETE,
+                'the packet claims certification but cannot bind '
+                f'{sorted(set(absent) | set(missing))}')
+        if status != 'certified':
+            raise ReleaseRefused(CERTIFICATION_CONTRACT_INCOMPLETE,
+                                 f'certifiable packet has status {status!r}, not certified')
+    elif status not in ('legacy-non-certifiable', 'unverified'):
+        raise ReleaseRefused(CERTIFICATION_CONTRACT_INCOMPLETE,
+                             f'non-certifiable packet has status {status!r}; expected '
+                             'legacy-non-certifiable or unverified')
+    return {'schema_version': block.get('schema_version'), 'status': status,
+            'certifiable': certifiable, 'contract': sorted(contract),
+            'missing': sorted(set(missing)), 'digest': digest(block)}
+
+
+def _repro_certification(directory, evaluation, spec):
+    """The certification contract as a reproduction operand; None for a legacy release."""
+    return certification_identity(evaluation)
+
+
 def claim_rate(claim, successes=None, total=None):
     """Attach uncertainty to a claim that states a rate.
 
@@ -1077,6 +1129,16 @@ def build_repro(directory, tolerant=False):
             if not tolerant:
                 raise ValueError(value['card_problem'])
             operands[key] = dict(value)
+    try:
+        certification = _repro_certification(directory, evaluation, spec)
+    except Exception as error:
+        if not tolerant:
+            raise
+        certification = {'error': f'{type(error).__name__}: {error}'}
+    if certification is not None:
+        # Only a release that carries a certification block gets this operand:
+        # adding it unconditionally would move every legacy repro digest.
+        operands['certification'] = certification
     operands['tool'] = _repro_tool()
     operands['runtime'] = _repro_runtime(directory, evaluation, spec)
     repro['operands'] = operands
@@ -1361,6 +1423,7 @@ def verify_release(directory,expected_identity=None):
     if {k:v for k,v in actual.items() if k not in {'evidence.json','signature.json',*REPRO_SEAL_FILES}}!=record['files']:
         raise ValueError('Release file set/hash mismatch')
     evaluation=json.loads((directory/'evaluation.json').read_text())
+    certification=certification_identity(evaluation)
     readme=(directory/'README.md').read_text()
     if record['release_identity']!=digest({'evaluation':evaluation,'readme':readme}):
         raise ValueError('Release metadata identity mismatch')
@@ -1371,6 +1434,8 @@ def verify_release(directory,expected_identity=None):
             'bytes':sum(v['bytes'] for v in actual.values()),'release_identity':record['release_identity'],
             'ledger_present':ledger is not None,
             'scope':'File integrity only, not independent proof of model quality or authenticity'}
+    if certification is not None:
+        result['certification']=certification
     if ledger is not None:
         result['evidence_entries']=len(ledger['entries'])
         result['ledger_digest']=ledger['ledger_digest']
