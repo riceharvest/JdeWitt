@@ -73,10 +73,20 @@ The manifest is written to be scripted against: `tool` carries the version and t
 One route, one workdir, no hidden flags: each step prints its own `next` line, and the
 `decision` block names what to run when a step refuses. `records.pt` below is any capture
 from the same model (`jdewitt capture`, see the next block); an imported direction works
-just as well with `--axes axis.pt`, and a banked one with `--bank BANK --entry KEY`. Every
-line here was run verbatim against the committed 2-layer fixture in
-`verification/space/fixtures/` (`fixture-2layer-f16.gguf` plus
-`quickstart/records.pt`, both regenerable by the scripts beside them).
+just as well with `--axes axis.pt`, and a banked one with `--bank BANK --entry KEY`.
+
+`model.gguf` and `records.pt` are the committed 2-layer fixture; make them the two local
+names the block uses, from the repository root (both are regenerable by the scripts beside
+them):
+
+```sh
+cp verification/space/fixtures/fixture-2layer-f16.gguf model.gguf
+cp verification/space/fixtures/quickstart/records.pt records.pt
+```
+
+This block needs the `fit` extra — `route survey` reads `records.pt` through torch. Under
+the torch-free core install from above, line 1 runs and line 2 refuses with
+`EXTRA_MISSING`. Every line below was run verbatim in that order:
 
 ```sh
 jdewitt route --gguf model.gguf                                        # status: where the route is, and the exact next command
@@ -85,6 +95,13 @@ jdewitt route plan --workdir model.route                               # fit the
 jdewitt route gate --workdir model.route                               # trial write per storage type, full-footprint read-back
 jdewitt route apply --workdir model.route --out edited.gguf            # write the edited artifact; the input is not modified
 jdewitt route verify --workdir model.route                             # untouched tensors byte-identical, codec fidelity measured
+```
+
+Scoring the edited artifact needs a served model, so it is not in the block above: it needs
+a `llama-server` binary at the path you give, a GPU build running, and the model served.
+Without one it refuses `INPUT_ERROR: llama-server not found at /path/to/llama-server`.
+
+```sh
 jdewitt board --artifact edited.gguf --records records.pt --serve /path/to/llama-server --out board.json   # needs llama-server; --answers FILE scores saved answers on CPU instead
 ```
 
@@ -92,7 +109,11 @@ jdewitt board --artifact edited.gguf --records records.pt --serve /path/to/llama
 command that produces it; `edit --apply` with no axis source does the same. Neither is
 guessed from `--help`.
 
-Fit your own axis instead of using a banked one:
+Fit your own axis instead of using a banked one. This block needs the `fit` extra, a GPU, a
+Hub download of the base, and three files of your own — `fit-prompts.jsonl`, `retention.txt`
+and `base.gguf` — none of which is committed; run as written with those absent, `capture`
+stops at the missing argument, `rdo-pt fit` at `SUITE_PATH_MISSING` and `edit` at
+`FILE_NOT_FOUND`. `--ctx-size` is a required flag on `capture`, not a default:
 
 ```sh
 jdewitt capture --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --out records.pt --ctx-size 4096
@@ -109,6 +130,15 @@ what the route's own `capture` line emits and what `board`, `bench` and `certify
 `rdo-pt self-check` runs the same fit code path on a planted fixture with an analytically known optimum, so the operator is provable without a checkpoint. `rdo-pt next-command --out axis.pt` re-derives the apply-and-board line for an axis already on disk.
 
 ### No server: verify from saved files (CPU-only)
+
+The three inputs are files you produced: an `answers.jsonl`, and a pristine/edited GGUF pair.
+Nothing here needs a model or a server, but the bare names below are placeholders — with no
+such files each command refuses `FILE_NOT_FOUND`. A committed answers file that does work is
+`verification/eval-engine/fixtures/loop-answers.jsonl` (`screen` and `board --answers` both
+return 0 on it), and a committed pristine/edited pair is
+`verification/space/fixtures/fixture-2layer-f16.gguf` with
+`verification/space/fixtures/bank-apply/fixture-2layer-q8_0.gguf`, on which `verify` returns
+3 — `nothing_to_compare`, the correct answer for bytes with no claim sidecar.
 
 ```sh
 jdewitt screen --answers answers.jsonl --out screen.json    # four reads + aggregates, no model
@@ -258,6 +288,12 @@ tui/              Rust terminal front end over the same commands
 
 ## Checks
 
+These are contributor checks and need both extras: `pip install -e ".[test,fit]"`. `.[test]`
+alone is not enough — 15 test modules import `optuna`, which only `fit` brings, and with
+`.[test]` alone `python -m pytest -q` stops at collection with 15 `ModuleNotFoundError`s.
+With both it collects 2896 tests and no errors. `python` here is the interpreter those were
+installed into, and pytest is in neither the core nor the `fit` install:
+
 ```sh
 python -m pytest -q
 jdewitt rdo-pt self-check
@@ -265,6 +301,12 @@ python scripts/help_audit.py
 python scripts/evidence_map.py --check
 python scripts/architecture_config_audit.py
 ```
+
+`python -m pytest -q` is **not green in a fresh clone on a machine without the B70**: the
+XPU-gated tests fail with `RuntimeError: B70 XPU unavailable`, and the remainder vary with
+host and fixtures. `docs/PROCESS_STATUS.md` records the baseline this project audits
+against, not a promise that the whole suite passes here. The other four commands are
+self-contained and exit 0.
 
 ## Limits
 
