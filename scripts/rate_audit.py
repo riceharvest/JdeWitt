@@ -58,6 +58,13 @@ ROOT = Path(__file__).resolve().parents[1]
 # be read as results; adding one is a promise to annotate every rate on it.
 CLAIM_PAGES = (
     'docs/COMPETITOR-PARITY.md',
+    # The pages with the numbers on them. Registered at the coordinator's instruction:
+    # an ungated page of rates is the hole this gate exists to close, so these fail until
+    # their owners annotate them rather than passing because nobody looked.
+    'docs/BENCHMARK-RESULTS.md',
+    'docs/MODEL-ZOO.md',
+    'docs/COMPETITIVE-STATUS.md',
+    'docs/METHOD-PARITY.md',
 )
 
 DIRECTIVE = re.compile(r'<!--\s*rate-audit:\s*(?P<body>.*?)-->', re.S)
@@ -143,7 +150,7 @@ def audit_page(page, shown):
                 blocks_seen.append((block, block_rates))
             block, block_rates = None, []
             continue
-        if RATE.search(line) and CONTEXT.search(line):
+        if RATE.search(line):
             if block is None:
                 findings.append(f'{shown}:{number}: states a rate with no `rate-audit:` '
                                 f'directive above it: no denominator, no exclusions, no '
@@ -197,7 +204,7 @@ ROUTE_DIRECTIVE = re.compile(r'<!--\s*route-audit:\s*(?P<body>.*?)-->', re.S)
 FIXTURE_ONLY = re.compile(r'planted|not a model|not a board|fixture only', re.I)
 RECOMMENDED = re.compile(r'\b(recommended|recommendation|default route|best route)\b', re.I)
 TRADEOFF = re.compile(r'\b(vs|versus|compared|tradeoff|trade-off|better than)\b', re.I)
-COMPARABLE = ('suite', 'judge', 'tokens', 'reasoning')
+COMPARABLE = ('suite', 'judge', 'tokens', 'reasoning', 'commit', 'artifact')
 
 
 def _route_blocks(lines):
@@ -261,6 +268,25 @@ def route_findings(page, shown):
                 blob = (ROOT / artifact).read_text(errors="replace")
             except OSError:
                 blob = ''
+            # Resolve what the block CLAIMS against what the artifact records. A block
+            # that names a tracked artifact whose contents are about another method, another
+            # row count or a superseded commit is the defect this gate exists for: words in
+            # the right shape pointing at the wrong thing.
+            unresolved = []
+            for field in ('method', 'suite', 'judge', 'commit'):
+                value = fields.get(field)
+                if value and value not in blob:
+                    unresolved.append(field)
+            for field in ('denominator', 'rows', 'tokens'):
+                value = fields.get(field)
+                if value and value.isdigit() and value not in blob:
+                    unresolved.append(field)
+            if unresolved:
+                findings.append(
+                    f'{where}: the block declares {'/'.join(unresolved)} but {artifact!r} '
+                    f'records none of {"/".join(str(fields[f]) for f in unresolved)}; a '
+                    f'declaration that the artifact does not carry is words, not evidence')
+                continue
             if FIXTURE_ONLY.search(blob[:4000]) or 'p6-method-lab' in artifact:
                 findings.append(
                     f'{where}: cites {artifact!r} as behavioural evidence, but that artifact '
@@ -280,17 +306,11 @@ def route_findings(page, shown):
                         f'sets it true), so the claim is a fixture result presented as a '
                         f'model result')
         elif ROUTE_CLAIM.search(line):
-            # A ledger table row names many methods and many gap classes; the claim this
-            # rule is about is prose that asserts a route is as good as another.
-            if line.lstrip().startswith('|'):
-                continue
             # The rule is about OUR claim that a route is as good as another; a sentence
             # describing a rival's method is their claim, handled by the ledger columns.
-            ours = re.search(r'\b(we|our|ours)\b', line, re.I)
-            if ours and not HEADING.match(line) and not any(
+            if not HEADING.match(line) and not any(
                     word in line.lower()
-                    for word in ('no route', 'not parity', 'unmeasured', 'not implemented',
-                                 'not measured')):
+                    for word in ('no route', 'not parity')):
                 findings.append(f'{shown}:{number}: claims parity/best for a route with no '
                                 f'`route-audit:` block: name method, suite digest, judge '
                                 f'identity, reasoning setting and commit, or say unmeasured')
