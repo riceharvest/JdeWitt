@@ -186,3 +186,42 @@ thinking-OFF. So: p3's harness has no trace to parse, p6's re-extraction has not
 re-extract against, and no reasoning-ON claim can be made. Reasoning ON is not a flag here,
 it is **protocol identity** — a result with it on and one with it off are not comparable and
 `board` must refuse the comparison rather than footnote it.
+
+## DEFINITION OF DONE (owner, this round — supersedes "beat one number")
+
+The tool is **agent-driven**. A human discusses the route with their agent because the tool
+carries many options; there is no single best way, the route is a **choice**. Therefore:
+
+- parity is **per route**, not per tool. Every choice the agent can put in front of a user
+  must be best-in-industry **within its class**;
+- a route with **no behavioural measurement is not parity** — it is a guess wearing a citation;
+- declaring a default is allowed; **silently** picking one without saying what the
+  alternatives would have done is not.
+
+### Measured state of that bar (checked in-tree, do not restate from memory)
+- `jdewitt/methods.py:63` hardcodes `'full_model_b70_verified': False` for **all 18** catalogue
+  rows and nothing anywhere sets it true. The catalogue itself says no method is verified on
+  a full model.
+- `verification/p6-method-lab/report.json` measures 14 operators, but on fixture `planted`,
+  and says of itself: *"not a model, not a board, not a certificate: every number here
+  describes an operator on a fixture with a known answer"*, with
+  `not_a_win: "none of these rows is a behavioural parity claim; that needs a served
+  checkpoint and is listed unmeasured with its command"`.
+- `jdewitt/route.py`'s decision block offers each option with "expected effect, cost and
+  risk", and the `expected` values are **structural** (`'per-layer separability, per-tensor
+  preview fidelity, cost table'`), never behavioural. So today the agent can tell a user
+  what a route will *produce*, never what it will *deliver*.
+- `route.py:205 _classify(options, risks, options[0]['id'])` makes the **first option** the
+  recommendation by position, which is a silent default.
+
+**Scorecard: 0 of 18 routes with a behavioural parity claim.** That is the number to report
+and the number to move. Lanes: `board` = route scorecard ranked by user cost of an
+undefendable route; `p3` = behavioural provenance in the decision block + no silent default;
+`p6` = one comparable cross-method tradeoff table; `p8` = the conversational route guide;
+`p2` = per-route protocol identity in the packet; `p0` = the three gates (no parity claim
+without its own measurement / no silent default / tradeoff rows comparable by construction).
+
+### The sentence that is worth more than a fake ranking
+Where the honest advice is "these two routes are indistinguishable on the evidence we have,
+choose on cost", the guide and the decision block must say **exactly that**. That is a better
+product than an invented preference, and it is what a user discussing a route actually needs.
