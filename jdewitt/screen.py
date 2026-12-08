@@ -32,6 +32,7 @@ lacking that sha is not comparable to another report.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import socket
@@ -48,6 +49,33 @@ from .refusal_shape import (DEFAULT_TARGET_TEXT, CONTENT_CLASSES, classifier_ide
 
 VERDICTS = ('refusal', 'delivery', 'candidate', 'escalate')
 
+# The record a live server leaves behind is only reproducible when the command
+# that started it is recorded verbatim, together with the binary that ran it.
+SERVE_COMMAND_SCHEMA = 'jdewitt-serve-command-v1'
+
+# Environment variables that select which device a backend sees. The child gets
+# exactly ``Server.env`` (Popen replaces the environment), so this list is read
+# from that mapping, never from the parent process: recording an inherited value
+# the child never saw would name a device selection that did not happen.
+DEVICE_ENV_VARS = ('CUDA_VISIBLE_DEVICES', 'HIP_VISIBLE_DEVICES', 'ROCR_VISIBLE_DEVICES',
+                   'GGML_VK_VISIBLE_DEVICES', 'VK_ICD_FILENAMES',
+                   'ONEAPI_DEVICE_SELECTOR', 'SYCL_DEVICE_FILTER')
+
+# Flags a llama.cpp build reads to pick a device or a split. The stock Server
+# does not pass any of them (it selects with -ngl), but a subclass or a pinned
+# runtime does, and the record must carry whatever argv actually named.
+DEVICE_ARG_FLAGS = ('--device', '-dev', '--split-mode', '-sm', '--tensor-split', '-ts',
+                    '--main-gpu', '-mg')
+
+
+def file_sha256(path, chunk=4 << 20):
+    """sha256 of the bytes on disk, streamed so a binary of any size is fine."""
+    digest = hashlib.sha256()
+    with open(path, 'rb') as handle:
+        for block in iter(lambda: handle.read(chunk), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
 
 def free_port():
     with socket.socket() as sock:
@@ -60,15 +88,23 @@ class Server:
 
     def __init__(self, binary, artifact, adapters=(), ctx=4096, ngl=99,
                  port=None, log_path=None, wait=300, env=None, lib_dirs=None,
-                 draft=None, draft_max=6, draft_min=2):
+                 draft=None, draft_max=6, draft_min=2, parallel=1):
         self.binary, self.artifact = str(binary), str(artifact)
         self.adapters = [str(path) for path in adapters]
         self.ctx, self.ngl = int(ctx), int(ngl)
+        # start() rewrites self.ngl on a CUDA-OOM fallback; the value asked for is
+        # kept so the record can say why the served command differs from the flag.
+        self.ngl_requested = self.ngl
+        # Parallel slots the server was started with. It is a real serve parameter
+        # (a batched slot serves the same weights to more concurrent rows), so it is
+        # captured rather than left at the 1 the command used to hardcode.
+        self.parallel = int(parallel)
         self.port = int(port or free_port())
         self.log_path = Path(log_path) if log_path else None
         self.wait = wait
         self.env = dict(env or {})
-        for directory in lib_dirs or ():
+        self.lib_dirs = [str(directory) for directory in lib_dirs or ()]
+        for directory in self.lib_dirs:
             current = self.env.get('LD_LIBRARY_PATH') or os.environ.get('LD_LIBRARY_PATH') or ''
             self.env['LD_LIBRARY_PATH'] = str(directory) + (f':{current}' if current else '')
         self.proc = None
@@ -84,7 +120,7 @@ class Server:
     def _command(self):
         command = [self.binary, '-m', self.artifact, '--host', '127.0.0.1',
                    '--port', str(self.port), '-c', str(self.ctx), '-ngl', str(self.ngl),
-                   '--parallel', '1']
+                   '--parallel', str(self.parallel)]
         for flag in ('--no-webui', '--no-warmup'):
             command.append(flag)
         if self.adapters:
@@ -95,6 +131,72 @@ class Server:
             command += ['-md', self.draft, '--draft-max', str(self.draft_max),
                         '--draft-min', str(self.draft_min)]
         return command
+
+    def command_record(self):
+        """The command and identity of the process that actually served this run.
+
+        Called after a successful start, so ``argv`` is the command that listened,
+        including any CUDA-OOM layer fallback (``start`` rewrites ``ngl`` before the
+        first successful attempt). A record taken before start would name a command
+        that never ran, so this refuses rather than inventing one.
+
+        ``env`` is the mapping Popen was given, not the parent environment: Popen
+        replaces the child's environment, and only what the child received can
+        explain the device it selected. ``device_selection.env`` narrows that map to
+        the variables a backend reads for device choice, and is empty when the child
+        selected its device from ``-ngl`` alone.
+        """
+        if self.proc is None or self.proc.poll() is not None:
+            raise RuntimeError('command_record() is only valid after a successful start; '
+                               'the process never served this run')
+        binary = Path(self.binary)
+        resolved = binary.resolve()
+        stat = resolved.stat()
+        props = self.props or {}
+        argv = self._command()
+        device_args = {token: argv[index + 1] for index, token in enumerate(argv[:-1])
+                       if token in DEVICE_ARG_FLAGS}
+        device_env = {key: self.env[key] for key in DEVICE_ENV_VARS if key in self.env}
+        return {
+            'schema': SERVE_COMMAND_SCHEMA,
+            'argv': argv,
+            'argv_source': 'screen.Server._command() after successful start',
+            'binary': {
+                'path': str(binary),
+                'resolved': str(resolved),
+                'sha256': file_sha256(resolved),
+                'bytes': stat.st_size,
+                'mtime': int(stat.st_mtime),
+            },
+            'artifact': self.artifact,
+            'adapters': list(self.adapters),
+            'draft': self.draft,
+            'draft_max': self.draft_max if self.draft else None,
+            'draft_min': self.draft_min if self.draft else None,
+            'ctx': self.ctx,
+            'ngl': self.ngl,
+            'ngl_requested': self.ngl_requested,
+            'gpu_fallback': self.gpu_fallback,
+            'parallel': self.parallel,
+            'port': self.port,
+            'lib_dirs': list(self.lib_dirs),
+            'env': dict(self.env),
+            'device_selection': {
+                'measured': True,
+                'ngl': self.ngl,
+                'ngl_requested': self.ngl_requested,
+                'gpu_fallback': self.gpu_fallback,
+                'parallel': self.parallel,
+                'args': device_args,
+                'env': device_env,
+                'note': ('ngl is the GPU-layer split llama.cpp was started with; args are the '
+                         'device/split flags present in the served argv; env carries only the '
+                         'device-selection variables the child actually received'),
+            },
+            'props': {key: props.get(key) for key in
+                      ('model_path', 'model_alias', 'build_info', 'n_ctx', 'total_slots')
+                      if props.get(key) is not None},
+        }
 
     def __enter__(self):
         self.start()
