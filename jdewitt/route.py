@@ -1839,11 +1839,28 @@ def _apply(workdir, artifact, settings, args, state, started):
     if args.in_place:
         _apply_in_place(Path(artifact), candidate, report,
                         replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
-        report.pop('workdir', None)
         report['output_sha256'] = report.get('patched_sha256')
+        # --in-place overwrote the artifact, so "the artifact the output was produced from"
+        # IS the bytes the sidecar holds, and it names the file to restore them into.
+        report['revert_sidecar_reason'] = None
     else:
         _promoted, report['claim_sidecar'] = _promote(candidate, output)
         report['output_sha256'] = _sha(output)
+        # The two identity fields are stated on this path too, with the values that are
+        # TRUE here rather than omitted: the input the output was produced from is the
+        # artifact, and a revert record would hold a second copy of bytes that are still
+        # on disk untouched. A schema that demanded the sidecar unconditionally made the
+        # README's own `route apply --out` line impossible (README.md:98, INPUT_ERROR,
+        # ROUTE_EVIDENCE_INCOMPLETE); the field is required and answers null WITH a
+        # reason, so the record says why rather than going silent (see route_problems,
+        # which refuses a null here without the reason and a null sidecar on --in-place).
+        report['original_sha256'] = report.get('pre_apply_sha256') or _sha(artifact)
+        report['revert_sidecar'] = None
+        report['revert_sidecar_reason'] = (
+            'the input was not modified: --out wrote a new file and left '
+            f'{artifact} byte-identical, so there are no pre-apply bytes to restore - '
+            'revert by not using the output')
+    report.pop('workdir', None)   # only the refusal above needs it; it is not evidence
     report['bytes'] = Path(output).stat().st_size
     report['elapsed_s'] = round(time.monotonic() - started_apply, 2)
     view = artifact_view(output)

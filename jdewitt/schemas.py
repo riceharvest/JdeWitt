@@ -49,8 +49,15 @@ ROUTE_EVIDENCE_KEYS = {
     'survey': ('inputs', 'tensor_count', 'tensor_types', 'writeback'),
     'plan': ('candidate_types', 'cost', 'method', 'preview', 'tensors'),
     'gate': ('attempts', 'floor', 'winner', 'winner_candidate'),
+    # `revert_sidecar` is REQUIRED and answers null on the path where there is nothing to
+    # restore: `--out` writes a new file and leaves the input byte-identical, so it has no
+    # pre-apply bytes to hold. Omitting the key instead made the README's own
+    # `route apply --out` line impossible (README.md:98), and a required-but-meaningless
+    # field is how the next lane writes a wrong number into it - so the null must carry
+    # `revert_sidecar_reason`, and route_problems below refuses both a null without one and
+    # a null on `--in-place`, where a sidecar always exists.
     'apply': ('candidate', 'output', 'output_sha256', 'original_sha256', 'in_place',
-              'revert_sidecar'),
+              'revert_sidecar', 'revert_sidecar_reason'),
     'verify': ('checks', 'commands', 'measured', 'missing', 'pair'),
     'certify': ('packet', 'summary'),
 }
@@ -3229,6 +3236,51 @@ def route_problems(document):
             problems.append(f'ROUTE_EVIDENCE_INCOMPLETE: a {document.get("step")} report must '
                             f'carry {absent} in its evidence block: the step measured them and '
                             'dropping one leaves a record nobody can check')
+    if document.get('step') == 'apply' and isinstance(evidence, dict):
+        problems += _apply_identity_problems(evidence)
+    return problems
+
+
+def _apply_identity_problems(evidence):
+    """What an apply's two identity fields must mean, not merely be present.
+
+    ``original_sha256`` is the artifact the output was produced from, on BOTH paths: the
+    bytes the sidecar would restore for ``--in-place``, and the untouched input for
+    ``--out``. ``revert_sidecar`` is a path when the write destroyed bytes and null when
+    it destroyed none - and a null is only honest with the reason beside it, because the
+    reader's next question is always "then how do I undo it". Requiring the key to be a
+    string unconditionally is what made a legitimate success inexpressible (a schema that
+    cannot describe a correct outcome teaches the next lane to write a wrong value), and
+    accepting a bare null is the opposite failure: the omission would be the explanation.
+    """
+    import re
+
+    problems = []
+    original = evidence.get('original_sha256')
+    if not isinstance(original, str) or not re.fullmatch(r'[0-9a-f]{64}', original):
+        problems.append('ROUTE_APPLY_ORIGINAL_MISSING: an apply report must carry '
+                        f'original_sha256 = the sha256 of the artifact the output was produced '
+                        f'from, got {original!r}')
+    sidecar = evidence.get('revert_sidecar')
+    reason = evidence.get('revert_sidecar_reason')
+    if evidence.get('in_place'):
+        if not isinstance(sidecar, str) or not sidecar:
+            problems.append('ROUTE_APPLY_SIDECAR_MISSING: --in-place overwrote the artifact, so '
+                            'its evidence must name the revert sidecar holding the pre-apply '
+                            f'bytes, got {sidecar!r}')
+        elif reason not in (None, ''):
+            problems.append('ROUTE_APPLY_SIDECAR_UNEXPLAINED: this apply wrote a revert sidecar, '
+                            f'so it must not also offer a reason for having none, got {reason!r}')
+    else:
+        if sidecar is not None:
+            problems.append('ROUTE_APPLY_SIDECAR_UNEXPECTED: this apply did not overwrite the '
+                            'input, so revert_sidecar must be null rather than '
+                            f'{sidecar!r}')
+        elif not isinstance(reason, str) or not reason.strip():
+            problems.append('ROUTE_APPLY_SIDECAR_UNEXPLAINED: revert_sidecar is null, so the '
+                            'record must say why in revert_sidecar_reason (the input it left '
+                            'untouched, and how to undo the output); an unexplained null is an '
+                            'omission with extra steps')
     return problems
 
 
