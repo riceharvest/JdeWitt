@@ -2240,3 +2240,35 @@ rather than quietly replaced.
 
 **Unmeasured and named:** the capture's prefill margins, and whether the stored activations came from the GGUF
 rather than the bf16 HF checkpoint.
+
+## THE LAST RED: the README documents a command that cannot succeed, because the schema cannot express a legitimate success
+
+Master moved to `2ae99c8` (p1's provenance fix landed): **`167 record(s) checked, 0 failure(s), 152 carried, 2
+declaring a gap in their own `evidence_gaps`**` — so `provenance_audit` is green and the only red left is
+`readme_verbatim`, found by `p7` and confirmed by me.
+
+Of its findings, **exactly one is a real failure**; the rest are `refused` verdicts on placeholder filenames
+(`base.gguf`, `answers.jsonl`) which are expected, and `parse_ok` rows for `needs-hub` / `needs-serve` commands
+that cannot run here.
+
+**README.md line 98:**
+```
+jdewitt route apply --workdir model.route --out edited.gguf
+-> rc 1  INPUT_ERROR  route output violates published schema route.command.json
+   ROUTE_EVIDENCE_INCOMPLETE: an apply report must carry ['original_sha256','revert_sidecar']
+```
+**So the documented command has never worked**, and the reason is structural rather than a typo: on the `--out`
+path the input is **not modified**, so there is no revert sidecar to name — **yet the schema demands the key
+unconditionally. That is a schema which cannot express a legitimate success.** Two defensible fixes, to be
+chosen deliberately: (a) require the **key** with an explicit `null` and a reason when the input is unmodified
+— the record then says so in data rather than by omission; or (b) have `--out` actually write a sidecar. Either
+way the field's description must state what the null means, because **a required-but-meaningless field is how
+the next lane writes a wrong value into it.**
+
+**The second-order lesson is the session's theme:** this was invisible until someone **ran the README's own
+commands verbatim**. `readme_verbatim` is the only gate that treats documentation as an executable claim, and
+the first time it was pointed at the README it found a command nobody had ever run successfully.
+
+**Where master stands:** `gate_all` **14/15** before p1's merge, `provenance_audit` now 0 failures, `digest_audit`
+0 failures, `rate_audit` 5 pages declared, `evidence_map` rc 0 with zero findings. **One red remains and it is
+one line of documentation.**
