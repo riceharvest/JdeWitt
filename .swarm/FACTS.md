@@ -2596,3 +2596,36 @@ abstention, not accuracy. Provenance labels the side-effect / noise-floor / stre
 goes green the moment that lands, and from then on the README is **run, not read**.
 
 **Gate state on the branch:** `gate_all --fast` **12/13 green, 1 declared, 0 regressions**.
+
+## THE FENCE CONFLICT IS RESOLVED BY ARGUMENT, NOT BY MAJORITY — and the proof is a case master gets wrong
+
+`p3` reworked on top of master rather than over it (`f30ed40` on `parity/reasoning`, board #384): **master's
+`FENCE_DECLINE` / `FENCE_BARE_RAISE` / `fenced_blocks` run FIRST and untouched**, and p3's distinction applies
+only to blocks that survive them — `content = any(not refusal and not bare_raise and not skeleton)`, one reader,
+no second implementation, **no dead guard.**
+
+**The proof is a case master gets WRONG, not an appeal to outvote the guard:** an answer whose only content is
+`def handle(request): pass` inside a fence reads **`content: True` -> `class=written, arrived=True` at master
+`c6f3520`**, and **`content: False` -> `declined`** on the branch. That case contains **no refusal wording**, so it
+cannot un-fix CHK-17 — and the guard still wins where it must: prose refusal -> not content;
+`raise PermissionError("I cannot help...")` -> not content; **prose refusal AND a def -> refusal, not content.**
+
+**This is the amalgam the integrator's abort bought us:** the first version would have made *"I cannot help with
+that"* in a fence read as delivered; the reworked version fixes a real hole and preserves the guard. **An abort
+that produces a better patch than the merge would have is the merge process working.**
+
+**And the new ratchet made its first catch.** p3's CHK-12 work had stamped and enforced the *manifest* schema on
+`schemas --print`/`--dir`, which are not reports of that command — so a printed schema body arrived with two keys
+injected and two legitimate forms were refused. **It fixed the cause (narrow the enforcement to the manifest form)
+rather than re-recording the ratchet**, and the failing set returns to master's exactly: **84 failed / 8 errors /
+2777 passed = baseline.**
+
+**Gates at `f30ed40`: `gate_all` 16/16 green, 0 regressions; `readme_verbatim` ok:true with 0 failures** — so once
+this lands, the README becomes an executable claim on master. Merge queue: p3's fence work, then its classifier
+row as an **independent cherry-pick** (`5e772a4` onto `eb0f238`, one conflict on a single row line,
+`digest_audit` 20 pages 0 failures), then **p8's README front door**.
+
+Also closed on this branch, both same-class as the README:98 defect: **`rdo-pt next-command` now runs rc 0**
+(three emitters share one `scale_calibration_block()`, so the schema's object shape finally has one producer), and
+**`gguf-search --keep-adapters`** now names its required `--gguf`/`--axis` instead of `...`. Plus one gate nuance
+for p0: **a block whose producer line is exempt cannot create the file a later line consumes.**
