@@ -83,9 +83,10 @@ def find_oracle_file(path: str | Path) -> Path:
 def load_oracle_axes(path: str | Path, key: str | None = None):
     """[L,W] oracle axis tensor and the payload key it came from."""
     import torch
+    from jdewitt.safeio import load_axis
 
     file = find_oracle_file(path)
-    payload = torch.load(file, map_location="cpu", weights_only=False)
+    payload = load_axis(file)
     if torch.is_tensor(payload):
         axes, used = payload, None
     elif isinstance(payload, dict):

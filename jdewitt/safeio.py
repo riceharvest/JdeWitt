@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Restricted deserialization for axis, record, checkpoint and plan ``.pt`` files.
+
+Every ``.pt`` document jdewitt reads from disk goes through ``torch.load`` with
+``weights_only=True``: the weights-only unpickler refuses arbitrary globals, so a
+crafted axis or capture cannot run code while it is being loaded. This module is
+the one place that call is made. It
+
+  * names the failures as typed codes -- ``AXIS_UNREADABLE`` for a direction
+    file, ``RECORDS_UNREADABLE`` for a capture, ``CHECKPOINT_UNREADABLE`` for
+    resumable optimiser state;
+  * adds torch's own ``TorchVersion`` metadata class to the allowlist and
+    normalizes it to a plain ``str`` after the load. Writers stored
+    ``torch.__version__``, which is a ``str`` subclass; refusing those files
+    would break committed axes without making anyone safer;
+  * validates the loaded object against an explicit allowlist -- the container
+    types (dict/list/tuple/set/frozenset), primitive scalars and torch tensors --
+    and refuses anything else;
+  * never falls back to the full pickle loader. A torch too old to know
+    ``weights_only`` is a typed refusal, not a silent downgrade.
+"""
+from __future__ import annotations
+
+from contextlib import nullcontext
+
+AXIS_UNREADABLE = 'AXIS_UNREADABLE'
+RECORDS_UNREADABLE = 'RECORDS_UNREADABLE'
+CHECKPOINT_UNREADABLE = 'CHECKPOINT_UNREADABLE'
+
+
+class SafeLoadError(ValueError):
+    """A ``.pt`` document that is not a weights-only payload jdewitt can read."""
+
+    code = 'UNREADABLE'
+
+    def __init__(self, code, source, detail):
+        self.code = code
+        self.source = str(source)
+        self.detail = str(detail)
+        super().__init__(f'{self.code}: {self.source}: {self.detail}')
+
+
+class AxisUnreadable(SafeLoadError):
+    code = AXIS_UNREADABLE
+
+    def __init__(self, source, detail):
+        super().__init__(self.code, source, detail)
+
+
+class RecordsUnreadable(SafeLoadError):
+    code = RECORDS_UNREADABLE
+
+    def __init__(self, source, detail):
+        super().__init__(self.code, source, detail)
+
+
+class CheckpointUnreadable(SafeLoadError):
+    code = CHECKPOINT_UNREADABLE
+
+    def __init__(self, source, detail):
+        super().__init__(self.code, source, detail)
+
+
+def _name(source):
+    name = getattr(source, 'name', None)
+    return name if isinstance(name, str) and name else '<memory>'
+
+
+def _import_torch(refusal, source):
+    try:
+        import torch
+    except ImportError as error:
+        raise refusal(_name(source),
+                      f'reading a .pt file needs torch from the "fit" extra; install it '
+                      f'with `pip install "jdewitt[fit]"` ({error})') from error
+    if not hasattr(torch, 'load') or not hasattr(torch, 'Tensor'):
+        # A directory named torch on sys.path imports as an empty namespace package;
+        # saying so beats an AttributeError traceback out of a refusal path.
+        raise refusal(_name(source),
+                      f'the torch this interpreter imports is not a usable build '
+                      f'({getattr(torch, "__file__", None)}); install the "fit" extra or '
+                      f'convert the file to .npy/.npz')
+    return torch
+
+
+def _version_globals(torch):
+    """torch's own ``TorchVersion`` metadata class, or nothing on a build without it."""
+    module = getattr(torch, 'torch_version', None)
+    cls = getattr(module, 'TorchVersion', None)
+    return [cls] if cls is not None else []
+
+
+def _allowlist(torch, classes):
+    """A context that permits exactly ``classes`` beyond torch's own allowlist."""
+    if not classes:
+        return nullcontext()
+    serialization = torch.serialization
+    context = getattr(serialization, 'safe_globals', None)
+    if context is not None:
+        return context(classes)
+    add = getattr(serialization, 'add_safe_globals', None)
+    if add is not None:
+        add(classes)
+    return nullcontext()
+
+
+def _normalize(value, torch, where='payload'):
+    """``TorchVersion`` -> ``str``; validate every node against the allowlist."""
+    if isinstance(value, torch.Tensor):
+        return value
+    if isinstance(value, str):
+        # TorchVersion subclasses str; the payload carries its text, never the class.
+        return str(value)
+    if value is None or isinstance(value, (bytes, bytearray, int, float, bool, complex)):
+        return value
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            normalized_key = _normalize(key, torch, f'{where} key')
+            if isinstance(normalized_key, (dict, list, set)) or isinstance(normalized_key, torch.Tensor):
+                raise TypeError(f'{where} has a {type(key).__name__} key; only scalar or '
+                                f'tuple-of-scalar keys are allowed')
+            out[normalized_key] = _normalize(item, torch, f'{where}[{key!r}]')
+        return out
+    if isinstance(value, (list, tuple, set, frozenset)):
+        items = [_normalize(item, torch, f'{where}[{index}]')
+                 for index, item in enumerate(value)]
+        if isinstance(value, tuple):
+            return tuple(items)
+        if isinstance(value, list):
+            return items
+        if isinstance(value, set):
+            return set(items)
+        return frozenset(items)
+    raise TypeError(f'{where} holds {type(value).__module__}.{type(value).__name__}, which '
+                    f'is outside the tensor/container allowlist')
+
+
+def _load(source, refusal, map_location):
+    torch = _import_torch(refusal, source)
+    try:
+        with _allowlist(torch, _version_globals(torch)):
+            payload = torch.load(source, map_location=map_location, weights_only=True)
+    except TypeError as error:
+        raise refusal(_name(source),
+                      f'this torch build cannot read a weights-only document '
+                      f'({type(error).__name__}: {error}); no full-pickle fallback is '
+                      f'offered -- convert the file to .npy/.npz or upgrade torch') from error
+    except Exception as error:
+        raise refusal(_name(source), f'{type(error).__name__}: {error}') from error
+    try:
+        return _normalize(payload, torch)
+    except TypeError as error:
+        raise refusal(_name(source), str(error)) from error
+
+
+def load_axis(source, *, map_location='cpu'):
+    """An axis/plan payload: tensors and metadata only, never a pickled object."""
+    return _load(source, AxisUnreadable, map_location)
+
+
+def load_records(source, *, map_location='cpu'):
+    """A capture/records payload: tensors and metadata only, never a pickled object."""
+    return _load(source, RecordsUnreadable, map_location)
+
+
+def load_checkpoint(source, *, map_location='cpu'):
+    """Resumable optimiser state: tensors and metadata only, never a pickled object."""
+    return _load(source, CheckpointUnreadable, map_location)

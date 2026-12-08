@@ -621,7 +621,9 @@ def capture_command(args):
         if path.endswith(".npy"):
             axes = np.load(path)
         else:
-            payload = torch.load(path, map_location="cpu", weights_only=False)
+            from .safeio import load_axis
+
+            payload = load_axis(path)
             axes = payload["axes"] if isinstance(payload, dict) and "axes" in payload else payload
         axes = np.asarray(axes.detach().cpu() if hasattr(axes, "detach") else axes, dtype=np.float32)
         if axes.ndim == 1:

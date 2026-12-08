@@ -96,9 +96,9 @@ def _prompt_id(meta):
 
 def load_records_file(path):
     """(records, capture identity or None) from a capture .pt, nothing else imported."""
-    import torch
+    from .safeio import load_records
 
-    state = torch.load(str(path), map_location='cpu', weights_only=False)
+    state = load_records(path)
     if isinstance(state, dict) and 'records' in state:
         return state['records'], state.get('capture')
     return state, None

@@ -84,8 +84,10 @@ def load_records(paths: list[Path]) -> tuple[list[tuple[dict, torch.Tensor]], di
     records: list[tuple[dict, torch.Tensor]] = []
     merge_capture: dict = {}
     sources = []
+    from jdewitt.safeio import load_records as load_records_safe
+
     for path in paths:
-        payload = torch.load(str(path), map_location='cpu', weights_only=False)
+        payload = load_records_safe(path)
         rows = payload.get('records') if isinstance(payload, dict) else None
         if not rows:
             raise SystemExit(f'{path}: no records list')
@@ -581,7 +583,9 @@ def main() -> int:
                 for meta, tensor in records]
         checkpoint = checkpoints / f'layer{layer:02d}-seed{args.seed}.pt'
         if args.reuse:
-            saved = torch.load(str(checkpoint), map_location='cpu', weights_only=False)
+            from jdewitt.safeio import load_checkpoint
+
+            saved = load_checkpoint(checkpoint)
             model = L1SAE(hidden, features)
             model.load_state_dict(saved['state'])
             model.to(device).eval()

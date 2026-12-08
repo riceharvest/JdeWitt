@@ -262,7 +262,12 @@ def _writer(model, layer, kind):
 
 
 def _rdo_directions(path, torch):
-    loaded = torch.load(str(path), map_location='cpu', weights_only=False)
+    from .safeio import AxisUnreadable, load_axis
+
+    try:
+        loaded = load_axis(path)
+    except AxisUnreadable as error:
+        raise LayerprobeRefused('LAYERPROBE_INPUT', f'{path}: {error.detail}') from error
     table = loaded.get('axes_by_target') if isinstance(loaded, dict) else None
     if not table:
         raise LayerprobeRefused('LAYERPROBE_INPUT', f'{path} carries no axes_by_target dict; --axis wants an rdo-pt axis file')

@@ -46,10 +46,10 @@ def edited_tensors(artifact: str, axes_path: Path) -> list[str]:
     Same discovery `spanfit build --gguf-targets auto` used; the spec's edited
     count is a read of the served file, not a number typed from a plan.
     """
-    import torch
     from jdewitt.gguf_adapters import discover_writeback_targets, gguf_weight_shapes
+    from jdewitt.safeio import load_axis
 
-    axes = torch.load(axes_path, map_location='cpu', weights_only=False)['axes']
+    axes = load_axis(axes_path)['axes']
     found = discover_writeback_targets(gguf_weight_shapes(artifact), int(axes.shape[-1]))
     return sorted(name for names in found['targets'].values() for name in names)
 
