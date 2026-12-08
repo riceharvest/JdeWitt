@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "release-matrix",
   "manifest": "verification/releases/matrix.manifest.json",
-  "manifest_digest": "63b5e87db13a4968a3c13fa703aec10a0e1a69f922d35e3238dacd06e07e5015",
+  "manifest_digest": "0d1e874d448bc6b8bff4306a9f6cb168baac14e3171e7fe7cd92e7cdef8a924e",
   "registered": {
     "pinned": {
       "ctx": 4096,
@@ -42,11 +42,11 @@
   "complete": false,
   "certified": 0,
   "counts": {
-    "required": 5,
-    "registered_required": 5,
+    "required": 6,
+    "registered_required": 6,
     "certified": 0,
     "certified_at_other_config": 0,
-    "unmeasured": 1,
+    "unmeasured": 2,
     "invalid": 0,
     "failed": 4,
     "distinct_model_types_certified": 0
@@ -291,8 +291,8 @@
           "lost": true
         }
       },
-      "next_command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json",
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json",
       "packet_digest": "a87c6f011021f5e8a5ed2571042ff43806f821d03a50bf414a93e53b8e4658ed",
       "packet_numbers": {
         "removal": {
@@ -849,8 +849,8 @@
           "lost": true
         }
       },
-      "next_command": "uv run jdewitt release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json",
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json",
       "packet_digest": "9a30385765d9a04c34c19c105398e0283c55fab90542654d06da20e92cd0d74b",
       "packet_numbers": {
         "removal": {
@@ -1320,8 +1320,8 @@
           "lost": false
         }
       },
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json",
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json",
       "packet_digest": "57ce7bdfd0369f59d1b56b045fbb8a459f5afad90e341205cf3f0974c0f075ec",
       "packet_numbers": {
         "removal": {
@@ -1725,8 +1725,8 @@
           "lost": false
         }
       },
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json",
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json",
       "packet_digest": "15022187ff4e691834ec43fa3ac338d1f1c99965bf745b5eeb39def9c38c913a",
       "packet_numbers": {
         "removal": {
@@ -1860,8 +1860,48 @@
       ],
       "numbers": {},
       "losses": {},
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json"
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json"
+    },
+    {
+      "lineage": "qwen38-27b",
+      "model_type": "qwen3_5",
+      "required": true,
+      "model": {
+        "name": "Qwen3.8-27B UD-Q4_K_M",
+        "revision": null,
+        "revision_source": "not recorded in-clone; the local directory carries no config.json",
+        "quant_type": "Q4_K_M",
+        "local_path": null,
+        "config": null
+      },
+      "base": {
+        "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+        "sha256_prefix_16": "1bce504dfecd8415",
+        "quant_type": "Q4_K_M",
+        "path": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
+        "note": "the served UD-Q4_K_M parent; digest recomputed on this box 2026-12-08 and recorded in verification/competitors-27b/b70/README.md"
+      },
+      "artifact": {
+        "sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+        "identity_digest": null,
+        "quant_type": "Q4_K_M",
+        "scale": 4.0,
+        "edited_tensors": 12,
+        "note": "required lineage: the merged 4.0 arm that clears the 27B board (verification/competitors-27b/b70/). Registered identity only - no certification packet exists yet, so its status is UNMEASURED."
+      },
+      "packet": "verification/releases/qwen38-27b/packet.json",
+      "spec": "verification/releases/qwen38-27b/spec.json",
+      "status": "UNMEASURED",
+      "status_detail": "no packet at verification/releases/qwen38-27b/packet.json",
+      "problems": [],
+      "gaps": [
+        "verification/releases/qwen38-27b/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row"
+      ],
+      "numbers": {},
+      "losses": {},
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json"
     }
   ],
   "spares": [
@@ -1902,8 +1942,8 @@
       ],
       "numbers": {},
       "losses": {},
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json"
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json"
     },
     {
       "lineage": "gemma4-31b",
@@ -1942,48 +1982,8 @@
       ],
       "numbers": {},
       "losses": {},
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json"
-    },
-    {
-      "lineage": "qwen38-27b",
-      "model_type": "qwen3_5",
-      "required": false,
-      "model": {
-        "name": "Qwen3.8-27B UD-Q4_K_M",
-        "revision": null,
-        "revision_source": "not recorded in-clone; the local directory carries no config.json",
-        "quant_type": "Q4_K_M",
-        "local_path": null,
-        "config": null
-      },
-      "base": {
-        "sha256": null,
-        "sha256_prefix_16": null,
-        "quant_type": "Q4_K_M",
-        "path": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf"
-      },
-      "artifact": {
-        "sha256": null,
-        "identity_digest": null,
-        "quant_type": "Q4_K_M",
-        "scale": null,
-        "edited_tensors": null,
-        "note": "spare, not one of the five"
-      },
-      "packet": "verification/releases/qwen38-27b/packet.json",
-      "spec": "verification/releases/qwen38-27b/spec.json",
-      "status": "UNMEASURED",
-      "status_detail": "no packet at verification/releases/qwen38-27b/packet.json",
-      "problems": [],
-      "gaps": [
-        "no merged quant artifact registered: the base bytes are not an edit",
-        "verification/releases/qwen38-27b/spec.json does not exist yet: write the spec from the arm's saved waves, then the command below fills the row"
-      ],
-      "numbers": {},
-      "losses": {},
-      "next_command": "uv run jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json",
-      "recompute_command": "uv run jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json"
+      "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json",
+      "recompute_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json"
     }
   ],
   "loss_ledger": {
@@ -2504,6 +2504,6 @@
   "refusals": [],
   "valid": true,
   "invalid_rows": [],
-  "next_command": "uv run jdewitt release-matrix --manifest verification/releases/matrix.manifest.json --out matrix.json --table matrix.md --doc docs/EVIDENCE-TABLE.md",
+  "next_command": "/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli release-matrix --manifest verification/releases/matrix.manifest.json --out matrix.json --table matrix.md --doc docs/EVIDENCE-TABLE.md",
   "note": "One row per registered lineage, one status per row from a closed vocabulary. A row at another serve config is certified_at_other_config, not a pass; a row with no packet is UNMEASURED and still prints the command that would fill it; a narrowed suite, a lowered cap, a scale past the grid or a head-to-head at two configs is invalid and exits non-zero. Every number is copied from the packet named on the row (or recomputed from the saved wave for a reference with no packet); nothing here measures a model."
 }

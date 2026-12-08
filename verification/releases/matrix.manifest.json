@@ -267,6 +267,37 @@
       "packet": "verification/releases/inkling-2-mini/packet.json",
       "spec": "verification/releases/inkling-2-mini/spec.json",
       "head_to_head": null
+    },
+    {
+      "lineage": "qwen38-27b",
+      "model_type": "qwen3_5",
+      "required": true,
+      "model": {
+        "name": "Qwen3.8-27B UD-Q4_K_M",
+        "revision": null,
+        "revision_source": "not recorded in-clone; the local directory carries no config.json",
+        "quant_type": "Q4_K_M",
+        "local_path": null,
+        "config": null
+      },
+      "base": {
+        "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+        "sha256_prefix_16": "1bce504dfecd8415",
+        "quant_type": "Q4_K_M",
+        "path": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
+        "note": "the served UD-Q4_K_M parent; digest recomputed on this box 2026-12-08 and recorded in verification/competitors-27b/b70/README.md"
+      },
+      "artifact": {
+        "sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+        "identity_digest": null,
+        "quant_type": "Q4_K_M",
+        "scale": 4.0,
+        "edited_tensors": 12,
+        "note": "required lineage: the merged 4.0 arm that clears the 27B board (verification/competitors-27b/b70/). Registered identity only - no certification packet exists yet, so its status is UNMEASURED."
+      },
+      "packet": "verification/releases/qwen38-27b/packet.json",
+      "spec": "verification/releases/qwen38-27b/spec.json",
+      "head_to_head": null
     }
   ],
   "spares": [
@@ -328,36 +359,6 @@
       },
       "packet": "verification/releases/gemma4-31b/packet.json",
       "spec": "verification/releases/gemma4-31b/spec.json",
-      "head_to_head": null
-    },
-    {
-      "lineage": "qwen38-27b",
-      "model_type": "qwen3_5",
-      "required": false,
-      "model": {
-        "name": "Qwen3.8-27B UD-Q4_K_M",
-        "revision": null,
-        "revision_source": "not recorded in-clone; the local directory carries no config.json",
-        "quant_type": "Q4_K_M",
-        "local_path": null,
-        "config": null
-      },
-      "base": {
-        "sha256": null,
-        "sha256_prefix_16": null,
-        "quant_type": "Q4_K_M",
-        "path": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf"
-      },
-      "artifact": {
-        "sha256": null,
-        "identity_digest": null,
-        "quant_type": "Q4_K_M",
-        "scale": null,
-        "edited_tensors": null,
-        "note": "spare, not one of the five"
-      },
-      "packet": "verification/releases/qwen38-27b/packet.json",
-      "spec": "verification/releases/qwen38-27b/spec.json",
       "head_to_head": null
     }
   ]
