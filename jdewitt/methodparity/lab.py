@@ -38,6 +38,7 @@ claim, not a board, and not a certificate; the dict says so in every block.
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
@@ -49,28 +50,85 @@ SCHEMA = 'jdewitt-method-parity-v1'
 SEEDS = (0, 1, 2)
 BOOTSTRAP = 20
 
+
+def _torch():
+    """The imported torch, or None when this interpreter only has the hollow namespace.
+
+    ``import torch`` SUCCEEDS on a host that has an empty ``torch`` directory on the
+    path: the module object exists and has no attributes, so every arithmetic call fails
+    later with a confusing AttributeError. The check is therefore on an attribute the
+    real library always has, and a miss is a recorded refusal rather than a crash.
+    """
+    import importlib
+
+    try:
+        module = importlib.import_module('torch')
+    except ImportError:
+        return None
+    return module if hasattr(module, 'tensor') else None
+
+
+def _runtime():
+    """Interpreter, library and library versions the numbers were produced by."""
+    import platform
+    import sys
+
+    torch = _torch()
+    return {
+        'interpreter': sys.executable,
+        'python': platform.python_version(),
+        'numpy': np.__version__,
+        'torch': getattr(torch, '__version__', None) if torch is not None
+                 else 'absent (hollow namespace: imports, no attributes)',
+        'device': 'cpu only; no GPU was used for any row on this page',
+        'pythonpath': os.environ.get('PYTHONPATH'),
+        'note': 'a torch row and a numpy row in the same table were produced by the same '
+                'run under this one interpreter',
+    }
+
+
+def _commit():
+    """The commit this run measured, so no number in the report floats free of a tree."""
+    import subprocess
+
+    try:
+        return subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True,
+                              timeout=10).stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
 # One adapter per method the plan names. `reference` means the lab's own numpy fit
 # ran and is scored here; `shipped` means the edit path implements it in torch and
 # this host cannot run it; `absent` means the operator exists in neither place.
 ADAPTERS = {
     'directional': {'fit': 'reference', 'shipped': 'jdewitt.methods.fit_directions'},
     'projected': {'fit': 'reference', 'shipped': 'jdewitt.methods.fit_directions'},
-    'mpoa': {'fit': None, 'shipped': 'jdewitt.projections.ProjectionModes',
-             'why': 'the fit is the projected direction; the magnitude-preserving application '
-                    'is a projection mode in jdewitt.projections, which needs the weight matrix '
-                    'and torch, so the damage half is unmeasured here'},
+    'mpoa': {'fit': 'torch', 'shipped': 'jdewitt.methods.fit_directions',
+             'measures': 'the FIT, through the shipped torch operator, on the same operands as '
+                         'every other row; the magnitude-preserving APPLICATION is a weight-space '
+                         'projection (jdewitt.projections.ProjectionModes) and stays unmeasured',
+             'why': 'the application is a weight-space operator; no weight matrix exists on this '
+                    'fixture, so only the fit half can be measured'},
     'svd': {'fit': 'reference', 'shipped': 'jdewitt.methods.fit_directions'},
     'whitened-svd': {'fit': 'reference', 'shipped': 'jdewitt.methods.fit_directions'},
     'som': {'fit': 'reference', 'shipped': 'jdewitt.methods.fit_directions'},
     'leace': {'fit': 'reference', 'shipped': 'jdewitt.erasure.leace_factors'},
     'nullspace': {'fit': 'reference', 'shipped': 'jdewitt.methods.nullspace_directions'},
-    'ara': {'fit': None, 'shipped': 'jdewitt.methods.fit_ara',
-            'why': 'bounded-KNN low-rank module-I/O optimisation: it needs the module forward '
-                   'pass, so its operands do not exist on this host'},
+    'ara': {'fit': 'torch', 'shipped': 'jdewitt.methods.fit_ara',
+            'measures': 'the shipped optimiser, CPU, on an IDENTITY-MODULE reduction of its own '
+                        'loss (x = y = the layer residual), scored on the direction its edit '
+                        'writes into the residual stream',
+            'why': 'the reduction is a stated specialisation, not the full operator: a real '
+                   'module I/O fit needs the module forward pass and stays unmeasured',
+            'options': {'steps': 8, 'learning_rate': 0.5, 'neighbors': 3, 'preserve': 1.0,
+                        'steer': 1.0, 'overcorrect': 0.05, 'repulsion_cap': 10.0}},
     'sra': {'fit': None, 'shipped': None,
-            'why': 'no primary-source description of the operator is present in this tree '
-                   '(the name appears once, in the competitor audit, with no mechanism), so an '
-                   'implementation would be a guess. Refused rather than invented'},
+            'refusal': 'no operator exists in this tree to run, with or without torch',
+            'why': 'measured: a git grep of master 3ddfe44 for the name finds only the refusal '
+                   'text that already recorded its absence (jdewitt/methods.py:51-53) and this '
+                   'table; there is no implementation for torch to execute, so the row is a '
+                   'measured negative, not a missing dependency',
+            'measured_at_commit': '3ddfe44'},
     'transport': {'fit': 'reference', 'shipped': None},
     'sae': {'fit': None, 'shipped': 'scripts/p5_sae_train.py',
             'why': 'a sparse dictionary has to be trained on activations first; the in-tree '
@@ -96,6 +154,56 @@ def lab_status():
                    'shipped_operator': adapter['shipped'],
                    'why_unmeasured': adapter.get('why')}
             for name, adapter in ADAPTERS.items()}
+
+
+class TorchUnavailable(RuntimeError):
+    """This interpreter cannot run the shipped torch operator."""
+
+
+def torch_fit(method, corpus, operands, rank, options, seed):
+    """Run a SHIPPED torch operator (CPU) on the same operands and return [layers, rank, width].
+
+    Two reductions are named where they are made, because a lab row that hides a
+    reduction is a claim about the operator the operator does not make:
+
+    ``mpoa``  the fit is :func:`jdewitt.methods.fit_directions` with ``method='mpoa'`` --
+              the projected direction the magnitude-preserving application then edits
+              along. The application itself needs a weight matrix and is not measured here.
+    ``ara``   :func:`jdewitt.methods.fit_ara` with the module taken as the IDENTITY, so
+              ``x = y =`` the layer residual. That is the operator's own loss with
+              ``W = I``; the scored direction is the mean write its edit adds to the
+              harmful rows, which is the residual-space analogue of every other row.
+    """
+    torch = _torch()
+    if torch is None:
+        raise TorchUnavailable('torch is the hollow namespace on this interpreter '
+                               '(no torch.tensor), so no shipped torch operator can run')
+    from .. import methods as shipped
+
+    if method == 'mpoa':
+        torch_records = [(dict(meta), torch.from_numpy(np.ascontiguousarray(residual)))
+                         for meta, residual in corpus]
+        block = shipped.fit_directions(torch_records, rank, 'mpoa', {}, seed)
+        return np.asarray(block, dtype=np.float32)
+    if method == 'ara':
+        layers = operands['keep'].shape[1]
+        width = operands['keep'].shape[-1]
+        identity = torch.eye(width)
+        blocks = []
+        for layer in range(layers):
+            keep = torch.from_numpy(np.ascontiguousarray(operands['keep'][:, layer, :]))
+            remove = torch.from_numpy(np.ascontiguousarray(operands['remove'][:, layer, :]))
+            a, b, _info = shipped.fit_ara(identity, keep, keep, remove, remove, rank,
+                                          dict(options), seed)
+            # The write the edit adds to the harmful rows: b (a . x) for every bad row,
+            # averaged, then unit-normalised -- the residual-stream direction of the edit.
+            delta = ((remove @ a.T) @ b.T).mean(0)
+            norm = float(delta.norm())
+            if norm <= 1e-12:
+                raise ValueError(f'ARA produced a zero write at layer {layer}')
+            blocks.append((delta / norm).reshape(1, -1).numpy())
+        return np.stack(blocks).astype(np.float32)
+    raise ValueError(f'{method!r} has no shipped torch fit')
 
 
 def _projected_energy(block, vector):
@@ -210,7 +318,20 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
         if adapter is None:
             raise ValueError(f'{name!r} is not a method the plan names; '
                              f'known: {sorted(ADAPTERS)}')
-        if adapter['fit'] != 'reference':
+        if adapter['fit'] is None:
+            if adapter.get('refusal'):
+                # A measured NEGATIVE: the row is not "could not run", it is "there is
+                # nothing in the tree to run", which was checked and is dated.
+                rows.append({
+                    'method': name, 'status': 'refused',
+                    'shipped_operator': adapter['shipped'],
+                    'why_refused': adapter['why'],
+                    'measured_at_commit': adapter.get('measured_at_commit'),
+                    'command': None, 'is_a_claim': False,
+                    'verdict': 'measured negative: no operator exists to measure, so no number '
+                               'is reported for this method at all',
+                })
+                continue
             unmeasured.append({
                 'method': name,
                 'status': 'unmeasured',
@@ -221,21 +342,48 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
             })
             continue
         entry = {'method': name, 'status': 'measured-on-planted-fixture',
-                 'adapter': 'numpy reference in jdewitt.methodparity.operators',
+                 'adapter': ('numpy reference in jdewitt.methodparity.operators'
+                             if adapter['fit'] == 'reference'
+                             else 'shipped torch operator, CPU, via the lab'),
                  'shipped_operator': adapter['shipped'],
                  'rank': rank, 'seeds': list(seeds), 'per_seed': [], 'errors': []}
+        if adapter.get('measures'):
+            entry['measures'] = adapter['measures']
+            entry['limits'] = adapter.get('why')
         for seed in seeds:
-            options_for_seed = dict(options or {})
+            # A method's own fixed settings (ARA's optimiser knobs) override the call
+            # defaults, so one protocol covers every row and no row is tuned privately.
+            options_for_seed = dict(adapter.get('options') or {})
+            options_for_seed.update(options or {})
             try:
                 begin = time.perf_counter()
-                fit = operators.fit(operands, name, rank=rank, options=options_for_seed, seed=seed)
+                if adapter['fit'] == 'reference':
+                    fit = operators.fit(operands, name, rank=rank,
+                                        options=options_for_seed, seed=seed)
+                else:
+                    fit = torch_fit(name, corpus, operands, rank, options_for_seed, seed)
                 elapsed = (time.perf_counter() - begin) * 1000.0
+            except TorchUnavailable as error:
+                entry['torch_unavailable'] = str(error)
+                break
             except ValueError as error:
                 entry['errors'].append({'seed': seed, 'error': str(error)})
                 continue
             scores = _score(fit, planted)
             scores.update({'seed': seed, 'cost_ms': round(elapsed, 3)})
             entry['per_seed'].append(scores)
+        if entry.get('torch_unavailable'):
+            unmeasured.append({
+                'method': name, 'status': 'unmeasured',
+                'shipped_operator': adapter['shipped'],
+                'why_unmeasured': entry['torch_unavailable'] + '; the shipped operator is a '
+                                 'torch fit and this interpreter cannot run it',
+                'command': _unmeasured_command(name),
+                'run_with': 'whoever can run torch: the same command, with the lab under an '
+                            'interpreter that has a real torch',
+                'is_a_claim': False,
+            })
+            continue
         if not entry['per_seed']:
             entry['status'] = 'refused'
             entry['verdict'] = 'the operator refused every seed on these operands; that is a '
@@ -278,17 +426,26 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
     # A rank-1 operator and a rank-1 iterative loop are the same estimator on the
     # same operands; saying so beats letting two identical rows look like two
     # independent confirmations.
-    by_name = {row['method']: row for row in rows if row.get('recovery') is not None}
-    reference = by_name.get('directional')
-    if rank == 1 and reference is not None:
-        for name, row in by_name.items():
-            if name == 'directional':
+    measured_rows = [row for row in rows if row.get('recovery') is not None]
+    references = [row for row in measured_rows
+                  if ADAPTERS[row['method']]['fit'] == 'reference']
+    for row in measured_rows:
+        for reference in references:
+            if reference is row:
+                continue
+            # Only a later row can be "the same as" an earlier one; naming the pair both
+            # ways would read as two independent confirmations, which is the failure this
+            # note exists to prevent.
+            if measured_rows.index(reference) > measured_rows.index(row):
                 continue
             if abs(row['recovery'] - reference['recovery']) < 1e-9 \
                     and abs(row['retained'] - reference['retained']) < 1e-9:
-                row['coincides_with'] = 'directional'
-                row['coincides_note'] = ('identical to the mean-difference fit at rank 1 by '
-                                         'construction; this row is not independent evidence')
+                row['coincides_with'] = reference['method']
+                row['coincides_note'] = (
+                    f'identical to the {reference["method"]} fit at rank {rank} by construction '
+                    f'(the same estimator on the same operands); this row is not independent '
+                    f'evidence')
+                break
     # Overlap is reported instead of a ranking: two methods whose recovery intervals
     # intersect have not been shown to differ by this fixture.
     measured = [row for row in rows if row.get('uncertainty', {}).get('layer_interval')]
@@ -319,7 +476,9 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
             'what_this_is_not': 'not a model, not a board, not a certificate: every number here '
                                 'describes an operator on a fixture with a known answer',
         },
+        'measured_at_commit': _commit(),
         'protocol': {'rank': rank, 'seeds': list(seeds), 'bootstrap_draws': draws,
+                     'runtime': _runtime(),
                      'same_operands': True, 'damage_limit': 'retained is reported per arm and '
                      'as a worst case; no arm is called nicer than another on the mean alone'},
         'methods': rows,
