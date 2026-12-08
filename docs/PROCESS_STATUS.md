@@ -126,11 +126,19 @@ would only reproduce the same number. It is **baseline debt, not regressions**:
 committed fixtures and stops at the first broken flow, printing the flow, the
 step, and a classification read off the failure itself: `flow` is a measured
 defect, `environment` means the interpreter does not satisfy the package's own
-declared **hard** dependencies (`numpy`, `gguf`) or the format a flow's committed
-input is encoded in. A path that reaches an *optional* extra (`torch`, `optuna`,
-`colorlog`) through a module-level import is classified `flow`, because
-`pyproject.toml` says the GGUF edit, route, bank and revert paths run without
-those extras.
+declared **hard** dependencies (`numpy`, `gguf`). A path that reaches an *optional*
+extra (`torch`, `optuna`, `colorlog`) through a module-level import is classified
+`flow`, because `pyproject.toml` says the GGUF edit, route, bank and revert paths
+run without those extras.
+
+A flow whose committed **input** is a torch checkpoint declares
+`requires=('torch.load',)` — `route-loop` (the bank's `plan.pt`), `search-attribution`
+(the records capture), `bundle-import` (the bundle payload) and `unsafe-axis` (the
+axis `.pt`). On an interpreter without torch those four are reported `[skip]` with
+the reason, the run continues past them, and the gate exits 2 (incomplete) instead
+of reporting a product defect or hiding the flows that follow. Exit codes: 0 all
+flows ran and passed, 1 a flow is broken and the run stopped there, 2 nothing broke
+but something was skipped.
 
 Run against the plan's profile interpreter, 2026-12-08:
 
@@ -159,12 +167,13 @@ an environment gap. None of these four needs a GPU: they are CPU-only command
 flows, so the only thing that stopped them being measured before was the
 interpreter this lane was running.
 
-The same run under the audit interpreter (`python3`, no working torch) is red for
-5 of 7 flows and is only informative about the code: `route-loop`,
-`bundle-import` and `unsafe-axis` die on `torch.load` inside `registry.py` and
-`edit.py` (module-level reaches into the `fit`/`xpu` extra), `jobs` dies on
-`optuna`→`colorlog`, and `search-attribution` is genuinely unreadable there
-because its committed input is a torch checkpoint.
+The same run under the audit interpreter (`python3`, no working torch) now reads
+the way the code does: `commands-help` passes, `route-loop` is **skipped** (its
+bank bundle is a torch checkpoint), and the run continues to `jobs`, which fails on
+`optuna`→`colorlog` through `job_cli`'s module-level `pipeline` import — a code
+defect, not a data-format requirement, so it is reported and the run stops there on
+this branch. On `parity/phase1` (p1's 42a118c) the same torch-less command skips
+those four flows, passes the other three and exits 2.
 
 Two traps the runner closes: a nonzero exit is not a refusal, so `bundle-import`
 also rejects a traceback and any file written before the refusal, and
