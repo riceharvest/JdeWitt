@@ -1546,6 +1546,11 @@ def build_parser():
     rt.add_argument('--delta-gguf',type=Path)
     rt.add_argument('--out',type=Path,help='apply: edited artifact (default <artifact>-edited.gguf)')
     rt.add_argument('--in-place',action='store_true',help='apply: replace the input via a whole-file revert sidecar')
+    rt.add_argument('--replace-revert-sidecar',action='store_true',dest='replace_revert_sidecar',
+        help='apply --in-place: the revert sidecar path is per artifact, so a SECOND in-place '
+             "edit finds the first edit's pre-edit bytes in the way and is refused; this flag "
+             "chains the edits instead (the old sidecar is kept as <sidecar>.1 and named in the "
+             'report). The bytes that undo the earlier edit are never silently discarded')
     rt.add_argument('--force-certify',action='store_true',
         help='certify: proceed even though verify failed, and RECORD the override in the packet '
              '(route_checks.forced names the failed checks). Nothing is hidden by this flag; it '

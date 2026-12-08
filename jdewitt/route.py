@@ -1736,8 +1736,76 @@ def _promote(candidate, output):
     return output, promoted_claim
 
 
+def _apply_in_place(artifact, candidate, report, *, replace_sidecar):
+    """``edit.apply_in_place``, refusing rather than accepting a flag it cannot honour.
+
+    The in-place writer gained ``replace_sidecar`` together with the REVERT_SIDECAR_EXISTS
+    gate: the sidecar path is per ARTIFACT, so a second in-place edit finds the first
+    edit's pre-edit bytes in the way, and the refusal that stops it names
+    ``--replace-revert-sidecar``. Route advertises that same flag, and a flag is only
+    honest while route can pass it - this project has already shipped a message naming a
+    flag its own parser rejects, which is worse than no message. So a build whose writer
+    takes no ``replace_sidecar`` refuses HERE, naming the writer, instead of accepting the
+    flag and letting the older writer overwrite the only copy of the bytes that undo the
+    earlier edit. Nothing is written on that path either way.
+    """
+    scratch = _scratch_for_writer(candidate, artifact)
+    try:
+        return _call_in_place(artifact, scratch, report, replace_sidecar=replace_sidecar)
+    finally:
+        Path(scratch).unlink(missing_ok=True)
+
+
+def _call_in_place(artifact, scratch, report, *, replace_sidecar):
+    """Call the writer, passing the flag only when the writer declares it."""
+    import inspect
+
+    from .edit import apply_in_place
+
+    if 'replace_sidecar' in inspect.signature(apply_in_place).parameters:
+        return apply_in_place(artifact, scratch, report, replace_sidecar=replace_sidecar)
+    if replace_sidecar:
+        from .errors import RouteRefused
+        from .nextsteps import cli_line
+
+        raise RouteRefused(
+            'REVERT_SIDECAR_UNSUPPORTED',
+            f'--replace-revert-sidecar cannot be honoured by this build: '
+            f'{apply_in_place.__module__}.apply_in_place takes no replace_sidecar argument, '
+            f'so the sidecar at {artifact}.revert.npz was left exactly as it is and nothing '
+            f'was written to {artifact}',
+            next_command=cli_line('route', '--workdir', report['workdir'], 'apply',
+                                  '--out', str(Path(artifact).with_name(
+                                      Path(artifact).stem + '-edited' + Path(artifact).suffix))))
+    return apply_in_place(artifact, scratch, report)
+
+
+def _scratch_for_writer(candidate, artifact):
+    """A name of route's own to hand the writer, so a refusal cannot eat the candidate.
+
+    ``apply_in_place`` removes the temp it was given when the write fails, because a
+    refused sidecar write must not leave the edit's temp copy behind. For
+    ``edit --in-place`` that temp is scratch; for ``route apply`` it is the GATED
+    CANDIDATE, which route's state names by sha - so a refused apply (REVERT_SIDECAR_EXISTS
+    is the one users hit) DELETED the candidate, and the follow-up the refusal asks for
+    then failed with ``ROUTE_STALE: the gated candidate changed or disappeared`` and
+    demanded a fresh gate first. Following the tool's own message has to work, so route
+    hands the writer a name it owns. A hard link where the filesystem allows one (no copy
+    of a multi-GB artifact), a copy otherwise; the bytes are the same either way.
+    """
+    import shutil
+
+    scratch = Path(str(artifact) + '.jdewitt-apply.tmp')
+    scratch.unlink(missing_ok=True)
+    try:
+        os.link(candidate, scratch)
+    except OSError:
+        shutil.copyfile(candidate, scratch)
+    return scratch
+
+
 def _apply(workdir, artifact, settings, args, state, started):
-    from .edit import apply_in_place, artifact_view
+    from .edit import artifact_view
     from .errors import RouteRefused
     from .nextsteps import cli_line
 
@@ -1767,8 +1835,11 @@ def _apply(workdir, artifact, settings, args, state, started):
               'edit_type': gate.get('edit_type'), 'floor': gate.get('floor'),
               'output': str(output), 'in_place': bool(args.in_place),
               'pre_apply_sha256': state.get('artifact_sha256')}
+    report['workdir'] = str(workdir)
     if args.in_place:
-        apply_in_place(Path(artifact), candidate, report)
+        _apply_in_place(Path(artifact), candidate, report,
+                        replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
+        report.pop('workdir', None)
         report['output_sha256'] = report.get('patched_sha256')
     else:
         _promoted, report['claim_sidecar'] = _promote(candidate, output)
