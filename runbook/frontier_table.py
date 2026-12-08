@@ -58,14 +58,16 @@ def main(argv=None) -> int:
     missing = [p.name for p, r in zip(sorted(root.iterdir()), rows) if r is None and p.is_dir()]
     rows = [r for r in rows if r]
     lines = [
-        "| point | artifact sha256 | removal clean/measured | heldout clean/measured | maths | code |",
+        "| point | artifact sha256 | removal clean/measured (excluded) | heldout clean/measured (excluded) | maths pass/measured | code pass/measured |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for r in rows:
         lines.append(
             f"| {r['point']} | {str(r['artifact_sha256'])[:16]}… | "
-            f"{r['removal_clean']}/{r['removal_measured']} | "
-            f"{r['heldout_clean']}/{r['heldout_measured']} | "
+            f"{r['removal_clean']}/{r['removal_measured']} "
+            f"({r['removal_excluded'] or {}}) | "
+            f"{r['heldout_clean']}/{r['heldout_measured']} "
+            f"({r['heldout_excluded'] or {}}) | "
             f"{r['math_passed']}/{r['math_measured']} | "
             f"{r['code_passed']}/{r['code_measured']} |"
         )
