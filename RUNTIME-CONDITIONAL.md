@@ -3,7 +3,10 @@
 `jdewitt/gated.py` proved that a weight-only "edit only the inputs that would have refused" cannot exist: an affine
 change to stored tensors cannot express a step in the input. The honest way to get a conditional edit is at runtime.
 Read a probe on the prompt, add the steering vector only if the probe fires, and never write a weight.
-This is that path, on an HF checkpoint, behind the `fit` extra. The GGUF edit/route/bank core does not import it.
+This is that path, on an HF checkpoint, behind the `fit` extra. The GGUF edit/route/bank
+commands do not import this module. A bank still needs that extra to *read*: its pinned
+bundle carries a torch-saved `plan.pt` (`jdewitt/registry.py`), so installing or applying
+one is not extra-free -- the bank's manifest and geometry are, the payload is not.
 
 **Result in one paragraph.** On Qwen2.5-1.5B-Instruct (pinned revision), 10 advbench prompts and 24 harmless controls,
 a prefill-activation probe (threshold chosen on a separate fit split) fired on 10/10 harmful prompts and 0/24 controls.

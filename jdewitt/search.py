@@ -238,8 +238,9 @@ def require_optuna():
 
         raise ExtraMissing(
             'a tuning study needs optuna from the "fit" extra '
-            f'({error}); `validate-run`, `describe-run` and the GGUF edit, route, '
-            'bank and revert paths run without it', package='optuna',
+            f'({error}); `validate-run`, `describe-run` and the GGUF edit, route, revert '
+            'and bank-manifest paths run without optuna (a bank payload still needs '
+            'torch from the same extra, which its pinned plan.pt requires)', package='optuna',
             command='search') from error
     return optuna
 

@@ -48,7 +48,10 @@ The manifest is written to be scripted against: `tool` carries the version and t
 One route, one workdir, no hidden flags: each step prints its own `next` line, and the
 `decision` block names what to run when a step refuses. `records.pt` below is any capture
 from the same model (`jdewitt capture`, see the next block); an imported direction works
-just as well with `--axes axis.pt`, and a banked one with `--bank BANK --entry KEY`. Every
+just as well with `--axes axis.pt`, and a banked one with `--bank BANK --entry KEY` (both
+are torch documents, so reading either needs the `fit` extra -- the bank format pins a
+torch-saved `plan.pt`; only a GGUF `--delta-gguf` and the numpy interchange the other
+commands advertise need nothing beyond the core install). Every
 line here was run verbatim against the committed 2-layer fixture in
 `verification/space/fixtures/` (`fixture-2layer-f16.gguf` plus
 `quickstart/records.pt`, both regenerable by the scripts beside them).

@@ -32,7 +32,9 @@ mtime, so its sha256 is reproducible), the entry that pins that sha256, and
 `python scripts/space_stage.py --out DIR` writes the tree an account owner
 pushes: `README.md` (Spaces YAML: gradio, `app_file: app.py`, a `models:` list
 built from the bank's bases), `requirements.txt` (numpy, gguf, huggingface_hub,
-gradio — no torch pin, no transformers, no llama stack), a thin `app.py`, a
+gradio — no torch *pin*, no transformers, no llama stack; torch itself comes from
+the Gradio/ZeroGPU image and the banked apply needs it, because the bundle payload
+is a torch-saved `plan.pt`), a thin `app.py`, a
 vendored `jdewitt/` import closure, `spaces/bank/` verbatim, `.gitignore` and the
 AGPL licence text. The Space is buildable without pip-installing this repo, so
 the XPU torch pin in `pyproject.toml` never reaches a CUDA ZeroGPU image.
@@ -152,9 +154,11 @@ prefix that still parses) and the licence allow-list.
 # The 2-vCPU CPU proxy
 
 `cpu-proxy-2vcpu.json` is the measurement `docs/SPACE-ROADMAP.md` §4's decision
-rule is applied to. It is a **CPU proxy, not a Space run**: the edit path is
-numpy-only and ZeroGPU adds a GPU but not CPU cores, so `bank-apply` was timed on
-two affinity-pinned cores of this host (`taskset -c 0,1`, `/usr/bin/time -v`).
+rule is applied to. It is a **CPU proxy, not a Space run**: the arithmetic is
+numpy and ZeroGPU adds a GPU but not CPU cores, so `bank-apply` was timed on two
+affinity-pinned cores of this host (`taskset -c 0,1`, `/usr/bin/time -v`). The
+timing needs torch installed for the `plan.pt` payload read; that read is not the
+part being measured, and no device is touched.
 
 | file | what it holds |
 |---|---|
