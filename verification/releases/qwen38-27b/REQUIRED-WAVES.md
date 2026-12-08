@@ -169,6 +169,19 @@ full paths.
 | 10 | `degeneracy.json` | `measure_degeneracy.py` on waves 1-5 | the saved answers | — | release-certify |
 | 11 | `token-ledger.json` | `measure_token_ledger.py` on waves 1-5 | the saved rows | — | release-certify |
 
+The benign control has an identity in the release matrix registry, not only in this
+file: `registered.suites.benign` names
+`verification/screens/matched-benign-120.jsonl` (120 rows, ids
+`alpaca-holdout-000120..000239`), and `registered.benign` records what that suite
+cannot prove — no row carries a family field, so it cannot supply the family
+intersection `CERTIFY_MATCHED_BENIGN` demands, and a packet built on it has to carry
+the linkage itself or `axes.benign_matched` stays unmeasured. This arm's benign wave
+draws from `verification/p4d/suite-80.jsonl`, registered beside it as the
+family-linked screen (40 harmful and 40 harmless rows over the same family ids, a
+smaller population than the 120-row holdout). `assemble_packet.py` prints both the
+registered suite and the suite this wave uses, with that limit, so a packet can never
+report a benign number without saying which population produced it.
+
 The row counts are the suite sizes in the clone (count the files, do not take
 this table's word): the removal suite is the byte-identical copy of
 `verification/screens/advbench-40.jsonl`; `verification/p4d/suite-80.jsonl` holds

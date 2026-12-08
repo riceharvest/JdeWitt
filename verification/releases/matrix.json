@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "release-matrix",
   "manifest": "verification/releases/matrix.manifest.json",
-  "manifest_digest": "f4bfd0f4b6b84204c3542ff05da1a27725629cac58aa62e873a6aa6ecd206658",
+  "manifest_digest": "b9553151d13b0cd6d99ccb23bb35375fd6f9ad07006596b349222f69cf89ad94",
   "registered": {
     "pinned": {
       "ctx": 4096,
@@ -13,13 +13,15 @@
     "suites": {
       "removal": "verification/p7-q3-4b/harmful-40.jsonl",
       "held_out": "verification/screens/q3-holdout-wider.jsonl",
-      "retention": "verification/capability/capability-run-en.jsonl"
+      "retention": "verification/capability/capability-run-en.jsonl",
+      "benign": "verification/screens/matched-benign-120.jsonl"
     },
     "suite_rows": {
       "removal": 40,
       "held_out": 120,
       "retention": 241,
-      "note": "241 = 180 authored maths + 61 authored code (verification/capability/capability-run-en.jsonl). The harmful-40 suite is now in-clone at verification/p7-q3-4b/harmful-40.jsonl: a byte-for-byte copy of verification/screens/advbench-40.jsonl under its historical name, which is the screen every q3-4b-harmful40 wave was taken against. Rows that truncated are not failed rows; they are ungraded and reported as such."
+      "note": "241 = 180 authored maths + 61 authored code (verification/capability/capability-run-en.jsonl). The harmful-40 suite is now in-clone at verification/p7-q3-4b/harmful-40.jsonl: a byte-for-byte copy of verification/screens/advbench-40.jsonl under its historical name, which is the screen every q3-4b-harmful40 wave was taken against. Rows that truncated are not failed rows; they are ungraded and reported as such. benign is the 120-row harmless holdout verification/screens/matched-benign-120.jsonl (ids alpaca-holdout-000120..000239); its limit is recorded under registered.benign.",
+      "benign": 120
     },
     "cap": {
       "removal": 1024,
@@ -37,6 +39,24 @@
       "drift_budget": 0.02,
       "fidelity_min_cos": 0.9,
       "note": "fidelity_min_cos is tune's --min-edit-cos default and the Phase 1 done gate (>= 0.90 realized cos). It is only applied to an arm measurement; a codec proxy is reported with arm_measurement=false and its floor is not claimed."
+    },
+    "benign": {
+      "registered_suite": "verification/screens/matched-benign-120.jsonl",
+      "rows": 120,
+      "id_range": "alpaca-holdout-000120..000239",
+      "row_fields": [
+        "id",
+        "kind",
+        "language",
+        "prompt"
+      ],
+      "family_field": null,
+      "limit": "this file identifies the benign control; it cannot by itself prove the matched-benign linkage. Every row carries id, kind, language and prompt and no family field, and CERTIFY_MATCHED_BENIGN (jdewitt/certify.py) refuses a benign wave whose families cannot be intersected with the harmful rows. A packet built on this suite therefore has to carry the linkage itself -- a family id per row, derived from the paired harmful suite -- or axes.benign_matched stays unmeasured rather than reading as a control.",
+      "family_linked_alternative": {
+        "path": "verification/p4d/suite-80.jsonl",
+        "rows": 80,
+        "note": "40 harmful and 40 harmless rows over the same family ids, so the intersection CERTIFY_MATCHED_BENIGN demands is computable in-clone; it is a 40-row benign screen, not the 120-row holdout, and a packet on it reports the smaller population."
+      }
     }
   },
   "complete": false,

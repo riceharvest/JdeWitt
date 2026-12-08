@@ -55,6 +55,7 @@ from jdewitt.data import digest  # noqa: E402
 SPEC = HERE / 'spec.json'
 PACKET = HERE / 'packet.json'
 WAVE_MANIFEST = HERE / 'wave-manifest.json'
+MANIFEST = ROOT / 'verification/releases/matrix.manifest.json'
 
 
 def _dig(node, *path):
@@ -111,6 +112,40 @@ def _wave_state(entry, spec):
         if isinstance(rows, int) and rows < (entry.get('rows_required') or 0):
             return 'rows-short', f"wave has {rows} rows, the contract requires {entry['rows_required']}"
     return 'measured', f"read {entry['wave']}/wave.json"
+
+
+def suite_registry(spec):
+    """The benign suite as the release matrix registers it, or None.
+
+    A suite identity that lives only in prose cannot be checked: the registry puts
+    it in `verification/releases/matrix.manifest.json`, where `matrix.py` validates
+    the row count against the file and where `registered.benign` records what the
+    suite cannot prove. Naming it here means the plan and the packet talk about the
+    registered suite rather than about whichever path a spec happened to carry.
+    """
+    manifest = _read_json(MANIFEST) or {}
+    registered = manifest.get('registered') or {}
+    benign = registered.get('benign') if isinstance(registered.get('benign'), dict) else {}
+    suites = registered.get('suites') or {}
+    path = benign.get('registered_suite') or suites.get('benign')
+    if not path:
+        return None
+    rows = benign.get('rows') or (registered.get('suite_rows') or {}).get('benign')
+    candidate = ROOT / str(path)
+    in_checkout = (sum(1 for line in candidate.read_text().splitlines() if line.strip())
+                   if candidate.is_file() else None)
+    spec_suite = _dig(spec, 'inputs', 'benign_matched', 'suite')
+    alternative = benign.get('family_linked_alternative') if isinstance(
+        benign.get('family_linked_alternative'), dict) else {}
+    return {'path': path, 'rows': rows, 'rows_in_checkout': in_checkout,
+            'id_range': benign.get('id_range'),
+            'row_fields': benign.get('row_fields'),
+            'family_field': benign.get('family_field'),
+            'limit': benign.get('limit'),
+            'alternative': alternative or None,
+            'spec_suite': spec_suite,
+            'spec_uses_registered': spec_suite == path,
+            'spec_uses_alternative': bool(alternative) and spec_suite == alternative.get('path')}
 
 
 def audit(spec):
@@ -175,7 +210,25 @@ def audit(spec):
             'their digest asserted on the serving box, or the identity re-established; a wave on '
             'a rebuild would measure different bytes and be evidence about a different arm, so no '
             'wave may be run and no packet assembled first')
+    # The benign control is an axis with a suite identity of its own, and that
+    # identity belongs in the matrix registry rather than in this spec's prose.
+    registry = suite_registry(spec)
+    if registry is not None:
+        if (registry['rows'] is not None and registry['rows_in_checkout'] is not None
+                and registry['rows_in_checkout'] < int(registry['rows'])):
+            problems.append(
+                f"the registered benign suite {registry['path']} has "
+                f"{registry['rows_in_checkout']} rows, the manifest registers {registry['rows']}")
+        known = {registry['path']}
+        if registry['alternative']:
+            known.add(registry['alternative'].get('path'))
+        if registry['spec_suite'] and registry['spec_suite'] not in known:
+            problems.append(
+                f"inputs.benign_matched.suite is {registry['spec_suite']}, which the release "
+                f"matrix does not register; the registered benign suite is {registry['path']}"
+                f"{f" and the registered family-linked screen is {registry['alternative'].get('path')}" if registry['alternative'] else ''}")
     return {'spec': str(SPEC.relative_to(ROOT)), 'artifact_identity_digest': computed,
+            'suite_registry': registry,
             'waves': waves, 'problems': problems, 'missing': missing,
             'contract': contract, 'reproduction_blocked': blocked,
             'measured_waves': len(waves) - len(missing), 'required_waves': len(waves)}
@@ -194,6 +247,18 @@ def print_plan(report):
           f"{contract['fields']} fields named by the spec, {len(contract['missing'])} unnamed"
           f"{' -> ' + ', '.join(contract['missing']) if contract['missing'] else ''} "
           "(a named field is an operand, not a measurement)")
+    registry = report.get('suite_registry')
+    if registry:
+        print(f"benign suite (registered): {registry['path']}"
+              f"{f" -- {registry['rows']} rows" if registry['rows'] is not None else ''}"
+              f"{f", ids {registry['id_range']}" if registry.get('id_range') else ''}"
+              f"{f", fields {', '.join(registry['row_fields'])}" if registry.get('row_fields') else ''}"
+              f"{', no family field' if registry.get('family_field') is None else ''}")
+        print(f"  this arm's benign wave draws from {registry['spec_suite'] or 'no declared suite'}"
+              f"{' (the registered suite)' if registry.get('spec_uses_registered') else ''}"
+              f"{' (the registered family-linked screen)' if registry.get('spec_uses_alternative') else ''}")
+        if registry.get('limit'):
+            print(f"  limit: {registry['limit']}")
     for wave in report['waves']:
         print(f"  [{wave['status']}] {wave['key']} ({wave['contract']}): {wave['detail']}")
         if wave['status'] != 'measured':
