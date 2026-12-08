@@ -1,5 +1,7 @@
 # LoRA adapter export: what ships, and what it was measured against
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 `jdewitt export-lora` writes the repo's edit as an adapter a **stock** quant can carry,
 in both container formats a reader already understands:
 
@@ -118,7 +120,7 @@ exit 0 iff every assertion holds.
 | | |
 |---|---|
 | base | `verification/space/fixtures/loop/repos/jdewitt__loop-fixture/model-Q4_K_M.gguf` |
-| base sha256 | `a7f5115ccc6c2238f3fd3fe91184cd91251e6daf85dd0a068de51d9802b396ff` (unchanged after both exports) |
+| base sha256 | `a7f5115ccc6c2238f3fd3fe91184cd91251e6daf85dd0a068de51d9802b396ff` (unchanged after both exports; recorded in `verification/space/loop.json`) |
 | axis recovered from | `…/jdewitt__loop-fixture-ft/model-Q4_K_M.gguf`, top singular vector of `twin − base` on `blk.0.attn_output.weight` |
 | probe tensor | `blk.0.attn_output.weight`, `[256, 256]` |
 | rank / dim | 1 / 256 |
@@ -162,8 +164,8 @@ gate is a servable model, since the committed loop fixture is a synthetic contai
 (`general.architecture=loopfixture`, 6 Q4_K tensors, no tokenizer) that llama.cpp refuses
 outright: `llama_model_load: error loading model: unknown model architecture: 'loopfixture'`.
 Base: `ggml-org/models` → `tinyllamas/stories260K.gguf` (sha256
-`270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d`, arch `llama`, 5
-layers, n_embd 64, all F32 — so the merged arm is a *lossless* re-encode and adapter-vs-arm
+`270cba1bd5109f42d03350f60406024560464db173c0e387d91f0426d3bd256d` (not in the clone;
+arch `llama`, 5 layers, n_embd 64, all F32 — so the merged arm is a *lossless* re-encode and adapter-vs-arm
 diffs are pure float/load-order). Axis: top left singular vector of `blk.0.attn_output.weight`
 (unit, width 64), targets `blk.{0..4}.{attn_output,ffn_down}.weight`, strengths 1/4/8. The
 merged arm is produced by `ggufio.edit_tensors(..., projections={t: (axis, 'output')})` — the

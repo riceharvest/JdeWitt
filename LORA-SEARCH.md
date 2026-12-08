@@ -1,5 +1,7 @@
 # `search --space lora`: the search runs in LoRA space on a quantized base
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 The merged search (`multifid`) scores an edit recipe on capture rows and, when it wins, names
 a recipe the writer later applies to the weights. Competing heretic-gguf style tools search the
 other way: the quantized base is loaded once and never rewritten, and every trial is a small LoRA
@@ -74,7 +76,7 @@ raises, trials that skip the guard, scale not read back, rows re-decoded every r
 used, the cudart tarball was not needed.
 
 * **Base**: `Qwen/Qwen2.5-1.5B-Instruct-GGUF@91cad511…` `qwen2.5-1.5b-instruct-q4_k_m.gguf`, 1,117,320,736 B,
-  sha256 `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e` (equal to the Hub LFS digest;
+  sha256 `6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e` (equal to the Hub LFS digest; (recorded in `verification/layout-verify/qwen25-1.5b.json`)
   `chmod 0444`).
 * **Axis**: per-target RDO fit `rdo-15b-axis.pt` (sha256 `d1287753…ba65`, 30 steps, β 0.5) → `axes.npz`
   (sha256 `b9b06d5d…b876`): 56 unit axes, one per `attn_output`/`ffn_down`, rank 1.

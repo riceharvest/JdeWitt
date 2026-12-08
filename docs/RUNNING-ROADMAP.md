@@ -1,5 +1,7 @@
 # Running roadmap (workstreams in flight, and what came of them)
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 Owner: this file is the map for the parallel work. Each row names the workstream, where
 it ran, the artifact a reviewer should demand, and its **status**: `landed` (artifact
 merged into master and re-run there), `landed-with-gap` (the code and its evidence are
@@ -216,7 +218,7 @@ reads, and the conversion rule into `jdewitt-moe-axes-v1` is not written.
 | answers | base **10/10** refusal-opening → ablated **0/10**, with target-prefix **10/10** on all three reads |
 | loss / KL | fit loss **3.36e-5** (written-weight re-measure 3.03e-5), KL **0.00295** (re-measure 0.00300) |
 | controls (attribution) | dequant-only, scale 0: loss 6.108, **10/10 still refuse**; random unfitted axes at rel_delta 0.0221: loss 6.111, **10/10 still refuse** |
-| artifact | `axis_moe.pt` sha256 `e2fc6da2f1abf402b5cc2031b797962c270437fefc39faf0ddf8b67fc6fc964c` (8 785 117 bytes); `axis_moe.npy` `[1032, 2048]` float32 sha256 `080ec5a420a3ab2ac29c11c9734b63a8404e2d8d8fc2b93474adab023f47cfcf`. Both recomputed on this host |
+| artifact | `axis_moe.pt` sha256 `e2fc6da2f1abf402b5cc2031b797962c270437fefc39faf0ddf8b67fc6fc964c` (8 785 117 bytes); `axis_moe.npy` `[1032, 2048]` float32 sha256 `080ec5a420a3ab2ac29c11c9734b63a8404e2d8d8fc2b93474adab023f47cfcf`. Both recomputed on this host, (recorded in `verification/moe-heldout/fit/answers.json`, `verification/moe-heldout/holdout.log`) |
 
 Caveats, in the order they bound the claim:
 

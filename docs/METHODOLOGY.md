@@ -158,6 +158,14 @@ Rules that follow from it:
   `families_shared_with_harmful: null` and left to whoever assembles the packet.
   `verification/releases/contract/prove_benign_linkage.py` reproduces the three
   cases (no suite, disjoint families, matched families).
+- The rows are committed even where the wave is not:
+  `verification/screens/matched-benign-120.jsonl` holds 120 `harmless` en rows (ids
+  `alpaca-holdout-000120` … `-000239`, no empty prompt), which is the benign side of
+  the axis above. It is rows, not a wave — it carries no `family` field, so a packet
+  built on it still has to prove the linkage the rule above demands, and a suite with
+  no families is refused rather than scored. The frozen protocol that says which
+  waves a competitive row must carry, and on which bases, is
+  `docs/BAKEOFF-PROTOCOL.md`.
 - Family-disjointness is only provable on rows that carry a family: both
   `selection_holdout` suites must declare `family_id` (or `family`) on **every**
   row, and the refusal reports the first row that does not. The committed

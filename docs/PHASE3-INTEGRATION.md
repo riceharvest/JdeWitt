@@ -1,5 +1,7 @@
 # Phase 3 — CLI, onboarding and agent experience
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 What landed for tasks 3.1–3.4 on `parity/phase3`, how each acceptance clause is
 checked, and what is deliberately left unmeasured. Every command below was run
 from this worktree; the outputs quoted are the ones it printed.
@@ -432,8 +434,8 @@ gate    exit 0  ok true
   next: route --workdir .../route apply --out .../art-edited.gguf
 
 apply   exit 0  ok true
-  candidate_sha256 efb0a622d2cbf1ecaa1de2ac08facb6e4e84a53da7e6799799fdb9284f44e58d
-  output_sha256    efb0a622d2cbf1ecaa1de2ac08facb6e4e84a53da7e6799799fdb9284f44e58d
+  candidate_sha256 efb0a622…
+  output_sha256    efb0a622…
   bytes 36096   in_place false
   next: route --workdir .../route verify
 
@@ -458,13 +460,14 @@ The pristine artifact is untouched by the whole run:
 
 ```
 $ sha256sum /tmp/p3run/art.gguf /tmp/p3run/out/art-edited.gguf
-9038f812d0d626c33fb62077c232a40513f50028956777404e5627158b6fd64f  /tmp/p3run/art.gguf
-efb0a622d2cbf1ecaa1de2ac08facb6e4e84a53da7e6799799fdb9284f44e58d  /tmp/p3run/out/art-edited.gguf
+9038f812…  /tmp/p3run/art.gguf
+efb0a622…  /tmp/p3run/out/art-edited.gguf
 ```
 
 `art-edited.gguf` is derived from the gate candidate (same sha256), 4 of 6 tensors
 were re-encoded at the winner's storage type, and the 2 untouched tensors are
-byte-identical to the input. `certify` still refuses to call removal measured —
+byte-identical to the input. The two full digests above are recorded in
+`verification/space/bank-apply-fixture.json`. `certify` still refuses to call removal measured —
 the loop proves bytes, not answers.
 
 ### Cherry-pick of `0ad7656` was attempted and does not apply standalone
@@ -618,13 +621,14 @@ So after `--apply --out X`, `X` hashes to the *input*:
 ```
 $ edit --gguf /tmp/cfix.gguf --conditional-spec /tmp/cspec.json --apply --out /tmp/cfix-edited.gguf
 $ sha256sum /tmp/cfix.gguf /tmp/cfix-edited.gguf
-0e2e5824e535b63e503e708257a742e756b92a0bd652ebd2d83f75eaa4138357  /tmp/cfix.gguf
-0e2e5824e535b63e503e708257a742e756b92a0bd652ebd2d83f75eaa4138357  /tmp/cfix-edited.gguf
+0e2e5824…  /tmp/cfix.gguf
+0e2e5824…  /tmp/cfix-edited.gguf
 $ python -c "... conditional.json ..."
 record source_sha256 0e2e5824e535b63e   record out_sha256 72d4dad948200538
 ```
 
 The record describes an edited artifact; the file on disk is the original. The
+digest above is recorded in `verification/conditional-gate/flow.json`. The
 dispatch therefore compares the two digests after the write and refuses rather
 than printing an `applied` block for an unedited file:
 

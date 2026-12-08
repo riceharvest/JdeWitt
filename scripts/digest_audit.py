@@ -25,8 +25,12 @@ So the commit a page speaks about is resolved first, from the most specific sour
 
 In scope by default are the pages that make commit-scoped identity claims: the status
 page, the publish card, and every `docs/releases/<name>/EVIDENCE-INDEX.md`. Any other
-page is reported as out of scope instead of passing quietly, and `--all` (or naming it)
-brings it in — at which point it must name its commit too.
+page that quotes a digest must be disposed of too, and the audit now fails until it is:
+pin it with a marker (a dated record), delete the digest and point at the artifact that
+publishes it (a hand-written page restating a value), or record an allowance in
+`ALLOWED` with the mechanism that covers it — today only the two registry-rendered
+indexes, which `evidence_map.py --check` re-renders and diffs. An unverified page is a
+nonzero exit, so the unverified surface cannot grow by nobody noticing.
 
 NAME is anything `git rev-parse NAME^{commit}` accepts: a tag (`v0.1.0`), a branch, a
 sha, `HEAD`. Blobs are read at that commit, never from the working tree, so a
@@ -69,6 +73,19 @@ RELEASE_DIR = re.compile(r'(?:^|/)docs/releases/([^/]+)/')
 EXTERNAL = re.compile(r'external|not in the clone|not tracked|not committed|unverified', re.I)
 FILENAME_TAIL = re.compile(r'^\.[A-Za-z0-9]{1,6}\b')
 SKIP_DIRS = {'.git', '.venv', '__pycache__', 'node_modules', 'runs', 'experiments'}
+
+# Pages that quote digests without naming a commit, each with the mechanism that
+# covers it instead. This dict is the only way a page may be unverified: the audit
+# exits nonzero for any other page that quotes digests and names no commit, so the
+# unverified surface cannot grow by someone adding a page and nobody noticing.
+ALLOWED = {
+    'docs/EVIDENCE-TABLE.md':
+        'rendered from verification/releases/matrix.json by `release-matrix --doc`, and '
+        'scripts/evidence_map.py --check re-renders it and diffs the committed bytes',
+    'docs/RESULTS-INDEX.md':
+        'rendered by scripts/results_index.py, and scripts/evidence_map.py --check '
+        're-renders it and diffs the committed bytes',
+}
 TEXT_LIMIT = 8 << 20
 
 
@@ -221,6 +238,14 @@ def pages(explicit, every=False):
     everything = [path for path in everything
                   if not any(part in SKIP_DIRS for part in path.relative_to(ROOT).parts)]
     chosen = [path for path in in_scope if path.is_file()]
+    # A page that pins itself is verified, wherever it lives: the marker is the
+    # page's own claim about which commit it describes, and it is checked like any
+    # other. That is how a record moves out of the unverified set.
+    for path in everything:
+        if path in chosen or not path.is_file():
+            continue
+        if MARKER.search(path.read_text(encoding='utf-8', errors='replace')):
+            chosen.append(path)
     outside = [path for path in everything if path not in chosen]
     return chosen, outside
 
@@ -268,13 +293,20 @@ def main(argv=None):
             checked += 1
             if not args.quiet:
                 print(f'ok {shown_path} at {name or sha[:8]}')
-    if outside and not args.all:
-        quoting = [path for path in outside
-                   if DIGEST.search(path.read_text(encoding='utf-8', errors='replace'))]
-        if quoting:
-            names = ', '.join(str(path.relative_to(ROOT)) for path in quoting)
-            print(f'{len(quoting)} page(s) quote digests but are not in scope (name them, or '
-                  f'press --all, and each must then name its commit): {names}', file=sys.stderr)
+    quoting = [path for path in outside
+               if DIGEST.search(path.read_text(encoding='utf-8', errors='replace'))]
+    covered = [path for path in quoting if str(path.relative_to(ROOT)) in ALLOWED]
+    unverified = [path for path in quoting if str(path.relative_to(ROOT)) not in ALLOWED]
+    for path in unverified:
+        print(f'{path.relative_to(ROOT)}: quotes digests and names no commit; pin it with '
+              f'<!-- digest-audit: commit NAME -->, delete the digest and point at the '
+              f'artifact that publishes it, or record an allowance in scripts/digest_audit.py '
+              f'with the mechanism that covers it', file=sys.stderr)
+        failures += 1
+    if covered and not args.quiet:
+        print(f'{len(covered)} page(s) quote digests and are covered by another mechanism: '
+              + '; '.join(f'{path.relative_to(ROOT)} ({ALLOWED[str(path.relative_to(ROOT))]})'
+                          for path in covered))
     print(f'{checked} page(s) verified against the commit they name, {external} line(s) '
           f'quoting an artifact outside the clone, {failures} failure(s)')
     return 1 if failures else 0
