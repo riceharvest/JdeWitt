@@ -41,7 +41,10 @@ import fixture  # noqa: E402  (runtime/gguf-native/fixture.py)
 import gguf_search_fakes as fakes  # noqa: E402  (tests/gguf_search_fakes.py)
 
 from jdewitt import multifid  # noqa: E402
-from jdewitt.gguf_capture import file_sha256, open_capture_model  # noqa: E402
+from jdewitt.errors import GGUFSearchRefused  # noqa: E402
+from jdewitt.gguf_capture import (  # noqa: E402
+    complete_meta, file_sha256, hf_record_fields, open_capture_model,
+    verify_records_contract)
 from jdewitt.gguf_native import (  # noqa: E402
     ExpertAdapterWriter, export_adapter, run_gguf_study, verify_adapter)
 from jdewitt.gguf_search import LlamaServer, load_suite  # noqa: E402
@@ -140,6 +143,51 @@ def suite_template():
     return DEFAULT_TEMPLATE
 
 
+def _drift(records, fields, what):
+    """Run the contract check against a DOCTORED field set and report the refusal."""
+    try:
+        verify_records_contract(records, fields=fields)
+        return {'case': what, 'refused': False}
+    except GGUFSearchRefused as error:
+        facts = error.facts or {}
+        return {'case': what, 'refused': True, 'code': error.code,
+                'missing': sorted({name for names in (facts.get('missing') or {}).values()
+                                   for name in names}),
+                'extra': sorted({name for names in (facts.get('extra') or {}).values()
+                                 for name in names})}
+
+
+def contract_proof(records):
+    """Both directions of the records contract, measured on the merged tree.
+
+    ``capture.py`` owns the field set and it grows: p6 added the multimodal trio. An
+    additive extension has to be ABSORBED (the artifact-side capture cannot produce a
+    processor class, and the row states text-only instead of dropping the key), while a
+    rename or a removal has to REFUSE. Each case below is run against the same built rows,
+    so the difference between them is the field set and nothing else.
+    """
+    fields = hf_record_fields()
+    additive_name = 'future_modality_field'
+    absorbed, defaulted = complete_meta(records[0][0], list(fields) + [additive_name])
+    renamed = [('fit_label' if name == 'label' else name) for name in fields]
+    removed = [name for name in fields if name != 'answer']
+    return {
+        'source': 'jdewitt/capture.py capture_one, read with ast',
+        'fields_declared': len(fields),
+        'fields': list(fields),
+        'merged_set': verify_records_contract(records, fields=fields),
+        'additive': {
+            'case': 'a declared field this capture has no rule for',
+            'field': additive_name,
+            'absorbed': additive_name in absorbed and absorbed[additive_name] is None,
+            'defaulted': defaulted,
+            'n_field_positions': len(fields) + 1,
+        },
+        'rename': _drift(records, renamed, "capture.py renames 'label' to 'fit_label'"),
+        'removal': _drift(records, removed, "capture.py drops 'answer'"),
+    }
+
+
 def _sequence(report):
     """The trial sequence a study actually ran, as (id, rung, refusal, content) rows."""
     rows = []
@@ -194,6 +242,8 @@ def run(out_dir):
     suite_path = out / 'suite.jsonl'
     suite = fixture.build_suite(suite_path)
     records = fixture.build_records(dense, out / 'records.pt', suite=suite)
+    fixture_records = __import__('jdewitt.gguf_capture', fromlist=['load_records']).load_records(
+        out / 'records.pt')
     report['fixture'] = {
         'gguf': {'path': str(dense), 'sha256': file_sha256(dense),
                  'bytes': dense.stat().st_size,
@@ -238,6 +288,7 @@ def run(out_dir):
     tpe_resumed = _tpe_study(dense, out / 'records.pt', suite_path, tpe_resume_dir,
                              server_script)
 
+    report['contract'] = contract_proof(fixture_records)
     report['flow'] = {'outcome': _outcome(clean), 'sequence': _sequence(clean),
                       'plan': clean['plan'], 'rungs': clean['rungs'],
                       'space': clean['space'], 'gates': clean['gates'],
@@ -351,6 +402,7 @@ def summarize(report):
         'note': ('a mechanical flow over the committed fixture with the repo fake '
                  'llama-server; the verdicts are the fake server strength bands, so this '
                  'proves the pipeline and measures no model'),
+        'contract': report['contract'],
         'fixture': {'gguf_sha256': report['fixture']['gguf']['sha256'],
                     'gguf_bytes': report['fixture']['gguf']['bytes'],
                     'arch': report['fixture']['gguf']['arch'],

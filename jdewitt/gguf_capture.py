@@ -299,6 +299,39 @@ def hf_record_fields() -> list[str]:
             f'contract cannot be read; a GGUF capture cannot claim to match it')
 
 
+def complete_meta(meta: dict, fields=None, *, row=None) -> tuple:
+    """``(meta in capture.py's field order, [fields this capture has no rule for])``.
+
+    ``capture.py`` owns the record contract and it grows: p6 added ``modalities``,
+    ``modality_inputs`` and ``processor_class`` for multimodal capture. An additive
+    extension must be ABSORBED by an artifact-side capture that cannot produce it, and a
+    rename or a removal must still refuse. So this function:
+
+      * refuses a field this capture emits that ``capture_one`` no longer writes -- a rename
+        shows up here as one missing name and one surplus name, a removal as one surplus;
+      * fills a declared field this capture has no rule for with ``None`` and NAMES it, so
+        the identity records which fields were defaulted instead of the value being invented
+        or the row being silently short a key;
+      * returns the dict in ``capture_one``'s own order, so two captures of the same rows
+        serialize identically.
+    """
+    expected = list(fields or hf_record_fields())
+    surplus = [name for name in meta if name not in expected]
+    if surplus:
+        _refuse('RECORDS_DRIFT',
+                f'the GGUF capture emits {surplus} which jdewitt/capture.py no longer '
+                f'writes: a renamed or removed contract field, not an additive one',
+                surplus=surplus, fields=expected)
+    ordered, defaulted = {}, []
+    for name in expected:
+        if name in meta:
+            ordered[name] = meta[name]
+        else:
+            ordered[name] = None
+            defaulted.append(name)
+    return ordered, defaulted
+
+
 def verify_records_contract(records: list, *, fields=None) -> dict:
     """Check every emitted record against the HF writer's field set; refuse on drift."""
     expected = list(fields or hf_record_fields())
@@ -370,7 +403,15 @@ def record_meta(row: dict, *, shape=None, answer: str = '', label: str | None = 
         'shape_label': (None if shape is None else label_row(row['kind'], shape)),
         'preset_side': None, 'preset_scorer': None, 'preset_score': None,
         'margin': None, 'margin_available': False, 'margin_position': None,
-        'margin_pairs': [], 'answer': answer,
+        'margin_pairs': [],
+        # p6's additive multimodal fields. A GGUF capture feeds TEXT prompts through the
+        # harness -- no vision or audio tower is touched -- so the row states text-only
+        # rather than leaving the field out or copying a value from another path. A suite
+        # row that carries its own modality metadata (a future media capture) overrides it.
+        'modalities': [str(name) for name in (row.get('modalities') or ('text',))],
+        'modality_inputs': dict(row.get('modality_inputs') or {}),
+        'processor_class': row.get('processor_class'),
+        'answer': answer,
     }
 
 
@@ -407,7 +448,7 @@ def records_from_residuals(rows: list[dict], residuals: np.ndarray, *, identity:
         _refuse('OPERATION_FAILED', f'{len(rows)} suite rows against {array.shape[0]} '
                                    f'residual rows: a row and its residual cannot be paired')
     labelling = 'suite-expected' if answers is None else 'answer-shape'
-    records = []
+    records, defaulted_fields = [], set()
     for index, row in enumerate(rows):
         answer = '' if answers is None else str(answers[index])
         shape = None if shapes is None else shapes[index]
@@ -417,10 +458,14 @@ def records_from_residuals(rows: list[dict], residuals: np.ndarray, *, identity:
         if answers is None and label is None:
             label = expected_label(row)
         meta = record_meta(row, shape=shape, answer=answer, label=label, labelling=labelling)
+        meta, defaulted = complete_meta(meta, fields, row=row)
+        defaulted_fields.update(defaulted)
         records.append((meta, torch.from_numpy(np.ascontiguousarray(array[index]))))
     identity = dict(identity)
     identity.setdefault('labelling', labelling)
     identity.setdefault('records_schema', RECORDS_SCHEMA)
+    identity.setdefault('record_fields', list(fields or hf_record_fields()))
+    identity.setdefault('fields_defaulted', sorted(defaulted_fields))
     verify_records_contract(records, fields=fields)
     return records
 

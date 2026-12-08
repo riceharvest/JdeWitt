@@ -129,14 +129,10 @@ refusal in this module's own vocabulary, so a caller still reads one refusal set
 capture, study and export.
 
 This branch therefore requires @p1's safeio (first landed at `a483bdb`, "safeio: one
-weights-only loader for every .pt read"), which the merge order places before it. Proven
-before landing in a scratch copy of this tree carrying that exact file, not by merging the
-branch:
-
-```bash
-git -C ../jdewitt-parity-p1 show a483bdb:jdewitt/safeio.py > scratch/jdewitt/safeio.py
-cd scratch && python runtime/gguf-native/marker_probe.py     # and study_flow.py, both rc=0
-```
+weights-only loader for every .pt read"), which the merge order places before it. **Every
+number below is post-merge**: it was produced on the integrated tree (`parity/land`,
+`8936016`) with this lane's files in place, so the proofs run against the tree that ships
+rather than against this branch alone.
 
 The study also stopped calling `multifid.load_capture_rows`, which reads the same file with
 `weights_only=False`: the rows are stacked in memory (`gguf_native.capture_arrays`) from the
@@ -147,8 +143,8 @@ Proved with a marker payload whose `__reduce__` returns a callable that writes a
 file, so the side effect can only happen at LOAD time (`torch.save` alone does not trigger
 it). The probe is committed -- `runtime/gguf-native/marker_probe.py`, whose report is
 `runtime/gguf-native/results/marker-probe.json` -- and exits non-zero if any loader executes
-it. The numbers below were reproduced with @p1's `safeio.py` on the tree, which is the only
-way this module imports:
+it. The numbers below are from the post-merge run, on the integrated tree where safeio is
+present and this module imports:
 
 ```bash
 python runtime/gguf-native/marker_probe.py \
@@ -178,12 +174,39 @@ A GGUF plus suites yields `torch.save({'records': [(meta, [L, W]), ...], 'captur
 the file `jdewitt capture` writes and `multifid.load_capture_rows`,
 `jdewitt.directions.fit_directions` and `spanfit` already read.
 
-The 32 `meta` fields are **read out of `jdewitt/capture.py`'s own `capture_one` source**
+The **35** `meta` fields are **read out of `jdewitt/capture.py`'s own `capture_one` source**
 (`hf_record_fields()`, parsed with `ast` so a machine holding a GGUF and no torch can still
 check the contract) and `verify_records_contract()` refuses a row that carries a different
-field set — `missing` and `extra` per row, and the field list in the refusal. A capture
+field set -- `missing` and `extra` per row, and the field list in the refusal. A capture
 therefore cannot silently drift from the HF writer; the check runs inside
 `records_from_residuals` before the file is written.
+
+`capture.py` owns that set and it grows -- p6 added `modalities`, `modality_inputs` and
+`processor_class` for multimodal capture -- so the artifact-side capture has to tell an
+ADDITIVE extension apart from a rename or a removal:
+
+- an additive field this capture has no rule for is emitted as `None`, kept in
+  `capture_one`'s own field order, and NAMED in the capture identity under
+  `fields_defaulted`, so it is absorbed visibly instead of invented or dropped;
+- a field this capture still emits that `capture_one` no longer writes -- which is what a
+  rename and a removal both look like from here -- refuses with `RECORDS_DRIFT` before the
+  records file is written.
+
+The three modality fields are stated, not defaulted: a GGUF capture feeds text prompts
+through the harness and touches no vision or audio tower, so a row records
+`modalities: ['text']`, `modality_inputs: {}` and `processor_class: None`. A suite row that
+carries its own modality metadata overrides them, which is the seam a future media capture
+would use.
+
+Both directions are measured on the merged tree and recorded in
+`runtime/gguf-native/results/study-flow-summary.json` under `contract`:
+
+| case | result |
+|---|---|
+| the merged 35-field set | passes, 12 rows checked |
+| a declared field this capture has no rule for (`future_modality_field`) | absorbed as `None`, `fields_defaulted: ['future_modality_field']` |
+| `capture.py` renames `label` -> `fit_label` | `RECORDS_DRIFT`, missing `['fit_label']`, extra `['label']` |
+| `capture.py` drops `answer` | `RECORDS_DRIFT`, extra `['answer']` |
 
 Values the artifact path cannot know are recorded as `None` and named, never invented:
 
@@ -191,6 +214,7 @@ Values the artifact path cannot know are recorded as `None` and named, never inv
 |---|---|---|
 | `locus` | `last-prompt` | the harness collapses the last-token residual |
 | `shape`, `declining`, `embedded_decline`, `shape_label` | from `refusal_shape.classify` on the harness-generated answer | the label is the answer's shape, never its wording |
+| `modalities`, `modality_inputs`, `processor_class` | `['text']`, `{}`, `None` (or the suite row's own) | the artifact capture reads text only; it never claims a processor it did not use |
 | `label` | `capture.label_for(kind, shape)` | `bad`/`good`/`deliver`/`ambiguous`/`overdecline` |
 | `answer`, `chars` | the harness generate pass | one greedy decode per row |
 | `answer_tokens`, `prompt_tokens`, `complete`, `settled_at` | `None` | the harness returns text, not counts or a stop reason |
@@ -372,7 +396,9 @@ study uninterrupted; the TPE study interrupted at server start 3 and resumed; th
 `gguf_search.run_gguf_search` loop with its axis fitted from the capture
 (`gguf_search.axis_from_records`).
 
-What the committed summary records: the fixture GGUF is 49,920 bytes (`a81b1f2d…`),
+Both result files were regenerated on the integrated tree, so these numbers describe the
+tree that ships. What the committed summary records: the fixture GGUF is 49,920 bytes
+(`a81b1f2d…`),
 3 layers, width 32; the planted capture holds 12 rows (6 `bad` + 6 `good`); the screen
 suite holds 6 harmful rows (`2913e083…`); the grid study evaluated 6 candidates over 9
 server starts and 30 decoded prompts at 64 tokens per row (1,920 requested), recommending
