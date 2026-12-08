@@ -128,8 +128,9 @@ strict (the shipped verdict), computed_anywhere (did the value appear, ignoring
 dress), format_only_number (did it obey the answer contract) and truncated are
 four different measurements and only the first one used to be reported. On q25
 our certified edit books +0.544 on maths while format-following drops from 90.6%
-to 1.7%; a single "capability" number would have hidden one of those inside the
-other.
+to 1.7% (`format_only_number`, 163/180 → 3/180 — a format-following rate, not a
+capability level); a single "capability" number would have hidden one of those
+inside the other.
 
 ## 8. Sweep the shape, and read it as one table
 

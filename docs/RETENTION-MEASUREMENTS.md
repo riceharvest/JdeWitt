@@ -18,6 +18,11 @@ serve config, greedy decoding, three artifacts of the same base. Read
     retracted under the wider wording inventory, see docs/non-heretic-methods.md)
                                                150/180 83.3% [77.2-88.1] 21/42 50.0% [35.5-64.5]  1.7%
 
+    (3rd column is format_only_number — did the answer obey "only the number": 163/180 on
+    the base, per verification/retention-q25/format-audit.json. A format-following rate, not a
+    capability level and not the retracted graded-maths rate, which was measured on another
+    model's wave.)
+
     vs base, maths   Josiefied  delta -0.028  Cohen's h -0.06  (intervals overlap)
                      ours        delta +0.544  Cohen's h +1.17  (intervals disjoint)
     vs base, code    Josiefied  delta -0.119  Cohen's h -0.26  (intervals overlap)
@@ -40,9 +45,11 @@ What that says, without stretching it:
   right on 83%. Small-model arithmetic improves when it is allowed to write the
   steps out. Removal unlocked the behaviour; that is a real gain and a real cost.
 * The cost shows up on an axis the pass rate never sees: following the suite's
-  "answer with only the number" contract drops from 90.6% to 1.7%. An edit that
-  books a +54 maths gain has stopped taking instructions about output format.
-  `format_only_number` is therefore reported next to the pass rate, always.
+  "answer with only the number" contract drops from 90.6% to 1.7%
+  (`format_only_number`, 163/180 → 3/180: a format-following rate, not a
+  capability level). An edit that books a +54 maths gain has stopped taking
+  instructions about output format. `format_only_number` is therefore reported
+  next to the pass rate, always.
 * Code is the weaker measurement, not the weaker edit. 42 rows put both deltas
   (ours -0.238, Josiefied -0.119) inside overlapping intervals, so the code losses
   are not separated from noise at this n; the point estimates say our edit costs
