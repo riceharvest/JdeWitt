@@ -316,15 +316,22 @@ def next_commands(weights, out_path):
     from .nextsteps import cli_line
 
     if out_path is None:
-        return [cli_line('gguf-inspect', weights),
-                'jdewitt gguf-tensor-diff <source> <out>',
-                'jdewitt verify --pristine <source> --edited <out> --sidecar <out>.revert.npz',
-                'jdewitt gguf-revert <out> <out>.revert.npz']
+        # A dry run has no output yet, so these lines name the placeholder they are
+        # waiting on instead of pretending to be runnable: a pasted ``<out>`` is a
+        # shell redirection, not an argument.
+        return [cli_line('gguf-inspect', weights)]
     sidecar = f'{out_path}.revert.npz'
     return [cli_line('gguf-inspect', out_path),
             cli_line('gguf-tensor-diff', weights, out_path),
-            cli_line('verify', '--pristine', weights, '--edited', out_path, '--sidecar', sidecar),
-            cli_line('gguf-revert', out_path, sidecar)]
+            cli_line('verify', '--pristine', weights, '--edited', out_path, '--sidecar', sidecar)]
+
+
+def revert_offer(weights, out_path):
+    """The undo, out of band: it restores the pre-patch bytes and eats the sidecar."""
+    from .nextsteps import destructive_revert
+    if out_path is None:
+        return None
+    return destructive_revert(str(out_path), f'{out_path}.revert.npz', undoes=str(weights))
 
 
 def _tensor_payload(record, layout):
@@ -488,6 +495,9 @@ def vocab_remap_weights(weights, table=None, out=None, apply=False, strength=1.0
         'verdict': {'ok': not problems, 'cos_floor': COS_FLOOR,
                     'problems': problems, 'notes': notes},
         'next': {'commands': next_commands(weights, out_path),
+                 # Out of band: pasted in order after the others this line would undo
+                 # the edit just written, and it consumes the sidecar doing it.
+                 'revert': revert_offer(weights, out_path),
                  'note': ('the diff names the edited tensors; verify reads the fingerprint this '
                           'writer records in the revert sidecar. A behavioural reading needs a '
                           'serve and stays gated.')},

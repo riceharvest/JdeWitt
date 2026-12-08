@@ -366,14 +366,34 @@ def script_line(script, *args):
     return shlex.join([sys.executable or 'python', str(script), *[str(arg) for arg in args]])
 
 
-def edited_artifact_next(source, edited, sidecar=None, unfitted=None):
-    """The inspect -> diff -> revert chain a weight-editing command hands back.
+def destructive_revert(edited, sidecar, *, undoes=None):
+    """The undo line as a labelled, deliberately out-of-band offer.
+
+    ``gguf-revert`` restores the pre-patch bytes AND consumes the sidecar, so a
+    reader who pastes a printed chain in order reverts the work that chain just
+    produced and cannot put it back. That is why it is not in ``commands``: it is
+    returned here with what it destroys named, and running it is a decision.
+    """
+    return {
+        'command': cli_line('gguf-revert', edited, sidecar),
+        'destructive': True,
+        'effect': ('restores the pre-patch bytes of the artifact and CONSUMES the revert '
+                   'sidecar: the edit is gone and the sidecar cannot be replayed'),
+        'undoes': str(undoes or edited),
+        'run_only_to': 'abandon the edit',
+        'safe_to_ignore': True,
+    }
+
+
+def edited_artifact_next(source, edited, sidecar=None, unfitted=None, include_revert=False):
+    """The non-destructive inspect -> diff chain a weight-editing command hands back.
 
     ``unfitted`` is the command that still has to run when the edited artifact
     does not exist yet (a dry run), so the chain is executable either way: every
     line names concrete paths and every positional argument the target parser
-    requires, including ``gguf-revert``'s sidecar. Nothing here is a placeholder
-    an agent has to fill in before a shell can run it.
+    requires. The revert is NOT in the chain (see :func:`destructive_revert`);
+    a caller that wants it inline must pass ``include_revert=True``, which exists
+    so a test or an explicit scripted undo can ask for it by name.
     """
     steps = []
     if unfitted:
@@ -381,6 +401,6 @@ def edited_artifact_next(source, edited, sidecar=None, unfitted=None):
     steps.append(cli_line('gguf-inspect', edited))
     if source:
         steps.append(cli_line('gguf-tensor-diff', source, edited))
-    if sidecar:
+    if sidecar and include_revert:
         steps.append(cli_line('gguf-revert', edited, sidecar))
     return steps

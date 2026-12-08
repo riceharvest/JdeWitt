@@ -159,7 +159,7 @@ def plan_quickstart(*, model, artifact, out, records=None, axes=None, bank=None,
                     board_prompts=8, board_tokens=128, entry=None, axes_key='axes',
                     per_target=False, shape='perlayer', rank=1, scale=1.0,
                     axis_space='output', layers=None, edit_type='auto', min_cos=0.95,
-                    repair='none'):
+                    repair='none', reasoning='off', reasoning_cap=None):
     """Build a full quickstart plan. Pure/model-free."""
     out_path = Path(out)
     artifact_path = Path(artifact)
@@ -174,6 +174,10 @@ def plan_quickstart(*, model, artifact, out, records=None, axes=None, bank=None,
     packet_out = out_path / 'packet.json'
 
     has_axis_source = any([records, axes, bank, delta_gguf])
+    # The measurement configuration travels with the plan: two runs that differ here
+    # are two instruments, and the bake-off gate refuses to rank them together.
+    from .reasoning import protocol_block, spec
+    reasoning_block = protocol_block(spec(reasoning, cap=reasoning_cap))
     stages = []
 
     # 1. preflight
@@ -393,6 +397,16 @@ def plan_quickstart(*, model, artifact, out, records=None, axes=None, bank=None,
         'workdir': str(workdir),
         'edited_artifact': str(edited),
         'stages': stages,
+        'reasoning': reasoning_block,
+        'reasoning_handoff': {
+            'recorded_by': ['quickstart (this plan)', 'route state (--reasoning)',
+                            'reasoning-audit (per-row statuses)'],
+            'not_yet_recorded_by': ['board --serve / board --answers rows'],
+            'why': 'the board writer does not read a reasoning mode yet, so a board file '
+                   'cannot say which instrument produced it; until it does, two boards that '
+                   'differ only in reasoning mode would compare equal',
+            'owner': 'the board lane owns jdewitt/board.py and scripts/bakeoff_table.py',
+        },
         'budget': budget,
         'blockers': blockers,
         'blocker_count': len(blockers),
@@ -475,7 +489,8 @@ def quickstart_command(args):
         board_prompts=board_prompts, board_tokens=board_tokens, entry=entry,
         axes_key=axes_key, per_target=per_target, shape=shape, rank=rank, scale=scale,
         axis_space=axis_space, layers=layers, edit_type=edit_type, min_cos=min_cos,
-        repair=repair,
+        repair=repair, reasoning=getattr(args, 'reasoning', 'off') or 'off',
+        reasoning_cap=getattr(args, 'reasoning_cap', None),
     )
 
     if dry_run:

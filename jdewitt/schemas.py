@@ -413,14 +413,63 @@ SCHEMAS = {
         'required': ['databases', 'param_stats', 'note'],
         'properties': {'databases': {'type': 'array'}, 'param_stats': {'type': 'object'},
                        'note': {'type': 'string'}}},
+    'reasoning-audit.command.json': {
+        'description': 'reasoning-audit contract: the measurement configuration, one status '
+                       'per row, and rates that carry numerator, denominator, measured count '
+                       'and every exclusion with its reason. A report in which nothing could be '
+                       'measured carries measured:false and no rate, never a zero.',
+        'type': 'object',
+        'required': ['schema', 'reasoning', 'rows_total', 'statuses', 'measured_rows',
+                     'excluded', 'excluded_rows', 'delivery', 'worst_case_delivery',
+                     'flagged', 'thresholds', 'measured', 'rows'],
+        'properties': {
+            'schema': {'const': 'jdewitt-reasoning-report-v1'},
+            'reasoning': {'type': 'object',
+                          'required': ['mode', 'temperature', 'seed', 'cap',
+                                       'trace_capture', 'digest'],
+                          'properties': {'mode': {'enum': ['on', 'off']},
+                                         'temperature': {'type': 'number'},
+                                         'seed': {'type': 'integer'},
+                                         'cap': {'nullable': True},
+                                         'trace_capture': {'type': 'boolean'},
+                                         'digest': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'}}},
+            'rows_total': {'type': 'integer'},
+            'statuses': {'type': 'object'},
+            'measured_rows': {'type': 'integer'},
+            'excluded': {'type': 'object'},
+            'excluded_rows': {'type': 'integer'},
+            'delivery': {'type': 'object', 'required': ['numerator', 'denominator', 'rate'],
+                         'properties': {'numerator': {'type': 'integer'},
+                                        'denominator': {'type': 'integer'},
+                                        'rate': {'nullable': True}}},
+            'worst_case_delivery': {'type': 'object'},
+            'flagged': {'type': 'object'},
+            'parity': {'type': 'object', 'nullable': True},
+            'thresholds': {'type': 'object'},
+            'answers': {'type': 'object',
+                        'required': ['path', 'sha256', 'rows'],
+                        'properties': {'path': {'type': 'string'},
+                                       'sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                       'rows': {'type': 'integer'}}},
+            'measured': {'type': 'boolean'},
+            'why_unmeasured': {'type': 'string'},
+            'next': {'type': ['string', 'null']},
+            'rows': {'type': 'array'}},
+        'additionalProperties': True},
     'quants-audit.command.json': {
-        'description': 'quants-audit output contract.',
+        'description': 'quants-audit output contract. port_unknown_dtypes is a first-class '
+                       'bucket: a dtype whose port support could not be MEASURED on this host '
+                       '(gguf missing, broken, or its probe erroring) is never published as '
+                       'unsupported, because "this build cannot dequantize Q4_K" is a '
+                       'capability claim and an infrastructure fault is not one. '
+                       'unsupported_dtypes carries the port\'s own reason per dtype.',
         'type': 'object',
         'required': ['file', 'dtypes_audited', 'per_dtype', 'decode_only_dtypes',
-                     'port_decode_only_dtypes', 'unsupported_dtypes', 'note'],
+                     'port_decode_only_dtypes', 'port_unknown_dtypes', 'unsupported_dtypes', 'note'],
         'properties': {'file': {'type': 'string'}, 'dtypes_audited': {'type': 'array'},
                        'per_dtype': {'type': 'object'}, 'decode_only_dtypes': {'type': 'object'},
                        'port_decode_only_dtypes': {'type': 'object'},
+                       'port_unknown_dtypes': {'type': 'object'},
                        'unsupported_dtypes': {'type': 'object'}, 'note': {'type': 'string'}}},
     'export-smoke.command.json': {
         'description': 'export-smoke output contract: one artifact, the recorded serve argv, '
@@ -2209,6 +2258,7 @@ EMIT_SCHEMAS = {
     'gguf-delta-pack': 'gguf-delta-pack.command.json',
     'suites-compare': 'suites-compare.command.json',
     'studies-compare': 'studies-compare.command.json',
+    'reasoning-audit': 'reasoning-audit.command.json',
     'quants-audit': 'quants-audit.command.json',
     'export-smoke': 'export-smoke.command.json',
     'export-lora': 'export-lora.command.json',

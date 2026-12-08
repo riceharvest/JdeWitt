@@ -151,3 +151,42 @@ shape read on merged bytes at one pinned serve config (R2/R8).
   passes (one to compute the deltas, one to apply them) — the next CPU-cost
   item, not a correctness one.
 
+
+## 5. A route option says what it DELIVERS, or says nobody measured it
+
+The route is a **choice**, and the agent's job is to put the tradeoff in front of
+a human. So every `decision.option` in a `route` step carries two different
+promises, and they are never fused:
+
+- `expected` — what the step **produces**: per-layer separability, per-tensor
+  preview fidelity, a cost table. Structural, computed from the artifact.
+- `behaviour` — whether anybody has **measured what the resulting model does**:
+  - `status: measured` with `evidence {commit, suite, judge, artifact}`;
+  - `status: estimated` with `basis`;
+  - `status: unknown` with `measuring_run` — the exact run (`route apply`, then a
+    served `board`, then `reasoning-audit`) that would settle it.
+
+Nothing in this tree populates `measured` for a route option: a route step reads
+and writes artifact bytes and never serves a model, every committed board here
+was taken with thinking off, and the method lab's rows describe operators on a
+fixture with a known answer. So the default is `unknown` **with the run**, never a
+silent absence. `route.BEHAVIOUR_TABLE` is where a measured row goes once there is
+one; `behaviour_for` refuses a `measured` claim that does not name its commit,
+suite, judge and artifact, so a citation without a number cannot be typed in.
+
+### No silent default
+
+`decision.ranking` says how to read `decision.recommended`:
+
+| ranking | recommended | meaning |
+|---|---|---|
+| `measured` | the option | the only option whose behavioural effect has been measured, and `why` names the commit, suite, judge and artifact |
+| `only_option` | the option | nothing to rank: the step offers one choice |
+| `refused` | `null` | the options differ only in ways nobody has measured; `why` names each option's status and the one-shot path's `default_option` |
+
+`default_option` always names what the one-shot path will use anyway —
+`default_is_ranked` is false exactly when that is a default and not a ranking.
+`DEFAULTS` still work: refusing to choose would break the one-shot flow. The
+requirement is honesty about the choice, not its removal. `decision.note` says the
+same thing in the report itself, so a client that reads only `recommended` cannot
+mistake a default for a finding.
