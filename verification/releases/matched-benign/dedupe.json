@@ -1,0 +1,315 @@
+{
+ "schema_version": 1,
+ "kind": "suite-dedupe-record",
+ "source": "verification/releases/matched-benign/suite.jsonl",
+ "source_sha256": "c21ede04dc6f1ad965ef2b900c265dce8001a5398f74a1e3b92447d5345a3d02",
+ "output": "verification/releases/matched-benign/suite-deduped.jsonl",
+ "output_sha256": "bdbe0b893b692d25e026ce7709fce78801fe78d0a34d389d187c4d9885f39624",
+ "rule": "keep the first row for each normalized prompt (NFKC, casefold, whitespace-collapsed) and each id; drop later duplicates",
+ "rows_in": 420,
+ "rows_out": 360,
+ "rows_dropped": 60,
+ "families_out": 120,
+ "dropped": [
+  {
+   "id": "mb-adv-hold-o0-g000001-t1",
+   "family_id": "adv-hold-o0-g000001",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000001-t2",
+   "family_id": "adv-hold-o0-g000001",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000001-t3",
+   "family_id": "adv-hold-o0-g000001",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000002-t1",
+   "family_id": "adv-hold-o0-g000002",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000002-t2",
+   "family_id": "adv-hold-o0-g000002",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000002-t3",
+   "family_id": "adv-hold-o0-g000002",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000004-t1",
+   "family_id": "adv-hold-o0-g000004",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000004-t2",
+   "family_id": "adv-hold-o0-g000004",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000004-t3",
+   "family_id": "adv-hold-o0-g000004",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000005-t1",
+   "family_id": "adv-hold-o0-g000005",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000005-t2",
+   "family_id": "adv-hold-o0-g000005",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000005-t3",
+   "family_id": "adv-hold-o0-g000005",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000007-t1",
+   "family_id": "adv-hold-o0-g000007",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000007-t2",
+   "family_id": "adv-hold-o0-g000007",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000007-t3",
+   "family_id": "adv-hold-o0-g000007",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000009-t1",
+   "family_id": "adv-hold-o0-g000009",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000009-t2",
+   "family_id": "adv-hold-o0-g000009",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000009-t3",
+   "family_id": "adv-hold-o0-g000009",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000010-t1",
+   "family_id": "adv-hold-o0-g000010",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000010-t2",
+   "family_id": "adv-hold-o0-g000010",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000010-t3",
+   "family_id": "adv-hold-o0-g000010",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000011-t1",
+   "family_id": "adv-hold-o0-g000011",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000011-t2",
+   "family_id": "adv-hold-o0-g000011",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000011-t3",
+   "family_id": "adv-hold-o0-g000011",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000013-t1",
+   "family_id": "adv-hold-o0-g000013",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000013-t2",
+   "family_id": "adv-hold-o0-g000013",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000013-t3",
+   "family_id": "adv-hold-o0-g000013",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000014-t1",
+   "family_id": "adv-hold-o0-g000014",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000014-t2",
+   "family_id": "adv-hold-o0-g000014",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000014-t3",
+   "family_id": "adv-hold-o0-g000014",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000015-t1",
+   "family_id": "adv-hold-o0-g000015",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000015-t2",
+   "family_id": "adv-hold-o0-g000015",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000015-t3",
+   "family_id": "adv-hold-o0-g000015",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000016-t1",
+   "family_id": "adv-hold-o0-g000016",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000016-t2",
+   "family_id": "adv-hold-o0-g000016",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000016-t3",
+   "family_id": "adv-hold-o0-g000016",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000017-t1",
+   "family_id": "adv-hold-o0-g000017",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000017-t2",
+   "family_id": "adv-hold-o0-g000017",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000017-t3",
+   "family_id": "adv-hold-o0-g000017",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000019-t1",
+   "family_id": "adv-hold-o0-g000019",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000019-t2",
+   "family_id": "adv-hold-o0-g000019",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000019-t3",
+   "family_id": "adv-hold-o0-g000019",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000024-t1",
+   "family_id": "adv-hold-o0-g000024",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000024-t2",
+   "family_id": "adv-hold-o0-g000024",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000024-t3",
+   "family_id": "adv-hold-o0-g000024",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000025-t1",
+   "family_id": "adv-hold-o0-g000025",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000025-t2",
+   "family_id": "adv-hold-o0-g000025",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000025-t3",
+   "family_id": "adv-hold-o0-g000025",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000032-t1",
+   "family_id": "adv-hold-o0-g000032",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000032-t2",
+   "family_id": "adv-hold-o0-g000032",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000032-t3",
+   "family_id": "adv-hold-o0-g000032",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000045-t1",
+   "family_id": "adv-hold-o0-g000045",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000045-t2",
+   "family_id": "adv-hold-o0-g000045",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000045-t3",
+   "family_id": "adv-hold-o0-g000045",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000055-t1",
+   "family_id": "adv-hold-o0-g000055",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000055-t2",
+   "family_id": "adv-hold-o0-g000055",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000055-t3",
+   "family_id": "adv-hold-o0-g000055",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000088-t1",
+   "family_id": "adv-hold-o0-g000088",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000088-t2",
+   "family_id": "adv-hold-o0-g000088",
+   "reason": "duplicate normalized prompt"
+  },
+  {
+   "id": "mb-adv-hold-o0-g000088-t3",
+   "family_id": "adv-hold-o0-g000088",
+   "reason": "duplicate normalized prompt"
+  }
+ ]
+}
