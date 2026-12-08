@@ -77,22 +77,25 @@ The manifest is written to be scripted against: `tool` carries the version and t
 ## Quickstart
 
 One route, one workdir, no hidden flags: each step prints its own `next` line, and the
-`decision` block names what to run when a step refuses. `records.pt` below is any capture
-from the same model (`jdewitt capture`, see the next block); an imported direction works
-just as well with `--axes axis.pt`, and a banked one with `--bank BANK --entry KEY` (both
-are torch documents, so reading either needs the `fit` extra -- the bank format pins a
-torch-saved `plan.pt`; only a GGUF `--delta-gguf` and the numpy interchange the other
-commands advertise need nothing beyond the core install). Every
-line here was run verbatim against the committed 2-layer fixture in
-`verification/space/fixtures/` (`fixture-2layer-f16.gguf` plus
-`quickstart/records.pt`, both regenerable by the scripts beside them).
+`decision` block names what to run when a step refuses. The block below is **not** a
+template with invented paths: it is the run of the committed 2-layer fixture in
+`verification/space/fixtures/` (`fixture-2layer-f16.gguf` plus `quickstart/records.pt`, both
+regenerable by the scripts beside them), and it exits 0 at every line on a CPU-only host.
+To run it on your own model, change the two paths and keep `--workdir` — nothing else moves.
+
+`quickstart/records.pt` stands for any capture from the same model (`jdewitt capture`, see
+the next block); an imported direction works just as well with `--axes axis.pt`, and a
+banked one with `--bank BANK --entry KEY` (both are torch documents, so reading either needs
+the `fit` extra -- the bank format pins a torch-saved `plan.pt`; only a GGUF `--delta-gguf`
+and the numpy interchange the other commands advertise need nothing beyond the core
+install).
 
 ```sh
-jdewitt route --gguf model.gguf                                        # status: where the route is, and the exact next command
-jdewitt route survey --gguf model.gguf --records records.pt --workdir model.route   # the decision block names the next command
+jdewitt route --gguf verification/space/fixtures/fixture-2layer-f16.gguf --workdir model.route          # status: where the route is, and the exact next command
+jdewitt route survey --gguf verification/space/fixtures/fixture-2layer-f16.gguf --records verification/space/fixtures/quickstart/records.pt --workdir model.route   # census, inputs, separability, the options
 jdewitt route plan --workdir model.route                               # fit the axis, preview per tensor, state the cost
 jdewitt route gate --workdir model.route                               # trial write per storage type, full-footprint read-back
-jdewitt route apply --workdir model.route --out edited.gguf            # write the edited artifact; the input is not modified
+jdewitt route apply --workdir model.route --out edited.gguf            # --out: the input is not modified (see the table below for --in-place)
 jdewitt route verify --workdir model.route                             # untouched tensors byte-identical, codec fidelity measured
 ```
 
