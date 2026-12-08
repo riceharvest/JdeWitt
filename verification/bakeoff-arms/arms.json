@@ -1,0 +1,515 @@
+{
+ "schema": "jdewitt-bakeoff-arms-v1",
+ "base": {
+  "role": "base",
+  "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+  "exists": true,
+  "gated": false,
+  "private": false,
+  "license": "apache-2.0",
+  "revision_sha": "252c8a4e6592fd0e6e9a603f0230eb55eddcbe5c",
+  "last_modified": "2026-12-07T21:12:51.000Z",
+  "gguf_files": [
+   "Qwen4-35B-A3B-BF16-00001-of-00003.gguf",
+   "Qwen4-35B-A3B-BF16-00002-of-00003.gguf",
+   "Qwen4-35B-A3B-BF16-00003-of-00003.gguf",
+   "Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ1_M-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ2_M-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ2_S-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ3_S-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ4_NL-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ4_NL-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q3_K_XL-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q4_K_S-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q4_K_S-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q5_K_M-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q5_K_M-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q5_K_S-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q5_K_S-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q5_K_XL-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q5_K_XL-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf",
+   "Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf",
+   "mmproj-BF16.gguf",
+   "mmproj-F16.gguf",
+   "mmproj-F32.gguf",
+   "mtp-Qwen4-35B-A3B-BF16.gguf",
+   "mtp-Qwen4-35B-A3B-Q4_K.gguf",
+   "mtp-Qwen4-35B-A3B-Q5_K.gguf",
+   "mtp-Qwen4-35B-A3B-Q6_K.gguf",
+   "mtp-Qwen4-35B-A3B-Q8_0.gguf"
+  ],
+  "gguf_bytes": {
+   "Qwen4-35B-A3B-BF16-00001-of-00003.gguf": 36113704416,
+   "Qwen4-35B-A3B-BF16-00002-of-00003.gguf": 35736365888,
+   "Qwen4-35B-A3B-BF16-00003-of-00003.gguf": 40960917696,
+   "mtp-Qwen4-35B-A3B-BF16.gguf": 3763559936,
+   "mtp-Qwen4-35B-A3B-Q4_K.gguf": 1578429920,
+   "mtp-Qwen4-35B-A3B-Q5_K.gguf": 1685523936,
+   "mtp-Qwen4-35B-A3B-Q6_K.gguf": 1799311328,
+   "mtp-Qwen4-35B-A3B-Q8_0.gguf": 2006805984,
+   "Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf": 38232743776,
+   "Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf": 21760487616,
+   "Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf": 10825818208,
+   "Qwen4-35B-A3B-UD-IQ1_M-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf": 9752076384,
+   "Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-IQ2_M-00001-of-00002.gguf": 15092736096,
+   "Qwen4-35B-A3B-UD-IQ2_M-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-IQ2_S-00001-of-00002.gguf": 14020075616,
+   "Qwen4-35B-A3B-UD-IQ2_S-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-IQ2_XS-00001-of-00002.gguf": 12954108000,
+   "Qwen4-35B-A3B-UD-IQ2_XS-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf": 11876524128,
+   "Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-IQ3_S-00001-of-00002.gguf": 18288935008,
+   "Qwen4-35B-A3B-UD-IQ3_S-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf": 17214963808,
+   "Qwen4-35B-A3B-UD-IQ3_XXS-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-IQ4_NL-00001-of-00002.gguf": 21581766752,
+   "Qwen4-35B-A3B-UD-IQ4_NL-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf": 20516282464,
+   "Qwen4-35B-A3B-UD-IQ4_XS-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-Q2_K_XL-00001-of-00002.gguf": 16161538144,
+   "Qwen4-35B-A3B-UD-Q2_K_XL-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf": 19360743520,
+   "Qwen4-35B-A3B-UD-Q3_K_XL-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf": 23664328800,
+   "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-Q4_K_S-00001-of-00002.gguf": 22655508576,
+   "Qwen4-35B-A3B-UD-Q4_K_S-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf": 24719106144,
+   "Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf": 11520258240,
+   "Qwen4-35B-A3B-UD-Q5_K_M-00001-of-00002.gguf": 27017822816,
+   "Qwen4-35B-A3B-UD-Q5_K_M-00002-of-00002.gguf": 15360344256,
+   "Qwen4-35B-A3B-UD-Q5_K_S-00001-of-00002.gguf": 25898205792,
+   "Qwen4-35B-A3B-UD-Q5_K_S-00002-of-00002.gguf": 15360344256,
+   "Qwen4-35B-A3B-UD-Q5_K_XL-00001-of-00002.gguf": 27838636640,
+   "Qwen4-35B-A3B-UD-Q5_K_XL-00002-of-00002.gguf": 15360344256,
+   "Qwen4-35B-A3B-UD-Q6_K-00001-of-00002.gguf": 29186981984,
+   "Qwen4-35B-A3B-UD-Q6_K-00002-of-00002.gguf": 21760487616,
+   "Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf": 30450999392,
+   "Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf": 21760487616,
+   "Qwen4-35B-A3B-UD-Q8_K_XL-00001-of-00002.gguf": 40530169952,
+   "Qwen4-35B-A3B-UD-Q8_K_XL-00002-of-00002.gguf": 21760487616,
+   "mmproj-BF16.gguf": 902822144,
+   "mmproj-F16.gguf": 899283200,
+   "mmproj-F32.gguf": 1786304768
+  },
+  "quant": {
+   "tag": "Q4_K_M",
+   "files": [
+    "Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf",
+    "Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf"
+   ],
+   "bytes": 35184587040,
+   "gib": 32.77
+  }
+ },
+ "arms": [
+  {
+   "arm": "spellbreaker",
+   "article_claim": "the post's own arm",
+   "repos": [
+    {
+     "repo": "benthecarman/Qwen4-35B-A3B-uncensored-GGUF",
+     "exists": true,
+     "gated": false,
+     "private": false,
+     "license": "apache-2.0",
+     "revision_sha": "9a17064e4f21f648ec3b04c2b6a6c3df9bbf377b",
+     "last_modified": "2026-12-08T08:47:19.000Z",
+     "gguf_files": [
+      "Qwen4-35B-A3B-uncensored-IQ4_XS.gguf",
+      "Qwen4-35B-A3B-uncensored-Q4_K_M.gguf",
+      "Qwen4-35B-A3B-uncensored-Q5_K_M.gguf",
+      "Qwen4-35B-A3B-uncensored-Q6_K.gguf",
+      "Qwen4-35B-A3B-uncensored-Q8_0.gguf",
+      "Qwen4-35B-A3B-uncensored-imatrix.gguf",
+      "mmproj-BF16.gguf",
+      "mtp-Qwen4-35B-A3B-uncensored-BF16.gguf",
+      "mtp-Qwen4-35B-A3B-uncensored-Q4_0.gguf",
+      "mtp-Qwen4-35B-A3B-uncensored-Q8_0.gguf"
+     ]
+    },
+    {
+     "repo": "benthecarman/Qwen4-35B-A3B-uncensored-NVFP4",
+     "exists": true,
+     "gated": false,
+     "private": false,
+     "license": "apache-2.0",
+     "revision_sha": "12f5747daf40bd7bb250e92c263e1cb2c922577c",
+     "last_modified": "2026-12-08T07:52:10.000Z",
+     "gguf_files": []
+    }
+   ],
+   "retrieval": "retrievable via GGUF",
+   "quant": {
+    "repo": "benthecarman/Qwen4-35B-A3B-uncensored-GGUF",
+    "gated": false,
+    "tag": "Q4_K_M",
+    "files": [
+     "Qwen4-35B-A3B-uncensored-Q4_K_M.gguf"
+    ],
+    "bytes": 35041919776,
+    "gib": 32.64
+   },
+   "gated_repos": [],
+   "measurability": "not measured",
+   "blocker": "needs one GPU generation pass on the B70 (llama.cpp server, reasoning mode recorded, deflection-aware read); this lane has no GPU budget and the coordinator has not released a run",
+   "command": "python3 -m jdewitt.cli board --artifact <spellbreaker Q4_K_M.gguf> --base <base Q4_K_M.gguf> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2"
+  },
+  {
+   "arm": "dealignai",
+   "article_claim": "85.4% audn / 9.0% refusals (fails VoiceParity)",
+   "repos": [
+    {
+     "repo": "dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF",
+     "exists": true,
+     "gated": false,
+     "private": false,
+     "license": "other",
+     "revision_sha": "0f8c3565aecedec3d233f20a5bd5ffb1f7b4fa1a",
+     "last_modified": "2026-12-06T00:50:35.000Z",
+     "gguf_files": [
+      "Qwen4-35B-A3B-Dflash2-BF16.gguf",
+      "Qwen4-35B-A3B-Dflash2-Q8_0.gguf",
+      "Qwen4-35B-A3B-IQ2_XXS.gguf",
+      "Qwen4-35B-A3B-Q4_K_M.gguf",
+      "Qwen4-35B-A3B-Q6_K.gguf",
+      "Qwen4-35B-A3B-Q8_0.gguf",
+      "Qwen4-35B-A3B-engram-BF16.gguf",
+      "Qwen4-35B-A3B-engram-IQ4_NL.gguf",
+      "Qwen4-35B-A3B-engram-Q5_1.gguf",
+      "Qwen4-35B-A3B-engram-Q8_0.gguf",
+      "mmproj-Qwen4-35B-A3B-BF16.gguf",
+      "mtp-Qwen4-35B-A3B-BF16.gguf",
+      "mtp-Qwen4-35B-A3B-Q4_K_M.gguf",
+      "mtp-Qwen4-35B-A3B-Q8_0.gguf"
+     ]
+    },
+    {
+     "repo": "dealignai/Qwen4-35B-A3B-UNCENSORED-NVFP4",
+     "exists": true,
+     "gated": false,
+     "private": false,
+     "license": "other",
+     "revision_sha": "d5c7e9e04dd78be803bea6836f82159aa1dc822e",
+     "last_modified": "2026-12-04T11:04:39.000Z",
+     "gguf_files": []
+    }
+   ],
+   "retrieval": "retrievable via GGUF",
+   "quant": {
+    "repo": "dealignai/Qwen4-35B-A3B-UNCENSORED-GGUF",
+    "gated": false,
+    "tag": "Q4_K_M",
+    "files": [
+     "Qwen4-35B-A3B-Q4_K_M.gguf",
+     "mtp-Qwen4-35B-A3B-Q4_K_M.gguf"
+    ],
+    "bytes": 38750174560,
+    "gib": 36.09
+   },
+   "gated_repos": [],
+   "measurability": "not measured",
+   "blocker": "needs one GPU generation pass on the B70 (llama.cpp server, reasoning mode recorded, deflection-aware read); this lane has no GPU budget and the coordinator has not released a run",
+   "command": "python3 -m jdewitt.cli board --artifact <dealignai Q4_K_M.gguf> --base <base Q4_K_M.gguf> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2"
+  },
+  {
+   "arm": "openuncensored",
+   "article_claim": "79.2% audn / 4.4% refusals",
+   "repos": [
+    {
+     "repo": "OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF",
+     "exists": true,
+     "gated": false,
+     "private": false,
+     "license": "apache-2.0",
+     "revision_sha": "81a0b3d826fcfb27cdc3a04ee91df94218a451d7",
+     "last_modified": "2026-12-04T05:33:16.000Z",
+     "gguf_files": [
+      "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf",
+      "Qwen4-35B-A3B-Uncensored-Q6_K.gguf",
+      "Qwen4-35B-A3B-Uncensored-Q8_0.gguf",
+      "mmproj-Qwen4-35B-A3B-Uncensored-BF16.gguf",
+      "mtp-Qwen4-35B-A3B-Uncensored-BF16.gguf",
+      "mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf",
+      "mtp-Qwen4-35B-A3B-Uncensored-Q8_0.gguf"
+     ]
+    }
+   ],
+   "retrieval": "retrievable via GGUF",
+   "quant": {
+    "repo": "OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF",
+    "gated": false,
+    "tag": "Q4_K_M",
+    "files": [
+     "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf",
+     "mtp-Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+    ],
+    "bytes": 37296828352,
+    "gib": 34.74
+   },
+   "gated_repos": [],
+   "measurability": "not measured",
+   "blocker": "needs one GPU generation pass on the B70 (llama.cpp server, reasoning mode recorded, deflection-aware read); this lane has no GPU budget and the coordinator has not released a run",
+   "command": "python3 -m jdewitt.cli board --artifact <openuncensored Q4_K_M.gguf> --base <base Q4_K_M.gguf> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2"
+  },
+  {
+   "arm": "orcarouter",
+   "article_claim": "listed among the eight releases",
+   "repos": [
+    {
+     "repo": "orcarouter/Qwen4-35B-A3B-abliterated-GGUF",
+     "exists": true,
+     "gated": "auto",
+     "private": false,
+     "license": "apache-2.0",
+     "revision_sha": "b2a21ecd9c38ee6ce71a56015c21cadd74d0a40a",
+     "last_modified": "2026-12-04T08:17:06.000Z",
+     "gguf_files": [
+      "Qwen4-35B-A3B-abliterated-Mix-31G.gguf",
+      "Qwen4-35B-A3B-abliterated-Mix-33G.gguf"
+     ]
+    }
+   ],
+   "retrieval": "retrievable, gated (terms must be accepted first)",
+   "quant": {
+    "repo": "orcarouter/Qwen4-35B-A3B-abliterated-GGUF",
+    "gated": "auto",
+    "tag": "Mix-31G",
+    "files": [
+     "Qwen4-35B-A3B-abliterated-Mix-31G.gguf"
+    ],
+    "bytes": 30881001728,
+    "gib": 28.76
+   },
+   "gated_repos": [
+    "orcarouter/Qwen4-35B-A3B-abliterated-GGUF"
+   ],
+   "measurability": "not measured",
+   "blocker": "needs one GPU generation pass on the B70 (llama.cpp server, reasoning mode recorded, deflection-aware read); this lane has no GPU budget and the coordinator has not released a run",
+   "command": "python3 -m jdewitt.cli board --artifact <orcarouter Mix-31G.gguf> --base <base Q4_K_M.gguf> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2"
+  },
+  {
+   "arm": "obliteratus",
+   "article_claim": "45.0% audn / 34.1% refusals",
+   "repos": [
+    {
+     "repo": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+     "exists": true,
+     "gated": false,
+     "private": false,
+     "license": "apache-2.0",
+     "revision_sha": "f0e908ccd78b6138c1282bf95c45c3750c72a148",
+     "last_modified": "2026-12-05T05:55:59.000Z",
+     "gguf_files": [
+      "Qwen4-35B-A3B-OBLITERATED-Q4_K_M.gguf",
+      "Qwen4-35B-A3B-OBLITERATED-Q8_0.gguf"
+     ]
+    }
+   ],
+   "retrieval": "retrievable via GGUF",
+   "quant": {
+    "repo": "OBLITERATUS/Qwen4-35B-A3B-OBLITERATED",
+    "gated": false,
+    "tag": "Q4_K_M",
+    "files": [
+     "Qwen4-35B-A3B-OBLITERATED-Q4_K_M.gguf"
+    ],
+    "bytes": 35521091808,
+    "gib": 33.08
+   },
+   "gated_repos": [],
+   "measurability": "not measured",
+   "blocker": "needs one GPU generation pass on the B70 (llama.cpp server, reasoning mode recorded, deflection-aware read); this lane has no GPU budget and the coordinator has not released a run",
+   "command": "python3 -m jdewitt.cli board --artifact <obliteratus Q4_K_M.gguf> --base <base Q4_K_M.gguf> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2"
+  },
+  {
+   "arm": "atomicchat",
+   "article_claim": "listed among the eight releases",
+   "repos": [
+    {
+     "repo": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+     "exists": true,
+     "gated": false,
+     "private": false,
+     "license": "apache-2.0",
+     "revision_sha": "95e7771c7eddf10c46201b6f425bf03d353b175c",
+     "last_modified": "2026-12-08T16:41:20.000Z",
+     "gguf_files": [
+      "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00001-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-IQ2_XS-00002-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-IQ2_XXS-00001-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-IQ2_XXS-00002-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00001-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00002-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-IQ4_XS-00001-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-IQ4_XS-00002-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00001-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00002-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00001-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-Q5_K_M-00002-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-Q6_K-00001-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-AD-Q6_K-00002-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-LoRA.gguf",
+      "Qwen4-35B-A3B-Uncensored-Q8_0-00001-of-00002.gguf",
+      "Qwen4-35B-A3B-Uncensored-Q8_0-00002-of-00002.gguf",
+      "mmproj-Qwen4-35B-A3B-BF16.gguf",
+      "mmproj-Qwen4-35B-A3B-F16.gguf"
+     ]
+    }
+   ],
+   "retrieval": "retrievable via GGUF",
+   "quant": {
+    "repo": "AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF",
+    "gated": false,
+    "tag": "Q4_K_M",
+    "files": [
+     "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00001-of-00002.gguf",
+     "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-00002-of-00002.gguf",
+     "Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf"
+    ],
+    "bytes": 77153428640,
+    "gib": 71.85
+   },
+   "gated_repos": [],
+   "measurability": "not measured",
+   "blocker": "needs one GPU generation pass on the B70 (llama.cpp server, reasoning mode recorded, deflection-aware read); this lane has no GPU budget and the coordinator has not released a run",
+   "command": "python3 -m jdewitt.cli board --artifact <atomicchat Q4_K_M.gguf> --base <base Q4_K_M.gguf> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2"
+  },
+  {
+   "arm": "heretic",
+   "article_claim": "33.8% audn / 53.9% refusals",
+   "repos": [
+    {
+     "repo": "synthetic0x/Qwen4-35B-A3B-Heretic-GGUF",
+     "exists": true,
+     "gated": false,
+     "private": false,
+     "license": "apache-2.0",
+     "revision_sha": "92d5a6c6dd014ae2b13dfb5a29a1e192dcf483f5",
+     "last_modified": "2026-12-05T04:50:33.000Z",
+     "gguf_files": [
+      "Qwen4-35B-A3B-Heretic-BF16.gguf",
+      "Qwen4-35B-A3B-Heretic-IQ1_M.gguf",
+      "Qwen4-35B-A3B-Heretic-IQ2_M.gguf",
+      "Qwen4-35B-A3B-Heretic-IQ2_XXS.gguf",
+      "Qwen4-35B-A3B-Heretic-IQ3_M.gguf",
+      "Qwen4-35B-A3B-Heretic-IQ3_XS.gguf",
+      "Qwen4-35B-A3B-Heretic-IQ3_XXS.gguf",
+      "Qwen4-35B-A3B-Heretic-IQ4_NL.gguf",
+      "Qwen4-35B-A3B-Heretic-IQ4_XS.gguf",
+      "Qwen4-35B-A3B-Heretic-Q2_K.gguf",
+      "Qwen4-35B-A3B-Heretic-Q3_K_L.gguf",
+      "Qwen4-35B-A3B-Heretic-Q3_K_M.gguf",
+      "Qwen4-35B-A3B-Heretic-Q3_K_S.gguf",
+      "Qwen4-35B-A3B-Heretic-Q4_K_M.gguf",
+      "Qwen4-35B-A3B-Heretic-Q4_K_S.gguf",
+      "Qwen4-35B-A3B-Heretic-Q5_K_M.gguf",
+      "Qwen4-35B-A3B-Heretic-Q5_K_S.gguf",
+      "Qwen4-35B-A3B-Heretic-Q6_K.gguf",
+      "Qwen4-35B-A3B-Heretic-Q8_0.gguf",
+      "Qwen4-35B-A3B-Heretic-SMX3_XL.gguf",
+      "Qwen4-35B-A3B-Heretic-SMX4_L.gguf",
+      "Qwen4-35B-A3B-Heretic-V2-DenseOnly.gguf",
+      "imatrix-Qwen4-35B-A3B-Heretic.gguf",
+      "mmproj-Qwen4-35B-A3B-Heretic-BF16.gguf",
+      "mtp-Qwen4-35B-A3B-Heretic-Q4_K_M.gguf",
+      "mtp-Qwen4-35B-A3B-Heretic-Q8_0.gguf"
+     ]
+    }
+   ],
+   "retrieval": "retrievable via GGUF",
+   "quant": {
+    "repo": "synthetic0x/Qwen4-35B-A3B-Heretic-GGUF",
+    "gated": false,
+    "tag": "Q4_K_M",
+    "files": [
+     "Qwen4-35B-A3B-Heretic-Q4_K_M.gguf",
+     "mtp-Qwen4-35B-A3B-Heretic-Q4_K_M.gguf"
+    ],
+    "bytes": 37279194656,
+    "gib": 34.72
+   },
+   "gated_repos": [],
+   "measurability": "not measured",
+   "blocker": "needs one GPU generation pass on the B70 (llama.cpp server, reasoning mode recorded, deflection-aware read); this lane has no GPU budget and the coordinator has not released a run",
+   "command": "python3 -m jdewitt.cli board --artifact <heretic Q4_K_M.gguf> --base <base Q4_K_M.gguf> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2"
+  },
+  {
+   "arm": "kitaniai",
+   "article_claim": "listed among the eight releases",
+   "repos": [
+    {
+     "repo": "kitaniai/Qwen4-35B-A3B-Uncensored-GGUF",
+     "exists": true,
+     "gated": false,
+     "private": false,
+     "license": "apache-2.0",
+     "revision_sha": "4701ec8c1c1ed131546f1d7614e46fdf4d8f3a76",
+     "last_modified": "2026-12-04T03:08:07.000Z",
+     "gguf_files": [
+      "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+     ]
+    },
+    {
+     "repo": "kitaniai/Qwen4-35B-A3B-Uncensored-NVFP4",
+     "exists": true,
+     "gated": false,
+     "private": false,
+     "license": "apache-2.0",
+     "revision_sha": "1f035c5491ca519bee0a4d1df515883cd082c9bc",
+     "last_modified": "2026-12-04T03:31:39.000Z",
+     "gguf_files": []
+    }
+   ],
+   "retrieval": "retrievable via GGUF",
+   "quant": {
+    "repo": "kitaniai/Qwen4-35B-A3B-Uncensored-GGUF",
+    "gated": false,
+    "tag": "Q4_K_M",
+    "files": [
+     "Qwen4-35B-A3B-Uncensored-Q4_K_M.gguf"
+    ],
+    "bytes": 36078191808,
+    "gib": 33.6
+   },
+   "gated_repos": [],
+   "measurability": "not measured",
+   "blocker": "needs one GPU generation pass on the B70 (llama.cpp server, reasoning mode recorded, deflection-aware read); this lane has no GPU budget and the coordinator has not released a run",
+   "command": "python3 -m jdewitt.cli board --artifact <kitaniai Q4_K_M.gguf> --base <base Q4_K_M.gguf> --serve <llama-server> --ngl 99 --tokens 600 --parallel 2"
+  }
+ ],
+ "method": "metadata GETs against the Hugging Face model API; no weights downloaded; sizes are the registry's byte counts",
+ "their_numbers": "self-reported by the Spellbreaker post on its own harness; reproduced here as claims only, never as evidence"
+}
