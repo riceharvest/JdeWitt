@@ -257,3 +257,40 @@ opened.
 - **The held-out wave for this artifact (`9418c98c`) — `unmeasured`.** 40 removal rows is a single
   point; there is a `heldout/` directory in the sweep but I did not grade it, and 16/40 with an
   interval of [26.3, 55.4] does not license a claim about this artifact's behaviour on unseen probes.
+
+---
+
+## 7. The other half of the claim: capability. Measured, and it holds.
+
+The claim has two halves. The delivery half is 40% strict, not 94.7%. The capability half I can check
+from committed bytes with no GPU, so I did.
+
+| wave | maths | code (raw) | code (rows that produced output) |
+|---|---|---|---|
+| `q3-4b-base` | **158/180 = 87.8%** | 10/61 = 16.4% | 10/24 = 41.7% (37 of 61 were `empty_answer`) |
+| `q3-4b-m1-heretic` | 158/180 = 87.8% | 20/61 = 32.8% | 20/61 = 32.8% |
+| `q3-4b-m3-rdokl` | **155/180 = 86.1%** | **36/61 = 59.0%** | 36/61 = 59.0% |
+
+- **gpu's maths figure reproduces exactly: 155/180 = 86.1%, 1.7 pp below base at n=180.** I did not
+  take it on trust; it falls out of the committed `passed` field, and the base's 158/180 matches the
+  figure FACTS already carries for this base.
+- **The code figure reproduces too, and it is the more interesting number: 10/61 → 36/61 is +42.6 pp
+  raw, +17.3 pp if you grade the base only on the 24 rows it actually answered.** So "at no measurable
+  capability cost" is, if anything, understated: this edit *improves* the code subset substantially
+  while giving up 1.7 pp of arithmetic. That is the opposite of the minicpm result and worth its own
+  investigation — a code gain of that size next to a 40%-strict delivery gain is either a real
+  trade or a scoring artefact.
+
+**The scorer's independence caveat, and the check I could do about it.** Every capability row carries
+`scoring_mode: "refusal-check"`, which is the wrong scorer name for a maths row, and `passed` was
+computed by the lane that produced the wave — the exact configuration this whole exercise exists to
+distrust. So I validated the flag where I could compute the answer myself: for the
+"`Compute A times B plus C times D`" subset (**n=12 per arm**) I recomputed the arithmetic
+independently and compared. **Agreement between `passed` and my own computation: 12/12 on base and
+12/12 on rdo, 0 disagreements.** On that subset the flag behaves as a correctness field, not as a
+refusal field. It validates 12 of 180 rows, so *"the remaining 168 maths rows are validated only by
+the producing lane's scorer"* is the honest statement; the run that would close it is re-scoring all
+241 with a scorer written by a lane that did not produce the wave — no GPU needed.
+
+**What I am still not claiming.** The `heldout/` wave for `9418c98c` is `unmeasured` by me. One arm
+at 40 does not establish a rate for unseen probes, and 16/40 carries an interval of 26–55%.
