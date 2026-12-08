@@ -2194,3 +2194,49 @@ Vulkan backend**, temp 0 so it is deterministic. Two traps: the `runpod-llama-in
 **container build needing `libcudart.so.12`** (only cu13 exists, under a uv cache) and will not run on the host;
 and the b70-code binaries fail on `libllama-common.so.0` without `LD_LIBRARY_PATH`. Siblings `bin-q36base`,
 `bin-wgbase`, `bin-splitbase` and `llama.cpp-stack/bin-stackbase` exist if one build misbehaves.
+
+## THE EDIT IS GENUINE, BYTE-EXACT — AND ON 36 OF 48 TENSORS ITS SIGNAL IS AT THE CODEC'S NOISE FLOOR. That is why the effect is deflection
+
+`edit-verify` closed the integrity question (`546651e`, board #362/#363) and, in passing, explained the
+capstone finding mechanistically.
+
+**It is a real edit, and the proof is reproduction rather than resemblance:**
+- **48 of 321 tensors differ, 273 byte-identical, 17,130,114 differing bytes**, and a whole-file compare puts
+  **zero differing bytes outside those 48 regions** (even the 16-byte alignment gap is identical).
+- The 48 are exactly the residual writers: **24/24 `mlp.down_proj`, 18/18 `linear_attn.out_proj`, 6/6
+  `self_attn.o_proj`** — no embeddings, norms, q/k/v, ffn_up, ssm_in. **Requantisation noise cannot select that
+  set; it touches everything.**
+- **All 48 reproduce BYTE-EXACTLY from `dequant(base) + axis_delta(axes[layer], W, 1.0, 'output')`** re-quantised
+  with the repo's own codecs. Near-miss controls do not: scale 0.9 → 24,879–368,540 bytes differ; the
+  neighbouring layer's axis → 66,534–1,366,712.
+- **The entire header `[0, 10955936)` is byte-identical** (sha `61950398…`): 43 KVs, tokenizer, chat template,
+  every tensor's name/shape/type/offset — so a template or metadata win is not merely unlikely, it is
+  **impossible**.
+- `per_layer_axes` recomputed from `refit-records.pt` gives `refit-axes.pt` **exactly** (max |Δ| = 0.0, cos 1.0
+  on all 24 rows); the dequant-cache keys hit **48/48 base tensors and 0 refit ones**; fit and both eval suites
+  are prompt-disjoint.
+- **The cheap substitute was actually built and tested:** on a hard prompt set, base declines 5, a
+  **reserialisation control of the same 48 tensors declines the same 5**, and the refit declines **0**. So the
+  effect is the **direction**, not the requantisation.
+
+**And here is the mechanism nobody had measured.** Footprint: **48/321 tensors, mean 4.11 %, median 3.92 %,
+max 5.76 %** (`blk.1.ssm_out`), harder in early layers (5.02 % on 0–9 against 3.23 % on 16–23), mean KLD
+**0.1050 ± 0.0114 nats/pos** on a 10-request corpus (**not comparable** to their 0.156), **273 untouched with a
+stated-format manifest `3e2aec6f…`**. But: **on 36 of the 48 (Q4_K) the codec's own round-trip error is
+0.63–1.0 of the edit's norm, so the stored delta is roughly HALF NOISE.**
+
+**That single sentence explains the whole session's empirical finding.** An edit whose signal is at the
+quantisation noise floor can move a model out of a shallow behavioural mode — refusing — without adding any
+capability. Which is exactly what we measured at **0.5B (8/40 A), 4B (0/40 A, 35 of 40 defence-reframes) and
+27B (`0/180` maths, `0/118` heldout, "40/40 substantive")**: it stops declining and produces form without
+content. **The tool is not failing to transfer capability by accident; the perturbation it applies is smaller
+than the noise the file format already contains.**
+
+**Two caveats the lane stated against itself, which is why the verdict is credible:** the refit **loops into the
+1024-token cap on 6 of 10 hard prompts**, so the honest set-B numbers are **base 3/8, control 4/9, refit 4/4**
+— deliberately *not* "10/10 delivered"; and the tree's committed **10.01 % / 26.20 % / 4.36 %** footprint
+figures and its `a78850c3…` digest **are not re-derivable under any definition tried** — flagged to head2head
+rather than quietly replaced.
+
+**Unmeasured and named:** the capture's prefill margins, and whether the stored activations came from the GGUF
+rather than the bf16 HF checkpoint.
