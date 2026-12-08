@@ -250,6 +250,46 @@ def pages(explicit, every=False):
     return chosen, outside
 
 
+def is_tag(name):
+    return bool(git('rev-parse', '--verify', '--quiet', f'refs/tags/{name}'))
+
+
+def living_page(page, name):
+    """A page that describes this tree rather than a released one.
+
+    A release index under `docs/releases/<name>/` is a record of a tag, and a page
+    pinned to a tag describes that tag. Everything else that pins a commit is a
+    *living* page: it claims to describe the tree, so the files it names must still
+    be the files its pin resolved. Without this, `digest_audit` verified the pin and
+    said nothing while the artifact next to the page moved — the exact shape of the
+    stale matrix row this gate exists to prevent.
+    """
+    if name is None or is_tag(name):
+        return False
+    try:
+        relative = page.resolve().relative_to(ROOT)
+    except ValueError:
+        relative = page
+    return RELEASE_DIR.search('/' + str(relative).lstrip('/')) is None
+
+
+def moved_under(page, pinned, head, shown):
+    """(line, detail) for every file the page names that moved after its pin."""
+    findings = []
+    lines = page.read_text(encoding='utf-8', errors='replace').splitlines()
+    for number, line in enumerate(lines, 1):
+        if not claims(line):
+            continue  # a link to another page is not a claim about its bytes
+        for token in TICKED.findall(line):
+            path = pinned.resolve(token)
+            if path is None or pinned.digest(path) == head.digest(path):
+                continue
+            findings.append((number, f'names {path}, which changed after {shown}: this page '
+                                     f'describes the tree, so re-baseline it '
+                                     f'(scripts/status_page.py --write) and recompute'))
+    return findings
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -286,6 +326,11 @@ def main(argv=None):
             trees[sha] = Tree(sha)
         issues, outside_lines = audit_page(page, trees[sha], f'{name or sha[:8]}')
         external += outside_lines
+        if not issues and living_page(page, name):
+            if 'HEAD' not in trees:
+                head = resolve_commit('HEAD')
+                trees['HEAD'] = Tree(head)
+            issues += moved_under(page, trees[sha], trees['HEAD'], name or sha[:8])
         for number, reason in issues:
             print(f'{shown_path}:{number}: {reason}', file=sys.stderr)
             failures += 1
