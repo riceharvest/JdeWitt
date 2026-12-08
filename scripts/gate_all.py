@@ -32,13 +32,26 @@ Exit codes: 0 every gate was green; 1 at least one gate regressed; 2 every gate 
 or tolerated but at least one is tolerated (a real, named non-green state); 3 the tree is
 dirty, so no claim this run makes is about a commit.
 
-Two rules this file enforces because the project kept breaking them:
+Three rules this file enforces because the project kept breaking them:
 
 * it prints the commit it ran at, and refuses to run on a dirty tree — a green run that
   does not name a commit is the defect that cost this session four rounds;
 * a gate's interpreter is stated, not inherited, because `b70-venv` has no `gguf` and a
   missing pure-python `gguf` 0.19.0 on `PYTHONPATH` turns the smoke flow red for a
-  reason that has nothing to do with the tree.
+  reason that has nothing to do with the tree. So the interpreter is chosen by *probing*
+  it for the core dependencies (`numpy`, `gguf`), the documented overlay is baked in as
+  the default, the first line of output says which interpreter and where its gguf came
+  from, and if no candidate satisfies the deps the run refuses (exit 4) listing what each
+  interpreter is missing. A gate that is red for a missing module is not a statement about
+  the tree, and colouring rows red for it wastes a round;
+* the status page pins a commit, so a tree whose HEAD has moved shows it red for a reason
+  that is not a defect. The landing routine is therefore: merge, then
+
+      python3 scripts/status_page.py --write --commit HEAD
+
+  which re-baselines the generated block and the digest pin together, commit that page,
+  and only then gate. `--check` resolves the page's own pin rather than HEAD, so the page
+  stays green across later commits while still naming the tree its digests describe.
 """
 from __future__ import annotations
 
@@ -46,12 +59,74 @@ import argparse
 import fnmatch
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_INTERPRETER = '/mnt/ssd/b70-venv/bin/python'
+# What the core gates need from the interpreter before any of them can mean anything.
+# `gguf` is the one that bites: b70-venv has torch 2.13 but no gguf, and a bare python3
+# has a hollow torch namespace. A gate that fails for a missing module is not a statement
+# about the tree, so this file refuses rather than colouring rows red.
+CORE_DEPS = ('numpy', 'gguf')
+# The documented recipe: b70-venv plus a pure-python gguf 0.19.0 on PYTHONPATH. A
+# vendored overlay directory is preferred; the /tmp path is the one earlier rounds used.
+OVERLAY_HINTS = ('/tmp/p0-gguf-overlay',)
+PROBE = ('import importlib\n'
+         'missing = []\n'
+         'for name in ("numpy", "gguf", "torch"):\n'
+         '    try:\n'
+         '        importlib.import_module(name)\n'
+         '    except Exception:\n'
+         '        missing.append(name)\n'
+         'print(",".join(missing))\n')
+
+def overlay_dir(explicit=None):
+    """The directory carrying a pure-python gguf, if there is one to use."""
+    for candidate in (explicit, os.environ.get('JDEWITT_GGUF_OVERLAY'), *OVERLAY_HINTS):
+        if candidate and (Path(candidate) / 'gguf').is_dir():
+            return str(Path(candidate).resolve())
+    return None
+
+
+def child_env(overlay):
+    """The env every gate runs in: the package, the overlay, then whatever PYTHONPATH said."""
+    env = dict(os.environ)
+    ordered = ([overlay] if overlay else []) + [str(ROOT)] + env.get('PYTHONPATH', '').split(os.pathsep)
+    env['PYTHONPATH'] = os.pathsep.join([part for part in ordered if part])
+    return env
+
+
+def probe(interpreter, env):
+    """The modules this interpreter cannot import, and its exit code."""
+    try:
+        done = subprocess.run([interpreter, '-c', PROBE], capture_output=True, text=True, env=env)
+    except (FileNotFoundError, PermissionError):
+        return 'not executable', 127
+    return (done.stdout or '').strip(), done.returncode
+
+
+def choose_interpreter(explicit, overlay):
+    """The first interpreter that satisfies the core deps, and what every candidate said."""
+    env = child_env(overlay)
+    candidates = [explicit] if explicit else [
+        path for path in (DEFAULT_INTERPRETER, sys.executable, shutil.which('python3')) if path]
+    probes, seen = [], set()
+    for candidate in candidates:
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        missing, rc = probe(candidate, env)
+        probes.append({'interpreter': candidate, 'missing': missing, 'rc': rc})
+        unmet = [name for name in missing.split(',') if name in CORE_DEPS]
+        if rc == 0 and not unmet:
+            return candidate, probes
+        if explicit:
+            break
+    return None, probes
+
 
 # --------------------------------------------------------------------------------------
 # The table. `expect` maps every exit code this gate may return to what it means; the
@@ -323,13 +398,33 @@ def main(argv=None):
     ap.add_argument('--interpreter', default=None,
                     help=f'the python every gate runs under (default {DEFAULT_INTERPRETER} '
                          'when it exists, else this interpreter)')
+    ap.add_argument('--gguf-overlay', default=None,
+                    help='directory carrying a pure-python gguf for the gate interpreter '
+                         '(default: $JDEWITT_GGUF_OVERLAY, else /tmp/p0-gguf-overlay)')
     ap.add_argument('--allow-dirty', action='store_true',
                     help='run anyway on a dirty tree (no claim this run makes is about a commit)')
     args = ap.parse_args(argv)
 
     sha, subject, dirty = committed()
-    interpreter = args.interpreter or (DEFAULT_INTERPRETER
-                                       if Path(DEFAULT_INTERPRETER).exists() else sys.executable)
+    overlay = overlay_dir(args.gguf_overlay)
+    interpreter, probes = choose_interpreter(args.interpreter, overlay)
+    if interpreter is None:
+        print('refusing to run: no interpreter satisfies the declared core dependencies '
+              f'({", ".join(CORE_DEPS)}). A gate that fails for a missing module is not a '
+              'statement about the tree, so this run says nothing rather than colouring '
+              'rows red.', file=sys.stderr)
+        for row in probes:
+            print(f"  {row['interpreter']}: rc={row['rc']} missing={row['missing'] or '-'}",
+                  file=sys.stderr)
+        print('  pass --interpreter PATH, or --gguf-overlay DIR carrying a pure-python gguf',
+              file=sys.stderr)
+        return 4
+    native_missing = probe(interpreter, child_env(None))[0] if overlay else ''
+    deps = '+'.join(CORE_DEPS)
+    if overlay and 'gguf' in native_missing.split(','):
+        deps += f' (gguf via overlay {overlay})'
+    if 'torch' in (probes[-1]['missing'] or '').split(','):
+        deps += ' (no torch: validate_notebook and study_flow may be limited)'
 
     if args.list:
         for gate in GATES:
@@ -350,9 +445,10 @@ def main(argv=None):
         return 3
 
     chosen = selection(args)
-    env = dict(os.environ)
-    env['PYTHONPATH'] = os.pathsep.join(
-        [p for p in (env.get('PYTHONPATH', '').split(os.pathsep) + [str(ROOT)]) if p])
+    env = child_env(overlay)
+    if not args.json:
+        print(f'== interpreter {interpreter} [{deps}]')
+        print(f'== commit {sha} ({subject[:70]})')
 
     results = []
     for gate in chosen:
@@ -381,7 +477,9 @@ def main(argv=None):
 
     if args.json:
         print(json.dumps({'commit': sha, 'subject': subject, 'dirty': dirty,
-                          'interpreter': interpreter, 'gates': results,
+                          'interpreter': interpreter, 'core_deps': list(CORE_DEPS),
+                          'overlay': overlay, 'environment': deps, 'probes': probes,
+                          'gates': results,
                           'regressions': [r['name'] for r in regressions],
                           'declared_non_green': [r['name'] for r in declared_red],
                           'verdict': 'pass' if verdict == 0 else
