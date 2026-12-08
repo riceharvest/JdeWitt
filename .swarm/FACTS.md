@@ -1834,3 +1834,55 @@ procedure half.
 **14 %** and **30 %** named as the bracketing blind reads and the artifact/procedure split as the mechanism.
 **The honest band is 14–30 % and the residual uncertainty is rubric choice, not sampling** — so no tighter
 interval can be bought with more rows; it needs a rubric that is valid at both request types.
+
+## VERIFIED BY HAND AT `f6560fc`: master is 13/15, and both remaining reds are one file each
+
+I ran `scripts/gate_all.py` on master rather than take any lane's word for it:
+
+```
+ruff                      PASS   All checks passed!
+help_audit                PASS
+evidence_map              REGRESSION rc=1
+architecture_config_audit PASS
+digest_audit              PASS   20 pages verified, 14 lines cite artifacts outside the clone, 0 failures
+absence_audit             PASS
+release_package           PASS
+validate_notebook         PASS
+status_page               PASS   (but reports version 0.2.0 - stale cell, see below)
+study_flow                PASS
+job_parser_diff           PASS
+job_import_graph          PASS
+behavioral_smoke          PASS
+provenance_audit          REGRESSION rc=1
+rate_audit                PASS   5 page(s) fully declared, 0 failure(s)
+=> 13/15 green, 0 declared non-green, 2 regression(s)
+```
+
+**Eight reds have closed since this session began.** `digest_audit` is now **0 failures** (20 pages verified,
+14 lines citing artifacts legitimately outside the clone), `rate_audit` is **5 pages fully declared, 0
+failures**, `help_audit` and `ruff` are clean.
+
+**Two reds, one file each, both verified rather than reported:**
+- `evidence_map`: **5 MATRIX COUNT STALE** — `COMPETITIVE-STATUS.md:62,:93`, `MODEL-ZOO.md:11,:326`,
+  `SPACE-ROADMAP.md:207`, all quoting `failed: 4` where `matrix.json` says **0**. p0 fixed the first four **by
+  deletion** (pointing at `docs/EVIDENCE-TABLE.md`) and reports only p8's remaining.
+- `provenance_audit`: `verification/vocab-remap/weight-arm/waves/s100/retention-cap192/wave.json:
+  artifact_sha256 (unrecoverable)` — and because the debt register may only shrink, a record appearing in it
+  is either new debt that should not exist or an existing item that only started being enforced now.
+
+**Two stale-red claims from lanes, corrected by running the checks**: `integrity` reported ruff red and
+"evidence_map: 5 README number restatements" at `92c7a32`; on `f6560fc` ruff is green and evidence_map's five
+findings are all MATRIX COUNT STALE in three named pages, not README. **A lane's red is not a red until the
+current tip is measured** — the same rule as "a branch tip is not evidence its work shipped", applied to
+failures instead of features.
+
+**And p0's confession is the most useful thing in its report**, because it explains why four restatements
+survived a sweep that was looking for them: the working set was *the lines `rate_audit` flagged*, and
+`rate_audit`'s rate token is `N/M` or `N%` — so `| failed | 4 |`, `certified: 0`, `required: 6` were never
+in scope. Then it read `evidence_map --check` with **`tail -3`**, saw one complaint, and concluded that was
+the only one. **The criterion scoped it out and the tail-reading made it believe it was done.** Four
+invisible shapes follow: counts as words ("six lineages"), derived counts ("3 of the 6 failed"), alternate
+label spellings ("failures", "not certified"), and an ungated surface (`runbook/*.md`, `README.md`,
+`PUBLISH.md`, nested `docs/**`). The class fix is one rule — a COUNT_LABELS word within ~30 characters of a
+digit *or a number word* — plus a machine-readable **last line** carrying the finding count, so a tail can
+never hide one.
