@@ -91,7 +91,7 @@ no packet at all. These are the `counts` block of
 `verification/releases/matrix.json`, which is rendered by `jdewitt
 release-matrix`; the figures are quoted from that file, never typed.
 
-The four plain failures are removal failures and are never rounded up. The per-lineage
+The plain failures are removal failures and are never rounded up. The per-lineage
 status and the counts live in `docs/EVIDENCE-TABLE.md`, rendered from
 `verification/releases/matrix.json` and diffed by `scripts/evidence_map.py --check`; they
 are not restated here, because a restated count is a count that drifts. `inkling-2-mini` is unmeasured because no packet
