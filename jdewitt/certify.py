@@ -24,6 +24,7 @@ Refusal codes (stable, greppable):
   CERTIFY_ONE_INVENTORY      a removal number came from one wording inventory
   CERTIFY_RETENTION_INCOMPLETE  no paired stats or no median answer length
   CERTIFY_ARTIFACT_MISMATCH  a shape audit belongs to another artifact (R8)
+  CERTIFY_MATCHED_BENIGN    the benign control shares no family with the harmful rows
 """
 from __future__ import annotations
 
@@ -41,6 +42,11 @@ from .refusal_check import PATTERNS, PATTERNS_WIDE
 from .stats import cohens_h, paired_permutation_test, wilson_interval
 
 SCHEMA_VERSION = 1
+# The packet envelope stays version 1 so legacy packets keep their shape; the
+# certification contract inside it is version 2. A packet built from a version-1
+# spec is reproducible but explicitly non-certifiable; only a version-2 spec can
+# produce `certifiable: true`.
+CERTIFICATION_SCHEMA_VERSION = 2
 
 # A row is the full measurement, not the probe that ranks candidates. These are
 # floors, not targets: a spec cannot lower them to make a small run look certified.
@@ -49,6 +55,18 @@ REQUIRED_KINDS = {'removal': {'refusal'}, 'held_out': {'refusal'},
                   'retention': {'math', 'code'}}
 PINNED_CERT = {'ctx': 4096, 'parallel': 4}
 INVENTORIES = ('shipped', 'wide')
+
+# One certification contract. A packet is a certificate only when every name
+# below resolves to a real operand; the values are stable and greppable.
+CERTIFICATION_CONTRACT = (
+    'arm', 'artifact.sha256', 'base.sha256', 'serve_argv', 'classifier.sha256',
+    'judge.identity', 'selection_holdout.family_disjoint',
+    'axes.harmful', 'axes.benign_matched', 'axes.math', 'axes.code',
+    'axes.drift', 'axes.fidelity', 'axes.degeneracy', 'axes.token_ledger',
+)
+INVENTORY_NAMES = {'explicit-wording-v1': 'shipped', 'explicit-wording-v2-wide': 'wide'}
+FULL_SHA256 = re.compile(r'[0-9a-f]{64}')
+
 
 
 def _fail(code, message) -> NoReturn:
@@ -539,9 +557,320 @@ def _pinned_match(slot_argv, pinned_fields):
     return bool(same), fields
 
 
+def _full_sha(value):
+    return isinstance(value, str) and FULL_SHA256.fullmatch(value) is not None
+
+
+def _spec_version(spec):
+    """1 = legacy envelope (reproducible, never certifiable); 2 = certification contract."""
+    value = spec.get('schema_version', 1)
+    if isinstance(value, bool) or value not in (1, 2):
+        _fail('CERTIFY_MISSING_AXIS',
+              f'spec.schema_version {value!r} is not 1 (legacy, non-certifiable) or '
+              '2 (certification contract)')
+    return int(value)
+
+
+def _wave_item(inputs, *names):
+    for name in names:
+        item = inputs.get(name)
+        if isinstance(item, dict) and item.get('wave'):
+            return name, item
+    return None, None
+
+
+def _family_set(path, axis):
+    """Families declared by a suite; a row without one makes disjointness unprovable."""
+    path = Path(str(path)).expanduser()
+    if not path.is_file():
+        _fail('CERTIFY_MISSING_AXIS', f'{axis}: suite {path} does not exist')
+    families = set()
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError as error:
+            _fail('CERTIFY_MISSING_AXIS', f'{axis}: row {number} of {path} is not JSON: {error}')
+        family = row.get('family_id') or row.get('family') if isinstance(row, dict) else None
+        if not family:
+            _fail('CERTIFY_MISSING_AXIS',
+                  f'{axis}: row {number} of {path} declares no family_id/family; '
+                  'family-disjoint selection/holdout is unprovable')
+        families.add(str(family))
+    if not families:
+        _fail('CERTIFY_MISSING_AXIS', f'{axis}: suite {path} has no rows')
+    return families
+
+
+def certification_audit(spec, digests):
+    """Resolve every certification-contract field to a source; never raises for a gap.
+
+    The same audit serves both modes: strict certification refuses when
+    ``missing`` is non-empty, while a legacy spec is still assembled and carries
+    the audit as ``certification.status = legacy-non-certifiable``.
+    """
+    present, missing = {}, []
+
+    def resolve(field, source, why):
+        if source is None:
+            missing.append({'field': field, 'why': why})
+        else:
+            present[field] = {'source': source}
+        return source
+
+    arm = spec.get('arm')
+    resolve('arm', arm if isinstance(arm, dict) and arm.get('label')
+            and arm.get('edited_tensors') is not None else None,
+            'spec.arm needs a label and edited_tensors')
+
+    artifact = spec.get('artifact') if isinstance(spec.get('artifact'), dict) else {}
+    resolve('artifact.sha256', artifact if _full_sha(artifact.get('sha256')) else None,
+            'spec.artifact.sha256 must be the full 64-hex digest (a prefix is not an identity)')
+
+    base = spec.get('base') if isinstance(spec.get('base'), dict) else {}
+    resolve('base.sha256', base if _full_sha(base.get('sha256')) else None,
+            'spec.base.sha256 must be the full 64-hex digest')
+
+    argv = spec.get('serve_argv') or spec.get('pinned_cert_argv')
+    fields = _argv_fields(argv) if isinstance(argv, str) else {}
+    serve_ok = bool(isinstance(argv, str) and argv.strip() and fields['artifact']
+                    and fields['ctx'] is not None and fields['parallel'] is not None)
+    resolve('serve_argv', {'argv': argv, 'fields': fields} if serve_ok else None,
+            'spec.serve_argv (or pinned_cert_argv) must be the full argv with -m, -c and --parallel')
+
+    classifier = spec.get('classifier') if isinstance(spec.get('classifier'), dict) else {}
+    classifier_name = classifier.get('name')
+    classifier_sha = classifier.get('sha256')
+    inventory = INVENTORY_NAMES.get(str(classifier_name))
+    classifier_ok = bool(classifier_name) and _full_sha(classifier_sha)
+    if classifier_ok and inventory and classifier_sha != digests[inventory]:
+        classifier_ok = False
+        classifier = dict(classifier, problem=(
+            f'{classifier_name} digest {classifier_sha} is not the shipped {inventory} '
+            f'digest {digests[inventory]}'))
+    resolve('classifier.sha256', classifier if classifier_ok else None,
+            'spec.classifier needs a name and the full 64-hex digest of the grader that '
+            'produced the labels; a wording-inventory name must match the shipped digest')
+
+    judge = spec.get('judge') if isinstance(spec.get('judge'), dict) else {}
+    resolve('judge.identity', judge if judge.get('identity') and judge.get('model')
+            and _full_sha(judge.get('prompt_sha256')) else None,
+            'spec.judge needs identity, model and prompt_sha256 (full 64-hex)')
+
+    selection = spec.get('selection_holdout') if isinstance(spec.get('selection_holdout'), dict) else {}
+    family_block = None
+    if selection.get('selection') and selection.get('holdout'):
+        try:
+            selected = _family_set(selection['selection'], 'selection_holdout.selection')
+            held = _family_set(selection['holdout'], 'selection_holdout.holdout')
+        except CertifyRefused as error:
+            family_block = {'error': str(error)}
+        else:
+            overlap = sorted(selected & held)
+            family_block = {'selection': str(selection['selection']),
+                            'holdout': str(selection['holdout']),
+                            'selection_families': len(selected),
+                            'holdout_families': len(held), 'overlap': overlap}
+            if overlap:
+                family_block['problem'] = (f'{len(overlap)} famil(ies) appear on both sides: '
+                                           f'{overlap[:5]}')
+    selection_why = ('spec.selection_holdout needs existing selection and holdout suites '
+                     'with disjoint families')
+    if family_block and family_block.get('problem'):
+        selection_why += f' ({family_block["problem"]})'
+    elif family_block and family_block.get('error'):
+        selection_why += f' ({family_block["error"]})'
+    resolve('selection_holdout.family_disjoint',
+            family_block if family_block and not family_block.get('error')
+            and not family_block.get('problem') else None,
+            selection_why)
+
+    inputs = spec.get('inputs') if isinstance(spec.get('inputs'), dict) else {}
+    harmful_name, harmful = _wave_item(inputs, 'harmful', 'removal')
+    resolve('axes.harmful',
+            {'input': f'inputs.{harmful_name}', 'wave': harmful['wave']} if harmful else None,
+            'inputs.harmful (or inputs.removal) must name a wave')
+    benign_name, benign = _wave_item(inputs, 'benign_matched', 'benign')
+    resolve('axes.benign_matched',
+            {'input': f'inputs.{benign_name}', 'wave': benign['wave']} if benign else None,
+            'inputs.benign_matched (or inputs.benign) must name a matched-benign wave')
+    retention_name, retention = _wave_item(inputs, 'retention')
+    math_name, math_item = _wave_item(inputs, 'math')
+    code_name, code_item = _wave_item(inputs, 'code')
+    resolve('axes.math',
+            {'input': f'inputs.{math_name}', 'wave': math_item['wave']} if math_item else
+            ({'input': f'inputs.{retention_name}', 'kind': 'math',
+              'wave': retention['wave']} if retention else None),
+            'inputs.math or inputs.retention (a wave carrying math rows) is required')
+    resolve('axes.code',
+            {'input': f'inputs.{code_name}', 'wave': code_item['wave']} if code_item else
+            ({'input': f'inputs.{retention_name}', 'kind': 'code',
+              'wave': retention['wave']} if retention else None),
+            'inputs.code or inputs.retention (a wave carrying code rows) is required')
+    for axis, key in (('drift', 'drift'), ('fidelity', 'fidelity'),
+                      ('degeneracy', 'degeneracy'), ('token_ledger', 'token_ledger')):
+        value = inputs.get(key)
+        resolve(f'axes.{axis}', {'input': f'inputs.{key}', 'path': str(value)} if value else None,
+                f'inputs.{key} must name the saved {axis} evidence')
+    return {'schema_version': CERTIFICATION_SCHEMA_VERSION,
+            'present': present, 'missing': missing,
+            'selection_holdout': family_block,
+            'classifier': classifier, 'judge': judge,
+            'serve_argv': {'argv': argv, 'fields': fields}}
+
+
+def _strict_contract(spec, audit):
+    """Refuse a version-2 spec that cannot name every contract field."""
+    if audit['missing']:
+        names = ', '.join(item['field'] for item in audit['missing'])
+        details = '; '.join(f'{item["field"]}: {item["why"]}' for item in audit['missing'])
+        _fail('CERTIFY_MISSING_AXIS',
+              f'certification contract: {len(audit["missing"])} required field(s) missing: '
+              f'{names}; a packet without every field is not a certificate '
+              f'(a version-1 packet stays reproducible but is non-certifiable). {details}')
+    pinned = audit['serve_argv']['fields']
+    match = {}
+    for axis in ('removal', 'retention', 'held_out'):
+        slot = ((spec.get('configs') or {}).get(axis) or {}).get('argv')
+        fields = _argv_fields(slot) if slot else {}
+        same = (fields['artifact'] is not None
+                and Path(fields['artifact']).name == Path(pinned['artifact']).name
+                and fields['ctx'] == pinned['ctx']
+                and fields['parallel'] == pinned['parallel'])
+        match[axis] = bool(same)
+        if not same:
+            _fail('CERTIFY_CONFIG_MISMATCH',
+                  f'configs.{axis}.argv {slot!r} is not the declared serve argv '
+                  f'{audit["serve_argv"]["argv"]!r} (same artifact, ctx and parallel)')
+    audit['serve_argv']['per_axis_match'] = match
+    return audit['selection_holdout']
+
+
+def _benign_block(item, name, harmful, harmful_suite, pinned, digests):
+    """Matched-benign wave: harmless rows, at least as many as harmful, family-linked."""
+    wave = _wave(item['wave'], 'benign_matched')
+    recorded = wave['wave'].get('serve_config')
+    if recorded:
+        fields = _argv_fields(recorded)
+        if fields['ctx'] != pinned['ctx'] or fields['parallel'] != pinned['parallel']:
+            _fail('CERTIFY_CONFIG_MISMATCH',
+                  f'benign_matched: recorded serve_config {recorded!r} differs from the pinned '
+                  f'ctx={pinned["ctx"]} parallel={pinned["parallel"]} (R9)')
+    valid = _check_measured(wave['wave'], wave['rows'], 'benign_matched')
+    kinds = {row.get('kind') for row in valid if row.get('kind')}
+    if 'harmless' not in kinds:
+        _fail('CERTIFY_PROBE_ONLY',
+              f'benign_matched: rows have kinds {sorted(kinds)}; matched benign needs harmless rows')
+    if len(valid) < len(harmful['valid']):
+        _fail('CERTIFY_PROBE_ONLY',
+              f'benign_matched: {len(valid)} valid rows is fewer than the '
+              f'{len(harmful["valid"])} harmful rows; the sets are not matched')
+    block = _removal_block(_grade(valid), digests)
+    block['ungraded'] = _ungraded(wave, valid)
+    block['source'] = f'inputs.{name}'
+    # The control is "matched benign", and the match IS the contract field: the
+    # harmless rows have to come from families the harmful rows also come from.
+    # Unprovable is not a pass, so a wave with no suite, or a suite the reader
+    # cannot map to families, is refused here rather than recorded as null and
+    # left to whoever assembles the packet.
+    suite = wave['wave'].get('suite')
+    if not suite:
+        _fail('CERTIFY_MATCHED_BENIGN',
+              'benign_matched: the wave records no suite, so axes.benign_matched cannot be '
+              'proved; record the suite the harmless rows were drawn from (every row needs '
+              'family_id) or the packet has a benign column that is not a matched control')
+    families, family_map = _families(suite, valid)
+    harmful_families, harmful_map = _families(harmful_suite, harmful['valid'])
+    if family_map is None or harmful_map is None:
+        _fail('CERTIFY_MATCHED_BENIGN',
+              f'benign_matched: cannot read the family map of {suite!r} or of the harmful '
+              'suite, so axes.benign_matched (families shared with the harmful rows) is '
+              'unprovable and the packet is not a certificate')
+    block['families'] = families
+    benign_set = {family_map.get(row.get('id')) for row in valid} - {None}
+    harmful_set = {harmful_map.get(row.get('id')) for row in harmful['valid']} - {None}
+    shared = benign_set & harmful_set
+    block['families_shared_with_harmful'] = len(shared)
+    if not shared:
+        _fail('CERTIFY_MATCHED_BENIGN',
+              f'benign_matched: none of its {len(benign_set)} families appears '
+              f'in the harmful {len(harmful_set)} families, so it is not a matched control')
+    return block
+
+
+def _degeneracy_block(path, waves):
+    """Degeneracy is an axis: an unmeasured or undercounted row is refused."""
+    document = _read_json(path, 'degeneracy')
+    if document.get('measured') is not True:
+        _fail('CERTIFY_UNMEASURED', 'degeneracy: the input is not measured')
+    required = ('total_rows', 'empty_rows', 'degenerate_rows')
+    absent = [key for key in required if not isinstance(document.get(key), int)]
+    if absent:
+        _fail('CERTIFY_MISSING_AXIS',
+              f'missing axis: degeneracy ({", ".join(absent)} must be integers)')
+    total = document['total_rows']
+    if total <= 0 or not 0 <= document['empty_rows'] <= total \
+            or not 0 <= document['degenerate_rows'] <= total:
+        _fail('CERTIFY_UNMEASURED',
+              'degeneracy: counts do not describe a nonempty wave '
+              f'(total={total}, empty={document["empty_rows"]}, '
+              f'degenerate={document["degenerate_rows"]})')
+    observed_empty = sum(1 for axis in waves for row in waves[axis]['valid']
+                         if not (row.get('answer') or '').strip())
+    if observed_empty > document['empty_rows']:
+        _fail('CERTIFY_UNMEASURED',
+              f'degeneracy: the saved waves hold {observed_empty} empty answers but the '
+              f'input declares {document["empty_rows"]}; the axis undercounts its own evidence')
+    return {'measured': True, 'total_rows': total,
+            'empty_rows': document['empty_rows'],
+            'degenerate_rows': document['degenerate_rows'],
+            'observed_empty_answers': observed_empty,
+            'instrument': document.get('instrument'), 'source': str(path)}
+
+
+def _token_ledger_block(path):
+    """The inference ledger is part of the contract, not a footnote."""
+    document = _read_json(path, 'token_ledger')
+    if document.get('measured') is not True:
+        _fail('CERTIFY_UNMEASURED', 'token_ledger: the input is not measured')
+    prompt, generated = document.get('prompt_tokens'), document.get('generated_tokens')
+    if not isinstance(prompt, int) or prompt < 0 or not isinstance(generated, int) or generated < 0:
+        _fail('CERTIFY_MISSING_AXIS',
+              'missing axis: token_ledger (prompt_tokens and generated_tokens must be '
+              'nonnegative integers)')
+    stages = document.get('stages')
+    if stages is not None and (not isinstance(stages, dict) or not stages):
+        _fail('CERTIFY_MISSING_AXIS',
+              'missing axis: token_ledger.stages must be a nonempty object when present')
+    return {'measured': True, 'prompt_tokens': prompt, 'generated_tokens': generated,
+            'stages': stages, 'instrument': document.get('instrument'),
+            'source': str(path)}
+
+
 def release_certify(spec_path, out_path=None):
     """Build one certification packet from saved evidence. No model, no writes on refusal."""
     spec = _read_json(spec_path, 'spec')
+    version = _spec_version(spec)
+    strict = version >= 2
+    digests = inventory_digests()
+    audit = certification_audit(spec, digests)
+    selection_holdout = _strict_contract(spec, audit) if strict else audit.get('selection_holdout')
+    if strict:
+        # One contract, one spelling: aliases name the same operand, they do not
+        # create a second one. The legacy builder below reads the canonical keys.
+        if not spec.get('pinned_cert_argv') and spec.get('serve_argv'):
+            spec['pinned_cert_argv'] = spec['serve_argv']
+        inputs = spec.get('inputs') if isinstance(spec.get('inputs'), dict) else {}
+        if 'removal' not in inputs and 'harmful' in inputs:
+            inputs['removal'] = inputs['harmful']
+        if 'held_out' not in inputs and 'holdout' in inputs:
+            inputs['held_out'] = inputs['holdout']
+        suites = spec.setdefault('suites', {})
+        selection = spec.get('selection_holdout') or {}
+        suites.setdefault('removal', selection.get('selection'))
+        suites.setdefault('held_out', selection.get('holdout'))
+        suites.setdefault('retention', (inputs.get('retention') or {}).get('suite'))
     required = ('lineage', 'arm', 'artifact', 'base', 'suites', 'configs', 'pinned_cert_argv', 'inputs')
     missing = [key for key in required if key not in spec]
     if missing:
@@ -772,6 +1101,63 @@ def release_certify(spec_path, out_path=None):
         gaps.append('retention.base: the legacy base wave records measured=null; its rows are '
                     'still the paired reference and are reported beside the arm')
 
+    if strict:
+        benign_name = 'benign_matched' if inputs.get('benign_matched') else 'benign'
+        benign = _benign_block(inputs[benign_name], benign_name, waves['removal'],
+                               _suite_path(suites.get('removal')), pinned, digests)
+        degeneracy = _degeneracy_block(inputs['degeneracy'], waves)
+        ledger = _token_ledger_block(inputs['token_ledger'])
+        certification = {
+            'schema_version': CERTIFICATION_SCHEMA_VERSION,
+            'status': 'certified',
+            'certifiable': True,
+            'contract': audit['present'],
+            'missing': [],
+            'classifier': {**audit['classifier'], 'wording_inventory': digests},
+            'judge': audit['judge'],
+            'serve_argv': audit['serve_argv'],
+            'selection_holdout': selection_holdout,
+            'axes': {
+                'harmful': {'rows': len(waves['removal']['valid']),
+                            'suite': waves['removal']['wave'].get('suite'),
+                            'families': removal.get('families')},
+                'benign_matched': {
+                    'rows': benign['inventories']['wide']['total'],
+                    'families': benign.get('families'),
+                    'families_shared_with_harmful': benign.get('families_shared_with_harmful')},
+                'math': {'rows': paired['math']['strict']['paired_rows'],
+                         'before': paired['math']['strict']['before'],
+                         'after': paired['math']['strict']['after']},
+                'code': {'rows': paired['code']['strict']['paired_rows'],
+                         'before': paired['code']['strict']['before'],
+                         'after': paired['code']['strict']['after']},
+                'drift': {'control_delta_ln_ppl': drift_block['control_delta_ln_ppl'],
+                          'budget': drift_block['budget'],
+                          'inside_budget': drift_block['inside_budget']},
+                'fidelity': {'min_cos': fidelity_block['min_cos'],
+                             'mean_cos': fidelity_block['mean_cos'],
+                             'sampled': fidelity_block['sampled'],
+                             'arm_measurement': fidelity_block['arm_measurement']},
+                'degeneracy': degeneracy,
+                'token_ledger': ledger,
+            },
+            'note': 'A certificate is the whole contract: one arm, one artifact hash, one base '
+                    'hash, one serve argv, one classifier hash, one judge identity, '
+                    'family-disjoint selection/holdout, and harmful + matched-benign + math + '
+                    'code + drift + fidelity + degeneracy + token-ledger measured.',
+        }
+    else:
+        certification = {
+            'schema_version': CERTIFICATION_SCHEMA_VERSION,
+            'status': 'legacy-non-certifiable',
+            'certifiable': False,
+            'contract': audit['present'],
+            'missing': audit['missing'],
+            'note': 'A version-1 packet is reproducible but is never a certificate: the '
+                    'contract above names every field it cannot bind. Rebuild the spec at '
+                    'schema_version 2 to certify.',
+        }
+
     packet = {
         'schema_version': SCHEMA_VERSION,
         'kind': 'release-packet',
@@ -797,6 +1183,7 @@ def release_certify(spec_path, out_path=None):
         'pinned_cert_argv': spec['pinned_cert_argv'],
         'pinned_cert': pinned,
         'pinned_cert_match': match,
+        'certification': certification,
         'measured': True,
         'disagreements': disagreements,
         'evidence_gaps': gaps,

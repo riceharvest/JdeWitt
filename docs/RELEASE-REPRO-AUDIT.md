@@ -67,7 +67,7 @@ verification/releases/minicpm-v47/packet.json  incomplete  hash not reproduced  
 verification/releases/minicpm-v47/spec.json    pass        hash reproduced      blocking:0 permitted:0
 verification/releases/qwen3-4b-f15s15-l935/packet.json fail        hash not reproduced  blocking:1 permitted:1
 verification/releases/qwen3-4b-f15s15-l935/spec.json fail        hash not reproduced  blocking:3 permitted:1
-verification/releases/qwen38-27b/spec.json     fail        hash reproduced      blocking:10 permitted:0
+verification/releases/qwen38-27b/spec.json     fail        hash reproduced      blocking:11 permitted:0
 verification/releases/spark-1.7b/packet.json   incomplete  hash not reproduced  blocking:0 permitted:0
 verification/releases/spark-1.7b/spec.json     incomplete  hash not reproduced  blocking:0 permitted:0
 
@@ -90,10 +90,11 @@ something else the contract declares is absent.
   (`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`,
   16,814,935,904 bytes) and its base
   (`1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529`) from the
-  files on this box, and fails on the ten in-clone inputs the contract declares
+  files on this box, and fails on the eleven in-clone inputs the contract declares
   and the clone does not have yet: the five wave directories, the two shape
-  audits, `drift.json`, `fidelity.json` and `ledger.jsonl`. That is the same
-  refusal `verification/releases/qwen38-27b/assemble_packet.py` makes, stated by
+  audits, `drift.json`, `fidelity.json`, `degeneracy.json` and
+  `token-ledger.json`. That is the same refusal
+  `verification/releases/qwen38-27b/assemble_packet.py` makes, stated by
   a second instrument: the arm is unmeasured, its bytes are exactly as declared.
 - `spark-1.7b` is `incomplete` because its spec declares
   `c8d34cb82cd2b6a6efb74c870706a9537cc14a3fed57e2572049257051bde15c` and names

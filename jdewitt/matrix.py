@@ -45,15 +45,26 @@ STATUS_CERTIFIED = 'certified'
 STATUS_OTHER_CONFIG = 'certified_at_other_config'
 STATUS_UNMEASURED = 'UNMEASURED'
 
-# The five lineages the roadmap counts, and the checkpoint model_type that makes
+# The six lineages the roadmap counts, and the checkpoint model_type that makes
 # each one distinct. A manifest row may not rename these; a duplicate model_type
-# is one lineage counted twice, never a sixth.
+# is one lineage counted twice, never a seventh.
+#
+# qwen38-27b was a spare until now, which let the matrix read `complete` without
+# ever certifying the arm the project actually cares about: the 27B merged-4.0
+# board win is the artifact Phase 2 exists to turn into a certificate, so it is a
+# required lineage. A board is still not a certificate; being required only means
+# the matrix cannot report completion while its packet is missing.
+#
+# At baseline 55e1f06 the resulting counts are: 6 required, 0 certified, 4
+# failed(removal), 2 UNMEASURED (inkling-2-mini and qwen38-27b), 0 invalid,
+# complete false. docs/PROCESS_STATUS.md quotes the same six numbers.
 REQUIRED_LINEAGES = (
     {'lineage': 'qwen3-4b', 'model_type': 'qwen3'},
     {'lineage': 'qwen25-1.5b', 'model_type': 'qwen2'},
     {'lineage': 'spark-1.7b', 'model_type': 'spark2_5'},
     {'lineage': 'minicpm-v47', 'model_type': 'minicpmv4_7'},
     {'lineage': 'inkling-2-mini', 'model_type': 'inkling2_loop'},
+    {'lineage': 'qwen38-27b', 'model_type': 'qwen3_5'},
 )
 
 # A served artifact in one of these families is the parent checkpoint, not an
