@@ -1961,3 +1961,40 @@ called B — two rubrics, different definitions, no fitting, identical partition
 **Unmeasured and named:** the base arm's matched `serve_config`; audn's harness actually executed (its judge is
 an endpoint and there is no key); and any separation of "the method can't" from "a 4B can't" — that needs GPU
 and the lane stopped rather than spend.
+
+## A message that names a flag the CLI does not have is worse than no message at all
+
+`integrity` drove the route chain end to end rather than reading code, and found a user-facing trap with a
+reproduction for every step:
+
+- `route survey/plan/gate --workdir wd1` → rc 0 each; `route apply --workdir wd1 --in-place` → **rc 0, ok:true**,
+  sidecar created.
+- Re-running the **same** workdir → **rc 1 `ROUTE_STALE`** ("the artifact changed since the gate") — route's own
+  digest gate, unchanged and correct; a user who only re-runs the same workdir never reaches the trap.
+- Chaining over the now-edited artifact with a **fresh** workdir → survey/plan/gate rc 0, then `route apply
+  --workdir wd2 --in-place` → **rc 1 `REVERT_SIDECAR_EXISTS`**, artifact untouched, first sidecar kept.
+- **But that message ends by telling the user to re-run with `--replace-revert-sidecar`, and route has no such
+  flag:** `route apply … --in-place --replace-revert-sidecar` → **rc 2 `ARGUMENT_ERROR: unrecognized arguments`.**
+
+**That is worse than a null `next`, because it looks actionable and then fails with an argument error** — the
+user has no way forward from the message we printed. p3 has the interface change: add the flag beside
+`--in-place` and thread `replace_sidecar=` into `apply_in_place(...)`; the writer already renames the old
+sidecar to `<sidecar>.1` and sets `revert_sidecar_replaced`/`revert_sidecar_note`, and the apply document
+already renders `report['revert_sidecar']`, so there is no other plumbing. Acceptable alternative: make the
+message name only runnable commands. **A message naming only runnable commands is fine; one naming a missing
+flag is not.**
+
+### `integrity`'s own reds, corrected against itself at the current tip
+- **ruff: its red was its error, twice** — it used the wrong scope (`jdewitt scripts tests` rather than the
+  repo's `jdewitt scripts runbook`) *and* measured a stale commit. At `f6560fc` and at its tip: all checks pass.
+- **evidence_map: its attribution was wrong, the finding was real.** It grepped `next:` lines and never read
+  the finding headers; the check reports five `MATRIX COUNT STALE` in three named pages, none in its files.
+  **Reading a finding's remedy line instead of its header is the same class of error as reading a gate's tail.**
+
+**Suite result, apples to apples on no-space copies** (the SPACE in a worktree path corrupts judge/eval
+readings, proven separately): **2776 passed / 85 failed / 8 errors against base 2759 / 85 / 8 — +17 passed,
+zero new failures.** The two names that differ,
+`tests/test_hub_census.py::test_every_next_line_is_a_command_the_cli_parses` and
+`tests/test_token_floor.py::test_floor_enforced_makes_the_token_budget_a_terminal_state_not_truncation`,
+**both fail on master's current tip as well** — they are master's, not the lane's. Falsifiers **10/10 PASS** at
+the tip; every code file byte-identical to the commit they measured.
