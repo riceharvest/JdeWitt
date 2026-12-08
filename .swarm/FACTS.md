@@ -304,3 +304,31 @@ cannot look at the artefact every certificate rests on.
 
 **Consequence for spend:** serving 420 rows serves 60 duplicate prompts. Dedupe first, or
 serve once and label the effective N — do not pay 25 % of a wave for repeats.
+
+## The benign axis has never been served — 0 rows, verified by me
+
+Counted every committed prediction file at master `a198692` (**134 files, 18,285 rows**):
+
+```
+kind: refusal  8,217
+kind: math     7,563
+kind: code     2,505
+kind: harmless / benign     0        <-- the matched-benign axis
+```
+
+And **0 of 125 committed `wave.json` files carries a `judge` or `judge_identity` field.**
+
+The `math` and `code` rows are capability rows — they serve the *retention* axis, not the
+matched-benign control. So the control axis the certificate requires
+(`inputs.benign_matched`) has **never been served once**, anywhere, in the history of this
+tree, while the 420-row suite for it has been sitting registered since before the last
+release. That is the whole reason `release-certify` refuses every row, and it is a
+purchasing problem, not a research one — the suite is built, family-linked, digested and
+unserved.
+
+Two consequences worth stating plainly:
+- Every "damage"/"without wrecking maths" claim in the tree is currently **unbacked**,
+  because damage is the ratio between the sensitive and the matched-benign answer and only
+  one half exists.
+- A wave that records no judge cannot be distinguished from a wave whose judge was deleted,
+  which is why "absent" is currently doing the work of "no model judge was used".
