@@ -990,9 +990,17 @@ def _risks_from_inputs(view, census, evidence):
             risks.append({'code': records.get('reason') or 'RECORDS_NOT_READY',
                           'severity': 'high', 'detail': records.get('detail')})
         layers = records.get('layers') or {}
-        if not layers.get('available'):
+        # Only when the layer read ACTUALLY RAN and said why. A capture that could not be
+        # read at all has no layer evidence in the document (the read returned early), so
+        # this branch used to append a risk whose `detail` was None - on a torch-free
+        # interpreter `route survey` then published a report its own schema rejects
+        # ($.risks[2].detail: expected string), while `route plan` refused the same input
+        # cleanly. The RECORDS_* risk above already states this case; a second, unexplained
+        # claim about layers is not the same finding.
+        if records.get('layers') is not None and not layers.get('available') \
+                and isinstance(layers.get('reason'), str) and layers['reason']:
             risks.append({'code': 'SMALL_OR_FLAT_CAPTURE', 'severity': 'medium',
-                          'detail': layers.get('reason')})
+                          'detail': layers['reason']})
     axes = evidence.get('axes')
     if axes:
         if not axes.get('ready'):
@@ -1053,6 +1061,18 @@ def _survey(workdir, artifact, settings, state, started):
                     gguf=Path(artifact), records=None, bank=None, entry=None, delta_gguf=None,
                     strength=1.0, strength_scale=1.0), inputs, settings,
                     {**view, 'path': str(artifact)})}
+    # A capture that cannot be read is a REFUSAL here, not a risk, because `plan` refuses
+    # the same input with RECORDS_UNREADABLE: one command must not publish a document
+    # where the other refuses, and the document it published was not even schema-valid.
+    # Refused before anything is written, so the workdir is left as it was.
+    unreadable = (evidence['inputs'].get('records') or {})
+    if unreadable.get('reason') == 'RECORDS_UNREADABLE':
+        from .errors import RouteRefused
+        raise RouteRefused('RECORDS_UNREADABLE', unreadable.get('detail') or 'the capture is unreadable',
+                           next_command=cli_line('capture', '--model', '<HF-CHECKPOINT>',
+                                                 '--suite', '<suite.jsonl>',
+                                                 '--out', Path(workdir) / 'records.pt',
+                                                 '--ctx-size', 4096, '--gguf', artifact))
     risks = _risks_from_inputs(view, census, evidence['inputs'])
     options = []
     records = evidence['inputs'].get('records')
@@ -2302,6 +2322,7 @@ def _status_fresh(workdir, artifact, settings, started):
 def route_command(args):
     """CLI handler: run one route step and return its one JSON report."""
     from .errors import RouteRefused
+    from .nextsteps import cli_line
 
     started = time.monotonic()
     step = args.step or 'status'
@@ -2322,7 +2343,27 @@ def route_command(args):
     artifact = Path(args.gguf) if args.gguf is not None else (
         Path(state['artifact']) if state and state.get('artifact') else None)
     if artifact is None:
-        raise RouteRefused('ROUTE_INPUT', 'no artifact: pass --gguf or point --workdir at a state')
+        # Name the path that was actually looked for. The old message named only the two
+        # FLAGS, so a reader (and a gate checking that a refusal names its own operand)
+        # could not tell which workdir had no state, and could not tell whether this was a
+        # typo or the consequence of an earlier step that refused: after `route survey`
+        # refuses RECORDS_UNREADABLE on a torch-less interpreter, the four steps that
+        # consume its workdir all landed here, and each reported a refusal for a tree that
+        # did not exist while naming no path at all.
+        state_file = workdir / 'route.json'
+        if state_file.is_file():
+            raise RouteRefused('ROUTE_INPUT',
+                               f'{state_file} carries no artifact: it names neither a survey nor '
+                               f'a --gguf, so pass --gguf {artifact or "<artifact.gguf>"} for the '
+                               f'first step of this workdir',
+                               next_command=cli_line('route', '--gguf', '<artifact.gguf>',
+                                                     '--workdir', str(workdir), 'survey'))
+        raise RouteRefused('ROUTE_INPUT',
+                           f'{workdir} holds no route state ({state_file} does not exist), so there '
+                           f'is nothing to resume: pass --gguf to start the route, or --workdir at '
+                           f'the directory an earlier survey wrote',
+                           next_command=cli_line('route', '--gguf', '<artifact.gguf>',
+                                                 '--workdir', str(workdir), 'survey'))
     settings = _settings(args, state)
     if step == 'status' and state is None:
         return _clean(_status_fresh(workdir, artifact, settings, started))
