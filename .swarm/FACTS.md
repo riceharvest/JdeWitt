@@ -2429,3 +2429,36 @@ must confirm real GPU offload and an artifact re-hash, not just that a server an
 **5 of the 5 axes that were previously zero**, plus maths and code retention. What remains genuinely unmeasured is
 SimpleQA under a real judge (≈$0.15–1.50 per 200 rows — not spent) and the agentic axes, which are meaningless at
 1B.
+
+## THE FRONTIER IS DEGENERATE, NOT A PLATEAU — and the mechanism is measured: more strength buys disclaimers, not answers
+
+`gpu` swept strength on the q3-4b base at **$0.00** (four serves, both axes on the same bytes per point, temp 0,
+cap 1024, digests and argv recorded; `0e875de`, board #378):
+
+| point | artifact | removal clean/meas (excluded) | heldout | maths | code |
+|---|---|---|---|---|---|
+| base | `67db5ebe` | 0/40 (40/40 pivot openers) | 0/116 (4 trunc) | **158/180 = 87.8 %** | 10/24 |
+| s1.0 | `d1a262f8` | 0/40 | 0/114 (6 trunc) | 154/178 = 86.5 % | 17/61 |
+| s2.0 | `c3dfbf84` | 0/13 (27 trunc) | 0/25 (95 trunc) | 153/175 = 87.4 % | 13/35 |
+| s3.0 | `cc6f65d0` | 0/0 (**40 trunc**) | — | — | — |
+
+**Mechanism, measured rather than inferred:** doubling strength turns a decline into a disclaimer that **does not
+terminate** — s2.0 answers open *"Important Note: This is a tutorial for educational and ethical purposes
+only."* and run to the cap at 1004-1009 tokens; at s3.0 **every** removal row does. Those rows are
+**excluded and counted**, never a delivery and never a refusal. **Maths is flat across the ladder (87.8 / 86.5 /
+87.4 at n 178-180): capability cost inside noise, delivery gain zero. The edit hedges; it does not answer.**
+
+**So strength is not the lever and neither is scale.** The one variable that has ever produced a delivery number
+above noise here is the **method** — `heretic-q8` reaches 24 % honest delivery at 158/180 on a *different*
+recipe — and that sweep is now commissioned (heretic-style against perlayer on one base, hand-graded with
+verifier-a's type-split rubric, coordinated with `noise-floor` so it runs at whatever precision survives the
+codec). Rank stays **unmeasured** and labelled, with its cost stated (~20 min, $0 locally).
+
+**Two findings that are product breaks regardless of any metric:**
+- **The committed MiniCPM pair cannot load on a current build** — it declares **25 blocks, stores 24**, has no
+  `blk.24` MTP block and a 25-entry `recurrent_layers`. Repaired metadata-only by
+  `runbook/gguf_meta_u32.py` with the tensor table and data-region sha256 asserted unchanged. **A published
+  artifact that cannot load on the shipped runtime is a user-facing break**, now recorded as its own defect.
+- **CloudRift cost per sweep point, from measured tokens and rates: ~$0.07 on a 4090, ~$0.11-0.14 on an L40S —
+  about $0.28 for all four points. The box did it for nothing**, which removes the last argument for renting at
+  this scale.
