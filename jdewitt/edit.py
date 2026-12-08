@@ -1397,11 +1397,21 @@ def conditional_edit(args, artifact, spec_path):
     no codec-floor ladder to run: the writer keeps each tensor's existing codec, so there
     is no type to choose. The gates it does run are the ones in
     :func:`jdewitt.conditional_gguf.export_and_verify`.
+
+    The record states the bytes it left on disk: ``output_sha256`` and
+    ``output_bytes`` are read off the written artifact here, not copied from the
+    export's own bookkeeping. The caller hashes the same file and refuses a claim
+    that disagrees, so a writer that states nothing makes that cross-check inert;
+    a writer that states the wrong thing is caught by it. Nothing else on the
+    record is filled here — the base digest, ``runtime`` and
+    ``require_record_identity`` belong to the dispatcher that emits the record,
+    and setting them twice is how the two halves would disagree.
     """
     import json
 
     from .conditional import ConditionalSpec
     from .conditional_gguf import export_and_verify
+    from .storage import file_digest
 
     spec = ConditionalSpec.from_dict(json.loads(Path(spec_path).read_text()))
     destination = _out_path(args, artifact['path'])
@@ -1413,6 +1423,8 @@ def conditional_edit(args, artifact, spec_path):
         'method': CONDITIONAL_METHOD,
         'artifact': artifact,
         'output': str(destination),
+        'output_sha256': file_digest(destination),
+        'output_bytes': destination.stat().st_size,
         'gate': result['gate'],
         'gate_unmeasured': result['gate_unmeasured'],
         'revert_command': result['revert_command'],
