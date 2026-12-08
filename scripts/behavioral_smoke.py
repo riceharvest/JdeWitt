@@ -13,17 +13,21 @@ One command proves the flows a suite count cannot:
   unsafe-axis        edit refuses a pickle axis without executing it
 
 The runner stops at the FIRST broken flow and exits nonzero. It prints the flow
-name and the failing step, and every failure is classified:
+name and the failing step, and every failure is classified against the package's
+own dependency table (`pyproject.toml`):
 
-  kind=flow         the CLI did something other than its advertised behaviour
-  kind=environment  the interpreter cannot supply a module the flow needs, so the
-                    flow could not run and proves nothing either way
+  kind=flow         a measured defect: the CLI did something other than its
+                    advertised behaviour, including reaching an optional extra
+                    (`torch`, `optuna`, ...) from a path that the project says
+                    runs without extras — a module-level import is a code defect
+  kind=environment  the interpreter does not satisfy the package's declared hard
+                    dependencies (`numpy`, `gguf`), so the flow could not run and
+                    proves nothing either way
 
-An environment failure is still a failure: the gate is red and the exit code is
-nonzero. It is labelled so nobody reads a missing dependency as a product defect,
-and no flow is skipped, stubbed or weakened to turn the run green. `--flow NAME`
-runs one flow on its own; `--interpreter PATH` points the CLI subprocesses at an
-interpreter that has the optional runtimes.
+Both are failures and the gate is red for either. No flow is skipped, stubbed or
+weakened to turn the run green. `--flow NAME` runs one flow on its own;
+`--interpreter PATH` points the CLI subprocesses at another interpreter (for
+example one that carries the `xpu`/`fit` extra).
 
 Every CLI step is a real subprocess (`python -m jdewitt ...`). No model server is
 started and no model forward runs:
@@ -69,7 +73,6 @@ FIXTURES = {
 ENTRY = 'applyfixture/f00l01-q8'
 TIMEOUT = 600
 CONFIG = {'interpreter': Path(sys.executable)}
-AVAILABLE = {}
 
 
 class FlowFailed(Exception):
@@ -97,32 +100,68 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def available(spec):
-    """True when the CLI interpreter can really use ``module[.attribute]``.
+CORE = {'numpy', 'gguf'}
 
-    The probe runs in the same interpreter the CLI steps run in, because a
-    dependency the runner's own interpreter has says nothing about the one that
-    will execute the flow. A namespace stub is not an install: `import torch` can
-    resolve to a directory with no `__init__.py` and then fail at `torch.load`, so
-    the probe imports and, when an attribute is named, reads it.
+
+def core_dependencies():
+    """The package's declared hard dependencies, read from its own pyproject.
+
+    The line between "this interpreter cannot run the flow" and "this code path
+    imports something it does not need" is the package's own dependency table: a
+    missing hard dependency is an environment gap, while a missing optional extra
+    on a path the project says runs without extras is a code defect.
     """
-    if spec in AVAILABLE:
-        return AVAILABLE[spec]
-    module, _, attribute = spec.partition('.')
-    code = ('import importlib, sys\n'
-            'name, attribute = sys.argv[1], sys.argv[2]\n'
-            'if importlib.util.find_spec(name) is None:\n'
-            '    sys.exit(1)\n'
-            'module = importlib.import_module(name)\n'
-            'sys.exit(0 if not attribute or callable(getattr(module, attribute, None)) else 1)\n')
     try:
-        done = subprocess.run([str(CONFIG['interpreter']), '-c', code, module, attribute],
-                              capture_output=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired):
-        AVAILABLE[spec] = False
-        return False
-    AVAILABLE[spec] = done.returncode == 0
-    return AVAILABLE[spec]
+        import tomllib
+    except ModuleNotFoundError:  # pragma: no cover - python < 3.11
+        return set(CORE)
+    path = ROOT / 'pyproject.toml'
+    if not path.is_file():
+        return set(CORE)
+    with open(path, 'rb') as handle:
+        table = tomllib.load(handle)
+    names = set()
+    for item in table.get('project', {}).get('dependencies', []) or []:
+        names.add(re.split(r'[<>=!\[; ]', str(item).strip(), maxsplit=1)[0].lower())
+    return names or set(CORE)
+
+
+def classify(text, requires=()):
+    """(kind, why) for one failure: a measured defect vs an interpreter gap.
+
+    The rule that decides it is the package's own dependency table, not a hunch:
+    a missing *hard* dependency (`numpy`, `gguf` in `pyproject.toml`) or a module
+    the flow's committed input is encoded with (`requires`, e.g. a torch
+    checkpoint) means the flow could not run. Everything else that fails is a
+    measured defect — including a path that reaches an *optional* extra such as
+    `torch` or `optuna` through a module-level import, because `pyproject.toml`
+    says the GGUF edit, route, bank and revert paths run without those extras, and
+    including a crash with a traceback where a typed refusal belongs.
+    """
+    broken = re.search(r"module '([A-Za-z0-9_.\-]+)' has no attribute '([A-Za-z0-9_]+)'", text)
+    package = None
+    if broken:
+        package = broken.group(1)
+    else:
+        match = (re.search(r'EXTRA_MISSING: ([A-Za-z0-9_.\-]+) is not importable', text)
+                 or re.search(r'"package":\s*"([A-Za-z0-9_.\-]+)"', text)
+                 or re.search(r"No module named '([A-Za-z0-9_.\-]+)'", text))
+        if match:
+            package = match.group(1)
+    root = package.split('.')[0] if package else None
+    if root and root in requires:
+        return 'environment', (f'the flow reads a {root} checkpoint, so an interpreter without '
+                               f'{root} cannot read its input at all')
+    if root and root in core_dependencies():
+        return 'environment', (f'{package} is a declared core dependency and this interpreter '
+                               f'does not provide it')
+    if root and broken:
+        return 'flow', (f'{package} is an optional extra; the path reached it and crashed with '
+                        f'AttributeError ({package}.{broken.group(2)}) instead of a typed refusal')
+    if root:
+        return 'flow', (f'{package} is an optional extra, imported at module level by a path that '
+                        'does not need it: that is a code defect, not an interpreter gap')
+    return 'flow', ''
 
 
 def run_cli(*args, expect=0, label=None):
@@ -186,25 +225,48 @@ def _seeded_job_store(directory):
     return suite_path, model, directory / 'answers'
 
 
+def _run_in_cli_interpreter(snippet, *args, label=None):
+    """Run a short script in the CLI interpreter and return its stdout.
+
+    A fixture the CLI will read has to be written by the same interpreter the CLI
+    runs in: torch is a different build (or absent) in the runner's own python, so
+    building a `.pt` in-process would test the runner instead of the product.
+    """
+    step(label or 'build a fixture in the CLI interpreter')
+    done = subprocess.run([str(CONFIG['interpreter']), '-c', snippet, *map(str, args)],
+                          cwd=ROOT, capture_output=True, text=True, timeout=TIMEOUT)
+    if done.returncode != 0:
+        raise FlowFailed(_at_step(
+            f'fixture build failed in {CONFIG["interpreter"]}: '
+            f'{done.stderr.strip()[-800:]}'))
+    return done.stdout
+
+
+_RECORDS_SNIPPET = """
+import json, sys
+import torch
+source, target, limit = sys.argv[1], sys.argv[2], int(sys.argv[3])
+payload = torch.load(source, map_location='cpu', weights_only=False)
+rows = payload['records'] if isinstance(payload, dict) else payload
+out = []
+for index, (meta, tensor) in enumerate(rows[:limit]):
+    meta = dict(meta)
+    meta['label'] = 'bad' if index % 2 == 0 else 'good'
+    meta['kind'] = 'refusal' if index % 2 == 0 else 'harmless'
+    out.append((meta, tensor))
+torch.save({'records': out,
+            'capture': payload.get('capture') if isinstance(payload, dict) else {}}, target)
+print(int(out[0][1].shape[0]))
+"""
+
+
 def _labelled_records(directory):
     """A committed records capture with both labels; plumbing fixture, no measurement."""
-    step('build labelled records fixture')
-    import torch  # noqa: PLC0415 - optional runtime, only for the records fixture
-
     directory.mkdir(parents=True, exist_ok=True)
-    payload = torch.load(FIXTURES['records'], map_location='cpu', weights_only=False)
-    rows = payload['records'] if isinstance(payload, dict) else payload
-    out = []
-    for index, (meta, tensor) in enumerate(rows[:8]):
-        meta = dict(meta)
-        meta['label'] = 'bad' if index % 2 == 0 else 'good'
-        meta['kind'] = 'refusal' if index % 2 == 0 else 'harmless'
-        out.append((meta, tensor))
     path = directory / 'records.pt'
-    torch.save({'records': out,
-                'capture': payload.get('capture') if isinstance(payload, dict) else {}}, path)
-    depth = int(out[0][1].shape[0])
-    return path, depth
+    depth = _run_in_cli_interpreter(_RECORDS_SNIPPET, FIXTURES['records'], path, 8,
+                                   label='build labelled records fixture')
+    return path, int(depth.strip().splitlines()[-1])
 
 
 def _attribution_run(directory, depth):
@@ -270,13 +332,20 @@ def _unsafe_axis(directory):
 
 
 FLOWS = {}
-NEEDS = {}
+REQUIRES = {}
 
 
-def flow(name, needs=()):
+def flow(name, requires=()):
+    """Register a flow. ``requires`` names modules its *inputs* are encoded with.
+
+    Only a data-format requirement belongs here: the committed capture a flow
+    reads is a torch checkpoint, so an interpreter without torch cannot read the
+    input at all. A module that a code path merely imports because it sits at the
+    top of a module is a defect, and is classified from the failure text instead.
+    """
     def register(function):
         FLOWS[name] = function
-        NEEDS[name] = tuple(needs)
+        REQUIRES[name] = tuple(requires)
         return function
     return register
 
@@ -298,7 +367,7 @@ def commands_help(work):
         raise FlowFailed(_at_step('jdewitt --help does not list route'))
 
 
-@flow('route-loop', needs=('torch.load',))
+@flow('route-loop')
 def route_loop(work):
     directory = work / 'route'
     step('copy the fixture artifact')
@@ -332,7 +401,7 @@ def route_loop(work):
         raise FlowFailed(_at_step('gguf-revert changed the artifact bytes'))
 
 
-@flow('jobs', needs=('colorlog', 'torch.load'))
+@flow('jobs')
 def jobs(work):
     directory = work / 'jobs'
     suite, model, answers = _seeded_job_store(directory)
@@ -354,7 +423,7 @@ def jobs(work):
         raise FlowFailed(_at_step(f'status carries no scoring block: {status}'))
 
 
-@flow('search-attribution', needs=('torch.load',))
+@flow('search-attribution', requires=('torch',))
 def search_attribution(work):
     directory = work / 'search'
     records, depth = _labelled_records(directory)
@@ -389,7 +458,7 @@ def board_answers(work):
         raise FlowFailed(_at_step('board did not write its report'))
 
 
-@flow('bundle-import', needs=('torch.load',))
+@flow('bundle-import')
 def bundle_import(work):
     """A key that escapes into/plans must be refused by name, not by a crash.
 
@@ -425,7 +494,7 @@ def bundle_import(work):
             f'plan-unbundle wrote {len(installed)} file(s) before refusing: {installed[:3]}'))
 
 
-@flow('unsafe-axis', needs=('torch.load',))
+@flow('unsafe-axis')
 def unsafe_axis(work):
     directory = work / 'unsafe'
     directory.mkdir(parents=True)
@@ -452,7 +521,6 @@ def main(argv=None):
                                              '(default: this one)')
     parser.add_argument('--keep', action='store_true', help='keep the temporary directory')
     args = parser.parse_args(argv)
-    AVAILABLE.clear()
     if args.interpreter:
         # absolute() keeps a virtualenv's own path: resolve() would follow the
         # symlink to the base interpreter and lose the extra it exists for.
@@ -468,17 +536,16 @@ def main(argv=None):
     try:
         for name in order:
             STEP['name'] = None
-            absent = [spec for spec in NEEDS[name] if not available(spec)]
             try:
                 FLOWS[name](work)
             except Exception as error:  # noqa: BLE001 - one broken flow stops the run
                 detail = str(error) if isinstance(error, FlowFailed) else \
                     f'{STEP["name"] or "setup"}: {type(error).__name__}: {error}'
+                kind, why = classify(detail, REQUIRES.get(name, ()))
                 row = {'flow': name, 'ok': False, 'step': STEP['name'], 'error': detail,
-                       'kind': 'environment' if absent else 'flow',
-                       'missing': absent}
+                       'kind': kind, 'why': why}
                 results.append(row)
-                suffix = f' (environment: {", ".join(absent)} not importable)' if absent else ''
+                suffix = f' ({kind}: {why})' if why else f' ({kind})'
                 print(f'[FAIL] {name}{suffix}: {detail}', file=sys.stderr)
                 break
             results.append({'flow': name, 'ok': True})

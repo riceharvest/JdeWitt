@@ -20,6 +20,7 @@ it names the baseline it was measured against; everything else is history.
 | torch | **absent**: only a 4 KB namespace stub with no `__init__.py` in `~/.local/lib/python3.14/site-packages/torch` |
 | ruff / pytest | 0.16.9 (`/home/dario/.local/bin/ruff`) / 9.1.1 |
 | llama.cpp | boards name Vulkan build `11692` (`verify-combined/build-vk`); the binaries are not in the clone |
+| project-profile interpreter | `/mnt/ssd/b70-venv/bin/python`, CPython 3.12.12, torch 2.13.0+xpu, transformers 5.17.0, numpy 2.3.5, pytest 9.1.1 — the profile the plan specifies. It is missing the declared core dependency `gguf` (see the smoke section) |
 
 Read with `python3 -c "import importlib.metadata as m; print(m.version('gguf'))"` and
 `python3 -V` on this box, 2026-12-08. The `xpu`/`fit` extras (`torch`,
@@ -103,39 +104,51 @@ would only reproduce the same number. It is **baseline debt, not regressions**:
 ## Behavioral smoke (Task 0.4)
 
 `scripts/behavioral_smoke.py` drives the real CLI as subprocesses against the
-committed fixtures and stops at the first broken flow, printing the flow, the step
-and a `flow`/`environment` classification.
+committed fixtures and stops at the first broken flow, printing the flow, the
+step, and a classification read off the failure itself: `flow` is a measured
+defect, `environment` means the interpreter does not satisfy the package's own
+declared **hard** dependencies (`numpy`, `gguf`) or the format a flow's committed
+input is encoded in. A path that reaches an *optional* extra (`torch`, `optuna`,
+`colorlog`) through a module-level import is classified `flow`, because
+`pyproject.toml` says the GGUF edit, route, bank and revert paths run without
+those extras.
 
-State on this worktree, audit interpreter, 2026-12-08 (`python3
-scripts/behavioral_smoke.py --flow NAME`, one run per flow):
-
-| flow | result | failing step | why |
-|---|---|---|---|
-| `commands-help` | pass | — | manifest covers route/plan/edit/verify/gguf-revert/board/search/generate/score/status; `--help` runs |
-| `route-loop` | **fail (environment)** | `route survey` | `jdewitt/registry.py` `unbundle_plan` calls `torch.load`; no torch in this interpreter |
-| `jobs` | **fail (environment)** | `generate` | `jdewitt/pipeline.py` imports `optuna` (needs `colorlog`, absent) and `torch`; `job_cli.generate` imports `verify_judge` from it |
-| `search-attribution` | **fail (environment)** | build labelled records fixture | the runner's labelled-records fixture and `multifid.load_capture_rows` both need `torch.load` |
-| `board-answers` | pass | — | saved-answers board records `mode: saved-answers`, `serve_argv: null`, its artifact digest and classifier sha256 |
-| `bundle-import` | **fail (environment)** | `plan-unbundle (../../escaped)` | the CLI crashes on `torch.load` instead of refusing the traversal key; the flow refuses to score a crash as a refusal |
-| `unsafe-axis` | **fail (environment)** | `edit --apply (pickle axis)` | `edit` answers `INPUT_ERROR: imported-axis needs torch` and never reaches the loader, so the flow cannot claim the pickle is refused |
-
-2 pass, 5 fail, and every failure is labelled `environment`: this interpreter has
-no working `torch`, so those flows prove nothing either way. They are **not**
-skipped or stubbed — the run is red. Re-run them in an interpreter that has the
-`fit`/`xpu` extra:
+Run against the plan's profile interpreter, 2026-12-08:
 
 ```sh
-python3 scripts/behavioral_smoke.py --interpreter /path/to/python-with-torch
+PYTHONPATH=<dir-with-pure-python-gguf> python3 scripts/behavioral_smoke.py \
+  --interpreter /mnt/ssd/b70-venv/bin/python
 ```
 
-A gitignored local `.venv` (`python3 -m venv --system-site-packages .venv` plus
-`pip install colorlog`, 12 KB) was used only to separate the two causes: with
-`--interpreter .venv/bin/python` the `jobs` flow stops at `generate` with
-`EXTRA_MISSING: torch` instead of `EXTRA_MISSING: colorlog`. It changes no verdict
-above.
+`/mnt/ssd/b70-venv` has no `gguf` although `pyproject.toml` declares it a core
+dependency, so that one package (pure-python gguf 0.19.0) was put on `PYTHONPATH`
+from a temporary directory rather than installed into a venv this lane does not
+own. Nothing else was overlaid.
 
-One trap the runner closes: a nonzero exit is not a refusal. `bundle-import`
-therefore also rejects a traceback and any file written before the refusal, and
+| flow | result | failing step | cause |
+|---|---|---|---|
+| `commands-help` | pass | — | manifest covers route/plan/edit/verify/gguf-revert/board/search/generate/score/status; `--help` runs |
+| `route-loop` | **pass** | — | survey → plan → gate → `apply --in-place` → verify → `gguf-revert` reported `byte_exact` and left the artifact bytes unchanged |
+| `jobs` | **fail** | `generate` | `EXTRA_MISSING: optuna` — `job_cli.generate` imports `verify_judge` from `pipeline.py`, which imports `optuna` (and `torch`) at module level |
+| `search-attribution` | **fail** | `search --attribution --dry-run` | `LAYERPROBE_TABLE: …/attribution-run.json is not a jdewitt-layerprobe-v1 table` — `--attribution` is loaded by the layerprobe loader (plan Task 1.2) |
+| `board-answers` | pass | — | saved-answers board records `mode: saved-answers`, `serve_argv: null`, its artifact digest and classifier sha256 |
+| `bundle-import` | **fail** | `plan-unbundle (../../escaped)` | **the traversal escaped**: `plan-unbundle wrote outside into/plans: …/bundle/escaped` (plan Task 1.4) |
+| `unsafe-axis` | **fail** | `edit --apply (pickle axis)` | **the axis loader executed the pickle payload** — the marker file was written (plan Task 1.3) |
+
+3 pass, 4 fail, and every failure is a measured defect with a Phase 1 owner, not
+an environment gap. None of these four needs a GPU: they are CPU-only command
+flows, so the only thing that stopped them being measured before was the
+interpreter this lane was running.
+
+The same run under the audit interpreter (`python3`, no working torch) is red for
+5 of 7 flows and is only informative about the code: `route-loop`,
+`bundle-import` and `unsafe-axis` die on `torch.load` inside `registry.py` and
+`edit.py` (module-level reaches into the `fit`/`xpu` extra), `jobs` dies on
+`optuna`→`colorlog`, and `search-attribution` is genuinely unreadable there
+because its committed input is a torch checkpoint.
+
+Two traps the runner closes: a nonzero exit is not a refusal, so `bundle-import`
+also rejects a traceback and any file written before the refusal, and
 `unsafe-axis` requires the typed `AXES_UNREADABLE`/`AXIS_UNREADABLE` code — a
 crash on a missing dependency can no longer read as a green flow.
 
@@ -156,14 +169,14 @@ behavioral smoke proves, and who owns each defect it exposes:
 
 | defect | evidence on this baseline | owner | reason it is still open |
 |---|---|---|---|
-| `generate`/`score` parser-handler drift | `jobs` cannot pass | `@p1` (`jdewitt/arguments.py`, `job_cli.py`, `cli.py`; plan Task 1.1) | not fixed in this worktree; the flow is the acceptance test, not a unit test |
-| `search --attribution` warm-start selection | `search-attribution` cannot pass | `@p1` (`jdewitt/multifid.py:1682-1705`; Task 1.2) | same |
-| unsafe tensor deserialization | `unsafe-axis` cannot pass | `@p1` (`jdewitt/safeio.py`, `edit.py:264`, `recipe.py:730`, `rdo.py:318`, `gguf_search.py:242`; Task 1.3) | same |
-| plan-bundle path traversal | `bundle-import` cannot pass | `@p1` (`jdewitt/registry.py`, `cli.py:1892-1908`; Task 1.4) | same |
+| `generate`/`score` parser-handler drift, plus `generate` importing the fit stack | `jobs` fails at `generate` with `EXTRA_MISSING: optuna` before any parser output is read: `job_cli` imports `verify_judge` from `pipeline.py`, which imports `optuna` and `torch` at module level, so the GGUF-only job commands cannot run without the `fit` extra | `@p1` (`jdewitt/arguments.py`, `job_cli.py`, `cli.py`; plan Task 1.1) | not fixed in this worktree; the flow is the acceptance test, not a unit test |
+| `search --attribution` warm-start selection | `search-attribution` fails with `LAYERPROBE_TABLE` for the attribution report | `@p1` (`jdewitt/multifid.py:1682-1705`; Task 1.2) | same |
+| unsafe tensor deserialization | `unsafe-axis` fails because the loader **executed** the pickle payload | `@p1` (`jdewitt/safeio.py`, `edit.py:264`, `recipe.py:730`, `rdo.py:318`, `gguf_search.py:242`; Task 1.3) | same |
+| plan-bundle path traversal | `bundle-import` fails because the bundle **wrote `../../escaped` outside `into/plans`** | `@p1` (`jdewitt/registry.py`, `cli.py:1892-1908`; Task 1.4) | same |
 | board `serve_argv` is null | the 27B board report records `serve_argv: null`, so the winning board is not reproducible from itself | `@board` (`board.py`, `screen.py`, `schemas.py`; Task 1.5) | not in this lane's files |
 | bakeoff protocol gate | `scripts/bakeoff_table.py` gate; not exercised here | `@board` (Task 1.6) | not in this lane's files |
 | README quickstart not verbatim-runnable | not exercised here | unassigned in this swarm (plan Task 1.7) | needs `route`-based rewrite plus a preflight |
-| the audit interpreter has no torch | five of seven smoke flows | environment, not a code owner | installing the `xpu`/`fit` extra is a user decision (GPU-adjacent), not a Phase 0 change |
+| the audit interpreter has no torch; `b70-venv` has no `gguf` | only shifts which flows can run, not any verdict | environment, not a code owner | `gguf` is a declared core dependency, so `pip install gguf` in that venv is the clean fix (this lane used a `PYTHONPATH` overlay instead of editing a venv it does not own) |
 
 Also recorded, because it is a real claim/code mismatch rather than a test
 artifact: `pyproject.toml` says the "GGUF edit, route, bank and revert paths
@@ -171,6 +184,22 @@ install and run without any of these" extras, but on a torch-free interpreter
 `route --bank` stops in `registry.unbundle_plan` and `generate` stops importing
 `jdewitt.pipeline` (optuna/torch). Owner: `@p1` for `job_cli`/`pipeline`, and the
 `route`/registry path is shared with Task 1.4.
+
+## Claims corrected at this baseline
+
+- The method catalogue said RDO, SAE and router pre-bias were
+  `researched-not-implemented`. They ship: `rdo-pt fit|self-check` (the axis it
+  fitted produces the board-clearing 27B artifact), `jdewitt/sae.py` +
+  `jdewitt/sae_fit.py` via `scripts/p5_sae_train.py`, and the additive rank-1
+  router delta in `jdewitt/moe.py` via `edit --moe-axes`. `jdewitt methods` now
+  reports all fourteen entries as implemented with their real entrypoints, and
+  the same claim was corrected in `docs/agent-and-methods.md`, `docs/ROADMAP.md`
+  and `docs/causality-selection.md`. What stays unmeasured is removal on a real
+  checkpoint for the per-expert and router paths, and RDO's drift claim (the P4f
+  ladder), and the catalogue's `full_model_b70_verified` stays `false`.
+- The competitor issue map pinned the wrong Apostate repository. It now names
+  `heterodoxin/apostate` and nothing else; the two similarly named projects that
+  are not it are recorded once, in `docs/COMPETITOR-PARITY.md`.
 
 ## How to use this file
 
