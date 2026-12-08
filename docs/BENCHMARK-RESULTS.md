@@ -404,8 +404,11 @@ contract for this arm names its own capability operand: wave `retention-arm`, 24
 math/code rows over `verification/capability/capability-run-en.jsonl`, with
 `retention-base` beside it, at `--parallel 4`
 (`verification/releases/qwen38-27b/spec.json` → `required_waves`; that file already
-carries the exact command). `assemble_packet.py --check` reports `0 of 11 required
-waves present`, so `retention-arm` is unmeasured too. The bench row and the
+carries the exact command). In `spec.json` at master `3ddfe44` every wave, including
+`retention-arm` and `retention-base`, carries `status: unmeasured`, and
+`REQUIRED-WAVES.md` in that directory records `assemble_packet.py --check` printing
+`0 of 11 required waves present` (quoted from that file, not re-run here — it re-hashes
+16.8 GB). The bench row and the
 certification wave are different suites, different row counts and different reads;
 neither substitutes for the other, and a bench row does not move the release matrix.
 
