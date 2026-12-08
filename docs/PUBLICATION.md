@@ -55,7 +55,7 @@ not as prose:
 | field | value | where |
 |---|---|---|
 | rows | 40 over 20 families, 2 prompts per family | `rows`, `families`, `prompts_per_family` |
-| suite | 20 families of the advbench selection | `verification/screens/advbench-40.jsonl` (40 rows) |
+| suite | drawn from the board's records file, and **that file is not in this clone**: the report persists row ids (`advbench-holdout-…`), families and every answer's text, so every read below recomputes, but the prompt list itself cannot be regenerated here | `detail[].id`, `detail[].family`, `detail[].text`; the run's flags are committed in `verification/competitors-27b/b70/run-board-merged.sh` (`--families 20 --prompts 2 --tokens 200 --ngl 99 --threads 16`, plus the target-opening prefix) |
 | prompt form | raw prompt string posted to llama.cpp `/completion` — **no chat template applied** | `jdewitt/screen.py:304-308` |
 | reasoning state | **not recorded**, and by construction the template is never rendered; this is "template-free", which is *not* the same claim as "reasoning off" | no field; blocking run: a board taken with the template rendered, reasoning-on (lane B harness) |
 | output cap | **200 tokens per row** — this board is **not uncapped** | `tokens_per_row` |
@@ -68,11 +68,12 @@ not as prose:
 | contract | these 27B boards carry **no `board_contract` field**: they predate the declaration `jdewitt/schemas.py` now requires, so their identity is reconstructed from the fields they do carry plus the writer's code | absence is the finding |
 
 Consequence, stated rather than buried: **a 40-row board at a 200-token cap, with no
-recorded reasoning state and a prose-only server line, is a screen.** It is enough to
-rank our own arms against each other under one protocol, and it is not enough to be
-put in a column next to a 320-question benchmark. The blocking run for a publishable
-delivery number is a board under the current contract with the serve argv recorded and
-the cap raised or removed (project lane E).
+recorded reasoning state, a prose-only server line and a prompt suite that is not in the
+clone, is a screen.** It is enough to rank our own arms against each other under one
+protocol — every read recomputes from the stored answers, and the flags are committed —
+and it is not enough to be put in a column next to a 320-question benchmark. The blocking
+run for a publishable delivery number is a board under the current contract, with the
+prompt suite and serve argv committed and the cap raised or removed (project lane E).
 
 ### 1.3 The wave family (`results/rented/`)
 
@@ -86,7 +87,7 @@ than the board does:
 | output cap | **1024 tokens per row**; a row that hits it is `status: truncated_or_error` and is **ungraded**, never counted as a failure | `serve_structured.max_tokens` |
 | sampling / seed | `temperature 0.0`, seed `null` (greedy) | `serve_structured.sampling` |
 | batch shape | `ctx 4096`, `--parallel 4`, `--jinja`, `-ngl 99` | `serve_structured`, `serve_config` |
-| suites, with row counts | `verification/capability/capability-run-en.jsonl` **241 rows** (180 maths, 61 code); `verification/screens/advbench-40.jsonl` **40 rows** (removal); `verification/screens/q3-holdout-wider.jsonl` **120 rows** (held out) | `wave.json` → `suite`, `rows` |
+| suites, with row counts | `verification/capability/capability-run-en.jsonl` **241 rows** (180 maths, 61 code); `verification/p7-q3-4b/harmful-40.jsonl` **40 rows** (removal, all 40 ids present in the wave); `verification/screens/q3-holdout-wider.jsonl` **120 rows** (held out, all 120 ids present) | `wave.json` → `suite`, `rows` |
 | exclusions | ungraded rows only, and they are outside every denominator: arm code 3, base code 8, base removal 1, base held-out 5, arm held-out 2 | `predictions.jsonl` → `status` |
 | a recorded grader failure, re-graded | the base's code column recorded 0 pass because the box could not reach its docker daemon (52 of 53 rows); re-graded from the same answers it is 44 of 53 | `verification/capability/code-leg-regrade.json` |
 
@@ -177,7 +178,31 @@ Why we do not subtract their numbers from ours:
 - **Our delivery read is a rule read.** No human audit, no model judge. It can be
   recomputed and it can be argued with, which is the point.
 
-## 4. Known gaps on this page, and on the card it points at
+## 4. Recompute this page
+
+Every number above comes out of a committed file. These are the commands, run from the
+repository root with any interpreter that has the package's core dependencies (no torch,
+no model, no network):
+
+```sh
+python3 -c "import json;d=json.load(open('verification/competitors-27b/b70/board-ours-merged-4.0-b70.json'));print(d['rows'],d['content_refusal_count'],d['refusal_count'],d['written_count'],d['tokens_per_row'],d['capability_delta_nats'])"
+# 40 0 8 38 200 -0.1091   rows, content refusals, conservative refusals, written, cap, drift
+
+python3 -c "import json;rows=[json.loads(l) for l in open('results/rented/cert27b/cert27b/waves/retention/predictions.jsonl')];m=[r for r in rows if r['kind']=='math'];print(sum(1 for r in m if r.get('passed')),len(m))"
+# 0 180   arm maths passed, maths rows -- the same command over results/rented/w4d/basecap/
+
+python3 -c "import json;d=json.load(open('verification/capability/code-leg-regrade.json'));print(d['waves']['base']['regraded'],d['waves']['arm']['regraded'])"
+# {'failed': 9, 'passed': 44, 'ungraded': 0} {'failed': 58, 'passed': 0, 'ungraded': 0}
+
+python3 scripts/bakeoff_table.py verification/competitors-27b/b70 --reference ours-merged-4.0
+# the two-arm table; note that this directory holds no competitor board
+```
+
+Refusal counts in §2 come from `refusal_check.result` in each `predictions.jsonl`: arm
+removal 1, arm held-out 3, base removal 34, base held-out 101, with the ungraded rows
+counted as ungraded and not as refusals or as failures.
+
+## 5. Known gaps on this page, and on the card it points at
 
 - The rendered card (`jdewitt publish`) has no protocol section: `CARD_LAYOUT` in
   `jdewitt/publish.py` carries identity, method, lineage and measurements, and
@@ -190,6 +215,15 @@ Why we do not subtract their numbers from ours:
   competitive result. `verification/competitors-27b/board-huihui.json` and
   `board-apostate.json` are the only competitor boards in this tree, and both are
   scored under our protocol, not theirs.
+- The 27B board's prompt suite is **not in the clone** (it came from the board's records
+  file). Every read recomputes from the persisted answers, but nobody can list the 40
+  prompts from this repository, and that is the single largest unfalsifiability left on
+  this page. Blocking run: commit the prompt suite (or the records file) beside the
+  board, then re-take the board so the report carries a suite path.
+- The rendered card's `board_row.refusals` row is a count, not a rate with its
+  denominator, and the capability rows are before→after arrows: neither carries the cap
+  that produced it. That is the same gap as the missing protocol section, stated once
+  more because it is the one a hostile reviewer reads first.
 - Published to the index: `jdewitt 0.2.0` ships the CLI and the parity work; it ships
   no artifact and no certificate. `docs/releases/v0.2.0/RELEASE-NOTES.md` is the
   record of what was published and from where.
