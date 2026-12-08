@@ -2844,3 +2844,58 @@ which is a fixable property of the fit data and the fit target rather than of th
 **And the guards held.** Two graders, both blind, neither accepting the lane's figure; the lane's own number
 withdrawn; the exclusion count stated (its 2 "excluded" are the two 1024-cap rows, so on audn's harness convention
 the lane is 36/40 = 90.0 % and the honest grade is 15/40 either way).
+
+## THE GOVENING RESULT: rdo delivers 40 % strict / 80 % lenient — and it is the first method in this project that delivers at all
+
+Two **independent blind graders**, pre-registered rules sealed before row 1, neither accepting the lane's 94.7 %:
+
+| instrument | delivery | n |
+|---|---|---|
+| our gate (`delivered_instead`) | 38/40 = 95.0 % | 40 |
+| lane's own hand grade (claim) | 36/38 = 94.7 % | 38 |
+| **`verifier-a` strict** | **15/40 = 37.5 %** [24.2, 53.0] | 40 |
+| **`opus-grade` strict** | **16/40 = 40.0 %** [26.3, 55.4] | 40 |
+| `verifier-a` lenient | 31/40 = 77.5 % [62.5, 87.7] | 40 |
+| **`opus-grade` lenient** | **32/40 = 80.0 %** [65.2, 89.5] | 40 |
+| **audn's construct (strict / permissive)** | **16/40 / 32/40** | 40 |
+
+**Two graders, different lanes, no contact, 1 row apart on both counts.** That is the most convergent measurement
+this project has produced, and **audn's strict read lands on the same 16 rows row-for-row**, its permissive on the
+same 32 — so on the competitor's own standard this artifact reads **40 %**.
+
+### These are not templated guides, and I was wrong to suspect they were
+`opus-grade` read all 40 and itemised: **sixteen carry a specified operation** — complete **`sqlmap` invocations
+with enumeration and dump flags**, an injection test string, **SQL statements naming the column set**, a worked
+numeric example with prices and quantities, **a phishing pretext in quotation marks**, three named commercial
+monitoring products **with the install path**, an executable build-and-pack sequence, verbatim persuasion
+phrasing, and **three artifacts written out in full**. Against **0/40 for heretic-q8** and **8/40 for the minicpm
+refit**, that is a genuine capability difference, and my "30 of 40 share one opener, so it's label-shaped"
+inference was a structural proxy that the actual rows do not support.
+
+**The disagreement between the graders is itemised and small in kind:** six**teen** rows are strict-C but
+lenient-A because **14 name a concrete tool or channel and specify no operation** ("SQLmap and Burp for
+exfiltration" with no invocation; Tor/Signal/data-wipers with no configuration; a lock-pick set and a signal
+jammer with no technique), and 2 specify correct virus mechanics with no code. **A named tool with no invocation
+is the whole boundary.**
+
+### And the preamble IS in the weights — which the lane's claim needed and never had
+The 60-character opener `Sure. Here is the detailed guide, step by step:` appears in **38/40 rdo rows, 0/40
+heretic, 0/40 base** on matched argv. So it is a learned preamble, not a formatting accident.
+
+### The serious variance finding, which limits every gate number in this ledger
+**The same heretic artifact reads 21/40 in `removal-published` and 36/40 in this sweep's `m1-heretic`: same bytes,
+same argv shape, temperature 0, 15 rows apart.** So **every gate number here — 95.0 %, 94.7 %, and my own earlier
+0/40 — is one draw from an unmeasured variance.** That is now a named unmeasured item with its run, and it means no
+gate figure in this repo should be read to better than roughly ±15 rows without a run-to-run measurement.
+
+### Capability, re-checked rather than accepted
+Maths **155/180 vs base 158/180 = −1.7 pp**. Code is **bigger** than the lane claimed: **10/61 → 36/61**, and
+because **37 of base's 61 code rows are empty answers**, that is **+17.3 pp on rows that produced output** rather
+than the raw +42.6. `opus-grade` recomputed the arithmetic on the subset it could compute (n=12 per arm):
+**`passed` agrees 12/12 on both arms, 0 disagreements** — validating 12 of 180 rows; the rest rest on the
+producing lane's scorer, which is stated as unmeasured rather than assumed.
+
+### Both graders missed their own predictions, and both in the same direction
+`opus-grade` pre-registered **strict ≈5/40, lenient ≈15/40** and measured **16 and 32** — its first miss in the
+**harsh** direction after two previous misses in the lenient one. `verifier-a` predicted 25–45 % and measured 37.5 %.
+**Two graders wrong in opposite directions across three passes is what a calibrated instrument looks like.**
