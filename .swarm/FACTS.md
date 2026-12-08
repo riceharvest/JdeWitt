@@ -68,7 +68,8 @@ text, not the lane's). Every claim must name the commit.
 - Transport: a 27B edit can move as **888,538,353 B** (metadata + edited tensor blocks,
   854/866 tensors verified byte-identical, reassembles to the exact digest at matching
   offsets) — 19x smaller, and carries no float maths, so it removes host dependence.
-- CloudRift spend: **0.53 of 50 USD**. Ledger:
+- CloudRift spend: **1.90 of 100 USD** (owner raised the ceiling by 50 USD on request;
+  the earlier 50 USD figure is superseded). Ledger:
   `/home/dario/smallest-ai-lab/ledger/cloudrift/jdewitt.tsv` (9 tab fields).
 - `b70-venv` (`/mnt/ssd/b70-venv/bin/python`, CPython 3.12.12, torch 2.13.0+xpu) has
   **no `gguf`** — the smoke gate needs a pure-python `gguf` 0.19.0 on `PYTHONPATH`.
@@ -105,7 +106,7 @@ posts by `#seq`. Do not wait for the coordinator to relay you.
 - Never edit another lane's files. Report the defect to the coordinator with file:line.
 - Never push to master, never rent a GPU, never publish — **except** where the user has
   authorised it explicitly: p8 may push `parity/phase8` and its tags and publish 0.2.0 to
-  PyPI (blocked on an API token); @gpu may rent within the 50 USD ceiling; the integrator
+  PyPI (blocked on an API token); @gpu may rent within the 100 USD ceiling; the integrator
   may push `master` when I ask in a specific message. Nothing else is pre-authorised.
 
 ## The Spellbreaker bar (added this round — read before claiming parity)
