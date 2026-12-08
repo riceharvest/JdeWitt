@@ -15,7 +15,7 @@ complete: false   certified: 0 of 5 required lineages   certified_at_other_confi
 | inkling-2-mini | inkling2_loop | Inkling-2-Mini | b85c3cfa615fc413cc9af3379f491b963f3b586a | IQ4_NL | UNMEASURED | - | - | - | - | - |
 | spark-4b (spare) | spark2_5 | Spark-X2.6-4B | None | Q4_K_M | UNMEASURED | - | - | - | - | - |
 | gemma4-31b (spare) | gemma4 | Gemma-4-31B q4_0 | None | Q4_0 | UNMEASURED | - | - | - | - | - |
-| qwen38-27b (spare) | qwen3_5 | Qwen3.8-27B UD-Q4_K_M | None | Q4_K_M | UNMEASURED | - | - | - | - | - |
+| qwen38-27b (spare) | qwen3_5 | Qwen/Qwen3.8-27B | 37561816 | UD-Q4_K_M | UNMEASURED | - | - | - | - | - |
 
 ## LOSSES
 

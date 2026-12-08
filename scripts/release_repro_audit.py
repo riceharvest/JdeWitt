@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Audit a release spec/packet as a reproduction contract.
+
+A clean checkout plus the listed external artifacts has to reproduce the
+declared artifact hash; anything the audit cannot reproduce is reported as
+`incomplete` and exits non-zero, and a listed artifact that is absent or hashes
+differently is blocking. There is no third passing state.
+
+Usage:
+    python scripts/release_repro_audit.py verification/releases/spark-1.7b/spec.json
+    python scripts/release_repro_audit.py verification/releases/minicpm-v47/spec.json \\
+        --artifact /path/to/arm.gguf --base /path/to/base.gguf
+    python scripts/release_repro_audit.py --all
+    python scripts/release_repro_audit.py --all --json
+
+Exit codes: 0 pass, 1 fail closed, 2 the audit could not run, 3 incomplete (some
+declared hash was not reproduced here, so the contract is not verified).
+
+The rules live in jdewitt/release.py (`audit_reproduction`), so a library caller
+and this command cannot drift apart.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from jdewitt.release import audit_reproduction  # noqa: E402
+
+CONTRACT_GLOBS = ('*/spec.json', '*/packet.json')
+
+
+def contracts() -> list[Path]:
+    releases = ROOT / 'verification' / 'releases'
+    found = [path for pattern in CONTRACT_GLOBS for path in releases.glob(pattern)]
+    return sorted({path.resolve() for path in found})
+
+
+def print_report(report: dict) -> None:
+    identity = report['identity']
+    print(f"release repro audit: {report['verdict'].upper()}")
+    print(f"spec: {report['spec']} ({report['spec_kind']})")
+    print(f"lineage: {identity.get('lineage')}   arm: {identity.get('arm_label')}")
+    print(f"artifact_sha256: {identity.get('artifact_sha256')}")
+    print(f"base_sha256: {identity.get('base_sha256')}")
+    print('input set:')
+    for check in report['inputs']:
+        print(f"  [{check['status']}] {check['label']}: {check['path']} ({check['detail']})")
+    print('artifact reproduction:')
+    for check in report['artifacts']:
+        print(f"  [{check['status']}] {check['name']}: {check['detail']}")
+        if check.get('resolved_path'):
+            print(f"    resolved: {check['resolved_path']}")
+        if check.get('actual_sha256'):
+            print(f"    actual_sha256: {check['actual_sha256']}")
+    for block, heading in (('incomplete_reasons', 'NOT REPRODUCED (incomplete)'),
+                           ('permitted_differences', 'permitted differences'),
+                           ('blocking_errors', 'blocking errors')):
+        if report[block]:
+            print(f'{heading}:')
+            for line in report[block]:
+                print(f'  - {line}')
+    print(f"verdict: {report['verdict'].upper()} (exit {report['exit_code']})")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('spec', nargs='?', help='release spec.json or packet.json to audit')
+    ap.add_argument('--artifact', help='path to the external edited artifact to hash')
+    ap.add_argument('--base', help='path to the external base artifact to hash')
+    ap.add_argument('--all', action='store_true',
+                    help='audit every spec/packet under verification/releases/')
+    ap.add_argument('--json', action='store_true', help='emit JSON')
+    args = ap.parse_args(argv)
+
+    targets = contracts() if args.all else ([Path(args.spec)] if args.spec else [])
+    if not targets:
+        print('FAIL: name a spec/packet, or pass --all', file=sys.stderr)
+        return 2
+
+    reports, worst = [], 0
+    for target in targets:
+        if not target.is_file():
+            print(f'FAIL: no such contract: {target}', file=sys.stderr)
+            return 2
+        try:
+            report = audit_reproduction(target, artifact_path=args.artifact,
+                                        base_path=args.base, root=ROOT)
+        except (json.JSONDecodeError, ValueError, OSError) as error:
+            print(f'FAIL: {target}: {type(error).__name__}: {error}', file=sys.stderr)
+            return 2
+        reports.append(report)
+        worst = max(worst, report['exit_code'])
+
+    if args.json:
+        payload = reports[0] if len(reports) == 1 else reports
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+        return worst
+
+    if len(reports) == 1:
+        print_report(reports[0])
+        return worst
+
+    for report in reports:
+        # The hash and the input set are two different claims: say which one holds,
+        # so a reproduced artifact never reads as a failed reproduction.
+        hash_state = 'hash reproduced' if report['artifact_reproduced'] else 'hash not reproduced'
+        print(f"{report['spec']:46s} {report['verdict']:11s} {hash_state:20s} "
+              f"blocking:{len(report['blocking_errors'])} "
+              f"permitted:{len(report['permitted_differences'])}")
+    counts = {verdict: sum(1 for report in reports if report['verdict'] == verdict)
+              for verdict in ('pass', 'incomplete', 'fail')}
+    print(f"\n{len(reports)} contracts: {counts['pass']} pass, {counts['incomplete']} "
+          f"incomplete, {counts['fail']} fail.  (exit {worst})")
+    return worst
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

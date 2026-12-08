@@ -1402,6 +1402,306 @@ def check_repro(directory, strict_provenance=False):
                      'bytes, and fail only with --strict-provenance.')}
 
 
+AUDIT_SCHEMA = 1
+# The verdict is the whole contract, so the exit code is part of it: an audit
+# that could not reproduce the hash is NOT a pass, and `incomplete` exists so
+# "not measured here" can never be mistaken for "green".
+AUDIT_EXIT = {'pass': 0, 'fail': 1, 'error': 2, 'incomplete': 3}
+
+# A string under one of these keys is prose (a label, a human note, a command),
+# not a path a checkout has to contain: a '/' inside it declares no input.
+_AUDIT_PROSE_KEYS = {'label', 'note', 'method', 'recipe', 'command', 'argv', 'scope',
+                     'instrument', 'source', 'revision_source', 'reference_note'}
+
+
+def _audit_is_sha256(value):
+    return (isinstance(value, str) and len(value) == 64
+            and all(char in '0123456789abcdef' for char in value.lower()))
+
+
+def _audit_is_prefix(value):
+    return isinstance(value, str) and len(value) == 16
+
+
+def _audit_tracked(root):
+    """Committed bytes only: an untracked wave is not evidence."""
+    raw = subprocess.run(['git', '-C', str(root), 'ls-files', '-z'],
+                         capture_output=True, check=True).stdout
+    return {name for name in raw.decode().split('\0') if name}
+
+
+def _audit_dig(doc, *path):
+    current = doc
+    for key in path:
+        if not isinstance(current, dict) or key not in current:
+            return None
+        current = current[key]
+    return current
+
+
+def _audit_kind(doc, path):
+    if doc.get('kind') == 'release-packet' or ('artifact_sha256' in doc and 'removal' in doc):
+        return 'packet'
+    if isinstance(doc.get('artifact'), dict) and 'suites' in doc:
+        return 'spec'
+    return 'packet' if 'packet' in Path(path).name.lower() else 'spec'
+
+
+def _audit_inputs(doc):
+    """Every in-clone path a spec/packet declares, in declaration order.
+
+    Only dict leaves that name a `path`, or map an axis to a `wave`/`base_wave`/
+    `competitor_wave`/`suite` directory or file, are inputs. Prose strings are
+    skipped: a label that happens to contain a slash is not a claim that the
+    checkout contains a file.
+    """
+    found = []
+
+    def add(label, value, kind):
+        if not isinstance(value, str) or not value:
+            return
+        if not (kind == 'dir' or value.endswith(('.json', '.jsonl', '.txt', '.json', '.pt'))):
+            return
+        found.append({'label': label, 'path': value, 'kind': kind})
+
+    def walk(node, prefix):
+        for key, value in sorted(node.items()):
+            label = f'{prefix}.{key}'
+            if key in _AUDIT_PROSE_KEYS or key.endswith('_label'):
+                continue
+            if isinstance(value, str):
+                if '/' in value and ' ' not in value:
+                    add(label, value, 'dir' if not value.endswith(
+                        ('.json', '.jsonl', '.txt', '.pt', '.gguf')) else 'file')
+                continue
+            if isinstance(value, list):
+                for index, item in enumerate(value):
+                    if isinstance(item, dict):
+                        walk(item, f'{label}[{index}]')
+                continue
+            if not isinstance(value, dict):
+                continue
+            declared_path = value.get('path')
+            if isinstance(declared_path, str) and declared_path:
+                found.append({'label': label, 'path': declared_path,
+                              'kind': 'dir' if value.get('kind') == 'dir' else 'file',
+                              'in_clone': value.get('in_clone', True)})
+            for wave_key in ('wave', 'base_wave', 'competitor_wave', 'suite'):
+                if wave_key == 'suite' and isinstance(declared_path, str):
+                    continue
+                wave = value.get(wave_key)
+                if isinstance(wave, str) and wave:
+                    is_dir = not wave.endswith(('.json', '.jsonl', '.txt', '.pt', '.gguf'))
+                    found.append({'label': f'{label}.{wave_key}', 'path': wave,
+                                  'kind': 'dir' if is_dir else 'file',
+                                  'in_clone': value.get('in_clone', True)})
+            walk({key: item for key, item in value.items()
+                  if key not in {'path', 'in_clone', 'kind', 'wave', 'base_wave',
+                                 'competitor_wave', 'suite', 'axis'}}, label)
+
+    for key in ('suites', 'inputs'):
+        if isinstance(doc.get(key), dict):
+            walk(doc[key], key)
+    return found
+
+
+def _audit_check_input(item, root, tracked):
+    """Classify one declared input. Anything not reproducible from the checkout blocks."""
+    raw = item['path']
+    path = Path(raw).expanduser()
+    if path.is_absolute():
+        # Off-checkout by construction: a permitted difference, never a pass.
+        return {'label': item['label'], 'path': raw, 'kind': item['kind'],
+                'status': 'external',
+                'detail': 'absolute path outside the checkout; a clean clone cannot verify it'}
+    target = root / raw
+    present = target.is_dir() if item['kind'] == 'dir' else target.is_file()
+    if item['kind'] == 'dir':
+        committed = any(name.startswith(raw.rstrip('/') + '/') for name in tracked)
+    else:
+        committed = raw in tracked
+    if item.get('in_clone') is False:
+        return {'label': item['label'], 'path': raw, 'kind': item['kind'],
+                'status': 'external-declared',
+                'detail': 'declared in_clone=false; external evidence, not a checkout input'}
+    if not present:
+        return {'label': item['label'], 'path': raw, 'kind': item['kind'],
+                'status': 'missing', 'detail': 'declared in-clone input is not in the checkout'}
+    if not committed:
+        return {'label': item['label'], 'path': raw, 'kind': item['kind'],
+                'status': 'untracked', 'detail': 'present but not tracked by git'}
+    return {'label': item['label'], 'path': raw, 'kind': item['kind'],
+            'status': 'tracked', 'detail': 'committed'}
+
+
+def _audit_artifact(name, declaration, supplied, root):
+    """Recompute one artifact's hash from bytes, or say exactly why not.
+
+    `missing-listed` (a path the contract lists is not there) and
+    `hash-mismatch` both block; `unlocatable` (an identity with no location and
+    nothing supplied) is the honest incomplete state, never a pass.
+    """
+    declared_sha = declaration.get('sha256')
+    declared_prefix = declaration.get('sha256_prefix_16')
+    declared_bytes = declaration.get('bytes')
+    declared_path = declaration.get('path')
+    record = {'name': name, 'declared_sha256': declared_sha,
+              'declared_sha256_prefix_16': declared_prefix,
+              'declared_path': declared_path, 'declared_bytes': declared_bytes,
+              'supplied': supplied}
+    if declared_sha is None and declared_prefix is None:
+        record.update(status='identity-missing',
+                      detail='the contract declares no sha256 for this artifact')
+        return record
+    if declared_sha is not None and not _audit_is_sha256(declared_sha):
+        record.update(status='identity-invalid',
+                      detail='declared sha256 is not a SHA-256 digest')
+        return record
+    if declared_prefix is not None and not _audit_is_prefix(declared_prefix):
+        record.update(status='identity-invalid',
+                      detail='declared sha256_prefix_16 is not 16 hex characters')
+        return record
+    if (declared_sha and declared_prefix
+            and not declared_sha.lower().startswith(declared_prefix.lower())):
+        record.update(status='identity-invalid',
+                      detail='declared sha256 does not start with its own prefix')
+        return record
+
+    # An explicitly supplied path is an assertion about where the bytes are: if it
+    # is not there the audit does NOT quietly fall back to the declared one, or a
+    # typo would read as a reproduction.
+    candidates = []
+    if supplied:
+        candidates.append(('supplied', Path(supplied).expanduser()))
+    elif isinstance(declared_path, str) and declared_path:
+        declared = Path(declared_path).expanduser()
+        candidates.append(('declared', declared if declared.is_absolute() else root / declared))
+    chosen = next(((where, path) for where, path in candidates if path.is_file()), None)
+    if chosen is None:
+        if candidates:
+            record.update(status='missing-listed',
+                          detail=('the listed path is not present: '
+                                  + ', '.join(str(path) for _, path in candidates)))
+        else:
+            record.update(status='unlocatable',
+                          detail='identity declared, no path named and none supplied')
+        return record
+
+    where, path = chosen
+    actual = sha256_file(path)
+    actual_bytes = path.stat().st_size
+    record.update(resolved_from=where, resolved_path=str(path),
+                  actual_sha256=actual, actual_bytes=actual_bytes)
+    problems = []
+    if declared_sha and actual.lower() != declared_sha.lower():
+        problems.append(f'sha256 expected {declared_sha}, got {actual}')
+    if declared_prefix and not actual.lower().startswith(declared_prefix.lower()):
+        problems.append(f'sha256 prefix expected {declared_prefix}, got {actual[:16]}')
+    if isinstance(declared_bytes, int) and actual_bytes != declared_bytes:
+        problems.append(f'bytes expected {declared_bytes}, got {actual_bytes}')
+    if problems:
+        record.update(status='hash-mismatch', detail='; '.join(problems))
+    else:
+        record.update(status='reproduced',
+                      detail=f'reproduced from bytes: {actual[:16]}...')
+        if declared_sha is None:
+            record['detail'] += ' (prefix and size only; the contract declares no full sha256)'
+    return record
+
+
+def audit_reproduction(spec_path, artifact_path=None, base_path=None, root=None):
+    """Audit a release spec/packet as a reproduction contract.
+
+    One arm, one artifact hash, one base hash: either the bytes are found and
+    hash to the declaration, or the audit says which of the two it is. There is
+    no third passing state -- an artifact the contract names but this machine
+    cannot locate reports `incomplete`, which is non-zero.
+    """
+    root = Path(root) if root is not None else Path(__file__).resolve().parent.parent
+    spec_path = Path(spec_path).expanduser()
+    doc = json.loads(spec_path.read_text(encoding='utf-8'))
+    if not isinstance(doc, dict):
+        raise ValueError(f'{spec_path} must contain a JSON object')
+    kind = _audit_kind(doc, spec_path)
+    tracked = _audit_tracked(root)
+    if kind == 'packet':
+        artifact_decl = {'sha256': doc.get('artifact_sha256'),
+                         'sha256_prefix_16': doc.get('artifact_sha256_prefix_16'),
+                         'bytes': doc.get('artifact_bytes'),
+                         'path': _audit_dig(doc, 'artifact', 'path')}
+        base_decl = {'sha256': doc.get('base_sha256'),
+                     'sha256_prefix_16': doc.get('base_sha256_prefix_16'),
+                     'bytes': _audit_dig(doc, 'base', 'bytes'),
+                     'path': _audit_dig(doc, 'base', 'path')}
+        identity = {'schema_version': doc.get('schema_version'), 'kind': doc.get('kind'),
+                    'lineage': doc.get('lineage'),
+                    'arm_label': _audit_dig(doc, 'arm', 'label'),
+                    'artifact_sha256': doc.get('artifact_sha256'),
+                    'artifact_identity_digest': doc.get('artifact_identity_digest'),
+                    'base_sha256': doc.get('base_sha256')}
+        required = ('schema_version', 'lineage', 'arm_label', 'artifact_identity_digest')
+    else:
+        artifact_decl = dict(doc.get('artifact') or {})
+        base_decl = dict(doc.get('base') or {})
+        identity = {'schema_version': doc.get('schema_version'), 'kind': None,
+                    'lineage': doc.get('lineage'),
+                    'arm_label': _audit_dig(doc, 'arm', 'label'),
+                    'artifact_sha256': artifact_decl.get('sha256'),
+                    'artifact_identity_digest': doc.get('artifact_identity_digest'),
+                    'base_sha256': base_decl.get('sha256')}
+        required = ('schema_version', 'lineage', 'arm_label')
+
+    report = {'schema_version': AUDIT_SCHEMA, 'kind': 'release-repro-audit',
+              'spec': spec_path.relative_to(root).as_posix()
+              if spec_path.is_relative_to(root) else str(spec_path),
+              'spec_kind': kind, 'identity': identity, 'inputs': [],
+              'artifacts': [], 'permitted_differences': [], 'blocking_errors': [],
+              'incomplete_reasons': []}
+    for field in required:
+        if identity.get(field) in (None, ''):
+            report['blocking_errors'].append(f'identity.{field}: missing')
+    try:
+        relative = spec_path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        relative = None
+        report['blocking_errors'].append('the contract file is outside the checkout')
+    if relative is not None and relative not in tracked:
+        report['blocking_errors'].append(f'the contract file is not tracked by git: {relative}')
+
+    for item in _audit_inputs(doc):
+        check = _audit_check_input(item, root, tracked)
+        report['inputs'].append(check)
+        if check['status'] in ('missing', 'untracked'):
+            report['blocking_errors'].append(f"{check['label']}: {check['status']} ({check['detail']})")
+        elif check['status'] in ('external', 'external-declared'):
+            report['permitted_differences'].append(f"{check['label']}: {check['status']} - {check['detail']}")
+
+    for name, declaration, supplied in (('artifact', artifact_decl, artifact_path),
+                                        ('base', base_decl, base_path)):
+        check = _audit_artifact(name, declaration, supplied, root)
+        report['artifacts'].append(check)
+        if check['status'] in ('identity-missing', 'identity-invalid', 'missing-listed', 'hash-mismatch'):
+            report['blocking_errors'].append(f"{name}: {check['status']} ({check['detail']})")
+        elif check['status'] == 'unlocatable':
+            report['incomplete_reasons'].append(
+                f"{name}: {check['detail']}; supply --{name} PATH to reproduce the hash")
+
+    if report['blocking_errors']:
+        verdict = 'fail'
+    elif report['incomplete_reasons']:
+        verdict = 'incomplete'
+    else:
+        verdict = 'pass'
+    report['verdict'] = verdict
+    report['ok'] = verdict == 'pass'
+    report['exit_code'] = AUDIT_EXIT[verdict]
+    report['artifact_reproduced'] = all(check['status'] == 'reproduced'
+                                        for check in report['artifacts'])
+    report['clean_checkout_inputs_verified'] = not any(
+        check['status'] in ('missing', 'untracked') for check in report['inputs'])
+    return report
+
+
 def verify_release(directory,expected_identity=None):
     """Check exact file bytes; this does not certify a model's semantic quality."""
     directory=Path(directory)

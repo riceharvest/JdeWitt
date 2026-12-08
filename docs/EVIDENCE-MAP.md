@@ -65,8 +65,6 @@ Every sentence in README section IV that states a number, mapped to the artifact
 | | ↳ The board reports predate the writer that persists detail[].text; the sidecar declares labels_only: true, records the absent classifier sha / refusal reads / bleed vector, and re-runs this tree's classifier over the stored window. The verdict stays refuses because the count is exact. | | |
 
 31 claims: 28 in-clone, 2 pre-fix, 1 with no artifact.
-83 numbers in README section IV, 83 in the map, 83 checked.
-
 ## Standing README sync
 
 `docs/EVIDENCE-CLAIMS.md` (the README's section IV) and this map are one artifact: a
