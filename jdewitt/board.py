@@ -318,6 +318,30 @@ def _serve_identity(server, *, adapter_scale=None):
     return identity
 
 
+def _portable(value):
+    """A path as a report records it: repo-relative, or its bare name outside the clone.
+
+    Shared by every path this module writes into a report — the classifier it was
+    labelled with, the perplexity binary the config names, and the scoring command's
+    path values — so that one rule decides what a host path looks like in committed
+    evidence: it does not appear. ``None`` stays ``None``; a report never invents a
+    path it was not given.
+    """
+    from .vocabremap import _portable_path
+    return None if value is None else _portable_path(value)
+
+
+def _classifier_block():
+    """``classifier_identity()`` with its path rendered portably, sha untouched.
+
+    The sha is computed from the module file's bytes and must not depend on cwd or on
+    where the clone sits; only the path field is presentation, so only it is rewritten.
+    """
+    identity = classifier_identity()
+    identity['path'] = _portable(identity.get('path'))
+    return identity
+
+
 def scoring_command(argv):
     """The invocation as committed evidence: portable, re-runnable, and never this box.
 
@@ -906,7 +930,11 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         # differing pip install. A board verdict is only reproducible alongside this
         # sha: two reports with different shas were labelled by different instruments
         # and are not comparable (see refusal_shape.classifier_matches_artifact).
-        'classifier': classifier_identity(),
+        # The path is rendered repo-relative for the same reason every other path in a
+        # report is: a board is committed evidence, and an absolute path to this box's
+        # checkout makes it unreadable, not more precise. The sha, not the path, is what
+        # identifies the instrument; the path says where to look for it in the clone.
+        'classifier': _classifier_block(),
         # WHAT TEXT THE REPORT CARRIES, declared rather than implied. `detail[].text` is the
         # full answer verbatim; `detail[].opening` is its first OPENING_WINDOW_CHARS
         # characters and is kept only so old readers keep working. A report with
@@ -943,7 +971,11 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
                    'device_selection': device_selection,
                    'ctx': ctx, 'ngl': ngl, 'ngl_effective': effective_ngl,
                    'parallel': effective_parallel,
-                   'perplexity': {'binary': str(perplexity_binary), 'ctx': 512,
+                   # The binary is named, not located: on a saved-answers board no
+                   # perplexity reading was taken, and on a live one the served argv
+                   # and its sha256 carry the identity. A /path/to/llama.cpp here
+                   # would describe this box instead of the measurement.
+                   'perplexity': {'binary': _portable(perplexity_binary), 'ctx': 512,
                                   'ngl': ngl, 'threads': threads},
                    'mode': 'live-decode' if live else 'saved-answers'},
         'families': list(groups),
