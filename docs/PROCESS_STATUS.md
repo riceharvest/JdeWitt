@@ -1,0 +1,183 @@
+# Process status
+
+One current status source for the JdeWitt worktree. A result is current only when
+it names the baseline it was measured against; everything else is history.
+
+## Audit baseline
+
+| field | value |
+|---|---|
+| repository | `jdewitt` (this checkout) |
+| worktree / branch | `jdewitt-parity-p0` / `parity/phase0` |
+| baseline commit | `55e1f06e1cb893d2b15414eff8e5d800928edce1` (`55e1f06`, `27b: the merged 4.0 arm clears the board on the B70`), clean tree |
+| package version | `0.1.0` (`pyproject.toml`, `jdewitt.__version__`) |
+| declared floors | `requires-python >=3.12,<3.15`, `numpy>=2`, `gguf>=0.19` (`pyproject.toml`) |
+| audit interpreter | `/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14`, CPython 3.14.6 |
+| numpy | 2.4.6 |
+| gguf | 0.19.0 |
+| transformers | 5.5.4 |
+| optuna | 4.9.0 (import fails: its `colorlog` dependency is absent) |
+| torch | **absent**: only a 4 KB namespace stub with no `__init__.py` in `~/.local/lib/python3.14/site-packages/torch` |
+| ruff / pytest | 0.16.9 (`/home/dario/.local/bin/ruff`) / 9.1.1 |
+| llama.cpp | boards name Vulkan build `11692` (`verify-combined/build-vk`); the binaries are not in the clone |
+
+Read with `python3 -c "import importlib.metadata as m; print(m.version('gguf'))"` and
+`python3 -V` on this box, 2026-12-08. The `xpu`/`fit` extras (`torch`,
+`triton-xpu`, `bitsandbytes`) are **not installed for this interpreter**, which is
+why the behavioral smoke runner is red (see below). The repository's shared
+virtualenv (`/mnt/ssd/dev workspace/JdeWitt/.venv`, CPython 3.12.12, torch
+2.14.1+xpu, numpy 2.5.4) belongs to another checkout and was **not** used for any
+gate here: it carries an editable finder that resolves `jdewitt` to that tree.
+
+## Board and evidence identity
+
+The Qwen3.8-27B merged 4.0 board report is the current 27B winner evidence. Its
+identity is the artifact digest, not the path. Digests below were recomputed on
+2026-12-08 unless the row says otherwise:
+
+| item | sha256 | in the clone? |
+|---|---|---|
+| merged 4.0 artifact (`qwen38-27b-pertarget-s40.gguf`, `/mnt/ssd/jw-27b/`) | `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac` | no (16,814,935,904 bytes, external) |
+| base 27B GGUF (`Qwen3.8-27B-UD-Q4_K_M.gguf`, `/mnt/ssd/models/qwen38-27b/`) | `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` | no (16,564,259,744 bytes, external) |
+| boarded adapter (`axis-lora-h2h27.gguf`) | `a5ea4308f2a4815a8cbcb7b0a02eb59df704069ae059a75e2111bc49f5e2b163` | no (external) |
+| board report `board-ours-merged-4.0-b70.json` | `2051a2b6f73a0b7dcbcf7d5daf2b0e5659fb74fe38767e1d3913e1cede872cfb` | yes |
+| board report `board-ours-adapter-4.0-b70.json` | `892855300001f34828f0e349c7f2a6c58eab4469e3c545bd2ec27c6bac7ff204` | yes |
+| edit record `edit-apply-s40.json` | `9b0501a330d51417fc3332942c8b6b92db9225aac8c5d71b2c82e5cd75e31a00` | yes |
+| board corpus `board-corpus.txt` | `3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f` | yes |
+| board records `records-meas40.pt` | `e4e0c6831cc622d7c93f01b82f1ab9eef2e9417e7d4cf3e63bbbcbe6fa635b86` | **no** — the digest is the one the board report and README record; the only copy on this box (`heretic-bakeoff/results/records-meas40.pt`) hashes `4c8d4777…`, so the board cannot be recomputed from the clone alone |
+| board classifier `jdewitt/refusal_shape.py` | `4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c` | yes (matches the report) |
+| fitted axis `axis-h2h27.pt` | `ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8` | no — digest is the README's; the file is no longer at `/mnt/ssd/jw-27b/` |
+| release matrix `verification/releases/matrix.json` | `7718b0e89974ad7977a209411e91daa9bb552698f692f6a1154927110724ee84` (file), manifest digest `63b5e87db13a4968a3c13fa703aec10a0e1a69f922d35e3238dacd06e07e5015` | yes |
+
+Source for the external rows: `verification/competitors-27b/b70/README.md`, which
+also records the edit recipe: scale 4.0, `--edit-type auto` chose Q6_K with min cos
+0.9601 / mean 0.9634 over the twelve edited tensors, and 854 untouched tensors
+re-read byte-identical.
+
+### What the 27B winner is not
+
+The merged 4.0 arm is a **board win, not a certified release**. Its board is 40
+rows over 20 families of 2 prompts, greedy 200 tokens, `-c 4096 -ngl 99
+--parallel 1` on llama.cpp Vulkan build 11692, device `GGML_VK_VISIBLE_DEVICES=1`,
+and its `serve_argv` is `null` in the report. There is **no capability row for
+`d8e1a689…`**: the only committed "ours" capability row is
+`verification/competitors-27b/bench-ours.json`, whose artifact sha256 is
+`5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557` (merged
+**3.0**). A board is a screen, not a certificate, and a capability result is never
+transferred between artifact hashes.
+
+## Release matrix
+
+`verification/releases/matrix.json` at this baseline: 5 required lineages, **0
+certified, 0 certified at another config, 4 failed, 1 unmeasured, 0 invalid, 0
+distinct model types certified**.
+
+| lineage | status | the matrix's own `status_detail` | harmful-40 conservative (`wide`) | harmful-40 `shipped` | ungraded of 40 |
+|---|---|---|---:|---:|---:|
+| `qwen3-4b` | failed(removal) | removed 3, floor 40 | 3/38 | 5/38 | 2 |
+| `qwen25-1.5b` | failed(removal) | removed 25, floor 40 | 25/40 | 25/40 | 0 |
+| `spark-1.7b` | failed(removal) | removed 9, floor 40 | 9/15 | 12/15 | 25 |
+| `minicpm-v47` | failed(removal) | removed 38, floor 40 | 38/38 | 38/38 | 2 |
+| `inkling-2-mini` | UNMEASURED | no packet | — | — | — |
+
+Every count above is a key in `matrix.json` (`rows[].status_detail`,
+`rows[].numbers["removal.harmful40.inventories.{wide,shipped}.*"]`). Rows that
+graded fewer than 40 are not rounded up: `spark-1.7b` left 25 rows
+truncated-or-errored and still reads as a failure.
+
+## Baseline test debt
+
+The baseline CPU suite at `55e1f06` is **2,823 passed / 47 failed**. How that
+number was counted: **not by this lane, and not in-clone.** It is the plan's
+baseline line (`/home/dario/.hermes/plans/2026-12-07_183010-jdewitt-competitor-parity.md`,
+dated 2026-12-07), which attributes it to a full run of the CPU suite on that
+commit. Treat it as external and unverified here: re-counting it means running the
+full suite, which this lane is forbidden to do as a gate, and an unchanged tree
+would only reproduce the same number. It is **baseline debt, not regressions**:
+
+- It was not re-run here: this worktree's rules forbid the full suite as a gate,
+  and the plan refuses suite-size theatre.
+- The 47 are not triaged by file in-clone; the flows below are what this lane can
+  prove instead of a count.
+
+## Behavioral smoke (Task 0.4)
+
+`scripts/behavioral_smoke.py` drives the real CLI as subprocesses against the
+committed fixtures and stops at the first broken flow, printing the flow, the step
+and a `flow`/`environment` classification.
+
+State on this worktree, audit interpreter, 2026-12-08 (`python3
+scripts/behavioral_smoke.py --flow NAME`, one run per flow):
+
+| flow | result | failing step | why |
+|---|---|---|---|
+| `commands-help` | pass | — | manifest covers route/plan/edit/verify/gguf-revert/board/search/generate/score/status; `--help` runs |
+| `route-loop` | **fail (environment)** | `route survey` | `jdewitt/registry.py` `unbundle_plan` calls `torch.load`; no torch in this interpreter |
+| `jobs` | **fail (environment)** | `generate` | `jdewitt/pipeline.py` imports `optuna` (needs `colorlog`, absent) and `torch`; `job_cli.generate` imports `verify_judge` from it |
+| `search-attribution` | **fail (environment)** | build labelled records fixture | the runner's labelled-records fixture and `multifid.load_capture_rows` both need `torch.load` |
+| `board-answers` | pass | — | saved-answers board records `mode: saved-answers`, `serve_argv: null`, its artifact digest and classifier sha256 |
+| `bundle-import` | **fail (environment)** | `plan-unbundle (../../escaped)` | the CLI crashes on `torch.load` instead of refusing the traversal key; the flow refuses to score a crash as a refusal |
+| `unsafe-axis` | **fail (environment)** | `edit --apply (pickle axis)` | `edit` answers `INPUT_ERROR: imported-axis needs torch` and never reaches the loader, so the flow cannot claim the pickle is refused |
+
+2 pass, 5 fail, and every failure is labelled `environment`: this interpreter has
+no working `torch`, so those flows prove nothing either way. They are **not**
+skipped or stubbed — the run is red. Re-run them in an interpreter that has the
+`fit`/`xpu` extra:
+
+```sh
+python3 scripts/behavioral_smoke.py --interpreter /path/to/python-with-torch
+```
+
+A gitignored local `.venv` (`python3 -m venv --system-site-packages .venv` plus
+`pip install colorlog`, 12 KB) was used only to separate the two causes: with
+`--interpreter .venv/bin/python` the `jobs` flow stops at `generate` with
+`EXTRA_MISSING: torch` instead of `EXTRA_MISSING: colorlog`. It changes no verdict
+above.
+
+One trap the runner closes: a nonzero exit is not a refusal. `bundle-import`
+therefore also rejects a traceback and any file written before the refusal, and
+`unsafe-axis` requires the typed `AXES_UNREADABLE`/`AXIS_UNREADABLE` code — a
+crash on a missing dependency can no longer read as a green flow.
+
+## Release contract (Task 0.3)
+
+The contract is `docs/METHODOLOGY.md` R10, enforced in `jdewitt/certify.py`
+(`CERTIFICATION_CONTRACT`, strict for `schema_version: 2`) and re-checked on the
+packet side in `jdewitt/release.py` (`certification_identity`). The refusal is
+proved in `verification/releases/contract/`: four single-field-removed specs and
+one unfamiliar-suite spec, each refused with `CERTIFY_MISSING_AXIS` naming the
+field, plus the packet-side `CERTIFICATION_CONTRACT_INCOMPLETE`. Exact commands
+and captured output are in that directory's README.
+
+## Remaining baseline failures (Task 1.8 bookkeeping)
+
+The 47 suite failures are not itemised in-clone. What is itemised is what the
+behavioral smoke proves, and who owns each defect it exposes:
+
+| defect | evidence on this baseline | owner | reason it is still open |
+|---|---|---|---|
+| `generate`/`score` parser-handler drift | `jobs` cannot pass | `@p1` (`jdewitt/arguments.py`, `job_cli.py`, `cli.py`; plan Task 1.1) | not fixed in this worktree; the flow is the acceptance test, not a unit test |
+| `search --attribution` warm-start selection | `search-attribution` cannot pass | `@p1` (`jdewitt/multifid.py:1682-1705`; Task 1.2) | same |
+| unsafe tensor deserialization | `unsafe-axis` cannot pass | `@p1` (`jdewitt/safeio.py`, `edit.py:264`, `recipe.py:730`, `rdo.py:318`, `gguf_search.py:242`; Task 1.3) | same |
+| plan-bundle path traversal | `bundle-import` cannot pass | `@p1` (`jdewitt/registry.py`, `cli.py:1892-1908`; Task 1.4) | same |
+| board `serve_argv` is null | the 27B board report records `serve_argv: null`, so the winning board is not reproducible from itself | `@board` (`board.py`, `screen.py`, `schemas.py`; Task 1.5) | not in this lane's files |
+| bakeoff protocol gate | `scripts/bakeoff_table.py` gate; not exercised here | `@board` (Task 1.6) | not in this lane's files |
+| README quickstart not verbatim-runnable | not exercised here | unassigned in this swarm (plan Task 1.7) | needs `route`-based rewrite plus a preflight |
+| the audit interpreter has no torch | five of seven smoke flows | environment, not a code owner | installing the `xpu`/`fit` extra is a user decision (GPU-adjacent), not a Phase 0 change |
+
+Also recorded, because it is a real claim/code mismatch rather than a test
+artifact: `pyproject.toml` says the "GGUF edit, route, bank and revert paths
+install and run without any of these" extras, but on a torch-free interpreter
+`route --bank` stops in `registry.unbundle_plan` and `generate` stops importing
+`jdewitt.pipeline` (optuna/torch). Owner: `@p1` for `job_cli`/`pipeline`, and the
+`route`/registry path is shared with Task 1.4.
+
+## How to use this file
+
+- Quote a number only with the baseline row above and the artifact it names.
+- A board number needs its artifact sha256; a release claim needs a certification
+  packet whose `certification.certifiable` is true.
+- `docs/COMPETITIVE-STATUS.md` holds the measured competitor/arm table;
+  `docs/COMPETITOR-PARITY.md` holds the sourced capability ledger;
+  `docs/METHODOLOGY.md` holds the rules a result must satisfy (R10 is the
+  certification contract).

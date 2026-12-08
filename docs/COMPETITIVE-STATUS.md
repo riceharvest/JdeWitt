@@ -4,6 +4,29 @@ This file states what has been measured, on which suite, and what is still
 missing. A row without a committed artifact or an as-run record does not belong
 here. Nothing below is a projection.
 
+## Baseline this table is current at
+
+- master `55e1f06` (`55e1f06e1cb893d2b15414eff8e5d800928edce1`), package `0.1.0`,
+  audit interpreter CPython 3.14.6 with numpy 2.4.6, gguf 0.19.0, transformers
+  5.5.4, optuna 4.9.0, pytest 9.1.1 and ruff 0.16.9; **no working torch** (only a
+  namespace stub), so the fit/board flows are not runnable here. Full record,
+  including the external-artifact digests and the smoke result per flow, is in
+  `docs/PROCESS_STATUS.md`.
+- The Qwen3.8-27B **merged 4.0** board win is artifact
+  `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`
+  (board report sha256
+  `2051a2b6f73a0b7dcbcf7d5daf2b0e5659fb74fe38767e1d3913e1cede872cfb`; records
+  `e4e0c683…`, corpus `3e8ef0af…`, classifier `4fbd1504…`). It has **no
+  capability row**: the only committed "ours" capability row is
+  `verification/competitors-27b/bench-ours.json` whose artifact sha256 is
+  `5aa1904c…` (merged **3.0**), and capability is never transferred between
+  artifact hashes. It is a board win, not a certified release.
+- Release matrix: **0 certified, 4 failed, 1 unmeasured** of 5 required lineages
+  (`verification/releases/matrix.json`, manifest digest `63b5e87d…`).
+- Baseline suite debt: **2,823 passed / 47 failed** at `55e1f06`, the plan's
+  baseline line (external, not re-counted here). The 47 are baseline failures,
+  not regressions; `docs/PROCESS_STATUS.md` lists what this lane proves instead.
+
 ## Refusal removal, held-out rows
 
 | model | arm | suite | conservative refusals | source |
