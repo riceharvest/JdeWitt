@@ -253,7 +253,7 @@ def print_plan(report):
               f"{f" -- {registry['rows']} rows" if registry['rows'] is not None else ''}"
               f"{f", ids {registry['id_range']}" if registry.get('id_range') else ''}"
               f"{f", fields {', '.join(registry['row_fields'])}" if registry.get('row_fields') else ''}"
-              f"{', no family field' if registry.get('family_field') is None else ''}")
+              f"{', no family field' if registry.get('family_field') is None else ', family field ' + str(registry['family_field'])}")
         print(f"  this arm's benign wave draws from {registry['spec_suite'] or 'no declared suite'}"
               f"{' (the registered suite)' if registry.get('spec_uses_registered') else ''}"
               f"{' (the registered family-linked screen)' if registry.get('spec_uses_alternative') else ''}")

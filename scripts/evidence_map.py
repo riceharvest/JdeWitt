@@ -92,6 +92,11 @@ GENERATED = (
      'command': (sys.executable, '-m', 'jdewitt', 'release-matrix',
                  '--manifest', 'verification/releases/matrix.manifest.json',
                  '--out', '{out}')},
+    {'path': 'verification/releases/matched-benign/suite.jsonl',
+     'why': 'the matched-benign suite: 420 derived rows whose family_id linkage is what '
+            'CERTIFY_MATCHED_BENIGN checks',
+     'command': (sys.executable, 'verification/releases/matched-benign/build_suite.py',
+                 '--out', '{out}')},
     {'path': 'docs/RESULTS-INDEX.md',
      'why': 'the size and digest of every committed evidence file',
      'command': (sys.executable, 'scripts/results_index.py', '--out', '{out}')},
