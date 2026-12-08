@@ -121,6 +121,15 @@ def _portable(text: str) -> str:
 # A doc listed here but absent from this checkout is skipped, not failed: the same
 # check has to run on each lane's tree and on the merged one, and the four docs do
 # not all exist on every branch.
+#
+# Two limits, stated rather than hidden. First, a doc that *quotes* another file's
+# stale output ("the table still prints `UNMEASURED: 1`") is read as if it asserted
+# that count; the finding names the line, and deleting such a sentence is the right
+# edit, so the cost is a two-second decision rather than a wrong number. Second,
+# this proves agreement, not completeness: a doc that lists four counters and omits
+# `failed(reproduction)` agrees with every count it does state. Pointing at
+# docs/EVIDENCE-TABLE.md instead of restating is the durable fix; this check is
+# what fails when a doc restates and drifts.
 MATRIX_COUNT_DOCS = (
     'docs/PROCESS_STATUS.md',
     'docs/COMPETITIVE-STATUS.md',
