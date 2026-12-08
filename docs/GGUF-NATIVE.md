@@ -112,15 +112,31 @@ override: rows nobody can attribute to a revision are not rows this tool will fi
 A records path is a caller-supplied file. `torch.load(..., weights_only=False)` runs whatever
 `__reduce__` the file carries and only fails afterwards, so a refusal that arrives after the
 code ran is not a refusal. Every `.pt` read on this path -- `load_records`, `read_identity`
-and therefore `run_gguf_study` -- goes through one loader, `gguf_capture._safe_payload`:
+and therefore `run_gguf_study` -- goes through `jdewitt.safeio`, imported at module scope:
 
-- it calls `jdewitt.safeio.load_records` when that module is present (weights-only load plus
-  the tensor/container allowlist: the repo's single place for that call);
-- otherwise it calls `torch.load(..., weights_only=True)` itself, with **no full-pickle
-  fallback** -- a payload this build cannot read as weights-only is a typed
-  `RECORDS_UNREADABLE` refusal, never a downgrade;
-- either way the failure is reported in this module's own vocabulary, so a caller reads one
-  refusal set across capture, study and export.
+```python
+from .safeio import load_records as _safe_document
+```
+
+`safeio.load_records` passes `weights_only=True` (the weights-only unpickler refuses an
+unknown global BEFORE any code in the file runs) and then validates the payload against the
+tensor/container allowlist. **It is a hard dependency with no fallback.** A loader that
+branched on whether the safe loader was importable would make the security property depend on
+the environment, and a fallback that is dead in the merge order is a promise nobody tests; on
+a tree without `jdewitt/safeio.py` this module refuses to import at all, loudly, instead of
+quietly reading a records file the unsafe way. `gguf_capture._safe_payload` re-raises safeio's
+refusal in this module's own vocabulary, so a caller still reads one refusal set across
+capture, study and export.
+
+This branch therefore requires @p1's safeio (first landed at `a483bdb`, "safeio: one
+weights-only loader for every .pt read"), which the merge order places before it. Proven
+before landing in a scratch copy of this tree carrying that exact file, not by merging the
+branch:
+
+```bash
+git -C ../jdewitt-parity-p1 show a483bdb:jdewitt/safeio.py > scratch/jdewitt/safeio.py
+cd scratch && python runtime/gguf-native/marker_probe.py     # and study_flow.py, both rc=0
+```
 
 The study also stopped calling `multifid.load_capture_rows`, which reads the same file with
 `weights_only=False`: the rows are stacked in memory (`gguf_native.capture_arrays`) from the
@@ -131,7 +147,8 @@ Proved with a marker payload whose `__reduce__` returns a callable that writes a
 file, so the side effect can only happen at LOAD time (`torch.save` alone does not trigger
 it). The probe is committed -- `runtime/gguf-native/marker_probe.py`, whose report is
 `runtime/gguf-native/results/marker-probe.json` -- and exits non-zero if any loader executes
-it:
+it. The numbers below were reproduced with @p1's `safeio.py` on the tree, which is the only
+way this module imports:
 
 ```bash
 python runtime/gguf-native/marker_probe.py \

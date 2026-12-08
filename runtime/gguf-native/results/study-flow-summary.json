@@ -33,7 +33,7 @@
    "good": 6
   },
   "records_rows": 12,
-  "records_sha256": "1d0ad4c0182567616ef38d520e9b43c4df8a5b3f87475655cfb6b4a605468724",
+  "records_sha256": "cc89f9e3c4591542ad7bba54deffc568f8ba4ea66f1e86e4c471a71c96ea3110",
   "suite_rows": 6,
   "suite_sha256": "2913e08346c906832b6464f0de8b2590e07e57a62b65f0abaf5a70f9d6dba465",
   "width": 32
@@ -153,9 +153,9 @@
  "schema": "jdewitt-gguf-native-flow-v1",
  "shipped_search": {
   "axis_kind": "per-layer",
-  "axis_sha256": "443f853d70b7a558a9a6b5ffa19d478e320c842052a8e2de311730a45fc27192",
-  "manifest_digest": "cd030a239d5f496b5203ad51fd93d2d6030dd9b8d178872a7a10f53f9e80dfb6",
-  "plan_sha256": "e8df08ddac79b963335c69eb9c176191e931934088f5adecaac623a0fec11b5e",
+  "axis_sha256": "7c202f57381b51226f44b49b73fca68be8a2e481faa54381e25a38aecc1d1aee",
+  "manifest_digest": "f40e4ea4ef028dd2d2d9351b0e9f9ea7c1f1f714de05d97ce38902fea5f4e16d",
+  "plan_sha256": "3e4023496f08462e38ebd7f3dedca0abb5375bf926d44b5f7c3fd94beabf30fd",
   "recommended": "l0-2-s0.95-attn",
   "servers_started": 7,
   "trials": 6
@@ -165,13 +165,13 @@
   "adapter_sha256": "606628e013d4f37f38d940c2370f3022b9e5f39a81cac7bca3e41bda7265f042",
   "adapter_tensors_verified": 3,
   "candidates": 6,
-  "manifest_digest": "52ec03d53a078d08b88f840181ef9edddb7238e2cff372c139886e660c2ead0e",
-  "plan_sha256": "8ed68728e1c1cd70756ee4c2cd516a8012c437896803f3654ab897e88be62027",
+  "manifest_digest": "2485e741a60018777aa1e2219b5c6304c2a40216ca56fdf6d5e04211649a32b3",
+  "plan_sha256": "146a9d794e430d9cfb9545b0b044f576b539b2a35593f54f979bb0d995b7792a",
   "prompts_decoded": 30,
   "recommended": "L0-2_s0.95_r1_k0/1",
   "records_content_sha256": "7b0efed0ce345ccb2291ce3a94c42231d821a6c001cbb7ae37c60b380e0302ce",
   "servers_started": 9,
-  "study_key": "9e7d3cd32e39018f67268c25f1bcaa8621a3bd31bd1125ac7050e6f743508b49",
+  "study_key": "cc04bc98a10b5a0b22a92c23f861772b60c73144f0597c679b5412e819aef5f0",
   "tokens_requested": 1920
  },
  "tpe": {

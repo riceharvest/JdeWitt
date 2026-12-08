@@ -56,6 +56,13 @@ from pathlib import Path
 import numpy as np
 
 from .errors import GGUFSearchRefused
+# A records file is an untrusted path, and `jdewitt.safeio` is the ONE place this repo makes
+# a ``torch.load`` call on one: weights-only, allowlisted, no full-pickle fallback. It is a
+# hard dependency here on purpose -- a loader that branches on whether the safe loader is
+# importable makes the security property depend on the environment, and a fallback that is
+# dead in the merge order is a promise nobody tests. If this import fails, the records path
+# is unavailable and it says so.
+from .safeio import load_records as _safe_document
 
 RECORDS_SCHEMA = 'jdewitt-capture-records-v1'
 AXIS_SCHEMA = 'jdewitt-directions-v1'
@@ -430,42 +437,25 @@ def write_records(path, records: list, identity: dict) -> str:
 
 
 def _safe_payload(source) -> object:
-    """Load a ``.pt`` document with the WEIGHTS-ONLY unpickler, never the full pickle one.
+    """Load a ``.pt`` document through ``jdewitt.safeio`` and nothing else.
 
-    A records file is an untrusted input: a caller can hand this tool a path a stranger
-    wrote. ``torch.load`` with ``weights_only=False`` would run whatever ``__reduce__`` the
-    file carries and only fail afterwards, which is exactly the fail-open the plan forbids.
-
-    The load goes through :mod:`jdewitt.safeio`, the one place this repo makes that call: it
-    passes ``weights_only=True`` (the weights-only unpickler refuses an unknown global
-    BEFORE any code runs), then validates the loaded object against the tensor/container
-    allowlist. Until that module is on the branch this loader keeps the same guarantee by
-    itself -- ``weights_only=True`` with no full-pickle fallback -- and a payload this
-    build cannot read as weights-only is a typed refusal, never a downgrade.
+    ``safeio.load_records`` passes ``weights_only=True`` -- the weights-only unpickler
+    refuses an unknown global BEFORE any code in the file runs -- and then validates the
+    loaded object against the tensor/container allowlist. There is no second loader and no
+    fallback: a payload safeio cannot read is a refusal, never a downgrade. The failure is
+    re-raised in this module's own vocabulary so a caller reads one refusal set across
+    capture, study and export.
     """
     source = Path(source)
     if not source.is_file():
         _refuse('RECORDS_UNREADABLE', f'{source} does not exist', path=str(source))
     try:
-        from . import safeio  # noqa: PLC0415 - one loader, imported where it is used
-    except ImportError:
-        safeio = None
-    if safeio is not None:
-        try:
-            return safeio.load_records(source)
-        except Exception as error:  # safeio.SafeLoadError and any torch refusal
-            _refuse('RECORDS_UNREADABLE',
-                    f'{source}: {type(error).__name__}: {error}; a records file is read '
-                    f'with the weights-only unpickler and a payload it cannot read is '
-                    f'refused before anything in it runs', path=str(source))
-    import torch  # noqa: PLC0415 - the records format needs torch, the module does not
-
-    try:
-        return torch.load(str(source), map_location='cpu', weights_only=True)
-    except Exception as error:
+        return _safe_document(source)
+    except Exception as error:  # safeio.SafeLoadError and any torch refusal beneath it
         _refuse('RECORDS_UNREADABLE',
                 f'{source}: {type(error).__name__}: {error}; a records file is read with '
-                f'the weights-only unpickler (no full-pickle fallback)', path=str(source))
+                f'the weights-only unpickler and a payload it cannot read is refused '
+                f'before anything in it runs', path=str(source))
 
 
 def load_records(path) -> list:
