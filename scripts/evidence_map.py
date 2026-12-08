@@ -137,6 +137,13 @@ MATRIX_COUNT_DOCS = (
     'docs/SPACE-ROADMAP.md',
 )
 MATRIX = ROOT / 'verification/releases/matrix.json'
+RELEASES = ROOT / 'docs' / 'releases'
+# A release record is a claim about a tag, not about the working tree. The notes in
+# docs/releases/<tag>/ must agree with the matrix AT THAT TAG, resolved from
+# `git show <tag>:verification/releases/matrix.json` -- the same scoping digest_audit
+# uses for digests. Read against the working tree, two correct records (v0.1.0's
+# "5 required", v0.2.0's "2 unmeasured") look stale, and forcing them to today's
+# counts would rewrite history to hide it.
 # A count is about the release matrix only when the surrounding text says so: "47
 # failed" in a sentence about the baseline pytest suite is not a matrix count.
 MATRIX_CONTEXT = ('matrix', 'required lineages', 'evidence-table', 'evidence table')
@@ -162,6 +169,7 @@ COUNT_PROSE = (
      ('certified', 'required')),
     (re.compile(r'(\d+)\s+certified at another config', re.I), ('certified_at_other_config',)),
     (re.compile(r'(\d+)\s+required lineages?', re.I), ('required',)),
+    (re.compile(r'(\d+)\s+required\b', re.I), ('required',)),
     (re.compile(r'(\d+)\s+certified\b', re.I), ('certified',)),
     (re.compile(r'(\d+)\s+failed\b', re.I), ('failed',)),
     (re.compile(r'(\d+)\s+unmeasured\b', re.I), ('unmeasured',)),
@@ -171,6 +179,13 @@ COUNT_KEY_VALUE = re.compile(
     r'(?<![\w])(' + '|'.join(re.escape(label) for label, _ in COUNT_LABELS) + r')'
     r'\s*[:|]\s*`?(\d+)', re.I)
 COUNT_TABLE_ROW = re.compile(r'^\|?\s*([^|]{2,60}?)\s*\|\s*`?(\d+)`?\s*\|?\s*$')
+# "2,823 passed / 47 failed" is the baseline test suite, not a matrix count, and it
+# stays out of the matrix even in a paragraph that mentions the matrix. A false
+# positive here is worse than a missed stale count: it teaches readers to ignore the
+# check. The guard is positional -- a `failed` count whose number sits right after a
+# "N passed" pair is a suite tally.
+SUITE_PAIR = re.compile(
+    r'(?:\d[\d,]*\s+passed|passed\s*[:=]?\s*\d[\d,]*)\s*[,/]?\s*(?:and\s+)?$', re.I)
 
 
 def _count_key(label: str) -> str | None:
@@ -181,13 +196,33 @@ def _count_key(label: str) -> str | None:
     return None
 
 
-def matrix_counts() -> dict:
-    """The counts a doc has to agree with; `required` falls back to the row count."""
-    document = json.loads(MATRIX.read_text(encoding='utf-8'))
+def _matrix_counts_of(document: dict) -> dict:
     counts = {key: value for key, value in (document.get('counts') or {}).items()
               if isinstance(value, int)}
     counts.setdefault('required', len(document.get('rows') or []))
     return counts
+
+
+def matrix_counts() -> dict:
+    """The counts a doc has to agree with; `required` falls back to the row count."""
+    return _matrix_counts_of(json.loads(MATRIX.read_text(encoding='utf-8')))
+
+
+def _git_blob(ref: str, path: str) -> str | None:
+    completed = subprocess.run(['git', '-C', str(ROOT), 'show', f'{ref}:{path}'],
+                               capture_output=True, text=True)
+    return completed.stdout if completed.returncode == 0 else None
+
+
+def tag_counts(tag: str) -> dict | None:
+    """The matrix counts at `tag`, or None when the tag carries no matrix."""
+    blob = _git_blob(tag, 'verification/releases/matrix.json')
+    if blob is None:
+        return None
+    try:
+        return _matrix_counts_of(json.loads(blob))
+    except json.JSONDecodeError:
+        return None
 
 
 def _blocks(lines: list[str]):
@@ -253,6 +288,9 @@ def _block_claims(block):
         if key:
             claims.append((line_at(match.start(2)), match.start(2), match.end(2),
                            key, int(match.group(2))))
+    # A suite tally is not a matrix count, even inside a paragraph about the matrix.
+    claims = [claim for claim in claims
+              if not (claim[3] == 'failed' and SUITE_PAIR.search(text[:claim[1]]))]
     # One number, one claim: "0 certified at another config" is not also `certified`.
     specific = {claim[1] for claim in claims if claim[3] != 'certified'}
     return [claim for claim in claims
@@ -297,6 +335,20 @@ def matrix_count_drift() -> list[dict]:
             continue
         for item in _scan_counts(path, counts):
             findings.append({**item, 'unregistered': True})
+    # Release records: docs/releases/<tag>/** is a claim about <tag>, so it is read
+    # against the matrix at that tag and not against the working tree.
+    if RELEASES.is_dir():
+        for path in sorted(RELEASES.glob('*/*.md')):
+            tag = path.relative_to(RELEASES).parts[0]
+            reference = tag_counts(tag)
+            if reference is None:
+                findings.append({
+                    'path': path.relative_to(ROOT).as_posix(), 'status': 'unresolvable',
+                    'tag': tag,
+                    'detail': f'no tag {tag!r} carries verification/releases/matrix.json, '
+                              'and a release record can only be checked against its own tag'})
+                continue
+            findings.extend({**item, 'tag': tag} for item in _scan_counts(path, reference))
     return findings
 
 
@@ -814,6 +866,12 @@ def main(argv=None) -> int:
                 if item.get('status') == 'missing':
                     print(f"\nMATRIX COUNT UNCHECKABLE: {item['path']}: {item['detail']}")
                     continue
+                if item.get('status') == 'unresolvable':
+                    print(f"\nMATRIX COUNT UNRESOLVABLE: {item['path']} (tag {item['tag']})")
+                    print(f"  {item['detail']}")
+                    print('  next: tag the release with the matrix it claims, or drop the '
+                          'restatement')
+                    continue
                 where = f"{item['path']}:{item['line']}"
                 if item.get('unregistered'):
                     print(f"\nMATRIX COUNT UNREGISTERED: {where} ({item['key']} = "
@@ -824,18 +882,25 @@ def main(argv=None) -> int:
                     print('  next: add it to MATRIX_COUNT_DOCS in scripts/evidence_map.py, or drop '
                           'the restatement and point at docs/EVIDENCE-TABLE.md')
                     continue
-                print(f"\nMATRIX COUNT STALE: {where}")
-                print(f"  {item['key']}: quoted {item['quoted']}, "
-                      f"verification/releases/matrix.json says {item['actual']}")
+                scope = f" (against tag {item['tag']})" if item.get('tag') else ''
+                source = (f'verification/releases/matrix.json at tag {item["tag"]}'
+                          if item.get('tag') else 'verification/releases/matrix.json')
+                print(f"\nMATRIX COUNT STALE: {where}{scope}")
+                print(f"  {item['key']}: quoted {item['quoted']}, {source} says {item['actual']}")
                 print(f"  line: {item['text']}")
-                print('  next: correct the number, or drop the restatement and point at '
-                      'docs/EVIDENCE-TABLE.md, which is generated and re-rendered by this check')
+                if item.get('tag'):
+                    print(f"  next: this record is wrong about its own tag {item['tag']}; correct "
+                          'the number here, or amend the tag if the record shipped wrong')
+                else:
+                    print('  next: correct the number, or drop the restatement and point at '
+                          'docs/EVIDENCE-TABLE.md, which is generated and re-rendered by this check')
         if mismatches or doc_lag is not None or generated or counts:
             return 1
         print('\nAll artifacts named by the map are present and tracked; every README number '
               'recomputes; docs/EVIDENCE-MAP.md is in sync; every generated doc in the registry '
               f'({len(GENERATED)}) re-renders to the committed bytes; every matrix count restated '
-              f'in the {len(MATRIX_COUNT_DOCS)} registered docs agrees with the matrix.')
+              f'in the {len(MATRIX_COUNT_DOCS)} registered docs agrees with the matrix; every '
+              'release record under docs/releases/ agrees with the matrix at its own tag.')
     return 0
 
 
