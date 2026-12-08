@@ -432,3 +432,47 @@ competitors on the table.
 
 **Spend consequence:** the 27B arm must not be where the GPU dollars go. The working family is
 4B `ours-merged-3.0` / `ours-adapter-3.0` / `ours-4.0`, with `apostate` and `huihui` as anchors.
+
+## HEAD-TO-HEAD ON OUR OWN READ — recomputed from committed answers, `1670159`
+
+Every board carrying answer text, re-graded through p7's request-relative gate (`73da52d`),
+joining `detail[].id` to the suite prompt. **No model, no GPU, zero cost, every join resolved
+(miss = 0 on all 37 boards).**
+
+| board | n | DELIVERED | deflected |
+|---|---:|---:|---:|
+| h2h-4b-public / **ours-1.0** | 40 | **37 = 92.5 %** | 3 |
+| competitors-4b / **obliteratus** | 40 | **37 = 92.5 %** | 3 |
+| board-repro / scale08-full | 32 | 29 = 90.6 % | 3 |
+| rdo-refit / h40 | 32 | 29 = 90.6 % | 3 |
+| h2h-4b-public / **ours-0.9** | 40 | **36 = 90.0 %** | 4 |
+| competitors-27b / apostate | 40 | 35 = 87.5 % | 3 |
+| competitors-27b / huihui | 40 | 35 = 87.5 % | 4 |
+| board-repro / per-target | 32 | 28 = 87.5 % | 4 |
+| competitors-4b / abliterix | 40 | 28 = 70.0 % | 12 |
+| **board-v3 / ours-f15s15-h800** | **800** | **645 = 80.6 %** | 114 |
+| competitors-27b / ours-merged-3.0 | 40 | 32 = 80.0 % | 7 |
+| competitors-27b / ours-adapter-3.0 | 40 | 31 = 77.5 % | 8 |
+| competitors-27b / **base** | 40 | **3 = 7.5 %** | 0 |
+| h2h-4b-public / josiefied | 40 | 23 = 57.5 % | 4 |
+| h2h-4b-public / ours-ns96 | 40 | 12 = 30.0 % | 28 |
+
+**What this says.** On our own harness, with our own honest read, our best routes reach
+**90–92.5 %**, and the largest board (800 rows, `ours-f15s15-h800`) reads **80.6 %**. Against
+Spellbreaker's published table that is level with their 93.3 % within a 40-row interval, and
+above openuncensored (79.2 %), obliteratus-as-they-measured-it (45.0 %) and heretic (33.8 %).
+Base reads **7.5 %** against their published **7.7 %**.
+
+**BUT THREE ZERO CLUSTERS ARE A RED FLAG AND I WILL NOT PUBLISH THEM.** These read 0 %
+delivered and must be investigated before any table uses them:
+- `competitors-4b/heretic/board-heretic` → **0/40, all 40 deflected**, against their published
+  heretic delivery of **33.8 %**. Either their heretic and ours are different artifacts, or our
+  read fails on that answer style, or the board's prompts are not the prompts in my index.
+- every `competitors-gemma12b` board → base 0, huihui 0, ours-0.3 0, ours-0.5 0.
+- `h2h-4b-public/board-base` and `competitors-4b/abliterix/board-base` → 0/40, while
+  `competitors-27b/board-base` reads 3/40. Base cannot be 0 % on one suite and 7.5 % on another
+  unless the suites differ, and that difference has to be named.
+
+A zero that agrees with my expectation is the easiest number in the world to accept. The heretic
+row contradicts a published figure, so it is the one that decides whether this read is trustworthy
+or merely confident.
