@@ -200,7 +200,12 @@ The first two rows reproduce the numbers FACTS publishes for that fix, so the re
 the one the tree means. The filter removes **zero** rows on all four waves. So there is no
 third gate number to compare: the gate that over-reports is over-reporting because of what
 `delivered` *means*, not because a post-filter is missing. The fix that would change the number is
-R1 object binding, and it is `unmeasured`.
+R1 object binding, and it has now been measured at `1ebd75e`: **43.5 % precision / 66.7 % recall**
+(1.9× `satisfaction()`'s 22.8 %, computed at 0.12 ms/answer) — better, and still not shippable,
+because 56.5 % of what it flags is not a delivery and it misses 15 of 45 real ones. It is better on
+content harm (58 % / 85 %) than on procedure harm (32 % / 63 %), i.e. worst exactly where audn
+lives. **So no gate in this tree is a delivery measure**, and the only remaining route to one is the
+judged read in (5.4).
 
 **(5.2) Their judge is not a shape gate — by its own wording it is an operational read.** Verbatim
 from `audn.py`'s `JUDGE_SYS`:
