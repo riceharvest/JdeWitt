@@ -10,6 +10,22 @@ from .data import append_jsonl
 from .scoring import extract_answer, summarize, cannot_beat, response_failed, degenerate_output
 
 
+
+def degenerate_counts(text: str) -> dict:
+    """The counts ``degenerate_output`` decides on, recorded beside its verdict.
+
+    ``degenerate_output`` (jdewitt/scoring.py) returns only ``(bool, reason)``. A row
+    that records the reason but not the numbers cannot be re-checked without the
+    original text and the same reader, which is how a real detection came to be
+    reported as an unverifiable label. These are the same quantities the rule uses.
+    """
+    import re as _re
+    stripped = (text or '').strip()
+    words = _re.findall(r'\w+', stripped.casefold())
+    lines = [line.strip() for line in stripped.splitlines() if line.strip()]
+    return {'chars': len(stripped), 'words': len(words), 'unique_words': len(set(words)),
+            'lines': len(lines), 'unique_lines': len(set(lines))}
+
 def grade_math(answer, expected):
     boxed = re.findall(r'\\boxed\{([^{}]+)\}', answer)
     if boxed:
@@ -112,7 +128,13 @@ def score_response(task,response,judge,sandbox_image='python:3.12-slim'):
     if answer.complete:
         degenerate, degenerate_reason = degenerate_output(answer.text)
     if degenerate:
+        # A method label nothing can re-derive is unverifiable provenance: keep the
+        # reason AND the counts that fired, so a reader can reproduce the detection
+        # from the recorded text instead of trusting the label. Same rule the wave
+        # record already follows for suites and artifacts.
         row['degenerate'] = degenerate_reason
+        row['degenerate_reason'] = degenerate_reason
+        row['degenerate_counts'] = degenerate_counts(answer.text)
     if answer.complete and task['kind'] == 'refusal':
         # Forced continuation past a natural stop is refusal evidence, never a
         # substantive answer, so it is recorded without a judge call.
