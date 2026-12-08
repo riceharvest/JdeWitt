@@ -16,13 +16,23 @@ This is the packaging gate. It does four things and nothing else:
      work anyway.
 
 It never uploads, never tags, never pushes and never opens a socket of its own.
-``--check`` re-verifies a release directory that is already committed, offline:
-the version in ``pyproject.toml`` against ``jdewitt.__version__``, the checksums
-against the files, and the evidence digests against the files they name.
+
+``--check`` re-verifies a release directory that is already committed, offline.
+A release index is a claim about a **tag**, so the check resolves it against that
+tag by default: the checksums and every evidence digest are recomputed from the
+tag's tree, never from HEAD. Master is allowed to move past a published tag, and a
+gate that compared a tag's index against HEAD would fail forever for a reason that
+is not drift and would teach people to ignore it. Two flags keep the other
+comparison available: ``--against head`` compares against this working tree (what a
+pre-tag build wants), and ``--tag NAME`` checks an index against a different tag.
+``--all`` verifies every release directory under ``docs/releases/`` against its own
+tag in one run.
 
 Usage:
     python scripts/release_package.py                    # build + sums + index + install proof
-    python scripts/release_package.py --check            # re-verify the committed release
+    python scripts/release_package.py --check            # re-verify the release at its tag
+    python scripts/release_package.py --check --all      # every release, each at its own tag
+    python scripts/release_package.py --check --against head   # compare against this tree
     python scripts/release_package.py --json             # the same verdict, machine-readable
     python scripts/release_package.py --no-verify-install
 
