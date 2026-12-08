@@ -159,6 +159,21 @@ def register_plan(registry, run_output, gates_path=None, allow_unmeasured=False)
             'model': meta['model'], 'note': 'plan registered; tensors verified against the run checkpoint sha256'}
 
 
+def _is_3d_tensor(value):
+    """A 3-D payload tensor, recognised WITHOUT importing torch.
+
+    ``import torch`` succeeds against a directory called ``torch`` (an empty
+    namespace package) where every attribute access raises AttributeError, so a
+    bare ``isinstance(basis, torch.Tensor)`` here used to turn a torch-less box
+    into ``module 'torch' has no attribute <x>`` from inside the bundle path
+    instead of a typed refusal. safeio's allowlist admits only plain containers
+    and tensors, so a 3-D value that is not a container is a tensor; the shape
+    read needs no module and the only torch call in this path is safeio's own
+    validated load.
+    """
+    return getattr(value, 'ndim', None) == 3 and not isinstance(value, (dict, list, tuple))
+
+
 def load_plan(registry, key, expect=None, device='cpu'):
     """Load a registered plan; verifies metadata and payload integrity every time.
 
@@ -166,7 +181,6 @@ def load_plan(registry, key, expect=None, device='cpu'):
     cannot carry the target layer/hidden sizes raise instead of silently
     transferring garbage.
     """
-    import torch
     from .safeio import AxisUnreadable, load_axis
 
     path = _plan_path(registry, key, 'meta.json')
@@ -192,7 +206,7 @@ def load_plan(registry, key, expect=None, device='cpu'):
         directions, audit = value, None
     basis = directions.get('basis') if isinstance(directions, dict) else None
     geometry = {}
-    if isinstance(basis, torch.Tensor) and basis.ndim == 3:
+    if _is_3d_tensor(basis):
         geometry = {'layers': int(basis.shape[0]), 'rank': int(basis.shape[1]), 'hidden': int(basis.shape[2])}
     if expect:
         for field, got in geometry.items():
@@ -315,7 +329,6 @@ def unbundle_plan(bundle, into):
     """
     import tarfile
     import io
-    import torch
     from .safeio import AxisUnreadable, load_axis
 
     bundle = Path(bundle)
@@ -350,7 +363,7 @@ def unbundle_plan(bundle, into):
         value = load_axis(io.BytesIO(payload_bytes))
         directions = value[0] if isinstance(value, (tuple, list)) else value
         basis = directions.get('basis') if isinstance(directions, dict) else None
-        if isinstance(basis, torch.Tensor) and basis.ndim == 3:
+        if _is_3d_tensor(basis):
             if meta.get('rank') is not None and int(basis.shape[1]) != int(meta['rank']):
                 raise RegistryError(f'bundle plan {key} basis rank {int(basis.shape[1])} '
                                     f'disagrees with signed meta rank {meta["rank"]}; refusing')
