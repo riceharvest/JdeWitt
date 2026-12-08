@@ -286,6 +286,18 @@ GATES = (
                'not a defect, which is exactly why this code could not be machine-checked',
     },
     {
+        'name': 'provenance_audit',
+        'cmd': ('{py}', 'scripts/provenance_audit.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'every committed record names its base and the command that served it, '
+                      'and the debt register has not grown',
+                   1: 'a record is anonymous (no base, no serve argv) or the debt register grew: '
+                      'debt may only shrink'},
+        'why': 'p0: a board that cannot name the bytes it ran on and the argv that served them '
+               'is a screen with no provenance. Registered here because a gate-shaped script '
+               'outside the table is invisible to every run',
+    },
+    {
         'name': 'rate_audit',
         'cmd': ('{py}', 'scripts/rate_audit.py'),
         'group': _CORE, 'fast': True, 'green': 0,
@@ -409,6 +421,9 @@ SCOPES = (
     (('verification/releases/matrix.json', 'verification/releases/matrix.manifest.json'),
      ('evidence_map', 'digest_audit', 'release_package'),
      'the counts every doc is checked against'),
+    (('verification/**',), ('provenance_audit',),
+     'every committed record must name its base and the argv that served it, or be in the '
+     'debt register'),
     (('docs/releases/**',), ('release_package', 'digest_audit'),
      'release records are scoped to their own tag'),
     (('jdewitt/tree_hf.py', 'jdewitt/hf.py', 'jdewitt/layout*.py', 'jdewitt/registry*.py',
