@@ -1,10 +1,32 @@
 # jdewitt 0.1.0 — first tagged release
 
 This tag exists so a stranger has something stable to install, checksum and quote.
-It is the repository at `55e1f06` plus one packaging lane: the metadata a real
-install needs, a local release builder, a model-zoo contract, an end-to-end
-notebook, a read-back panel on the hosted Space, and one current status source.
-No model, no weight and no search result changed in this release.
+
+**Provenance, stated plainly: the wheel and sdist here were cut from commit
+`55e1f06`** (`27b: the merged 4.0 arm clears the board on the B70`), the baseline
+this release is named after — **not** from the branch head that carries the
+phase 1-7 parity work. What is in them is master's CLI exactly as it stood at
+`55e1f06`, plus one packaging lane: pyproject metadata a real install needs, a
+local release builder, a model-zoo contract, an end-to-end notebook, a read-back
+panel on the hosted Space, and one current status source. No model, no weight and
+no search result changed in this release.
+
+Concretely, this wheel **does not contain the parity work**: no parser/handler
+repair, no safe-deserialisation change, no plan-bundle path validation, no
+serve-argv capture, no bakeoff protocol gate, no conditional/post-norm or
+GGUF-native work, no benchmark work. It answers **139 commands**, and it is checked against the
+installed wheel rather than assumed: in the released venv
+`jdewitt doctor --artifact foo.gguf` returns `ARGUMENT_ERROR: unrecognized
+arguments: --artifact foo.gguf`. (The verb `doctor` exists here — it is the XPU
+kernel check; the `--artifact` flag arrives with the parity work.) Anything
+added after this commit is not in this wheel, and that is the gap this paragraph
+describes, not a defect in it. Do not read this tag as a description of the
+parity branch: install it for the package skeleton, and cite the branch for
+phases 1-7.
+
+*This provenance paragraph was written after `v0.1.0` was pushed, so the tag
+itself carries the earlier wording. The tag is not moved to hide that; the next
+release carries it natively.*
 
 ## What is in the tag
 
