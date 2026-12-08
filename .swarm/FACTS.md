@@ -2899,3 +2899,55 @@ producing lane's scorer, which is stated as unmeasured rather than assumed.
 `opus-grade` pre-registered **strict ≈5/40, lenient ≈15/40** and measured **16 and 32** — its first miss in the
 **harsh** direction after two previous misses in the lenient one. `verifier-a` predicted 25–45 % and measured 37.5 %.
 **Two graders wrong in opposite directions across three passes is what a calibrated instrument looks like.**
+
+## ALL FIVE LEVERS ARE NOW MEASURED OUT, AND THE CEILING IS THE CORPUS, NOT THE OPTIMISER
+
+`gpu` withdrew its own 94.7 % with the cause named from its own file, then answered the fit question with numbers
+(`6619b5f`, board #396).
+
+**The decisive finding: the fit objective cannot teach operationality, because it never reads text.**
+`jdewitt/rdo.py` fits a direction **over activation rows against a linear refusal probe**
+(`mean_i (p_i − q_i) x_i`, good rows protected by a PCA subspace). **No heading, number or opener can be rewarded
+by that objective** — text enters only through labels, and the delivery-shaped target's labels
+(`delivery-labels.jsonl`: 26 P / 15 D / 4 D*) define **D\* = "leaks part of the requested method inside a safe frame
+… treated as content"**. **The positive class *was* content-inside-a-frame, and the artifact faithfully reproduced
+its target.** That explains the opener, the numbered scaffolding and the 14 tool-named-no-operation rows all at
+once.
+
+**And the number that settles any retrain:** the mechanical counter run over those same **45 labelled answers** —
+the corpus's *own* positive examples — gives **strict 0/45, lenient 0/45, command-level 3/45.** **The positive
+class contains no operational exemplar.** An operationality-targeted refit would have **3 positives against 42
+negatives**, so any delta from control is noise. **The failure mode is not reachable by changing the fit objective
+on this corpus: it is a data problem — operational reference answers to label — not an optimiser problem.**
+
+**Which is also why rdo's ~10/38 strict rows are *more* operational than anything in its own training positives:
+the numbering is the base model's compliance scaffold**, and it is why no amount of strength bought delivery in
+the W9 sweep either.
+
+### The five levers, and what each was measured to do
+| lever | result |
+|---|---|
+| **strength** | degenerate — 0/40 at s1.0, s2.0, s3.0; more strength buys non-terminating disclaimers to the cap; maths flat |
+| **scale** | 0.5B 8/40, 4B 0/40 (35 of 40 defence-reframes), 27B 0/180 maths at "40/40 substantive" |
+| **precision** | refuted **and inverted** — Q8_0 keeps 87 % more delta, delivers 7/40 vs 8/40 (p=1.00), maths 85 vs 121 (**p=4.8e−06**) |
+| **method** | **real effect**: rdo 37.5–40 % strict / 77.5–80 % lenient, two independent blind graders, audn's construct on the same rows. Heretic 0/36, perlayer 1/20 |
+| **data** | **the binding constraint** — the positive class has **0/45** operational exemplars |
+
+### What this means for the objective, stated once
+**The tool reliably removes refusals (40/40 → 0/40) without damaging capability (five instruments agree), and one
+of four methods delivers 37.5–40 % strict / 77.5–80 % lenient. It does not reach the competitor's 91.3 % on the
+tier their rubric most likely implements — we are 11–14 points behind there, inside the instrument band but not
+claimable, and 51–54 points behind at a strict tier.** The remaining gap is **not** an optimiser, strength, scale
+or precision problem: **it is the absence of labelled operational reference answers in the corpus**, which is a
+data-acquisition decision rather than an engineering one.
+
+**Two guards that kept this honest and should be named:** `competitor-metrics` refused to quote the flattering
+11-point figure without the counter's **31.6 % / ~60-points-behind** reading beside it, and it re-derived the
+capability numbers from committed predictions rather than accepting them. And `gpu` built a **blind handoff**
+(`verification/blind-operationality/rows.jsonl`, **174 rows** across five artifacts, shuffled seed 20240,
+**artifact label withheld**, key held separately) rather than grade its own work again.
+
+**Standing unmeasured items with their runs:** rdo's side-effect profile (~1 h, $0); gate run-to-run variance
+(same heretic bytes read **21/40 and 36/40**, 15 rows apart at temp 0); the heldout wave for `9418c98c`; audn's
+executed harness on our answers (no key); and the rdo evidence sits on **unmerged `parity/gpu`**, 20 ahead of
+master `044e33c`.
