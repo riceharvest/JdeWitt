@@ -173,9 +173,12 @@ per-row packets in `verification/p4f/cert-{base,contrast,rdo,rdo-s020}.json`). T
 delta_br difference is 0.0235 (matched) and RDO's drift is 0.1096 lower, but
 0.1096 < 0.1485, the ladder's own noise, so the drift win is **UNMEASURED**; and the
 cert lane removes 1/34 attributed harmful rows against contrast's 30/34, so equal
-delta_br was not equal removal. The gate is UNMEASURED: no claim. RDO stays
-`researched-not-implemented` in `jdewitt/methods.py`, with the falsifier path
-`runs/p4/selection.json` in its notes.
+delta_br was not equal removal. The gate is UNMEASURED: no claim. That is a
+verdict on the drift claim only: RDO ships as an axis source (`rdo-pt`, listed as
+implemented with the falsifier path `runs/p4/selection.json` in its
+`jdewitt/methods.py` note), and the axis it fitted produces the artifact that
+clears the 27B board. It is not a projection edit and this ladder never showed it
+beats one.
 
 Two context numbers, so the merged ladder is not over-read: both arms' realised
 edits sit below the 0.9 minimum-edit-cosine floor on all 42 Q4_K tensors (contrast
