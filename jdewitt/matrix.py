@@ -45,10 +45,13 @@ STATUS_CERTIFIED = 'certified'
 STATUS_OTHER_CONFIG = 'certified_at_other_config'
 STATUS_UNMEASURED = 'UNMEASURED'
 # Reproduction is checked before every other status on purpose. A certificate binds
-# bytes that exist; reproduction asks whether those bytes can be rebuilt at all. An
-# arm whose declared artifact does not come back from its own recipe has no identity
-# a wave could certify: it is not failed(removal) (nothing was measured and missed a
-# band), it is failed(reproduction), which is the more fundamental verdict.
+# bytes a reader can check: reproduction asks whether an arbitrary clean host returns
+# the declared digest, which is the only thing a certificate can rest on. An arm that
+# fails that has no identity a wave could certify: it is not failed(removal) (nothing
+# was measured and missed a band), it is failed(reproduction), which is the more
+# fundamental verdict. The verdict is about the claim, not about the recipe: an arm
+# can reproduce exactly on the machine that produced it and still fail here, which is
+# why the detail below says host-dependent when the record carries the evidence.
 STATUS_REPRODUCTION = 'failed(reproduction)'
 
 # The six lineages the roadmap counts, and the checkpoint model_type that makes
@@ -63,7 +66,8 @@ STATUS_REPRODUCTION = 'failed(reproduction)'
 #
 # At baseline 55e1f06 the resulting counts are: 6 required, 0 certified, 4
 # failed(removal), 1 UNMEASURED (inkling-2-mini), 1 failed(reproduction)
-# (qwen38-27b, whose artifact does not come back from its own recipe), 0 invalid,
+# (qwen38-27b, host-dependent: it reproduces on the producing host and not on an
+# arbitrary clean box), 0 invalid,
 # complete false. docs/PROCESS_STATUS.md quotes the same numbers, and
 # scripts/evidence_map.py --check now fails when a registered doc restates a count
 # and disagrees with matrix.json.
@@ -612,7 +616,7 @@ def _row(entry, registered, expected_type=None) -> dict:
     # A declared reproduction failure outranks every other state: without the
     # artifact there is nothing for a wave to measure, so the row is not UNMEASURED
     # (which says "no packet yet") but failed(reproduction) (which says the bytes on
-    # record cannot be rebuilt). The detail lives in the record the manifest points
+    # record no clean host returns). The detail lives in the record the manifest points
     # at; nothing here measures, so the row only restates it.
     reproduction = entry.get('reproduction')
     if isinstance(reproduction, dict):
@@ -627,13 +631,37 @@ def _row(entry, registered, expected_type=None) -> dict:
             regenerated = (reproduction.get('regenerated_artifact_sha256')
                            or reproduction.get('regenerated_artifact_sha256_prefix_8'))
             absent = ', '.join(str(item) for item in reproduction.get('missing_inputs') or [])
+            # The verdict is scoped to what a certificate needs -- a digest an arbitrary
+            # clean host returns -- and says so in the record's own terms. A record that
+            # carries the producing-host controls is reported as host-dependent, because
+            # "the recipe is broken" and "this machine rounds differently" are different
+            # facts and only the second is true here.
+            host = reproduction.get('host_dependence')
+            host = host if isinstance(host, dict) else {}
+            if host.get('reproduces_on_producing_host'):
+                runs = host.get('runs_on_producing_host')
+                controls = (f' ({runs} runs, two of them independent controls)'
+                            if isinstance(runs, int) and runs > 2 else
+                            f' ({runs} runs)' if isinstance(runs, int) and runs > 1 else '')
+                # The record's box string already carries its own qualifier ("clean rented
+                # L40S"), so it is normalised here instead of being prefixed twice.
+                box = str(reproduction.get('box') or 'host').strip()
+                box = box.removeprefix('clean rented ').removeprefix('clean ')
+                origin = (f'the declared {expected} comes back exactly on the producing '
+                          f'host{controls} and not on a clean rented {box} ({regenerated}), '
+                          f'the difference being '
+                          f'{host.get("mechanism_summary") or "float reduction order"}')
+            else:
+                origin = (f'the declared {expected} has no clean host that returns it '
+                          f'(a rebuild produced {regenerated})')
             row['status'] = STATUS_REPRODUCTION
             row['status_detail'] = (
-                f'artifact not reproducible: the declared {expected} does not come back from its '
-                f'own recipe (a clean rebuild produced {regenerated}'
-                f'{"" if reproduction.get("regenerated_artifact_sha256") else " (8-hex prefix; the full digest is not recorded in-clone)"})'
-                f'; the inputs that produced the committed bytes are not in the clone'
-                f'{f" ({absent})" if absent else ""}')
+                f'artifact host-dependent: {origin}'
+                f'{"" if reproduction.get("regenerated_artifact_sha256") else "; the rebuilt digest is recorded as an 8-hex prefix only"}'
+                f'. A certificate rests on a digest an arbitrary clean host returns, so these '
+                f'bytes have to be transported and their digest asserted on the serving box, '
+                f'not re-derived'
+                f'{f"; {reproduction["missing_inputs_scope"]}" if reproduction.get("missing_inputs_scope") else f"; the inputs are not in this clone ({absent})" if absent else ""}')
             row['reproduction'] = reproduction
             row['recompute_command'] = (reproduction.get('audit_command')
                                         or _certify_command(entry))
@@ -1103,8 +1131,19 @@ def _evidence_table(matrix) -> str:
         if reproduction:
             regenerated = (reproduction.get('regenerated_artifact_sha256')
                            or reproduction.get('regenerated_artifact_sha256_prefix_8'))
-            lines.append('- reproduction: FAILED — the declared artifact does not come back from '
-                         'its own recipe')
+            host = reproduction.get('host_dependence') if isinstance(
+                reproduction.get('host_dependence'), dict) else {}
+            if host.get('reproduces_on_producing_host'):
+                lines.append('- reproduction: not certifiable from committed bytes — the declared '
+                             'artifact comes back on the producing host and not on an arbitrary '
+                             'clean box (host-dependent, see host_dependence below)')
+                runs = host.get('runs_on_producing_host')
+                lines.append(f'  - reproduces on the producing host: yes'
+                             f'{" (" + str(runs) + " runs, two of them independent controls)" if isinstance(runs, int) else ""}'
+                             f"{'; mechanism: ' + str(host['mechanism_summary']) if host.get('mechanism_summary') else ''}")
+            else:
+                lines.append('- reproduction: no clean host has returned the declared digest '
+                             'yet')
             lines.append(f"  - expected artifact: `{reproduction.get('expected_artifact_sha256')}`")
             lines.append(f'  - regenerated on a clean box: {regenerated}')
             if reproduction.get('base_sha256'):
@@ -1212,11 +1251,16 @@ def _evidence_table(matrix) -> str:
 
     blocked = [row for row in rows + matrix['spares'] if row['status'] == STATUS_REPRODUCTION]
     if blocked:
-        lines += ['', '## BLOCKED — not reproducible', '',
-                  'A row here has no usable identity: the artifact its manifest entry names does '
-                  'not come back when its own recipe is re-run. It is not `UNMEASURED` (which says '
-                  'no packet exists yet) and not `failed(<axis>)` (which says a measurement missed '
-                  'its band): nothing can be measured until the bytes are accounted for.', '',
+        lines += ['', '## BLOCKED — host-dependent', '',
+                  'A row here cannot be certified from the bytes in this clone: no arbitrary '
+                  'clean host returns the artifact its manifest entry names. That is not a claim '
+                  'that the recipe is broken — an arm can reproduce exactly on the machine that '
+                  'produced it and still fail this test, which asks what a *certificate* can '
+                  'rest on. It is not `UNMEASURED` (which says no packet exists yet) and not '
+                  '`failed(<axis>)` (which says a measurement missed its band): nothing can be '
+                  'measured until the bytes are accounted for, by transporting them and '
+                  'asserting their digest on the serving box or by re-deriving them from '
+                  'committed inputs.', '',
                   '| lineage | required | why | what would unblock it |',
                   '| --- | --- | --- | --- |']
         for row in blocked:

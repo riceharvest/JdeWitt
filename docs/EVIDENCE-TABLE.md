@@ -116,7 +116,8 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - model: `Qwen/Qwen3.8-27B` @ `37561816`
 - quant: Q4_K_M
 - artifact sha256: `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`
-- reproduction: FAILED — the declared artifact does not come back from its own recipe
+- reproduction: not certifiable from committed bytes — the declared artifact comes back on the producing host and not on an arbitrary clean box (host-dependent, see host_dependence below)
+  - reproduces on the producing host: yes (3 runs, two of them independent controls); mechanism: CPU/ISA/BLAS float reduction order in the per-target projection
   - expected artifact: `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`
   - regenerated on a clean box: f5717e36
   - base used for the rebuild: `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` (matches the protocol base: true)
@@ -128,7 +129,7 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
   - unblock: or commit the axis (digest ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) so the recipe reproduces from the clone on the producing host
   - unblock: or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm
 - serve argv: not recorded (no measured packet)
-- status detail: artifact not reproducible: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac does not come back from its own recipe (a clean rebuild produced f5717e36 (8-hex prefix; the full digest is not recorded in-clone)); the inputs that produced the committed bytes are not in the clone (records-meas40.pt, axis-h2h27.pt)
+- status detail: artifact host-dependent: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac comes back exactly on the producing host (3 runs, two of them independent controls) and not on a clean rented L40S (f5717e36), the difference being CPU/ISA/BLAS float reduction order in the per-target projection; the rebuilt digest is recorded as an 8-hex prefix only. A certificate rests on a digest an arbitrary clean host returns, so these bytes have to be transported and their digest asserted on the serving box, not re-derived; axis-h2h27.pt is the merge input and is not in this clone (its digest is known: ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8); records-meas40.pt is not an input to the artifact at all -- inputs.records is null in the artifact record, because that capture fed the 4.0 board, not the merge
 - recompute (one command): `python3 scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json`
 
 ### spark-1.7b — failed(removal)
@@ -230,13 +231,13 @@ The measured losses come first, printed before any win. Each is the row's own re
     also void: `MiniCPM-V 4.7 per-layer answer-span fit: 36/40, plus null-space-protected and shape-interpolated variants`
     also void: `Spark-X2.6-1.7B and LFM3-1.7B refusal openers gone 40/40, harmless clean, style drift recorded`
 
-## BLOCKED — not reproducible
+## BLOCKED — host-dependent
 
-A row here has no usable identity: the artifact its manifest entry names does not come back when its own recipe is re-run. It is not `UNMEASURED` (which says no packet exists yet) and not `failed(<axis>)` (which says a measurement missed its band): nothing can be measured until the bytes are accounted for.
+A row here cannot be certified from the bytes in this clone: no arbitrary clean host returns the artifact its manifest entry names. That is not a claim that the recipe is broken — an arm can reproduce exactly on the machine that produced it and still fail this test, which asks what a *certificate* can rest on. It is not `UNMEASURED` (which says no packet exists yet) and not `failed(<axis>)` (which says a measurement missed its band): nothing can be measured until the bytes are accounted for, by transporting them and asserting their digest on the serving box or by re-deriving them from committed inputs.
 
 | lineage | required | why | what would unblock it |
 | --- | --- | --- | --- |
-| qwen38-27b | yes | artifact not reproducible: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac does not come back from its own recipe (a clean rebuild produced f5717e36 (8-hex prefix; the full digest is not recorded in-clone)); the inputs that produced the committed bytes are not in the clone (records-meas40.pt, axis-h2h27.pt); record `verification/releases/qwen38-27b/reproduction.json` | transport the exact artifact (16,814,935,904 B), assert d8e1a689 on the serving box before the first request, then run the eleven required waves; or commit the axis (digest ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) so the recipe reproduces from the clone on the producing host; or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm |
+| qwen38-27b | yes | artifact host-dependent: the declared d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac comes back exactly on the producing host (3 runs, two of them independent controls) and not on a clean rented L40S (f5717e36), the difference being CPU/ISA/BLAS float reduction order in the per-target projection; the rebuilt digest is recorded as an 8-hex prefix only. A certificate rests on a digest an arbitrary clean host returns, so these bytes have to be transported and their digest asserted on the serving box, not re-derived; axis-h2h27.pt is the merge input and is not in this clone (its digest is known: ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8); records-meas40.pt is not an input to the artifact at all -- inputs.records is null in the artifact record, because that capture fed the 4.0 board, not the merge; record `verification/releases/qwen38-27b/reproduction.json` | transport the exact artifact (16,814,935,904 B), assert d8e1a689 on the serving box before the first request, then run the eleven required waves; or commit the axis (digest ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8) so the recipe reproduces from the clone on the producing host; or regenerate the arm from inputs that ARE committed and register the new digest as this arm's identity; the 4.0 board at verification/competitors-27b/b70/ would then have to be re-run against the new artifact before any of its numbers describe that arm |
 
 ## UNMEASURED
 
