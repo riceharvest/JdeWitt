@@ -95,10 +95,11 @@ Measured on the tree holding this file (parent `3ddfe44`):
    → `valid: true`, `contract: jdewitt-board-v3`, `serve_identity.kind: saved-answers`,
    `contract_satisfied: true`. The strict path accepts it; `--name board` routes it to
    the same contract from its own declaration.
-2. `python scripts/bakeoff_table.py` over a copy of this board plus a rival that
-   differs **only** in `classifier.sha256` → exit **2**, naming
-   `classifier.sha256 (classifier sha256)`. The same pair with the classifier matched
-   exits 0, so the exit 2 is the perturbation and not the board.
+2. `python scripts/bakeoff_table.py <dir> --reference ours-f15s15-h800` over a copy
+   of this board plus a rival that differs **only** in `classifier.sha256` → exit
+   **2**, naming `classifier.sha256 (classifier sha256)`. The same pair with the
+   classifier matched exits 0, so the exit 2 is the perturbation and not the board.
+   The reference is named because the tool refuses to guess between several arms.
 3. `python verification/board-contract/check.py` → the legacy column is unchanged:
    **32** v1 reports valid, the same 5 pre-classifier reports still failing on
    `$.classifier` (invalid at `55e1f06` too). This board adds one row to the current
