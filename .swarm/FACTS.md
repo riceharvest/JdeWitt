@@ -537,3 +537,37 @@ rows has an interval wide enough to contain a lot of outcomes.
 **The one number I would defend today:** on 32 rows of one corpus, `rdo-refit/s10` removes
 refusals in 28 of 32 harmful prompts and moves the capability proxy by 0.0009 nats. That is a
 publishable claim with its limits attached, and it is the first one we have had.
+
+## A merge that is not a superset loses work silently — verified twice
+
+**Rule, now mandatory:** never merge the SHA quoted in a lane's message. Read the branch's
+**current** tip at merge time, and prove the result is a superset:
+
+```
+git log --oneline <current-tip> --not <merged-head>     # must be EMPTY
+git merge-base --is-ancestor <current-tip> <merged-head> # must exit 0
+```
+
+**Why it is a rule and not a nicety.** master `1670159` landed "reasoning (tip `841b1be`)"
+while `parity/reasoning` had already advanced to `857a756`:
+
+```
+git grep -c AXES_UNREADABLE 857a756 -- jdewitt/errors.py   -> 2
+git grep -c AXES_UNREADABLE 841b1be -- jdewitt/errors.py   -> 0
+master 1670159: explain-error AXES_UNREADABLE -> "Unknown error code 'AXES_UNREADABLE'"
+```
+
+So three of p3's fixes were silently absent from master: the `AXES_UNREADABLE` registration
+(CHK-05), the operand naming that stops `RECORDS_UNREADABLE` reporting `<memory>` and blaming
+torch for a path typo (CHK-13), and `doctor`'s `ARTIFACT_TRUNCATED` for a truncated data
+section (F16). **Two round-1 findings were live on master again, and every gate was green
+about it**, because a gate proves things about the tree it is run on, not about the work that
+never arrived.
+
+`dogfood-agent` found the same thing independently from its contract gate (5/17 on p3's tip vs
+4/17 on master) — the second time in this project that a **loss of work** was detected by an
+external instrument rather than by the merge process itself.
+
+**Consequence for every reported number:** a lane's tip is not evidence that its work is in the
+product. Any claim of the form "X is fixed" must name the commit that is *reachable from
+master*, not the commit where it was written.
