@@ -276,17 +276,25 @@ def command_manifest(parser):
             'commands': commands,
             'workflows': workflows,
             'exit_codes': {'success': 0, 'stable_failure': 1, 'argument_error': 2,
-                           'nothing_to_compare': 3},
+                           'nothing_to_compare': 3, 'edit_without_claim': 4},
             'exit_code_notes': {
                 'success': 'the command did what it reports; a gate it ran may still say no',
                 'stable_failure': 'a typed refusal or a failed check; the body is printed first and '
                                   'the error envelope carries code/type/message/command',
                 'argument_error': 'argparse refused the argv before any command body ran',
                 'nothing_to_compare': 'verify only: nothing to compare — the run is complete and '
-                                      'correct but there is no fingerprint to check against (no '
-                                      'claim, no metadata fingerprint, or a claim with no '
-                                      'recomputable field). Not a failure: nothing was '
-                                      'contradicted.'},
+                                      'correct and the two artifacts are BYTE-IDENTICAL, so there '
+                                      'is no edit here to certify (no claim, no metadata '
+                                      'fingerprint, or a claim with no recomputable field). Not a '
+                                      'failure: nothing was contradicted.',
+                'edit_without_claim': 'verify only: the artifacts DIFFER (one byte or a thousand '
+                                      'tensors) and nothing certified the edit — no --claim, no '
+                                      'metadata fingerprint, no .jdewitt-claim.json, no revert '
+                                      'sidecar. Not a mismatch (nothing said what the output '
+                                      'should be) and not silence (the pair is not byte-identical): '
+                                      'pass the writer\'s record with --claim, or its log with '
+                                      '--sidecar, to turn it into a check. Reported as '
+                                      'verdict "unverified edit" with artifacts_identical false.'},
             'error_codes': [dict(row, code=code) for code, row in sorted(EXPLAINER.items())],
             'note': 'Failures print {"error":{"code","type","message","command"}} and, when the refusal knows the recovery step, a "next" command. A missing optional dependency is the typed code EXTRA_MISSING, never a traceback.'}
 
@@ -835,7 +843,7 @@ def build_parser():
     gdiff=sub.add_parser('gguf-tensor-diff',help='Compare two GGUF files tensor-by-tensor: byte identity plus dequant error, no model')
     gdiff.add_argument('before',type=Path)
     gdiff.add_argument('after',type=Path)
-    vf=sub.add_parser('verify',help='Recompute an edit fingerprint from pristine+edited GGUF (or --other: same-edit test); accepts a metadata fingerprint, the <edited>.jdewitt-claim.json sidecar a static write leaves, or a revert sidecar; exit 0 when it holds, 3 when there is nothing to compare, 1 on a mismatch; no model')
+    vf=sub.add_parser('verify',help='Recompute an edit fingerprint from pristine+edited GGUF (or --other: same-edit test); accepts a metadata fingerprint, the <edited>.jdewitt-claim.json sidecar a static write leaves, or a revert sidecar; exit 0 when it holds, 3 when the two artifacts are byte-identical and there is nothing to compare, 4 when they differ and nothing certified the edit (unverified edit), 1 on a mismatch; no model')
     vf.add_argument('--pristine',type=Path,required=True,help='unmodified GGUF the edit was made from')
     vf.add_argument('--edited',type=Path,required=True,help='edited GGUF whose changed set and delta norms are recomputed')
     vf.add_argument('--claim',type=Path,help='Fingerprint or full sidecar-claim JSON to check field by field; omitted, verify reads the edited file metadata, then <edited>.jdewitt-claim.json')

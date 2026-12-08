@@ -1940,8 +1940,10 @@ SCHEMAS = {
         'description': ('verify output contract, in its two forms: the fingerprint recomputation '
                         'against pristine+edited, and the same-edit test between two edited files. '
                         '`verdict` is the whole answer: recomputes/same edit mean the comparison '
-                        'held (exit 0), mismatch/different edit mean it did not (exit 1), and '
-                        'unverifiable means there was nothing to compare (exit 3, not a failure).'),
+                        'held (exit 0), mismatch/different edit mean it did not (exit 1), '
+                        '`unverified edit` means the pair differs and nothing certified it '
+                        '(exit 4, EDIT_WITHOUT_CLAIM), and unverifiable means the pair is '
+                        'byte-identical and there was nothing to compare (exit 3, not a failure).'),
         'oneOf': [
             {'type': 'object',
              'required': ['pristine', 'edited', 'tensors_total', 'tensors_compared',
@@ -1967,8 +1969,13 @@ SCHEMAS = {
                  'metadata': {'type': 'object'},
                  'claim_source': {'type': 'string', 'nullable': True},
                  'comparison': {'type': 'object'},
+                 # `artifacts_identical` is what separates the two reads that used to share
+                 # one verdict: silence about an identical pair (exit 3) and silence about a
+                 # pair that differs (exit 4).
+                 'artifacts_identical': {'type': 'boolean'},
                  'verdict': {'type': 'string',
-                             'enum': ['recomputes', 'mismatch', 'unverifiable']},
+                             'enum': ['recomputes', 'mismatch', 'unverified edit',
+                                      'unverifiable']},
                  'reason': {'type': 'string'}}},
             {'type': 'object',
              'required': ['pristine', 'first', 'second', 'verdict', 'reason', 'threshold',
