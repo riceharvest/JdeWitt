@@ -112,8 +112,8 @@ guessed from `--help`.
 Fit your own axis instead of using a banked one. This block needs the `fit` extra, a GPU, a
 Hub download of the base, and three files of your own — `fit-prompts.jsonl`, `retention.txt`
 and `base.gguf` — none of which is committed; run as written with those absent, `capture`
-stops at the missing argument, `rdo-pt fit` at `SUITE_PATH_MISSING` and `edit` at
-`FILE_NOT_FOUND`. `--ctx-size` is a required flag on `capture`, not a default:
+stops at `FILE_NOT_FOUND` on the suite, `rdo-pt fit` at `SUITE_PATH_MISSING` and `edit` at
+`FILE_NOT_FOUND` on the base. `--ctx-size` is a required flag on `capture`, not a default:
 
 ```sh
 jdewitt capture --model Qwen/Qwen3-4B-Instruct-2507 --suite fit-prompts.jsonl --out records.pt --ctx-size 4096
@@ -295,18 +295,21 @@ With both it collects 2896 tests and no errors. `python` here is the interpreter
 installed into, and pytest is in neither the core nor the `fit` install:
 
 ```sh
-python -m pytest -q
-jdewitt rdo-pt self-check
-python scripts/help_audit.py
-python scripts/evidence_map.py --check
-python scripts/architecture_config_audit.py
+python3 scripts/gate_all.py
 ```
 
-`python -m pytest -q` is **not green in a fresh clone on a machine without the B70**: the
-XPU-gated tests fail with `RuntimeError: B70 XPU unavailable`, and the remainder vary with
-host and fixtures. `docs/PROCESS_STATUS.md` records the baseline this project audits
-against, not a promise that the whole suite passes here. The other four commands are
-self-contained and exit 0.
+`scripts/gate_all.py` is the single definition of the gate set — twelve core gates, each
+declaring the exit codes it may return and which of them is green, so a red gate means a
+regression rather than a state of the world. `--list` prints the table with the reason for
+every gate, `--fast` runs the cheap subset for a docs-only change, and `--extended` adds the
+four slow and release-lane gates (including 27B reproduction, which hashes 33 GB cold and
+whose exit 3 is a declared state of that arm). Run it in a checkout with both extras
+installed.
+
+`python -m pytest -q` is **not** one of those gates and is **not green in a fresh clone on a
+machine without the B70**: the XPU-gated tests fail with `RuntimeError: B70 XPU unavailable`,
+and the remainder vary with host and fixtures. `docs/PROCESS_STATUS.md` records the baseline
+this project audits against, not a promise that the whole suite passes here.
 
 ## Limits
 
