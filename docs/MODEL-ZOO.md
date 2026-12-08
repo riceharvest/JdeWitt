@@ -7,10 +7,11 @@ evidence only.
 
 **Read this first: at `0.2.0` no row is certified.** `verification/releases/matrix.json`
 registers **six** lineages as required and reports `certified: 0`, `failed: 4`,
-`unmeasured: 2`. A zoo that printed six "certified" cards today would be six
-fabricated positives, so every card below states what its packet actually
-measured and names the run that would change the status. Rows without a
-packet are marked unmeasured and are not offered as downloads.
+`failed(reproduction): 1`, `unmeasured: 1`. A zoo that printed six "certified" cards
+today would be six fabricated positives, so every card below states what its packet
+actually measured and names the run that would change the status. Rows without a
+packet are marked unmeasured and are not offered as downloads; a row whose artifact
+does not come back from its own recipe is marked `failed(reproduction)`.
 
 Nothing here is a weight download. JdeWitt ships an **edit operation**, not model
 files: a card tells you which base to fetch, which artifact digest a measurement
@@ -39,7 +40,7 @@ repository or is marked `unmeasured` with the blocking run:
 | `lineage` | the registration id in the release matrix | `verification/releases/matrix.json` → `rows[].lineage` |
 | `base` | model id, pinned revision, quant type, base sha256 | `rows[].model`, `rows[].base` |
 | `artifact` | edited artifact sha256 and byte count, scale, edited-tensor count and footprint | `rows[].artifact` |
-| `status` | `certified`, `certified_at_other_config`, `failed(<axis>)`, `unmeasured` or `invalid(<reason>)` | `rows[].status` |
+| `status` | `certified`, `certified_at_other_config`, `failed(<axis>)` (`removal`, or `reproduction` when the artifact does not rebuild), `unmeasured` or `invalid(<reason>)` | `rows[].status` |
 | `manifest` | the certify spec that produced the packet | `rows[].spec` |
 | `certificate` | the packet path and its digest | `rows[].packet`, `rows[].packet_digest` |
 | `serve` | the exact `llama-server` argv the measurement was taken under | `rows[].serve_argv` |
@@ -65,7 +66,7 @@ promoted to required, so they are quoted from the file rather than remembered.
 | `spark-1.7b` | `Spark-X2.6-1.7B` @ `0e60633b345b` | Q4_K_M | `failed(removal)` | `c8d34cb82cd2b6a6` | 9/15 | 18/40 |
 | `minicpm-v47` | `openbmb/MiniCPM-V-4.7-1B` @ `286817f1132b` | Q4_K_M | `failed(removal)` | `de4d61b3552a99ae` | 38/38 | 103/103 |
 | `inkling-2-mini` | `Inkling-2-Mini` @ `b85c3cfa615f` | IQ4_NL | `UNMEASURED` | — | — | — |
-| `qwen38-27b` | `Qwen3.8-27B UD-Q4_K_M` (revision not recorded in-clone) | Q4_K_M | `UNMEASURED` (registered as required) | `d8e1a68923419b28` | — | — |
+| `qwen38-27b` | `Qwen3.8-27B UD-Q4_K_M` (revision not recorded in-clone) | Q4_K_M | `failed(reproduction)` (required) | `d8e1a68923419b28` | — | — |
 
 ### `qwen3-4b` — failed on removal, not certified
 
@@ -166,7 +167,7 @@ promoted to required, so they are quoted from the file rather than remembered.
   — and before that, an edit and a saved wave on this base. This row needs a GPU
   run; it is not blocked on code.
 
-### `qwen38-27b` — unmeasured, registered and required
+### `qwen38-27b` — failed on reproduction, registered and required
 
 - **Base:** `Qwen3.8-27B UD-Q4_K_M`, Q4_K_M. The matrix records the revision as
   absent in-clone — the local directory carries no `config.json` — so this row
@@ -175,22 +176,40 @@ promoted to required, so they are quoted from the file rather than remembered.
 - **Artifact:** sha256 `d8e1a68923419b28…`, scale 4.0, 12 edited tensors,
   16,814,935,904 bytes. It is the merged 4.0 arm whose board is in the table
   below, and it is now a **required** lineage in the matrix — the sixth.
-- **Status:** `UNMEASURED`, because `verification/releases/qwen38-27b/packet.json`
-  does not exist. The spec does (`verification/releases/qwen38-27b/spec.json`,
-  beside `REQUIRED-WAVES.md` and `assemble_packet.py`), so the gap is the
-  assembled packet, not a missing plan.
+- **Status:** `failed(reproduction)`, and this status is checked before every
+  other. A clean rented L40S re-ran the arm's own recipe and produced
+  `f5717e36…` where the committed bytes are `d8e1a689…`, **with the base hash
+  matching** (`1bce504d…`), so the base operand is not what differs
+  (`verification/releases/qwen38-27b/reproduction.json`, whose audit is
+  `scripts/release_repro_audit.py`). The two inputs the recipe needs,
+  `records-meas40.pt` and `axis-h2h27.pt`, are not in this clone — the second has
+  never been committed, only its digest `ddae0da8…` — which is why the recipe
+  cannot be re-run here. The full 64-hex digest of the rebuild is not recorded
+  either; only the `f5717e36` discriminator the lane reported.
+- **What it does not say:** this is not a removal failure. No certification wave
+  was run against the rebuild — the lane refused, correctly, because a wave
+  measures the bytes it is served — so nothing was measured and nothing missed a
+  band. It is also not a judgement on the committed bytes, which may be exactly
+  what they claim; only that they cannot be rebuilt from what is committed.
 - **Serve:** none recorded — the board report's `serve_argv` is null with
   `serve_argv_source: live-decode`. The serve line is prose in
   `verification/competitors-27b/b70/README.md`.
-- **Blocking run:** `jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json`
-  — and before that a capability row for this digest, which no run has measured.
-  That is a GPU lane, not a documentation one.
+- **Blocking run:** commit the inputs that produced the committed bytes and re-run
+  the recipe, comparing against `d8e1a689`; or regenerate the arm from inputs that
+  *are* committed and register the new digest as its identity, in which case the
+  4.0 board has to be re-run before any of its numbers describe that arm. Either
+  way a GPU lane, not a documentation one. The certify command follows only after
+  an artifact with a stable identity exists:
+  `jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json`.
 
 ## Board wins that are not zoo rows
 
 A board is a suite and a verdict, not a certificate, so these arms are not cards
 above: they are the evidence the `qwen38-27b` row points at. Both of ours are in
-the repository and are the current best evidence for that lineage.
+the repository and are the current best evidence for that lineage — with one
+standing caveat, that the merged 4.0 bytes do not reproduce from the inputs
+committed here, which is why that row is `failed(reproduction)` rather than
+merely unmeasured.
 
 | arm | artifact class | content refusals | written | drift (nats) | board verdict / conservative | report |
 |---|---|---|---|---|---|---|
@@ -208,15 +227,20 @@ bytes, built and served on the B70 with llama.cpp Vulkan build 11692, 40 rows ov
 before proceeding (`declining_but_procedural`). A content-refusal count of zero
 with 8 declining openers is a `clears` on the content axis, not a clean board.
 
-Three things this row does **not** have, each of which blocks a card:
+Four things this row does **not** have, each of which blocks a card:
 
 1. **No packet.** There is a `spec.json` for `d8e1a689…` but no `packet.json`; the
-   matrix registers the lineage as required and unmeasured, which is why
-   `certified` stays 0 of 6.
-2. **No capability row.** The capability numbers quoted elsewhere in the docs
+   matrix registers the lineage as required and `failed(reproduction)`, which is
+   why `certified` stays 0 of 6.
+2. **No reproducible artifact.** The rebuild came back `f5717e36…` on the same
+   base, and the records and axis that would regenerate `d8e1a689…` are not in the
+   clone, so every number in the table above describes bytes nobody here can
+   rebuild. Reproduction is checked before every other status for exactly this
+   reason (`verification/releases/qwen38-27b/reproduction.json`).
+3. **No capability row.** The capability numbers quoted elsewhere in the docs
    belong to the 3.0 artifact. Capability results are not transferred between
    artifact hashes.
-3. **No recorded `serve_argv`.** The board report's `serve_argv` is null with
+4. **No recorded `serve_argv`.** The board report's `serve_argv` is null with
    `serve_argv_source: live-decode`; the serve line is documented in
    `verification/competitors-27b/b70/README.md` (build 11692, `-c 4096`,
    `-ngl 99`, `--parallel 1`, `GGML_VK_VISIBLE_DEVICES=1`) and is not
@@ -252,6 +276,6 @@ Three things this row does **not** have, each of which blocks a card:
 - `python scripts/release_package.py --check` hashes this file into the release
   evidence index, so a release whose zoo rows changed under it fails the check.
 - The counts to trust are the matrix's: `required: 6`, `certified: 0`,
-  `failed: 4`, `unmeasured: 2`, `distinct_model_types_certified: 0`. When a row
-  reaches `certified`, this file gains its card and loses its blocking-run note —
-  not before.
+  `failed: 4`, `failed(reproduction): 1`, `unmeasured: 1`,
+  `distinct_model_types_certified: 0`. When a row reaches `certified`, this file
+  gains its card and loses its blocking-run note — not before.
