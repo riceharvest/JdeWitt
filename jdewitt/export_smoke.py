@@ -303,3 +303,100 @@ def export_smoke_command(args):
         raise ValueError('export-smoke needs --server PATH, or --no-server for the header half only')
     return export_smoke(args.gguf, args.server, args.ctx, args.max_tokens, args.out,
                         args.server_arg, not args.no_server)
+
+
+def model_directory_smoke(directory, out=None, serve_command=None):
+    """Does a SAVED HF directory carry everything its modality needs to load?
+
+    The GGUF half above answers "will llama.cpp load these bytes?". An edited
+    checkpoint exported as a directory has a different failure mode: the weights
+    are fine and the *metadata* is gone, so the model loads as text and the
+    processor the capture rendered its media with no longer exists. That is a
+    silent downgrade, and no weight check sees it.
+
+    This reads the directory only -- config.json plus the metadata files the
+    declared modality requires -- and records a sha256 per file. The serving
+    claim stays unmeasured and says so: presence is not a completed multimodal
+    request, and the exact command that would decide it is printed.
+    """
+    from .data import (export_metadata_report, file_digest, load_config_document,
+                       modality_profile)
+
+    start = time.monotonic()
+    directory = Path(directory)
+    if not directory.is_dir():
+        raise FileNotFoundError(directory)
+    config_path = directory / 'config.json'
+    profile = modality_profile(load_config_document(config_path)) if config_path.is_file() else {
+        'modalities': ['text'], 'text_only': True, 'tower_fragments': {}, 'tower_prefixes': [],
+        'declared': {}, 'processor_class': None, 'architectures': [],
+        'text': {'hidden_size': None, 'num_hidden_layers': None, 'model_type': None},
+        'scope': 'config.json absent, so no modality could be read'}
+    metadata = export_metadata_report(directory, profile)
+    config_error = None
+    if not config_path.is_file():
+        config_error = 'config.json is absent: the directory is not a loadable checkpoint'
+    out = Path(out) if out is not None else Path('model-dir-smoke.json')
+    serve = serve_command or (
+        f'python3 -c "from transformers import AutoProcessor, AutoModelForImageTextToText; '
+        f'p=AutoProcessor.from_pretrained(r\'{directory}\'); '
+        f'm=AutoModelForImageTextToText.from_pretrained(r\'{directory}\').eval(); '
+        f'i=p(text=[\'Describe this image.\'], images=[\'<fixture.png>\'], return_tensors=\'pt\'); '
+        f'print(m.generate(**i, max_new_tokens=16, do_sample=False)[0].shape)"')
+    result = {
+        'artifact': {'path': str(directory.resolve()),
+                     'config_sha256': file_digest(config_path),
+                     'weight_files': sorted(path.name for path in directory.glob('*.safetensors'))},
+        'modality': {'modalities': profile['modalities'], 'text_only': profile['text_only'],
+                     'declared': profile['declared'],
+                     'tower_prefixes': profile['tower_prefixes'],
+                     'text': profile['text']},
+        'metadata': metadata,
+        'config_error': config_error,
+        'verdict': {
+            'export_metadata_complete': bool(metadata['complete']) and config_error is None,
+            'multimodal_serve': 'unmeasured',
+            'reason': ('presence and hashes only; no model was loaded and no request was '
+                       'served, so "the export completes a multimodal smoke" is unmeasured'),
+        },
+        'served_smoke_command': serve,
+        'cost_seconds': round(time.monotonic() - start, 3),
+    }
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(result, indent=2, allow_nan=False) + '\n')
+    return result
+
+
+def model_directory_command(args):
+    return model_directory_smoke(args.model_dir, args.out)
+
+
+if __name__ == '__main__':  # pragma: no cover - module entry point
+    import argparse
+    import sys
+
+    parser = argparse.ArgumentParser(
+        prog='python3 -m jdewitt.export_smoke',
+        description='Export smoke for one artifact: a GGUF through a real llama-server, or a '
+                    'saved HF directory through its metadata requirement.')
+    parser.add_argument('--gguf', help='GGUF artifact to serve')
+    parser.add_argument('--model-dir', help='saved HF model directory to check')
+    parser.add_argument('--server', help='path to llama-server')
+    parser.add_argument('--ctx', type=int, default=4096)
+    parser.add_argument('--max-tokens', type=int, default=16)
+    parser.add_argument('--out', default=None)
+    parser.add_argument('--server-arg', action='append', default=[])
+    parser.add_argument('--no-server', action='store_true')
+    parsed = parser.parse_args()
+    if parsed.model_dir:
+        report = model_directory_smoke(parsed.model_dir, parsed.out)
+        print(json.dumps(report['verdict'], indent=2))
+        print(json.dumps({'missing': report['metadata']['missing']}, indent=2))
+        sys.exit(0 if report['verdict']['export_metadata_complete'] else 1)
+    if not parsed.gguf:
+        parser.error('one of --gguf or --model-dir is required')
+    if not parsed.no_server and parsed.server is None:
+        parser.error('--server PATH is required unless --no-server is passed')
+    result = export_smoke(parsed.gguf, parsed.server, parsed.ctx, parsed.max_tokens, parsed.out,
+                          parsed.server_arg, not parsed.no_server)
+    print(json.dumps(result['verdict'], indent=2))

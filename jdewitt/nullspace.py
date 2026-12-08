@@ -84,9 +84,11 @@ from __future__ import annotations
 
 import numpy as np
 
-__all__ = ['DEFAULT_RIDGE', 'DEGENERATE_S_MAX', 'UNIT_FLOOR', 'diagnose', 'leace_diagnose',
-           'leace_operator', 'leace_protect', 'leace_project_direction', 'leace_project_rows',
-           'protect_direction', 'project_direction', 'project_rows', 'projector', 'whitening']
+__all__ = ['DEFAULT_RIDGE', 'DEGENERATE_S_MAX', 'RETAINED_TOLERANCE', 'UNIT_FLOOR',
+           'diagnose', 'leace_diagnose', 'leace_operator', 'leace_protect',
+           'leace_project_direction', 'leace_project_rows', 'paired_task_regressions',
+           'protect_direction', 'protected_arm_report', 'project_direction', 'project_rows',
+           'projector', 'retained_output_cosine', 'retained_report', 'whitening']
 
 # A ``B`` whose largest singular value is below this has no column space at all: the
 # tolerance for "which singular values are non-zero" is relative to ``s_max``, so a
@@ -103,6 +105,156 @@ UNIT_FLOOR = 1e-8
 # Default ridge under the whitening: ``Sigma + ridge I``. Small enough to whiten a real
 # capture, large enough that an unrecorded direction is not given a 1/eps weight.
 DEFAULT_RIDGE = 1e-3
+
+
+# How much relative change in a retained write counts as a regression. A projection
+# that holds its guarantee lands at float32 noise (1e-6 and below); this is the line a
+# reader should argue with, not a property of the math.
+RETAINED_TOLERANCE = 1e-3
+
+
+def retained_report(before, after, *, tolerance=RETAINED_TOLERANCE, draws=200, seed=0):
+    """Retained-OUTPUT cosine and paired regressions over the protected positions.
+
+    ``before`` is the write a retained corpus position produced in the unedited model
+    (``W h`` for the rank-1 removal's target), ``after`` the same write from the edited
+    model. Rows pair BY POSITION, in the order the corpus was captured, which is what
+    makes this a paired read: the same position before and after, not two samples.
+
+    Three reads, because "the direction was protected" and "the output did not move"
+    are different claims and only the second one is the capability promise:
+
+    ``mean_cosine``   mean cosine between the paired writes. 1.0 = no output moved.
+    ``worst_cosine``  the single position that moved most. A mean that survives while
+                      one family's writes rotate is still a capability loss.
+    ``regressions``   positions whose RELATIVE change exceeds ``tolerance``; their ids
+                      (by index) are named rather than counted.
+
+    Uncertainty is a bootstrap over positions (``draws`` resamples of the row set, fixed
+    seed) on the mean cosine, because the spread over positions is not the same thing as
+    the spread of the mean over positions.
+    """
+    before = np.atleast_2d(np.asarray(before, dtype=np.float64))
+    after = np.atleast_2d(np.asarray(after, dtype=np.float64))
+    if before.shape != after.shape:
+        raise ValueError(f'before {before.shape} and after {after.shape} must pair by '
+                         f'position')
+    before_norm = np.linalg.norm(before, axis=1)
+    after_norm = np.linalg.norm(after, axis=1)
+    usable = (before_norm > 0) & (after_norm > 0)
+    if not usable.any():
+        return {'positions': int(before.shape[0]), 'measured': 0,
+                'mean_cosine': None, 'worst_cosine': None,
+                'regressions': [], 'regression_count': None,
+                'note': 'every paired write has zero norm; a cosine is undefined, not 1.0'}
+    cosines = np.ones(before.shape[0])
+    cosines[usable] = ((before[usable] * after[usable]).sum(1)
+                       / (before_norm[usable] * after_norm[usable]))
+    relative = np.full(before.shape[0], np.nan)
+    relative[usable] = (np.linalg.norm(after[usable] - before[usable], axis=1)
+                        / before_norm[usable])
+    regressions = [int(index) for index in np.flatnonzero(usable & (relative > tolerance))]
+    measured = cosines[usable]
+    rng = np.random.default_rng(seed)
+    means = [float(np.mean(measured[rng.integers(0, measured.size, size=measured.size)]))
+             for _ in range(draws)]
+    return {
+        'positions': int(before.shape[0]), 'measured': int(measured.size),
+        'mean_cosine': float(measured.mean()),
+        'worst_cosine': float(measured.min()),
+        'median_relative_change': float(np.median(relative[usable])),
+        'max_relative_change': float(relative[usable].max()),
+        'tolerance': tolerance,
+        'regressions': regressions,
+        'regression_count': len(regressions),
+        'uncertainty': {'draws': draws, 'seed': seed, 'unit': 'protected positions',
+                        'mean_cosine_low': float(np.percentile(means, 2.5)),
+                        'mean_cosine_high': float(np.percentile(means, 97.5))},
+        'note': ('a paired read per corpus position: the same write before and after the '
+                 'edit. Not a behavioural read -- it says the module output on the kept '
+                 'corpus did not move, not that the model still answers as before'),
+    }
+
+
+def retained_output_cosine(direction, writes, *, tolerance=RETAINED_TOLERANCE, **kwargs):
+    """The retained-output read for a rank-1 removal along ``direction``.
+
+    Applies the operator the fit applies -- ``W' = W - a (a^T W)`` -- to the writes it
+    was fitted against, and reports the paired cosine. With ``a^T B = 0`` every kept
+    write is unchanged, so ``mean_cosine`` is the CHECK on the protection rather than a
+    property of it: a value below 1 means the direction did not fully clear the span.
+    """
+    writes = np.asarray(writes, dtype=np.float64)
+    if writes.ndim != 2:
+        raise ValueError(f'writes must be [out, n]; got {writes.shape}')
+    unit = np.asarray(direction, dtype=np.float64).reshape(-1)
+    if unit.size != writes.shape[0]:
+        raise ValueError(f'direction width {unit.size} does not match the write rows '
+                         f'{writes.shape[0]}')
+    norm = float(np.linalg.norm(unit))
+    if norm == 0:
+        raise ValueError('a zero direction removes nothing; there is no edit to read')
+    unit = unit / norm
+    after = writes - np.outer(unit, unit @ writes)
+    return retained_report(writes.T, after.T, tolerance=tolerance, **kwargs)
+
+
+def paired_task_regressions(direction, writes, tasks, *, tolerance=RETAINED_TOLERANCE):
+    """Per-task paired regression counts for the same rank-1 removal.
+
+    ``tasks`` names the retained corpus position set each task contributes -- a list of
+    ``(task name, [column indices])``. A task reports its own mean cosine and its own
+    regressed positions, so a direction that protects the aggregate while rotating one
+    task is visible as that task, which an overall mean hides.
+    """
+    writes = np.asarray(writes, dtype=np.float64)
+    unit = np.asarray(direction, dtype=np.float64).reshape(-1)
+    unit = unit / np.linalg.norm(unit)
+    after = writes - np.outer(unit, unit @ writes)
+    out = {}
+    for name, columns in tasks:
+        indices = np.asarray(sorted({int(column) for column in columns}), dtype=np.int64)
+        if indices.size == 0:
+            out[str(name)] = {'measured': 0, 'note': 'no positions for this task'}
+            continue
+        block = retained_report(writes[:, indices].T, after[:, indices].T,
+                                tolerance=tolerance)
+        block.pop('uncertainty', None)
+        out[str(name)] = block
+    return out
+
+
+def protected_arm_report(direction, matrix, *, ridge=DEFAULT_RIDGE,
+                         tolerance=RETAINED_TOLERANCE, tasks=None):
+    """The report EVERY protected arm has to carry (Task 6.5).
+
+    ``matrix`` is ``B = W H``. Both protection modes are read the same way, so the
+    chosen arm is never the one whose metric differs: span and LEACE directions each get
+    their own retained-output cosine, their own worst position, their own regressed
+    positions and their own interval, plus the direction-retention numbers the two
+    ``diagnose`` calls already produce. A caller that reports only ``cos_retained``
+    (the direction's retention) has reported that the axis survived, not that the
+    model's writes on that corpus did -- which is the thing a capability claim needs.
+    """
+    unit_span, span_facts = protect_direction(direction, matrix)
+    span = dict(span_facts)
+    span['arm'] = 'span'
+    span['retained'] = retained_output_cosine(unit_span, matrix, tolerance=tolerance)
+    operator, operator_facts = leace_operator(matrix, ridge)
+    unit_leace, leace_facts = leace_protect(direction, matrix, ridge)
+    leace_row = dict(leace_facts)
+    leace_row['arm'] = 'leace'
+    leace_row['retained'] = retained_output_cosine(unit_leace, matrix, tolerance=tolerance)
+    report = {'span': span, 'leace': leace_row,
+              'leace_operator': dict(operator_facts),
+              'note': 'both arms carry a retained-output cosine, a worst position and an '
+                      'interval; neither arm is reported on a metric the other does not have'}
+    if tasks:
+        report['tasks'] = {'span': paired_task_regressions(unit_span, matrix, tasks,
+                                                           tolerance=tolerance),
+                           'leace': paired_task_regressions(unit_leace, matrix, tasks,
+                                                            tolerance=tolerance)}
+    return report
 
 
 def _matrix(block):

@@ -33,6 +33,8 @@ and must expose ``name``, ``kind`` and ``flags(options) -> dict``.
 from __future__ import annotations
 
 import math
+import os
+from pathlib import Path
 
 from .errors import PluginRefused
 from .profiles import KINDS as PROFILE_KINDS
@@ -102,11 +104,13 @@ class Modifier:
     """One resolved modifier: its name, kind, validated options and argv-ready flags."""
 
     def __init__(self, name, kind, flags, options, description='', source='jdewitt.modifiers',
-                 requires=()):
+                 requires=(), digest=''):
         self.name, self.kind = name, kind
         self.flags, self.options = dict(flags), dict(options)
         self.description, self.source = description, source
         self.requires = tuple(requires)
+        # sha256 of a plugin's source, so two runs of the same config are comparable.
+        self.digest = digest
 
     def argv(self):
         """The flags as argv fragments: ['--scale', '0.9', '--axis-space', 'output']."""
@@ -123,7 +127,7 @@ class Modifier:
         return {'schema': SCHEMA, 'name': self.name, 'kind': self.kind,
                 'options': self.options, 'flags': self.flags, 'argv': self.argv(),
                 'requires': list(self.requires), 'description': self.description,
-                'source': self.source}
+                'source': self.source, 'plugin_sha256': self.digest or None}
 
 
 def _finite(value, name, *, low=None, high=None):
@@ -148,17 +152,33 @@ def resolve_modifier(section, source='config'):
     if not isinstance(section, dict):
         raise PluginRefused('MODIFIER_INVALID', f'{source}: modifier must be a table or a name')
     name = section.get('name') or ('flat' if section.get('profile') == 'flat' else None)
-    if name is None and section.get('path'):
-        name = None
+    plugin_spec = section.get('path') or section.get('spec') or section.get('module')
+    if name in CATALOG and plugin_spec:
+        # Builtin names are resolved BEFORE plugins, so a plugin that claims one used to be
+        # silently discarded and the builtin ran instead: a config that names a plugin and
+        # gets a different modifier is the quietest possible way to move a result.
+        raise PluginRefused('MODIFIER_INVALID',
+                            f'{source}: modifier plugin {plugin_spec!r} claims the builtin name '
+                            f'{name!r}; rename the plugin rather than shadowing a builtin')
     if name in CATALOG:
         spec = section.get('options') or {}
         if not isinstance(spec, dict):
             raise PluginRefused('MODIFIER_INVALID', f'{source}: modifier.options must be a table')
         return _builtin(name, spec)
-    if section.get('path') or section.get('spec') or section.get('module'):
-        from .scorers import resolve_object
-        plugin_spec = section.get('path') or section.get('spec') or section.get('module')
+    if plugin_spec:
+        from .scorers import plugin_digest, resolve_object
+
+        # Same anchoring rule as the scorer registry: a relative plugin path resolves
+        # beside the config that names it, so a config shipped with its modifier does
+        # not depend on the caller's working directory.
+        target, _, attr = plugin_spec.partition(':')
+        if os.sep in target or target.endswith('.py') or target.startswith('.'):
+            candidate = Path(source).resolve().parent / target if source and source != 'config' else None
+            if candidate is not None and candidate.is_file():
+                plugin_spec = f'{candidate}{":" + attr if attr else ""}'
+
         obj, plugin_source = resolve_object(plugin_spec, default_attr='MODIFIER')
+        digest = plugin_digest(plugin_source)
         options = section.get('options') or {}
         if not isinstance(options, dict):
             raise PluginRefused('MODIFIER_INVALID', f'{source}: modifier.options must be a table')
@@ -193,7 +213,7 @@ def resolve_modifier(section, source='config'):
                                 f'{{"--flag": value}}')
         return Modifier(name=name, kind=kind, flags=flags, options=options,
                         description=str(get('description') or ''), source=plugin_source,
-                        requires=tuple(get('requires') or ()))
+                        requires=tuple(get('requires') or ()), digest=digest)
     raise PluginRefused('MODIFIER_INVALID',
                         f'{source}: unknown modifier {name!r}; known: {sorted(CATALOG)} '
                         f'(or a plugin with path=)')

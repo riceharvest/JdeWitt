@@ -20,6 +20,12 @@ SOURCES = {
     'router-prebias': ['https://github.com/p-e-w/heretic/issues/322'],
     'sae': ['https://github.com/elder-plinius/OBLITERATUS'],
     'nullspace': ['https://arxiv.org/abs/2506.07022'],
+    # Phase 6 method-parity rows. transport and cones have in-tree sources; the other
+    # two have none, which is what their status says rather than a citation-shaped gap.
+    'transport': ['https://github.com/p-e-w/heretic/issues/217'],
+    'cones': ['https://arxiv.org/abs/2502.17420'],
+    'reextract': [],
+    'sra': [],
 }
 DIRECTION_METHODS = {'directional','projected','mpoa','svd','whitened-svd','som','leace','nullspace'}
 # Methods whose operator is a plain per-layer projection, so a per-layer
@@ -29,16 +35,38 @@ PROFILE_METHODS = DIRECTION_METHODS - {'leace'}
 LAYER_PROFILES = ('searched', 'discriminative')
 IMPLEMENTED = DIRECTION_METHODS | {'ara'}
 TRAINING_METHODS = {'sft','dpo'}
+# Fitted only in the parity lab (`jdewitt.methodparity`), where the operator can be
+# scored against a fixture with a known answer. NOT an edit path: no CLI flag reaches
+# them, and the catalogue says so instead of implying a capability.
+LAB_REFERENCE = {'transport', 'cones', 'reextract'}
+# Refused, with the reason recorded: 'sra' is named by the competitor audit with no
+# mechanism attached, so implementing it would be inventing an operator.
+REJECTED = {'sra': 'no primary-source description of the operator is present in this tree; '
+                   'an implementation would be a guess, so the row is a refusal, not a match'}
 
 
 def method_catalog():
     return {'scope': 'Explicit implementations, not guarantees of refusal removal or exact paper reproduction.',
-            'methods': {name: {'status': 'implemented' if name in IMPLEMENTED | TRAINING_METHODS else 'researched-not-implemented',
+            'methods': {name: {'status': ('implemented' if name in IMPLEMENTED | TRAINING_METHODS
+                                          else 'rejected' if name in REJECTED
+                                          else 'lab-reference-only' if name in LAB_REFERENCE
+                                          else 'researched-not-implemented'),
                                'sources': urls, 'full_model_b70_verified': False,
-                               'entrypoint': 'run' if name in IMPLEMENTED else 'train' if name in TRAINING_METHODS else None,
+                               'entrypoint': ('run' if name in IMPLEMENTED
+                                              else 'train' if name in TRAINING_METHODS
+                                              else 'python3 -m jdewitt.methodparity.lab'
+                                              if name in LAB_REFERENCE else None),
                                'notes': {'som': 'Deterministic 1-D SOM over harmful family means, then subtract harmless centroid; orthonormalized directions.',
                                          'leace': 'Linear covariance erasure, no affine mean-restoration term.',
                                          'ara': 'Bounded KNN low-rank module-I/O optimization, then layer-strength search; dense modules only.',
+                                         'transport': 'Entropic transport plan between the harmful and harmless family clouds, then the '
+                                                      'leading singular vectors of the mass-weighted displacement. Fitted and scored in '
+                                                      'jdewitt.methodparity; not wired to an edit flag.',
+                                         'cones': 'Nonnegative combination of family contrasts with the most energy (concept cone). '
+                                                  'Refuses when every family contrast cancels rather than returning the mean.',
+                                         'reextract': 'Iterative re-extraction: refit the residual contrast after removing what was '
+                                                      'already fitted. Identical to the mean-difference fit at rank 1 by construction.',
+                                         'sra': REJECTED['sra'],
                                          'rdo': 'Selector, not an edit: fits an axis (jdewitt.rdo; the paper\'s idea, not its operator). '
                                                 'The P4f merged-bytes ladder did not show lower drift at equal removal beyond the '
                                                 'ladder noise on Spark 1.7B Q4_K_M, so it stays an axis source, not an implemented edit. '
@@ -57,6 +85,15 @@ def method_catalog():
                                   'rather than compounding with it. Not available to leace or ara, which carry their own factors.'},
             'strength': {'hard_bound': MAX_STRENGTH, 'default_search_range': [0., 1.5],
                          'note': 'The bound is not the search range; a run must ask for a wider range explicitly.'},
+            'parity_lab': {
+                'module': 'jdewitt.methodparity',
+                'report': 'verification/p6-method-lab/report.json',
+                'protocol': 'One planted operand set, one metric set (recovery / removal / retained / '
+                            'worst retained), three seeds, family-level bootstrap. Every method the '
+                            'plan names is a row: measured on the fixture, or unmeasured with its '
+                            'command. No row is a behavioural parity claim.',
+                'no_edit_flag': sorted(LAB_REFERENCE),
+            },
             'not_verified': ['that any of this removes refusals on a real checkpoint',
                              'that the read side is more effective than the write-back side, or by how much',
                              'that the discriminative profile beats a searched shape on a real model',

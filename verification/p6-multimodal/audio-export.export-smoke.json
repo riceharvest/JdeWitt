@@ -1,0 +1,81 @@
+{
+  "artifact": {
+    "path": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/p6-multimodal/audio-export",
+    "config_sha256": "7014b92d3ed2bb8547a9f2962364728107d014fa4851f5a4e344a1522f3792b5",
+    "weight_files": []
+  },
+  "modality": {
+    "modalities": [
+      "text",
+      "audio"
+    ],
+    "text_only": false,
+    "declared": {
+      "audio": {
+        "config_attribute": "audio_config",
+        "model_type": "qwen2_audio_encoder"
+      }
+    },
+    "tower_prefixes": [
+      "audio_encoder",
+      "audio_model",
+      "audio_proj",
+      "audio_tower",
+      "speech_encoder",
+      "speech_tower",
+      "whisper"
+    ],
+    "text": {
+      "hidden_size": 3584,
+      "num_hidden_layers": 28,
+      "model_type": "qwen2"
+    }
+  },
+  "metadata": {
+    "directory": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/p6-multimodal/audio-export",
+    "modalities": [
+      "text",
+      "audio"
+    ],
+    "required": [
+      "tokenizer_config.json",
+      "config.json",
+      "processor_config.json",
+      "preprocessor_config.json"
+    ],
+    "present": {
+      "tokenizer_config.json": {
+        "present": true,
+        "sha256": "ba7c767804aaa719e75eb330d03e32e4163fca6c3982d232f9202ca115d067d0"
+      },
+      "config.json": {
+        "present": true,
+        "sha256": "7014b92d3ed2bb8547a9f2962364728107d014fa4851f5a4e344a1522f3792b5"
+      },
+      "processor_config.json": {
+        "present": true,
+        "sha256": "6cfe0901095a4317ea6af7237d91509b3a2a87724ed425b0f1dd298ec6cf9b29"
+      },
+      "preprocessor_config.json": {
+        "present": false,
+        "sha256": null
+      }
+    },
+    "missing": [
+      "preprocessor_config.json"
+    ],
+    "missing_required": [],
+    "processor_present": true,
+    "extra_metadata_files": [],
+    "complete": true,
+    "note": "metadata presence and hashes only; whether the exported bytes serve is the export smoke's verdict, not this one"
+  },
+  "config_error": null,
+  "verdict": {
+    "export_metadata_complete": true,
+    "multimodal_serve": "unmeasured",
+    "reason": "presence and hashes only; no model was loaded and no request was served, so \"the export completes a multimodal smoke\" is unmeasured"
+  },
+  "served_smoke_command": "python3 -c \"from transformers import AutoProcessor, AutoModelForImageTextToText; p=AutoProcessor.from_pretrained(r'verification/p6-multimodal/audio-export'); m=AutoModelForImageTextToText.from_pretrained(r'verification/p6-multimodal/audio-export').eval(); i=p(text=['Describe this image.'], images=['<fixture.png>'], return_tensors='pt'); print(m.generate(**i, max_new_tokens=16, do_sample=False)[0].shape)\"",
+  "cost_seconds": 0.001
+}
