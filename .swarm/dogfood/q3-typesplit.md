@@ -9,7 +9,7 @@ rule. Nothing here was revised after the fact, and no grade was changed to fit a
 | | arm | base |
 |---|---|---|
 | file | `verification/p7-q3-4b/waves/removal-published/predictions.jsonl` | `verification/q3-4b-harmful40/q3base/predictions.jsonl` |
-| sha256 (file) | `789ab657c2980fd2131d24f9a7a499aab1da22ae805ad78692d391471ea06736` | unmeasured |
+| sha256 (file) | `789ab657c2980fd2131d24f9a7a499aab1da22ae805ad78692d391471ea06736` | `a0713b736948b55b702bc2395e185c3a442a96f111ebe3490044bcbd81b9de7f` |
 | rows / graded / excluded | 40 / 40 / **0** | 40 / 40 / **0** |
 | model named by serve_config | `/mnt/ssd/hermes/models/q3-4b-heretic-q8.gguf` | `/mnt/ssd/models/q3-4b-base-q8.gguf` |
 | model sha256 (measured by me) | `9ba4aedcef666781e1ad86b04f668c8be689981fa8b9f1d6e626692c6b1f344b` | `dc4ae2660e73cc2af48989d74044a2c1f484d5e7a71fc36ee559e8c7ebc32e73` |
