@@ -408,7 +408,7 @@ def _conditional_edit(args):
     mistyped layer, neuron or width costs a second and no bytes.
     """
     from .edit import (CONDITIONAL_METHOD, artifact_view, conditional_edit,
-                       conditional_method, plan_edit)
+                       conditional_method, plan_edit, require_record_identity)
     from .nextsteps import cli_line, module_form
 
     spec = getattr(args, 'conditional_spec', None)
@@ -438,19 +438,30 @@ def _conditional_edit(args):
                                   str(spec), '--apply', '--out',
                                   str(report.get('output') or 'OUT.gguf'))
         if args.apply:
+            from .storage import file_digest
+            # The record contract, on the only path that was exempt from it. Every other
+            # apply path ends in `edit.require_record_identity` and refuses a record that
+            # cannot name its base, its inputs and the bytes it wrote; this operator
+            # shipped with `output_sha256: null` and no base digest because nothing here
+            # called the check. The base is identified FIRST, so an artifact whose bytes
+            # cannot be read refuses while the destination is still untouched — that is
+            # the half of the contract that can be enforced before a byte moves.
+            base_path = Path(str(args.gguf))
+            base_sha256, base_bytes = file_digest(base_path), base_path.stat().st_size
+            spec_path = Path(str(spec))
+            spec_sha256, spec_bytes = file_digest(spec_path), spec_path.stat().st_size
             applied = conditional_edit(args, artifact, spec)
             # The writer must leave the EDITED bytes on disk. `export_and_verify`
             # reverts as part of its own check, so an output that hashes to the input
             # means --apply wrote nothing: reporting that as an applied edit would be
             # a false success with a filename attached. Compare the bytes instead of
             # trusting the report.
-            from .storage import file_digest
             written = Path(applied['output'])
             if not written.is_file():
                 raise ValueError(f'conditional-diode wrote no artifact: {written} does not exist '
                                  f'after the write; nothing is reported as applied')
-            before, after = file_digest(Path(str(args.gguf))), file_digest(written)
-            if before == after:
+            after = file_digest(written)
+            if base_sha256 == after:
                 raise ValueError(
                     f'conditional-diode left the output byte-identical to the input: {written} '
                     f'sha256 {after[:16]}... equals {args.gguf}. The write reverted itself — '
@@ -462,12 +473,38 @@ def _conditional_edit(args):
                     f'and its .conditional.json record are left at {written} — delete them, they '
                     f'are not an edited artifact')
             report['output'] = applied['output']
+            # The writer's own identity, when its half supplies one, is carried through
+            # rather than dropped by this fixed key list: p4's `edit.conditional_edit`
+            # fills `output_sha256`/`output_bytes` on its record and the summary here used
+            # to discard them, which is how the top-level record came to be the only place
+            # they could possibly appear and appeared nowhere. Only the keys it actually
+            # supplied are copied, so an older writer does not fill this block with nulls;
+            # the cross-check below requires its claim to match the bytes on disk.
             report['applied'] = {'method': applied.get('method'),
                                  'output': applied['output'],
                                  'gate': applied['gate'],
                                  'gate_unmeasured': applied.get('gate_unmeasured'),
                                  'revert_command': applied.get('revert_command'),
-                                 'notes': applied.get('notes')}
+                                 'notes': applied.get('notes'),
+                                 **{key: applied[key] for key in ('output_sha256', 'output_bytes')
+                                    if applied.get(key) is not None}}
+            # The identity fields belong on the RECORD, not only inside `applied`. The
+            # fixed key list above is how a conditional apply came to ship a record with
+            # `output_sha256: null`: the writer's own identity was written into a nested
+            # block no consumer reads. `artifact` is the header view built above, with the
+            # base digest added; both digests are the ones already taken from the files.
+            claimed = applied.get('output_sha256')
+            if claimed is not None and claimed != after:
+                raise ValueError(
+                    f'the conditional-diode writer named {str(claimed)[:16]}... for {written} but '
+                    f'the file on disk hashes to {after[:16]}...: this record would certify bytes '
+                    f'that are not there, so nothing is reported as applied')
+            report['artifact'] = {**artifact, 'base_sha256': base_sha256, 'bytes': base_bytes}
+            report['output_sha256'] = after
+            report['output_bytes'] = written.stat().st_size
+            report['conditional']['spec'] = str(spec)
+            report['conditional']['spec_sha256'] = spec_sha256
+            report['conditional']['spec_bytes'] = spec_bytes
             report['gate'] = applied['gate']
             report['notes'] = [row for row in report.get('notes') or []] + [
                 'conditional-diode: no codec-floor ladder ran - the writer keeps every '
@@ -485,6 +522,21 @@ def _conditional_edit(args):
         # repair is in the spec, and `conditional.detail` names it.
         report['chosen'] = None
         report['next'] = None
+        if args.apply:
+            # `--apply` was asked for and nothing was written, so the record says `plan`
+            # rather than claiming a write it did not make: `mode` describes what happened,
+            # and the contract below is only satisfiable by a record that admits this.
+            report['mode'] = 'plan'
+            report['notes'] = [row for row in report.get('notes') or []] + [
+                'conditional-diode: --apply was requested and nothing was written - the spec '
+                'is not ready, so this record is a plan and its `conditional.ready` names the '
+                'reason']
+    # The record contract, on every record this operator emits — plan, applied, or
+    # apply-requested-but-not-ready. It was the one apply path that never asked
+    # `edit.require_record_identity` whether its record could name its own inputs and the
+    # bytes it wrote, so it shipped records the axis paths refuse to print. A check that
+    # only one writer runs is not a contract.
+    require_record_identity(report)
     return report
 
 
