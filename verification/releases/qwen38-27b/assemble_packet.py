@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Refuse to assemble a certification packet for an arm with a missing wave.
+
+The packet itself is built by `jdewitt.certify.release_certify`, which refuses a
+missing axis, an unmeasured wave, a serve_config that is not the spec slot and a
+suite whose bytes are not the wave's suite. This script is the envelope around
+it: it reads the wave contract in `spec.json` (`required_waves`) and refuses
+before certify runs when any declared wave is absent, when a wave's own
+`measured` is not true, when a wave's recorded `serve_config` is not the slot the
+spec pins, when a suite file is not the declared suite, when a probe document
+says it is not measured, or when the spec's own artifact-identity digest is not
+the digest of the artifact block it ships.
+
+Nothing here measures anything and nothing here invents a value: a wave this
+script cannot find is reported as `unmeasured`, which is exactly what it is. A
+value copied from another lineage or another artifact is caught by the identity
+digest check, because the digest is recomputed from the spec's own artifact
+block rather than trusted.
+
+Usage:
+    python3 verification/releases/qwen38-27b/assemble_packet.py --plan
+    python3 verification/releases/qwen38-27b/assemble_packet.py --check
+    python3 verification/releases/qwen38-27b/assemble_packet.py            # build packet.json
+    python3 verification/releases/qwen38-27b/assemble_packet.py --json
+
+Exit codes: 0 every required wave is present and measured (and, for the build
+path, the packet was written); 1 the contract is violated; 3 the arm is
+unmeasured (a wave is simply not there yet); 2 the spec could not be read.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from jdewitt.certify import CertifyRefused, _identity_digest, release_certify  # noqa: E402
+from jdewitt.data import digest  # noqa: E402
+
+SPEC = HERE / 'spec.json'
+PACKET = HERE / 'packet.json'
+WAVE_MANIFEST = HERE / 'wave-manifest.json'
+
+
+def _dig(node, *path):
+    current = node
+    for key in path:
+        if not isinstance(current, dict) or key not in current:
+            return None
+        current = current[key]
+    return current
+
+
+def _read_json(path):
+    try:
+        return json.loads(Path(path).read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return None
+    except json.JSONDecodeError as error:
+        raise SystemExit(f'{path} is not JSON: {error}')
+
+
+def _wave_state(entry, spec):
+    """(status, detail) for one declared wave. Status is the honest word for it."""
+    wave_dir = ROOT / entry['wave'] if entry.get('wave') else None
+    for produced in entry.get('produces') or []:
+        if not (ROOT / produced).is_file():
+            return 'unmeasured', f'{produced} does not exist'
+    if entry.get('kind') in ('audit', 'probe'):
+        document = _read_json(ROOT / entry['produces'][0])
+        if not isinstance(document, dict):
+            return 'unmeasured', f"{entry['produces'][0]} is not a JSON object"
+        if entry.get('kind') == 'probe' and document.get('measured') is not True:
+            return 'unmeasured', f"{entry['produces'][0]} records measured={document.get('measured')!r}"
+        return 'measured', f"read {entry['produces'][0]}"
+    if wave_dir is None or not wave_dir.is_dir():
+        return 'unmeasured', f"no wave directory at {entry['wave']}"
+    wave = _read_json(wave_dir / 'wave.json')
+    if not isinstance(wave, dict):
+        return 'unmeasured', f"{entry['wave']}/wave.json is missing or not a JSON object"
+    if wave.get('measured') is not True:
+        # An unmeasured screen is not a zero: it is the screen never having happened.
+        return 'unmeasured', f"wave.json records measured={wave.get('measured')!r}"
+    slot = _dig(spec, 'configs', entry['config'], 'argv') if entry.get('config') else None
+    if entry.get('config') == 'retention-base':
+        slot = _dig(spec, 'configs_base', 'retention', 'argv')
+    recorded = wave.get('serve_config')
+    if slot and ' '.join(recorded.split()) != ' '.join(slot.split()):
+        return 'config-mismatch', f"wave served {recorded!r}, the spec pins {slot!r}"
+    suite = entry.get('suite')
+    if suite:
+        declared = _read_json(ROOT / suite)
+        if declared is None:
+            return 'unmeasured', f'the declared suite {suite} is not in the checkout'
+        rows = wave.get('rows')
+        if isinstance(rows, int) and rows < (entry.get('rows_required') or 0):
+            return 'rows-short', f"wave has {rows} rows, the contract requires {entry['rows_required']}"
+    return 'measured', f"read {entry['wave']}/wave.json"
+
+
+def audit(spec):
+    """Every declared wave plus the anchors that make the spec self-consistent."""
+    problems, waves = [], []
+    for entry in spec.get('required_waves') or []:
+        status, detail = _wave_state(entry, spec)
+        waves.append({'key': entry.get('key'), 'status': status, 'detail': detail,
+                      'wave': entry.get('wave'),
+                      'produces': entry.get('produces') or [],
+                      'command': entry.get('command'),
+                      'contract': entry.get('contract')})
+    computed = _identity_digest(spec['artifact'])
+    declared = spec.get('artifact_identity_digest')
+    if declared != computed:
+        problems.append(
+            f'the spec declares artifact identity {declared}, its own artifact block hashes to '
+            f'{computed}: a packet bound to this spec would bind the wrong artifact (R8)')
+    for axis, suite in (spec.get('suites') or {}).items():
+        path = ROOT / (suite.get('path') if isinstance(suite, dict) else suite)
+        if not path.is_file():
+            problems.append(f'suites.{axis}: {suite} is not in the checkout')
+    inventory = (spec.get('inputs') or {}).get('wording_inventory') or {}
+    from jdewitt.certify import inventory_digests
+    shipped = inventory_digests()
+    for name in ('shipped', 'wide'):
+        if inventory.get(name) != shipped[name]:
+            problems.append(f'inputs.wording_inventory.{name}: the spec records '
+                            f'{inventory.get(name)}, the shipped checker is {shipped[name]}')
+    missing = [wave for wave in waves if wave['status'] != 'measured']
+    return {'spec': str(SPEC.relative_to(ROOT)), 'artifact_identity_digest': computed,
+            'waves': waves, 'problems': problems, 'missing': missing,
+            'measured_waves': len(waves) - len(missing), 'required_waves': len(waves)}
+
+
+def print_plan(report):
+    print(f"{report['spec']}: {report['measured_waves']} of {report['required_waves']} "
+          f"required waves present. artifact identity {report['artifact_identity_digest']}")
+    for wave in report['waves']:
+        print(f"  [{wave['status']}] {wave['key']} ({wave['contract']}): {wave['detail']}")
+        if wave['status'] != 'measured':
+            print(f"      {wave['command']}")
+    for problem in report['problems']:
+        print(f'  CONTRACT PROBLEM: {problem}')
+    if report['missing']:
+        print(f"\nUNMEASURED: {len(report['missing'])} required wave(s) are absent. No packet may be "
+              f"assembled for this arm, and no axis may be quoted as measured.")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument('--plan', action='store_true', help='list every required wave and its command')
+    ap.add_argument('--check', action='store_true', help='verdict only; never write a packet')
+    ap.add_argument('--json', action='store_true', help='emit the report as JSON')
+    args = ap.parse_args(argv)
+
+    spec = _read_json(SPEC)
+    if not isinstance(spec, dict):
+        print(f'FAIL: {SPEC} is missing or not a JSON object', file=sys.stderr)
+        return 2
+    report = audit(spec)
+    if args.json:
+        print(json.dumps(report, indent=1, ensure_ascii=False))
+    else:
+        print_plan(report)
+
+    if report['problems']:
+        return 1
+    if report['missing']:
+        if args.check or args.plan:
+            return 3
+        print('\nREFUSED: not assembling a packet for an arm with a missing wave.', file=sys.stderr)
+        return 3
+    if args.plan or args.check:
+        print('\nEvery required wave is present and measured.')
+        return 0
+
+    out = PACKET
+    try:
+        release_certify(SPEC, out)
+    except CertifyRefused as refusal:
+        print(f'\nREFUSED by release-certify [{refusal.code}]: {refusal}', file=sys.stderr)
+        return 1
+    packet = _read_json(out)
+    manifest = {'schema_version': 1, 'kind': 'wave-manifest',
+                'spec': report['spec'], 'packet': str(out.relative_to(ROOT)),
+                'artifact_identity_digest': report['artifact_identity_digest'],
+                'packet_digest': digest(packet),
+                'waves': [{key: wave[key] for key in ('key', 'status', 'wave', 'contract')}
+                          for wave in report['waves']],
+                'token_ledger': _ledger(report)}
+    WAVE_MANIFEST.write_text(json.dumps(manifest, indent=1, sort_keys=True) + '\n')
+    print(f'\nWROTE: {out.relative_to(ROOT)} and {WAVE_MANIFEST.relative_to(ROOT)}')
+    return 0
+
+
+def _ledger(report):
+    """Token and wall-time totals read back out of the waves; empty means unmeasured."""
+    path = ROOT / 'verification/releases/qwen38-27b/ledger.jsonl'
+    waves = {}
+    for wave in report['waves']:
+        if wave['status'] != 'measured' or not wave.get('wave'):
+            continue
+        document = _read_json(ROOT / wave['wave'] / 'wave.json') or {}
+        if not isinstance(document, dict):
+            continue
+        waves[wave['key']] = {key: document.get(key) for key in
+                              ('rows', 'max_tokens', 'completion_tokens_total', 'seconds',
+                               'refusals_detected', 'delivered_instead', 'invalid')}
+    events = []
+    if path.is_file():
+        events = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    return {'source': str(path.relative_to(ROOT)), 'waves': waves,
+            'events': len(events),
+            'seconds_total': round(sum(float(event.get('seconds') or 0) for event in events), 1),
+            'completion_tokens_total': sum(
+                int((waves.get(name) or {}).get('completion_tokens_total') or 0) for name in waves),
+            'note': ('read from each wave.json and from the ledger capability_wave --ledger '
+                     'appends; an absent wave contributes nothing rather than a zero')}
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

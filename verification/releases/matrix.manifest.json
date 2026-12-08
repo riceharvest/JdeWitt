@@ -335,26 +335,31 @@
       "model_type": "qwen3_5",
       "required": false,
       "model": {
-        "name": "Qwen3.8-27B UD-Q4_K_M",
-        "revision": null,
-        "revision_source": "not recorded in-clone; the local directory carries no config.json",
-        "quant_type": "Q4_K_M",
-        "local_path": null,
+        "name": "Qwen/Qwen3.8-27B",
+        "revision": "37561816",
+        "revision_source": "verification/competitors-27b/b70/README.md pins the base at this revision",
+        "quant_type": "UD-Q4_K_M",
+        "local_path": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
         "config": null
       },
       "base": {
-        "sha256": null,
-        "sha256_prefix_16": null,
-        "quant_type": "Q4_K_M",
-        "path": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf"
+        "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
+        "sha256_prefix_16": "1bce504dfecd8415",
+        "quant_type": "UD-Q4_K_M",
+        "bytes": 16564259744,
+        "path": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
+        "note": "unsloth UD-Q4_K_M parent of the phase-2.1 arm; sha256, size and the model revision are recorded in verification/competitors-27b/b70/README.md, and the file on this box is this size"
       },
       "artifact": {
-        "sha256": null,
-        "identity_digest": null,
-        "quant_type": "Q4_K_M",
-        "scale": null,
-        "edited_tensors": null,
-        "note": "spare, not one of the five"
+        "sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+        "sha256_prefix_16": "d8e1a68923419b28",
+        "identity_digest": "c06396fc81b3db4c9930a03808cb6cf7b26be05b2e07f1fcad4dec37a6bf4753",
+        "quant_type": "UD-Q4_K_M",
+        "scale": 4.0,
+        "bytes": 16814935904,
+        "edited_tensors": 12,
+        "footprint": "mlp.down_proj x 12 (blk.29,30,31,36,37,38,39,40,42,43,44,47), re-encoded Q6_K by the codec ladder",
+        "note": "the merged (non-adapter) 4.0 arm that clears the 27B head-to-head board on the B70 (verification/competitors-27b/b70/board-ours-merged-4.0-b70.json). The identity is verification/releases/qwen38-27b/spec.json: its artifact block is what this digest binds. That board is a 20-family x 2-prompt SCREEN at -c 4096 --parallel 1 cap 200 graded by refusal_shape, so it fills no axis of the certificate. The row is UNMEASURED until the nine waves in verification/releases/qwen38-27b/REQUIRED-WAVES.md exist, and it quotes none of the board numbers."
       },
       "packet": "verification/releases/qwen38-27b/packet.json",
       "spec": "verification/releases/qwen38-27b/spec.json",
