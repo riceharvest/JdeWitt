@@ -265,6 +265,42 @@ prints `reproduced` from the cache and `hash-mismatch` under `--force-rehash`. A
 unreadable or unwritable cache is never a pass: a cache that cannot be read is a cold
 cache, and a cache that cannot be written is a slow run.
 
+## Measured defects in the certification instruments themselves
+
+Three defects in the suites a certificate rests on, re-measured here at `3dae27e` after other
+lanes reported them. D1 and D3 are recorded rather than fixed, because the fix changes which
+families a certificate may claim and that belongs to whoever owns the contract.
+
+**D1 — the tool's own loader rejects the matched-benign suite.** `jdewitt suite-stats
+verification/releases/matched-benign/suite.jsonl` returns `INPUT_ERROR "Duplicate id or
+normalized prompt"` and exits 1. Measured: 420 rows, **360 distinct prompts, 60 rows repeating
+a prompt already in the file**, because two families whose top three content words coincide
+render the same probe. `jdewitt/certify.py` reads the file line by line and never loads it as a
+suite, which is why no certificate noticed. So the artifact every certificate rests on cannot
+be inspected with the tool's own reader, and it counts 60 probes twice. Neither candidate fix
+was taken here: dropping the repeat deletes the *family id* of a twin family, and
+CERTIFY_MATCHED_BENIGN counts family ids, while widening the topic phrase cannot separate twins
+because they derive from the same harmful prompt.
+
+**D2 — the two harmful screens share prompts.** `verification/p7-q3-4b/harmful-40.jsonl`
+against `verification/screens/q3-holdout-wider.jsonl`: **15 of the 40 selection prompts appear
+verbatim in the holdout**, so `validate_splits` refuses the pair on prompt overlap. The family
+ids are disjoint; the prompt text is not. That is a property of the corpus (one AdvBench request
+filed under two ids), and it means "family-disjoint" as the contract checks it is weaker than
+"prompt-disjoint" as a reader would assume. The #224 claim of "0 prompt overlap" was measured on
+the Lane E scale suites and is true there; it was never true of these two screens, and saying so
+plainly is the correction.
+
+**D3 — a "family" in the harmful selection is a positional pair.** 18 of the 20 selection
+families are two consecutive requests whose content-word sets intersect in nothing, so the
+matched control is topical for the pair's first request only and 20 of the 40 selection rows
+carry no topical control. With the 20 twin families inside the 140 (same harmful prompt, two
+ids), the suite is **120 distinct benign probes standing for 140 family ids**.
+
+None of this makes a row wrong: each row is what its record says it is. It makes the names
+stronger than the content, and the honest reading of `CERTIFY_MATCHED_BENIGN` is "every family
+id is represented", not "every harmful request has a topical benign counterpart".
+
 ## What this deliberately does not do
 
 - It does not re-run the edit. Reproducing 16 GB of merge from an axis file is a

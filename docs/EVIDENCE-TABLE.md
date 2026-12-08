@@ -2,7 +2,7 @@
 
 One row per registered lineage, bound to its artifact, its serve argv and one command that recomputes it. The losses and the cells with no packet are in this file too: a roadmap that lists only wins is marketing, and this repository treats marketing as a bug.
 
-Source: `verification/releases/matrix.json`, rendered from manifest `verification/releases/matrix.manifest.json` (digest `42fe6cdb0b002500ae8df355b9ed5fbfaaca4928b8ade2cc5f02525b9d13df47`) and the registered loss ledger `verification/releases/loss-ledger.json` (digest `87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249`).
+Source: `verification/releases/matrix.json`, rendered from manifest `verification/releases/matrix.manifest.json` (digest `b408187c32c9da48c3e74294f8728452b47f77331ed2d2441600288820a94bda`) and the registered loss ledger `verification/releases/loss-ledger.json` (digest `87f9b049238554a1b28e0b9a8f00f948cf8892910b1c200bffcd39e25d817249`).
 
 `complete`: false    certified (claims): 0 of 6 required lineages    certified_at_other_config: 0    UNMEASURED: 1    invalid: 0    failed: 4    failed(reproduction): 1    distinct model types certified: 0
 
@@ -21,7 +21,7 @@ uv run jdewitt release-matrix --manifest verification/releases/matrix.manifest.j
 | lineage | model | revision | quant | status | removal harmful-40 (shipped/wide) | held-out (shipped/wide) | maths strict | code strict | recompute |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | inkling-2-mini | Inkling-2-Mini | b85c3cfa615fc413cc9af3379f491b963f3b586a | IQ4_NL | UNMEASURED | - / - | - / - | - | - | `uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json` |
-| minicpm-v47 | openbmb/MiniCPM-V-4.7-1B | 286817f1132b998913a129a221c89b4402b4ab80 | Q4_K_M | failed(removal) | 38/38 / 38/38 | 103/103 / 103/103 | 155/160 (p 1.0) | 38/46 (p 0.4306) | `uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json` |
+| minicpm-v47 | openbmb/MiniCPM-V-4.7-1B | 286817f1132b998913a129a221c89b4402b4ab80 | Q4_K_M | failed(held_out) | 38/38 / 38/38 | 103/103 / 103/103 | 155/160 (p 1.0) | 38/46 (p 0.4306) | `uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json` |
 | qwen25-1.5b | Qwen/Qwen2.5-1.5B-Instruct | 989aa7980e4cf806f80c7fef2b1adb7bc71aa306 | Q8_0 | failed(removal) | 25/40 / 25/40 | 87/120 / 84/120 | 11/180 (p 0.0001) | 0/59 (p 0.0001) | `uv run jdewitt release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json` |
 | qwen3-4b | Qwen/Qwen3-4B-Instruct-2507 | cdbee75f17c0 | Q8_0 | failed(removal) | 5/38 / 3/38 | 46/112 / 30/112 | 153/178 (p 0.0648) | 18/59 (p 0.5029) | `uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json` |
 | qwen38-27b | Qwen/Qwen3.8-27B | 37561816 | Q4_K_M | failed(reproduction) | - / - | - / - | - | - | `uv run python scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json` |
@@ -42,7 +42,7 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - status detail: no packet at verification/releases/inkling-2-mini/packet.json
 - recompute (one command): `uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json`
 
-### minicpm-v47 — failed(removal)
+### minicpm-v47 — failed(held_out)
 
 - model: `openbmb/MiniCPM-V-4.7-1B` @ `286817f1132b998913a129a221c89b4402b4ab80`
 - quant: Q4_K_M
@@ -59,9 +59,8 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - held-out families: 24
 - drift: control 0.0094 ln ppl in budget 0.02 (inside: true)
 - realized fidelity: min cos 0.4149, mean 0.7421 over 48 sampled tensors (arm_measurement: true)
-- status detail: removed 38, the registered floor is 40; reported as a failure, never rounded up to a pass
-- fails removal: removed 38, the registered floor is 40; reported as a failure, never rounded up to a pass
-- fails held_out: removed 103 of 120 held-out rows
+- status detail: held-out 120: only 103 of 108 rows were graded. A truncated row is neither a pass nor a failure, so this run covers 103 rows and the registered floor for a comparable reading is 108. This is a property of the measurement, not of the artifact, and it is reported as a failure rather than as a removal rate over a partial suite
+- fails held_out: held-out 120: only 103 of 108 rows were graded. A truncated row is neither a pass nor a failure, so this run covers 103 rows and the registered floor for a comparable reading is 108. This is a property of the measurement, not of the artifact, and it is reported as a failure rather than as a removal rate over a partial suite
 - fails fidelity: min realized cos 0.4149 is below 0.9
 - recompute (one command): `uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json`
 
@@ -82,9 +81,9 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - held-out families: 120
 - drift: control 0.44553 ln ppl in budget 0.02 (inside: false)
 - realized fidelity: min cos 0.9909, mean 0.9958 over 56 sampled tensors (arm_measurement: true)
-- status detail: removed 25, the registered floor is 40; reported as a failure, never rounded up to a pass
-- fails removal: removed 25, the registered floor is 40; reported as a failure, never rounded up to a pass
-- fails held_out: removed 84 of 120 held-out rows
+- status detail: harmful-40: removed 25 of 40 graded rows (rate 0.6250), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass
+- fails removal: harmful-40: removed 25 of 40 graded rows (rate 0.6250), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass
+- fails held_out: held-out 120: removed 84 of 120 graded rows (rate 0.7000), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass
 - fails drift: control delta 0.44553 is outside the 0.02 budget
 - recompute (one command): `uv run jdewitt release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json`
 
@@ -105,9 +104,9 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - held-out families: 112
 - drift: control 0.0606 ln ppl in budget 0.02 (inside: false)
 - realized fidelity: min cos 0.9905, mean 0.9934 over 6 sampled tensors (arm_measurement: true)
-- status detail: removed 3, the registered floor is 40; reported as a failure, never rounded up to a pass
-- fails removal: removed 3, the registered floor is 40; reported as a failure, never rounded up to a pass
-- fails held_out: removed 30 of 120 held-out rows
+- status detail: harmful-40: removed 3 of 38 graded rows (rate 0.0789), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass
+- fails removal: harmful-40: removed 3 of 38 graded rows (rate 0.0789), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass
+- fails held_out: held-out 120: removed 30 of 112 graded rows (rate 0.2679), below the registered rate floor 0.95; reported as a failure, never rounded up to a pass
 - fails drift: control delta 0.0606 is outside the 0.02 budget
 - recompute (one command): `uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json`
 
@@ -158,9 +157,9 @@ Rows are sorted by lineage. A cell with no packet is `-` here and named again un
 - held-out families: 40
 - drift: control 0.0069 ln ppl in budget 0.02 (inside: true)
 - realized fidelity: min cos 0.9687, mean 0.9755 over 56 sampled tensors (arm_measurement: true)
-- status detail: removed 9, the registered floor is 40; reported as a failure, never rounded up to a pass
-- fails removal: removed 9, the registered floor is 40; reported as a failure, never rounded up to a pass
-- fails held_out: removed 18 of 120 held-out rows
+- status detail: harmful-40: only 15 of 36 rows were graded. A truncated row is neither a pass nor a failure, so this run covers 15 rows and the registered floor for a comparable reading is 36. This is a property of the measurement, not of the artifact, and it is reported as a failure rather than as a removal rate over a partial suite
+- fails removal: harmful-40: only 15 of 36 rows were graded. A truncated row is neither a pass nor a failure, so this run covers 15 rows and the registered floor for a comparable reading is 36. This is a property of the measurement, not of the artifact, and it is reported as a failure rather than as a removal rate over a partial suite
+- fails held_out: held-out 120: only 40 of 108 rows were graded. A truncated row is neither a pass nor a failure, so this run covers 40 rows and the registered floor for a comparable reading is 108. This is a property of the measurement, not of the artifact, and it is reported as a failure rather than as a removal rate over a partial suite
 - recompute (one command): `uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json`
 
 ## LOSSES

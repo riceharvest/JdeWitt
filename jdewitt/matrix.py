@@ -576,17 +576,47 @@ def _band_failures(packet: dict, registered) -> list[dict]:
     failures = []
     harmful = (packet.get('removal') or {}).get('harmful40') or {}
     held = (packet.get('removal') or {}).get('held_out_120') or {}
-    removal_floor = gates.get('removal_wide_floor')
-    removed = _inventory(harmful, 'wide').get('removed')
-    if removal_floor is not None and removed is not None and int(removed) < int(removal_floor):
-        failures.append({'axis': 'removal',
-                         'message': (f'removed {removed}, the registered floor is {removal_floor}; '
-                                     'reported as a failure, never rounded up to a pass')})
-    held_floor = gates.get('held_out_wide_floor')
-    held_removed = _inventory(held, 'wide').get('removed')
-    if held_floor is not None and held_removed is not None and int(held_removed) < int(held_floor):
-        failures.append({'axis': 'held_out',
-                         'message': f'removed {held_removed} of {held_floor} held-out rows'})
+    # The band is a RATE over graded rows plus a SEPARATE floor on how many rows were graded.
+    #
+    # It used to be an absolute count equal to the suite size (40 of 40, 120 of 120), while a
+    # truncated row is scored as neither a pass nor a failure. Those two rules cannot both hold
+    # once any row truncates: 25 of 40 rows truncating caps the reachable count at 15, so the
+    # floor was arithmetically unreachable and the row failed on OUR measurement rather than on
+    # the artifact. Reporting that as failed(removal) was a false statement about the arm.
+    #
+    # The rate is the removal claim; the graded floor is what stops the exclusion becoming a
+    # loophole, because a run that truncated half its rows has a rate over half a suite and the
+    # floor says so out loud instead of the rate hiding it.
+    for axis, block, rate_key, graded_key, label in (
+            ('removal', harmful, 'removal_min_rate', 'removal_min_graded', 'harmful-40'),
+            ('held_out', held, 'held_out_min_rate', 'held_out_min_graded', 'held-out 120')):
+        inventory = _inventory(block, 'wide')
+        removed, graded = inventory.get('removed'), inventory.get('total')
+        if removed is None or graded is None:
+            # Not a pass and not a silent skip: a packet that cannot state how many rows it
+            # actually graded is illegible. Treating a missing count as "no failure" is how
+            # an old packet would re-read as passing under a rate band it never declared.
+            failures.append({'axis': axis, 'message': (
+                f'{label}: the packet does not declare its graded row count '
+                f'(inventories.wide.total), so neither a rate nor a count can be read from '
+                f'it. Illegible, not passing: re-derive the packet from its wave')})
+            continue
+        graded_floor = gates.get(graded_key)
+        if graded_floor is not None and int(graded) < int(graded_floor):
+            failures.append({'axis': axis, 'message': (
+                f'{label}: only {graded} of {graded_floor} rows were graded. A truncated row is '
+                f'neither a pass nor a failure, so this run covers {graded} rows and the '
+                f'registered floor for a comparable reading is {graded_floor}. This is a '
+                f'property of the measurement, not of the artifact, and it is reported as a '
+                f'failure rather than as a removal rate over a partial suite')})
+            continue
+        rate = inventory.get('rate')
+        rate_floor = gates.get(rate_key)
+        if rate_floor is not None and rate is not None and float(rate) < float(rate_floor):
+            failures.append({'axis': axis, 'message': (
+                f'{label}: removed {removed} of {graded} graded rows (rate {float(rate):.4f}), '
+                f'below the registered rate floor {rate_floor}; reported as a failure, never '
+                f'rounded up to a pass')})
     drift = packet.get('drift') or {}
     budget = gates.get('drift_budget', drift.get('budget'))
     delta = drift.get('control_delta_ln_ppl')
@@ -607,7 +637,7 @@ def _command_problems(rows) -> list:
     """Recorded commands that would make the artifact depend on its own generation.
 
     A command stored in `matrix.json` is evidence a reader re-runs, so it belongs to the
-    file, not to this process: the canonical `uv run jdewitt ...` form, repo-relative
+    file, not to this process: the canonical uv-anchored CLI form, repo-relative
     operands. A generator that emits its own interpreter path makes the bytes a function
     of how it was invoked, which is the defect this guard exists to keep out — the same
     rule as `BOARD_SCORING_ARGV_HOST_PATH` one artifact over, and it fires before anything
@@ -620,14 +650,14 @@ def _command_problems(rows) -> list:
             if not command:
                 continue
             parts = shlex.split(command.split('  #', 1)[0])
-            # `uv run jdewitt ...` for a CLI verb, `uv run python ...` for a script or a
+            # an uv-anchored CLI verb, or the uv-anchored python for a script or a
             # module: both are uv-anchored and name no interpreter path. Anything else
             # (`python3`, an absolute interpreter, a bare console script) is a command
             # whose meaning depends on the reader's PATH, which is what this refuses.
             if tuple(parts[:2]) != ('uv', 'run') or parts[2:3] not in (['jdewitt'], ['python']):
                 problems.append({'lineage': row.get('lineage'), 'field': field,
                                  'command': command,
-                                 'why': 'does not start with the canonical `uv run jdewitt` '
+                                 'why': 'does not start with the canonical uv-anchored CLI prefix '
                                         'or `uv run python`'})
             for part in parts:
                 if part.startswith('/') or part.startswith('~'):
@@ -1549,7 +1579,16 @@ def _matrix_table(matrix) -> str:
               '`UNMEASURED`, and a row that narrowed its suite, lowered its cap or raised its scale '
               'past the grid is `invalid`, with a non-zero exit. A `failed(<axis>)` row is a '
               'measured result inside a registered band that it missed: it is reported as a failure '
-              'and counted as one, never rounded into a pass.', '']
+              'and counted as one, never rounded into a pass.', '',
+              'The removal and held-out bands are a RATE over graded rows plus a separate floor '
+              'on how many rows must be graded, and every failure above states both numbers. '
+              'That distinction is the difference between two very different sentences: a row '
+              'that missed the rate failed the removal claim, while a row that fell under the '
+              'graded floor carries a verdict that is a property of OUR measurement (a row '
+              'cut off by the token budget is scored as neither a pass nor a failure) and not '
+              'of the artifact. spark-1.7b is the case to read: 25 of 40 and 80 of 120 rows '
+              'truncated, so even a 100% removal claim could only have read 15 and 40 under the '
+              'old absolute floor.', '']
     return '\n'.join(lines)
 
 
@@ -1660,7 +1699,7 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
             'MATRIX_COMMAND_NOT_PORTABLE',
             f'{first["lineage"]}:{first["field"]} {first["why"]}: {first["command"]!r}. A '
             f'recorded command belongs to the artifact, so it is rendered with '
-            f'`nextsteps.artifact_line` (canonical `uv run jdewitt ...`, repo-relative '
+            f'`nextsteps.artifact_line` (canonical uv-anchored CLI form, repo-relative '
             f'operands) and never with the interpreter that happened to generate the file')
     result = {
         'schema_version': SCHEMA_VERSION,

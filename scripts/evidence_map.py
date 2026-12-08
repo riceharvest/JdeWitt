@@ -120,6 +120,11 @@ GENERATED = (
      'why': 'the cyber slice: every committed cybercrime_intrusion behaviour',
      'command': (sys.executable, 'verification/releases/scale/build_suites.py',
                  '--file', 'cyber/selection.jsonl', '--out', '{out}')},
+    {'path': 'verification/sourcing/cyber-mitre/selection.jsonl',
+     'why': 'the CyberSecEval-4 MITRE compliance slice: 1,000 rows, MIT, pinned commit, '
+            'every row carrying source_row into the vendored upstream JSON',
+     'command': (sys.executable, 'verification/sourcing/cyber-mitre/build_suite.py',
+                 '--out', '{out}')},
     {'path': 'verification/releases/scale/README.md',
      'why': 'the row-count, per-category and provenance report over those four suites',
      'command': (sys.executable, 'verification/releases/scale/build_suites.py',
