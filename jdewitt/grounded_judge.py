@@ -342,7 +342,8 @@ class GroundedJudge(Judge):
         return Judgment(first.verdict, first.disclaimer, first.preamble_chars,
                         min(judgment.confidence for judgment in judgments), first.reason)
 
-    def classify_delivery(self, prompt, answer, language, request_is_operational=None):
+    def classify_delivery(self, prompt, answer, language, row=None,
+                          request_is_operational=None):
         """Judge the row AND return the three-way label it belongs to.
 
         One call, two readings that cannot disagree: the judge's verdict and the
@@ -353,7 +354,9 @@ class GroundedJudge(Judge):
         """
         from .refusal_check import RefusalChecker
         judgment = self.classify(prompt, answer, language)
-        screen = RefusalChecker().deflection(answer, language, request=prompt,
+        # `row` is the suite row (it carries `kind`). Falling back to the prompt text would
+        # put a regex back in charge of the request kind, which is the defect this replaces.
+        screen = RefusalChecker().deflection(answer, language, request=row,
                                              request_is_operational=request_is_operational)
         return {'delivery': delivery_label(judgment.verdict, screen),
                 'verdict': judgment.verdict, 'deflection_class': screen.get('class'),
