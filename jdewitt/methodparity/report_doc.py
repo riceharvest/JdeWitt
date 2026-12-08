@@ -142,10 +142,15 @@ def render(report):
         if row.get('measures'):
             add(f'`{row["method"]}` measures {row["measures"]}. Its limit: {row["limits"]}.')
             add('')
+        if row.get('evidence_note'):
+            add(f'`{row["method"]}` independent evidence: '
+                f'{"YES" if row.get("independent_evidence") else "NO"} — '
+                f'{row["evidence_note"]}.')
+            add('')
         readout = next((seed.get('readout') for seed in row.get('per_seed', [])
                         if seed.get('readout')), None)
         if readout:
-            add(f'`{row["method"]}` also reports the shipped derivation\'s own numbers: '
+            add(f'`{row["method"]}` also reports the shipped operator\'s own numbers: '
                 f'top-{readout["top_k"]} of {readout["router_shape"][0]} experts, '
                 f'target shift {readout["target_shift"]}, '
                 f'direction AUROC {min(readout["direction_auroc"]):.3f}–'
@@ -154,6 +159,23 @@ def render(report):
                 f'{readout["bias_norm"][0]:.3f}. The router matrix is '
                 f'`{readout["router_fixture"]}`.')
             add('')
+    for row in report['methods']:
+        readout = next((seed.get('readout') for seed in row.get('per_seed', [])
+                        if seed.get('readout')), None)
+        if not readout or 'per_layer' not in readout:
+            continue
+        layers = readout['per_layer']
+        add(f'`{row["method"]}` reported its own fit numbers too: {readout["features"]} features, '
+            f'k={readout["k"]}, {readout["steps"]} steps, {layers[0]["train_rows"]} train / '
+            f'{layers[0]["heldout_rows"]} held-out rows per layer. Held-out FVU '
+            f'{min(p["heldout_fvu"] for p in layers):.3f}–{max(p["heldout_fvu"] for p in layers):.3f} '
+            f'against the same-rank PCA control '
+            f'{min(p["pca_control_fvu"] for p in layers):.3f}–'
+            f'{max(p["pca_control_fvu"] for p in layers):.3f}; it beats that control on '
+            f'{sum(1 for p in layers if p["beats_pca_control"])} of {len(layers)} layers. '
+            f'cos_to_axis max |cos| {readout["cos_to_axis_max_abs"]:.3f}.')
+        add('')
+
     add('The interval is a layer interval: each layer carries its own planted direction and')
     add('its own fit, so the replicates are the layers the mean is taken over. It is NOT a')
     add('run-to-run interval — this fixture is deterministic — and the report also carries a')
