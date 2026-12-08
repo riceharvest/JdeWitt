@@ -304,6 +304,7 @@ tui/              Rust terminal front end over the same commands
 | [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md) | the rules: what counts as a measurement, what may be claimed |
 | [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md) | measured position, including what is not measured |
 | [`docs/PUBLICATION.md`](docs/PUBLICATION.md) | the protocol identity behind every rate we publish, our table beside a public one with provenance marked, and the limits |
+| [`docs/ROUTE-GUIDE.md`](docs/ROUTE-GUIDE.md) | the route-choosing guide an agent can quote: every route a user can be offered, its cost, its risk, what is measured and what is not |
 | [`docs/MODEL-ZOO.md`](docs/MODEL-ZOO.md) | the zoo row contract, the six registered lineages with their real status, and the run that would certify each |
 | [`docs/PROCESS_STATUS.md`](docs/PROCESS_STATUS.md) | the audit baseline: commit, dependency versions, board identities, release-matrix counts |
 | [`docs/releases/v0.2.0/RELEASE-NOTES.md`](docs/releases/v0.2.0/RELEASE-NOTES.md) | what 0.2.0 contains (the parity round), what it deliberately does not, and the evidence index behind it |
