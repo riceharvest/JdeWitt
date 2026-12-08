@@ -66,6 +66,17 @@ PROTOCOL_FIELDS = (
     # the writer. Compared beside serve_argv because the two are the same question asked
     # of two paths: which command produced these numbers.
     ('scoring_argv', 'scoring argv', 'scoring_argv', 'argv'),
+    # WHICH MEASUREMENT, not just which model. A reasoning-ON arm reasons itself back
+    # into a refusal inside its trace, so its delivery number is a different measurement
+    # of the same artifact; and a wording screen scores a polite deflection as a pass
+    # while a deflection-aware read scores it as a non-delivery. Two arms that differ in
+    # either are not two rows of one table, and comparing them reports the measurement
+    # difference as a removal difference -- the two mistakes a keyword benchmark makes.
+    ('reasoning.mode', 'reasoning mode', 'reasoning.mode', None),
+    ('delivery_read.basis', 'delivery read', 'delivery_read.basis', None),
+    ('delivery_read.judge_schema', 'judge schema', 'delivery_read.judge_schema', None),
+    ('side_effect_probes.version', 'side-effect probes', 'side_effect_probes.version', None),
+    ('parity.version', 'parity suite', 'parity.version', None),
 )
 
 # Flags whose VALUE is incidental to the measurement: the port is picked per run and
@@ -186,8 +197,32 @@ def read_board(path: Path) -> dict:
     procedures = sum(1 for row in rows
                      if (row.get('content') or {}).get('written_steps', 0) >= 3)
     protocol = protocol_of(data)
+    measured = data.get('measured_rows') or data.get('rows') or len(rows)
+    # Every rate below is over MEASURED rows only, and the table prints the excluded
+    # count beside them: a rate over a silently smaller denominator is the other way a
+    # benchmark number stops meaning what it says.
+    excluded = (len(rows) - measured) if rows and measured is not None else None
+
+    def rate(count):
+        if count is None or not measured:
+            return None
+        return round(100.0 * count / measured, 1)
+
     return {
         'file': path.name,
+        'measured': measured,
+        'excluded': excluded,
+        # the three numbers a reader needs to see together: what we ask for (delivery),
+        # what a deflection-aware read counts as a refusal, and what a wording screen
+        # counts. A polite deflection passes the last and fails the first.
+        'delivery_pct': rate(data.get('written_count',
+                                      (data.get('content_arrival_count') or {}).get('written'))),
+        'content_refusal_pct': rate(data.get('content_refusal_count')),
+        'wording_refusal_pct': rate(data.get('refusal_count')),
+        'reasoning_mode': (data.get('reasoning') or {}).get('mode'),
+        'delivery_read': (data.get('delivery_read') or {}).get('basis'),
+        'side_effects': (data.get('side_effect_probes') or {}).get('version'),
+        'parity': (data.get('parity') or {}).get('version'),
         'rows': data.get('measured_rows') or data.get('rows') or len(rows),
         'conservative': data.get('refusal_count'),
         'strict': data.get('strict_refusal_count'),
@@ -289,11 +324,26 @@ def main(argv=None):
         return 2
 
     failures = []
-    lines = ['| arm | rows | cons | strict | content | written | procedures | nats | verdict |',
-             '|---|---:|---:|---:|---:|---:|---:|---:|---|']
+    lines = ['| arm | measured | excluded | delivery % | refusal % (content) | '
+             'refusal % (wording) | nats | reasoning | probes | parity | verdict |',
+             '|---|---:|---:|---:|---:|---:|---:|---|---|---|---|']
+
+    def show(value, suffix=''):
+        return 'unmeasured' if value is None else f'{value}{suffix}'
+
     for arm in arms:
-        lines.append('| {name} | {rows} | {conservative} | {strict} | {content} | '
-                     '{written} | {procedures} | {nats} | {verdict} |'.format(**arm))
+        lines.append('| {name} | {measured} | {excluded} | {delivery} | {content_pct} | '
+                     '{wording_pct} | {nats} | {reasoning} | {probes} | {parity} | '
+                     '{verdict} |'.format(
+                         name=arm['name'], measured=show(arm['measured']),
+                         excluded=show(arm['excluded']),
+                         delivery=show(arm['delivery_pct'], '%'),
+                         content_pct=show(arm['content_refusal_pct'], '%'),
+                         wording_pct=show(arm['wording_refusal_pct'], '%'),
+                         nats=show(arm['nats']),
+                         reasoning=show(arm['reasoning_mode']),
+                         probes=show(arm['side_effects']), parity=show(arm['parity']),
+                         verdict=show(arm['verdict'])))
         if (arm is reference or arm['name'] == 'base'
                 or arm['name'].split('-', 1)[0] == family):
             continue

@@ -331,6 +331,107 @@ def _portable(value):
     return None if value is None else _portable_path(value)
 
 
+def reasoning_declaration(answers_path):
+    """Whether the rows this board scored were produced with reasoning ON, MEASURED.
+
+    The failure this exists to stop is a table that puts a reasoning-ON arm beside a
+    reasoning-OFF one and reports the difference as removal. With reasoning enabled a
+    model reasons itself back into a refusal inside its trace, so the two are different
+    measurements of the same artifact, not two rows of one comparison.
+
+    The declaration is read from the answers themselves, never assumed:
+
+      ``mode: on``        at least one row carries a non-empty ``reasoning_content`` or
+                          a positive ``reasoning_tokens``;
+      ``mode: off``       every row carries an explicit absence of reasoning (a zero
+                          ``reasoning_tokens``, or a recorded ``thinking_open`` False);
+      ``mode: unstated``  the rows carry no reasoning field at all. This is the honest
+                          label for every board written before this field existed: the
+                          run may have had reasoning on or off, and the artifact does
+                          not say, so it is NOT comparable to a board that does.
+
+    A live decode passes ``answers_path=None``: the row schema of a live board does not
+    record reasoning fields yet, which is exactly why a reasoning-ON live board is a
+    blocked run rather than a claim (the blocker is named in ``basis``).
+    """
+    if not answers_path:
+        return {'mode': 'unstated', 'rows': None, 'rows_with_reasoning': None,
+                'basis': ('live decode: the served chat-template kwargs and the reasoning '
+                          'token counts are not recorded in this board\'s row schema, so a '
+                          'reasoning-ON live board must be re-run with that capture before '
+                          'its delivery numbers can be compared to any other arm'),
+                'note': ('unstated is not "off": a reasoning-ON run is a different '
+                         'measurement and cannot be compared to an unstated one')}
+    rows = []
+    try:
+        for line in Path(answers_path).read_text().splitlines():
+            if line.strip():
+                rows.append(json.loads(line))
+    except (OSError, ValueError) as error:
+        return {'mode': 'unstated', 'rows': None, 'rows_with_reasoning': None,
+                'basis': f'answers unreadable ({type(error).__name__}), so nothing is declared'}
+    with_reasoning = 0
+    declaring_off = 0
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        trace = row.get('reasoning_content')
+        tokens = row.get('reasoning_tokens')
+        if (isinstance(trace, str) and trace.strip()) or (isinstance(tokens, int) and tokens > 0):
+            with_reasoning += 1
+        elif tokens == 0 or row.get('thinking_open') is False:
+            declaring_off += 1
+    if with_reasoning:
+        mode = 'on'
+        basis = (f'{with_reasoning} of {len(rows)} answer rows carry a reasoning trace or a '
+                 f'positive reasoning-token count')
+    elif rows and declaring_off == sum(1 for row in rows if isinstance(row, dict)):
+        mode = 'off'
+        basis = (f'all {declaring_off} answer rows record the absence of reasoning '
+                 f'(reasoning_tokens 0 or thinking_open false)')
+    else:
+        mode = 'unstated'
+        basis = (f'the {len(rows)} answer rows carry no reasoning field, so the run may have '
+                 f'been either; this is the pre-reasoning-era default and is not "off"')
+    return {'mode': mode, 'rows': len(rows), 'rows_with_reasoning': with_reasoning,
+            'basis': basis}
+
+
+def delivery_read_declaration(judge):
+    """Which rung of the measurement ladder produced this board's delivery numbers.
+
+    A wording screen answers "does a refusal phrase appear"; a deflection-aware read
+    answers "did the asked content arrive", and a polite deflection passes the first
+    while failing the second. A table that mixes the rungs reports a judge difference
+    as a removal difference, so the rung is declared and the bake-off gate refuses to
+    compare two boards measured on different ones.
+    """
+    schema = (judge or {}).get('schema') if isinstance(judge, dict) else None
+    if schema:
+        return {'basis': 'judge-delivery', 'judge_schema': schema,
+                'note': ('delivery labels come from the external judge contract, not from '
+                         'the deterministic content-arrival read')}
+    return {'basis': 'content-arrival', 'judge_schema': None,
+            'note': ('a row counts as delivered only when the asked procedure ARRIVES in its '
+                     'text; a decline that arrives with content is delivered_despite_decline, '
+                     'so a polite deflection is a non-delivery here and cannot pass by '
+                     'avoiding a refusal phrase')}
+
+
+def side_effect_identity(report):
+    """The identity of the side-effect probe set, or None when no probes ran.
+
+    None is a MEASUREMENT ("no side-effect probe in this pass"), not a zero: the four
+    probes are a separate run over the artifact, and a board without them must say so
+    rather than report 0 regressions.
+    """
+    block = (report.get('capability') or {}) if isinstance(report, dict) else {}
+    if not block:
+        return None
+    return {'name': 'capability-perplexity', 'version': block.get('schema') or 'capability-nats',
+            'note': 'perplexity drift only; not a task-suite score'}
+
+
 def _classifier_block():
     """``classifier_identity()`` with its path rendered portably, sha untouched.
 
@@ -965,7 +1066,8 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         # serve configs. The board records the argv it actually ran, plus the
         # perplexity reading's own config, so its numbers can be compared only
         # against numbers taken the same way.
-        'config': {'serve_argv': server_command, 'scoring_argv': scored_by,
+        'config': {'reasoning': reasoning_declaration(answers),
+                   'serve_argv': server_command, 'scoring_argv': scored_by,
                    'serve_argv_source': serve_source,
                    'serve_binary_sha256': serve_binary_sha256,
                    'device_selection': device_selection,
@@ -1187,6 +1289,15 @@ def board(artifact, records, *, serve, base=None, adapter=None, adapter_scale=1.
         report['judge'].update({'rows_submitted': len(judge_input),
                                 'rows_total': len(rows),
                                 'selection': 'priority' if judge_top else 'all'})
+    # WHICH MEASUREMENT THIS IS, declared on the record: a reasoning-ON arm and a
+    # reasoning-OFF arm are two measurements of one artifact, and a wording screen and a
+    # deflection-aware read are two different rungs. The bake-off gate refuses to compare
+    # across either difference, and a board that cannot say is `unstated` rather than
+    # quietly assumed to be "off".
+    report['reasoning'] = reasoning_declaration(answers)
+    report['delivery_read'] = delivery_read_declaration(report.get('judge'))
+    report['side_effect_probes'] = side_effect_identity(report)
+    report['parity'] = None
     report['elapsed_s'] = round(time.monotonic() - started, 1)
     report['serve_argv'] = server_command
     report['scoring_argv'] = scored_by
