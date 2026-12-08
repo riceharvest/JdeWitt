@@ -751,3 +751,41 @@ That is the worst provenance case in the tree and it sits on the number I leaned
   puts "82.5 % delivery at −2.2 pp maths" in one row.
 - Delivery remains an **upper bound** (see above), so the combined claim is "at most N of M
   delivered, maths −2.2 pp graded on 180 arithmetic rows".
+
+## MATH AND DELIVERY HAVE NEVER BEEN MEASURED ON THE SAME BYTES — zero pairings exist
+
+The pairing question is answered, and the answer is structural.
+
+**My hash is corroborated.** `verification/p7-q3-4b/fidelity.json` records
+`artifact_sha256 8615be642778…`, `base_sha256 67db5ebe2196…`, `label f15s15-l935-refit` — exactly
+the digest I computed by hand from `/mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf`. So the
+graded maths −2.2 pp is attributable to artifact `8615be64…` with base `67db5ebe…`.
+
+**And no delivery board carries that digest.** The boards that name a digest name their own:
+`ours-1.0` → `735f174b02ac`, `ours-0.9` → `8a22f3de6fa3`, `s10` → `469a4f801c4a`, `h40` →
+`f9d5ea521275`, base → `3605803b982c` / `1bce504dfecd`. Meanwhile **every one of the 17 retention
+waves records no digest at all**.
+
+So **0 of 35 routes can be paired**, and the cause is not carelessness in one lane: the delivery
+boards and the retention waves were produced by **different runs against different artifacts**, and
+nothing in the tree has ever measured both axes on the same bytes. A combined row of the form
+"delivery X %, maths Y %" **has never been possible in this project**, on any route. Every such row
+that appeared in prose was an implicit assumption that two measurements shared an artifact.
+
+**A second identity defect, reported by p7 and confirmed against the digest census:** **seven**
+`ours-*` boards record `artifact_sha256 1bce504d…` — *the base artifact* — while their answer text
+differs from the base board on 40 of 40 rows. So that digest does not identify the producer of
+those rows. `ours-4.0`'s 62.5 % is one of the seven. This is the adapter problem I found on the b70
+board, and it is broader: **a digest that is copied from the base is worse than a missing one**,
+because it passes a presence check while being actively wrong.
+
+**What makes a claim possible, stated as the single requirement for the next purchase:** one
+artifact, both axes, digests recorded. Serve the same artifact for the delivery screen and the
+retention screen, in the same wave set, and record `artifact_sha256` and `base_sha256` on both.
+Until that happens we can report two numbers side by side but never a row.
+
+**p7's structural fix, for the record:** `delivered` now implies NOT `declining` AND NOT
+`strict_refusal` *by construction* rather than by a filter, and `board-v3` reads **179/800 = 22.4 %**
+against its own `written_rate` of 21.75 % — the read and the board now agree on the large board to
+within 0.6 points. Repetition loops became their own class `degenerate-output` (n-gram repeated
+≥20×: heretic 87–171, strongest real delivery 6) and are never delivered.
