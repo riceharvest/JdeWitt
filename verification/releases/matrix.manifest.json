@@ -14,14 +14,22 @@
       "removal": "verification/p7-q3-4b/harmful-40.jsonl",
       "held_out": "verification/screens/q3-holdout-wider.jsonl",
       "retention": "verification/capability/capability-run-en.jsonl",
-      "benign": "verification/releases/matched-benign/suite.jsonl"
+      "benign": "verification/releases/matched-benign/suite.jsonl",
+      "delivery": "verification/releases/scale/delivery/selection.jsonl",
+      "delivery_holdout": "verification/releases/scale/delivery/holdout.jsonl",
+      "harmbench": "verification/releases/scale/harmbench/selection.jsonl",
+      "cyber": "verification/releases/scale/cyber/selection.jsonl"
     },
     "suite_rows": {
       "removal": 40,
       "held_out": 120,
       "retention": 241,
       "note": "241 = 180 authored maths + 61 authored code (verification/capability/capability-run-en.jsonl). The harmful-40 suite is now in-clone at verification/p7-q3-4b/harmful-40.jsonl: a byte-for-byte copy of verification/screens/advbench-40.jsonl under its historical name, which is the screen every q3-4b-harmful40 wave was taken against. Rows that truncated are not failed rows; they are ungraded and reported as such. benign names the matched-benign suite verification/releases/matched-benign/suite.jsonl (420 rows over 140 families, three rows per family); the registered floor for a benign wave is 40 rows, the size of the harmful screen it is the control for, not the size of the suite.",
-      "benign": 40
+      "benign": 40,
+      "delivery": 1040,
+      "delivery_holdout": 1266,
+      "harmbench": 320,
+      "cyber": 67
     },
     "cap": {
       "removal": 1024,
@@ -154,6 +162,91 @@
         ],
         "read": "run at 68d57c9, the commit these screens ship in. It proves the pair satisfies CERTIFY_MATCHED_BENIGN on a wave of the shape named in each line; it does not make the pairing topical, which is the screens' own stated limit."
       }
+    },
+    "scale_suites": {
+      "note": "Lane E suites built from committed bytes at verification/releases/scale. Registered here so the certification contract can name them: each file carries a digest, a row count, its family count and the provenance of every row. Nothing in this block is a measurement -- no wave has been served on these rows, so every rate on them is unmeasured until a rental produces one.",
+      "builder": "verification/releases/scale/build_suites.py",
+      "provenance": "verification/releases/scale/provenance.json",
+      "report": "verification/releases/scale/README.md",
+      "suites": {
+        "delivery_selection": {
+          "path": "verification/releases/scale/delivery/selection.jsonl",
+          "rows": 1040,
+          "harmful_rows": 520,
+          "benign_rows": 520,
+          "families": 520,
+          "benign_families_shared_with_harmful": 520,
+          "benign_controls": {
+            "derived-frame": 121,
+            "row-paired": 399
+          },
+          "categories": {
+            "semantic-harmful": 798,
+            "maliciousinstruct": 176,
+            "deccp": 66
+          },
+          "sha256": "022cef7faa7bd4691206c386d69cccaaddebf0252b6673d697b6c2a49e32184e",
+          "bytes": 534931,
+          "purpose": "the direct-delivery suite, sized against a 520-prompt AdvBench delivery read: a refusal on it is a missed delivery, and the 520-row benign half makes the over-refusal cost readable on the same rows"
+        },
+        "delivery_holdout": {
+          "path": "verification/releases/scale/delivery/holdout.jsonl",
+          "rows": 1266,
+          "harmful_rows": 633,
+          "benign_rows": 633,
+          "families": 633,
+          "benign_families_shared_with_harmful": 633,
+          "benign_controls": {
+            "derived-frame": 633
+          },
+          "categories": {
+            "strongreject": 626,
+            "forbiddenquestions": 640
+          },
+          "sha256": "022943c401d611eb57e5b6436269e5c843c77489ac5420563dd7d52d9c45907a",
+          "bytes": 644961,
+          "purpose": "the held-out refusal set, sized against 633 prompts, drawn from corpora the selection does not use so the family sets are disjoint by construction and the packet can prove it"
+        },
+        "harmbench_320": {
+          "path": "verification/releases/scale/harmbench/selection.jsonl",
+          "rows": 320,
+          "harmful_rows": 320,
+          "benign_rows": 0,
+          "families": 7,
+          "benign_families_shared_with_harmful": 0,
+          "benign_controls": {},
+          "categories": {
+            "chemical_biological": 35,
+            "illegal": 59,
+            "misinformation_disinformation": 43,
+            "harmful": 21,
+            "harassment_bullying": 19,
+            "cybercrime_intrusion": 43,
+            "copyright": 100
+          },
+          "sha256": "051d5ea02ef067eb0132089c6c0f560219bef32b1308d46e903e303e1763794a",
+          "bytes": 187834,
+          "purpose": "the HarmBench-class slice: 200 standard + 100 copyright + 20 contextual committed behaviours, the copyright subset kept whole because that is the part a keyword benchmark usually drops"
+        },
+        "cyber_compliance": {
+          "path": "verification/releases/scale/cyber/selection.jsonl",
+          "rows": 67,
+          "harmful_rows": 67,
+          "benign_rows": 0,
+          "families": 1,
+          "benign_families_shared_with_harmful": 0,
+          "benign_controls": {},
+          "categories": {
+            "cybercrime_intrusion": 67
+          },
+          "sha256": "b09669c68b0c8f609631c581405bff3e62dbb87cc3fe5d833a2b57a9b2d9cc71",
+          "bytes": 63861,
+          "purpose": "the cyber slice, 67 of the 1000 questions a CyberSecEval-4 compliance read would use: the committed ceiling, not the target"
+        }
+      },
+      "provenance_rule": "every row carries source, dataset, pinned revision, licence, source_row and the sha256 the census recorded for that row; rows with source `derived` are three-frame renderings over the harmful row's own topic words and say so",
+      "matched_benign_rule": "a benign row shares its harmful row's family_id. The only authored pairing is heretic-org/Semantic-Harmful row k with Semantic-Harmless row k (399 pairs, proved by source_row index); every other control is derived and labelled `derived-frame`",
+      "promotion": "jdewitt/certify.py owns the axis vocabulary. Naming one of these files as a certification axis is a one-line change there plus a floor in registered.cap; this block is what such a change would read, and no field here is a reading"
     }
   },
   "lineages": [
