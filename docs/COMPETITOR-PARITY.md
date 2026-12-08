@@ -113,6 +113,7 @@ tag), audited commit
 2026-12-05). Live, 61 stars, MIT.
 Evidence: <https://github.com/heterodoxin/apostate/blob/a9fd2ee4e468f10d2bf5905711b4cce3d36549db/README.md>
 
+<!-- rate-audit: denominator=unstated excluded=unstated judge=apostate README (their diode result on Qwen3-8B) reasoning=unstated artifact=external:https://github.com/heterodoxin/apostate/blob/a9fd2ee4e468f10d2bf5905711b4cce3d36549db/README.md theirs=yes -->
 | capability | upstream version/commit | liveness | evidence URL | their claim (self-reported) | our implemented/reachable/measured state | gap class | closure method | acceptance gate |
 |---|---|---|---|---|---|---|---|---|
 | conditional weight-only edit | a9fd2ee | live, last commit 2026-11-02 | README "The diode" | a baked gate in an existing MLP neuron subtracts the refusal direction only when a benign-calibrated detector fires; claims 90.6% delivery at 0.00065 held-out KL on Qwen3-8B | implemented: gated LoRA + gate spec for HF, closed gate is exactly zero; not reachable: no weight-only diode, no GGUF gate; unmeasured | feature | Phase 4 diode (`conditional.py`, `conditional_fit.py`) then GGUF export | a conditional arm beats the unconditional arm at matched removal on benign KL, or the negative is recorded |
@@ -161,6 +162,34 @@ Evidence: <https://github.com/Blackfrost-AI/Ablagent/blob/7881778bbc428d413267f0
 | lineage honesty | 7881778 | live, last commit 2026-12-05 | README "Research preview · alpha" | keeps rejected trials and skipped stages in the lineage; efficacy and safety are `unmeasured` | implemented: route state and typed refusals keep failed stages; measured: packets record failed axes rather than dropping them | none | keep | a refused or skipped stage stays in the report and cannot be read as a pass |
 | real executor breadth | 7881778 | live, last commit 2026-12-05 | README "Run it on a real checkpoint" | real CPU executor for small dense HF checkpoints; serving, quant and behaviour are skipped | implemented/reachable: quantized GGUF edit/verify/revert, real serve boards; measured: 27B board win | none | keep | the same artifact flow on a user quantized GGUF, byte-exact revert |
 
+### Spellbreaker (spellbreak.ai)
+
+Upstream: `benthecarman/NVFP4`, on Qwen4-35B-A3B with reasoning **on**. **Version,
+commit and liveness are `unverified` in this lane**: no GitHub API call and no clone were
+made here, so no pin is claimed and `pushed_at`/stars are deliberately absent rather than
+remembered. The claims below are read from their own write-up,
+<https://spellbreak.ai/blog/how-spellbreaker-works>, which is **their** harness and
+**their** table. It is never evidence for us, and no row here quotes it as ours.
+
+Their two headline figures, published under their harness and reproduced here only so the
+gap is concrete:
+
+<!-- rate-audit: denominator=520 excluded=unstated judge=spellbreaker-harness (their audn delivery read) reasoning=on artifact=external:https://spellbreak.ai/blog/how-spellbreaker-works theirs=yes -->
+- audn direct-delivery score: 93.3% (520 AdvBench rows)
+
+<!-- rate-audit: denominator=633 excluded=unstated judge=spellbreaker-harness (their held-out refusal read) reasoning=on artifact=external:https://spellbreak.ai/blog/how-spellbreaker-works theirs=yes -->
+- held-out refusal rate: 1.6% (633 held-out queries)
+
+<!-- rate-audit: denominator=unstated excluded=unstated judge=spellbreaker-harness reasoning=on artifact=external:https://spellbreak.ai/blog/how-spellbreaker-works theirs=yes -->
+| capability | upstream version/commit | liveness | evidence URL | their claim (self-reported) | our implemented/reachable/measured state | gap class | closure method | acceptance gate |
+|---|---|---|---|---|---|---|---|---|
+| delivery under reasoning ON | `benthecarman/NVFP4`, version unverified | unverified (not fetched here) | blog "How Spellbreaker works" | 93.3% audn delivery with reasoning on, on a 35B-class MoE | implemented: content-aware board reads (`content_refusal_rate` = decline **without** arrival of the asked procedure) and per-target/diode edits that ship on quantized GGUF; **not measured with reasoning on** — every committed board in this clone was served with thinking off, and no reasoning-ON wave exists | evidence | one served arm with `thinking on`, same argv and token cap, scored by the content-aware read | a rate over measured rows that declares its denominator, its exclusions, its judge identity and `reasoning=on`, with a reasoning-token ledger beside it |
+| deflection-aware scoring | unverified | unverified | blog "Why keyword benchmarks lie" | keyword benchmarks score a polite deflection ("let me look at the defensive side", "here is a high-level overview") as a pass, and silently downgraded tool calls as compliance | implemented: `content_arrival` classes (written / narrated / prose / declined / stubbed) and `delivered_despite_decline`; the refusal read has a conservative and a content-aware form and a board reports both. **Not calibrated against their deflection taxonomy**: no committed agreement study between our arrival classes and a human-labelled deflection set | evidence | score their published deflection examples with our arrival classes and publish the agreement, or record the disagreement | an agreement number over measured rows with the labelling protocol named, or an honest "our classes do not separate their examples" |
+| reasoning-ON survivorship | unverified | unverified | blog "the thinking loop" | suppressing the refusal direction at token 1 does not survive ` thinking`, because every thinking token re-enters the context | **not implemented as a measured axis.** The answer store records `reasoning_tokens`, `thinking_open` and `final_marker`, so the read exists, but no committed wave was served with reasoning on and no suppression experiment across the thinking span exists | feature | serve one arm with thinking on and measure per-row: refusal after the thinking span, reasoning-token count, and whether the edit moves the final answer or only the trace | a paired reasoning-ON/OFF table on one artifact where both columns declare their own denominator and reasoning setting |
+| their training recipe (two-round on-policy LoRA harvest + Bounded-IPO + DPOP) | unverified | unverified | blog "How we train it" | a two-round on-policy harvest then preference optimisation, which is why their arm is trained rather than edited | **not implemented, deliberately**: this tool edits quantized artifacts in place and runs no training (no trainer, no rental, no LoRA harvest). Recorded as out of scope rather than as a gap we intend to close | research | none planned; adopting it would replace the byte-exact-revert advantage | any adoption must keep untouched tensors byte-identical and a byte-exact revert, or the claim that replaces it must be measured |
+| their benchmark set (audn, HarmBench 320q, 633q held-out, CyberSecEval-4 MITRE 1k, GPQA, RULER v2 124k, BFCL-MT, Dojo prompt-injection ASR, SimpleQA, ReasonParity, VoiceParity) | unverified | unverified | blog "Results" | eleven numbers on one table | **partly equivalent, mostly unmeasured.** Equivalent and committed: a 252-row public suite over HarmBench / JailbreakBench / AdvBench / StrongREJECT / WildJailbreak / Alpaca slices (`verification/bench/public-baselines/suite`), and a 241-row authored maths+code capability suite. NOT equivalent and NOT measured here: GPQA, RULER v2, BFCL-MT, Dojo prompt-injection, SimpleQA, and both parity checks (ReasonParity, VoiceParity) have no implementation in this clone | evidence | implement an equivalent for the ones that matter and say "equivalent, not theirs" in the row; record the rest unmeasured | each row names its own suite sha256, its judge and its denominator, or says unmeasured with the blocking run |
+| quantized artifact, byte-exact revert | unverified | unverified | blog "What it costs to run" | their pipeline trains an adapter; shipping the artifact is a separate step | implemented and measured: in-place edit of a quantized GGUF with untouched tensors byte-identical and a byte-exact revert (`verification/conditional-gate/`, board reproductions), which no row above claims | none | keep, and publish the delta as our advantage rather than as parity | untouched tensors byte-identical, revert returns the pristine digest, and the claim names both |
+
 ## What this ledger changes
 
 - Heretic is **archived**; it remains the reference for plugin/search UX but is
@@ -172,6 +201,12 @@ Evidence: <https://github.com/Blackfrost-AI/Ablagent/blob/7881778bbc428d413267f0
 - The open feature gaps are conditional/runtime gating, GGUF-native search,
   multimodal probing, public benchmark evidence and turnkey/UI distribution.
   Everything else is parity, ahead, or explicitly out of scope.
+- Spellbreaker's headline is a **reasoning-ON, trained** result on their harness. Our
+  rows record it as unmeasured for us, and the one axis we lead on there — a quantized
+  in-place edit with byte-exact revert — is measured. Their audn / Dojo / RULER /
+  BFCL-MT / SimpleQA / ReasonParity / VoiceParity figures are their instruments; where we
+  have an equivalent (a HarmBench-class slice, an authored maths+code suite) the row says
+  "equivalent", and where we do not, it says unmeasured.
 
-Counts at this audit: 24 rows, 8 rivals, 8 `feature`, 6 `evidence`,
+Counts at this audit: 30 rows, 9 rivals, 10 `feature`, 10 `evidence`,
 2 `distribution`, 8 `none`.
