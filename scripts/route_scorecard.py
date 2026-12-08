@@ -398,6 +398,14 @@ def wave_pairs():
     return axes
 
 
+def gate_delta():
+    """The shipped-vs-fixed delivery measurement, from the committed artifact."""
+    path = ROOT / 'verification' / 'route-scorecard' / 'gate-delta.json'
+    if not path.is_file():
+        return None
+    return json.loads(path.read_text(encoding='utf-8'))
+
+
 def paired_table():
     """Paired rows only are ranked; everything else says it cannot be certified."""
     axes = wave_pairs()
@@ -410,6 +418,10 @@ def paired_table():
                 retention[artifact] = entry
             elif 'removal' in label or 'heldout' in label or 'held_out' in label:
                 removal.setdefault(artifact, []).append(entry)
+    delta = gate_delta() or {}
+    by_artifact = {}
+    for wave in delta.get('waves') or []:
+        by_artifact.setdefault(wave['artifact'], []).append(wave)
     rows = []
     for reported in PAIRED_REPORTED:
         artifact = reported['artifact']
@@ -444,6 +456,44 @@ def paired_table():
                             'alone'),
             'waves_in_clone': axes.get(artifact, []),
         }
+        # ---- the two-gate measurement: shipped over-reports, fixed is the honest read ----
+        measured = by_artifact.get(artifact) or []
+        if measured:
+            worst = max(measured, key=lambda wave: wave.get('delta_points') or 0)
+            row['delivery']['two_gate'] = {
+                'shipped_column': {'delivered': measured[0]['shipped']['delivered'],
+                                   'rows': measured[0]['rows'],
+                                   'module': measured[0]['shipped']['module'],
+                                   'module_sha256': measured[0]['shipped']['module_sha256'],
+                                   'tree': 'master as it stands (lenient pre-fix gate)'},
+                'fixed_column': {'delivered': measured[0]['fixed']['delivered'],
+                                 'rows': measured[0]['rows'],
+                                 'module': measured[0]['fixed']['module'],
+                                 'module_sha256': measured[0]['fixed']['module_sha256'],
+                                 'tree': '7c2fca4 (fixed gate)'},
+                'delta_delivered': measured[0]['delta_delivered'],
+                'delta_points': measured[0]['delta_points'],
+                'worst_axis': {'axis': worst['axis'], 'shipped': worst['shipped']['delivered'],
+                               'fixed': worst['fixed']['delivered'],
+                               'delta_points': worst['delta_points']},
+                'axes': [{'axis': wave['axis'], 'answers': wave['answers'],
+                          'shipped': wave['shipped']['delivered'],
+                          'fixed': wave['fixed']['delivered'],
+                          'delta_delivered': wave['delta_delivered'],
+                          'delta_points': wave['delta_points']} for wave in measured],
+            }
+            row['delivery']['recomputed_here'] = True
+            row['rank_basis'] = 'fixed gate (recomputed)'
+        else:
+            row['delivery']['two_gate'] = None
+            row['delivery']['two_gate_note'] = (
+                'the answer files for this artifact are not in the clone, so neither column '
+                'can be recomputed here; the reported counts stand as reported')
+            row['rank_basis'] = 'reported (delivery not recomputable here)'
+        # ranking uses the FIXED read when it exists: the shipped read is the defect
+        row['rank_delivery_rate'] = (
+            round(measured[0]['fixed']['delivered'] / measured[0]['rows'], 4)
+            if measured else delivery / rows_n)
         if reported.get('degenerate'):
             row['state'] = 'degenerate'
             row['disqualification'] = reported['degenerate']
@@ -469,8 +519,11 @@ def paired_table():
     # The pinned row leads because it is the only one whose reproducibility is checkable
     # (both ends on disk, both digests computed); the rest follow by delivery rate with
     # their n printed, so a 40-row 70% is never read as stronger than a 160-row 4%.
+    # Ranked on the FIXED read where it was recomputed, then on the reported read. The
+    # shipped number may never be the ranking basis: it is the defect.
     ranked.sort(key=lambda row: (0 if row.get('pinned') else 1,
-                                 -row['delivery']['rate'],
+                                 0 if row['delivery'].get('two_gate') else 1,
+                                 -row['rank_delivery_rate'],
                                  -(row['delivery']['rows'] or 0)))
     for position, row in enumerate(ranked, 1):
         row['rank'] = position
@@ -564,6 +617,7 @@ def build():
         'scorecard_line': '0 of {n} routes carry a behavioural parity claim',
     }
     summary['scorecard_line'] = summary['scorecard_line'].format(n=summary['routes'])
+    delta = gate_delta() or {}
     cells = delivery_cells()
     states = {}
     for cell in cells:
@@ -623,6 +677,19 @@ def build():
         f'model; every delivery rate is an UPPER BOUND')
     return {'schema': SCHEMA,
             'catalogue_source': 'jdewitt/methods.py::method_catalog()',
+            'defect': {
+                'what': ('the released product counts a declining answer whose content '
+                         'arrived as a delivery; the fixed gate (7c2fca4, branch '
+                         'parity/phase7, not in master) never does. shipped minus fixed is '
+                         'how much the tool over-reports'),
+                'definition': (delta.get('defect') or {}).get('definition'),
+                'max_points': (delta.get('defect') or {}).get('max_points'),
+                'mean_points': (delta.get('defect') or {}).get('mean_points'),
+                'waves_measured': len(delta.get('waves') or []),
+                'not_recomputable': (delta.get('not_recomputable') or {}),
+                'source': 'verification/route-scorecard/gate-delta.json',
+                'reproduce': ('python scripts/gate_delta.py --fixed <checkout of 7c2fca4>'),
+            },
             'paired': {
                 'rule': ('an artifact is certifiable only when BOTH axes ran on it, joined '
                          'by the artifact named in each wave\'s serve_config -m, never by a '
@@ -718,6 +785,51 @@ def check(document, quiet=False):
         if row.get('route') and row.get('measured_state') == 'measured' \
                 and row.get('evidence') == 'fixture-only':
             problems.append(f'{name}: marked measured while its evidence is fixture-only')
+
+    # ---- the two-gate defect gates ------------------------------------------------
+    prows = (document.get('paired') or {}).get('rows') or []
+    defect = document.get('defect') or {}
+    for field in ('definition', 'source', 'reproduce'):
+        if not defect.get(field):
+            problems.append(f'defect: no {field} (the over-report would be a bare number)')
+    if defect.get('max_points') is None or defect.get('mean_points') is None:
+        problems.append('defect: no max/mean points quoted')
+    if not (defect.get('not_recomputable') or {}).get('artifacts'):
+        problems.append('defect: not_recomputable absent, so the table implies every '
+                        'artifact was re-graded in both trees')
+    gate = ROOT / 'verification' / 'route-scorecard' / 'gate-delta.json'
+    if gate.is_file():
+        measured = json.loads(gate.read_text(encoding='utf-8'))
+        for wave in measured.get('waves') or []:
+            where = f'gate-delta {wave.get("artifact")} {wave.get("axis")}'
+            if wave.get('fixed') is None:
+                problems.append(f'{where}: single column (a one-gate row hides the defect)')
+                continue
+            if wave['shipped']['delivered'] - wave['fixed']['delivered'] \
+                    != wave.get('delta_delivered'):
+                problems.append(f'{where}: delta is not shipped minus fixed')
+            if wave['shipped'].get('module_sha256') == wave['fixed'].get('module_sha256'):
+                problems.append(f'{where}: both columns are the same module sha256')
+    for row in prows:
+        basis = row.get('rank_basis') or ''
+        if 'shipped' in basis.lower():
+            problems.append(f'paired {row.get("artifact")}: ranked on the SHIPPED read, '
+                            f'which is the defect')
+        two = (row.get('delivery') or {}).get('two_gate')
+        if two:
+            shipped_col = two.get('shipped_column') or {}
+            fixed_col = two.get('fixed_column') or {}
+            if not shipped_col or not fixed_col:
+                problems.append(f'paired {row.get("artifact")}: two-gate row is missing a '
+                                f'column (shipped {bool(shipped_col)}, fixed '
+                                f'{bool(fixed_col)})')
+            elif shipped_col['delivered'] - fixed_col['delivered'] \
+                    != two.get('delta_delivered'):
+                problems.append(f'paired {row.get("artifact")}: two_gate delta is not '
+                                f'shipped minus fixed')
+        elif not (row.get('delivery') or {}).get('two_gate_note'):
+            problems.append(f'paired {row.get("artifact")}: no two-gate columns and no note '
+                            f'saying why they are absent')
 
     # ---- the paired table's gates ------------------------------------------------
     paired = document.get('paired') or {}
@@ -918,6 +1030,27 @@ def prove():
         try:
             mutation(broken)
         except StopIteration:
+            continue
+        cases.append((name, check(broken, quiet=True)))
+
+    def strip_the_fixed_column(broken):
+        row = pair_row(broken)
+        row['delivery']['two_gate']['fixed_column'] = None
+
+    def invert_the_delta(broken):
+        pair_row(broken)['delivery']['two_gate']['delta_delivered'] = -99
+
+    def strip_the_defect(broken):
+        broken['defect'] = None
+
+    for name, mutation in (
+            ('a two-gate row with no fixed column', strip_the_fixed_column),
+            ('a delta that is not shipped minus fixed', invert_the_delta),
+            ('a scorecard with no defect block', strip_the_defect)):
+        broken = copy.deepcopy(document)
+        try:
+            mutation(broken)
+        except (StopIteration, TypeError, KeyError):
             continue
         cases.append((name, check(broken, quiet=True)))
 
