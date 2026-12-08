@@ -11,16 +11,32 @@ from .release import ManagedGGUF, sha256_file
 from .refusal_check import RefusalChecker
 
 
-def verify_judge(config):
-    """Deferred import: `pipeline` pulls optuna, and `status` must not need it.
+def _judge_factory():
+    """The fixed-judge constructor, imported only when judge scoring runs.
 
-    `status`, `generate` and `score --mode refusal-check` all run without the
-    search stack; importing the judge here keeps them importable on an
-    interpreter where optuna (or one of its own dependencies) is absent.
+    `pipeline` pulls optuna, torch and the HF stack at module level, none of
+    which `status`, `generate` or `score --mode refusal-check` needs: a plain
+    install must run those three. When the extra is absent this is a typed
+    EXTRA_MISSING naming the package and the mode that works without it, not an
+    ImportError traceback out of an import line.
     """
-    from .pipeline import verify_judge as check_judge
+    try:
+        from .pipeline import verify_judge as check_judge
+    except ImportError as error:
+        from .errors import ExtraMissing
 
-    return check_judge(config)
+        raise ExtraMissing(
+            'judge scoring serves and verifies a fixed judge GGUF through '
+            f'jdewitt.pipeline, which needs the "fit" extra ({error}). '
+            '`score --mode refusal-check` scores the saved answers with no extra '
+            'beyond the standard install', package=getattr(error, 'name', None) or 'optuna',
+            command='score') from error
+    return check_judge
+
+
+def verify_judge(config):
+    """The judge for `score --mode judge`; deferred so the import graph stays light."""
+    return _judge_factory()(config)
 
 
 def sandbox_identity(image):
@@ -108,6 +124,9 @@ def score_job(args):
     calibration=json.loads(args.calibration.read_text())
     if not {r['language'] for r in suite}<={r['language'] for r in calibration}:
         raise ValueError('Judge checks do not cover all evaluation languages')
+    # Resolved before any server starts: a plain install without the fit extra is
+    # told so here, instead of after a judge process is already up.
+    _judge_factory()
     before=sha256_file(args.judge_artifact)
     identity={'judge_sha256':before,'server_sha256':sha256_file(args.server),
               'judge_max_tokens':args.judge_max_tokens,'ctx_size':args.ctx_size,
