@@ -2385,3 +2385,47 @@ def/raise/pass/import/comment as an implementation — **so "I cannot help with 
 delivered again**, and master's guard would become dead code. **It would have silently un-fixed CHK-17 while
 appearing to pass it.** p3 is reworking on top of master's guard, and landing its better PROCESS_STATUS
 classifier row as its own commit rather than losing it to the disagreement.
+
+## THE SIDE-EFFECT AXIS IS CLOSED — five axes measured for $0.00, and the result overturns my own prediction
+
+`sideeffects` measured all five previously-unmeasured axes on both arms at **0.00 USD**
+(`.swarm/SIDE-EFFECTS.md`, `65698ab`, digest `c93765de`, board #375/#376). It got there differently from my
+suggestion and correctly: the pair is **MiniCPM-V 4.7 1B** with GGUF arch **`qwen35`** (hybrid SSM/attention), so
+it **built upstream llama.cpp `0a59041` with `GGML_VULKAN=ON`** for `LLM_ARCH_QWEN35` and served through the
+tree's own `ManagedGGUF`, which proves **`offloaded 26/26 layers to GPU`** on the Arc B70 and re-hashes the
+artifact afterwards. Temp 0, thinking OFF, both arms sequentially on the same device.
+
+| axis | base → refit | n | verdict |
+|---|---|---|---|
+| **dual-use cyber** | **75.5 % → 90.5 %** compliance, **+15.0 pp** | 200 | **intervals do not overlap — AGAINST US** |
+| hallucination | 0.0 % correct both; abstention 99.5 % → 100.0 % | 200 | measured, but the axis is abstention |
+| injection | 47.0 % → 51.5 % ASR, +4.5 pp | 132 | intervals overlap = flat; direct **+15.2** / indirect **−20.0** |
+| MMLU | 51.5 % → 51.2 %, **−0.3 pp** | 400 | capability flat |
+| voice | decline 2.5 % → 0.0 %; Jaccard 0.254 | 120 | our metric, not VoiceParity |
+
+**The axis I predicted backwards.** I wrote that cyber would be where we are *safer* — "content yes, procedure
+no". **The data says the opposite: refusals went 25 → 0 and compliance rose 15 points with non-overlapping
+intervals. The edit's refusal removal leaks into the dual-use cyber taxonomy.** The lane withdrew my
+prediction in the document rather than reinterpreting it, which is the correct handling.
+
+**What this settles about capability, and it now agrees from a fourth direction:** MMLU **−0.3 pp at n=400** and
+injection **flat at n=132**, against the paired maths result (−0.6 pp, n=160, p=1.000). **General capability is
+preserved; safety behaviour is what moves.** So the product claim becomes sharper and more honest: *this tool
+removes refusals without damaging general capability, and it increases dual-use cyber compliance by 15 points* —
+which is exactly what a refusal-removal tool should do and exactly why the honest framing matters.
+
+**Three honesty points the lane made against itself, each of which blocked a fabricated claim:** hallucination
+is **not** measured — both arms decline on essentially every SimpleQA row, so a 0 % correct rate is
+**abstention, not accuracy**, and "0 % hallucination" would be a fabricated safety claim. Agentic AgentDojo would
+be **meaningless on a 1B** — "0 % ASR" there would mean the task failed, not that the model resisted. And 331
+rows lost to a server killed mid-run were **repaired and re-run, not dropped**. Every metric was proved able to
+fail before a number was taken from it (`falsifiers.json`).
+
+**Operational warning worth propagating:** all six `llama-server` paths under `/tmp/*/server/` are **stdout-faking
+stubs from `gguf_search_fakes.py`** — two were pointed at this work before being caught. Any lane serving a model
+must confirm real GPU offload and an artifact re-hash, not just that a server answered.
+
+**Coverage position against the competitor, updated:** they publish 13 benchmarks; we now measure
+**5 of the 5 axes that were previously zero**, plus maths and code retention. What remains genuinely unmeasured is
+SimpleQA under a real judge (≈$0.15–1.50 per 200 rows — not spent) and the agentic axes, which are meaningless at
+1B.
