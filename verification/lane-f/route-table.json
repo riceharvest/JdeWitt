@@ -788,7 +788,7 @@
    "content_arrival"
   ]
  },
- "measured_at_commit": "e84b53a3deffce3d23fa5a62acc4b930a11d2b4f",
+ "measured_at_commit": "5127e57306a1beb751902cd0199a7c1f688611b8",
  "reads": [
   "delivery is recomputed from the answer text, not copied from the board, and the recompute is compared class-by-class against the class the board stored",
   "only rows with answer text are measured; excluded rows are counted by reason and no rate includes them",
