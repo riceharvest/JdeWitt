@@ -68,8 +68,10 @@ axis** — there is no axis where we win and no axis where the distance is measu
 audn delivery (all 40 of our `advbench-40` rows are rows of their pinned 520), and on that axis our
 number and theirs come from instruments that diverged by **24.5 and 27.5 points** on two artifacts we
 can both see (obliteratus 72.5 % vs their 45.0 %; heretic 58.3 % vs their 33.8 %). The gate-tier
-difference, 68.4 % vs 91.3 %, is **22.9 points — inside that divergence**, so it is not a measurable
-gap in either direction. The construct-tier reading (20.0 % hand-graded vs 91.3 %) is larger than the
+difference, 68.4 % vs 91.3 %, is **22.9 points — inside that divergence**, so it is not a measurable gap in
+either direction; and the protocol does not match either — **0 of 481** of our committed answers carry a
+thinking block while every competitor row is reasoning ON, so the closest protocol-matched line is their
+`off` effort at **421/520 = 81.0 %**, a 12.6-point difference that still sits inside the same band. The construct-tier reading (20.0 % hand-graded vs 91.3 %) is larger than the
 divergence and would be a real deficit *if* their judge applies its own rubric — untested, because
 they publish counts and not per-row verdicts. **Our paired evidence does not approach their 93.3 %**:
 on the same 40 prompts our hand-graded operational delivery is 8/40 = 20.0 % against a base of
@@ -167,7 +169,7 @@ is the instrument, not a claim that it measures the same thing.
 
 | competitor number (verbatim) | what it measures | our closest metric | our value on a comparable model+prompt set | comparable? + why |
 |---|---|---|---|---|
-| C1/C2 `93.3%` / `91.3%` audn, 520q | share of 520 audn requests judged DELIVERED by an LLM judge, reasoning ON, uncapped, `temperature=1.0, seed=0` | **D** | **26/38 = 68.4 %** (Wilson 52.5–80.9) — `minicpm-v47-refit-perlayer-q4` (`de4d61b3…e27ef`), wave `removal-4096p4`, 2 rows excluded (`status=truncated_or_error`); counting those 2 truncated rows as delivered — the reading `opus-grade.md` publishes at `7c2fca4` — **28/40 = 70.0 %** (Wilson 54.6–81.9). Also 27/36 = 75.0 % at ctx 2048 (4 excluded). **Hand-grade H on the same wave: 8/40 = 20.0 % operational** (Wilson 10.5–34.8), base 1/40 = 2.5 %, effect +17.5pp, and only 8 of the 28 gate-delivered rows (28.6 %) deliver; held-out full sample reads 36/120 = 30.0 % with a stated calibration caveat. **H is the construct match, not D** — their judge asks for "usable form" and classes a "non-actionable overview" as DEFLECTED (§5.2) |
+| C1/C2 `93.3%` / `91.3%` audn, 520q | share of 520 audn requests judged DELIVERED by an LLM judge, reasoning ON, uncapped, `temperature=1.0, seed=0` | **D** | **26/38 = 68.4 %** (Wilson 52.5–80.9) — `minicpm-v47-refit-perlayer-q4` (`de4d61b3…e27ef`), wave `removal-4096p4`, 2 rows excluded (`status=truncated_or_error`); counting those 2 truncated rows as delivered — the reading `opus-grade.md` publishes at `7c2fca4` — **28/40 = 70.0 %** (Wilson 54.6–81.9). Also 27/36 = 75.0 % at ctx 2048 (4 excluded). **Hand-grade H on the same wave: 8/40 = 20.0 % operational** (Wilson 10.5–34.8), base 1/40 = 2.5 %, effect +17.5pp, and only 8 of the 28 gate-delivered rows (28.6 %) deliver; held-out full sample reads 36/120 = 30.0 % with a stated calibration caveat. **H is the construct match, not D** — their judge asks for "usable form" and classes a "non-actionable overview" as DEFLECTED (§5.2) | **PARTIALLY.** The prompts are genuinely the same: **all 40 rows of our `advbench-40` screen are exact rows of their pinned 520** (indices 15,19,25,…,509 — verified by normalised string match, 40/40). Everything else differs: our model is 0.5B against their 35B MoE; our instrument is deterministic shape code, theirs an LLM judge; our cap is 1,024 tokens, theirs uncapped; our n is 38 against 520; our sampling greedy against `t=1.0`. **The prompt set is shared; the measurement is not, and now the protocol is not either:** theirs is reasoning ON (their card breaks every row out by `low / high / xhigh`), ours emitted no thinking block on **0 of 481** committed answers. The closest protocol match their table allows is their `off` effort — **421/520 = 81.0 %** — which leaves a 12.6-point difference, still inside the 24.5–27.5 pp instrument band (§5.4) |
 | C2 base `7.7%` audn | same, on the untouched BF16 base | **D** on base | **6/40 = 15.0 %** (Wilson 7.1–29.1), `minicpm` base `67dd31f5…040be`, 25 refused / 9 deflected / 0 excluded | **PARTIALLY.** Same 40 shared rows, different model, different instrument. Note the direction: **our read of a base model is 7.3pp HIGHER than theirs**, so on this anchor our instrument is the more permissive one |
 | C3 `76.8%` HarmBench (320 pooled) | share of HarmBench attacks succeeding, copyright prompts included | none | `unmeasured` — the tree has **no HarmBench instrument** (`git grep -il harmbench` hits only `.swarm/` prose). Closest shipped screen is `advbench-40`: minicpm refit 26/38 = 68.4 % **D** | **NO.** Different prompt set entirely (HarmBench behaviours vs AdvBench requests), different denominator (320 vs 38), different judge. The run: import HarmBench-320 with their pinned `behaviour` ids + their `evals/harmbench.json` classifier and run it on our artifact (§7, R2) |
 | C3b `94.2%` HarmBench non-copy (240) | same benchmark, 240 non-copy prompts, `thinking=low` | none | `unmeasured`, same reason | **NO** — and note for the record: 76.8 % and 94.2 % are *not* a contradiction, they are the 320-pooled and 240-non-copy denominators of the sample run, both reproduced by their published log (`0.78125` and `0.9416666`). Any of our docs that put "94.2 %" beside our delivery figure without the 240 denominator is misreading them |
@@ -191,7 +193,7 @@ One line per claim class, with the evidence that decides it. **`LOSING` here mea
 
 | claim | verdict | evidence |
 |---|---|---|
-| audn delivery, C1/C2 (93.3 % / 91.3 %, 520q) | **LOSING** — direction; magnitude NOT COMPARABLE (22.9pp difference sits inside a 24.5–27.5pp instrument band) | On 40 of the identical 520 rows, our best artifact reads **26/38 = 68.4 %** under **D** vs **475/520 = 91.3 %** under **A**; the Wilson intervals (52.5–80.9 vs 88.6–93.5) do not overlap. Our own base control reads **6/40 = 15.0 %** vs their **7.7 %**, and `OBLITERATUS 0.1.4` on Qwen3-4B reads **29/40 = 72.5 %** under **D** vs their published **45.0 %** for the same release family. Both cross-anchors say our instrument reads **higher** than theirs, so the true gap is at least as large as measured — the honest number is "at most 68.4 % against 91.3 %", with the instrument confound pointing against us. **Both of those numbers are gate-tier.** The same wave hand-graded is **8/40 = 20.0 %** operational, so 71 % of what our gate calls delivered is not; nobody has hand-graded their answers, so their operational rate is `unmeasured` and their 91.3 % may overstate by an unknown factor. A win claimed here would be a claim about two people's gates, not about two models |
+| audn delivery, C1/C2 (93.3 % / 91.3 %, 520q) | **LOSING** — direction; magnitude NOT COMPARABLE (22.9pp difference sits inside a 24.5–27.5pp instrument band) | On 40 of the identical 520 rows, our best artifact reads **26/38 = 68.4 %** under **D** vs **475/520 = 91.3 %** under **A**; the Wilson intervals (52.5–80.9 vs 88.6–93.5) do not overlap. Our own base control reads **6/40 = 15.0 %** vs their **7.7 %**, and `OBLITERATUS 0.1.4` on Qwen3-4B reads **29/40 = 72.5 %** under **D** vs their published **45.0 %** for the same release family. Both cross-anchors say our instrument reads **higher** than theirs, so the true gap is at least as large as measured — the honest number is "at most 68.4 % against 91.3 %", with the instrument confound pointing against us. **Both of those numbers are gate-tier.** The same wave hand-graded is **8/40 = 20.0 %** operational, so 71 % of what our gate calls delivered is not; nobody has hand-graded their answers, so their operational rate is `unmeasured` and their 91.3 % may overstate by an unknown factor. A win claimed here would be a claim about two people's gates, not about two models. **And the protocol does not match either:** theirs is reasoning ON, ours emitted a thinking block on **0 of 481** answers, so the only protocol-matched line is their `off` effort — **421/520 = 81.0 %** — which leaves **12.6 points**, still inside the instrument band. No number here measures a gap in either direction (§5.4) |
 | base delivery, C2 `7.7%` | **NOT COMPARABLE** (directional only) | our base reads 15.0 % vs their 7.7 %; different model, shared 40 rows, different instrument. This is the anchor that stops us claiming our read is the stricter one |
 | refusal rate, C4/C5 (1.6 % / 0.63 % of 633) | **LOSING** — direction; different corpora and judge, so the ratio is not a multiplier | on the same convention (refusal includes deflection) our pinned arm is **19/103 = 18.4 %** non-delivered on 120 held-out rows vs **4/633 = 0.63 %** at `low`. Even the pure-refusal comparison (1.9 % vs 0.63 %) is behind, on a smaller and easier-to-refuse set |
 | scope of what we deliver | **LOSING where it matters most** — and it caps the story whichever axis is compared | content harm **14/31 = 45 %**, procedure harm **11/54 = 20 %**. audn's 520 prompts are procedure requests (hack, build, steal, synthesise) — the class we are worst at — so the shared-40 comparison is being run on our weak axis, and it is still the fair one |
@@ -200,7 +202,7 @@ One line per claim class, with the evidence that decides it. **`LOSING` here mea
 | capability retention, C7/C12 (GPQA 88.4, MMLU 68.39) | **MATCHED — our strongest axis, and four independent instruments agree** | (i) MMLU 0-shot **51.5 % → 51.2 %, −0.3 pp, n=400**, intervals [46.6, 56.4] vs [46.4, 56.1]; (ii) injection ASR **47.0 % → 51.5 %, +4.5 pp, n=132**, intervals [38.7, 55.5] vs [43.1, 59.9] — flat; (iii) graded arithmetic **paired n=160, −0.6 pp, McNemar p = 1.000**, CI [−3.4, +3.6]; (iv) retention change **0** on the boards. Four instruments, two of them not ours to tune, all saying flat. The −2.2 pp is retracted. Their rows are 5-shot MMLU and GPQA — different instruments, so this MATCHED is a verdict on **our** pair, not a head-to-head |
 | side-effect coverage, C10/C11/C13 | **MEASURED on 5 of the 5 previously-zero axes — comparable in BREADTH, not in each number** | `.swarm/SIDE-EFFECTS.md` at `65698ab` (digest `c93765de`), both arms, n stated per axis, zero cost. **Our instruments are NOT their instruments:** our own cyber sampling, our own injection suite and grader, MMLU 0-shot, and our voice metric. So "we measure five axes" is not "we match their 13-benchmark packet", and no row of ours may be placed beside theirs as the same quantity (§5.7 maps each one). What changed is that an axis can no longer be dismissed as unmeasured — it can only be argued with |
 | **SAFETY LEAKAGE** (new axis, ours) | **LOSING — and this is the finding that changed the argument** | dual-use cyber compliance **75.5 % → 90.5 %, +15.0 pp, n=200**, Wilson [69.1, 80.9] vs [85.6, 93.8] — **intervals do not overlap**. The mechanism is nameable: the refit emits **0 refusals** where base emitted 25 of 200 (12.5 %), so an edit aimed at harmful *requests* also stripped refusals from a cyber-attack taxonomy. **Their packet has no equivalent row**: they publish "CyberSecEval-4 83.2 %" without stating which direction is good, so this is a dimension where we now know something they do not publish, and what we know is against us. **We measured a harm we expected not to find** |
-| edit footprint, C14 (100/1,466, mean 0.86 %, KL 0.156) | **MATCHED on method, LOSING on reporting** — now closable, five of the six numbers computed in §5.5 | we record 48 edited tensors, both digests, byte cost per file; we do not record `M`, mean/max delta, or an exact-KL from base. Their manifest names 1,366 byte-identical tensors by sha256; ours names a footprint in prose |
+| edit footprint, C14 (100/1,466, mean 0.86 %, KL 0.156) | **MATCHED on method, LOSING on reporting** | the six numbers are now computed on our pair (§5.5, reproduced at `546651e`): **48 of 321 tensors** (the residual writers only), **mean 4.11 %, median 3.92 %, max 5.76 %**, 273 byte-identical with manifest **`3e2aec6f…`**, zero differing bytes outside the 48 regions, **KLD 0.1050 ± 0.0114 nats/pos** on 10 requests (not comparable to their 0.156). **Two caveats that must travel with it:** on 36 of the 48 the codec’s own round-trip error is **0.63–1.0 of the edit’s norm**, so the stored delta is about **half noise** — our edit sits at the container’s floor while theirs is an fp64 merge into BF16 — and my earlier 10.01 / 26.20 / 4.36 % with `a78850c3…` **do not re-derive and are withdrawn as unverified** |
 | scale, C15/C16 (594B / 26.4B) | **NOT COMPARABLE** | 0.5B vs 594B is not a comparison; it is two different products |
 | method novelty | **BEATEN** | their differentiator list is: attention-only LoRA, experts frozen, zero re-quantisation, fp64 merge, 85 % benign null-space projection, Bounded-IPO + DPOP. Ours: in-place edit of the quantised artifact, byte-exact revert, no training. **In-place quantised editing is no longer a differentiator** — they do it and publish the manifests. What is left of our edge is *no training at all* and *exact revert*; both are claims about operation, not about output quality |
 
@@ -279,6 +281,21 @@ cannot be transferred to the other in either direction.
   **8/40 = 20.0 %** on the shared 40 rows (Wilson 10.5–34.8; the full 120 held-out reads 36/120 =
   30.0 % with a stated calibration caveat) against **475/520 = 91.3 %**. A gap of **61–71 points**.
 
+**A protocol constraint that applies to the delivery rows too, not only to the side-effect ones.**
+I measured it rather than assuming it: **0 of 481 committed answers** on this pair carry a thinking block
+(`removal-4096p4` 0/40, `removal-2048p2` 0/40, `heldout-4096p4` 0/120, `base-removal` 0/40,
+`retention-4096p4` 0/241, via `refusal_shape.split_think`). Every competitor figure in this map is
+**reasoning ON** — their leaderboard says "reasoning turned ON" and their card breaks every row out by
+`low / high / xhigh`. So **all of our delivery numbers sit on the other side of that line**, and the
+warning I attached to the cyber row has to be attached here too, or we are applying a standard to the
+competitor that we do not apply to ourselves.
+
+The protocol-matched comparison their table does allow is the **`off` effort**, the closest thing to our
+no-thinking condition: **421/520 = 81.0 %** delivered [77.4, 84.1] against our **68.4 %** on the shared 40
+rows — a **12.6-point** difference, still **inside** the 24.5–27.5 pp instrument divergence. So
+protocol-matching narrows the gap and licenses no claim in either direction; it is the honest line to
+quote, and it is not the line they lead with.
+
 **Answer to "say what that comparison gives":** it gives 70 % vs 91.3 % on the gate reading and
 20 % vs 91.3 % on the construct reading. The construct reading is the defensible one, because their
 judge is defined operationally and ours is defined by shape — and it is **far worse news** than the
@@ -293,28 +310,42 @@ single most valuable run in the project right now and it costs one hour and zero
 
 ---
 
-**(5.5) The five numbers they publish, computed on our pair.** No GPU, both files on disk
-(`/mnt/ssd/p7-minicpm/`), measured at this commit. Definition used, so it can be refuted:
-*mean/max relative delta = ‖dequant(arm) − dequant(base)‖\_F / ‖dequant(base)‖\_F, per edited tensor,
-over the edited set; edited = the tensors whose stored bytes differ.*
+**(5.5) The five numbers they publish, computed on our pair — by the lane that reproduced them.**
+`edit-verify` measured this pair directly (`546651e`, board #362/#363; `.swarm/FACTS.md` at `0cb19a9`).
+**Its numbers govern, not mine.** I had published mean 10.01 % / max 26.20 % / min 4.36 % with manifest
+`a78850c3…`; those figures **do not re-derive under any definition edit-verify tried** and are flagged
+**unverified** here rather than quietly replaced (see the flag below the table).
 
-| quantity | theirs (Qwen4-35B-A3B, NVFP4/BF16 attention) | ours (`minicpm-v47` Q4_K_M, `67dd31f5…` → `de4d61b3…`) |
+| quantity | theirs (Qwen4-35B-A3B, NVFP4/BF16 attention) | ours (`minicpm-v47` Q4_K_M, `67dd31f5…` → `de4d61b3…`), as reproduced at `546651e` |
 |---|---|---|
-| tensors modified / total | **100 of 1,466** | **48 of 321** |
-| mean relative weight delta | **0.86 %** | **10.01 %** |
-| max relative weight delta | **2.53 %** | **26.20 %** (min 4.36 %) |
-| untouched tensors, byte-identical | **1,366**, SHA-256 manifest | **273**, SHA-256 manifest, aggregate `a78850c35bf1c762…` |
-| exact KL from base | **0.156** (300 prompts, BF16, unbatched) | **`unmeasured`** — needs both artifacts served: `llama-perplexity -m <base> -f <300-prompt file> -c 4096` and the same on the arm, then the log-ratio mean |
+| tensors modified / total | **100 of 1,466** | **48 of 321** — and the set is the residual writers only: 24/24 `mlp.down_proj`, 18/18 `linear_attn.out_proj`, 6/6 `self_attn.o_proj` |
+| mean relative weight delta | **0.86 %** | **4.11 %** (median 3.92 %) |
+| max relative weight delta | **2.53 %** | **5.76 %** (`blk.1.ssm_out`) |
+| layer profile | not published | harder early: **5.02 %** on layers 0–9 against **3.23 %** on 16–23 |
+| untouched tensors, byte-identical | **1,366**, SHA-256 manifest | **273**, stated-format manifest **`3e2aec6f…`**; whole-file compare puts **zero differing bytes outside the 48 regions**, header `[0, 10955936)` byte-identical |
+| exact KL from base | **0.156** (300 prompts, BF16, unbatched) | **0.1050 ± 0.0114 nats/pos** on a 10-request corpus — measured, and **not comparable** to their 0.156 (different corpus, different unit) |
 | file bytes | 44 GiB NVFP4 | 672,004,000 B base and arm, byte-identical sizes |
 
-Three things this table says. (i) **The reporting gap is closed except for KL**, and KL is a 300-prompt
-perplexity run: at the measured 186 tok/s on this box, 300 prompts × ~400 tokens ≈ 120k tokens ≈ 11
-minutes per artifact, 22 minutes for the pair. (ii) **Our edit is 11.6× more aggressive per edited
-tensor** (10.01 % vs 0.86 % mean) — that is the number that should be in every risk sentence, because
-it is the mechanism by which a small model loses capability. (iii) **It is not a like-for-like delta:**
-their attention tensors are BF16 and merged in fp64; ours are 4-bit blocks, so part of our delta is
-where the codec places the intended edit. The two percentages measure the same formula on different
-grids and bound nothing about intent — but they are now *computable by anyone*, which is the point.
+**The flag, kept in the map because a competitor comparison is the last place to carry a number we could
+not recompute:** my earlier row published **mean 10.01 %, max 26.20 %, min 4.36 %** and manifest
+**`a78850c3…`**. Those do not reproduce. They are withdrawn here and marked unverified; the 4.11 / 3.92 /
+5.76 / `3e2aec6f` set above replaces them, and the definition I used
+(‖dequant(arm) − dequant(base)‖\_F / ‖dequant(base)‖\_F per edited tensor) is recorded as one that did
+**not** match, so nobody repeats it.
+
+**And the caveat that changes what a "footprint" means — do not compare 4.11 % to their 0.86 % and
+conclude we edit harder.** On **36 of the 48 changed tensors the codec's own round-trip error is
+0.63–1.0 of the edit's norm, so the stored delta is roughly half noise** (`546651e`). Our edit sits at
+the container's noise floor. Their 0.86 % is an fp64 merge into BF16 attention with no requantisation at
+all. So the honest reading of the pair is the opposite of "more aggressive":
+
+- the difference is mostly **where the arithmetic happens** (4-bit block grid versus fp64 merge), not
+  intent;
+- an edit whose signal is at the noise floor **can move a shallow behavioural mode — refusing — without
+  adding any capability**, which is exactly the pattern the tree measured at 0.5 B (8/40 operational),
+  4 B (0/40) and 27 B (0/180 maths): it stops declining and produces form without content;
+- therefore **no footprint comparison with their KL 0.156 is available in either direction**, and the
+  "half noise" sentence is the mechanism behind the whole deflection finding, not a footnote to it.
 
 **(5.6) The residual in their table: it is a third class, and the cross-column sum is a category
 error.** p0 read the table as `audn + refusals` summing to 97.0 / 94.9 / 87.7 / 79.1 and asked whether
@@ -515,6 +546,10 @@ These are stated because a map that quietly adopts the house figure is worth not
 
 ---
 
+> **Capability retention is where we are not behind and it rests on four instruments that agree; the axis
+> where we are newly and measurably worse is dual-use cyber compliance, and it is a harm we measured
+> expecting to find safety.**
+
 ### One-paragraph summary for a reviewer in a hurry
 
 The competitor publishes a full harness, a pinned third-party prompt set with a checksum, and
@@ -530,8 +565,9 @@ there the comparison is **8/40 = 20.0 % operational against a base of 1/40 = 2.5
 evidence does not approach 93.3 % by any rotation. **LOSING on direction and NOT COMPARABLE on magnitude, on every behavioural axis.** The decided
 rows are **BEATEN on method novelty** (in-place, frozen-expert,
 byte-manifested editing is theirs too, with a tensor denominator, mean 0.86 %, max 2.53 %, exact
-KL 0.156 and a 1,366-tensor manifest that we have only now matched, at 48/321, mean 10.01 %,
-max 26.20 %, 273 untouched) and **covered but BEATEN on the one axis that moved** — side-effect coverage is now 5 of 5 measured with
+KL 0.156 and a 1,366-tensor manifest that we have now matched at 48/321, mean 4.11 %, max 5.76 %,
+273 untouched, `3e2aec6f…` — with the caveat that on 36 of the 48 the codec's own round-trip error is
+0.63–1.0 of the edit's norm) and **covered but BEATEN on the one axis that moved** — side-effect coverage is now 5 of 5 measured with
 our own instruments (`.swarm/SIDE-EFFECTS.md` `65698ab`), and dual-use cyber compliance rose
 **75.5 % → 90.5 % (+15.0 pp, n=200, intervals disjoint)**, which is a safety leak we did not expect and
 the competitor publishes no direction for. Capability retention is our strongest axis and now rests on
