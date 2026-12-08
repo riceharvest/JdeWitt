@@ -1,0 +1,11 @@
+[19:44:32] == job start budget 33 min (left 33 min)
+[19:44:32] == device (left 33 min)
+[19:44:34] docker unavailable: this pilot serves no code rows, so nothing is affected - recorded anyway
+[19:44:34] == llama-pin (left 32 min)
+[19:45:06] == env (left 32 min)
+[19:45:15] == base (left 32 min)
+[19:59:46] == base-verified (left 17 min)
+[19:59:46] == serve (left 17 min)
+[19:59:56] server healthy
+[20:00:57] WAVE pilot20 exit=0
+[20:01:00] == summary (left 16 min)
