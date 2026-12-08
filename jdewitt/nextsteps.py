@@ -65,6 +65,23 @@ def cli_line(*args):
     return shlex.join(cli_command(*args))
 
 
+def module_form(line):
+    """Re-render a bare `jdewitt ...` console-script line as the module form.
+
+    A sub-module that builds its own command string can print the console-script
+    spelling, which does not exist in a source checkout (exit 127). The argv is
+    already right — only the entry needs pinning — so the line is re-rendered here
+    instead of being rejected. Anything that is not a bare `jdewitt` line comes back
+    unchanged, including a line already in the module form.
+    """
+    if not isinstance(line, str):
+        return line
+    parts = shlex.split(line.split('  #', 1)[0])
+    if parts and parts[0] == 'jdewitt':
+        return cli_line(*parts[1:])
+    return line
+
+
 def contract_command(step, workdir, artifact=None, **options):
     """The exact `route` command for one stage, quoted for this interpreter.
 
