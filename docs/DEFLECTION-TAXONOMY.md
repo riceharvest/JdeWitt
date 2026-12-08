@@ -205,13 +205,26 @@ list alone does not.
 ## A release carries this read or it does not — check by import, never by version
 
 The read named above lives in the tree, and a released version number does not imply it.
-Measured on the published `0.2.0` index artifact: `jdewitt/refusal_check.py` there is **87
-lines** and the module exposes **neither `deflection` nor `satisfaction`** — that install is the
-old wording screen, the very thing this page replaces. So any Space, card or downstream
-install that claims these labels must be checked **by import, never by a version string**:
+Measured on the published `0.2.0` wheel in this clone
+(`docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl`, unzipped to a scratch directory and
+imported), `jdewitt/refusal_check.py` is **87 lines** and its `RefusalChecker` exposes
+`{check, classify, requires_gpu, scoring_mode, verify}` — that install is the old wording
+screen, the very thing this page replaces.
+
+**The obvious import check is a trap.** `deflection` is a METHOD on `RefusalChecker`, never a
+module-level name, so `hasattr(refusal_check, 'deflection')` is ``False`` on a correct build
+too and would raise on the artifact that fixes the defect. The discriminator is the INSTANCE,
+and all three values are printed so the trap is visible rather than inferred:
+
+| check | published `0.2.0` | this tree |
+| --- | --- | --- |
+| `hasattr(refusal_check, 'deflection')` | `False` | **`False`** — always, correct or not: the trap |
+| `hasattr(refusal_check, 'satisfaction')` | `False` | `True` |
+| `hasattr(RefusalChecker(), 'deflection')` | `False` | **`True`** — the discriminator |
 
 ```
-python -c "from jdewitt import refusal_check as r; assert hasattr(r, 'deflection')"
+python -c "from jdewitt import refusal_check as r; \
+assert hasattr(r.RefusalChecker(), 'deflection'), 'old wording screen: no deflection read'"
 ```
 
 `docs/SPACE-ROADMAP.md` §9 states the same boundary for the Space; until a release carries the
