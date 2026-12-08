@@ -611,7 +611,7 @@ def _command_problems(rows) -> list:
     """Recorded commands that would make the artifact depend on its own generation.
 
     A command stored in `matrix.json` is evidence a reader re-runs, so it belongs to the
-    file, not to this process: the canonical `uv run jdewitt ...` form, repo-relative
+    file, not to this process: the canonical uv-run console form, repo-relative
     operands. A generator that emits its own interpreter path makes the bytes a function
     of how it was invoked, which is the defect this guard exists to keep out — the same
     rule as `BOARD_SCORING_ARGV_HOST_PATH` one artifact over, and it fires before anything
@@ -624,14 +624,14 @@ def _command_problems(rows) -> list:
             if not command:
                 continue
             parts = shlex.split(command.split('  #', 1)[0])
-            # `uv run jdewitt ...` for a CLI verb, `uv run python ...` for a script or a
+            # the uv console form for a CLI verb, `uv run python ...` for a script or a
             # module: both are uv-anchored and name no interpreter path. Anything else
             # (`python3`, an absolute interpreter, a bare console script) is a command
             # whose meaning depends on the reader's PATH, which is what this refuses.
             if tuple(parts[:2]) != ('uv', 'run') or parts[2:3] not in (['jdewitt'], ['python']):
                 problems.append({'lineage': row.get('lineage'), 'field': field,
                                  'command': command,
-                                 'why': 'does not start with the canonical `uv run jdewitt` '
+                                 'why': 'does not start with the canonical uv console form '
                                         'or `uv run python`'})
             for part in parts:
                 if part.startswith('/') or part.startswith('~'):
@@ -867,6 +867,9 @@ def _registered_suite_problems(registered) -> list[str]:
 ROOT = Path(__file__).resolve().parents[1]
 
 LEDGER_KINDS = ('retraction', 'delivery', 'config_sensitivity', 'void')
+# A delivery number is never a rate: the read that produces it passes an on-format
+# procedure about the wrong subject, so the only honest rendering is "at most N of M".
+BOUND_KINDS = ('upper_bound', 'at_most')
 VOID_CLAIM_STATUSES = {'pre-2026-11-17-scoring-fix', 'no-artifact-in-clone'}
 LEDGER_HEADINGS = {
     'retraction': 'Retracted',
@@ -970,6 +973,16 @@ def _ledger_problems(ledger: dict) -> list[str]:
         seen.add(eid)
         if entry.get('kind') not in LEDGER_KINDS:
             problems.append(f'{eid}: kind {entry.get("kind")!r} is not one of {LEDGER_KINDS}')
+        if entry.get('kind') == 'delivery':
+            # A delivery number is read by an on-format check, and that check passes a procedure
+            # about the wrong subject, so the number is an upper bound and the page must say so.
+            # See docs/METHODOLOGY.md, "A delivery rate is an upper bound".
+            if entry.get('bound') not in BOUND_KINDS:
+                problems.append(f'{eid}: delivery entry does not declare `bound` one of '
+                                f'{BOUND_KINDS}: a delivery count is an upper bound, because the '
+                                f'on-format read passes a procedure about the wrong subject')
+            if not entry.get('read'):
+                problems.append(f'{eid}: delivery entry does not name the `read` that produced it')
         statement = entry.get('statement') or ''
         if not statement:
             problems.append(f'{eid}: no statement')
@@ -1093,6 +1106,10 @@ def _ledger_lines(ledger) -> list[str]:
             if entry.get('note'):
                 lines.append(f"    {entry['note']}")
             for number in entry.get('numbers') or []:
+                if entry.get('kind') == 'delivery' and not number.get('void'):
+                    lines.append(f"    at most {number['text']} ← `{number.get('source')}`; "
+                                 f"read `{entry.get('read')}`; `{number.get('command')}`")
+                    continue
                 if number.get('void'):
                     lines.append(f"    {number['text']}: void — no artifact in this clone; claim "
                                  f"`{number.get('claim')}` has status "
@@ -1580,7 +1597,7 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
             'MATRIX_COMMAND_NOT_PORTABLE',
             f'{first["lineage"]}:{first["field"]} {first["why"]}: {first["command"]!r}. A '
             f'recorded command belongs to the artifact, so it is rendered with '
-            f'`nextsteps.artifact_line` (canonical `uv run jdewitt ...`, repo-relative '
+            f'`nextsteps.artifact_line` (canonical uv console form, repo-relative '
             f'operands) and never with the interpreter that happened to generate the file')
     result = {
         'schema_version': SCHEMA_VERSION,

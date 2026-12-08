@@ -66,7 +66,7 @@ def cli_command(*args):
 # terminal has to run in the interpreter that printed it, so it names that interpreter
 # (the module docstring above is about exactly that). A command *stored in an artifact*
 # has to be the same bytes whoever generated the artifact, so it may not name an
-# interpreter at all: `release-matrix` run under ``uv run jdewitt`` and under
+# interpreter at all: `release-matrix` run the uv way and run as
 # ``/mnt/ssd/.../python -m jdewitt.cli`` must re-render ``matrix.json`` byte for byte,
 # and while the recorded command carried ``sys.executable`` it did not. That is the same
 # defect as an absolute host path in a board's scoring argv, one layer down: a generated
@@ -77,7 +77,8 @@ ARTIFACT_PREFIX = ('uv', 'run', 'jdewitt')
 def artifact_command(*args):
     """A command recorded inside an artifact: canonical, interpreter-free, re-runnable.
 
-    ``uv run jdewitt`` is the form every committed packet and matrix row already carries
+    The uv console form, tool name and no interpreter, is what every committed packet
+    and matrix row already carries
     (``verification/p7-q3-4b/packet.json``, ``verification/releases/matrix.json``), so a
     generator emitting anything else is the thing that has to change, not the records.
     """
@@ -97,7 +98,7 @@ def canonical_command(line):
     jdewitt.cli ...``, a bare ``jdewitt ...``. Storing any of those in `matrix.json` makes
     the artifact's bytes a function of the box that wrote the record, so a copy is passed
     through here first: interpreter or console-script entry becomes ``uv run``, a
-    ``-m jdewitt.cli`` becomes ``uv run jdewitt``, a ``-m jdewitt.something`` keeps its
+    ``-m jdewitt.cli`` becomes that same console form, a ``-m jdewitt.something`` keeps its
     module under ``uv run python -m``. Anything already canonical, and anything whose
     entry is not an interpreter or `jdewitt`, comes back unchanged — this rewrites the
     entry and never the arguments, so a command it does not recognise is left alone

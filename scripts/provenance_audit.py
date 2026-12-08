@@ -1,51 +1,67 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Provenance audit: a comparison needs two identified artifacts, not two paths.
+"""Provenance audit: a comparison needs identified artifacts, not paths.
 
 The defect this gate exists for is not a wrong number, it is a number nobody can check.
 A board that records its base as a PATH and its serve argv as `null` cannot be shown
 comparable to any other board: the filesystem it names may be gone, the path may be a
 different file tomorrow, and the command that produced the rows is not on record at all.
-Thirty-four of thirty-five boards in this clone were written that way, so the counts in
-the matrix could not be reproduced by anyone — including us — and three rows were then
+Forty-two of forty-two records with answer text in this clone were written that way, so the
+counts in the matrix could not be reproduced by anyone — including us — and rows were then
 attributed to the model when what failed was the record.
 
-The rule, in one sentence: **the base sha256 and the serve argv are recorded before the
+The rules live in :mod:`jdewitt.provenance`, one implementation shared with the matrix. In
+one sentence: **the base sha256, the arm sha256 and the serve argv are recorded before the
 number, and the artifact is preserved or transported.** Order matters — a digest written
-after the run is a claim about a file that may already have changed, and a serve argv
-filled in afterwards is a guess about flags. The transport path exists and reassembles to
-the exact digest, so "we measured something we no longer have" is a choice, not a
-constraint.
+after the run is a claim about a file that may already have changed, and a serve argv filled
+in afterwards is a guess about flags. The transport path exists and reassembles to the exact
+digest, so "we measured something we no longer have" is a choice, not a constraint.
 
-What is refused, by name and field:
+Three record types answer it differently, and one of them is a class of 117:
 
-* `base.sha256` absent or a 64-hex-only-in-prose path-shaped value — the base is half the
-  comparison and a path is not an identity;
-* `serve_argv` null (or absent) — no command, no configuration, no reproduction;
-* `artifact_sha256` absent when the board has answer text — the arm itself is unidentified;
-* and, for a board that names an artifact or base by path only, the file is checked for
-  existence here so the report can say "gone" rather than implying it is there.
+* a **board** needs `base_sha256`, `artifact_sha256` and `serve_argv`; a *saved-answers*
+  board started no server, so by contract it carries no argv and must instead pin what it
+  scored (`answers_sha256`);
+* a **packet** needs `base_sha256` and `serve_argv`;
+* a **wave** needs `artifact_sha256` in its own right. A wave is the only place a retention
+  number lives, and every wave in this clone names its model only inside `serve_config`
+  (`-m /path/model.gguf`). That is an accident of the run, not a record: it is a digest
+  nobody wrote down, recoverable only while the file survives. 117 of 117 waves are
+  anonymous, so a wave that names no digest is refused, and the ones whose file is gone are
+  carried in a recorded debt register rather than silently skipped;
+* an **adapter** is a third artifact. A record that declares one — or whose artifact digest
+  equals its base digest, which is the tell that the editing is an adapter — must carry
+  `adapter_sha256`, or the bytes that actually did the editing are unidentified while the
+  record looks fully pinned.
 
-    python3 scripts/provenance_audit.py                     # every board under verification/
-    python3 scripts/provenance_audit.py BOARD.json PACKET.json
-    python3 scripts/provenance_audit.py --census            # the table the matrix needs
+    python3 scripts/provenance_audit.py              # every board, packet and wave
+    python3 scripts/provenance_audit.py BOARD.json   # named records
+    python3 scripts/provenance_audit.py --census     # the table the matrix needs
+    python3 scripts/provenance_audit.py --strict     # no debt register: every gap fails
 
-Exit 0 when every checked record can support a comparison, 1 otherwise, naming
-`file: field`. It reads only; it never edits a board and never invents a digest.
+Exit 0 when every checked record outside the recorded debt register can support a
+comparison, 1 otherwise, naming `file: field: why`. The register
+(`verification/provenance/debt.json`) may not silently grow: a record missing a field and
+absent from the register fails, and a register entry that no longer has a problem also
+fails, so the debt can only shrink. It reads only; it never edits a record and never
+invents a digest.
 """
 from __future__ import annotations
 
 import argparse
 import json
-import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DIGEST = re.compile(r'^[0-9a-f]{64}$')
-# A record is a board or a packet: both are reports about a serving run.
-NAMES = ('board*.json', '*.command.json', 'packet.json')
+sys.path.insert(0, str(ROOT))
+
+from jdewitt import provenance  # noqa: E402
+
+DEBT = ROOT / 'verification' / 'provenance' / 'debt.json'
+# A record is a board, a packet or a wave: all three are reports about a serving run.
+NAMES = ('board*.json', '*.command.json', 'packet.json', 'wave.json')
 
 
 def records(explicit):
@@ -63,98 +79,152 @@ def tracked(path):
     return done.returncode == 0
 
 
-def _digest_of(field):
-    if isinstance(field, dict):
-        return field.get('sha256')
-    return None
+def load_debt() -> dict:
+    if not DEBT.is_file():
+        return {}
+    document = json.loads(DEBT.read_text())
+    return document.get('records') or {}
 
 
-def problems(document):
-    """(field, why) for every reason this record cannot support a comparison."""
-    out = []
-    if not isinstance(document, dict):
-        return [('document', 'not a JSON object')]
-    if not document.get('rows') and not document.get('detail'):
-        # A packet carries no rows; judge it on the identity it declares.
-        if not document.get('artifact') and not document.get('base'):
-            return [('document', 'neither a board with rows nor a packet with an identity')]
-    base = document.get('base_sha256') or _digest_of(document.get('base'))
-    artifact = (document.get('artifact_sha256') or _digest_of(document.get('artifact'))
-                or (document.get('artifact') or {}).get('identity_digest'))
-    argv = document.get('serve_argv')
-    if base is None:
-        where = document.get('base')
-        out.append(('base_sha256',
-                    f'no digest; base recorded as a path ({where!r}) — a path is not an '
-                    f'identity, and the file it named may not exist' if where
-                    else 'no digest and no base recorded at all'))
-    elif not DIGEST.match(str(base)):
-        out.append(('base_sha256', f'{base!r} is not a sha256'))
-    if argv is None:
-        out.append(('serve_argv',
-                    'null: the command that produced these rows is not on record, so the '
-                    'configuration cannot be reproduced or shown comparable'))
-    elif isinstance(argv, list) and not argv:
-        out.append(('serve_argv', 'empty list: no command recorded'))
-    if artifact is None and (document.get('rows') or document.get('detail')):
-        out.append(('artifact_sha256', 'no digest for the arm these rows measure'))
-    elif artifact is not None and not DIGEST.match(str(artifact)):
-        out.append(('artifact_sha256', f'{artifact!r} is not a sha256'))
-    return out
+def write_debt(selected) -> int:
+    """Record every gap that cannot be closed without re-serving, and nothing else.
 
-
-def census(document):
-    """The four facts the matrix needs, read from one record."""
-    return {'answers': bool(document.get('detail') or document.get('rows')),
-            'base': bool(document.get('base_sha256') or _digest_of(document.get('base'))),
-            'argv': document.get('serve_argv') is not None,
-            'artifact': bool(document.get('artifact_sha256')
-                             or _digest_of(document.get('artifact')))}
+    Two classes are deliberately left out so they stay red and stay visible: a packet (a
+    release claim is the tool's own surface, so its identity fields are the tool's to
+    record) and a record whose every missing field is recoverable today (the file is on
+    this machine, so the digest can be computed now rather than argued about).
+    """
+    register = {}
+    for path in selected:
+        try:
+            shown = str(path.resolve().relative_to(ROOT))
+        except ValueError:
+            shown = str(path)
+        try:
+            document = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        kind = provenance.kind_of(path)
+        found = provenance.missing(document, kind)
+        if not found or kind == 'packet':
+            continue
+        if all(entry['recoverable'] for entry in found):
+            continue
+        gaps = [entry['field'] for entry in found]
+        recoverable = [entry['field'] for entry in found if entry['recoverable']]
+        register[shown] = {
+            'kind': kind,
+            'missing': gaps,
+            'tier': 'partly-recoverable' if recoverable else 'unrecoverable',
+            'recoverable': recoverable,
+            'why': ('the artifact this record measures is named by path only and the file is '
+                    'not on this machine, so the digest cannot be computed without serving it '
+                    'again' if not recoverable else
+                    'some fields are recoverable from a file still on this machine; the rest '
+                    'need a re-serve'),
+        }
+    DEBT.parent.mkdir(parents=True, exist_ok=True)
+    DEBT.write_text(json.dumps({'schema': 'jdewitt-provenance-debt/1',
+                                'rule': provenance.RULE,
+                                'may_only_shrink': True,
+                                'records': register}, indent=1, sort_keys=True) + '\n')
+    tiers = {}
+    for entry in register.values():
+        tiers[entry['tier']] = tiers.get(entry['tier'], 0) + 1
+    print(f'wrote {len(register)} record(s) to {DEBT.relative_to(ROOT)}: '
+          + ', '.join(f'{tier} {count}' for tier, count in sorted(tiers.items())))
+    return 0
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('records', nargs='*', help='board/packet JSON files')
+    parser.add_argument('records', nargs='*', help='board/packet/wave JSON files')
     parser.add_argument('--census', action='store_true',
                         help='print the provenance census instead of failing per record')
+    parser.add_argument('--strict', action='store_true',
+                        help='ignore the recorded debt register: every gap is a failure')
     parser.add_argument('--quiet', action='store_true', help='only failures')
+    parser.add_argument('--write-debt', action='store_true',
+                        help='rewrite the debt register from the current tree (it may only '
+                             'shrink; a record whose gaps are all recoverable, and every '
+                             'packet, stays out so it stays red)')
     args = parser.parse_args(argv)
 
     selected = records(args.records)
-    failures = checked = 0
+    if args.write_debt:
+        return write_debt(selected)
+    debt = {} if args.strict else load_debt()
+    failures = checked = allowed = recoverable = 0
     rows = []
+    seen = set()
+    status = {}
     for path in selected:
         try:
-            shown = path.resolve().relative_to(ROOT)
+            shown = str(path.resolve().relative_to(ROOT))
         except ValueError:
-            shown = path
+            shown = str(path)
         try:
             document = json.loads(path.read_text())
         except (OSError, ValueError):
             continue
-        found = problems(document)
+        seen.add(shown)
+        found = provenance.missing(document, provenance.kind_of(path))
         checked += 1
-        rows.append((str(shown), census(document), found))
-        if args.census:
+        rows.append((shown, provenance.kind_of(path), document, found))
+        status[shown] = not found
+        if not found:
             continue
-        if found:
-            failures += len(found)
-            for field, why in found:
-                print(f'{shown}: {field}: {why}', file=sys.stderr)
-        elif not args.quiet:
-            print(f'ok {shown}')
+        if shown in debt:
+            allowed += 1
+            if args.census or not args.quiet:
+                fields = ', '.join(entry['field'] for entry in found)
+                print(f'debt {shown}: {fields} ({debt[shown].get("tier", "recorded")})',
+                      file=sys.stderr)
+            continue
+        failures += 1
+        if any(entry['recoverable'] for entry in found):
+            recoverable += 1
+        for entry in found:
+            print(f'{shown}: {entry["field"]}: {entry["why"]}', file=sys.stderr)
+    # The register may only shrink: an entry that now satisfies the rule is a stale claim,
+    # and a stale claim in a gate is the same defect as a digest that no longer recomputes.
+    stale = sorted(name for name, ok in status.items() if ok and name in debt)
+    unchecked = sorted(name for name in debt if name not in seen) if args.records else []
+    for name in stale:
+        print(f'{name}: recorded as provenance debt but it now satisfies the rule — delete '
+              f'the entry so the register cannot carry a claim it no longer needs',
+              file=sys.stderr)
+    for name in unchecked:
+        print(f'{name}: recorded debt that was not checked (the selection skipped it)',
+              file=sys.stderr)
+    failures += len(stale) + len(unchecked)
+
     if args.census:
-        with_answers = [row for row in rows if row[1]['answers']]
-        full = [row for row in with_answers
-                if all(row[1][key] for key in ('base', 'argv', 'artifact'))]
-        print(f'boards with answers {len(with_answers)} | FULL provenance {len(full)} | '
-              f'missing base or argv {len(with_answers) - len(full)}')
-        for name, facts, found in with_answers:
-            if found:
-                print(f'  {name}: {", ".join(field for field, _ in found)}')
-        return 1 if len(full) != len(with_answers) else 0
-    print(f'{checked} record(s) checked, {failures} failure(s)')
+        kinded = [(kind, document) for _, kind, document, _ in rows]
+        counts = provenance.census(kinded)
+        print(f'records {counts["records"]} | with a number {counts["with_numbers"]} | '
+              f'FULL provenance {counts["full_provenance"]} | '
+              f'missing a field {counts["records"] - counts["full_provenance"]} '
+              f'(recoverable today {counts["recoverable_today"]}, '
+              f'unrecoverable {counts["unrecoverable"]})')
+        print('  by field: ' + ', '.join(f'{field} {count}'
+                                         for field, count in sorted(counts['by_field'].items())))
+        per_kind = {}
+        for kind, document in kinded:
+            bucket = per_kind.setdefault(kind, [0, 0])
+            bucket[0] += 1
+            bucket[1] += 1 if not provenance.missing(document, kind) else 0
+        print('  per type: ' + ', '.join(f'{kind} {full}/{total} pinned'
+                                         for kind, (total, full) in sorted(per_kind.items())))
+        if allowed:
+            print(f'  debt register {DEBT.relative_to(ROOT)} exempts {allowed} record(s)')
+        return 1 if failures else 0
+
+    print(f'{checked} record(s) checked, {failures} failure(s)'
+          + (f', {allowed} carried in the debt register' if allowed else '')
+          + (f' ({recoverable} of the failures name a file that exists here, so the digest '
+             f'can be computed today)' if recoverable else ''))
     return 1 if failures else 0
 
 
