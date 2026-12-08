@@ -7,6 +7,7 @@ import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
 from .compat import repair_export_metadata
+from .data import export_metadata_report, load_config_document, modality_profile
 
 from contextlib import ExitStack
 from .release import sha256_file
@@ -82,7 +83,22 @@ def stream_merge(source, output, editor, max_shard_bytes=1_000_000_000):
         if file.is_file() and file.suffix not in {'.safetensors','.bin','.pt','.pth','.gguf'} and not file.name.endswith('.index.json') and not file.name.startswith('.'):
             shutil.copy2(file,output/file.name)
     repairs = repair_export_metadata(output)
-    return {'total_size':total,'shards':len(shards),'edited_tensors':len(seen_edits),'compatibility_fixes':repairs}
+    # Multimodal preservation is a FILES claim, not a weights claim: an edited VLM
+    # directory without its processor/preprocessor metadata loads as a text model,
+    # and the edit is then unservable for exactly the inputs it was captured on.
+    # The profile is read from the source config, and the copy is checked against
+    # the files that modality requires.
+    profile = modality_profile(load_config_document(source))
+    metadata = export_metadata_report(output, profile)
+    if not metadata['complete']:
+        raise ValueError('Exported directory lost required metadata '
+                         f'{metadata["missing_required"]} for modalities '
+                         f'{metadata["modalities"]}; a multimodal export that cannot load its '
+                         'processor is a silent text-only downgrade')
+    return {'total_size':total,'shards':len(shards),'edited_tensors':len(seen_edits),
+            'compatibility_fixes':repairs,'metadata':metadata,
+            'modality':{'modalities':profile['modalities'],'text_only':profile['text_only'],
+                        'towers':sorted(profile['tower_fragments'])}}
 
 
 def require_resident_precision(source, editor):

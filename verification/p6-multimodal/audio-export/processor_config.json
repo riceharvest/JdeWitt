@@ -1,0 +1,4 @@
+{
+  "processor_class": "Qwen2AudioProcessor",
+  "sampling_rate": 16000
+}

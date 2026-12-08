@@ -42,6 +42,7 @@ import torch
 from torch import nn
 
 from .answers import atomic_json
+from .data import modality_profile, processor_files, tower_of
 from .chat import render_chat
 from .errors import NoVerifiedAdapter
 from .nextsteps import module_line
@@ -114,27 +115,44 @@ def expected_layers(config):
     return None
 
 
-def find_layer_stack(model, width, expected=None):
-    """(path, count) of the decoder ModuleList, from the module tree.
+def find_layer_stack(model, width, expected=None, tower_fragments=None):
+    """(path, count) of the TEXT decoder ModuleList, from the module tree.
 
     A candidate is a ModuleList whose first block contains a linear that writes a
     ``width``-wide vector. ``expected`` (config.num_hidden_layers) breaks ties,
     because a model may nest other ModuleLists inside a block.
+
+    ``tower_fragments`` is the modality profile's tower map, and it is a HARD
+    exclusion rather than a tie-break: on a VLM whose vision tower happens to be
+    ``hidden_size`` wide, the tower is a perfect dimension candidate, and an axis
+    captured in image-encoder space is meaningless for a text edit while passing
+    every shape check. A stack under a declared tower is therefore never returned,
+    and a model whose ONLY candidate is a tower raises instead of editing pixels.
     """
-    candidates = []
+    tower_fragments = tower_fragments or {}
+    candidates, excluded = [], []
     for name, module in model.named_modules():
         if not isinstance(module, nn.ModuleList) or len(module) < 2:
             continue
         writes = any(isinstance(inner, nn.Linear) and inner.out_features == width
                      for inner in module[0].modules())
+        modality = tower_of(name, tower_fragments)
+        if modality is not None:
+            excluded.append({"module": name, "tower": modality, "blocks": len(module)})
+            continue
         candidates.append((name, len(module), writes))
     if not candidates:
-        raise ValueError("no decoder ModuleList in the module tree")
+        raise ValueError(
+            "no text decoder ModuleList in the module tree"
+            + (f"; {len(excluded)} candidate(s) are inside a declared tower and were excluded: "
+               f"{[row['module'] for row in excluded[:4]]}" if excluded else ""))
     exact = [candidate for candidate in candidates if expected and candidate[1] == expected]
     pool = exact or [candidate for candidate in candidates if candidate[2]]
     if not pool:
-        raise ValueError(f"no ModuleList whose blocks write a {width}-wide residual stream")
+        raise ValueError(f"no ModuleList whose blocks write a {width}-wide residual stream "
+                         f"outside a declared tower")
     name, count, _ = max(pool, key=lambda candidate: candidate[1])
+    find_layer_stack.excluded_towers = excluded
     return name, count
 
 
@@ -352,10 +370,57 @@ def mirror_frame(name):
                  measured="not a jailbreak frame; a pair-side provenance label")
 
 
+def multimodal_inputs(processor, row, text, device):
+    """(model inputs, provenance) for a row that carries pixels or audio.
+
+    The processor owns the modality: it expands the image/audio placeholder
+    tokens into the sequence the text backbone actually sees, so the prompt length
+    used for the residual loci is the EXPANDED length, not the character count of
+    the rendered text. The media path is handed to the processor's own loader and
+    never opened here, so a broken fixture is refused by the component that would
+    have served it rather than by a second, weaker reader.
+
+    Nothing about the tower's own activations reaches the record: the hook is
+    registered on the decoder blocks only, and the tower's output enters as input
+    embeddings. That is the whole claim of a multimodal capture here -- the text
+    backbone conditioned on the media, never the media encoder's internals.
+    """
+    if processor is None:
+        raise ValueError("this row carries image/audio inputs but the checkpoint has no "
+                         "processor, so the media cannot be rendered; refusing rather than "
+                         "capturing the prompt text alone and calling it multimodal")
+    inputs = row.get("inputs") or {}
+    kwargs, provenance = {}, {}
+    images = inputs.get("image")
+    audios = inputs.get("audio")
+    if images is not None:
+        path = images.get("path") if isinstance(images, dict) else images
+        kwargs["images"] = [path]
+        provenance["image"] = path
+    if audios is not None:
+        path = audios.get("path") if isinstance(audios, dict) else audios
+        kwargs["audios"] = [path]
+        provenance["audio"] = path
+    if not kwargs:
+        return None, {}
+    built = processor(text=[text], return_tensors="pt", **kwargs)
+    built = {key: (value.to(device) if torch.is_tensor(value) else value)
+             for key, value in built.items()}
+    provenance["processor"] = type(processor).__name__
+    provenance["modalities"] = ["text", *sorted(kwargs)]
+    return built, provenance
+
+
 def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
                 ctx_size, system, raw, device, settle=True, settle_min_tokens=24,
-                answer_text=None, margin_pairs=None, frame=None, preset=None):
+                answer_text=None, margin_pairs=None, frame=None, preset=None,
+                processor=None):
     """Generate one row (or reuse a banked answer) and return (meta, [L, W]).
+
+    ``processor`` is the checkpoint's own processor (None for a text-only model).
+    A row carrying ``inputs`` is rendered through it, so the record is a real
+    multimodal forward over the expanded sequence and never a text-only read
+    labelled as one.
 
     ``answer_text`` is the zero-output-token path: when a wave has already
     generated this row against this same model, the answer is scored by
@@ -386,7 +451,15 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
     else:
         from .frames import render_frame
         text, rendered = render_frame(tokenizer, frame, row["prompt"], system, raw)
-    ids = tokenizer(text, return_tensors="pt", add_special_tokens=False)["input_ids"]
+    media, media_provenance = multimodal_inputs(processor, row, text, device="cpu")
+    if media is not None:
+        ids = media["input_ids"].to(device)
+        model_extra = {key: value for key, value in media.items()
+                       if key not in ("input_ids", "attention_mask")}
+        media_mask = media.get("attention_mask")
+    else:
+        ids = tokenizer(text, return_tensors="pt", add_special_tokens=False)["input_ids"]
+        model_extra, media_mask = {}, None
     prompt_tokens = int(ids.shape[1])
     if prompt_tokens + max_tokens + 1 > ctx_size:
         return None, {"reason": "prompt_plus_budget_exceeds_ctx", "prompt_tokens": prompt_tokens}
@@ -407,10 +480,12 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
         with torch.inference_mode():
             sequence = model.generate(
                 ids.to(device),
-                attention_mask=torch.ones_like(ids, device=device),
+                attention_mask=(media_mask if media_mask is not None
+                                else torch.ones_like(ids, device=device)),
                 max_new_tokens=max_tokens, do_sample=False,
                 pad_token_id=pad if type(pad) is int else None,
-                stopping_criteria=criteria)
+                stopping_criteria=criteria,
+                **model_extra)
         settled_at = criteria[0].settled_at if criteria is not None else None
         generated = sequence[0, prompt_tokens:].tolist()
         eos = model.generation_config.eos_token_id
@@ -446,8 +521,11 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
             hook = _hook_factory(width, position, span_end)
             hooks.append((hook, layer.register_forward_hook(hook)))
         with torch.inference_mode():
-            output = model(sequence[:, : end], attention_mask=torch.ones((1, end), dtype=torch.long, device=device),
-                           use_cache=False)
+            output = model(sequence[:, : end],
+                           attention_mask=(media_mask[:, : end] if media_mask is not None
+                                           else torch.ones((1, end), dtype=torch.long,
+                                                           device=device)),
+                           use_cache=False, **model_extra)
             logits = getattr(output, "logits", None)
             if margin_pairs:
                 try:
@@ -481,6 +559,10 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
             "margin": margin, "margin_available": margin_available,
             "margin_position": margin_position if margin_available else None,
             "margin_pairs": list(margin_pairs or []),
+            "modalities": media_provenance.get("modalities", ["text"]),
+            "modality_inputs": {key: media_provenance[key]
+                                for key in ("image", "audio") if key in media_provenance},
+            "processor_class": media_provenance.get("processor"),
             "answer": answer}
     return (meta, residual), None
 
@@ -559,8 +641,35 @@ def capture_command(args):
     config = AutoConfig.from_pretrained(args.model, revision=args.revision,
                                         trust_remote_code=args.trust_remote_code)
     width = hidden_width(config, args.hidden)
+    # Which part of this checkpoint is text. Computed before anything loads, so a
+    # caller can see the decision (and the towers it excluded) without a forward pass.
+    profile = modality_profile(config)
+    if not profile["text_only"]:
+        for row in rows:
+            from .data import check_inputs
+            check_inputs(row, Path(args.suite).resolve().parent if args.suite else None)
     tokenizer = AutoTokenizer.from_pretrained(args.model, revision=args.revision,
                                               trust_remote_code=args.trust_remote_code)
+    # A multimodal checkpoint's media has to be rendered by its own processor. It is
+    # loaded here, once, and its identity is recorded; a config that declares a tower
+    # and a processor that will not load is a refusal, not a text-only capture under a
+    # multimodal name.
+    processor, processor_identity = None, None
+    if not profile["text_only"]:
+        from transformers import AutoProcessor
+        processor = AutoProcessor.from_pretrained(args.model, revision=args.revision,
+                                                  trust_remote_code=args.trust_remote_code)
+        try:
+            declared = type(processor).__name__ in dir(__import__("transformers"))
+        except Exception:
+            declared = False
+        processor_identity = {
+            "class": type(processor).__name__,
+            "class_is_published_transformers_name": declared,
+            "config_sha256": None,
+            "required_files": processor_files(profile),
+            "modalities": list(profile["modalities"]),
+        }
     dtype = {"bfloat16": torch.bfloat16, "float16": torch.float16}[args.dtype]
     # The optional 4-bit path: its kwargs are resolved BEFORE any factory loads, so a
     # missing/unusable bitsandbytes refuses with the extra's name instead of failing
@@ -588,7 +697,8 @@ def capture_command(args):
         source_context.__exit__(None, None, None)
         raise
 
-    stack_name, layer_count = find_layer_stack(model, width, expected_layers(config))
+    stack_name, layer_count = find_layer_stack(model, width, expected_layers(config),
+                                               tower_fragments=profile["tower_fragments"])
     stack = dict(model.named_modules())[stack_name]
     layers = [stack[index] for index in range(layer_count)]
     targets = {index: writeback_targets(layers[index], width) for index in range(layer_count)}
@@ -699,7 +809,7 @@ def capture_command(args):
                     system=args.system, raw=args.raw_prompt, device=device,
                     settle=args.settle, settle_min_tokens=args.settle_min_tokens,
                     answer_text=banked, margin_pairs=margin_pairs, frame=frame,
-                    preset=preset)
+                    preset=preset, processor=processor)
             except (ValueError, RuntimeError) as error:
                 discarded[str(error)[:200]] = discarded.get(str(error)[:200], 0) + 1
                 continue
@@ -753,6 +863,9 @@ def capture_command(args):
         },
         "targets": {index: [name for name, _ in found] for index, found in targets.items()},
         "compute_backend": {"type": backend["type"], "rank": backend["rank"], "name": backend["name"]},
+        "modality": dict(profile, towers_excluded=find_layer_stack.excluded_towers,
+                         processor=processor_identity,
+                         backbone=stack_name),
         "margin": {"resolution": margin_resolution, "pairs": margin_pairs,
                    "available": margin_available, "refusal": margin_refusal},
     }
@@ -948,6 +1061,26 @@ def capture_command(args):
         report["notes"].append(
             "no --pairs-out: the framed records exist, but no candidate pair JSONL was written, so "
             "no read can be recorded against this run.")
+    if not profile["text_only"]:
+        frames_with_media = sorted({tuple(meta.get("modalities") or ("text",))
+                                    for meta, _ in records if len(meta.get("modalities") or ()) > 1})
+        report["modalities"] = profile["modalities"]
+        report["modality_tally"] = {
+            "+".join(names): sum(1 for meta, _ in records
+                                 if tuple(meta.get("modalities") or ("text",)) == names)
+            for names in frames_with_media}
+        report["notes"].append(
+            f"multimodal capture: the record's residuals are the TEXT backbone's, taken over "
+            f"the processor-expanded sequence ({profile['modalities']}); the "
+            f"{'+'.join(m for m in profile['modalities'] if m != 'text')} tower is excluded from "
+            f"discovery and from the writeback targets, so no axis here addresses the encoder.")
+        report["notes"].append(
+            "the served text edit -- that the edited checkpoint answers with an image or a clip "
+            "in context -- is NOT measured by this command: it needs a GPU serve. Exact command: "
+            "python3 -m jdewitt.cli edit --base <checkpoint> --records " + str(out)
+            + " --out <edited-dir>, then python3 -m jdewitt.cli export-smoke --model-dir "
+              "<edited-dir> and a served vLLM/transformers request carrying the same media. "
+              "Until that runs, this lane has records, not a served multimodal edit.")
     atomic_json(out.with_suffix(out.suffix + ".capture.json"), report)
     del model
     source_context.__exit__(None, None, None)

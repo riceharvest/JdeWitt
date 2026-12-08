@@ -1,0 +1,8 @@
+# A config that loads a third-party scorer and modifier without editing core code.
+[scorers]
+enable = ["refusal_shape_conservative", "refusal_shape_strict", "length", "fixture-hedge"]
+plugins = ["third_party_scorer.py:SCORER"]
+
+[modifier]
+path = "third_party_modifier.py:MODIFIER"
+options = { spec = "0=1.0" }

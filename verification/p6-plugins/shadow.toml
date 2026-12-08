@@ -1,0 +1,4 @@
+# The same plugin claiming a BUILTIN modifier name: must refuse, not silently run the builtin.
+[modifier]
+name = "flat"
+path = "third_party_modifier.py:MODIFIER"
