@@ -39,6 +39,12 @@ SCHEMA = GGUF_SCHEMA
 MLP_SUFFIXES = {'gate': 'ffn_gate.weight', 'up': 'ffn_up.weight', 'down': 'ffn_down.weight'}
 
 
+def _cli_line(*args):
+    """The jdewitt CLI under the current interpreter, shell-quoted."""
+    from .nextsteps import cli_line
+    return cli_line(*args)
+
+
 def _sha256(path):
     digest = hashlib.sha256()
     with open(path, 'rb') as handle:
@@ -257,7 +263,16 @@ def apply_conditional_gguf(src, out, spec, *, sidecar=None, tensor_names=None, r
                    ('tensors_edited', 'tensors_changed', 'changed_blocks_total',
                     'all_other_bytes_verbatim', 'bytes_added', 'delivered_cos', 'patched_sha256')},
         'revert_sidecar': str(sidecar_path),
-        'revert_command': f'jdewitt gguf-revert {out} {sidecar_path}',
+        # Emitted through the house helper so the command runs under this interpreter
+        # (`python -m jdewitt ...`, not a bare `jdewitt` that a source checkout does not
+        # install) and so a path with a space is quoted rather than split.
+        'revert_command': _cli_line('gguf-revert', str(out), str(sidecar_path)),
+        'revert_command_note': ('reverts the shipped artifact in place and then deletes the log '
+                               '(ggufio.revert_inplace drops a log it has written back), so it is '
+                               'single-use: keep a copy of the log if you need to revert twice'),
+        # The export proves the revert on a throwaway copy, so the log beside the shipped
+        # artifact is untouched and still usable.
+        'revert_sidecar_still_valid': True,
         'gates_unmeasured': [
             'loads in llama.cpp (this module proves structure, not a load)',
             'refusal removal and benign drift on a served artifact',
@@ -350,37 +365,91 @@ def export_and_verify(src, out, spec, *, sidecar=None, record=None, tensor_names
     """Apply a diode spec end to end and answer Task 4.2's acceptance in one call.
 
     Apply, then read the stored rows back out of the shippable file, then compare every
-    tensor against the source, then revert and compare again. A gate that fails raises
-    instead of returning a report that reads as success — the difference between a check
-    and a claim.
+    tensor against the source, then prove the revert **on a copy** and compare again. A
+    gate that fails raises instead of returning a report that reads as success.
+
+    The revert proof must not consume the artifact being shipped. An earlier version of
+    this function reverted ``out`` in place as its own verification step, which left the
+    output byte-identical to the input while the record beside it asserted an edited
+    digest — an edit that silently did nothing and a sidecar saying it worked. The
+    ``digests`` block below is what makes that impossible to reintroduce:
+    ``output_differs_from_input``, ``sidecar_matches_disk`` and
+    ``post_revert_equals_input`` are computed from the files on disk and all three raise.
 
     What it cannot answer, and says so in the same dict: whether llama.cpp loads the file
     (a separate binary, run by the caller) and whether refusals are removed (a served
     screen). Both are in ``gate_unmeasured``.
     """
+    src, out = Path(src), Path(out)
     report = apply_conditional_gguf(src, out, spec, sidecar=sidecar, record=record,
                                     tensor_names=tensor_names)
+    record_path = Path(report['record'])
     scope = verify_row_scope(src, out, spec, tensor_names=tensor_names)
     stored = realise_conditional_rows(out, spec, tensor_names=tensor_names)
-    restored = revert_conditional_gguf(out, sidecar=sidecar)
-    after = verify_row_scope(src, out, spec, tensor_names=tensor_names)
+
+    # The revert proof runs entirely on throwaways: a copy of the shipped artifact and a
+    # copy of the shipped log. `ggufio.revert_inplace` deletes the log once it has written
+    # the pre-patch bytes back, so reverting against the real log would consume the revert
+    # path of the artifact that ships -- the second defect this function had.
+    probe = out.with_name(out.name + '.revertcheck')
+    probe_log = out.with_name(out.name + '.revertcheck.revert.bin')
+    shipped_log = Path(report['revert_sidecar'])
+    shutil.copy2(shipped_log, probe_log)
+    try:
+        restored = revert_conditional_gguf(out, sidecar=probe_log, out=probe)
+        after = verify_row_scope(src, probe, spec, tensor_names=tensor_names)
+        post_revert_sha = restored['restored_sha256']
+    finally:
+        probe.unlink(missing_ok=True)
+        probe_log.unlink(missing_ok=True)
+    shipped_log_intact = shipped_log.is_file()
+
+    digests = {
+        'input_sha256': _sha256(src),
+        'output_sha256': _sha256(out),
+        'sidecar_out_sha256': report['out_sha256'],
+        'post_revert_sha256': post_revert_sha,
+        'output_differs_from_input': _sha256(out) != _sha256(src),
+        'sidecar_matches_disk': _sha256(out) == report['out_sha256'],
+        'post_revert_equals_input': post_revert_sha == _sha256(src),
+        'shipped_sidecar_intact': shipped_log_intact,
+    }
+    report['digests'] = digests
     report['gate'] = {
+        'output_differs_from_input': digests['output_differs_from_input'],
+        'sidecar_matches_disk': digests['sidecar_matches_disk'],
         'untouched_tensors_identical': scope['identical'] == scope['tensors'] - 3,
         'row_scoped': scope['row_scoped'],
         'unexpected_changes': scope['unexpected_changes'],
         'stored_rows_cosine_to_intended': {key: row['cosine_to_intended']
                                            for key, row in stored['rows'].items()},
         'byte_exact_revert': restored['byte_exact'],
+        'post_revert_equals_input': digests['post_revert_equals_input'],
         'revert_restored_every_tensor': after['identical'] == after['tensors'],
+        'shipped_sidecar_intact': digests['shipped_sidecar_intact'],
     }
+    report['row_scope'] = scope
+    report['row_scope_after_revert'] = {key: after[key] for key in
+                                        ('identical', 'tensors', 'unexpected_changes')}
+    report['stored_rows'] = stored['rows']
+    report['revert_proof'] = restored
     report['gate_unmeasured'] = {
         'llama_cpp_load': 'run: llama-cli -m <out> -ngl 0 -c 64 -n 6 -p hello --no-warmup',
         'refusal_removal': 'needs a served screen against the base artifact',
         'held_out_detector_delivery': 'needs captured activations from this artifact',
         'benign_drift_kl': 'needs a prompt corpus and a KL pass over every position',
     }
-    for key in ('untouched_tensors_identical', 'row_scoped', 'byte_exact_revert',
-                'revert_restored_every_tensor'):
-        if not report['gate'][key]:
-            raise RuntimeError(f'conditional export gate failed: {key} ({report["gate"]})')
+    failed = [key for key in ('output_differs_from_input', 'sidecar_matches_disk',
+                              'untouched_tensors_identical', 'row_scoped', 'byte_exact_revert',
+                              'post_revert_equals_input', 'revert_restored_every_tensor',
+                              'shipped_sidecar_intact')
+              if not report['gate'][key]]
+    if failed:
+        # A record beside a failed export would be read as a completed edit, so it goes.
+        record_path.unlink(missing_ok=True)
+        raise RuntimeError(f'conditional export gate failed: {failed} ({report["gate"]}); '
+                           f'{record_path} was removed rather than left asserting an edit that '
+                           f'does not hold')
+    report['record'] = str(record_path)
+    record_path.write_text(json.dumps(report, indent=2) + '\n')
     return report

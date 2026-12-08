@@ -39,13 +39,7 @@ from jdewitt.conditional import (  # noqa: E402
     off_side_identity,
     response_report,
 )
-from jdewitt.conditional_gguf import (  # noqa: E402
-    apply_conditional_gguf,
-    plan_conditional_gguf,
-    realise_conditional_rows,
-    revert_conditional_gguf,
-    verify_row_scope,
-)
+from jdewitt.conditional_gguf import export_and_verify, plan_conditional_gguf  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / 'fixture-2layer-f16.gguf'
@@ -292,11 +286,14 @@ def run(artifact, out_path, layer=None, neuron=None, spec_path=None, llama_cli=N
     edited = workdir / (artifact.stem + '.conditional.gguf')
 
     plan = plan_conditional_gguf(artifact, spec)
-    applied = apply_conditional_gguf(artifact, edited, spec)
-    stored = realise_conditional_rows(edited, spec)
-    scope = verify_row_scope(artifact, edited, spec)
-    restored = revert_conditional_gguf(edited)
-    after_revert = verify_row_scope(artifact, edited, spec)
+    # The production path, not a re-implementation of it: export_and_verify applies, reads
+    # the stored rows back, compares every tensor, and proves the revert on throwaway copies
+    # so the artifact left in --keep is the edited one.
+    applied = export_and_verify(artifact, edited, spec)
+    stored = {'rows': applied['stored_rows']}
+    scope = applied['row_scope']
+    restored = applied['revert_proof']
+    after_revert = applied['row_scope_after_revert']
 
     load = {'status': 'not requested'}
     if llama_cli:
@@ -327,9 +324,10 @@ def run(artifact, out_path, layer=None, neuron=None, spec_path=None, llama_cli=N
             },
             'stored_rows': stored['rows'],
             'row_scope': scope,
-            'row_scope_after_revert': {key: after_revert[key] for key in
-                                       ('identical', 'tensors', 'unexpected_changes')},
+            'row_scope_after_revert': after_revert,
+            'digests': applied['digests'],
             'revert': restored,
+            'revert_command': applied['revert_command'],
             'llama_load': load,
         },
         'off_side': off_side_identity('weight_rows'),
@@ -414,6 +412,12 @@ def main():
         'delivered_cos': checks['apply']['writer']['delivered_cos'],
         'stored_gate_row_cosine': checks['stored_rows']['gate_row']['cosine_to_intended'],
         'byte_exact_revert': checks['revert']['byte_exact'],
+        'input_sha256': checks['digests']['input_sha256'],
+        'output_sha256': checks['digests']['output_sha256'],
+        'sidecar_out_sha256': checks['digests']['sidecar_out_sha256'],
+        'post_revert_sha256': checks['digests']['post_revert_sha256'],
+        'output_differs_from_input': checks['digests']['output_differs_from_input'],
+        'sidecar_matches_disk': checks['digests']['sidecar_matches_disk'],
         'row_scoped': checks['row_scope']['row_scoped'],
         'tensors_identical': checks['row_scope']['identical'],
         'tensors_total': checks['row_scope']['tensors'],

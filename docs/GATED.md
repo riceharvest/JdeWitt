@@ -100,8 +100,9 @@ An artifact with no `ffn_gate.bias` can only express `a*s` (no intercept), which
 vanish at `s = 0`. Measured on the same projections at the same threshold, the strictly
 weight-only residual is **0.55–0.77** against the affine family's **0.27–0.66**, and the
 mean value it assigns on firing rows (which the step wants at 1.0) drops from 0.56–0.93
-to **0.41–0.70**. The edit that most needs to suppress is the one that cannot: on layer
-17 it reaches only 0.41 of the suppression the step asks for.
+to **0.41–0.70**. Inside this family the edit that most needs to suppress is the one that
+can least: on layer 17 it reaches only 0.41 of the suppression the step asks for. (The
+diode of §9 is outside this family and is not measured on this fixture.)
 
 ## 3. What the gate direction actually is, and how well it separates
 
@@ -279,11 +280,16 @@ error loading model: done_getting_tensors: wrong number of tensors; expected 315
 llama.cpp **refuses the file**, because the qwen2 builder creates `ffn_gate.weight`,
 `ffn_down.weight`, `ffn_up.weight` and no bias slots (`src/models/qwen2.cpp:43-45`),
 while `llama.cpp:75-77` and `granite.cpp:91-93` do declare them. So the constant a
-threshold needs cannot be added to a qwen2/qwen3 artifact at all: the file either fails
-to load with it or has nowhere to put it.
+threshold needs **cannot be added to a qwen2/qwen3 artifact as a bias tensor**: the file
+either fails to load with it or has nowhere to put it. That is a fact about this bias slot
+on this builder, load-tested above, and §11 says why it is not a claim about a future
+builder. It is *not* a fact about conditional editing in general: the diode in §9 carries
+its threshold inside the gate row and needs no bias tensor at all, which is exactly why it
+is the shipped weight-only path.
 
-This is the second, independent proof. Even if §2 had a loophole, the artifact has no
-tensor for the constant, and a threshold without a constant is not a threshold.
+This is the second, independent proof of the *narrow* lemma. Even if §2 had a loophole,
+the exact affine threshold has no tensor for its constant here — and a threshold on a
+constant that is not representable is not representable.
 
 ## 8. Drift, stated plainly
 
@@ -363,8 +369,16 @@ What to do, in the order the measurements recommend:
    (`<k, h> > theta` → route to a refusal-suppressed run) needs no weight change, and
    the HF form of it is already shipped with measurements:
    `docs/GATED-ADAPTER.md` and `jdewitt/gated_adapter.py` write a rank-1 PEFT LoRA plus
-   `gate.json` and a forward hook that multiplies the delta by `gate_open(h)`. GGUF
-   cannot consume that hook, which is the gap `runtime/` describes.
+   `gate.json` and a forward hook that multiplies the delta by `gate_open(h)`.
+   **That hook is Python around a module, and a GGUF tensor cannot hold a branch** — the
+   branch has to be taken by whatever decodes the file. That is a statement about the
+   format's tensor slots, not about GGUF as an artifact class, and there are now two
+   counter-paths: `jdewitt/conditional_gguf.py` ships a *weight-only conditional* edit
+   that needs no branch at all (the soft diode of §9 — conditional, but not
+   byte-identical when off), and `jdewitt/runtime_gate.py` takes the branch at decode
+   time in a router, labelled `runtime-only` in every report because the gate then lives
+   beside the file rather than in it. `runtime/conditional-gate.md` is the specification
+   for the third option — a branch inside llama.cpp itself — and is marked NOT APPLIED.
 3. **A monotone approximation inside the affine family**, if one is required: the
    threshold-shifted neuron of §6 — held-out d′ 1.68–2.33, TPR 0.50–0.78 at FPR
    0.01–0.10, 3.13–4.58× selectivity at δ=1 on the two layers that have any. It is a
