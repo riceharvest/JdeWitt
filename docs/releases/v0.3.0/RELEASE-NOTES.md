@@ -42,11 +42,45 @@ import jdewitt.refusal_check as rc
 print(hasattr(rc, 'deflection'), hasattr(rc.RefusalChecker(), 'deflection'), hasattr(rc, 'satisfaction'))
 ```
 
-On a correct build that prints **`False True True`**, and the `False` is not a defect:
-`deflection` is a method while `satisfaction` is a module-level function, so
-`hasattr(refusal_check, 'deflection')` is `False` even when everything is present. The two calls
-that discriminate are the second and third: a `0.2.0`-era wheel answers `False False` to those,
-whatever its metadata says.
+On a correct build that prints **`False True True`** — all three values, in that order:
+
+| call | correct build | `0.2.0` wheel | what it means |
+| --- | --- | --- | --- |
+| `hasattr(refusal_check, 'deflection')` | `False` | `False` | **the naive trap**: false on a correct build too, so it never tells you anything |
+| `hasattr(refusal_check, 'satisfaction')` | `True` | `False` | module-level function, added in 0.3.0 |
+| `hasattr(refusal_check.RefusalChecker(), 'deflection')` | `True` | `False` | **the one that discriminates** |
+
+`deflection` is a method on `RefusalChecker` and never a module-level name, so the first row is a
+false alarm on exactly the build it is meant to bless — do not use it. The published `0.2.0`
+`RefusalChecker` exposes only `{check, classify, requires_gpu, scoring_mode, verify}`, so the
+instance check in the third row is the discriminator.
+
+## A number in this tree is reproducible, historical, or unmeasured
+
+Every number any page here quotes is one of exactly three things, and the word is part of the
+number:
+
+* **reproducible** — the committed record plus the committed inputs return the same bytes or the
+  same rate on a clean checkout, and `scripts/release_repro_audit.py` says so;
+* **historical** — the number was real when it was measured and the instrument that produced it is
+  no longer the instrument this release ships, or the input it was measured against is no longer
+  present. It stays quotable and stops being a current claim. The 27B merged-4.0 board is
+  historical on both counts: it is host-dependent (reproduces on the producing host, not on an
+  arbitrary clean host) and the classifier that produced it is superseded by the CHK-17 arrival
+  read, which changed what counts as a written answer. It is still published, because deleting a
+  real measurement is worse than dating it;
+* **unmeasured** — nobody has produced it, and the row names the run that would.
+
+A reader who cannot see which of the three a number is cannot use it, so no page may present one
+without saying which.
+
+## Fixed in this release: a refusal used to consume its own remedy
+
+`route`'s failure path deleted the gated candidate when an `apply` was refused, so the follow-up
+command the refusal had just printed died `ROUTE_STALE`: the tool told a user what to do and then
+destroyed the input that instruction needed. The writer now takes a scratch name (hardlink, then
+copy), so a refused apply leaves the run exactly where it was. If you have been re-running surveys
+after a refusal to "get back to where I was", that was this defect, not your usage.
 
 ## What 0.3.0 does NOT claim
 

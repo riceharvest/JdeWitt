@@ -71,6 +71,9 @@ def print_report(report: dict) -> None:
             print(f"    resolved: {check['resolved_path']}")
         if check.get('actual_sha256'):
             print(f"    actual_sha256: {check['actual_sha256']}")
+        if check.get('actual_bytes') is not None:
+            print(f"    actual_bytes: {check['actual_bytes']}"
+                  f" (declared {check['declared_bytes']})")
     for block, heading in (('incomplete_reasons', 'NOT REPRODUCED (incomplete)'),
                            ('permitted_differences', 'permitted differences'),
                            ('blocking_errors', 'blocking errors')):
