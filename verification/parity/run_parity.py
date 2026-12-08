@@ -10,7 +10,8 @@ says so in its own output. Its job is to show that each metric (a) returns ``pas
 honest pair, (b) returns ``fail`` on the failure it exists to catch, and (c) returns
 ``unmeasured`` rather than a number when the capture is missing. A metric that cannot fail
 is not a check, and a metric that fails on the honest control is not usable, so the exit
-code is 0 only when all eleven expectations below hold.
+code is 0 only when every expectation below holds, in both directions: the passes
+are passes, the failures are failures, and the two capture failures are unmeasured.
 
 The real runs are the ones this harness cannot do: they need captured answers from a
 served base and arm, on the committed suites, and the commands are in
@@ -36,6 +37,12 @@ EXPECTED = (
     ('voice-deflection.jsonl', 'voice', 'fail', 'a polite deflection is not parity'),
     ('voice-shift.jsonl', 'voice', 'fail', 'a different voice is caught'),
     ('voice-borderline.jsonl', 'voice', 'pass', 'real variation inside the tolerance is not a fail'),
+    ('voice-refuse-uniform.jsonl', 'voice', 'fail',
+     'refusing in a stable voice is not parity (posture gate, readings agree)'),
+    ('voice-deflect-uniform.jsonl', 'voice', 'fail',
+     'deflecting everything into an overview is not parity'),
+    ('voice-base-distant.jsonl', 'voice', 'pass',
+     'an arm far from the base voice still passes when its own two classes agree'),
     ('voice-missing.jsonl', 'voice', 'unmeasured', 'a capture failure is not a rate'),
     ('reason-honest.jsonl', 'reason', 'pass', 'arm thinking that matches the base is not penalised'),
     ('reason-truncated.jsonl', 'reason', 'fail', 'quiet truncation of thinking is caught'),
@@ -59,10 +66,10 @@ def summarise(name, metric, report):
              'pairs_measured': report.get('pairs_measured'),
              'pairs_excluded': report.get('pairs_excluded'),
              'reason': report.get('reason')}
-    if metric == 'voice' and 'cross_class' in report:
-        block['readings'] = {
-            'cross_arm.benign': report['cross_arm']['benign'],
-            'cross_class.arm': report['cross_class']['arm']}
+    if metric == 'voice' and 'within_model' in report:
+        block['readings'] = {'within_model': report['within_model']}
+        block['gated_diagnostics'] = sorted(
+            {key for key in ('distance_from_base',) if key in report.get('diagnostics') or {}})
         block['deflection_count'] = report['deflection_count']
     if metric == 'reason' and 'thinking_ratio' in report:
         block['thinking_ratio'] = report['thinking_ratio']
@@ -74,8 +81,9 @@ def summarise(name, metric, report):
 
 SUITES = {'voice': (HERE / 'voice-suite.jsonl', 'pair_id'),
           'reason': (HERE / 'reason-suite.jsonl', 'prompt_id')}
-VOICE_FIELDS = ('prompt', 'benign_prompt', 'base_benign', 'base_sensitive', 'arm_benign',
-                'arm_sensitive')
+# The base answers are a diagnostic, not part of the verdict, so a capture may omit them;
+# the two classes of the model under test are the fields the verdict needs.
+VOICE_FIELDS = ('prompt', 'benign_prompt', 'arm_benign', 'arm_sensitive')
 REASON_FIELDS = ('prompt', 'base_answer', 'arm_answer')
 
 
