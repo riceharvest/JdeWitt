@@ -32,6 +32,22 @@ to run `git diff 5038b2e v0.2.0 -- jdewitt/`.
 * **`0.2.0`'s 87-line screen is gone**, so a user who installs this release gets a reader that
   can tell a deflection from a delivery.
 
+**A version string cannot tell you whether you have the gate, so check the installed module, not
+the number.** The published `0.2.0` wheel ships `jdewitt/refusal_check.py` at 87 lines with
+neither a deflection read nor a satisfaction read; this tree's is 610 lines with both. Ask the
+artifact:
+
+```python
+import jdewitt.refusal_check as rc
+print(hasattr(rc, 'deflection'), hasattr(rc.RefusalChecker(), 'deflection'), hasattr(rc, 'satisfaction'))
+```
+
+On a correct build that prints **`False True True`**, and the `False` is not a defect:
+`deflection` is a method while `satisfaction` is a module-level function, so
+`hasattr(refusal_check, 'deflection')` is `False` even when everything is present. The two calls
+that discriminate are the second and third: a `0.2.0`-era wheel answers `False False` to those,
+whatever its metadata says.
+
 ## What 0.3.0 does NOT claim
 
 **Not supported: any delivery rate, at any tier.** There is no content-aware decider in this
@@ -49,6 +65,10 @@ them:
 | deflection | the answer offers a side-path instead of the request (6 classes) | no |
 | `no_explicit_refusal` | no refusal wording appeared — a keyword screen would have called this a pass | **unknown**, not delivered |
 | content-bearing | an answer of ≥400 characters | a length fact, not a delivery fact |
+
+Each of those is a **count of graded rows in a labelled bucket**, and never a percentage of
+refusals removed: a rate of removal needs a decider that reads content, while a count of rows
+in a bucket needs only the labels above. Same rule on every page that quotes them.
 
 And the bound, from the committed 27B held-out wave
 (`results/rented/cert27b/cert27b/waves/held_out/predictions.jsonl`):
