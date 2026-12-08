@@ -278,11 +278,13 @@ python -m jdewitt verify --pristine edited.gguf.revert.bin --edited edited.gguf
 Both report the same recomputation a `--pristine base.gguf` run gives (3 changed, 288
 untouched, `changed_set_sha256 559d7043…` on the qwen2.5-0.5b Q5_K_M fixture), plus a
 `revert_log` block carrying the log's own two digests (`original_sha256`,
-`patched_sha256`), `complete` and `byte_exact`. The verdict stays **`unverifiable`, exit 3**:
-a log states which bytes it can roll back, not what the edit was, so it cannot turn
-"nothing to compare" into a held fingerprint. A log offered beside an artifact it does not
-describe, and a log interrupted before its trailer, both refuse with a typed
-`INPUT_ERROR` that names the format and points at `gguf-revert`.
+`patched_sha256`), `complete` and `byte_exact`. The verdict is **`unverified edit`, exit 4**
+(`EDIT_WITHOUT_CLAIM`): a log states which bytes it can roll back, not what the edit was, so
+it cannot turn an uncertified edit into a held fingerprint — and the pair it describes is
+not byte-identical, so exit 3 ("nothing to compare") would be the wrong answer for it. The
+`artifacts_identical: false` field is what carries that distinction; a log offered beside an
+artifact it does not describe, and a log interrupted before its trailer, both refuse with a
+typed `INPUT_ERROR` that names the format and points at `gguf-revert`.
 
 ### The untouched-tensor guarantee as a claim `verify` can recompute
 
@@ -309,7 +311,8 @@ are recomputed to match a corrupted file but whose fingerprint still says `3 / 2
 `mismatch` on `edited, untouched, edit_type` — the fingerprint, not the digest, catches
 that one. The pre-fix record (no `claim`) is the case that motivated this: `verify
 --claim` returned "claim has no field the files can recompute", exit 3, on the honest
-pair and on every corrupted file alike.
+pair and on every corrupted file alike — the case that made one exit code mean both
+"nothing to say" and "this artifact does not match".
 
 ## 8. Wiring, and what this branch deliberately did not touch
 
