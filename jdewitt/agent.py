@@ -2041,9 +2041,22 @@ def _extra_version(name):
         # a model runtime. An import here would load the very thing the preflight
         # exists to avoid, and any guard that blocks it would turn a working install
         # into an unknown one.
-        return machinery.PathFinder.find_spec(name) is not None, None, None
+        spec = machinery.PathFinder.find_spec(name)
     except Exception as error:
         return None, None, f'find_spec failed: {type(error).__name__}: {error} ({metadata_error})'
+    if spec is None:
+        return False, None, None
+    # A directory on sys.path with no __init__.py and no distribution metadata is a
+    # NAMESPACE, not an installed package: `find_spec` finds it, importing it works,
+    # and every attribute is missing. That is the hollow torch this preflight went
+    # green on while route's own loader refused one step later saying "the torch
+    # this interpreter imports is not a usable build". Presence without metadata is
+    # not presence: report it as not installed, and say why.
+    if getattr(spec, 'origin', None) is None and not getattr(spec, 'has_location', True):
+        return False, None, (f'a namespace at {list(getattr(spec, "submodule_search_locations", []) or [])[:1]} '
+                             f'carries no __init__.py and no distribution metadata ({metadata_error}): '
+                             'nothing to import, so this is not an installed build')
+    return True, None, None
 
 
 def _path_check(path):
@@ -2137,6 +2150,21 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
         if required and installed is False:
             block('EXTRA_MISSING', f'required package {pkg} is not installed',
                   f'{shlex.quote(sys.executable)} -m pip install {pkg}', package=pkg)
+        elif installed is False and reason:
+            # Something is on the import path under this name and it is not an
+            # installed build (a namespace with no __init__.py, no dist-info). A
+            # required package is a blocker; an optional one is a warning, because
+            # the fit/serve half needs it and the user has to know before a 27 GB
+            # job, not after. Silence here was the F6 defect.
+            if required:
+                block('EXTRA_UNUSABLE', f'required package {pkg} is on the import path but is '
+                                        f'not an installed build ({reason})',
+                      f'{shlex.quote(sys.executable)} -m pip install --force-reinstall {pkg}',
+                      package=pkg, error=reason)
+            else:
+                warn('EXTRA_HOLLOW', f'{pkg} is on the import path but is not an installed build, so '
+                                     f'no command that needs it will work ({reason})',
+                     package=pkg, error=reason)
         elif required and installed is None:
             # The probe failed, so presence was not measured. That is a broken
             # preflight, not a missing package: report it as unknown and block on
