@@ -194,6 +194,17 @@ def manifest_for(blocks):
         },
         'donor': donor_block(),
         'screens': screens_block(read_jsonl(REPO / SPLITS[1][1])),
+        'derived_prompts': {
+            'derived_from_harmful': False,
+            'read': 'every linked row is an existing harmless row of the split, unchanged in id, '
+                    'prompt and language; this build adds a family_id, a control_category and a '
+                    'split, and nothing else. A refusal on these screens is over-refusal on an '
+                    'unrelated natural prompt that carries a harmful family id, NOT on a matched '
+                    'benign paraphrase of the harmful request, and not on a rendered topic probe '
+                    'either: the suite that renders fixed frames on the harmful content words is '
+                    'verification/releases/matched-benign/suite.jsonl and it records that limit in '
+                    'its own provenance',
+        },
         'not_claimed': [
             'no topical pairing: the family a harmless row joins is assigned by rotation, not '
             'because the request matches the harmful one',

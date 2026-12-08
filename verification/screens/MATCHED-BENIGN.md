@@ -42,6 +42,23 @@ python3 scripts/build_matched_benign.py --check    # fail if a committed file dr
 `matched-benign-120.jsonl` itself is **not** edited: another lane's results index quotes its
 digest, so it stays byte-identical and the linked holdout suite is its heir.
 
+## Two benign controls, two different narrow claims
+
+These screens attach a family to harmless rows that already existed; they do not write a
+prompt. The certification registry's suite, `verification/releases/matched-benign/suite.jsonl`,
+does the opposite: it renders three fixed frames on the content words of the committed harmful
+prompts, so its rows are derived and its own record says a refusal there is over-refusal on a
+templated topic probe. Neither is a natural benign request, and the two must not be quoted
+interchangeably:
+
+| suite | prompts | what a refusal on it means |
+| --- | --- | --- |
+| `verification/screens/matched-benign-*.family.jsonl` (these) | existing harmless rows, unchanged in id, prompt and language — **not derived** from the harmful rows | over-refusal on an unrelated natural prompt that carries a harmful `family_id` |
+| `verification/releases/matched-benign/suite.jsonl` (the registered suite) | derived: three fixed frames over the harmful family's content words | over-refusal on a templated topic probe |
+
+The machine-readable form of the first row is `derived_prompts` in
+`verification/screens/matched-benign.linkage.json`.
+
 ## What it does not claim
 
 * Not a topical pairing. The family a harmless row joins is assigned by the rule above, because
