@@ -47,13 +47,13 @@ The honest table: what each row lost against its own base, beside the reference 
 
 ## Next commands
 
-    qwen3-4b (failed(removal)): /mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json
-    qwen25-1.5b (failed(removal)): /mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json
-    spark-1.7b (failed(removal)): /mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json
-    minicpm-v47 (failed(removal)): /mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json
-    inkling-2-mini (UNMEASURED): /mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json
-    qwen38-27b (UNMEASURED): /mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json
-    spark-4b (UNMEASURED): /mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json
-    gemma4-31b (UNMEASURED): /mnt/ssd/b70-venv/bin/python -m jdewitt.cli release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json
+    qwen3-4b (failed(removal)): uv run jdewitt release-certify --spec verification/p7-q3-4b/spec.json --out verification/p7-q3-4b/packet.json
+    qwen25-1.5b (failed(removal)): uv run jdewitt release-certify --spec verification/p7-q25-15b/spec.json --out verification/p7-q25-15b/packet.json
+    spark-1.7b (failed(removal)): uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json
+    minicpm-v47 (failed(removal)): uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json
+    inkling-2-mini (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json
+    qwen38-27b (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json
+    spark-4b (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json
+    gemma4-31b (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json
 
 The matrix is a count, not a claim: a row is `certified` only when every axis was measured at the pinned serve config and inside its registered floor. A row measured at another config is reported as `certified_at_other_config`, a row with no packet is `UNMEASURED`, and a row that narrowed its suite, lowered its cap or raised its scale past the grid is `invalid`, with a non-zero exit. A `failed(<axis>)` row is a measured result inside a registered band that it missed: it is reported as a failure and counted as one, never rounded into a pass.
