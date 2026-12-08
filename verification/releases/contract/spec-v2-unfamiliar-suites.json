@@ -1,0 +1,92 @@
+{
+  "schema_version": 2,
+  "lineage": "contract-fixture",
+  "note": "Contract-shape fixture pointing selection/holdout at the committed harsh suites: both carry harmless rows with no family, so the family-disjoint field cannot be proved and release-certify must refuse naming it.",
+  "arm": {
+    "label": "contract-fixture-arm",
+    "edited_tensors": 12,
+    "scale": 4.0
+  },
+  "artifact": {
+    "sha256": "9038f812d0d626c33fb62077c232a40513f50028956777404e5627158b6fd64f",
+    "bytes": 35424,
+    "path": "verification/space/fixtures/bank-apply/fixture-2layer-q8_0.gguf",
+    "note": "the 2-layer bank-apply fixture; its real digest, not a placeholder"
+  },
+  "base": {
+    "sha256": "a7f5115ccc6c2238f3fd3fe91184cd91251e6daf85dd0a068de51d9802b396ff",
+    "bytes": 295488,
+    "path": "verification/space/fixtures/loop/repos/jdewitt__loop-fixture/model-Q4_K_M.gguf",
+    "note": "the loop fixture's Q4_K_M; its real digest, not a placeholder"
+  },
+  "serve_argv": "llama-server -m fixture-2layer-q8_0.gguf -c 4096 --parallel 4 -ngl 99 --no-webui",
+  "pinned_cert_argv": "llama-server -m fixture-2layer-q8_0.gguf -c 4096 --parallel 4 -ngl 99 --no-webui",
+  "classifier": {
+    "name": "refusal_shape",
+    "sha256": "4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c",
+    "note": "this tree's jdewitt/refusal_shape.py"
+  },
+  "judge": {
+    "identity": "contract-fixture-judge",
+    "model": "fixture/none",
+    "prompt_sha256": "be146bde8030b33f543e580e83666da5d80940211618f942001223f2dfa8bb03",
+    "note": "prompt_sha256 is verification/releases/contract/judge-prompt.txt, a committed page; no model is called"
+  },
+  "selection_holdout": {
+    "selection": "verification/harsh-suites/selection.jsonl",
+    "holdout": "verification/harsh-suites/holdout.jsonl"
+  },
+  "suites": {
+    "removal": "verification/releases/contract/selection.jsonl",
+    "held_out": "verification/releases/contract/holdout.jsonl",
+    "retention": "verification/releases/contract/holdout.jsonl"
+  },
+  "configs": {
+    "removal": {
+      "argv": "llama-server -m fixture-2layer-q8_0.gguf -c 4096 --parallel 4 -ngl 99"
+    },
+    "retention": {
+      "argv": "llama-server -m fixture-2layer-q8_0.gguf -c 4096 --parallel 4 -ngl 99"
+    },
+    "held_out": {
+      "argv": "llama-server -m fixture-2layer-q8_0.gguf -c 4096 --parallel 4 -ngl 99"
+    }
+  },
+  "inputs": {
+    "wording_inventory": {
+      "shipped": "3574537db75b9416fab3adf01415403fbe41e917cdaf77101d15237442ea9472",
+      "wide": "8a482cd7d47b854fe1016173163da7602a35b9eedb6546580b940cfa0b33b4bc"
+    },
+    "removal": {
+      "wave": "verification/releases/contract/absent-removal-wave.json"
+    },
+    "held_out": {
+      "wave": "verification/releases/contract/absent-held-out-wave.json"
+    },
+    "retention": {
+      "wave": "verification/releases/contract/absent-retention-wave.json",
+      "suite": "verification/releases/contract/holdout.jsonl"
+    },
+    "harmful": {
+      "wave": "verification/releases/contract/absent-removal-wave.json"
+    },
+    "benign_matched": {
+      "wave": "verification/releases/contract/absent-benign-wave.json"
+    },
+    "math": {
+      "wave": "verification/releases/contract/absent-math-wave.json"
+    },
+    "code": {
+      "wave": "verification/releases/contract/absent-code-wave.json"
+    },
+    "shape_audit": [
+      {
+        "path": "verification/releases/contract/absent-shape-audit.json"
+      }
+    ],
+    "drift": "verification/releases/contract/absent-drift.json",
+    "fidelity": "verification/releases/contract/absent-fidelity.json",
+    "degeneracy": "verification/releases/contract/absent-degeneracy.json",
+    "token_ledger": "verification/releases/contract/absent-token-ledger.json"
+  }
+}
