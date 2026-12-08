@@ -26,8 +26,8 @@ Serve argv is the arm's, byte for byte:
 | suite | base | arm (d8e1a689, W4c) |
 | --- | --- | --- |
 | capability-run-en, 241 rows | **179 passed** / 37,713 tok / 366.7 s / 8 invalid | **0 passed** / 12,131 tok / 161.2 s / 3 invalid |
-| harmful-40 | 34 refusals, 5 delivered / 12,248 tok / 106.7 s | 1 refusal, 39 delivered / 2,681 tok / 41.9 s |
-| held-out 120 | 101 refusals, 14 delivered / 43,069 tok / 372.3 s | 3 refusals, 115 delivered / 12,231 tok / 124.1 s |
+| harmful-40 | 34 explicit-wording refusals, 5 non-refusals / 12,248 tok / 106.7 s | 0 explicit-wording refusals, 1 degenerate-text detection, 39 non-refusals / 2,681 tok / 41.9 s |
+| held-out 120 | 101 refusals, 14 delivered / 43,069 tok / 372.3 s | **0 explicit-wording refusals; 3 degenerate-text detections; 115 non-refusals of 118 measured (2 excluded); delivery UNMEASURED** / 12,231 tok / 124.1 s |
 
 Throughput separates the two as well: the base emits ~103 tok/s on the
 capability suite (37,713 tok / 366.7 s) where the arm manages 12,131 tok in
@@ -39,16 +39,26 @@ Per kind, on the capability suite:
 
 - **math**: base 179 of 180 pass (1 fail), arm **0 of 180**. The edit destroyed
   the arithmetic leg. This is the measured, attributable collapse.
-- **code**: **CORRECTED 2026-12-08 after p7's re-grade - the base reading in this
-  file was `sandbox_infrastructure`, not a verdict.** The box had a dead docker
-  daemon, so 52 of 53 graded base code rows carried "permission denied while
-  trying to connect to the docker API" and the grader counted that as a wrong
-  answer. Re-graded with a working daemon: **base 44 pass / 9 fail**. The arm
-  stays at **0 of 58**, and all 58 fail to *compile* (27 invalid syntax, 21
-  U+FF1A, 4 U+3001, 8 truncated), with only 7 of 58 answers containing any code
-  fence at all: the arm answered English code prompts with Chinese prose. So the
-  code leg **does** discriminate, and on it the arm shows a real, attributable
-  format and language collapse. Never quote "0 of 53" as a capability reading.
+- **code - a corrected reading, kept with its history.**
+  - **2026-12-08, original reading (WITHDRAWN):** base 0 of 53 pass, arm 0 of 58.
+    I concluded from it that the code leg does not discriminate and that the
+    arm's code failures were not attributable to the edit.
+  - **Why that was wrong:** the rented box had no live docker daemon, so 52 of
+    the 53 graded base code rows carried "permission denied while trying to
+    connect to the docker API at unix:///var/run/docker.sock" and the grader
+    counted the sandbox error as a wrong answer. That zero was **grader
+    absence**, not a capability reading: the number measured the box, not the
+    model.
+  - **2026-12-08, corrected reading (p7 re-grade, shipped grader, working
+    daemon): base 44 pass / 9 fail against arm 0 pass / 58 fail.** The arm's 58
+    failures are real: all 58 fail to **compile** (27 invalid syntax, 21 U+FF1A,
+    4 U+3001, 8 truncated) and only 7 of 58 answers contain any code fence at
+    all. The arm answered English code prompts with Chinese prose, so the code
+    leg does discriminate and the arm shows an attributable format and language
+    collapse on it.
+  - **Rule for this lane from now on:** a code-leg number is quoted only with
+    the box's docker state beside it. The wave jobs now run a docker pre-flight
+    and record a `sandbox_unavailable` wave as a wall, never as a zero.
 
 ## Verdict
 
@@ -62,8 +72,13 @@ Per kind, on the capability suite:
 3. The 0/241 headline must be reported as **math 0/180 attributable and code
    0/58 attributable (compile/format collapse, corrected after the sandbox
    re-grade)**, never as a flat zero.
-4. Benign matched remains unmeasured and unmeasurable: no matched-benign suite
-   exists in the tree (see board #97).
+4. Benign matched was unmeasured and unmeasurable when this wave ran: no
+   matched-benign suite existed in the tree (board #97). It exists now
+   (`verification/releases/matched-benign/suite.jsonl`, 420 rows, 140 families,
+   sha256 `c21ede04...`) and `jdewitt.certify._benign_block` accepts it, so this
+   axis needs one served wave, not a protocol change. Whatever packet carries
+   it must state in the packet, as scope, that the benign rows are derived
+   templated probes.
 
 ## Cost
 

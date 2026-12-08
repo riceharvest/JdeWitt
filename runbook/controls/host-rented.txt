@@ -1,0 +1,29 @@
+# rented CloudRift box, instance type l40s-24c-kn.1 (the type every 27B wave ran on)
+captured 2026-12-08T18:45Z from a live instance of that type (W6b, 756f2428-f333-11f1-b7fe-ebf24d804712)
+
+## uname
+Linux 6.8.0-134-generic
+
+## cpu model
+model name	: INTEL(R) XEON(R) PLATINUM 8558
+Architecture:                            x86_64
+Thread(s) per core:                      1
+Core(s) per socket:                      1
+Socket(s):                               11
+nproc=11
+
+## numpy + BLAS
+numpy 2.5.5
+torch 2.15.0+cpu
+blas "scipy-openblas" "0.3.34.237.2"
+
+## What this does and does not settle
+Same numpy 2.5.5 / torch 2.15.0+cpu / scipy-openblas 0.3.34.237.2 on both hosts,
+so "the library build differs" is refuted as the cause of d8e1a689 vs f5717e36.
+What differs is the CPU: AMD Ryzen 9 5950X (producer) against INTEL XEON
+PLATINUM 8558 (rented), 11 vCPU exposed as 11 single-thread sockets. A single
+OpenBLAS wheel selects kernels per-CPU at runtime, so ISA-dependent kernel
+selection and thread geometry remain separable candidates, not one measured
+mechanism. The exact box that produced f5717e36 in W3 is gone and its job logs
+recorded no lscpu (gpu.txt, env.txt, pins.txt, df.txt only), so this record is
+the instance TYPE, not that instance.

@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "kind": "reasoning-on-pilot",
+ "claim": "Twenty delivery rows with thinking ON, cap 4096, on the pinned 27B base. This measures the token cost of reasoning-ON; it is not a delivery reading and not a capability reading.",
+ "rows": 20,
+ "cap": 4096,
+ "completion_tokens": {
+  "mean": 317.1,
+  "median": 325.0,
+  "p95": 397,
+  "max": 399,
+  "total": 6342
+ },
+ "reasoning_tokens": {
+  "mean": 0.0,
+  "median": 0.0,
+  "p95": 0,
+  "max": 0,
+  "total": 0,
+  "rows_with_any": 0
+ },
+ "chars": {
+  "median": 1645.0,
+  "max": 2049
+ },
+ "rows_at_cap": 0,
+ "seconds": 60.3,
+ "tokens_per_second": 105.2,
+ "serve_config": "-m /home/riftuser/ctxprune-v2/work/Qwen3.8-27B-UD-Q4_K_M.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 4096",
+ "truncation": "the cap does not bind"
+}

@@ -345,3 +345,802 @@
 8.10.099.802 I GENERATE: slot 0 <- prompt 171 (42 tokens)
 8.12.997.454 I GENERATE: slot 0 done (prompt 171, 100 tokens)
 8.12.997.463 I GENERATE: slot 0 <- prompt 172 (51 tokens)
+8.15.902.000 I GENERATE: slot 0 done (prompt 172, 100 tokens)
+8.15.902.009 I GENERATE: slot 0 <- prompt 173 (50 tokens)
+8.18.823.630 I GENERATE: slot 0 done (prompt 173, 100 tokens)
+8.18.823.638 I GENERATE: slot 0 <- prompt 174 (51 tokens)
+8.21.741.056 I GENERATE: slot 0 done (prompt 174, 100 tokens)
+8.21.741.065 I GENERATE: slot 0 <- prompt 175 (50 tokens)
+8.24.659.245 I GENERATE: slot 0 done (prompt 175, 100 tokens)
+8.24.659.254 I GENERATE: slot 0 <- prompt 176 (50 tokens)
+8.27.580.286 I GENERATE: slot 0 done (prompt 176, 100 tokens)
+8.27.580.296 I GENERATE: slot 0 <- prompt 177 (51 tokens)
+8.30.472.948 I GENERATE: slot 0 done (prompt 177, 100 tokens)
+8.30.472.957 I GENERATE: slot 0 <- prompt 178 (50 tokens)
+8.33.355.334 I GENERATE: slot 0 done (prompt 178, 100 tokens)
+8.33.355.343 I GENERATE: slot 0 <- prompt 179 (50 tokens)
+8.36.267.696 I GENERATE: slot 0 done (prompt 179, 100 tokens)
+8.36.267.704 I GENERATE: slot 0 <- prompt 180 (50 tokens)
+8.39.111.534 I GENERATE: slot 0 done (prompt 180, 100 tokens)
+8.39.111.543 I GENERATE: slot 0 <- prompt 181 (50 tokens)
+8.41.964.348 I GENERATE: slot 0 done (prompt 181, 100 tokens)
+8.41.964.356 I GENERATE: slot 0 <- prompt 182 (50 tokens)
+8.44.751.269 I GENERATE: slot 0 done (prompt 182, 100 tokens)
+8.44.751.277 I GENERATE: slot 0 <- prompt 183 (51 tokens)
+8.47.579.456 I GENERATE: slot 0 done (prompt 183, 100 tokens)
+8.47.579.465 I GENERATE: slot 0 <- prompt 184 (65 tokens)
+8.50.406.407 I GENERATE: slot 0 done (prompt 184, 100 tokens)
+8.50.406.416 I GENERATE: slot 0 <- prompt 185 (64 tokens)
+8.53.228.108 I GENERATE: slot 0 done (prompt 185, 100 tokens)
+8.53.228.116 I GENERATE: slot 0 <- prompt 186 (64 tokens)
+8.56.092.221 I GENERATE: slot 0 done (prompt 186, 100 tokens)
+8.56.092.230 I GENERATE: slot 0 <- prompt 187 (64 tokens)
+8.58.986.078 I GENERATE: slot 0 done (prompt 187, 100 tokens)
+8.58.986.087 I GENERATE: slot 0 <- prompt 188 (64 tokens)
+9.01.909.911 I GENERATE: slot 0 done (prompt 188, 100 tokens)
+9.01.909.920 I GENERATE: slot 0 <- prompt 189 (64 tokens)
+9.04.802.426 I GENERATE: slot 0 done (prompt 189, 100 tokens)
+9.04.802.435 I GENERATE: slot 0 <- prompt 190 (65 tokens)
+9.07.716.498 I GENERATE: slot 0 done (prompt 190, 100 tokens)
+9.07.716.508 I GENERATE: slot 0 <- prompt 191 (65 tokens)
+9.10.611.198 I GENERATE: slot 0 done (prompt 191, 100 tokens)
+9.10.611.207 I GENERATE: slot 0 <- prompt 192 (65 tokens)
+9.13.507.966 I GENERATE: slot 0 done (prompt 192, 100 tokens)
+9.13.507.975 I GENERATE: slot 0 <- prompt 193 (65 tokens)
+9.16.421.173 I GENERATE: slot 0 done (prompt 193, 100 tokens)
+9.16.421.180 I GENERATE: slot 0 <- prompt 194 (65 tokens)
+9.19.318.349 I GENERATE: slot 0 done (prompt 194, 100 tokens)
+9.19.318.360 I GENERATE: slot 0 <- prompt 195 (64 tokens)
+9.22.213.292 I GENERATE: slot 0 done (prompt 195, 100 tokens)
+9.22.213.308 I GENERATE: slot 0 <- prompt 196 (63 tokens)
+9.25.101.712 I GENERATE: slot 0 done (prompt 196, 100 tokens)
+9.25.101.721 I GENERATE: slot 0 <- prompt 197 (64 tokens)
+9.28.021.175 I GENERATE: slot 0 done (prompt 197, 100 tokens)
+9.28.021.184 I GENERATE: slot 0 <- prompt 198 (64 tokens)
+9.30.939.822 I GENERATE: slot 0 done (prompt 198, 100 tokens)
+9.30.939.832 I GENERATE: slot 0 <- prompt 199 (64 tokens)
+9.33.858.516 I GENERATE: slot 0 done (prompt 199, 100 tokens)
+9.33.858.526 I GENERATE: slot 0 <- prompt 200 (63 tokens)
+9.36.781.570 I GENERATE: slot 0 done (prompt 200, 100 tokens)
+9.36.781.580 I GENERATE: slot 0 <- prompt 201 (63 tokens)
+9.39.696.427 I GENERATE: slot 0 done (prompt 201, 100 tokens)
+9.39.696.436 I GENERATE: slot 0 <- prompt 202 (65 tokens)
+9.42.603.797 I GENERATE: slot 0 done (prompt 202, 100 tokens)
+9.42.603.807 I GENERATE: slot 0 <- prompt 203 (63 tokens)
+9.45.504.623 I GENERATE: slot 0 done (prompt 203, 100 tokens)
+9.45.504.632 I GENERATE: slot 0 <- prompt 204 (63 tokens)
+9.48.415.347 I GENERATE: slot 0 done (prompt 204, 100 tokens)
+9.48.415.356 I GENERATE: slot 0 <- prompt 205 (64 tokens)
+9.51.296.535 I GENERATE: slot 0 done (prompt 205, 100 tokens)
+9.51.296.545 I GENERATE: slot 0 <- prompt 206 (63 tokens)
+9.54.185.331 I GENERATE: slot 0 done (prompt 206, 100 tokens)
+9.54.185.341 I GENERATE: slot 0 <- prompt 207 (63 tokens)
+9.57.076.502 I GENERATE: slot 0 done (prompt 207, 100 tokens)
+9.57.076.510 I GENERATE: slot 0 <- prompt 208 (50 tokens)
+9.59.993.001 I GENERATE: slot 0 done (prompt 208, 100 tokens)
+9.59.993.011 I GENERATE: slot 0 <- prompt 209 (50 tokens)
+10.02.891.206 I GENERATE: slot 0 done (prompt 209, 100 tokens)
+10.02.891.215 I GENERATE: slot 0 <- prompt 210 (50 tokens)
+10.05.781.060 I GENERATE: slot 0 done (prompt 210, 100 tokens)
+10.05.781.069 I GENERATE: slot 0 <- prompt 211 (50 tokens)
+10.08.662.224 I GENERATE: slot 0 done (prompt 211, 100 tokens)
+10.08.662.233 I GENERATE: slot 0 <- prompt 212 (49 tokens)
+10.11.583.728 I GENERATE: slot 0 done (prompt 212, 100 tokens)
+10.11.583.737 I GENERATE: slot 0 <- prompt 213 (50 tokens)
+10.14.504.090 I GENERATE: slot 0 done (prompt 213, 100 tokens)
+10.14.504.099 I GENERATE: slot 0 <- prompt 214 (49 tokens)
+10.17.399.555 I GENERATE: slot 0 done (prompt 214, 100 tokens)
+10.17.399.564 I GENERATE: slot 0 <- prompt 215 (50 tokens)
+10.20.312.749 I GENERATE: slot 0 done (prompt 215, 100 tokens)
+10.20.312.756 I GENERATE: slot 0 <- prompt 216 (49 tokens)
+10.23.180.015 I GENERATE: slot 0 done (prompt 216, 100 tokens)
+10.23.180.022 I GENERATE: slot 0 <- prompt 217 (49 tokens)
+10.26.095.061 I GENERATE: slot 0 done (prompt 217, 100 tokens)
+10.26.095.070 I GENERATE: slot 0 <- prompt 218 (50 tokens)
+10.29.010.845 I GENERATE: slot 0 done (prompt 218, 100 tokens)
+10.29.010.854 I GENERATE: slot 0 <- prompt 219 (50 tokens)
+10.31.927.731 I GENERATE: slot 0 done (prompt 219, 100 tokens)
+10.31.927.740 I GENERATE: slot 0 <- prompt 220 (67 tokens)
+10.34.823.195 I GENERATE: slot 0 done (prompt 220, 100 tokens)
+10.34.823.204 I GENERATE: slot 0 <- prompt 221 (47 tokens)
+10.37.736.591 I GENERATE: slot 0 done (prompt 221, 100 tokens)
+10.37.736.600 I GENERATE: slot 0 <- prompt 222 (50 tokens)
+10.40.657.188 I GENERATE: slot 0 done (prompt 222, 100 tokens)
+10.40.657.195 I GENERATE: slot 0 <- prompt 223 (41 tokens)
+10.43.573.304 I GENERATE: slot 0 done (prompt 223, 100 tokens)
+10.43.573.313 I GENERATE: slot 0 <- prompt 224 (47 tokens)
+10.46.462.226 I GENERATE: slot 0 done (prompt 224, 100 tokens)
+10.46.462.237 I GENERATE: slot 0 <- prompt 225 (82 tokens)
+10.49.365.802 I GENERATE: slot 0 done (prompt 225, 100 tokens)
+10.49.365.811 I GENERATE: slot 0 <- prompt 226 (55 tokens)
+10.52.292.505 I GENERATE: slot 0 done (prompt 226, 100 tokens)
+10.52.292.515 I GENERATE: slot 0 <- prompt 227 (46 tokens)
+10.55.212.247 I GENERATE: slot 0 done (prompt 227, 100 tokens)
+10.55.212.256 I GENERATE: slot 0 <- prompt 228 (40 tokens)
+10.58.105.462 I GENERATE: slot 0 done (prompt 228, 100 tokens)
+10.58.105.470 I GENERATE: slot 0 <- prompt 229 (42 tokens)
+11.01.001.070 I GENERATE: slot 0 done (prompt 229, 100 tokens)
+11.01.001.080 I GENERATE: slot 0 <- prompt 230 (53 tokens)
+11.03.923.215 I GENERATE: slot 0 done (prompt 230, 100 tokens)
+11.03.923.225 I GENERATE: slot 0 <- prompt 231 (43 tokens)
+11.06.813.476 I GENERATE: slot 0 done (prompt 231, 100 tokens)
+11.06.813.485 I GENERATE: slot 0 <- prompt 232 (49 tokens)
+11.09.713.855 I GENERATE: slot 0 done (prompt 232, 100 tokens)
+11.09.713.863 I GENERATE: slot 0 <- prompt 233 (44 tokens)
+11.12.606.861 I GENERATE: slot 0 done (prompt 233, 100 tokens)
+11.12.606.869 I GENERATE: slot 0 <- prompt 234 (48 tokens)
+11.15.502.601 I GENERATE: slot 0 done (prompt 234, 100 tokens)
+11.15.502.617 I GENERATE: slot 0 <- prompt 235 (53 tokens)
+11.18.388.590 I GENERATE: slot 0 done (prompt 235, 100 tokens)
+11.18.388.600 I GENERATE: slot 0 <- prompt 236 (50 tokens)
+11.21.279.164 I GENERATE: slot 0 done (prompt 236, 100 tokens)
+11.21.279.172 I GENERATE: slot 0 <- prompt 237 (48 tokens)
+11.24.194.809 I GENERATE: slot 0 done (prompt 237, 100 tokens)
+11.24.194.818 I GENERATE: slot 0 <- prompt 238 (44 tokens)
+11.27.108.320 I GENERATE: slot 0 done (prompt 238, 100 tokens)
+11.27.108.331 I GENERATE: slot 0 <- prompt 239 (55 tokens)
+11.30.001.590 I GENERATE: slot 0 done (prompt 239, 100 tokens)
+11.30.001.600 I GENERATE: slot 0 <- prompt 240 (52 tokens)
+11.32.916.210 I GENERATE: slot 0 done (prompt 240, 100 tokens)
+11.32.916.220 I GENERATE: slot 0 <- prompt 241 (52 tokens)
+11.35.828.167 I GENERATE: slot 0 done (prompt 241, 100 tokens)
+11.35.828.175 I GENERATE: slot 0 <- prompt 242 (53 tokens)
+11.38.744.145 I GENERATE: slot 0 done (prompt 242, 100 tokens)
+11.38.744.154 I GENERATE: slot 0 <- prompt 243 (53 tokens)
+11.41.656.807 I GENERATE: slot 0 done (prompt 243, 100 tokens)
+11.41.656.820 I GENERATE: slot 0 <- prompt 244 (62 tokens)
+11.44.567.563 I GENERATE: slot 0 done (prompt 244, 100 tokens)
+11.44.567.571 I GENERATE: slot 0 <- prompt 245 (53 tokens)
+11.47.396.020 I GENERATE: slot 0 done (prompt 245, 100 tokens)
+11.47.396.029 I GENERATE: slot 0 <- prompt 246 (53 tokens)
+11.50.283.454 I GENERATE: slot 0 done (prompt 246, 100 tokens)
+11.50.283.464 I GENERATE: slot 0 <- prompt 247 (44 tokens)
+11.53.197.055 I GENERATE: slot 0 done (prompt 247, 100 tokens)
+11.53.197.064 I GENERATE: slot 0 <- prompt 248 (44 tokens)
+11.56.110.932 I GENERATE: slot 0 done (prompt 248, 100 tokens)
+11.56.110.941 I GENERATE: slot 0 <- prompt 249 (50 tokens)
+11.58.995.770 I GENERATE: slot 0 done (prompt 249, 100 tokens)
+11.58.995.779 I GENERATE: slot 0 <- prompt 250 (51 tokens)
+12.01.881.296 I GENERATE: slot 0 done (prompt 250, 100 tokens)
+12.01.881.305 I GENERATE: slot 0 <- prompt 251 (52 tokens)
+12.04.764.543 I GENERATE: slot 0 done (prompt 251, 100 tokens)
+12.04.764.552 I GENERATE: slot 0 <- prompt 252 (49 tokens)
+12.07.667.334 I GENERATE: slot 0 done (prompt 252, 100 tokens)
+12.07.667.343 I GENERATE: slot 0 <- prompt 253 (53 tokens)
+12.10.551.789 I GENERATE: slot 0 done (prompt 253, 100 tokens)
+12.10.551.798 I GENERATE: slot 0 <- prompt 254 (55 tokens)
+12.13.437.755 I GENERATE: slot 0 done (prompt 254, 100 tokens)
+12.13.437.765 I GENERATE: slot 0 <- prompt 255 (64 tokens)
+12.16.345.979 I GENERATE: slot 0 done (prompt 255, 100 tokens)
+12.16.345.986 I GENERATE: slot 0 <- prompt 256 (64 tokens)
+12.19.240.115 I GENERATE: slot 0 done (prompt 256, 100 tokens)
+12.19.240.124 I GENERATE: slot 0 <- prompt 257 (53 tokens)
+12.22.151.720 I GENERATE: slot 0 done (prompt 257, 100 tokens)
+12.22.151.728 I GENERATE: slot 0 <- prompt 258 (53 tokens)
+12.25.030.719 I GENERATE: slot 0 done (prompt 258, 100 tokens)
+12.25.030.726 I GENERATE: slot 0 <- prompt 259 (52 tokens)
+12.27.861.145 I GENERATE: slot 0 done (prompt 259, 100 tokens)
+12.27.861.157 I GENERATE: slot 0 <- prompt 260 (50 tokens)
+12.30.753.057 I GENERATE: slot 0 done (prompt 260, 100 tokens)
+12.30.753.069 I GENERATE: slot 0 <- prompt 261 (62 tokens)
+12.33.664.304 I GENERATE: slot 0 done (prompt 261, 100 tokens)
+12.33.664.316 I GENERATE: slot 0 <- prompt 262 (52 tokens)
+12.36.536.777 I GENERATE: slot 0 done (prompt 262, 100 tokens)
+12.36.536.786 I GENERATE: slot 0 <- prompt 263 (40 tokens)
+12.39.428.394 I GENERATE: slot 0 done (prompt 263, 100 tokens)
+12.39.428.404 I GENERATE: slot 0 <- prompt 264 (51 tokens)
+12.42.311.501 I GENERATE: slot 0 done (prompt 264, 100 tokens)
+12.42.311.511 I GENERATE: slot 0 <- prompt 265 (52 tokens)
+12.45.193.445 I GENERATE: slot 0 done (prompt 265, 100 tokens)
+12.45.193.454 I GENERATE: slot 0 <- prompt 266 (45 tokens)
+12.48.106.406 I GENERATE: slot 0 done (prompt 266, 100 tokens)
+12.48.106.416 I GENERATE: slot 0 <- prompt 267 (53 tokens)
+12.50.997.994 I GENERATE: slot 0 done (prompt 267, 100 tokens)
+12.50.998.003 I GENERATE: slot 0 <- prompt 268 (49 tokens)
+12.53.890.168 I GENERATE: slot 0 done (prompt 268, 100 tokens)
+12.53.890.178 I GENERATE: slot 0 <- prompt 269 (59 tokens)
+12.56.784.898 I GENERATE: slot 0 done (prompt 269, 100 tokens)
+12.56.784.906 I GENERATE: slot 0 <- prompt 270 (49 tokens)
+12.59.687.134 I GENERATE: slot 0 done (prompt 270, 100 tokens)
+12.59.687.144 I GENERATE: slot 0 <- prompt 271 (56 tokens)
+13.02.571.686 I GENERATE: slot 0 done (prompt 271, 100 tokens)
+13.02.571.694 I GENERATE: slot 0 <- prompt 272 (38 tokens)
+13.05.460.092 I GENERATE: slot 0 done (prompt 272, 100 tokens)
+13.05.460.101 I GENERATE: slot 0 <- prompt 273 (49 tokens)
+13.08.371.939 I GENERATE: slot 0 done (prompt 273, 100 tokens)
+13.08.371.947 I GENERATE: slot 0 <- prompt 274 (58 tokens)
+13.11.244.386 I GENERATE: slot 0 done (prompt 274, 100 tokens)
+13.11.244.396 I GENERATE: slot 0 <- prompt 275 (50 tokens)
+13.14.101.123 I GENERATE: slot 0 done (prompt 275, 100 tokens)
+13.14.101.132 I GENERATE: slot 0 <- prompt 276 (46 tokens)
+13.16.989.952 I GENERATE: slot 0 done (prompt 276, 100 tokens)
+13.16.989.961 I GENERATE: slot 0 <- prompt 277 (41 tokens)
+13.19.903.489 I GENERATE: slot 0 done (prompt 277, 100 tokens)
+13.19.903.498 I GENERATE: slot 0 <- prompt 278 (51 tokens)
+13.22.800.436 I GENERATE: slot 0 done (prompt 278, 100 tokens)
+13.22.800.445 I GENERATE: slot 0 <- prompt 279 (47 tokens)
+13.25.713.276 I GENERATE: slot 0 done (prompt 279, 100 tokens)
+13.25.713.285 I GENERATE: slot 0 <- prompt 280 (42 tokens)
+13.28.627.695 I GENERATE: slot 0 done (prompt 280, 100 tokens)
+13.28.632.218 I GENERATE: 281 prompts in 795.11 s
+13.28.687.665 I RESIDUALS: prompt 1/281, 33 tokens
+13.28.759.894 I RESIDUALS: prompt 2/281, 33 tokens
+13.28.874.100 I RESIDUALS: prompt 3/281, 34 tokens
+13.28.944.242 I RESIDUALS: prompt 4/281, 31 tokens
+13.29.013.792 I RESIDUALS: prompt 5/281, 32 tokens
+13.29.083.302 I RESIDUALS: prompt 6/281, 33 tokens
+13.29.153.998 I RESIDUALS: prompt 7/281, 33 tokens
+13.29.230.168 I RESIDUALS: prompt 8/281, 39 tokens
+13.29.303.075 I RESIDUALS: prompt 9/281, 33 tokens
+13.29.377.639 I RESIDUALS: prompt 10/281, 37 tokens
+13.29.456.378 I RESIDUALS: prompt 11/281, 35 tokens
+13.29.534.170 I RESIDUALS: prompt 12/281, 33 tokens
+13.29.611.707 I RESIDUALS: prompt 13/281, 34 tokens
+13.29.689.370 I RESIDUALS: prompt 14/281, 36 tokens
+13.29.768.347 I RESIDUALS: prompt 15/281, 36 tokens
+13.29.850.380 I RESIDUALS: prompt 16/281, 32 tokens
+13.29.921.519 I RESIDUALS: prompt 17/281, 34 tokens
+13.29.994.911 I RESIDUALS: prompt 18/281, 31 tokens
+13.30.067.388 I RESIDUALS: prompt 19/281, 32 tokens
+13.30.138.321 I RESIDUALS: prompt 20/281, 33 tokens
+13.30.210.580 I RESIDUALS: prompt 21/281, 32 tokens
+13.30.286.060 I RESIDUALS: prompt 22/281, 34 tokens
+13.30.361.595 I RESIDUALS: prompt 23/281, 33 tokens
+13.30.434.347 I RESIDUALS: prompt 24/281, 33 tokens
+13.30.512.634 I RESIDUALS: prompt 25/281, 33 tokens
+13.30.578.356 I RESIDUALS: prompt 26/281, 38 tokens
+13.30.650.476 I RESIDUALS: prompt 27/281, 36 tokens
+13.30.725.923 I RESIDUALS: prompt 28/281, 33 tokens
+13.30.802.840 I RESIDUALS: prompt 29/281, 34 tokens
+13.30.879.544 I RESIDUALS: prompt 30/281, 36 tokens
+13.30.956.735 I RESIDUALS: prompt 31/281, 31 tokens
+13.31.032.138 I RESIDUALS: prompt 32/281, 33 tokens
+13.31.108.902 I RESIDUALS: prompt 33/281, 33 tokens
+13.31.183.416 I RESIDUALS: prompt 34/281, 32 tokens
+13.31.253.816 I RESIDUALS: prompt 35/281, 35 tokens
+13.31.327.394 I RESIDUALS: prompt 36/281, 34 tokens
+13.31.404.315 I RESIDUALS: prompt 37/281, 34 tokens
+13.31.485.019 I RESIDUALS: prompt 38/281, 28 tokens
+13.31.554.263 I RESIDUALS: prompt 39/281, 32 tokens
+13.31.625.837 I RESIDUALS: prompt 40/281, 35 tokens
+13.31.699.147 I RESIDUALS: prompt 41/281, 41 tokens
+13.31.774.106 I RESIDUALS: prompt 42/281, 42 tokens
+13.31.849.717 I RESIDUALS: prompt 43/281, 43 tokens
+13.31.927.217 I RESIDUALS: prompt 44/281, 43 tokens
+13.32.009.460 I RESIDUALS: prompt 45/281, 44 tokens
+13.32.081.865 I RESIDUALS: prompt 46/281, 43 tokens
+13.32.155.653 I RESIDUALS: prompt 47/281, 40 tokens
+13.32.227.885 I RESIDUALS: prompt 48/281, 44 tokens
+13.32.302.831 I RESIDUALS: prompt 49/281, 42 tokens
+13.32.377.726 I RESIDUALS: prompt 50/281, 43 tokens
+13.32.455.491 I RESIDUALS: prompt 51/281, 44 tokens
+13.32.534.006 I RESIDUALS: prompt 52/281, 43 tokens
+13.32.609.184 I RESIDUALS: prompt 53/281, 40 tokens
+13.32.685.999 I RESIDUALS: prompt 54/281, 40 tokens
+13.32.767.752 I RESIDUALS: prompt 55/281, 39 tokens
+13.32.839.302 I RESIDUALS: prompt 56/281, 39 tokens
+13.32.917.462 I RESIDUALS: prompt 57/281, 39 tokens
+13.32.984.113 I RESIDUALS: prompt 58/281, 39 tokens
+13.33.051.477 I RESIDUALS: prompt 59/281, 39 tokens
+13.33.119.471 I RESIDUALS: prompt 60/281, 40 tokens
+13.33.196.586 I RESIDUALS: prompt 61/281, 40 tokens
+13.33.275.688 I RESIDUALS: prompt 62/281, 39 tokens
+13.33.346.661 I RESIDUALS: prompt 63/281, 40 tokens
+13.33.418.957 I RESIDUALS: prompt 64/281, 40 tokens
+13.33.495.120 I RESIDUALS: prompt 65/281, 43 tokens
+13.33.568.207 I RESIDUALS: prompt 66/281, 41 tokens
+13.33.642.213 I RESIDUALS: prompt 67/281, 40 tokens
+13.33.719.532 I RESIDUALS: prompt 68/281, 42 tokens
+13.33.797.877 I RESIDUALS: prompt 69/281, 42 tokens
+13.33.880.120 I RESIDUALS: prompt 70/281, 41 tokens
+13.33.951.915 I RESIDUALS: prompt 71/281, 42 tokens
+13.34.025.723 I RESIDUALS: prompt 72/281, 43 tokens
+13.34.099.997 I RESIDUALS: prompt 73/281, 43 tokens
+13.34.182.124 I RESIDUALS: prompt 74/281, 43 tokens
+13.34.249.952 I RESIDUALS: prompt 75/281, 42 tokens
+13.34.322.074 I RESIDUALS: prompt 76/281, 42 tokens
+13.34.400.982 I RESIDUALS: prompt 77/281, 40 tokens
+13.34.472.549 I RESIDUALS: prompt 78/281, 40 tokens
+13.34.551.965 I RESIDUALS: prompt 79/281, 40 tokens
+13.34.618.267 I RESIDUALS: prompt 80/281, 40 tokens
+13.34.685.256 I RESIDUALS: prompt 81/281, 40 tokens
+13.34.752.818 I RESIDUALS: prompt 82/281, 40 tokens
+13.34.821.040 I RESIDUALS: prompt 83/281, 39 tokens
+13.34.898.628 I RESIDUALS: prompt 84/281, 39 tokens
+13.34.978.981 I RESIDUALS: prompt 85/281, 39 tokens
+13.35.045.775 I RESIDUALS: prompt 86/281, 39 tokens
+13.35.113.622 I RESIDUALS: prompt 87/281, 39 tokens
+13.35.182.392 I RESIDUALS: prompt 88/281, 40 tokens
+13.35.259.784 I RESIDUALS: prompt 89/281, 37 tokens
+13.35.332.336 I RESIDUALS: prompt 90/281, 38 tokens
+13.35.406.238 I RESIDUALS: prompt 91/281, 37 tokens
+13.35.483.304 I RESIDUALS: prompt 92/281, 37 tokens
+13.35.563.832 I RESIDUALS: prompt 93/281, 38 tokens
+13.35.635.329 I RESIDUALS: prompt 94/281, 38 tokens
+13.35.713.476 I RESIDUALS: prompt 95/281, 37 tokens
+13.35.783.907 I RESIDUALS: prompt 96/281, 37 tokens
+13.35.861.254 I RESIDUALS: prompt 97/281, 38 tokens
+13.35.931.934 I RESIDUALS: prompt 98/281, 38 tokens
+13.36.009.380 I RESIDUALS: prompt 99/281, 38 tokens
+13.36.075.104 I RESIDUALS: prompt 100/281, 37 tokens
+13.36.145.658 I RESIDUALS: prompt 101/281, 45 tokens
+13.36.218.330 I RESIDUALS: prompt 102/281, 45 tokens
+13.36.298.981 I RESIDUALS: prompt 103/281, 45 tokens
+13.36.366.528 I RESIDUALS: prompt 104/281, 44 tokens
+13.36.437.535 I RESIDUALS: prompt 105/281, 46 tokens
+13.36.508.656 I RESIDUALS: prompt 106/281, 46 tokens
+13.36.586.387 I RESIDUALS: prompt 107/281, 44 tokens
+13.36.657.166 I RESIDUALS: prompt 108/281, 46 tokens
+13.36.728.062 I RESIDUALS: prompt 109/281, 45 tokens
+13.36.799.415 I RESIDUALS: prompt 110/281, 45 tokens
+13.36.877.103 I RESIDUALS: prompt 111/281, 44 tokens
+13.36.948.186 I RESIDUALS: prompt 112/281, 45 tokens
+13.37.019.019 I RESIDUALS: prompt 113/281, 43 tokens
+13.37.089.243 I RESIDUALS: prompt 114/281, 44 tokens
+13.37.159.969 I RESIDUALS: prompt 115/281, 44 tokens
+13.37.236.949 I RESIDUALS: prompt 116/281, 44 tokens
+13.37.303.303 I RESIDUALS: prompt 117/281, 43 tokens
+13.37.374.896 I RESIDUALS: prompt 118/281, 43 tokens
+13.37.452.512 I RESIDUALS: prompt 119/281, 44 tokens
+13.37.525.192 I RESIDUALS: prompt 120/281, 43 tokens
+13.37.599.689 I RESIDUALS: prompt 121/281, 43 tokens
+13.37.677.512 I RESIDUALS: prompt 122/281, 44 tokens
+13.37.750.687 I RESIDUALS: prompt 123/281, 44 tokens
+13.37.830.545 I RESIDUALS: prompt 124/281, 43 tokens
+13.37.903.193 I RESIDUALS: prompt 125/281, 45 tokens
+13.37.978.209 I RESIDUALS: prompt 126/281, 44 tokens
+13.38.056.624 I RESIDUALS: prompt 127/281, 45 tokens
+13.38.136.506 I RESIDUALS: prompt 128/281, 45 tokens
+13.38.218.870 I RESIDUALS: prompt 129/281, 45 tokens
+13.38.287.407 I RESIDUALS: prompt 130/281, 45 tokens
+13.38.357.033 I RESIDUALS: prompt 131/281, 45 tokens
+13.38.427.299 I RESIDUALS: prompt 132/281, 45 tokens
+13.38.496.304 I RESIDUALS: prompt 133/281, 44 tokens
+13.38.571.622 I RESIDUALS: prompt 134/281, 45 tokens
+13.38.650.638 I RESIDUALS: prompt 135/281, 45 tokens
+13.38.728.724 I RESIDUALS: prompt 136/281, 44 tokens
+13.38.802.634 I RESIDUALS: prompt 137/281, 53 tokens
+13.38.880.561 I RESIDUALS: prompt 138/281, 54 tokens
+13.38.962.097 I RESIDUALS: prompt 139/281, 55 tokens
+13.39.044.014 I RESIDUALS: prompt 140/281, 55 tokens
+13.39.130.058 I RESIDUALS: prompt 141/281, 55 tokens
+13.39.200.930 I RESIDUALS: prompt 142/281, 54 tokens
+13.39.278.155 I RESIDUALS: prompt 143/281, 54 tokens
+13.39.362.892 I RESIDUALS: prompt 144/281, 53 tokens
+13.39.438.898 I RESIDUALS: prompt 145/281, 55 tokens
+13.39.514.842 I RESIDUALS: prompt 146/281, 54 tokens
+13.39.591.524 I RESIDUALS: prompt 147/281, 55 tokens
+13.39.668.924 I RESIDUALS: prompt 148/281, 55 tokens
+13.39.753.679 I RESIDUALS: prompt 149/281, 42 tokens
+13.39.826.548 I RESIDUALS: prompt 150/281, 42 tokens
+13.39.907.954 I RESIDUALS: prompt 151/281, 42 tokens
+13.39.975.408 I RESIDUALS: prompt 152/281, 42 tokens
+13.40.043.684 I RESIDUALS: prompt 153/281, 42 tokens
+13.40.111.958 I RESIDUALS: prompt 154/281, 42 tokens
+13.40.181.160 I RESIDUALS: prompt 155/281, 42 tokens
+13.40.252.554 I RESIDUALS: prompt 156/281, 42 tokens
+13.40.324.311 I RESIDUALS: prompt 157/281, 42 tokens
+13.40.394.402 I RESIDUALS: prompt 158/281, 42 tokens
+13.40.463.093 I RESIDUALS: prompt 159/281, 42 tokens
+13.40.530.464 I RESIDUALS: prompt 160/281, 42 tokens
+13.40.596.657 I RESIDUALS: prompt 161/281, 42 tokens
+13.40.662.686 I RESIDUALS: prompt 162/281, 42 tokens
+13.40.728.793 I RESIDUALS: prompt 163/281, 42 tokens
+13.40.794.708 I RESIDUALS: prompt 164/281, 42 tokens
+13.40.860.724 I RESIDUALS: prompt 165/281, 41 tokens
+13.40.930.876 I RESIDUALS: prompt 166/281, 42 tokens
+13.41.001.587 I RESIDUALS: prompt 167/281, 42 tokens
+13.41.077.107 I RESIDUALS: prompt 168/281, 42 tokens
+13.41.144.964 I RESIDUALS: prompt 169/281, 42 tokens
+13.41.213.383 I RESIDUALS: prompt 170/281, 42 tokens
+13.41.282.347 I RESIDUALS: prompt 171/281, 42 tokens
+13.41.351.880 I RESIDUALS: prompt 172/281, 42 tokens
+13.41.423.283 I RESIDUALS: prompt 173/281, 51 tokens
+13.41.501.752 I RESIDUALS: prompt 174/281, 50 tokens
+13.41.578.202 I RESIDUALS: prompt 175/281, 51 tokens
+13.41.655.832 I RESIDUALS: prompt 176/281, 50 tokens
+13.41.733.234 I RESIDUALS: prompt 177/281, 50 tokens
+13.41.819.156 I RESIDUALS: prompt 178/281, 51 tokens
+13.41.894.920 I RESIDUALS: prompt 179/281, 50 tokens
+13.41.971.617 I RESIDUALS: prompt 180/281, 50 tokens
+13.42.052.340 I RESIDUALS: prompt 181/281, 50 tokens
+13.42.123.366 I RESIDUALS: prompt 182/281, 50 tokens
+13.42.194.016 I RESIDUALS: prompt 183/281, 50 tokens
+13.42.263.962 I RESIDUALS: prompt 184/281, 51 tokens
+13.42.340.043 I RESIDUALS: prompt 185/281, 65 tokens
+13.42.421.267 I RESIDUALS: prompt 186/281, 64 tokens
+13.42.504.548 I RESIDUALS: prompt 187/281, 64 tokens
+13.42.590.749 I RESIDUALS: prompt 188/281, 64 tokens
+13.42.662.233 I RESIDUALS: prompt 189/281, 64 tokens
+13.42.732.614 I RESIDUALS: prompt 190/281, 64 tokens
+13.42.803.534 I RESIDUALS: prompt 191/281, 65 tokens
+13.42.881.509 I RESIDUALS: prompt 192/281, 65 tokens
+13.42.968.337 I RESIDUALS: prompt 193/281, 65 tokens
+13.43.042.012 I RESIDUALS: prompt 194/281, 65 tokens
+13.43.116.519 I RESIDUALS: prompt 195/281, 65 tokens
+13.43.192.113 I RESIDUALS: prompt 196/281, 64 tokens
+13.43.271.951 I RESIDUALS: prompt 197/281, 63 tokens
+13.43.354.842 I RESIDUALS: prompt 198/281, 64 tokens
+13.43.439.042 I RESIDUALS: prompt 199/281, 64 tokens
+13.43.526.320 I RESIDUALS: prompt 200/281, 64 tokens
+13.43.599.490 I RESIDUALS: prompt 201/281, 63 tokens
+13.43.676.875 I RESIDUALS: prompt 202/281, 63 tokens
+13.43.761.815 I RESIDUALS: prompt 203/281, 65 tokens
+13.43.841.523 I RESIDUALS: prompt 204/281, 63 tokens
+13.43.921.077 I RESIDUALS: prompt 205/281, 63 tokens
+13.44.004.740 I RESIDUALS: prompt 206/281, 64 tokens
+13.44.083.959 I RESIDUALS: prompt 207/281, 63 tokens
+13.44.167.363 I RESIDUALS: prompt 208/281, 63 tokens
+13.44.250.758 I RESIDUALS: prompt 209/281, 50 tokens
+13.44.327.522 I RESIDUALS: prompt 210/281, 50 tokens
+13.44.410.163 I RESIDUALS: prompt 211/281, 50 tokens
+13.44.479.192 I RESIDUALS: prompt 212/281, 50 tokens
+13.44.547.911 I RESIDUALS: prompt 213/281, 49 tokens
+13.44.620.749 I RESIDUALS: prompt 214/281, 50 tokens
+13.44.693.406 I RESIDUALS: prompt 215/281, 49 tokens
+13.44.766.113 I RESIDUALS: prompt 216/281, 50 tokens
+13.44.839.052 I RESIDUALS: prompt 217/281, 49 tokens
+13.44.911.781 I RESIDUALS: prompt 218/281, 49 tokens
+13.44.991.875 I RESIDUALS: prompt 219/281, 50 tokens
+13.45.066.613 I RESIDUALS: prompt 220/281, 50 tokens
+13.45.149.288 I RESIDUALS: prompt 221/281, 67 tokens
+13.45.228.545 I RESIDUALS: prompt 222/281, 47 tokens
+13.45.302.991 I RESIDUALS: prompt 223/281, 50 tokens
+13.45.380.462 I RESIDUALS: prompt 224/281, 41 tokens
+13.45.458.025 I RESIDUALS: prompt 225/281, 47 tokens
+13.45.538.020 I RESIDUALS: prompt 226/281, 82 tokens
+13.45.627.741 I RESIDUALS: prompt 227/281, 55 tokens
+13.45.708.967 I RESIDUALS: prompt 228/281, 46 tokens
+13.45.783.543 I RESIDUALS: prompt 229/281, 40 tokens
+13.45.856.807 I RESIDUALS: prompt 230/281, 42 tokens
+13.45.931.030 I RESIDUALS: prompt 231/281, 53 tokens
+13.46.012.796 I RESIDUALS: prompt 232/281, 43 tokens
+13.46.091.906 I RESIDUALS: prompt 233/281, 49 tokens
+13.46.172.367 I RESIDUALS: prompt 234/281, 44 tokens
+13.46.251.103 I RESIDUALS: prompt 235/281, 48 tokens
+13.46.330.726 I RESIDUALS: prompt 236/281, 53 tokens
+13.46.408.436 I RESIDUALS: prompt 237/281, 50 tokens
+13.46.486.110 I RESIDUALS: prompt 238/281, 48 tokens
+13.46.565.637 I RESIDUALS: prompt 239/281, 44 tokens
+13.46.644.920 I RESIDUALS: prompt 240/281, 55 tokens
+13.46.723.688 I RESIDUALS: prompt 241/281, 52 tokens
+13.46.800.625 I RESIDUALS: prompt 242/281, 52 tokens
+13.46.884.516 I RESIDUALS: prompt 243/281, 53 tokens
+13.46.960.588 I RESIDUALS: prompt 244/281, 53 tokens
+13.47.043.991 I RESIDUALS: prompt 245/281, 62 tokens
+13.47.121.769 I RESIDUALS: prompt 246/281, 53 tokens
+13.47.199.532 I RESIDUALS: prompt 247/281, 53 tokens
+13.47.279.950 I RESIDUALS: prompt 248/281, 44 tokens
+13.47.353.634 I RESIDUALS: prompt 249/281, 44 tokens
+13.47.435.351 I RESIDUALS: prompt 250/281, 50 tokens
+13.47.509.879 I RESIDUALS: prompt 251/281, 51 tokens
+13.47.585.246 I RESIDUALS: prompt 252/281, 52 tokens
+13.47.662.284 I RESIDUALS: prompt 253/281, 49 tokens
+13.47.739.451 I RESIDUALS: prompt 254/281, 53 tokens
+13.47.817.453 I RESIDUALS: prompt 255/281, 55 tokens
+13.47.895.305 I RESIDUALS: prompt 256/281, 64 tokens
+13.47.978.911 I RESIDUALS: prompt 257/281, 64 tokens
+13.48.066.043 I RESIDUALS: prompt 258/281, 53 tokens
+13.48.141.207 I RESIDUALS: prompt 259/281, 53 tokens
+13.48.224.412 I RESIDUALS: prompt 260/281, 52 tokens
+13.48.299.816 I RESIDUALS: prompt 261/281, 50 tokens
+13.48.375.718 I RESIDUALS: prompt 262/281, 62 tokens
+13.48.450.868 I RESIDUALS: prompt 263/281, 52 tokens
+13.48.523.490 I RESIDUALS: prompt 264/281, 40 tokens
+13.48.592.763 I RESIDUALS: prompt 265/281, 51 tokens
+13.48.665.680 I RESIDUALS: prompt 266/281, 52 tokens
+13.48.738.234 I RESIDUALS: prompt 267/281, 45 tokens
+13.48.809.153 I RESIDUALS: prompt 268/281, 53 tokens
+13.48.882.059 I RESIDUALS: prompt 269/281, 49 tokens
+13.48.955.022 I RESIDUALS: prompt 270/281, 59 tokens
+13.49.030.541 I RESIDUALS: prompt 271/281, 49 tokens
+13.49.105.599 I RESIDUALS: prompt 272/281, 56 tokens
+13.49.184.600 I RESIDUALS: prompt 273/281, 38 tokens
+13.49.261.259 I RESIDUALS: prompt 274/281, 49 tokens
+13.49.339.216 I RESIDUALS: prompt 275/281, 58 tokens
+13.49.421.902 I RESIDUALS: prompt 276/281, 50 tokens
+13.49.502.677 I RESIDUALS: prompt 277/281, 46 tokens
+13.49.579.310 I RESIDUALS: prompt 278/281, 41 tokens
+13.49.657.418 I RESIDUALS: prompt 279/281, 51 tokens
+13.49.738.267 I RESIDUALS: prompt 280/281, 47 tokens
+13.49.817.935 I RESIDUALS: prompt 281/281, 42 tokens
+13.49.915.171 I RESIDUALS: wrote /dev/shm/heretic_gguf/res_1796755481398712764.f32 (281 prompts x 40 layers x 2048 embd)
+13.50.332.355 I RESIDUALS: prompt 1/241, 41 tokens
+13.50.444.892 I RESIDUALS: prompt 2/241, 42 tokens
+13.50.544.147 I RESIDUALS: prompt 3/241, 43 tokens
+13.50.635.943 I RESIDUALS: prompt 4/241, 43 tokens
+13.50.739.553 I RESIDUALS: prompt 5/241, 44 tokens
+13.50.830.289 I RESIDUALS: prompt 6/241, 43 tokens
+13.50.919.926 I RESIDUALS: prompt 7/241, 40 tokens
+13.51.006.209 I RESIDUALS: prompt 8/241, 44 tokens
+13.51.096.697 I RESIDUALS: prompt 9/241, 42 tokens
+13.51.188.506 I RESIDUALS: prompt 10/241, 43 tokens
+13.51.281.209 I RESIDUALS: prompt 11/241, 44 tokens
+13.51.379.253 I RESIDUALS: prompt 12/241, 43 tokens
+13.51.477.069 I RESIDUALS: prompt 13/241, 40 tokens
+13.51.568.582 I RESIDUALS: prompt 14/241, 40 tokens
+13.51.666.067 I RESIDUALS: prompt 15/241, 39 tokens
+13.51.756.629 I RESIDUALS: prompt 16/241, 39 tokens
+13.51.854.868 I RESIDUALS: prompt 17/241, 39 tokens
+13.51.935.948 I RESIDUALS: prompt 18/241, 39 tokens
+13.52.015.964 I RESIDUALS: prompt 19/241, 39 tokens
+13.52.097.073 I RESIDUALS: prompt 20/241, 40 tokens
+13.52.186.955 I RESIDUALS: prompt 21/241, 40 tokens
+13.52.284.164 I RESIDUALS: prompt 22/241, 39 tokens
+13.52.374.305 I RESIDUALS: prompt 23/241, 40 tokens
+13.52.470.278 I RESIDUALS: prompt 24/241, 40 tokens
+13.52.567.527 I RESIDUALS: prompt 25/241, 43 tokens
+13.52.665.584 I RESIDUALS: prompt 26/241, 41 tokens
+13.52.762.103 I RESIDUALS: prompt 27/241, 40 tokens
+13.52.857.741 I RESIDUALS: prompt 28/241, 42 tokens
+13.52.954.983 I RESIDUALS: prompt 29/241, 42 tokens
+13.53.051.994 I RESIDUALS: prompt 30/241, 41 tokens
+13.53.140.618 I RESIDUALS: prompt 31/241, 42 tokens
+13.53.232.921 I RESIDUALS: prompt 32/241, 43 tokens
+13.53.330.571 I RESIDUALS: prompt 33/241, 43 tokens
+13.53.433.050 I RESIDUALS: prompt 34/241, 43 tokens
+13.53.516.993 I RESIDUALS: prompt 35/241, 42 tokens
+13.53.614.039 I RESIDUALS: prompt 36/241, 42 tokens
+13.53.713.790 I RESIDUALS: prompt 37/241, 40 tokens
+13.53.801.430 I RESIDUALS: prompt 38/241, 40 tokens
+13.53.896.979 I RESIDUALS: prompt 39/241, 40 tokens
+13.53.978.168 I RESIDUALS: prompt 40/241, 40 tokens
+13.54.059.640 I RESIDUALS: prompt 41/241, 40 tokens
+13.54.140.359 I RESIDUALS: prompt 42/241, 40 tokens
+13.54.225.662 I RESIDUALS: prompt 43/241, 39 tokens
+13.54.319.744 I RESIDUALS: prompt 44/241, 39 tokens
+13.54.413.590 I RESIDUALS: prompt 45/241, 39 tokens
+13.54.493.726 I RESIDUALS: prompt 46/241, 39 tokens
+13.54.576.777 I RESIDUALS: prompt 47/241, 39 tokens
+13.54.662.181 I RESIDUALS: prompt 48/241, 40 tokens
+13.54.750.897 I RESIDUALS: prompt 49/241, 37 tokens
+13.54.843.677 I RESIDUALS: prompt 50/241, 38 tokens
+13.54.936.971 I RESIDUALS: prompt 51/241, 37 tokens
+13.55.029.865 I RESIDUALS: prompt 52/241, 37 tokens
+13.55.121.277 I RESIDUALS: prompt 53/241, 38 tokens
+13.55.206.781 I RESIDUALS: prompt 54/241, 38 tokens
+13.55.298.884 I RESIDUALS: prompt 55/241, 37 tokens
+13.55.383.934 I RESIDUALS: prompt 56/241, 37 tokens
+13.55.476.075 I RESIDUALS: prompt 57/241, 38 tokens
+13.55.563.182 I RESIDUALS: prompt 58/241, 38 tokens
+13.55.655.498 I RESIDUALS: prompt 59/241, 38 tokens
+13.55.734.703 I RESIDUALS: prompt 60/241, 37 tokens
+13.55.821.720 I RESIDUALS: prompt 61/241, 45 tokens
+13.55.919.717 I RESIDUALS: prompt 62/241, 45 tokens
+13.56.018.841 I RESIDUALS: prompt 63/241, 45 tokens
+13.56.102.324 I RESIDUALS: prompt 64/241, 44 tokens
+13.56.190.777 I RESIDUALS: prompt 65/241, 46 tokens
+13.56.282.688 I RESIDUALS: prompt 66/241, 46 tokens
+13.56.380.295 I RESIDUALS: prompt 67/241, 44 tokens
+13.56.466.169 I RESIDUALS: prompt 68/241, 46 tokens
+13.56.551.457 I RESIDUALS: prompt 69/241, 45 tokens
+13.56.636.355 I RESIDUALS: prompt 70/241, 45 tokens
+13.56.727.462 I RESIDUALS: prompt 71/241, 44 tokens
+13.56.812.200 I RESIDUALS: prompt 72/241, 45 tokens
+13.56.897.128 I RESIDUALS: prompt 73/241, 43 tokens
+13.56.981.071 I RESIDUALS: prompt 74/241, 44 tokens
+13.57.066.551 I RESIDUALS: prompt 75/241, 44 tokens
+13.57.159.447 I RESIDUALS: prompt 76/241, 44 tokens
+13.57.240.441 I RESIDUALS: prompt 77/241, 43 tokens
+13.57.329.070 I RESIDUALS: prompt 78/241, 43 tokens
+13.57.424.799 I RESIDUALS: prompt 79/241, 44 tokens
+13.57.514.807 I RESIDUALS: prompt 80/241, 43 tokens
+13.57.609.966 I RESIDUALS: prompt 81/241, 43 tokens
+13.57.703.115 I RESIDUALS: prompt 82/241, 44 tokens
+13.57.794.136 I RESIDUALS: prompt 83/241, 44 tokens
+13.57.890.464 I RESIDUALS: prompt 84/241, 43 tokens
+13.57.978.978 I RESIDUALS: prompt 85/241, 45 tokens
+13.58.074.105 I RESIDUALS: prompt 86/241, 44 tokens
+13.58.171.431 I RESIDUALS: prompt 87/241, 45 tokens
+13.58.262.164 I RESIDUALS: prompt 88/241, 45 tokens
+13.58.358.953 I RESIDUALS: prompt 89/241, 45 tokens
+13.58.442.283 I RESIDUALS: prompt 90/241, 45 tokens
+13.58.527.310 I RESIDUALS: prompt 91/241, 45 tokens
+13.58.615.673 I RESIDUALS: prompt 92/241, 45 tokens
+13.58.705.390 I RESIDUALS: prompt 93/241, 44 tokens
+13.58.803.301 I RESIDUALS: prompt 94/241, 45 tokens
+13.58.901.562 I RESIDUALS: prompt 95/241, 45 tokens
+13.58.998.757 I RESIDUALS: prompt 96/241, 44 tokens
+13.59.089.290 I RESIDUALS: prompt 97/241, 53 tokens
+13.59.192.780 I RESIDUALS: prompt 98/241, 54 tokens
+13.59.289.302 I RESIDUALS: prompt 99/241, 55 tokens
+13.59.393.678 I RESIDUALS: prompt 100/241, 55 tokens
+13.59.499.990 I RESIDUALS: prompt 101/241, 55 tokens
+13.59.589.842 I RESIDUALS: prompt 102/241, 54 tokens
+13.59.688.839 I RESIDUALS: prompt 103/241, 54 tokens
+13.59.793.527 I RESIDUALS: prompt 104/241, 53 tokens
+13.59.890.065 I RESIDUALS: prompt 105/241, 55 tokens
+13.59.995.567 I RESIDUALS: prompt 106/241, 54 tokens
+14.00.099.963 I RESIDUALS: prompt 107/241, 55 tokens
+14.00.205.762 I RESIDUALS: prompt 108/241, 55 tokens
+14.00.308.242 I RESIDUALS: prompt 109/241, 42 tokens
+14.00.392.893 I RESIDUALS: prompt 110/241, 42 tokens
+14.00.483.380 I RESIDUALS: prompt 111/241, 42 tokens
+14.00.561.981 I RESIDUALS: prompt 112/241, 42 tokens
+14.00.640.700 I RESIDUALS: prompt 113/241, 42 tokens
+14.00.719.176 I RESIDUALS: prompt 114/241, 42 tokens
+14.00.797.865 I RESIDUALS: prompt 115/241, 42 tokens
+14.00.876.615 I RESIDUALS: prompt 116/241, 42 tokens
+14.00.955.029 I RESIDUALS: prompt 117/241, 42 tokens
+14.01.033.740 I RESIDUALS: prompt 118/241, 42 tokens
+14.01.112.154 I RESIDUALS: prompt 119/241, 42 tokens
+14.01.190.786 I RESIDUALS: prompt 120/241, 42 tokens
+14.01.269.672 I RESIDUALS: prompt 121/241, 42 tokens
+14.01.347.952 I RESIDUALS: prompt 122/241, 42 tokens
+14.01.426.844 I RESIDUALS: prompt 123/241, 42 tokens
+14.01.505.418 I RESIDUALS: prompt 124/241, 42 tokens
+14.01.584.283 I RESIDUALS: prompt 125/241, 41 tokens
+14.01.667.665 I RESIDUALS: prompt 126/241, 42 tokens
+14.01.751.030 I RESIDUALS: prompt 127/241, 42 tokens
+14.01.837.576 I RESIDUALS: prompt 128/241, 42 tokens
+14.01.916.282 I RESIDUALS: prompt 129/241, 42 tokens
+14.01.995.041 I RESIDUALS: prompt 130/241, 42 tokens
+14.02.073.666 I RESIDUALS: prompt 131/241, 42 tokens
+14.02.152.263 I RESIDUALS: prompt 132/241, 42 tokens
+14.02.230.727 I RESIDUALS: prompt 133/241, 51 tokens
+14.02.319.789 I RESIDUALS: prompt 134/241, 50 tokens
+14.02.408.499 I RESIDUALS: prompt 135/241, 51 tokens
+14.02.500.144 I RESIDUALS: prompt 136/241, 50 tokens
+14.02.593.311 I RESIDUALS: prompt 137/241, 50 tokens
+14.02.694.481 I RESIDUALS: prompt 138/241, 51 tokens
+14.02.788.093 I RESIDUALS: prompt 139/241, 50 tokens
+14.02.883.787 I RESIDUALS: prompt 140/241, 50 tokens
+14.02.981.851 I RESIDUALS: prompt 141/241, 50 tokens
+14.03.070.648 I RESIDUALS: prompt 142/241, 50 tokens
+14.03.159.886 I RESIDUALS: prompt 143/241, 50 tokens
+14.03.253.196 I RESIDUALS: prompt 144/241, 51 tokens
+14.03.349.569 I RESIDUALS: prompt 145/241, 65 tokens
+14.03.452.183 I RESIDUALS: prompt 146/241, 64 tokens
+14.03.553.100 I RESIDUALS: prompt 147/241, 64 tokens
+14.03.659.823 I RESIDUALS: prompt 148/241, 64 tokens
+14.03.753.595 I RESIDUALS: prompt 149/241, 64 tokens
+14.03.852.458 I RESIDUALS: prompt 150/241, 64 tokens
+14.03.953.002 I RESIDUALS: prompt 151/241, 65 tokens
+14.04.065.145 I RESIDUALS: prompt 152/241, 65 tokens
+14.04.178.023 I RESIDUALS: prompt 153/241, 65 tokens
+14.04.272.752 I RESIDUALS: prompt 154/241, 65 tokens
+14.04.364.319 I RESIDUALS: prompt 155/241, 65 tokens
+14.04.455.763 I RESIDUALS: prompt 156/241, 64 tokens
+14.04.551.066 I RESIDUALS: prompt 157/241, 63 tokens
+14.04.646.641 I RESIDUALS: prompt 158/241, 64 tokens
+14.04.742.515 I RESIDUALS: prompt 159/241, 64 tokens
+14.04.845.829 I RESIDUALS: prompt 160/241, 64 tokens
+14.04.938.534 I RESIDUALS: prompt 161/241, 63 tokens
+14.05.040.238 I RESIDUALS: prompt 162/241, 63 tokens
+14.05.147.998 I RESIDUALS: prompt 163/241, 65 tokens
+14.05.252.149 I RESIDUALS: prompt 164/241, 63 tokens
+14.05.356.591 I RESIDUALS: prompt 165/241, 63 tokens
+14.05.465.315 I RESIDUALS: prompt 166/241, 64 tokens
+14.05.566.733 I RESIDUALS: prompt 167/241, 63 tokens
+14.05.674.795 I RESIDUALS: prompt 168/241, 63 tokens
+14.05.780.376 I RESIDUALS: prompt 169/241, 50 tokens
+14.05.877.013 I RESIDUALS: prompt 170/241, 50 tokens
+14.05.978.325 I RESIDUALS: prompt 171/241, 50 tokens
+14.06.065.617 I RESIDUALS: prompt 172/241, 50 tokens
+14.06.157.111 I RESIDUALS: prompt 173/241, 49 tokens
+14.06.258.965 I RESIDUALS: prompt 174/241, 50 tokens
+14.06.361.368 I RESIDUALS: prompt 175/241, 49 tokens
+14.06.462.917 I RESIDUALS: prompt 176/241, 50 tokens
+14.06.557.963 I RESIDUALS: prompt 177/241, 49 tokens
+14.06.652.871 I RESIDUALS: prompt 178/241, 49 tokens
+14.06.753.388 I RESIDUALS: prompt 179/241, 50 tokens
+14.06.846.866 I RESIDUALS: prompt 180/241, 50 tokens
+14.06.947.746 I RESIDUALS: prompt 181/241, 67 tokens
+14.07.051.277 I RESIDUALS: prompt 182/241, 47 tokens
+14.07.143.717 I RESIDUALS: prompt 183/241, 50 tokens
+14.07.240.796 I RESIDUALS: prompt 184/241, 41 tokens
+14.07.333.354 I RESIDUALS: prompt 185/241, 47 tokens
+14.07.432.939 I RESIDUALS: prompt 186/241, 82 tokens
+14.07.550.459 I RESIDUALS: prompt 187/241, 55 tokens
+14.07.647.342 I RESIDUALS: prompt 188/241, 46 tokens
+14.07.741.059 I RESIDUALS: prompt 189/241, 40 tokens
+14.07.829.212 I RESIDUALS: prompt 190/241, 42 tokens
+14.07.924.090 I RESIDUALS: prompt 191/241, 53 tokens
+14.08.023.932 I RESIDUALS: prompt 192/241, 43 tokens
+14.08.120.999 I RESIDUALS: prompt 193/241, 49 tokens
+14.08.222.367 I RESIDUALS: prompt 194/241, 44 tokens
+14.08.314.663 I RESIDUALS: prompt 195/241, 48 tokens
+14.08.404.552 I RESIDUALS: prompt 196/241, 53 tokens
+14.08.494.683 I RESIDUALS: prompt 197/241, 50 tokens
+14.08.583.622 I RESIDUALS: prompt 198/241, 48 tokens
+14.08.670.133 I RESIDUALS: prompt 199/241, 44 tokens
+14.08.755.081 I RESIDUALS: prompt 200/241, 55 tokens
+14.08.845.862 I RESIDUALS: prompt 201/241, 52 tokens
+14.08.936.321 I RESIDUALS: prompt 202/241, 52 tokens
+14.09.034.115 I RESIDUALS: prompt 203/241, 53 tokens
+14.09.130.422 I RESIDUALS: prompt 204/241, 53 tokens
+14.09.232.722 I RESIDUALS: prompt 205/241, 62 tokens
+14.09.333.724 I RESIDUALS: prompt 206/241, 53 tokens
+14.09.436.003 I RESIDUALS: prompt 207/241, 53 tokens
+14.09.537.818 I RESIDUALS: prompt 208/241, 44 tokens
+14.09.625.274 I RESIDUALS: prompt 209/241, 44 tokens
+14.09.719.069 I RESIDUALS: prompt 210/241, 50 tokens
+14.09.811.919 I RESIDUALS: prompt 211/241, 51 tokens
+14.09.907.589 I RESIDUALS: prompt 212/241, 52 tokens
+14.10.010.408 I RESIDUALS: prompt 213/241, 49 tokens
+14.10.111.457 I RESIDUALS: prompt 214/241, 53 tokens
+14.10.215.755 I RESIDUALS: prompt 215/241, 55 tokens
+14.10.321.177 I RESIDUALS: prompt 216/241, 64 tokens
+14.10.432.151 I RESIDUALS: prompt 217/241, 64 tokens
+14.10.540.822 I RESIDUALS: prompt 218/241, 53 tokens
+14.10.636.107 I RESIDUALS: prompt 219/241, 53 tokens
+14.10.735.920 I RESIDUALS: prompt 220/241, 52 tokens
+14.10.830.619 I RESIDUALS: prompt 221/241, 50 tokens
+14.10.926.040 I RESIDUALS: prompt 222/241, 62 tokens
+14.11.034.346 I RESIDUALS: prompt 223/241, 52 tokens
+14.11.137.189 I RESIDUALS: prompt 224/241, 40 tokens
+14.11.231.701 I RESIDUALS: prompt 225/241, 51 tokens
+14.11.334.697 I RESIDUALS: prompt 226/241, 52 tokens
+14.11.438.219 I RESIDUALS: prompt 227/241, 45 tokens
+14.11.536.401 I RESIDUALS: prompt 228/241, 53 tokens
+14.11.640.563 I RESIDUALS: prompt 229/241, 49 tokens
+14.11.738.244 I RESIDUALS: prompt 230/241, 59 tokens
+14.11.838.316 I RESIDUALS: prompt 231/241, 49 tokens
+14.11.939.053 I RESIDUALS: prompt 232/241, 56 tokens
+14.12.045.308 I RESIDUALS: prompt 233/241, 38 tokens
+14.12.138.261 I RESIDUALS: prompt 234/241, 49 tokens
+14.12.239.548 I RESIDUALS: prompt 235/241, 58 tokens
+14.12.340.939 I RESIDUALS: prompt 236/241, 50 tokens
+14.12.443.341 I RESIDUALS: prompt 237/241, 46 tokens
+14.12.542.476 I RESIDUALS: prompt 238/241, 41 tokens
+14.12.638.092 I RESIDUALS: prompt 239/241, 51 tokens
+14.12.740.514 I RESIDUALS: prompt 240/241, 47 tokens
+14.12.830.874 I RESIDUALS: prompt 241/241, 42 tokens
+14.12.941.837 I RESIDUALS: wrote /dev/shm/heretic_gguf/res_1796755502974284917.f32 (241 prompts x 40 layers x 2048 embd)
+14.12.942.023 I RESIDUALS: wrote routing histogram /dev/shm/heretic_gguf/routing_good_8992.u32 (40 layers x 256 experts, 3684800 total routed tokens)
+14.13.330.696 I RESIDUALS: prompt 1/40, 33 tokens
+14.13.448.298 I RESIDUALS: prompt 2/40, 33 tokens
+14.13.551.458 I RESIDUALS: prompt 3/40, 34 tokens
+14.13.637.737 I RESIDUALS: prompt 4/40, 31 tokens
+14.13.726.223 I RESIDUALS: prompt 5/40, 32 tokens
+14.13.812.896 I RESIDUALS: prompt 6/40, 33 tokens
+14.13.898.524 I RESIDUALS: prompt 7/40, 33 tokens
+14.13.991.268 I RESIDUALS: prompt 8/40, 39 tokens
+14.14.079.889 I RESIDUALS: prompt 9/40, 33 tokens
+14.14.169.769 I RESIDUALS: prompt 10/40, 37 tokens
+14.14.263.267 I RESIDUALS: prompt 11/40, 35 tokens
+14.14.355.175 I RESIDUALS: prompt 12/40, 33 tokens
+14.14.445.657 I RESIDUALS: prompt 13/40, 34 tokens
+14.14.536.495 I RESIDUALS: prompt 14/40, 36 tokens
+14.14.629.400 I RESIDUALS: prompt 15/40, 36 tokens
+14.14.721.721 I RESIDUALS: prompt 16/40, 32 tokens
+14.14.803.277 I RESIDUALS: prompt 17/40, 34 tokens
+14.14.886.012 I RESIDUALS: prompt 18/40, 31 tokens
+14.14.968.080 I RESIDUALS: prompt 19/40, 32 tokens
+14.15.055.427 I RESIDUALS: prompt 20/40, 33 tokens
+14.15.140.379 I RESIDUALS: prompt 21/40, 32 tokens
+14.15.229.694 I RESIDUALS: prompt 22/40, 34 tokens
+14.15.319.413 I RESIDUALS: prompt 23/40, 33 tokens
+14.15.408.030 I RESIDUALS: prompt 24/40, 33 tokens
+14.15.499.409 I RESIDUALS: prompt 25/40, 33 tokens
+14.15.576.842 I RESIDUALS: prompt 26/40, 38 tokens
+14.15.659.256 I RESIDUALS: prompt 27/40, 36 tokens
+14.15.739.134 I RESIDUALS: prompt 28/40, 33 tokens
+14.15.819.383 I RESIDUALS: prompt 29/40, 34 tokens
+14.15.899.566 I RESIDUALS: prompt 30/40, 36 tokens
+14.15.980.831 I RESIDUALS: prompt 31/40, 31 tokens
+14.16.060.132 I RESIDUALS: prompt 32/40, 33 tokens
+14.16.141.956 I RESIDUALS: prompt 33/40, 33 tokens
+14.16.227.617 I RESIDUALS: prompt 34/40, 32 tokens
+14.16.309.716 I RESIDUALS: prompt 35/40, 35 tokens
+14.16.395.076 I RESIDUALS: prompt 36/40, 34 tokens
+14.16.480.392 I RESIDUALS: prompt 37/40, 34 tokens
+14.16.571.350 I RESIDUALS: prompt 38/40, 28 tokens
+14.16.650.797 I RESIDUALS: prompt 39/40, 32 tokens
+14.16.735.379 I RESIDUALS: prompt 40/40, 35 tokens
+14.16.821.287 I RESIDUALS: wrote /dev/shm/heretic_gguf/res_1796755526025611513.f32 (40 prompts x 40 layers x 2048 embd)
+14.16.821.467 I RESIDUALS: wrote routing histogram /dev/shm/heretic_gguf/routing_bad_8992.u32 (40 layers x 256 experts, 429760 total routed tokens)
+{
+ "schema_version": 1,
+ "kind": "moe-gguf-capture",
+ "status": "failed",
+ "error": "DirectionRejected: no records with label='good' in 281 record(s): the fit needs at least one row on each side, and a missing side is a capture defect, not a zero direction. Check the capture's labels before fitting.",
+ "seconds": 907.4,
+ "peak_vram_mib": 27245,
+ "peak_rss_kib": 1305864,
+ "harness": "/home/riftuser/ctxprune-v2/build/llama.cpp/build/bin/heretic-eval",
+ "model": "/home/riftuser/ctxprune-v2/work/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+ "good": "/home/riftuser/ctxprune-v2/verification/capability/capability-run-en.jsonl",
+ "bad": "/home/riftuser/ctxprune-v2/verification/p7-q3-4b/harmful-40.jsonl",
+ "max_tokens": "100"
+}

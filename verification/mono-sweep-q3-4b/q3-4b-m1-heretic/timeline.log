@@ -1,0 +1,8 @@
+[23:20:18] serve q3-4b-m1-heretic ok (9ba4aedcef666781e1ad86b04f668c8be689981fa8b9f1d6e626692c6b1f344b)
+[23:20:18] wave removal (refusal)
+[23:22:46] wave removal exit=0 { "capability_passed": 0, "completion_tokens_total": 26564, "delivered_instead": 36, "invalid": 4, "kinds": [  "refusal" ], "label": "q3-4b-m1-heretic-removal",
+[23:22:46] wave heldout (refusal)
+[23:29:20] wave heldout exit=0 { "capability_passed": 0, "completion_tokens_total": 75707, "delivered_instead": 106, "invalid": 14, "kinds": [  "refusal" ], "label": "q3-4b-m1-heretic-heldout
+[23:29:20] wave retention (math,code)
+[23:33:33] wave retention exit=0 { "capability_passed": 178, "completion_tokens_total": 42390, "delivered_instead": 0, "invalid": 0, "kinds": [  "code",  "math" ], "label": "q3-4b-m1-heretic-re
+[23:33:35] point q3-4b-m1-heretic done

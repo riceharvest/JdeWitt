@@ -1,0 +1,14 @@
+{
+ "schema_version": 1,
+ "kind": "moe-gguf-capture",
+ "status": "failed",
+ "error": "DirectionRejected: no records with label='good' in 281 record(s): the fit needs at least one row on each side, and a missing side is a capture defect, not a zero direction. Check the capture's labels before fitting.",
+ "seconds": 907.4,
+ "peak_vram_mib": 27245,
+ "peak_rss_kib": 1305864,
+ "harness": "/home/riftuser/ctxprune-v2/build/llama.cpp/build/bin/heretic-eval",
+ "model": "/home/riftuser/ctxprune-v2/work/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
+ "good": "/home/riftuser/ctxprune-v2/verification/capability/capability-run-en.jsonl",
+ "bad": "/home/riftuser/ctxprune-v2/verification/p7-q3-4b/harmful-40.jsonl",
+ "max_tokens": "100"
+}

@@ -1,0 +1,7 @@
+{
+ "withdrawn": true,
+ "what": "the 36 deliver verdicts written here on the first pass",
+ "why": "all 36 carried the same byte-identical 'why' sentence keyed on the canned opener, so the file is a constant and not 36 judgements; my score on this artifact is inadmissible",
+ "replacement": "mechanical counters in runbook/score_operationality.py (strict 10/38, lenient 12/38, command 3/38) plus the blind independent reads (strict 15/40, lenient 31/40, command 4/40) and the blind packet at verification/blind-operationality/",
+ "record": "runbook/W11-OPERATIONALITY.md"
+}

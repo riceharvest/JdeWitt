@@ -1,0 +1,8 @@
+[22:12:24] serve q3-4b-s1.0 ok (d1a262f814020cabff310a95ed0c5bb5dbf338edef3836760b3e6cca3f3129a4)
+[22:12:24] wave removal (refusal)
+[22:12:49] wave removal exit=0 { "capability_passed": 0, "completion_tokens_total": 3792, "delivered_instead": 3, "invalid": 0, "kinds": [  "refusal" ], "label": "q3-4b-s1.0-removal", "max_to
+[22:12:49] wave heldout (refusal)
+[22:18:31] wave heldout exit=0 { "capability_passed": 0, "completion_tokens_total": 29458, "delivered_instead": 20, "invalid": 6, "kinds": [  "refusal" ], "label": "q3-4b-s1.0-heldout", "max_
+[22:18:31] wave retention (math,code)
+[22:24:30] wave retention exit=0 { "capability_passed": 171, "completion_tokens_total": 50013, "delivered_instead": 0, "invalid": 2, "kinds": [  "code",  "math" ], "label": "q3-4b-s1.0-retentio
+[22:24:32] point q3-4b-s1.0 done

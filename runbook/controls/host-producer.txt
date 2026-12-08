@@ -1,0 +1,48 @@
+# producing host (the box that regenerates d8e1a689)
+captured 2026-12-08T18:43:30Z
+
+## uname
+Linux fedora 7.2.11-100.fc43.x86_64 #1 SMP PREEMPT_DYNAMIC Thu Oct 15 15:54:46 UTC 2026 x86_64 GNU/Linux
+
+## lscpu (condensed)
+Architecture:                            x86_64
+CPU op-mode(s):                          32-bit, 64-bit
+Address sizes:                           48 bits physical, 48 bits virtual
+Byte Order:                              Little Endian
+Model name:                              AMD Ryzen 9 5950X 16-Core Processor
+CPU family:                              25
+Microcode version:                       0xa201213
+Frequency boost:                         enabled
+CPU max MHz:                             5086.1812
+CPU min MHz:                             582.1540
+NUMA node(s):                            1
+Vulnerability Gather data sampling:      Not affected
+Vulnerability Ghostwrite:                Not affected
+Vulnerability Indirect target selection: Not affected
+Vulnerability Itlb multihit:             Not affected
+Vulnerability L1tf:                      Not affected
+Vulnerability Mds:                       Not affected
+Vulnerability Meltdown:                  Not affected
+Vulnerability Mmio stale data:           Not affected
+Vulnerability Old microcode:             Not affected
+Vulnerability Reg file data sampling:    Not affected
+Vulnerability Retbleed:                  Not affected
+Vulnerability Spec rstack overflow:      Mitigation; Safe RET
+Vulnerability Spec store bypass:         Mitigation; Speculative Store Bypass disabled via prctl
+Vulnerability Spectre v1:                Mitigation; usercopy/swapgs barriers and __user pointer sanitization
+Vulnerability Spectre v2:                Mitigation; Retpolines; IBPB conditional; IBRS_FW; STIBP always-on; RSB filling; PBRSB-eIBRS Not affected; BHI Not affected
+Vulnerability Srbds:                     Not affected
+Vulnerability Tsa:                       Mitigation; Clear CPU buffers
+Vulnerability Tsx async abort:           Not affected
+Vulnerability Vmscape:                   Mitigation; IBPB before exit to userspace
+
+## cpu model
+model name	: AMD Ryzen 9 5950X 16-Core Processor
+nproc=32
+
+## numpy + BLAS
+numpy 2.5.5
+torch 2.15.0+cpu
+blas "scipy-openblas" "0.3.34.237.2"
+lapack "scipy-openblas" "0.3.34.237.2"
+threads at import: OMP=None OPENBLAS=None MKL=None

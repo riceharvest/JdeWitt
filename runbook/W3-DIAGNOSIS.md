@@ -10,6 +10,15 @@ projection — not the recipe, not the inputs, not the flags, not the library ve
 
 The five suspects the coordinator named, one at a time, with the evidence that settles each.
 
+> **Status of this section (corrected 2026-12-08).** The main line used to read
+> "The mechanism, measured". It is not measured. What is measured is that the
+> digest moves with the host and with the thread count while the delivered cos
+> does not; *why* it moves - ISA, runtime BLAS kernel selection, or thread
+> geometry - is inference, because until now neither host recorded a CPU model
+> or a BLAS build. The zero-cost evidence for the move is now committed beside
+> the digests in `runbook/controls/` (see the last section), and the CPU/BLAS
+> record that separates the candidates is in `runbook/controls/host-*.txt`.
+
 ## 1. Is the axis file the same one, by digest, as the artifact used?
 
 **Same file: yes by path and by the local control; NOT provable from the artifact record.**
@@ -147,7 +156,7 @@ until the suite is committed.
 - This wave also closes the reproduction question for the certificate: it proves the bytes we
   serve are the bytes we claim, with the sha asserted on the box.
 
-## The mechanism, measured (thread-count control, $0)
+## The mechanism: consistent with per-target projection float reduction order - INFERRED, not measured ($0)
 
 Same command, same inputs, same libraries (numpy 2.5.5, torch 2.15.0+cpu, gguf 0.19.0), same
 machine, only the BLAS thread count pinned:
@@ -177,6 +186,34 @@ same axis + same flags rewrite to the same output sha256"* — unless that sente
 - the fix at source is either a deterministic (order-fixed) reduction in the per-target
   projection, or a recorded `runtime` block naming python/numpy/torch/gguf versions **and the
   BLAS thread count**, which is exactly what the evidence-identity defect needs anyway.
+
+## Addendum 2026-12-08T19:16Z - the thread-count control now has committed artifacts
+
+The table above used to be the whole evidence for `ddf4858d`: a digest written into
+prose, with the artifacts deleted. That is below this project's own standard, so the
+control was re-run on the producing host and its records are committed:
+
+- `runbook/controls/threads-11.apply.json` - the apply record of the re-run: mode
+  apply, `qwen35`, 65 layers, 866 tensors, delivered `min_cos` 0.9601 and
+  `mean_cos` 0.9634 over 12 edited tensors, 35 min 22 s wall, threads 11.
+- `runbook/controls/threads-11.diff.json` - the byte-level diff between that output
+  (`ddf4858d71e9ce85...`) and the committed artifact (`d8e1a68923419b28...`),
+  produced by `runbook/controls/byte_diff.py`.
+- `runbook/controls/host-producer.txt` and `host-rented.txt` - the CPU and BLAS
+  identification that was missing on both sides.
+
+**Result of the diff: 3,140 differing bytes in 2,069 ranges, and 0 of those ranges
+fall outside the twelve edited tensor blocks.** So changing only the thread count
+moves three kilobytes of a 16.8 GB file, entirely inside the projected tensors,
+while the delivered `min_cos`/`mean_cos` are unchanged at four decimals. That is
+the measurement the claim needed: the digest is a function of the float reduction
+order inside the projection, not of anything else in the file.
+
+It is still **not** a measured mechanism. The two hosts differ in CPU model (AMD
+Ryzen 9 5950X against INTEL XEON PLATINUM 8558) with the *same* numpy 2.5.5,
+torch 2.15.0+cpu and scipy-openblas 0.3.34.237.2, so "different library build" is
+refuted while ISA-dependent kernel selection and thread geometry remain separable
+candidates. Write "consistent with per-target projection float reduction order".
 
 ## Addendum 2026-12-08T17:18Z - the same digest at master 3ddfe44
 
