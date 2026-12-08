@@ -27,16 +27,16 @@ JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the m
 # From the tagged release: a wheel checked into the tag, with its sdist,
 # SHA256SUMS and evidence index beside it. No account, no index, no network
 # for the package itself.
-pip install docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl
+pip install docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl   # readme-verbatim: exempt needs-network — installs from an index and a git remote
 
 # Or from git, pinned to this tag. Edit, route, serve-side checks and revert: no torch.
-pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"
+pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"   # readme-verbatim: exempt needs-network — installs from an index and a git remote
 
 # Capture and fit. Needs torch and a device.
-pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"
+pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"   # readme-verbatim: exempt needs-network — installs from an index and a git remote
 
 # Intel Arc / XPU: the +xpu torch wheel lives on pytorch's own index only.
-pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0" \
+pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0" \   # readme-verbatim: exempt needs-network — installs from an index and a git remote
   --extra-index-url https://download.pytorch.org/whl/xpu
 # ... and under uv the index-strategy flag is required, because PyPI publishes an
 # unrelated `triton-xpu` and uv only reads the first index that carries a name:
