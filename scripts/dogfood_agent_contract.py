@@ -8,7 +8,9 @@ distinguish their documented classes, and refusal text that names the operand.
 This script asserts exactly that, and nothing about model behaviour, so it runs
 model-free in about a minute and can gate every fix in .swarm/DOGFOOD-QUEUE.md.
 
-  python3 scripts/dogfood_agent_contract.py                 # hermetic, toy fixtures
+  python3 scripts/dogfood_agent_contract.py                 # measures THIS checkout, hermetic, ~10 s
+  python3 scripts/dogfood_agent_contract.py --installed     # measures the interpreter's installed wheel
+  python3 scripts/dogfood_agent_contract.py --checkout DIR  # measures another tree
   python3 scripts/dogfood_agent_contract.py --artifact X.gguf   # same + a real artifact route chain
   python3 scripts/dogfood_agent_contract.py --json          # one JSON document on stdout
 
@@ -832,13 +834,35 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keep", action="store_true", help="keep the temp workdir")
     ap.add_argument("--cwd", help="run the tool with this cwd (default: a neutral temp dir)")
     ap.add_argument(
+        "--installed",
+        action="store_true",
+        help="measure the interpreter's installed jdewitt instead of the checkout this script lives in",
+    )
+    ap.add_argument(
         "--checkout",
         help="run the tool from this checkout (prepends it to PYTHONPATH; the report names what was measured)",
     )
     args = ap.parse_args(argv)
 
-    if args.checkout:
-        checkout = str(Path(args.checkout).expanduser().resolve())
+    # A gate that ships in a repository must measure the repository it ships in:
+    # `python3 scripts/dogfood_agent_contract.py` inside a clone means "this tree".
+    # --installed measures the interpreter's installed wheel instead, --checkout
+    # measures some third tree.
+    checkout = args.checkout
+    if not checkout and not args.installed:
+        here = Path(__file__).resolve().parents[1]
+        if (here / "jdewitt" / "__init__.py").is_file():
+            checkout = str(here)
+        else:
+            print(
+                "dogfood-agent-contract: CANNOT RUN: this script is not inside a checkout, so there is\n"
+                "  no tree to measure. Pass --checkout DIR to name the tree, or --installed to measure\n"
+                "  the interpreter's installed jdewitt deliberately.",
+                file=sys.stderr,
+            )
+            return 2
+    if checkout:
+        checkout = str(Path(checkout).expanduser().resolve())
         os.environ["PYTHONPATH"] = checkout + (
             os.pathsep + os.environ["PYTHONPATH"] if os.environ.get("PYTHONPATH") else ""
         )
@@ -919,7 +943,15 @@ def main(argv: list[str] | None = None) -> int:
             for line in r.failures:
                 print(f"     FAIL {line}")
         print()
-        print(f"dogfood-agent-contract: {n_pass} pass, {n_fail} fail, {n_skip} skip")
+        print(
+            "dogfood-agent-contract: {p} pass, {f} fail, {s} skip · matrix v{m} · measured {name} "
+            "{version} digest {digest} from {file} via {interp}".format(
+                p=n_pass, f=n_fail, s=n_skip, m=MATRIX_VERSION,
+                name=prov.get("name"), version=prov.get("version"),
+                digest=(prov.get("checkout_digest") or "")[:8],
+                file=prov.get("file"), interp=prov.get("interpreter"),
+            )
+        )
         if n_fail:
             print("failed checks: " + ", ".join(r.check for r in results if r.status == "FAIL"))
     return 1 if n_fail else 0
