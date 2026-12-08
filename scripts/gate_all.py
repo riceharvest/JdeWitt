@@ -300,7 +300,7 @@ GATES = (
     {
         'name': 'pytest_ratchet',
         'cmd': ('{py}', 'scripts/pytest_ratchet.py'),
-        'group': _EXTRA, 'fast': False, 'green': 0,
+        'group': _CORE, 'fast': False, 'green': 0,
         'expect': {0: 'failed+errors at or under the recorded ratchet, and collected has not '
                       'shrunk',
                    1: 'the failure count grew, or tests were deleted/skipped to hide one',
