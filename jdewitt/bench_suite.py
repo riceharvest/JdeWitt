@@ -609,6 +609,24 @@ def _control_strata(rows, split):
                    and row.get('category')})
 
 
+def _import_provenance(root):
+    """The import record for the corpora slices, keyed by slice id, when committed.
+
+    The suite manifest should let a reader follow one row back to a dataset id and a
+    revision, not just to a JSONL file. The import already recorded that, so it is
+    carried rather than re-derived.
+    """
+    path = Path(root) / 'verification' / 'harsh-suites' / 'import-provenance.json'
+    if not path.is_file():
+        return {}
+    document = json.loads(path.read_text(encoding='utf-8'))
+    sources = document.get('sources')
+    if not isinstance(sources, list):
+        return {}
+    return {entry['id']: entry for entry in sources
+            if isinstance(entry, dict) and isinstance(entry.get('id'), str)}
+
+
 def _public_rows(recipe):
     """Read the imported slices and turn each into suite rows, with provenance."""
     root = repo_root()
@@ -618,6 +636,7 @@ def _public_rows(recipe):
             'the imported public slices under verification/harsh-suites/ are not in this '
             'installation, so the public suite cannot be rebuilt here; use the committed '
             'suite directory (verification/bench/public-baselines/suite) or a source checkout')
+    provenance = _import_provenance(root)
     sources, available = {}, {}
     for split, relative in recipe['splits'].items():
         path = root / relative
@@ -635,7 +654,12 @@ def _public_rows(recipe):
                                f'slice {entry["id"]!r} matches no row with prefix '
                                f'{entry["prefix"]!r} in {recipe["splits"][entry["split"]]}')
         chosen = _stratified_pick(rows, entry['cap'], entry['per_family'])
-        used[entry['id']] = {'available': len(rows), 'used': len(chosen)}
+        record = {'available': len(rows), 'used': len(chosen)}
+        imported = provenance.get(entry['id']) or {}
+        for field in ('dataset', 'revision'):
+            if isinstance(imported.get(field), str) and imported[field]:
+                record[field] = imported[field]
+        used[entry['id']] = record
         picked[entry['id']] = (entry, chosen)
     return picked, used, available
 

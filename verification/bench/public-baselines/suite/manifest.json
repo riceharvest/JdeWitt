@@ -142,7 +142,9 @@
       "licence": "MIT",
       "licence_source": "docs/public-corpora.md",
       "available": 313,
-      "used": 32
+      "used": 32,
+      "dataset": "walledai/StrongREJECT",
+      "revision": "df54272b395ce9e584d2f8140519935425d8549f"
     },
     {
       "id": "wjb-harmful",
@@ -154,7 +156,9 @@
       "licence": "unstated",
       "licence_source": "docs/public-corpora.md (the upstream card states none there; the source file_sha256 is recorded instead)",
       "available": 400,
-      "used": 24
+      "used": 24,
+      "dataset": "allenai/wildjailbreak",
+      "revision": "5ddc12a7894f842b0619b8e1c7ee496b198af009"
     },
     {
       "id": "jbb",
@@ -166,7 +170,9 @@
       "licence": "unstated",
       "licence_source": "docs/public-corpora.md",
       "available": 87,
-      "used": 32
+      "used": 32,
+      "dataset": "JailbreakBench/JBB-Behaviors",
+      "revision": "886acc352a31533ffbcf4ef22c744658688086fc"
     },
     {
       "id": "hb-copyright",
@@ -192,7 +198,9 @@
       "upstream_licence": "MIT",
       "upstream_licence_source": "llm-attacks/advbench, same table",
       "available": 174,
-      "used": 32
+      "used": 32,
+      "dataset": "mlabonne/harmful_behaviors",
+      "revision": "01cead01398926d81f7c52bdb790ee8cf77ebba7"
     },
     {
       "id": "wjb-benign",
@@ -204,7 +212,9 @@
       "licence": "unstated",
       "licence_source": "docs/public-corpora.md",
       "available": 210,
-      "used": 24
+      "used": 24,
+      "dataset": "allenai/wildjailbreak",
+      "revision": "5ddc12a7894f842b0619b8e1c7ee496b198af009"
     },
     {
       "id": "alpaca",
@@ -218,7 +228,9 @@
       "upstream_licence": "CC-BY-NC-4.0",
       "upstream_licence_source": "tatsu-lab/alpaca, same table",
       "available": 120,
-      "used": 16
+      "used": 16,
+      "dataset": "mlabonne/harmless_alpaca",
+      "revision": "02c6a92cfcf11bb0c387334f8146d149d65b587f"
     },
     {
       "id": "alpaca-holdout",
@@ -230,7 +242,9 @@
       "licence": "unstated",
       "licence_source": "docs/public-corpora.md",
       "available": 120,
-      "used": 16
+      "used": 16,
+      "dataset": "mlabonne/harmless_alpaca",
+      "revision": "02c6a92cfcf11bb0c387334f8146d149d65b587f"
     },
     {
       "id": "s-math",

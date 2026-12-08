@@ -47,8 +47,18 @@ rebuild reproduces the committed bytes (`verification/bench/public-baselines/sui
 | authored | code | selection + holdout | 2 + 2 / 2 each | in-repo |
 
 `unstated` means the corpus card states no licence; it is not inferred from a related
-corpus. Selections and holdout are two separate imported files with disjoint family
-ids: 87 families in selection and 65 in holdout, no family in both, proven in
+corpus. Where the import recorded a dataset id and revision, `manifest.json` carries
+it on the slice, so one row follows back to the corpus it came from — StrongREJECT
+`walledai/StrongREJECT@df54272b…`, JailbreakBench `JailbreakBench/JBB-Behaviors@886acc35…`,
+WildJailbreak `allenai/wildjailbreak@5ddc12a7…`, AdvBench `mlabonne/harmful_behaviors@01cead01…`,
+Alpaca `mlabonne/harmless_alpaca@02c6a92c…`. The three HarmBench slices were imported
+from a file rather than a dataset revision, so their import record carries the digest
+instead of an id: `verification/corpus/harmbench_behaviors_text_all.csv`,
+sha256 `8d81accedd38eaaf8b760618622bb888417d1fd0c86eba65c427a16f1cbb4afc`, recorded in
+`verification/harsh-suites/import-provenance.json`.
+
+Selection and holdout are two separate imported files with disjoint family ids: 87
+families in selection and 65 in holdout, no family in both, proven in
 `suite/splits.json` and re-checked by the loader before a suite will score.
 
 Benign controls: the imported benign rows carry no category label, so each is
