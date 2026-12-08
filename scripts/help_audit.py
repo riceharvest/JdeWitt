@@ -50,6 +50,9 @@ One JSON on stdout:
                         install, a direct probe); checked as argv, not as a jdewitt command
   next_external_misplaced  lines labelled EXTERNAL that ARE jdewitt commands, or that name an
                         interpreter/executable that does not exist here
+  next_external_undeclared  lines whose EXTERNAL label and `<key>_is_external` field disagree:
+                        a label with no field (a machine following it sees a line with no
+                        subcommand), or a field with no label (a human cannot see it)
 
 Every probe runs under the same meta-path blocker tests/test_agent_interface.py
 installs, so a model import on a help path raises instead of loading. Each producer
@@ -708,7 +711,8 @@ def next_line_shape(holder, key, line):
     declared = holder.get(f'{key}_is_template') is True
     listed = holder.get(f'{key}_requires') or []
     return {'placeholders': needed, 'declared': declared, 'listed': listed,
-            'external': labelled(line, EXTERNAL)}
+            'external': labelled(line, EXTERNAL),
+            'external_declared': holder.get(f'{key}_is_external') is True}
 
 
 def external_line_problem(line):
@@ -899,12 +903,13 @@ def main():
     # to the live parser. Placeholders stay placeholders; they must still be argv.
     import tempfile
     from jdewitt.cli import build_parser
-    from jdewitt.nextsteps import COMMAND_KEYS, METADATA_REQUIREMENTS, line_artifact, line_command
+    from jdewitt.nextsteps import (COMMAND_KEYS, EXTERNAL, METADATA_REQUIREMENTS, line_artifact,
+                                   line_command)
     parser = build_parser()
     next_lines, next_unparsable = [], []
     next_annotated, next_unsatisfiable, requirement_checked = [], [], 0
     next_templates, next_templates_undeclared, next_declarations_stale = [], [], []
-    next_external, next_external_misplaced = [], []
+    next_external, next_external_misplaced, next_external_undeclared = [], [], []
     with tempfile.TemporaryDirectory() as tmp:
         for label, argv in PRODUCERS:
             result = probe(CLI, *[piece.format(tmp=tmp) for piece in argv])
@@ -926,6 +931,16 @@ def main():
                 shape = next_line_shape(holder, key, line)
                 if shape['external']:
                     next_external.append({'command': label, 'at': where, 'next': line})
+                if shape['external'] != shape['external_declared']:
+                    # The label lives inside argv (a note), where every machine that
+                    # splits the string reads it as an operand; the FIELD is what a
+                    # program reads. Both must agree, in both directions.
+                    next_external_undeclared.append({
+                        'command': label, 'at': where, 'next': line,
+                        'why': (f'labelled {EXTERNAL} but carries no {key}_is_external field'
+                                if shape['external'] else
+                                f'{key}_is_external is set but the line carries no {EXTERNAL} '
+                                f'note saying it runs outside jdewitt')})
                 if key in COMMAND_KEYS:
                     # The declaration is checked only where `declare()` can put one: a
                     # key it walks, beside the command. A worked example in a note
@@ -997,7 +1012,8 @@ def main():
               'next_templates_undeclared': next_templates_undeclared,
               'next_declarations_stale': next_declarations_stale,
               'next_external': next_external,
-              'next_external_misplaced': next_external_misplaced}
+              'next_external_misplaced': next_external_misplaced,
+              'next_external_undeclared': next_external_undeclared}
     print(json.dumps(report, indent=2))
     clean = (report['help_ok'] == report['subparsers'] == report['commands_covered']
              and not report['help_failed'] and not report['commands_extra']
@@ -1010,7 +1026,8 @@ def main():
              and not report['next_unsatisfiable']
              and not report['next_templates_undeclared']
              and not report['next_declarations_stale']
-             and not report['next_external_misplaced'])
+             and not report['next_external_misplaced']
+             and not report['next_external_undeclared'])
     raise SystemExit(0 if clean else 1)
 
 

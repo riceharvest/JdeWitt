@@ -438,6 +438,13 @@ def requirement_fields(key, line):
     needs = placeholders(line)
     blocker = line_blocker(line)
     fields = {}
+    if isinstance(line, str) and labelled(line, EXTERNAL):
+        # A step that runs OUTSIDE jdewitt (an install, a direct probe) is the fourth
+        # kind: it is not dispatchable by this parser, so a machine that tries to follow
+        # it sees a line with no subcommand. The label is already in the note for a
+        # human; it is also a field, because the note is inside argv and everything that
+        # splits the string reads `#`, `EXTERNAL:` and the sentence as operands.
+        fields[f'{key}_is_external'] = True
     if needs:
         fields[f'{key}_is_template'] = True
         fields[f'{key}_requires'] = needs
@@ -475,6 +482,7 @@ def declare(document):
             fields.setdefault(f'{key}_requires', [])
             fields.setdefault(f'{key}_requires_metadata', [])
             fields.setdefault(f'{key}_repair', None)
+            fields.setdefault(f'{key}_is_external', False)
         if fields and not any(name in holder for name in fields):
             holder.update(fields)
             count += 1
