@@ -66,23 +66,55 @@ def _name(source):
     return name if isinstance(name, str) and name else '<memory>'
 
 
-def _import_torch(refusal, source):
+def torch_state():
+    """``(state, detail)``: can this interpreter read a torch document, and if not, why.
+
+    ``state`` is ``absent``, ``hollow``, ``broken`` or ``usable``. A *directory* named
+    torch on sys.path satisfies ``importlib.util.find_spec`` but imports as an empty
+    namespace package with no ``load``: that is ``hollow``, the state that used to
+    arrive as an AttributeError out of a loader. It is decided from the spec, so a
+    caller that only needs the verdict -- a header-only check in a Space, before any
+    download -- never pays for the import. The import runs only when a real module is
+    on the path, which is the only case where importing can answer anything.
+    """
+    import importlib.util
+
+    try:
+        spec = importlib.util.find_spec('torch')
+    except (ImportError, ValueError) as error:
+        return 'broken', str(error)
+    if spec is None:
+        return 'absent', 'torch is not installed'
+    if spec.origin in (None, 'namespace'):
+        return 'hollow', f'{spec.origin} via {list(spec.submodule_search_locations or [])}'
     try:
         import torch
     except ImportError as error:
+        return 'broken', str(error)
+    except Exception as error:  # noqa: BLE001 - a torch that raises on import is unusable
+        return 'broken', f'{type(error).__name__}: {error}'
+    if not hasattr(torch, 'load') or not hasattr(torch, 'Tensor'):
+        return 'hollow', getattr(torch, '__file__', None)
+    return 'usable', getattr(torch, '__version__', None)
+
+
+def _import_torch(refusal, source):
+    state, detail = torch_state()
+    if state in ('absent', 'broken'):
         raise refusal(_name(source),
                       f'reading a .pt file needs torch from the "fit" extra; install it '
-                      f'with `pip install "jdewitt[fit]"` ({error})') from error
-    if not hasattr(torch, 'load') or not hasattr(torch, 'Tensor'):
+                      f'with `pip install "jdewitt[fit]"` ({detail})')
+    if state == 'hollow':
         # A directory named torch on sys.path imports as an empty namespace package;
         # saying so beats an AttributeError traceback out of a refusal path.
         raise refusal(_name(source),
                       f'the torch this interpreter imports is not a usable build '
-                      f'({getattr(torch, "__file__", None)}); install the "fit" extra with '
+                      f'({detail}); install the "fit" extra with '
                       f'`pip install "jdewitt[fit]"` -- this loader reads torch documents '
                       f'only, and the .npy/.npz interchange is accepted by the commands '
                       f'that advertise it (--moe-axes, --protect-basis, .npy deltas), not '
                       f'by this path')
+    import torch
     return torch
 
 

@@ -986,7 +986,7 @@ def build_parser():
     pprune=sub.add_parser('plan-prune',help='Report registry rot (failed integrity, orphans); delete only with --execute')
     pprune.add_argument('registry',type=Path)
     pprune.add_argument('--execute',action='store_true')
-    bcheck=sub.add_parser('bank-check',help='Resolve a Space bank entry against a GGUF from its header + tensor table only: entry, target tensor names, layers, per-kind strength, edit types, or one typed refusal (BANK_MISS / GEOMETRY_MISMATCH / UNSUPPORTED_QUANT / BUNDLE_BAD_DIGEST)')
+    bcheck=sub.add_parser('bank-check',help='Resolve a Space bank entry against a GGUF from its header + tensor table only: entry, target tensor names, layers, per-kind strength, edit types, or one typed refusal (BANK_MISS / GEOMETRY_MISMATCH / UNSUPPORTED_QUANT / BUNDLE_BAD_DIGEST); bundle.loadable and bundle.blocker answer separately whether the bundle is usable and whether this interpreter can read its payload')
     bcheck.add_argument('--bank',type=Path,required=True,help='bank directory holding bank.json')
     bcheck.add_argument('--gguf',type=Path,required=True,help='artifact to check; its header is read, its tensor data never is')
     bapply=sub.add_parser('bank-apply',help='Apply one Space bank entry to THEIR quantized GGUF: resolve from the header, install the digest-pinned bundle into a throwaway registry, re-encode only the footprint tensors at a per-kind strength, measure the delivered cos per tensor; one JSON, no model, no tokenizer, no server')

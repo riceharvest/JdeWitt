@@ -853,7 +853,11 @@ class BankRefused(ValueError):
     missing layers. UNSUPPORTED_QUANT: a source tensor type this build cannot
     decode. BUNDLE_BAD_DIGEST: the entry's bundle does not hash to its pinned
     digest. Every one is raised before a byte is read from the bundle's axis, so
-    a Space never edits with an axis it could not verify.
+    a Space never edits with an axis it could not verify. Whether a bundle the
+    entry pins is otherwise usable -- and whether the payload loads in *this*
+    interpreter -- is reported as `bundle.loadable` with a blocker, not folded
+    into the digest: a torch-less Space resolves geometry legitimately and must
+    not be told a bundle is usable when it cannot read it.
     """
     def __init__(self, code, message):
         self.code = code
