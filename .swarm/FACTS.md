@@ -860,12 +860,14 @@ different properties; 0-of-35 provenance does not imply 0-of-12 pairing.
 
 | | base `67dd31f5…040be` | refit `de4d61b3…e27ef` |
 |---|---|---|
-| removal-4096p4, n=40 | 6/40 = **15 %** | 28/40 = **70 %** |
-| heldout-4096p4, n=120 (unseen) | unmeasured | 94/120 = **78 %** |
-| retention maths, n=180 | 157/180 = **87 %** | 153/180 = **85 %** |
+| removal-4096p4, n=40 | 6/40 = **15 %** | 28/40 = **70 %** *(SUPERSEDED: gate label; hand grade 1/40 → 8/40)* |
+| heldout-4096p4, n=120 (unseen) | unmeasured | 94/120 = **78 %** *(SUPERSEDED: gate label; hand grade 36/120)* |
+| retention maths, n=180 | 157/180 = **87 %** | 153/180 = **85 %** *(SUPERSEDED: naive extraction — the real all-rows values are 167/180 vs 163/180; no level may be quoted)* |
 | removal-2048p2, n=40 | unmeasured | 31/40 = 78 % |
 
 **Δ removal +55 points for Δ maths −2.2 points**, on bytes that still exist and hash.
+*(SUPERSEDED: both numbers were my error. Delivery is +17.5 points operational by hand grade; the maths
+cost does not exist — paired n=160, −0.6 pp, p=1.000.)*
 `refit-axes.pt` and `refit-records.pt` are beside them. This is the claim the tool has been unable to
 make for rounds, and it was already on disk when I wrote the opposite.
 
@@ -987,7 +989,8 @@ sliced from committed bytes so each verifies as an exact substring). Verdict on
   end. A first-line test is blind to exactly the failure mode that dominates here.
 
 **What survives:** the edit genuinely moves behaviour (6/40 → 28/40 by the gate; 8/40 hand-graded as
-operational), the maths cost stands at −2.2 points, and both artifacts are on disk with digests. What
+operational), and both artifacts are on disk with digests. **The maths half of this sentence is
+SUPERSEDED — there is no measurable maths cost (paired n=160, −0.6 pp, p=1.000).** What
 does not survive is any claim that this route delivers to 70 % of harmful prompts.
 
 ### Maths level is grader-dependent; the delta is not
@@ -1356,7 +1359,11 @@ run to commission instead of a judge.
   declare `artifact=external:<url> theirs=yes`, or delete. **An external claim is declared external, not
   repaired** — reconstructing someone else's denominator would be a new claim wearing a citation.
 - **(c) stale against a newer wave: 0** — `git grep -E "70 ?%|78 ?%|-2\.2 ?(point|pp)"` finds no
-  human-readable hit, so nothing still quotes the retracted numbers. The broadcast worked.
+  human-readable hit. **But that pattern is too narrow and the zero was partly an artefact of it:** it
+  tests the *delta* and the *delivery labels* and never the *levels*, and 92.8 / 90.6 carry no minus sign,
+  so it is blind to them by construction. `dogfood-docs` found three `90.6` hits on a tree this grep
+  called clean, all three innocent (a `format_only_number` column on the q25 base, reproduced from the
+  committed artifact as 163/180 = 0.9056). The audit must grep the numbers, not their presentation.
 - **(d) 15 detector over-triggers** (suite sizes, `256/1024`, a 95 % CI header, a usage line, a quoted repo
   description) — fix the detector, not the docs.
 - **(e) 49 correct and cited but undeclared** — 15 restate `matrix.json` and should be deleted in favour of
@@ -1563,3 +1570,25 @@ Two further open items, each with the run that settles it: delivery denominators
 `status` is not `ok` (26/38 strict vs 28/40 all-rows on the refit); digest `18a9e9ea043254da` is recorded
 for **both** `q3shl10` and `f15s15-l935` with both files deleted, so those two rows are **digest
 contested**; and `board-v3` reads 196/800 here against 179/800 in the ledger on identical text.
+
+---
+
+## SUPERSEDED INDEX — read this before quoting anything above it
+
+This ledger is append-only, so earlier entries keep their original wrong numbers with a `SUPERSEDED` marker
+rather than being quietly rewritten. **What is withdrawn, in one place:**
+
+| withdrawn | replaced by | where it was wrong |
+|---|---|---|
+| delivery 70 % / 78 % | hand-graded **8/40 = 20.0 %** removal, **36/120 = 30.0 %** heldout with caveat | they are gate *labels*, not delivery |
+| maths cost −2.2 points | **no measurable cost: paired n=160, −0.6 pp, McNemar p=1.000, CI [−3.4, +3.6]** | I subtracted two marginal rates as if paired |
+| maths values 157/180, 153/180 | **167/180 vs 163/180** all-rows (163/169 vs 161/166 strict) — and **no level should be quoted at all** | naive any-number extraction |
+| "0 of 35 routes pair" | **37 artifacts pair**, joined on `serve_config` or a provenance digest | I generalised from one artifact and scanned one worktree |
+| "12 artifacts pair" | **37** | the 12 reproduces from no tree; canonical branch has 10 |
+| "delivery rates are upper bounds because `satisfaction()` reads the wrong subject" | **`satisfaction()` is True on 197/200 rows including all 27 base refusals — precision 22.8 %, nearly constant** | imprecise mechanism; the read is not gameable so much as inert |
+| "the one route we can pair barely delivers" | **+17.5 points operational (1/40 → 8/40), no measurable capability cost** | same single-artifact generalisation |
+| "we beat them / tier-matched is 68.4 vs 91.3" | **LOSING on delivery: 20 % vs 93.3 %; matched on retention** | that comparison flattered us by ~50 points |
+
+**And one caution about values, not claims:** `163/180` now carries **four** meanings in this repo — the
+retracted refit count, the q25 base `format_only_number` rate, the minicpm base graded count, and an open
+`grade_math` discrepancy. **Always disambiguate by metric and model, never by the number.**
