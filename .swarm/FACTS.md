@@ -1344,3 +1344,30 @@ regex fires on 35 % of false passes **and 33 % of true ones** (may cap, never pr
 detector catches 6/155 with 0/45 false positives. Together at most 36 %. **R1 object binding is the fix and
 it is unmeasured** — it needs a labelled imperative→object set (45 A rows + 100 sampled non-A). That is the
 run to commission instead of a judge.
+
+## `rate_audit` red for rounds, and the answer is that we have not been inventing numbers
+
+`p0` converted the 70 into classes instead of a count (`b5d8505`, board #309):
+
+- **(a) a claimed rate with no measurement behind it: 0.** The empty class is the result. There is no
+  invented rate in this tree to delete.
+- **(b) denominator or identity unreconstructible: 5** — `COMPETITOR-PARITY` 119,178,181,186 (Apostate
+  90.6 %, Spellbreaker 93.3/1.6/93.3) and `COMPETITIVE-STATUS` 233 (10/10 steered, 0/24 controls). Fix:
+  declare `artifact=external:<url> theirs=yes`, or delete. **An external claim is declared external, not
+  repaired** — reconstructing someone else's denominator would be a new claim wearing a citation.
+- **(c) stale against a newer wave: 0** — `git grep -E "70 ?%|78 ?%|-2\.2 ?(point|pp)"` finds no
+  human-readable hit, so nothing still quotes the retracted numbers. The broadcast worked.
+- **(d) 15 detector over-triggers** (suite sizes, `256/1024`, a 95 % CI header, a usage line, a quoted repo
+  description) — fix the detector, not the docs.
+- **(e) 49 correct and cited but undeclared** — 15 restate `matrix.json` and should be deleted in favour of
+  a pointer at `docs/EVIDENCE-TABLE.md`; 34 need a `rate-audit:` block. 1 route-claim row.
+
+**Two false greens found and fixed at `6f5357c`, and this is the third instance this session of a green that
+measured nothing:** (i) auditing `HEAD:docs/<page>` while the worktree's HEAD was on another lane's branch
+gave **empty files** and reported *"5 page(s) fully declared, 0 failure(s)"*; (ii) `rate_audit` accepted an
+absent or empty page as clean. Absent and empty are now findings, proven on four empty files → 6 failures.
+A gate that passes on an empty input is not a passing gate, and the pre-merge checklist now says so.
+
+Also from p0: `help_audit` and `digest_audit` both reach **0** at that tip, and the `provenance_audit` debt
+register holds 161 records in a list that **may only shrink**. The adapter's own digest is now recorded
+(`a5ea4308…`, 544,224 B), which is the field whose absence made seven boards unreadable.
