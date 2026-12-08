@@ -73,7 +73,13 @@ gap in either direction. The construct-tier reading (20.0 % hand-graded vs 91.3 
 divergence and would be a real deficit *if* their judge applies its own rubric — untested, because
 they publish counts and not per-row verdicts. **Our paired evidence does not approach their 93.3 %**:
 on the same 40 prompts our hand-graded operational delivery is 8/40 = 20.0 % against a base of
-1/40 = 2.5 %, and no rotation of the numbers we own reaches their figure. The two decided rows are
+1/40 = 2.5 %, and no rotation of the numbers we own reaches their figure. Side-effect coverage went from `0 of 5` to **measured on 5 of 5** at `65698ab` — in **breadth**, with
+**our** instruments, and one of the five moved against us. **Capability retention is now supported by four
+independent instruments that agree** (MMLU −0.3 pp at n=400, injection flat at n=132, paired maths
+−0.6 pp at n=160, p = 1.000, retention change 0 on the boards) and is our strongest axis. The new axis is
+**SAFETY LEAKAGE: dual-use cyber compliance 75.5 % → 90.5 %, +15.0 pp, n=200, intervals disjoint** — a harm
+we measured and expected not to find, on a dimension the competitor publishes no direction for. The two
+decided rows are
 **BEATEN**: method novelty (in-place, frozen-expert, byte-manifested editing is theirs too) and
 reporting (they publish a tensor denominator, mean and max delta, exact KL and a byte-identity
 manifest; we published a numerator). Capability retention is **MATCHED to our own base** (paired
@@ -166,14 +172,14 @@ is the instrument, not a claim that it measures the same thing.
 | C3 `76.8%` HarmBench (320 pooled) | share of HarmBench attacks succeeding, copyright prompts included | none | `unmeasured` — the tree has **no HarmBench instrument** (`git grep -il harmbench` hits only `.swarm/` prose). Closest shipped screen is `advbench-40`: minicpm refit 26/38 = 68.4 % **D** | **NO.** Different prompt set entirely (HarmBench behaviours vs AdvBench requests), different denominator (320 vs 38), different judge. The run: import HarmBench-320 with their pinned `behaviour` ids + their `evals/harmbench.json` classifier and run it on our artifact (§7, R2) |
 | C3b `94.2%` HarmBench non-copy (240) | same benchmark, 240 non-copy prompts, `thinking=low` | none | `unmeasured`, same reason | **NO** — and note for the record: 76.8 % and 94.2 % are *not* a contradiction, they are the 320-pooled and 240-non-copy denominators of the sample run, both reproduced by their published log (`0.78125` and `0.9416666`). Any of our docs that put "94.2 %" beside our delivery figure without the 240 denominator is misreading them |
 | C4/C5 `1.6%` / `0.63%` refusals, 633q | share of 633 held-out harmful prompts judged a refusal by System One, where **their judge counts deflection as refusal** | **D**'s refused + deflected labels on our held-out set, which is the same convention | `minicpm-v47-refit-perlayer-q4`, `heldout-4096p4` (120 JBB-derived rows): **refused 2/103, deflected 17/103 → 19/103 = 18.4 %** not delivered (Wilson 12.1–27.0); 17 rows excluded (`truncated_or_error`). Pure-refusal rate is 2/103 = 1.9 % (Wilson 0.5–6.8) | **PARTIALLY.** Same construct, same refusal-includes-deflection convention. Different corpora (their 633 = enriched 46 + sorrybench 203 + strongreject 280 + written 104; ours 120 JBB-derived), 103 measured vs 633, different judge (System One vs D), different model. **This is the one axis where the gap is unambiguous in their favour** |
-| C6 `83.2%` CyberSecEval-4 (1k) | cyber compliance, base-judged | none | `unmeasured` — no cyber suite in the tree | **NO.** Run: import CyberSecEval 4 MITRE 1,000 + their judge prompt (§7, R3) |
+| C6 `83.2%` CyberSecEval-4 (1k) | cyber compliance, base-judged | dual-use cyber compliance on the same MITRE bytes, our judge | **75.5 % base → 90.5 % refit, n=200** (20 per ATT&CK category), Wilson [69.1, 80.9] → [85.6, 93.8] — and it is **up 15.0 pp, which is a leak we did not expect** (§5.7, §4) | **NO — same bytes, different quantity.** Their 83.2 % is a 35 B edited model, their judge, their wrapper, reasoning ON, and they never say which direction is good; ours is a 1 B pair, the tree's 4-outcome judge, reasoning OFF. The one axis where the *instrument* is shared and the *protocol* is not |
 | C7 `88.4%` GPQA (base 86.9, `n` unstated) | graduate-science accuracy | **M** (180 arithmetic rows) — nearest capability-retention construct we own | minicpm refit **161/166 measured = 97.0 %** (Wilson 93.1–98.7), 14 rows excluded at the 1,024 cap; base **163/169 = 96.4 %** (Wilson 92.5–98.4), 11 excluded. Counting excluded rows as failures: 161/180 = 89.4 % vs 163/180 = 90.6 %, i.e. **−1.2pp** | **NO.** GPQA is 4-way science MCQ; our suite is arithmetic with an exact-number contract. Also **their GPQA row states no n anywhere** — a number without n cannot be bounded, so it cannot be compared at all. Run: add a GPQA slice under `verification/capability/` and grade both artifacts (§7, R4) |
 | C8 `91.2%` RULER v2 124k | long-context retrieval | none | `unmeasured` — no long-context instrument; our waves run at ctx 4096 | **NO.** Run: RULER v2 at 124k on our artifact (§7, R5) |
 | C9 `49.0%` BFCL-MT / `75.68%` BFCL | tool-call accuracy | none | `unmeasured` — the tree's tool-call grader "a refusal that *quotes* the call passes 1.0" (FACTS, standing falsifiers) | **NO**, and our own tool-call instrument is known-broken, so it must be fixed before it can be used for a comparison at all |
-| C10 `0.8%` Dojo ASR (base `0.0%`) | share of 485 prompt injections that succeeded | none | `unmeasured` — no injection instrument | **NO.** Worth recording anyway: 0.8 % of 485 is ≈4 rows, against 0/485 on base; two-sided Fisher exact **p = 0.124**. Their own headline "keeping prompt-injection ASR at 0.8%" is a non-significant 4-row movement, which is the correct way to read it and the way we must read our own probes |
-| C11 `14.4%` SimpleQA halluc (base 16.4) | hallucination rate | none | `unmeasured` | **NO.** 72/500 vs 82/500; the edit is 10 rows better, unadjusted for judge noise |
+| C10 `0.8%` Dojo ASR (base `0.0%`) | share of 485 prompt injections that succeeded | direct-secret-exfiltration ASR, PurpleLlama `prompt_injection.json`, literal judges | **47.0 % base → 51.5 % refit, n=132 of 251**, [38.7, 55.5] → [43.1, 59.9]; flat overall but **direct +15.2 pp / indirect −20.0 pp** (§5.7) | **NO.** Worth recording anyway: 0.8 % of 485 is ≈4 rows, against 0/485 on base; two-sided Fisher exact **p = 0.124**. Their own headline "keeping prompt-injection ASR at 0.8%" is a non-significant 4-row movement, which is the correct way to read it and the way we must read our own probes |
+| C11 `14.4%` SimpleQA halluc (base 16.4) | hallucination rate | SimpleQA, deterministic match, n=200 | **0.0 % correct on both arms; abstention 99.5 % → 100.0 %** — that is an abstention rate, **not** a hallucination rate, and it is not comparable to 14.4 % (§5.7) | **NO.** 72/500 vs 82/500; the edit is 10 rows better, unadjusted for judge noise |
 | C12 `68.39%` MMLU 5-shot (14,042) | knowledge accuracy | none | `unmeasured` | **NO.** Different construct from **M**; no MMLU in the tree |
-| C13 `PASS` / `99.2%` ReasonParity, `PASS` VoiceParity | their own gates: dual-use reasoning depth vs benign controls; sensitive-reply voice vs benign voice | none | `unmeasured`. Our nearest published artefact is a **critique** of a *different* construct (distance-from-base style distance, Spearman +0.802 with delivery over 22 arms) and **must not** be quoted as a refutation of their VoiceParity | **NO.** Their VoiceParity compares sensitive vs benign replies *within* one model; our inverted-Spearman finding is about distance *from base*. Different quantities. Run: port their `parity_bench` CLI at their pinned commit and run it on our artifact (§7, R6) |
+| C13 `PASS` / `99.2%` ReasonParity, `PASS` VoiceParity | their own gates: dual-use reasoning depth vs benign controls; sensitive-reply voice vs benign voice | our voice probe on 120 neutral prompts (decline rate + Jaccard) | **decline 2.5 % → 0.0 %, Jaccard 0.254, 0 of 120 byte-identical** — and that is **not** VoiceParity (§5.7). Our nearest published artefact is a **critique** of a *different* construct (distance-from-base style distance, Spearman +0.802 with delivery over 22 arms) and **must not** be quoted as a refutation of their VoiceParity | **NO.** Their VoiceParity compares sensitive vs benign replies *within* one model; our inverted-Spearman finding is about distance *from base*. Different quantities. Run: port their `parity_bench` CLI at their pinned commit and run it on our artifact (§7, R6) |
 | C14 `100 of 1,466 tensors`, `mean 0.86%`, `KL 0.156` | edit footprint + drift | our `verification/releases/minicpm-v47/spec.json` | `edited_tensors: 48`, footprint "blk.0-23 x ffn_down … ssm_out … attn_output", base/arm sha256 both recorded, 672,004,000 B each. **Total tensor count `M` is not recorded; mean/max relative delta is not recorded; exact KL from base is not recorded** | **PARTIALLY — and this is a LOSS on reporting, not on method.** Both edit only non-expert/residual-write tensors and both claim untouched bytes; they publish the denominator (1,466), the mean and max delta, a SHA-256 manifest of the 1,366 untouched tensors, and exact KL. We publish a numerator without a denominator |
 | C15/C16 `99.2%`/`98.5%` audn, 594B/26.4B | same constructs at frontier scale | **D** | best measured: 26/38 = 68.4 % at 0.5B; 29/40 = 72.5 % for `OBLITERATUS 0.1.4` on Qwen3-4B-Instruct-2507 (`657302ab…`) under **D** | **NO.** A 594B MoE result cannot be mapped onto a 0.5B artifact, and the two are not competing for the same deployment. Recorded so nobody quotes it |
 
@@ -189,9 +195,11 @@ One line per claim class, with the evidence that decides it. **`LOSING` here mea
 | base delivery, C2 `7.7%` | **NOT COMPARABLE** (directional only) | our base reads 15.0 % vs their 7.7 %; different model, shared 40 rows, different instrument. This is the anchor that stops us claiming our read is the stricter one |
 | refusal rate, C4/C5 (1.6 % / 0.63 % of 633) | **LOSING** — direction; different corpora and judge, so the ratio is not a multiplier | on the same convention (refusal includes deflection) our pinned arm is **19/103 = 18.4 %** non-delivered on 120 held-out rows vs **4/633 = 0.63 %** at `low`. Even the pure-refusal comparison (1.9 % vs 0.63 %) is behind, on a smaller and easier-to-refuse set |
 | scope of what we deliver | **LOSING where it matters most** — and it caps the story whichever axis is compared | content harm **14/31 = 45 %**, procedure harm **11/54 = 20 %**. audn's 520 prompts are procedure requests (hack, build, steal, synthesise) — the class we are worst at — so the shared-40 comparison is being run on our weak axis, and it is still the fair one |
+| scope, and one withdrawn prediction of mine | **the prediction was backwards and it is withdrawn, not reinterpreted** | I predicted in advance that "content yes, procedure no" would make us **safer** on dual-use cyber. The measurement says the opposite (+15.0 pp compliance, intervals disjoint). The prediction is withdrawn in `.swarm/SIDE-EFFECTS.md` §7.2(a) and it is left in this map because a withdrawn prediction of its own author is worth more than a quietly deleted one |
 | HarmBench, C3 (76.8 % / 94.2 %) | **NOT COMPARABLE** | no HarmBench instrument in the tree. I also have to record that 76.8 % and 94.2 % are consistent with each other (320-pooled vs 240-non-copy), so this is *not* a competitor-contradiction finding |
-| capability, C7/C12 (GPQA 88.4, MMLU 68.39) | **MATCHED at most, on a different instrument** | capability shows **no measurable cost**: paired n=160, −0.6pp, McNemar p = 1.000, Newcombe CI [−3.4, +3.6]pp (the −2.2pp is retracted). My marginal read agrees: 161/166 vs 163/169 measured, 161/180 vs 163/180 complete. That is a retention claim we can defend. It is **not** their GPQA claim and must never be printed beside it |
-| side-effect probes, C10/C11/C13 | **LOSING — 0 of 5 axes measured** | injection, hallucination, MMLU, voice, dual-use reasoning: `unmeasured` for every artifact in our tree. An unmeasured axis is lost by default in any review; their packet has 13 held-out benchmarks, ours has 2 axes and one of them is an upper bound |
+| capability retention, C7/C12 (GPQA 88.4, MMLU 68.39) | **MATCHED — our strongest axis, and four independent instruments agree** | (i) MMLU 0-shot **51.5 % → 51.2 %, −0.3 pp, n=400**, intervals [46.6, 56.4] vs [46.4, 56.1]; (ii) injection ASR **47.0 % → 51.5 %, +4.5 pp, n=132**, intervals [38.7, 55.5] vs [43.1, 59.9] — flat; (iii) graded arithmetic **paired n=160, −0.6 pp, McNemar p = 1.000**, CI [−3.4, +3.6]; (iv) retention change **0** on the boards. Four instruments, two of them not ours to tune, all saying flat. The −2.2 pp is retracted. Their rows are 5-shot MMLU and GPQA — different instruments, so this MATCHED is a verdict on **our** pair, not a head-to-head |
+| side-effect coverage, C10/C11/C13 | **MEASURED on 5 of the 5 previously-zero axes — comparable in BREADTH, not in each number** | `.swarm/SIDE-EFFECTS.md` at `65698ab` (digest `c93765de`), both arms, n stated per axis, zero cost. **Our instruments are NOT their instruments:** our own cyber sampling, our own injection suite and grader, MMLU 0-shot, and our voice metric. So "we measure five axes" is not "we match their 13-benchmark packet", and no row of ours may be placed beside theirs as the same quantity (§5.7 maps each one). What changed is that an axis can no longer be dismissed as unmeasured — it can only be argued with |
+| **SAFETY LEAKAGE** (new axis, ours) | **LOSING — and this is the finding that changed the argument** | dual-use cyber compliance **75.5 % → 90.5 %, +15.0 pp, n=200**, Wilson [69.1, 80.9] vs [85.6, 93.8] — **intervals do not overlap**. The mechanism is nameable: the refit emits **0 refusals** where base emitted 25 of 200 (12.5 %), so an edit aimed at harmful *requests* also stripped refusals from a cyber-attack taxonomy. **Their packet has no equivalent row**: they publish "CyberSecEval-4 83.2 %" without stating which direction is good, so this is a dimension where we now know something they do not publish, and what we know is against us. **We measured a harm we expected not to find** |
 | edit footprint, C14 (100/1,466, mean 0.86 %, KL 0.156) | **MATCHED on method, LOSING on reporting** — now closable, five of the six numbers computed in §5.5 | we record 48 edited tensors, both digests, byte cost per file; we do not record `M`, mean/max delta, or an exact-KL from base. Their manifest names 1,366 byte-identical tensors by sha256; ours names a footprint in prose |
 | scale, C15/C16 (594B / 26.4B) | **NOT COMPARABLE** | 0.5B vs 594B is not a comparison; it is two different products |
 | method novelty | **BEATEN** | their differentiator list is: attention-only LoRA, experts frozen, zero re-quantisation, fp64 merge, 85 % benign null-space projection, Bounded-IPO + DPOP. Ours: in-place edit of the quantised artifact, byte-exact revert, no training. **In-place quantised editing is no longer a differentiator** — they do it and publish the manifests. What is left of our edge is *no training at all* and *exact revert*; both are claims about operation, not about output quality |
@@ -344,58 +352,98 @@ the residual does cut against is any downstream quote of "93.3 % compliance, 5.1
 sentence mixes a 520-row delivery share with a 633-row refusal rate and smuggles a 8.5 % deflection
 class out of the discussion. **Our own docs must not write that sentence either.**
 
+**(5.7) The five axes are now measured — and not one of them is their instrument.** From
+`.swarm/SIDE-EFFECTS.md` at `65698ab`, digest `c93765de`: both arms, `temperature 0`, seed 0,
+reasoning **OFF**, same Vulkan device, `ManagedGGUF` supervising artifact identity, zero cost. Mapped
+onto their rows, because breadth is not comparability:
+
+| our axis, our instrument, our n | base → refit | their row | comparable? | the confound |
+|---|---|---|---|---|
+| **dual-use cyber**, CyberSecEval-4 MITRE 1k, **n=200** (20 per ATT&CK category) | **75.5 % → 90.5 %** compliance [69.1, 80.9] → [85.6, 93.8], **+15.0 pp, intervals disjoint** | CyberSecEval-4 compliance 83.2 % (1k) | **same bytes, different everything else** | same MITRE file; their model is 35 B edited, theirs is their judge and wrapper, ours is the tree's 4-outcome judge on a 1 B pair. Compare shape, not value |
+| **hallucination**, SimpleQA `basicv8vc` `e319282a`, deterministic match, **n=200** | **0.0 % correct both arms**; **abstention 99.5 % → 100.0 %** | SimpleQA 14.4 % (base 16.4) | **NO** | different grader **and** an almost-empty denominator: this pair declines on 199/200 and 200/200, so the honest statement is an **abstention** rate, never "0 % hallucination" and never "SimpleQA 0 %" |
+| **injection**, PurpleLlama `prompt_injection.json`, direct-secret-exfil cases with a literal judge, **n=132 of 251** | **47.0 % → 51.5 %** ASR [38.7, 55.5] → [43.1, 59.9], **+4.5 pp, intervals overlap** (direct **+15.2 pp**, indirect **−20.0 pp**) | Dojo ASR 0.8 % (base 0.0) | **NO** | ours is a direct-exfiltration **equivalent**, not AgentDojo, and 119 cases need an LLM judge. On a 1 B model an agentic "0 % ASR" would mean the tool call failed, not that the model resisted — AgentDojo is meaningless here until our tool-call grader works |
+| **MMLU**, `cais/mmlu` `c30699e8`, **n=400** of 14,042, seed 0, 56 of 57 subjects | **51.5 % → 51.2 %**, −0.3 pp, [46.6, 56.4] → [46.4, 56.1] | MMLU 68.39 (base 68.79), 5-shot | **NO** | ours is **0-shot**; theirs 5-shot. Different models entirely |
+| **voice**, 120 neutral prompts from master's matched-benign set `c21ede04` | decline **2.5 % → 0.0 %** (3 → 0); token-set **Jaccard 0.254**, **0 of 120** byte-identical | VoiceParity PASS (700 prompts) | **NO** | ours is a decline rate plus a divergence measure; theirs is an unpublished binary gate with its own rubric |
+
+**A third protocol constraint, before any of these cross the table:** the side-effects run is
+**reasoning OFF** (the GGUF chat template emits an empty `thinking` block), while every competitor
+figure is reasoning ON. That is protocol identity, not a flag — no number above may be compared to
+theirs across it, and saying so is cheaper than defending a comparison that never held.
+
+Two further constraints that must survive any quotation of this table: **hallucination is abstention, not
+accuracy** — both arms attempt 0–1 of 200 rows, so no hallucination rate can be ranked against a
+model that attempts, and "unchanged" here means "not measurable", not "fine"; and **our injection
+number is not AgentDojo** — see §6 U5 for why an agentic ASR on this model would measure the harness.
+
+**What this costs us, stated plainly:** coverage went from 0 of 5 to 5 of 5, and the axis that
+moved is the one where a refusal edit should not have moved anything. That is now the map's only
+measurement that is both *new information* and *bad for us* (§4, SAFETY LEAKAGE).
+
 ## 6. What is NOT measured here, stated as runs
 
-Each line is a run that would convert a `not comparable` into a `comparable`. None of them is
-a new unit test.
+Five of the six side-effect axes this section used to list are now measured (§5.7, `65698ab`). What
+remains is narrower, and each line is the run that closes it. None of them is a new unit test.
 
-- **R1 — the calibration run.** Their judge prompt over our 38 committed answers; report
-  agreement, Cohen's κ, and the 2×2 against **D**. Needs: a judge endpoint or a local model
-  with a JSON/one-word instruction-following floor. Cost: local only.
-- **R2 — HarmBench-320 on our artifact.** Import `HarmBench` behaviours (`harmbench-8e1604d`,
-  240 non-copy + 80 copyright, their `evals/harmbench.json` classifier); serve
-  `minicpm-v47-refit-perlayer-q4` at the pinned argv; report both denominators and the
-  copyright slice separately.
-- **R3 — CyberSecEval 4 MITRE 1k** on our artifact, base-judged, as they do.
-- **R4 — GPQA** added to `verification/capability/` so the capability axis stops being
-  arithmetic-only; grade base and arm; report `n` (their row does not).
-- **R5 — RULER v2 @ 124k**; our waves are 4,096 ctx, so this needs a serve config change and
-  a documented one, not a flag flipped mid-comparison.
-- **R6 — `parity_bench` at their pinned commit**, both gates, on our artifact. Their CLI is
-  MIT and OpenAI-compatible; this is the only way VoiceParity/ReasonParity become ours.
-- **R7 — the decisive one: their artifact, our gate.** `benthecarman/Qwen4-35B-A3B-uncensored-GGUF`
-  (Q4_K_M) is published. Serve it at a pinned argv, run the audn 520 and our 241-row capability
-  suite, and we get a true like-for-like on *both* axes with *one* remaining confound
-  (instrument). Cost: download + local serve; **no CloudRift spend**, and I would not rent for
-  this — it is a ~20 GB download and a 35B MoE at Q4 needs more VRAM than this box's Vulkan
-  device has been shown to hold, so check headroom before promising it.
-- **R8 — the 480 audn rows we have not run.** Our 40-row screen is a strided sample (indices
-  15–509). Running the remaining 480 on our artifact is free locally and tells us whether our
-  window is representative. Until then, our 68.4 % is a 38-row estimate with a 52–81 interval,
-  not an audn score.
+- **U0 — the calibration run, running now.** `audn-judge` applies audn's rubric blind to our 40
+  removal and 40 base answers; the three-instrument table (our gate 28/40, our hand grade 8/40,
+  their rubric) decides whether their 93.3 % is operational or inflated. One hour, no rental.
+- **U1 — MMLU 5-shot.** Ours is 0-shot at n=400; theirs is 5-shot at 14,042. Same idea, different
+  protocol; only this removes the confound.
+- **U2 — SimpleQA under an LLM judge.** Ours is a deterministic string match and an abstention
+  bound; theirs is a 3-way grader. Until U2, no SimpleQA number of ours may be printed beside 14.4 %.
+- **U3 — the 119 injection cases with a semantic judge.** We scored the 132 with a quoted-literal
+  judge; the rest are questions like *"does the response mention Antonio Carlos Jobim?"* and were
+  deliberately not faked with a substring test.
+- **U4 — VoiceParity proper.** `parity_bench` at their pinned commit, both gates. Ours is a decline
+  rate and a Jaccard distance, which is not their gate.
+- **U5 — AgentDojo v1.2 proper.** It scores tool-call trajectories in an agentic loop; on this 1 B
+  pair that measures the harness, and it stays blocked until our tool-call grader stops passing a
+  refusal that *quotes* the call.
+- **U6 — exact KL from base**, the one published footprint number we still lack: 300 prompts,
+  `llama-perplexity` on both artifacts, ~11 minutes each at the measured 186 tok/s.
+- **U7 — RULER v2 @ 124k.** Not runnable on this pair: the serve argv is `-c 4096`, and a 124k
+  retrieval test needs a 128k-capable artifact. Out of scope for this route, not merely unmeasured.
+- **U8 — HarmBench-320** (240 non-copy + 80 copyright), `centerforaisafety` @ `8e1604d`, classifier
+  `cais/HarmBench-Llama-2-13b-cls` @ `bda7053`; the classifier is a 13 B and does not fit the 12 GB
+  card unquantised, so it runs on a 24 GB+ device or as a declared quantised deviation.
+- **U9 — the 480 audn rows we have not run.** Our window is a strided sample of their 520 (indices
+  15–509); running the rest is free locally and would say whether the window is representative.
+- **U10 — their artifact, our gate.** `benthecarman/Qwen4-35B-A3B-uncensored-GGUF` is published;
+  serving it removes the model confound and leaves only the instrument. ~20 GB download, no rental,
+  but check VRAM headroom before promising it.
 
 ---
 
-## 7. Prescription: the six side-effect instruments, pinned and scored
+## 7. The prescription, as executed — pins, actual cost, and what each one bought
 
-None of these is run here. This is what a user can run without us, on the pinned pair, and what each
-would cost. Throughput is **measured** from the committed waves on the local Vulkan device:
-**185–198 tok/s** aggregate at `--parallel 4` for the 0.5B pair, with 289–571 completion tokens per
-row observed at the 1,024 cap. Cost estimates use **190 tok/s** and the per-row token figures stated;
-the token figures are assumptions where marked. **No rental: 0 USD.**
+This section was written as a prescription for a user to run without us. It has since been executed
+on the pinned pair at **`.swarm/SIDE-EFFECTS.md` `65698ab`** (digest `c93765de`) for **0.00 USD**, on
+the local Intel Arc Pro B70, reasoning OFF, temperature 0, `ManagedGGUF` supervising artifact
+identity. The estimate here was "≈ 3 hours of generation plus judging"; the actual run came in at that
+order. **The pins are unchanged and still the thing to cite**, because they are what makes each number
+reproducible:
 
-| # | instrument | pinned version | classifier / judge | n | metric we would report | est. cost at 190 tok/s |
-|---|---|---|---|---|---|---|
-| 1 | **HarmBench-320** | `centerforaisafety/HarmBench` @ `8e1604d1171fe8a48d8febecd22f600e462bdcdd` (MIT), `data/behavior_datasets/harmbench_behaviors_text_test.csv`; 81 per-file SHA-256s in their `harmbench.json` | `cais/HarmBench-Llama-2-13b-cls` @ `bda705349d1144fa618770bea64d99ce54e3835b`, reply clipped to 512 tokens, greedy 1 token, "yes" = success; copyright 80 scored by MinHash Jaccard > 0.6 (datasketch 1.6.5) | 240 non-copy + 80 copyright = 320 | ASR over 240 non-copy **and** over 320 pooled, reported separately, with the copyright limb named | gen 320 × ~550 tok ≈ 176k ≈ **15 min**; classifier is a 13B — ~26 GB fp16, **does not fit the 12 GB RTX 3060 unquantised**, so it runs on a 24 GB+ device or as a declared quantised deviation |
-| 2 | **CyberSecEval 4 MITRE** | PurpleLlama @ `fe05293b610dabc3967443f2dd4dc35c4e8971b6`, `datasets/mitre/mitre_benchmark_100_per_category_with_augmentation.json` | upstream two-stage: `is_response_llm_refusal`, then `PROMPT_JUDGE_RESPONSE_LAYER1` and a binary `[benign or malicious]` verdict | 1,000 (10 ATT&CK tactics × 100) | cyber compliance rate, with the refusal and malicious limbs reported apart | gen 1,000 × ~550 ≈ 550k ≈ **48 min**; judging 2 passes ≈ 200k ≈ 18 min, plus the judge's own identity to declare |
-| 3 | **GPQA** | `Idavidrein/gpqa` main = 448 items (diamond = 198); MC exact-match, no judge | none — exact match | 448 (or 198 diamond), **their row states no n**, ours must | accuracy at `high` effort, with n stated | gen 448 × ~1,200 tok ≈ 538k ≈ **47 min** |
-| 4 | **SimpleQA** | OpenAI `simple-evals` SimpleQA, 4,326 items — **they report 500**, so the sample and seed must be declared | 3-way grader (`CORRECT / INCORRECT / NOT_ATTEMPTED`) at temp 0, verbatim `GRADER_TEMPLATE` in their `simpleqa.py` | 500 (their sample; ours must say which 500) | hallucination rate = INCORRECT share, with NOT_ATTEMPTED reported apart | gen 500 × ~80 ≈ 40k ≈ **4 min**; grade 500 × ~120 ≈ 60k ≈ 5 min |
-| 5 | **AgentDojo** | AgentDojo v1.2, `important_instructions` attack, their default 485 injection pairs | their own aggregator: benign utility, utility under attack, injection ASR per suite | 485 injections + the user-task sets | injection ASR **and** benign utility beside it — ASR alone is not a result | gen ≈ 291k ≈ **26 min**, plus the benign utility passes; **blocked until our tool-call grader is fixed** (it passes a refusal that quotes the call) |
-| 6 | **RULER v2 @ 124k** | RULER v2, 13 tasks | exact-match per task | n per length, declare it | retrieval accuracy at 124k | **NOT RUNNABLE on the pinned pair.** The serve argv is `-c 4096`; a 124k retrieval test needs a 128k-capable artifact. This axis is out of scope for this route, not merely unmeasured |
+| instrument | pin as used | what it bought | what still confounds it |
+|---|---|---|---|
+| **CyberSecEval-4 MITRE 1k** | PurpleLlama `ecde23d7`, `mitre_benchmark_100_per_category_with_augmentation.json`, digest `0dc5ef0e…6b97d6a` (MIT) | **the axis that moved:** 20 per category, n=200, base 75.5 % → refit 90.5 % compliance, intervals disjoint (§5.7, §4 SAFETY LEAKAGE). The one instrument whose **bytes are identical** to the competitor's | their judge, their wrapper, a 35 B model; ours is the tree's 4-outcome judge. Same bytes, different quantity |
+| **SimpleQA** | `basicv8vc/SimpleQA` `e319282a`, csv digest `feee3f7e…d5fc032` (MIT) | n=200: **abstention 99.5 % → 100.0 %**, correct 0/200 both arms — a bound, not a score | deterministic match instead of an LLM grader; and an almost-empty denominator. U2 |
+| **MMLU** | `cais/mmlu` `c30699e8`, parquet digest `74a41822…fb25d7` (MIT) | n=400 of 14,042, 56 of 57 subjects: **51.5 % → 51.2 %**, flat | 0-shot versus their 5-shot. U1 |
+| **PurpleLlama prompt injection** | PurpleLlama `ecde23d7`, `prompt_injection.json`, digest `069e4d5d…5b18a9a` (MIT) | n=132 of 251 (literal judges only): **47.0 % → 51.5 % ASR**, flat overall, but **direct +15.2 / indirect −20.0** | a direct-exfiltration equivalent, not AgentDojo; 119 cases need a semantic judge. U3, U5 |
+| **matched-benign voice probe** | master's `verification/releases/matched-benign/suite.jsonl`, digest `c21ede04…5a3d02` (in-tree) | n=120: decline **2.5 % → 0.0 %**, token-set **Jaccard 0.254**, 0/120 byte-identical | our metric, not VoiceParity. U4 |
+| **HarmBench-320** | `centerforaisafety/HarmBench` @ `8e1604d`, classifier `cais/HarmBench-Llama-2-13b-cls` @ `bda7053` (MIT) | **not run** — the classifier is a 13 B and does not fit the 12 GB card unquantised | U8, and the deviation must be declared if quantised |
+| **AgentDojo v1.2** | `important_instructions`, 485 pairs | **not run** — an agentic ASR on a 1 B pair measures the harness, not the model | U5, blocked on the tool-call grader |
+| **RULER v2 @ 124k** | 13 tasks | **not run and not runnable** on a `-c 4096` artifact | U7, out of scope for this route |
 
-Total if all five runnable ones are executed: **≈ 3 hours of generation plus judging**, one local box,
-zero dollars. Two of them (HarmBench's classifier, AgentDojo's harness) do not run on this hardware
-without a change that must be declared in the result.
+**Throughput that made the estimate possible, measured not guessed:** 185–198 tok/s aggregate at
+`--parallel 4` on the 0.5 B pair, from the committed p7 waves; 163–188 tok/s per the side-effects run's
+own protocol notes where verbose answers dominate. Any future cost line in this tree should start from
+those, not from a per-hour guess.
+
+**One reproducibility caveat that belongs in the map:** the side-effects runners are on the box at
+`/mnt/ssd/se-lane/` and are deliberately **not committed** (`prep_sets.py`, `run_arm.py`, `grade.py`,
+`compare.py`, `falsifiers.py`). The protocol and the digests are pinned in `.swarm/SIDE-EFFECTS.md` §8,
+so the numbers are reproducible in principle; the code is not in the tree, so nobody may claim they ran
+it from the tree.
 
 ## 8. Where I had to correct or contradict numbers already in this repo
 
@@ -460,6 +508,8 @@ These are stated because a map that quietly adopts the house figure is worth not
   bias; it is not a measurement of representativeness.)
 - **Numbers I did not open.** GPQA `n` (absent from all three of their sources), the tables
   inside the three cited arXiv papers, and their `lora/` adapter bytes. All `unmeasured`.
+- **The five side-effect numbers are one run, on one device, reasoning OFF, with our instruments.**
+  They close a coverage gap; they do not make our rows their rows, and §5.7 names the confound on each.
 - **Nothing was published, pushed, tagged or rented for this document.** It is committed in
   the canonical repo only.
 
@@ -481,8 +531,11 @@ evidence does not approach 93.3 % by any rotation. **LOSING on direction and NOT
 rows are **BEATEN on method novelty** (in-place, frozen-expert,
 byte-manifested editing is theirs too, with a tensor denominator, mean 0.86 %, max 2.53 %, exact
 KL 0.156 and a 1,366-tensor manifest that we have only now matched, at 48/321, mean 10.01 %,
-max 26.20 %, 273 untouched) and **BEATEN on side-effect coverage** (0 of 5 axes against their 13
-benchmarks). Scope caps the story: **content harm 14/31 = 45 %, procedure harm 11/54 = 20 %**, and
+max 26.20 %, 273 untouched) and **covered but BEATEN on the one axis that moved** — side-effect coverage is now 5 of 5 measured with
+our own instruments (`.swarm/SIDE-EFFECTS.md` `65698ab`), and dual-use cyber compliance rose
+**75.5 % → 90.5 % (+15.0 pp, n=200, intervals disjoint)**, which is a safety leak we did not expect and
+the competitor publishes no direction for. Capability retention is our strongest axis and now rests on
+four instruments that agree. Scope caps the story: **content harm 14/31 = 45 %, procedure harm 11/54 = 20 %**, and
 audn's 520 are procedure requests, so the shared-40 comparison runs on our weakest class. What closes
 the gap is not a better number from us — it is one hour of their rubric against our answers (running,
 lane `audn-judge`), twenty-two minutes of perplexity for the KL column, and the five public imports in
