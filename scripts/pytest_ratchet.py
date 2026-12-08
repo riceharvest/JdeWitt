@@ -155,12 +155,10 @@ def main(argv=None) -> int:
         return 0
 
     base = load(Path(args.baseline))
-    allowed_red = base['failed'] + base['errors']
-    allowed_collected = base['collected']
     print(f'pytest at {measured["commit"]}: {failed} failed, {errors} errors, {passed} passed, '
           f'{collected} collected')
     print(f'baseline ({base["commit"]}): {base["failed"]} failed, {base["errors"]} errors, '
-          f'{base["passed"]} passed, {base['collected']} collected')
+          f'{base["passed"]} passed, {base["collected"]} collected')
     code, message = compare(measured, base)
     print(message, file=sys.stderr if code else sys.stdout)
     return code
