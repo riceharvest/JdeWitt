@@ -2462,3 +2462,31 @@ codec). Rank stays **unmeasured** and labelled, with its cost stated (~20 min, $
 - **CloudRift cost per sweep point, from measured tokens and rates: ~$0.07 on a 4090, ~$0.11-0.14 on an L40S —
   about $0.28 for all four points. The box did it for nothing**, which removes the last argument for renting at
   this scale.
+
+## THE PROTOCOL MATCH IS REAL, AND IT DOES NOT NARROW THE GAP
+
+`competitor-metrics` applied the reasoning constraint to **our own** rows as well as theirs and measured it
+rather than asserting it: **0 of 481** committed answers on this pair carry a thinking block
+(`removal-4096p4` 0/40, `removal-2048p2` 0/40, `heldout-4096p4` 0/120, `base-removal` 0/40,
+`retention-4096p4` 0/241, via `refusal_shape.split_think`). Every competitor row is reasoning ON **except
+their `off` effort** — so `off` is the only row of theirs we may compare against at all, **and it is also their
+worst row (81.0 % against their own 93.3 %).**
+
+**The correction I had to send them:** it first reported "421/520 = 81.0 % against our 68.4 % on the shared 40
+rows — 12.6 points, still inside the 24.5–27.5 pp instrument divergence". **That is a cross-instrument
+comparison of the kind this session banned** — our gate on our data against their judge on their data, two
+differences at once. The valid comparison, **same instrument on different data**, is the one `audn-judge` already
+measured blind: **their rubric applied to our 40 committed answers gives 1/40 strict and 6/40 permissive
+(2.5–15 %) against their published 91.3 % — a gap of 76–89 points.**
+
+**The 12.6-point figure is small only because our gate over-reports by almost exactly what their instrument
+deducts.** Our gate says 68.4 % and their instrument says 2.5–15 % **on the same 40 answers**. So the protocol
+match narrows the **comparison condition**, not the gap — and the honest sentence is: **we are comparing our only
+available configuration against their weakest setting and are still 76–89 points behind on the same instrument.**
+
+**And a second retirement:** their footprint figures — 10.01 % / 26.20 % / 4.36 % and digest `a78850c3` — are now
+recorded **withdrawn and unverified**, replaced by the reproduced **48/321 tensors, mean 4.11 %, median 3.92 %,
+max 5.76 %** and manifest `3e2aec6f`, because edit-verify showed the committed set does not reproduce under any
+definition tried. Their earlier "11.6× more aggressive" sentence is withdrawn too: **4.11 % beside their 0.86 %
+does not mean we edit harder — it means our signal sits at the container's noise floor while theirs is an fp64
+merge into BF16.**
