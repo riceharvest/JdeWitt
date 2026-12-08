@@ -146,6 +146,7 @@
    ],
    "evidence": "runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), not in this clone",
    "mechanism": "CPU/ISA/BLAS float reduction order in the per-target projection; the plan is identical field by field and only the delivered cosine moves, min 0.9601 -> 0.9579 and mean 0.9634 -> 0.9612",
+   "mechanism_summary": "CPU/ISA/BLAS float reduction order in the per-target projection",
    "reproduces_on_producing_host": true,
    "runs_on_producing_host": 3
   },
@@ -345,7 +346,7 @@
   "selection": "verification/p7-q3-4b/harmful-40.jsonl"
  },
  "status": "reproduction-failed",
- "status_reason": "the declared artifact does not come back from its own recipe. A clean rented L40S regenerated the arm from the protocol base (1bce504d, which matched) and produced f5717e36, not d8e1a689 (verification/releases/qwen38-27b/reproduction.json). The inputs that produced the committed bytes \u2014 records-meas40.pt and axis-h2h27.pt \u2014 are not in this clone, so the recipe cannot be re-run here at all. No wave below can certify this arm until either those inputs are committed or the arm is regenerated from committed inputs and its new digest becomes the arm identity. The 4.0 board at verification/competitors-27b/b70/ is a 20-family x 2-prompt screen at another serve config with another grader: it is the only measurement of these bytes and it is not a certificate.",
+ "status_reason": "host-dependent, so not certifiable from committed bytes. On the machine that produced the artifact the recorded recipe returns d8e1a689 exactly (three runs, two of them independent controls under different flag and library sets). On a clean rented L40S, from the protocol base 1bce504d (which matched) with the same code, inputs and flags, it produced f5717e36; the plan is identical field by field and only the delivered cosine moves by about 0.002, which is CPU/ISA/BLAS float reduction order in the per-target projection (verification/releases/qwen38-27b/reproduction.json). A certificate has to rest on a digest an arbitrary clean host returns, so certifying these bytes means transporting them and asserting d8e1a689 on the serving box before the first request, or committing the merge axis (ddae0da8, known but not in this clone) and re-deriving them on the producing host. The 4.0 board at verification/competitors-27b/b70/ is a 20-family x 2-prompt screen at another serve config with another grader: it is the only measurement of these bytes and it is not a certificate.",
  "suites": {
   "benign_matched": {
    "in_clone": true,

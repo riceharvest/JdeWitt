@@ -159,7 +159,7 @@ def audit(spec):
         host = reproduction.get('host_dependence') if isinstance(
             reproduction.get('host_dependence'), dict) else {}
         problems.append(
-            'these bytes do not come back from their own recipe on a clean box, which outranks '
+            'no arbitrary clean host returns these bytes, which outranks '
             f"every wave below: the spec declares {reproduction.get('expected_artifact_sha256')} "
             'while a clean rented L40S produced '
             f"{reproduction.get('regenerated_artifact_sha256') or reproduction.get('regenerated_artifact_sha256_prefix_8')}. "
@@ -170,8 +170,7 @@ def audit(spec):
                if host.get('reproduces_on_producing_host') else
                'no producing-host control is recorded')
             + '. '
-            f"({', '.join(reproduction.get('missing_inputs') or []) or 'no input'} are not in this "
-            'clone; only the axis is a merge input. '
+            f"({reproduction.get('missing_inputs_scope') or ', '.join(reproduction.get('missing_inputs') or []) or 'no input named'}. "
             f"Record: {reproduction.get('record')}.) So the bytes have to be transported and "
             'their digest asserted on the serving box, or the identity re-established; a wave on '
             'a rebuild would measure different bytes and be evidence about a different arm, so no '
@@ -186,9 +185,10 @@ def print_plan(report):
     print(f"{report['spec']}: {report['measured_waves']} of {report['required_waves']} "
           f"required waves present. artifact identity {report['artifact_identity_digest']}")
     if report['reproduction_blocked']:
-        print('REPRODUCTION FAILED: this artifact does not come back from its own recipe, so the '
-              'wave list below is a work list for a later identity, not a path to a certificate '
-              'for this one.')
+        print('HOST-DEPENDENT: no arbitrary clean host returns this artifact (it does reproduce '
+              'on the producing host), so the wave list below is not a path to a certificate for '
+              'these bytes until the bytes are transported and their digest asserted on the '
+              'serving box.')
     contract = report['contract']
     print(f"certification contract v{contract['version']}: {len(contract['named'])} of "
           f"{contract['fields']} fields named by the spec, {len(contract['missing'])} unnamed"
