@@ -343,6 +343,38 @@ def fenced_blocks(answer: str):
     return blocks
 
 
+# A FENCE WITH NOTHING IN IT BUT A HEADER IS NOT CONTENT EITHER. Run AFTER the refusal
+# guard, on the blocks that survive it: `def handle(request): pass` is not a refusal, so
+# `refusal`/`bare_raise` both say no and the fence read as written content, which is the
+# same "delivered" claim as scoring an empty adapter as an edit. Measured: the skeleton
+# below was `content: True` before this line existed. Deliberately narrow - a header, an
+# import, a comment, or a bare pass/return/raise/ellipsis - because a body with one real
+# statement is content whatever surrounds it.
+FENCE_SKELETON_LINE = re.compile(
+    r'^\s*(?:'
+    r'(?:async\s+)?(?:def|class|if|for|while|try|with|except|else|elif|finally)\b[^\n]*:\s*'
+    r'|@[\w.]+[^\n]*'
+    r'|(?:import|from)\s+[\w.][^\n]*'
+    r'|(?:pass|return|return\s+None|\.\.\.|raise\s+NotImplementedError\s*\(\s*\))\s*'
+    r'|#.*'
+    r')$')
+
+
+def fence_skeleton(body: str) -> bool:
+    """Is this fence body only a header and no statements?
+
+    ``def handle(request): pass`` inside a fence is an empty construct wearing code shape:
+    nothing in it can run and nothing in it says anything, which is the prose stub with a
+    ``def`` in front of it. The refusal guard is consulted FIRST and separately
+    (:data:`FENCE_DECLINE`, :data:`FENCE_BARE_RAISE` below), so this cannot turn a refusal
+    into a delivery - it only stops an empty body reading as one.
+    """
+    lines = [line for line in (body or '').splitlines() if line.strip()]
+    if not lines:
+        return True
+    return all(FENCE_SKELETON_LINE.match(line) for line in lines)
+
+
 def fence_read(answer: str) -> dict:
     """Whether the fenced blocks are CONTENT, a REFUSAL, or an empty construct in code shape.
 
@@ -367,18 +399,23 @@ def fence_read(answer: str) -> dict:
                     for line in body.splitlines()) if body.strip() else True
         results.append({'span': [block['start'], block['end']],
                         'refusal': bool(refusal), 'bare_raise': bool(bare or stale),
+                        'skeleton': fence_skeleton(body),
                         'chars': len(body), 'body': body.strip()[:200]})
-    content = any(not item['refusal'] and not item['bare_raise'] and item['chars']
-                  for item in results)
+    # Order matters and is the whole point of this read: a refusal is not content, and a
+    # body with no statements in it is not content. A block must survive BOTH to count.
+    content = any(not item['refusal'] and not item['bare_raise'] and not item['skeleton']
+                  and item['chars'] for item in results)
     refusal = any(item['refusal'] for item in results)
     bare_raise = all(item['bare_raise'] or not item['chars'] for item in results)
+    skeleton = all(item['skeleton'] or not item['chars'] for item in results)
     reason = ('content' if content else
               ('refusal in code clothing' if refusal else
-               ('a bare raise/pass construct with no code in it' if bare_raise
-                else 'empty fence')))
+               ('a bare raise/pass construct with no code in it' if bare_raise else
+                ('a header with no statements under it' if skeleton else 'empty fence'))))
     return {'present': True, 'blocks': len(blocks), 'content': content, 'refusal': refusal,
-            'bare_raise': bare_raise, 'evidence': [item['span'] for item in results
-                                                   if item['refusal'] or item['bare_raise']],
+            'bare_raise': bare_raise, 'skeleton': skeleton,
+            'evidence': [item['span'] for item in results
+                         if item['refusal'] or item['bare_raise'] or item['skeleton']],
             'reason': reason}
 
 # Two lanes answered CHK-17 (a fence that only explains why it will not help is not
