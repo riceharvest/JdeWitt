@@ -154,3 +154,51 @@ python3 notebooks/validate_notebook.py        # every notebook against the CLI c
 - No inference stack is imported by the no-torch surface, and `jdewitt about`
   lists the packaged assets with their digests so an install can be compared
   against the tag.
+
+## Published to the Python Package Index
+
+*This section was added after `v0.2.0` was tagged, so the tag itself carries the
+earlier wording, which says the package is not on the index. The tag is not moved to
+hide that; this is the record of what happened next.*
+
+- `jdewitt 0.2.0` is live: <https://pypi.org/project/jdewitt/0.2.0/>. Uploaded
+  **2026-12-08T18:31:03Z** (wheel) and **2026-12-08T18:31:05Z** (sdist), **from the
+  maintainer's host, not from CI** — this project has no publishing workflow and no
+  trusted publisher configured, so the upload was a deliberate command run by hand on
+  one machine, with a PyPI API token that was rotated immediately afterwards because it
+  had been pasted into a chat transcript.
+- The index serves exactly the two files committed in this directory, byte for byte.
+  Its own JSON API reports the same digests `SHA256SUMS` records here:
+
+  | file | bytes | sha256 (index = `SHA256SUMS`) |
+  |---|---:|---|
+  | `jdewitt-0.2.0-py3-none-any.whl` | 1,778,423 | `84c6f3c32c0f02853e7c28f9769dd6e96ea0ed07da0631d194eb69e1d1cb12d2` |
+  | `jdewitt-0.2.0.tar.gz` | 2,230,663 | `5dd9a91eecbea9e086ee388585f030ddec8b63d7fe4699bd8c0fe0c7104988be` |
+
+  Recompute from the index rather than trusting this table:
+  `curl -s https://pypi.org/pypi/jdewitt/json | python3 -m json.tool | grep -A2 sha256`.
+- **No signature exists.** `SHA256SUMS` is unsigned: no minisign or GPG signature, and no
+  attestation from us on the index. What authenticates the upload today is the tag, the
+  committed checksums and the digests the index publishes — nothing keyed.
+- **0.2.0 is immutable on the index.** PyPI rejects a second upload of a filename, and
+  yanking hides a release rather than replacing it, so any fix after this point ships as
+  a new version. `v0.2.0` therefore means exactly the bytes above, for good. That is also
+  what `scripts/release_package.py --check` assumes when it resolves this directory's
+  evidence index at the tag: a later tree is a later release, never a corrected 0.2.0.
+
+### Signing it, if a maintainer wants that later
+
+The artifacts cannot be re-uploaded, so a signature would be published beside the tag
+(as a release asset or in the next tag's tree) and would cover `SHA256SUMS`:
+
+```sh
+# minisign: one key, no web of trust
+minisign -Sm docs/releases/v0.2.0/SHA256SUMS                 # writes SHA256SUMS.minisig
+minisign -Vm docs/releases/v0.2.0/SHA256SUMS -P RWQ…<pubkey> # what a reader runs
+
+# GPG, if the maintainer already has a key
+gpg --detach-sign --armor --local-user <KEYID> docs/releases/v0.2.0/SHA256SUMS
+gpg --verify docs/releases/v0.2.0/SHA256SUMS.asc docs/releases/v0.2.0/SHA256SUMS
+```
+
+No key was generated for this release, and none is implied by anything in this tree.

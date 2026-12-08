@@ -1428,14 +1428,34 @@ class ExtraMissing(RuntimeError):
         super().__init__(f'{self.code}: {message}')
 
 
+# Which extra really provides a module a command imports at its own import line.
+# Naming `fit` for every module was a false hint: `jdewitt/repack.py` imports
+# safetensors at module scope, no extra declared it, and `pip install "jdewitt[fit]"`
+# therefore did not fix `export-vllm`/`export-mlx`. A module not listed here and not
+# in FIT_MODULES is core or unprovided, and the hint says so rather than guessing.
+EXTRA_FOR_MODULE = {'safetensors': 'export', 'pyarrow': 'datasets', 'triton_xpu': 'xpu'}
+FIT_MODULES = frozenset({'torch', 'transformers', 'accelerate', 'optuna', 'bitsandbytes',
+                         'sentencepiece', 'protobuf', 'tokenizers', 'huggingface_hub'})
+
+
+def install_hint(package):
+    """The pip line that actually provides ``package``, or None when no extra does."""
+    if package:
+        extra = EXTRA_FOR_MODULE.get(package) or ('fit' if package in FIT_MODULES else None)
+        if extra:
+            return f'pip install "jdewitt[{extra}]" or pip install {package} on its own'
+    return None
+
+
 def wrap_import_error(error, command=None):
     """Turn an ImportError from inside a command into :class:`ExtraMissing`."""
     package = getattr(error, 'name', None) or None
     missing = package or str(error) or type(error).__name__
+    fix = install_hint(package) or (f'pip install {package} (no extra provides it)'
+                                    if package else 'install the package named')
     hint = (f'{missing} is not importable in this interpreter, so the command could not '
-            f'run; install the optional extra that provides it (pip install "jdewitt[fit]" '
-            f'or the package named) and re-run in the same interpreter. Nothing was '
-            f'loaded, nothing was written')
+            f'run; install what provides it ({fix}) and re-run in the same interpreter. '
+            f'Nothing was loaded, nothing was written')
     return ExtraMissing(hint, package=package, command=command)
 
 

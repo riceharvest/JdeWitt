@@ -48,6 +48,12 @@ fit = ["transformers>=5.19,<6", "accelerate>=1", "torch>=2.6", "optuna>=4,<6",
 # needs no flag. `triton-xpu==3.8.x` is what torch 2.14.1+xpu itself requires.
 xpu = ["torch>=2.14.1,<2.15",
        "triton-xpu>=3.8,<3.9; sys_platform == 'linux' and platform_machine == 'x86_64'"]
+# The vLLM/MLX re-pack paths (`export-vllm`, `export-mlx`) read and write
+# safetensors at module import (`jdewitt/repack.py:39`), so it is a hard dependency
+# of those commands and of nothing else: no torch, no model, no server. Before this
+# extra existed the export commands were unrunnable from any declared install, and
+# the typed refusal pointed at `fit`, which does not declare safetensors either.
+export = ["safetensors>=0.4"]
 test = ["pytest>=8", "pytest-xdist>=3", "ruff>=0.14"]
 # Reading parquet prompt corpora (mlabonne/*, most Hub datasets) needs pyarrow.
 # CSV/JSON/JSONL/TXT corpora import without it.
