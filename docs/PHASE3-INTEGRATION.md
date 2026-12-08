@@ -299,6 +299,50 @@ Open item for p1: `ARTIFACT_METADATA_MISSING` is not yet in `errors.EXPLAINER`, 
 `errors` cannot explain it in prose. The code, envelope and exit code are correct
 today; the one-entry explainer text lives in `jdewitt/errors.py`, which is p1's.
 
+### The audit's own wall clock
+
+`scripts/help_audit.py` is a gate that runs on every pass, so its cost is paid on
+every pass. Two of its own habits were most of that cost: `handler_reads` declared
+its module-tree cache *inside* the function, so the 262 dispatch branches of
+`jdewitt/cli.py` (262 KB) were re-parsed once per branch, and each of the 158 help
+screens forked an interpreter to print strings.
+
+Fixed in `23adfd8` by caching what the answers depend on, not by skipping checks:
+parses are memoised at module scope (source text, module text, module tree),
+per-function reads are cached by `(module, function)`, and every help screen renders
+in one interpreter. The meta-path blocker still runs, and its `AssertionError` is
+caught inside the turn of the command that caused it, so a model import stays
+attributed to that command — proven by making one command's help render raise it:
+`quickstart | exit 1 | stderr Model runtime imported by metadata command: torch`
+while `(root)`, `edit` and `doctor` all rendered `exit 0`. An import during
+`build_parser` (shared by every screen) is reported at the parser level, exactly as
+it was before, because the enumeration probe builds the same parser first.
+
+Wall clock, same tree, same box, this branch (`71e190f` before, `23adfd8` after):
+
+| run | before | after |
+|---|---|---|
+| 1 | 29.50 s | 7.11 s |
+| 2 | 29.86 s | 7.67 s |
+| 3 | 30.00 s | 7.98 s |
+
+Where the remaining ~7 s goes (measured by timing each phase at `23adfd8`): 1.56 s
+of producer subprocesses, 2.18 s for the entry-point reachability walk over every
+module, 0.52 s of branch reads cold, 0.20 s for all 158 help screens batched
+(21.05 s as one process each), 0.13 s + 0.16 s for the parser enumeration and the
+`commands` manifest, the rest interpreter start and imports. The reachability walk
+is the largest single item left and was left alone: it is outside what this round
+was asked to touch.
+
+Identity and bite, both re-run at `23adfd8`:
+
+| check | result |
+|---|---|
+| report vs `71e190f`, `/tmp/tmpXXXX` producer tempdirs normalised | byte-identical (12,246 bytes both) |
+| fallback forced (`help_screens` returns None) | identical report in 27.42 s, i.e. batching changes the time and nothing else |
+| a fake `args.p3_fake_operand` read added to a dispatch branch | `arguments_missing` gains `tree-ranker-data: p3_fake_operand`, exit 1 |
+| a `p3_fake_command(args)` no parser reaches added to `cli.py` | `entry_points_missing ["cli.p3_fake_command"]`, exit 1 |
+
 ## 3.4 `jdewitt doctor`
 
 `jdewitt doctor` is now the preflight: one JSON, `model_loaded: false`, and it
