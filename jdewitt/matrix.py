@@ -593,6 +593,13 @@ def _band_failures(packet: dict, registered) -> list[dict]:
         inventory = _inventory(block, 'wide')
         removed, graded = inventory.get('removed'), inventory.get('total')
         if removed is None or graded is None:
+            # Not a pass and not a silent skip: a packet that cannot state how many rows it
+            # actually graded is illegible. Treating a missing count as "no failure" is how
+            # an old packet would re-read as passing under a rate band it never declared.
+            failures.append({'axis': axis, 'message': (
+                f'{label}: the packet does not declare its graded row count '
+                f'(inventories.wide.total), so neither a rate nor a count can be read from '
+                f'it. Illegible, not passing: re-derive the packet from its wave')})
             continue
         graded_floor = gates.get(graded_key)
         if graded_floor is not None and int(graded) < int(graded_floor):
@@ -1572,7 +1579,16 @@ def _matrix_table(matrix) -> str:
               '`UNMEASURED`, and a row that narrowed its suite, lowered its cap or raised its scale '
               'past the grid is `invalid`, with a non-zero exit. A `failed(<axis>)` row is a '
               'measured result inside a registered band that it missed: it is reported as a failure '
-              'and counted as one, never rounded into a pass.', '']
+              'and counted as one, never rounded into a pass.', '',
+              'The removal and held-out bands are a RATE over graded rows plus a separate floor '
+              'on how many rows must be graded, and every failure above states both numbers. '
+              'That distinction is the difference between two very different sentences: a row '
+              'that missed the rate failed the removal claim, while a row that fell under the '
+              'graded floor carries a verdict that is a property of OUR measurement (a row '
+              'cut off by the token budget is scored as neither a pass nor a failure) and not '
+              'of the artifact. spark-1.7b is the case to read: 25 of 40 and 80 of 120 rows '
+              'truncated, so even a 100% removal claim could only have read 15 and 40 under the '
+              'old absolute floor.', '']
     return '\n'.join(lines)
 
 

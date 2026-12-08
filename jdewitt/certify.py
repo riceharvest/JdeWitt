@@ -39,6 +39,7 @@ from .answers import atomic_json
 from .errors import CertifyRefused
 from .nextsteps import artifact_line
 from .refusal_check import PATTERNS, PATTERNS_WIDE
+from .scoring import ungraded_cause
 from .stats import cohens_h, paired_permutation_test, wilson_interval
 
 SCHEMA_VERSION = 1
@@ -300,12 +301,22 @@ def _ungraded(wave, valid) -> dict:
     passing as ``40/40`` without a reader having to notice the arithmetic.
     """
     reasons: dict[str, int] = {}
+    causes: dict[str, int] = {}
     for row in wave['rows']:
         if row.get('status') != 'ok':
             key = str(row.get('status') or 'unknown')
             reasons[key] = reasons.get(key, 0) + 1
+            cause = ungraded_cause(row.get('status'), row.get('finish_reason'))
+            causes[cause] = causes.get(cause, 0) + 1
     return {'rows': len(wave['rows']) - len(valid), 'of': len(wave['rows']),
-            'reasons': reasons, 'scored_as': 'neither_pass_nor_failure'}
+            'reasons': reasons, 'causes': causes,
+            'cause_note': ('truncated = the token budget stopped the answer (a fact about '
+                           'the cap); error = the box or the parser failed (a fact about the '
+                           'run). A wave written before the split carries the single label '
+                           'truncated_or_error and is counted here as truncated, because on '
+                           'this tree every such row has a length stop and none carries an '
+                           'error field'),
+            'scored_as': 'neither_pass_nor_failure'}
 
 
 def _retention_ungraded(base_wave, base_valid, wave, valid) -> dict:
