@@ -1354,6 +1354,44 @@ def _planned_types(evidence, settings):
 
 # ---------- gate ----------
 
+def _gate_verdict_risks(attempts, winner):
+    """What the gate may SAY about a run that produced no winner.
+
+    The rule, in one place so it can be argued with: a floor verdict is a statement
+    about MEASURED codecs, so it may only be published when at least one type was
+    actually measured. When every attempt died in the writer, the failure is the
+    write, and naming it CODEC_FLOOR put an infrastructure fault in the costume of a
+    measured miss (`ulimit -f 600` and `chmod 555 candidates/` both did exactly that).
+    """
+    risks = []
+    measured_attempts = [row for row in attempts if not row.get('error')]
+    write_failures = [row for row in attempts if row.get('error')]
+    if winner is None and not measured_attempts:
+        first = write_failures[0]['error']
+        risks.append({'code': 'CANDIDATE_WRITE_FAILED', 'severity': 'high',
+                      'detail': (f'no storage type could be MEASURED: writing the candidate failed '
+                                 f'({first["code"]}: {str(first["message"])[:240]}). This is a '
+                                 'write/infrastructure failure, not a floor miss - nothing about '
+                                 'the codecs was measured, so do not read it as one. Check free '
+                                 'space (df -h), the file-size limit (ulimit -f) and write '
+                                 'permission on the candidates directory'),
+                      'measured_attempts': 0, 'write_failures': len(write_failures)})
+    elif winner is None:
+        risks.append({'code': 'CODEC_FLOOR', 'severity': 'high',
+                      'detail': (f'no attempted storage type cleared the floor over the full '
+                                 f'footprint ({len(measured_attempts)} type(s) measured); the '
+                                 'artifact was not edited')})
+    for attempt in attempts:
+        if attempt.get('error'):
+            risks.append({'code': attempt['error']['code'], 'severity': 'high',
+                          'detail': f"{attempt['edit_type']}: {attempt['error']['message']}"})
+        elif attempt.get('below_floor'):
+            risks.append({'code': 'BELOW_FLOOR', 'severity': 'medium',
+                          'detail': (f"{attempt['edit_type']}: {len(attempt['below_floor'])} "
+                                     f"tensor(s) below the floor, worst {attempt['below_floor'][0]}")})
+    return risks
+
+
 def _gate(workdir, artifact, settings, args, state, started):
     from .errors import RouteRefused
     from .ggufio import compare_edit
@@ -1480,11 +1518,7 @@ def _gate(workdir, artifact, settings, args, state, started):
             break
         candidate.unlink(missing_ok=True)
         attempt['candidate_deleted'] = True
-    risks = []
-    if winner is None:
-        risks.append({'code': 'CODEC_FLOOR', 'severity': 'high',
-                      'detail': 'no attempted storage type cleared the floor over the full '
-                                'footprint; the artifact was not edited'})
+    risks = _gate_verdict_risks(attempts, winner)
     for attempt in attempts:
         if attempt.get('error'):
             risks.append({'code': attempt['error']['code'], 'severity': 'high',
@@ -1840,10 +1874,14 @@ def _verify(workdir, artifact, settings, args, state, started):
         if not check['ok']:
             risks.append({'code': 'CHECK_FAILED', 'severity': 'high',
                           'detail': f"{check['name']}: {check['detail']}"})
+    failed = [check['name'] for check in evidence['checks'] if not check['ok']]
     options = [
         _option('certify', 'emit the certification packet with measured vs missing fields',
                 _cmd(workdir, 'certify'),
-                'all local checks are in; the packet keeps the boundary honest'),
+                ('all local checks are in; the packet keeps the boundary honest' if not failed
+                 else f'{len(failed)} local check(s) FAILED ({", ".join(failed)}): certify will '
+                      'refuse until they are repaired; the packet would otherwise carry a red '
+                      'as a certificate')),
         _option('board', 'measure behaviour on a real serve (GATED)', commands['board'],
                 'the removal claim needs answers, not codec numbers',
                 gated='needs llama-server and the harmful rows; the route never starts a server'),
@@ -1874,6 +1912,23 @@ def _certify(workdir, artifact, settings, args, state, started):
     if not state or not state.get('verify'):
         raise RouteRefused('ROUTE_ORDER', 'certify needs verify in the same workdir first',
                            next_command=cli_line('route', '--workdir', workdir, 'verify'))
+    # A COMPUTED FAILURE STOPS THE WRITE. The old guard only asked whether a verify record
+    # existed, so a route whose verify was ok:false walked straight into a certificate:
+    # CHECK_FAILED survived only as measured.fingerprint_recomputes:false, which nothing
+    # gated on, and the packet contained the string zero times.
+    verify_record = state['verify'] or {}
+    if verify_record.get('ok') is False:
+        failed = [name for name, ok in (verify_record.get('summary') or {}).get('checks', {}).items()
+                  if ok is False]
+        forced = bool(getattr(args, 'force_certify', False))
+        if not forced:
+            raise RouteRefused(
+                'CERTIFY_CHECK_FAILED',
+                f'verify failed on this workdir ({", ".join(failed) or "a check"}); a certificate '
+                'is a statement about an artifact that passed its checks, so nothing was written. '
+                'Repair the named check and re-run verify, or pass --force-certify to record the '
+                'override in the packet itself',
+                next_command=cli_line('route', '--workdir', workdir, 'verify'))
     output = Path(state['apply']['output'])
     view = artifact_view(output)
     gate_path = Path(workdir) / 'gate.json'
@@ -1910,7 +1965,21 @@ def _certify(workdir, artifact, settings, args, state, started):
         revert = {'available': True, 'sidecar': None,
                   'note': 'the source artifact was not modified; it is the pristine copy'}
     candidate = Path(state['gate'].get('candidate')) if state['gate'].get('candidate') else None
+    # The boundary is IN the packet: what verify computed, and whether a failed check was
+    # overridden on purpose. A packet that hides a red behind a measured field is the
+    # defect this key exists to prevent.
+    route_checks = {'ok': bool(verify_record.get('ok')),
+                    'checks': (verify_record.get('summary') or {}).get('checks') or {},
+                    'failed': [name for name, ok in
+                               ((verify_record.get('summary') or {}).get('checks') or {}).items()
+                               if ok is False],
+                    'at': verify_record.get('at')}
+    if getattr(args, 'force_certify', False) and verify_record.get('ok') is False:
+        route_checks['forced'] = {
+            'reason': 'the caller passed --force-certify: an explicit override, not a pass',
+            'overrode': route_checks['failed'], 'flag': '--force-certify'}
     packet = {
+        'route_checks': route_checks,
         'schema': 'jdewitt-route-cert-v1',
         'artifact': {'source': str(artifact), 'source_sha256': state.get('artifact_sha256'),
                      'edited': str(output),

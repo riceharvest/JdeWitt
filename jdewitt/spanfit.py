@@ -82,7 +82,10 @@ def group_means(records: list[tuple], label: str) -> torch.Tensor:
             arrs.append(torch.stack([torch.as_tensor(np.asarray(rec[k])).double()
                                      for k in sorted(rec, key=int)]))
     if not arrs:
-        raise SystemExit(f"no records with label={label!r} in {len(records)} records")
+        raise ValueError(f"no records with label={label!r} in {len(records)} records: a fit needs "
+                     f"both sides; label the capture with --label or pass --label matching the "
+                     f"file (a SystemExit here printed prose on stderr and nothing on stdout, "
+                     f"which is not a refusal an agent can branch on)")
     return torch.stack(arrs)
 
 
