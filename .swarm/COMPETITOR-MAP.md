@@ -248,9 +248,12 @@ These are stated because a map that quietly adopts the house figure is worth not
 1. **The pinned pair's delivery is 137/177 = 77.4 %, not 153/200 = 76.5 %** (`.swarm/FACTS.md`
    at `2c8066c`). Same artifact, same gate, committed answers, but: I exclude rows whose
    `status != 'ok'` (2 + 4 + 17 = 23 rows across the three waves) instead of counting them in
-   the denominator. Pooled over measured rows: 26/38 + 27/36 + 84/103. Both readings are
-   ~76–77 %, so the headline survives; the denominators in FACTS are not the ones the rule
-   requires.
+   the denominator. Pooled over measured rows: 26/38 + 27/36 + 84/103 = **137/177 = 77.4 %**.
+   The all-rows reading is **28/40 + 31/40 + 94/120 = 153/200 = 76.5 %** — exactly the FACTS
+   figure. So FACTS' arithmetic is right and it is the *rule* that differs: 16 of the 23
+   truncated rows read `delivered` and 7 read `deflected`, and FACTS never says which
+   denominator it used. Quote one, name it, and never mix them: on the removal wave alone
+   the same numbers are 68.4 % (measured) and 70.0 % (all rows).
 2. **The "−2.2pp maths" cost does not exist, and I reached that before the correction landed.**
    `retention-4096p4` (arm) 161 of 166 measured math rows, `base-retention-4096p4` 163 of 169:
    intervals overlap, marginal delta ≈ 0; over the complete 180-row denominator 161/180 = 89.4 %
