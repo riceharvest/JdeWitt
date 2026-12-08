@@ -58,7 +58,6 @@ def save_checkpoint(path,value,identity,metadata):
 
 
 def load_checkpoint(path,identity):
-    import torch
     path=Path(path)
     pointer_path=path.with_suffix('.checkpoint.json')
     if not pointer_path.exists():
@@ -77,7 +76,11 @@ def load_checkpoint(path,identity):
     payload=path.parent/name
     if payload.is_symlink() or not payload.is_file() or file_digest(payload)!=pointer['sha256']:
         raise ValueError('Tensor checkpoint payload integrity mismatch')
-    data=torch.load(payload,map_location='cpu',weights_only=True)
+    from .safeio import CheckpointUnreadable, load_checkpoint as load_bound_checkpoint
+    try:
+        data=load_bound_checkpoint(payload)
+    except CheckpointUnreadable as error:
+        raise ValueError(f'Tensor checkpoint payload is not a weights-only document: {error.detail}') from error
     if file_digest(payload)!=pointer['sha256']:
         raise ValueError('Tensor checkpoint changed while loading')
     return data,pointer['metadata']

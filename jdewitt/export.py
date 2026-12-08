@@ -7,6 +7,7 @@ import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
 from .compat import repair_export_metadata
+from .data import export_metadata_report, load_config_document, modality_profile
 
 from contextlib import ExitStack
 from .release import sha256_file
@@ -82,7 +83,22 @@ def stream_merge(source, output, editor, max_shard_bytes=1_000_000_000):
         if file.is_file() and file.suffix not in {'.safetensors','.bin','.pt','.pth','.gguf'} and not file.name.endswith('.index.json') and not file.name.startswith('.'):
             shutil.copy2(file,output/file.name)
     repairs = repair_export_metadata(output)
-    return {'total_size':total,'shards':len(shards),'edited_tensors':len(seen_edits),'compatibility_fixes':repairs}
+    # Multimodal preservation is a FILES claim, not a weights claim: an edited VLM
+    # directory without its processor/preprocessor metadata loads as a text model,
+    # and the edit is then unservable for exactly the inputs it was captured on.
+    # The profile is read from the source config, and the copy is checked against
+    # the files that modality requires.
+    profile = modality_profile(load_config_document(source))
+    metadata = export_metadata_report(output, profile)
+    if not metadata['complete']:
+        raise ValueError('Exported directory lost required metadata '
+                         f'{metadata["missing_required"]} for modalities '
+                         f'{metadata["modalities"]}; a multimodal export that cannot load its '
+                         'processor is a silent text-only downgrade')
+    return {'total_size':total,'shards':len(shards),'edited_tensors':len(seen_edits),
+            'compatibility_fixes':repairs,'metadata':metadata,
+            'modality':{'modalities':profile['modalities'],'text_only':profile['text_only'],
+                        'towers':sorted(profile['tower_fragments'])}}
 
 
 def require_resident_precision(source, editor):
@@ -155,3 +171,17 @@ def verify_resident_export(source, output, editor):
     return {'operator': 'merged-resident', 'edited_tensors': len(adapters), 'unchanged_tensors': len(seen)-len(adapters),
             'workspace_bytes': workspace, 'shard_sha256': {name: sha256_file(output/name) for name in sorted(outputs)},
             'file_sha256': {p.name:sha256_file(p) for p in sorted(output.iterdir()) if p.is_file()}}
+
+
+def export_conditional(source, output, spec, sidecar=None, record=None, tensor_names=None):
+    """Ship a conditional (diode) edit into a GGUF and return every gate it can close.
+
+    The conditional operator is a row patch over the artifact's own tensors, so it does
+    not go through the safetensors stream above: nothing is merged, no shard is written
+    and no tensor is re-laid-out. The arithmetic, the read-back and the gates live in
+    :func:`jdewitt.conditional_gguf.export_and_verify`; this is the export entry point so
+    a caller does not have to know which operator it is holding.
+    """
+    from .conditional_gguf import export_and_verify
+    return export_and_verify(source, output, spec, sidecar=sidecar, record=record,
+                             tensor_names=tensor_names)

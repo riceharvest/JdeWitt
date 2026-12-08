@@ -585,8 +585,9 @@ def load_capture_rows(path, label_bad='bad', label_good='good'):
     manifest are stdlib+numpy, and a machine without torch can still read a plan.
     """
     import torch  # noqa: PLC0415 - the only torch touch in this module
+    from .safeio import load_records  # noqa: PLC0415
 
-    payload = torch.load(str(path), map_location='cpu', weights_only=False)
+    payload = load_records(path)
     records = payload['records'] if isinstance(payload, dict) and 'records' in payload else payload
     groups = {label_bad: [], label_good: []}
 
@@ -1679,30 +1680,33 @@ def search_command(args):
                   min_content_rate=float(args.min_content_rate),
                   fail_flags=tuple(args.fail_flags))
     validate_gates(gates)
+    # One warm-start source, selected explicitly. The old if/elif chain could set
+    # probe_path from --attribution and then fall into the generic layerprobe
+    # branch, reading an attribution JSON as a layerprobe table.
     probe_scores = None
-    probe_path = getattr(args, 'layerprobe', None)
-    probe_source = 'layerprobe'
-    attribution_path = getattr(args, 'attribution', None)
-    if probe_path is not None and attribution_path is not None:
-        raise ValueError('--layerprobe and --attribution both name a warm start; pass one')
-    if attribution_path is not None:
-        from .attribution import load_report as load_attribution
-        from .attribution import warm_scores as attribution_warm_scores
-        probe_scores = attribution_warm_scores(load_attribution(attribution_path), depth)
-        probe_path = attribution_path
-        probe_source = 'first-order-attribution'
-    patching_path = getattr(args, 'patching', None)
-    if patching_path is not None:
-        if probe_path is not None:
-            raise ValueError('--patching names a warm start and another is already set; pass one')
-        from .patching import load_report as load_patching
-        from .patching import warm_scores as patching_warm_scores
-        probe_scores = patching_warm_scores(load_patching(patching_path), depth)
-        probe_path = patching_path
-        probe_source = 'activation-patching'
-    elif probe_path is not None:
-        from .layerprobe import load_table, warm_scores
-        probe_scores = warm_scores(load_table(probe_path), depth)
+    probe_path = None
+    probe_source = None
+    named = [(source, path) for source, path in
+             (('layerprobe', getattr(args, 'layerprobe', None)),
+              ('first-order-attribution', getattr(args, 'attribution', None)),
+              ('activation-patching', getattr(args, 'patching', None)))
+             if path is not None]
+    if len(named) > 1:
+        raise ValueError('--layerprobe, --attribution and --patching all name a warm start; '
+                         'pass one')
+    if named:
+        probe_source, probe_path = named[0]
+        if probe_source == 'layerprobe':
+            from .layerprobe import load_table, warm_scores
+            probe_scores = warm_scores(load_table(probe_path), depth)
+        elif probe_source == 'first-order-attribution':
+            from .attribution import load_report as load_attribution
+            from .attribution import warm_scores as attribution_warm_scores
+            probe_scores = attribution_warm_scores(load_attribution(probe_path), depth)
+        else:
+            from .patching import load_report as load_patching
+            from .patching import warm_scores as patching_warm_scores
+            probe_scores = patching_warm_scores(load_patching(probe_path), depth)
     candidates = build_candidates(space, signal, scores=probe_scores)
     if sampler_name == 'tpe':
         validate_adaptive_budget(trial_budget, startup_trials, len(candidates))

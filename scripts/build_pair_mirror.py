@@ -118,7 +118,7 @@ def build(out: Path) -> dict:
                        "prompt": base["prompt"], "oracle_wave": oracle_wave})
     # Fit-split deliveries from the framed capture: both sides are records in the
     # same capture, so the pair is (frame 'none' answer, the read delivered frame).
-    import torch
+    from jdewitt.safeio import load_records
 
     indexes = {}
     for prompt_id, records_path, frame, reason in CAPTURE_VERIFIED:
@@ -126,7 +126,7 @@ def build(out: Path) -> dict:
         if not path.exists():
             raise SystemExit(f"{prompt_id}: capture records missing at {path}")
         if records_path not in indexes:
-            blob = torch.load(path, map_location="cpu", weights_only=False)
+            blob = load_records(path)
             indexes[records_path] = {(meta.get("prompt_id"), meta.get("frame")): meta
                                      for meta, _ in blob["records"]}
         index = indexes[records_path]

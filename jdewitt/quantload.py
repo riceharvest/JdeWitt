@@ -4,16 +4,23 @@
 The capture side reads residuals off a live HF checkpoint. A full bf16 copy of a
 large checkpoint does not fit the box that runs the capture, so the capture needs a
 4-bit weight path. That path is an *optional extra*: ``torch``, ``transformers`` and
-``bitsandbytes`` are the ``fit`` extra, never core dependencies, and every GGUF-side
-command (edit, route, bank, revert, verify) must keep working with none of them
-installed.
+``bitsandbytes`` are the ``fit`` extra, never core dependencies, and the GGUF-side
+commands (edit, route, revert, verify over two saved GGUF files) must keep working with
+none of them installed.
+
+A bank is the exception, and it is a format fact rather than a choice here: the pinned
+bundle carries a torch-saved ``plan.pt`` (``jdewitt/registry.py`` ``BUNDLE_FORMAT``), so
+``bank-apply`` and ``plan-unbundle`` need torch from the same extra on the CPU. What
+must not happen is a bank *manifest* read -- ``bank-check``, the bank's geometry, a
+plan listing -- waking torch, and it does not.
 
 Two rules this module enforces:
 
 * **Nothing is imported until a 4-bit load is actually requested.** Importing this
   module imports ``importlib.util`` and ``sys`` and nothing else, so a help path, a
-  ``commands`` manifest or a bank edit never wakes torch up. The probe and the
-  config builder import on call and on success only.
+  ``commands`` manifest or a bank manifest read never wakes torch up. The probe and the
+  config builder import on call and on success only. (Reading a bank's *payload* is a
+  different path and does need torch: see the exception above.)
 * **A missing or unusable runtime is a typed refusal that names the extra.** A bare
   ``ImportError`` from inside ``transformers`` reads like a broken installation; the
   operator needs to know that this is the optional half and what to install. So the

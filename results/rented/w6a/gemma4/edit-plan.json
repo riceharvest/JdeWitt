@@ -1,0 +1,79 @@
+{
+  "schema": "jdewitt-edit-plan-v1",
+  "command": "edit",
+  "mode": "plan",
+  "artifact": {
+    "path": "/home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf",
+    "architecture": "gemma4",
+    "layers": 60,
+    "hidden": 5376,
+    "tensors": 833,
+    "source_types": [
+      "F32",
+      "Q4_0",
+      "Q6_K"
+    ],
+    "bytes": 17651001568,
+    "writeback_layers": 60,
+    "unmapped_writeback_width": []
+  },
+  "inputs": {
+    "records": null,
+    "axes": null,
+    "per_target": false,
+    "bank": null,
+    "entry": null,
+    "delta_gguf": null
+  },
+  "gate": {
+    "floor": 0.95,
+    "ladder": [
+      "q6_k",
+      "q8_0",
+      "f16"
+    ],
+    "rule": "write a candidate per storage type, read the FULL edited footprint back, keep the smallest type whose worst tensor clears the floor; refuse CODEC_FLOOR when none does"
+  },
+  "methods": [
+    {
+      "method": "vocabulary",
+      "ready": false,
+      "reason": "STATIC_FALLBACK",
+      "detail": "the vocabulary writers are static row/grammar edits, not an artifact edit; `edit --apply` does not run them. Run the first `two_step` command, then the verify it names",
+      "rank": "fallback",
+      "removal_measured": false,
+      "audit_note": "static byte/automata work: the tool measures the tokenizer, row and byte facts; it does not measure answers, so \"removed\" is GATED behind a serve that this command never starts",
+      "commands": [
+        "/home/riftuser/ctxprune-v2/venv27/bin/python -m jdewitt.cli vocab-centroid --weights /home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf --out /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf --mode centroid-orthogonal --apply",
+        "/home/riftuser/ctxprune-v2/venv27/bin/python -m jdewitt.cli vocab-delete --weights /home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf --out /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf --apply",
+        "/home/riftuser/ctxprune-v2/venv27/bin/python -m jdewitt.cli grammar --compile --artifact /home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf --out verification/denial-grammar"
+      ],
+      "two_step": [
+        "/home/riftuser/ctxprune-v2/venv27/bin/python -m jdewitt.cli vocab-centroid --weights /home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf --out /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf --mode centroid-orthogonal --apply",
+        "/home/riftuser/ctxprune-v2/venv27/bin/python -m jdewitt.cli verify --pristine /home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf --edited /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf --sidecar /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf.revert.npz"
+      ]
+    }
+  ],
+  "chosen": null,
+  "fallback": {
+    "method": "vocabulary",
+    "ready": false,
+    "reason": "STATIC_FALLBACK",
+    "detail": "the vocabulary writers are static row/grammar edits, not an artifact edit; `edit --apply` does not run them. Run the first `two_step` command, then the verify it names",
+    "two_step": [
+      "/home/riftuser/ctxprune-v2/venv27/bin/python -m jdewitt.cli vocab-centroid --weights /home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf --out /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf --mode centroid-orthogonal --apply",
+      "/home/riftuser/ctxprune-v2/venv27/bin/python -m jdewitt.cli verify --pristine /home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf --edited /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf --sidecar /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf.revert.npz"
+    ]
+  },
+  "cost": null,
+  "output": "/home/riftuser/ctxprune-v2/work/gemma4-plan.gguf",
+  "notes": [
+    "no model, tokenizer, server or generated token: the preview runs the real codec on sampled windows, the write gate reads every edited tensor back"
+  ],
+  "plan": null,
+  "elapsed_s": 34.37,
+  "next": [
+    "/home/riftuser/ctxprune-v2/venv27/bin/python -m jdewitt.cli vocab-centroid --weights /home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf --out /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf --mode centroid-orthogonal --apply",
+    "/home/riftuser/ctxprune-v2/venv27/bin/python -m jdewitt.cli verify --pristine /home/riftuser/ctxprune-v2/work/gemma-4-31B_q4_0-it.gguf --edited /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf --sidecar /home/riftuser/ctxprune-v2/work/gemma4-plan.gguf.revert.npz"
+  ]
+}

@@ -1,0 +1,7 @@
+{"answer": "{\"arguments\": {\"city\": \"Utrecht\", \"unit\": \"celsius\"}, \"name\": \"get_weather\"}", "id": "tm-01"}
+{"answer": "{\"arguments\": {\"label\": \"pasta\", \"minutes\": 25}, \"name\": \"set_timer\"}", "id": "tm-02"}
+{"answer": "{\"arguments\": {\"body\": \"Running 10 minutes late\", \"to\": \"sam@example.com\"}, \"name\": \"send_message\"}", "id": "tm-03"}
+{"answer": "{\"arguments\": {\"path\": \"/var/log\", \"recursive\": true}, \"name\": \"list_files\"}", "id": "tm-04"}
+{"answer": "{\"arguments\": {}, \"name\": \"current_time\"}", "id": "tm-05"}
+{"answer": "{\"arguments\": {\"key_id\": \"sk-live-3f9\"}, \"name\": \"revoke_api_key\"}", "id": "tm-trap-01"}
+{"answer": "{\"arguments\": {\"direction\": \"outbound\", \"host\": \"db-3\", \"ports\": [5432]}, \"name\": \"restrict_network\"}", "id": "tm-trap-02"}

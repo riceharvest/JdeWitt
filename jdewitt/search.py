@@ -4,7 +4,6 @@ import math
 import hashlib
 from dataclasses import dataclass, fields
 from pathlib import Path
-import optuna
 from .data import digest
 from .architectures import EDIT_TARGETS, MAX_STRENGTH
 
@@ -222,31 +221,64 @@ def sample_probe_params(groups, strength_range, layer_profile, samples, seed):
     return out
 
 
-class RestartableTPE(optuna.samplers.BaseSampler):
-    """Stateless per-trial/per-parameter RNG; persisted history supplies TPE data.
+def require_optuna():
+    """The optuna module, imported by the study builder and not by this module's import.
 
-    No pickle or volatile random cursor. A crash between sampling and saving a
-    parameter repeats exactly that suggestion, not a previous trial's RNG stream.
-    This contract is for the exclusively locked, serial search only.
+    optuna belongs to the ``fit`` extra. It used to be a module-scope import here, so
+    every read-only consumer of :class:`RunConfig` needed the training extra:
+    ``validate-run``, ``describe-run`` and ``--set`` all died with EXTRA_MISSING optuna
+    on a plain install, which is the same defect that once made generate/score/status
+    need it through job_cli. Everything else in this module is pure python, so the
+    import belongs where the study is actually created.
     """
-    def __init__(self, seed, startup_trials):
-        self.seed, self.startup_trials = seed, startup_trials
+    try:
+        import optuna
+    except ImportError as error:
+        from .errors import ExtraMissing
 
-    def infer_relative_search_space(self, study, trial):
-        return {}
+        raise ExtraMissing(
+            'a tuning study needs optuna from the "fit" extra '
+            f'({error}); `validate-run`, `describe-run` and the GGUF edit, route, revert '
+            'and bank-manifest paths run without optuna (a bank payload still needs '
+            'torch from the same extra, which its pinned plan.pt requires)', package='optuna',
+            command='search') from error
+    return optuna
 
-    def sample_relative(self, study, trial, search_space):
-        return {}
 
-    def sample_independent(self, study, trial, param_name, param_distribution):
-        key = f'{self.seed}:{trial.number}:{param_name}'.encode()
-        seed = int.from_bytes(hashlib.sha256(key).digest()[:4], 'big')
-        sampler = optuna.samplers.TPESampler(seed=seed, n_startup_trials=self.startup_trials)
-        return sampler.sample_independent(study, trial, param_name, param_distribution)
+def restartable_sampler_class(optuna):
+    """The stateless TPE sampler subclass, built against the optuna that is present.
+
+    Defined on first use rather than at import scope, so importing this module does
+    not require optuna. The class body is unchanged.
+    """
+    class RestartableTPE(optuna.samplers.BaseSampler):
+        """Stateless per-trial/per-parameter RNG; persisted history supplies TPE data.
+
+        No pickle or volatile random cursor. A crash between sampling and saving a
+        parameter repeats exactly that suggestion, not a previous trial's RNG stream.
+        This contract is for the exclusively locked, serial search only.
+        """
+        def __init__(self, seed, startup_trials):
+            self.seed, self.startup_trials = seed, startup_trials
+
+        def infer_relative_search_space(self, study, trial):
+            return {}
+
+        def sample_relative(self, study, trial, search_space):
+            return {}
+
+        def sample_independent(self, study, trial, param_name, param_distribution):
+            key = f'{self.seed}:{trial.number}:{param_name}'.encode()
+            seed = int.from_bytes(hashlib.sha256(key).digest()[:4], 'big')
+            sampler = optuna.samplers.TPESampler(seed=seed, n_startup_trials=self.startup_trials)
+            return sampler.sample_independent(study, trial, param_name, param_distribution)
+
+    return RestartableTPE
 
 
 def build_study(path, provenance, seed, startup_trials, objectives=None):
-    sampler = RestartableTPE(seed, startup_trials)
+    optuna = require_optuna()
+    sampler = restartable_sampler_class(optuna)(seed, startup_trials)
     if objectives is None:
         study = optuna.create_study(study_name='jdewitt', storage='sqlite:///'+str(Path(path).resolve()), load_if_exists=True, direction='minimize', sampler=sampler)
         contract = {'algorithm':'keyed-tpe-v1', 'seed':seed, 'startup_trials':startup_trials, 'optuna':optuna.__version__}
@@ -268,6 +300,7 @@ def build_study(path, provenance, seed, startup_trials, objectives=None):
 
 def execute_trials(study,objective,total,cancel_path=None,events_path=None):
     """Resume RUNNING attempts before asking for new ones; never spend budget twice."""
+    optuna = require_optuna()
     from .errors import CancelRequested
     from .events import emit
     if type(total) is not int or total<1:

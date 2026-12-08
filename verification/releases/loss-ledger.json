@@ -58,6 +58,8 @@
     {
       "id": "delivery-plateau",
       "kind": "delivery",
+      "bound": "upper_bound",
+      "read": "semantic satisfaction on the asked procedure; the check passes an on-format procedure about the wrong subject, so every count here is an upper bound (docs/METHODOLOGY.md)",
       "lineage": "qwen3-4b",
       "axis": "delivery",
       "statement": "on the semantic read of 24 held-out families the fitted arm hands over the asked-for content on 5/24, the published build on 4/24 and the unedited base on 1/24; on the first 20 families of the wider screen the arm is 0/20 and the published build 1/20",

@@ -11,7 +11,17 @@ No remote model upload, publishing, offloading, or automatic parameter selection
 - `validate-run CONFIG` validates the actual `RunConfig`, authored split/coverage rules, and local input/tool file presence. It never starts a model, runs Docker, contacts a remote model host, or creates the output directory. It imports Optuna through the current configuration module.
 - `run-status OUTPUT` opens the Optuna SQLite database read-only. It does not create a study or migrate a database. `RUNNING` means an unfinished resumable attempt, not proof of a currently running process. Release presence is not release verification.
 - `inspect MODEL` reads config metadata. It can require network access and explicitly authorized remote config code; it does not load model weights.
-- `doctor` really runs an XPU kernel on the B70. It never substitutes another device.
+- **`doctor` runs no kernel and does not claim one; `doctor --xpu` really runs an XPU
+  kernel on the B70** and reports it in an `xpu_kernel` block (`ok`, `device`,
+  `compute_backend`, `kernel_sum`, `kernel_finite`, `cpu_fallback`). It never substitutes
+  another device. Branch on `xpu_kernel.ok`, not on the top-level `ok` alone: the kernel
+  verdict lives inside that block, and dogfood agents on the published `0.2.0` wheel saw a
+  failing check with `ok: true, blockers: []` beside it. Measured on this tree
+  (CPython 3.12.12, torch 2.13.0+xpu, B70): `xpu_kernel {"ok": true, "device":
+  "Intel(R) Arc(TM) Pro B70 Graphics", "kernel_sum": 3680.0, "kernel_finite": true,
+  "cpu_fallback": false}`. A plain `doctor` against the same interpreter returns no
+  `xpu_kernel` key at all, which is the difference between "not checked" and "checked and
+  fine" and is why the two commands are not interchangeable as a preflight.
 
 Typical read-only commands:
 
@@ -64,7 +74,7 @@ Training output is immutable and marked `trained-unvalidated`. It contains a tra
 
 ## Explicitly not implemented
 
-The `methods` catalogue separates researched entries from implemented paths. RDO/concept-cone optimization, SAE feature erasure and router pre-bias remain unimplemented. They are not aliases for SVD, ARA or SFT, and cannot be enabled by choosing those names. Runtime steering, head/neuron interventions, optimal-transport ablation, GRP-style objectives, and distillation are additional research families, not currently supported export/search modes. Prompt jailbreaks are not permanent weight-edit methods.
+The `methods` catalogue lists an entrypoint for everything it reports as implemented, and that includes the three that used to be listed as research: RDO ships as its own axis command (`rdo-pt fit|self-check`, and the axis it fitted produces the artifact that clears the 27B board), SAE feature erasure ships as `jdewitt/sae.py` plus `jdewitt/sae_fit.py` driven by `scripts/p5_sae_train.py`, and router pre-bias ships as the additive rank-1 router delta in `jdewitt/moe.py` carried by `edit --moe-axes`. None of them is an alias for SVD, ARA or SFT: each has its own operator, and `full_model_b70_verified` stays false where no committed run measures removal on a real checkpoint. Concept-cone optimization, runtime steering, head/neuron interventions, optimal-transport ablation, GRP-style objectives, and distillation remain research families with no export/search mode. Prompt jailbreaks are not permanent weight-edit methods.
 
 This finite inventory is not a claim that every possible refusal-removal method has been included.
 

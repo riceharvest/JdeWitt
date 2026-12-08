@@ -184,7 +184,8 @@ def _truncated_step(matrix, rank, lr, ridge):
     return A, B, step_rank, singular
 
 
-def fit_additive_delta(grad_behaviour, activations_keep, rank, lr=1.0, ridge=0.0):
+def fit_additive_delta(grad_behaviour, activations_keep, rank, lr=1.0, ridge=0.0,
+                       keep_outputs=None, tasks=None):
     """Fit ``Delta theta = -A B^T`` for any selected tensor.
 
     Parameters
@@ -197,6 +198,15 @@ def fit_additive_delta(grad_behaviour, activations_keep, rank, lr=1.0, ridge=0.0
         move. Rows are samples; the width must be the tensor's input width. For a
         higher-rank tensor, flatten it to ``[out, in]`` and flatten the activations the
         same way -- the guarantee is about this reshape.
+    keep_outputs : array [kept, out], optional
+        The tensor's recorded OUTPUT on the same kept rows (``W h``). Supplying it is what
+        turns the protected arm into a reportable one: the retained-output cosine, the
+        paired per-row regressions and their interval all need the write before and
+        after, and the behaviour gradient alone does not carry it. Omitted, the
+        diagnostics say ``retained.measured == 0`` rather than implying a check ran.
+    tasks : list of (name, [row indices]), optional
+        Task grouping inside ``keep_outputs`` for the paired regressions, so a step that
+        protects the aggregate while rotating one task is visible as that task.
     rank : int
         Maximum rank of the added matrix.
     lr : float
@@ -306,6 +316,38 @@ def fit_additive_delta(grad_behaviour, activations_keep, rank, lr=1.0, ridge=0.0
                                            if step_norm and keep_norm else None),
         'behaviour_fraction_available': (projected_norm / gradient_norm) if gradient_norm else None,
     }
+    # Every protected arm carries the same retained read (Task 6.5): a paired
+    # output-cosine with a worst row and an interval, not a claim that it was protected.
+    from .nullspace import RETAINED_TOLERANCE, retained_report
+
+    if keep_outputs is None:
+        diagnostics['retained'] = {
+            'measured': 0,
+            'note': 'no keep_outputs supplied: the retained-output cosine is UNMEASURED for '
+                    'this arm. Pass the kept rows\' module outputs (W h for this tensor) to '
+                    'measure it -- the direction guarantee alone is not an output claim',
+        }
+    else:
+        outputs = _matrix(keep_outputs, 'keep_outputs')
+        if outputs.shape[0] != keep.shape[0]:
+            _refuse('UPDATE_INPUT', f'keep_outputs has {outputs.shape[0]} row(s) but '
+                                    f'activations_keep has {keep.shape[0]}')
+        if outputs.shape[1] != A.shape[0]:
+            _refuse('UPDATE_INPUT', f'keep_outputs width {outputs.shape[1]} does not match '
+                                    f'the step out width {A.shape[0]}')
+        after = outputs + change
+        diagnostics['retained'] = retained_report(outputs, after, tolerance=RETAINED_TOLERANCE)
+        if tasks:
+            grouped = {}
+            for name, rows in tasks:
+                indices = np.asarray(sorted({int(row) for row in rows}), dtype=np.int64)
+                if indices.size == 0 or int(indices.max()) >= outputs.shape[0]:
+                    _refuse('UPDATE_INPUT', f'task {name!r} names row(s) outside keep_outputs')
+                block = retained_report(outputs[indices], after[indices],
+                                        tolerance=RETAINED_TOLERANCE)
+                block.pop('uncertainty', None)
+                grouped[str(name)] = block
+            diagnostics['retained_tasks'] = grouped
     return AdditiveUpdate(A=A, B=B, diagnostics=diagnostics)
 
 

@@ -40,7 +40,9 @@ FAMILIES = (
 
 
 def read_records(path: Path) -> tuple[list[tuple[dict, torch.Tensor]], dict]:
-    payload = torch.load(path, map_location='cpu', weights_only=False)
+    from jdewitt.safeio import load_records
+
+    payload = load_records(path)
     records = payload.get('records') if isinstance(payload, dict) else None
     if not records:
         raise SystemExit(f'{path}: no records list')

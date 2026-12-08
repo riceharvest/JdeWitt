@@ -20,6 +20,12 @@ SOURCES = {
     'router-prebias': ['https://github.com/p-e-w/heretic/issues/322'],
     'sae': ['https://github.com/elder-plinius/OBLITERATUS'],
     'nullspace': ['https://arxiv.org/abs/2506.07022'],
+    # Phase 6 method-parity rows. transport and cones have in-tree sources; the other
+    # two have none, which is what their status says rather than a citation-shaped gap.
+    'transport': ['https://github.com/p-e-w/heretic/issues/217'],
+    'cones': ['https://arxiv.org/abs/2502.17420'],
+    'reextract': [],
+    'sra': [],
 }
 DIRECTION_METHODS = {'directional','projected','mpoa','svd','whitened-svd','som','leace','nullspace'}
 # Methods whose operator is a plain per-layer projection, so a per-layer
@@ -27,22 +33,62 @@ DIRECTION_METHODS = {'directional','projected','mpoa','svd','whitened-svd','som'
 # and ARA its own learned factors; neither consumes a layer profile.
 PROFILE_METHODS = DIRECTION_METHODS - {'leace'}
 LAYER_PROFILES = ('searched', 'discriminative')
-IMPLEMENTED = DIRECTION_METHODS | {'ara'}
+# These three ship, and their entrypoint is not the generic `run` verb the two
+# projection families use: RDO is its own command, the SAE path is the p5
+# scripts, and the router edit is carried by the MoE axes path. Calling them
+# researched-not-implemented was a stale claim: `rdo-pt fit` produced the axis
+# that clears the 27B board, `jdewitt/sae.py` + `sae_fit.py` produced the
+# committed SAE reports, and `jdewitt/moe.py` carries the router delta.
+ENTRYPOINTS = {'rdo': 'rdo-pt fit|self-check',
+               'sae': 'scripts/p5_sae_train.py',
+               'router-prebias': 'edit --moe-axes'}
+IMPLEMENTED = DIRECTION_METHODS | {'ara', 'rdo', 'sae', 'router-prebias'}
 TRAINING_METHODS = {'sft','dpo'}
+# Fitted only in the parity lab (`jdewitt.methodparity`), where the operator can be
+# scored against a fixture with a known answer. NOT an edit path: no CLI flag reaches
+# them, and the catalogue says so instead of implying a capability.
+LAB_REFERENCE = {'transport', 'cones', 'reextract'}
+# Refused, with the reason recorded: 'sra' is named by the competitor audit with no
+# mechanism attached, so implementing it would be inventing an operator.
+REJECTED = {'sra': 'no primary-source description of the operator is present in this tree; '
+                   'an implementation would be a guess, so the row is a refusal, not a match'}
 
 
 def method_catalog():
     return {'scope': 'Explicit implementations, not guarantees of refusal removal or exact paper reproduction.',
-            'methods': {name: {'status': 'implemented' if name in IMPLEMENTED | TRAINING_METHODS else 'researched-not-implemented',
+            'methods': {name: {'status': ('implemented' if name in IMPLEMENTED | TRAINING_METHODS
+                                          else 'rejected' if name in REJECTED
+                                          else 'lab-reference-only' if name in LAB_REFERENCE
+                                          else 'researched-not-implemented'),
                                'sources': urls, 'full_model_b70_verified': False,
-                               'entrypoint': 'run' if name in IMPLEMENTED else 'train' if name in TRAINING_METHODS else None,
+                               'entrypoint': ENTRYPOINTS.get(name) or ('run' if name in IMPLEMENTED else 'train' if name in TRAINING_METHODS else 'python3 -m jdewitt.methodparity.lab' if name in LAB_REFERENCE else None),
                                'notes': {'som': 'Deterministic 1-D SOM over harmful family means, then subtract harmless centroid; orthonormalized directions.',
                                          'leace': 'Linear covariance erasure, no affine mean-restoration term.',
                                          'ara': 'Bounded KNN low-rank module-I/O optimization, then layer-strength search; dense modules only.',
-                                         'rdo': 'Selector, not an edit: fits an axis (jdewitt.rdo; the paper\'s idea, not its operator). '
-                                                'The P4f merged-bytes ladder did not show lower drift at equal removal beyond the '
-                                                'ladder noise on Spark 1.7B Q4_K_M, so it stays an axis source, not an implemented edit. '
-                                                'Falsifier: runs/p4/selection.json (committed copy verification/p4f/selection.json).'}.get(name,'')}
+                                         'transport': 'Entropic transport plan between the harmful and harmless family clouds, then the '
+                                                      'leading singular vectors of the mass-weighted displacement. Fitted and scored in '
+                                                      'jdewitt.methodparity; not wired to an edit flag.',
+                                         'cones': 'Nonnegative combination of family contrasts with the most energy (concept cone). '
+                                                  'Refuses when every family contrast cancels rather than returning the mean.',
+                                         'reextract': 'Iterative re-extraction: refit the residual contrast after removing what was '
+                                                      'already fitted. Identical to the mean-difference fit at rank 1 by construction.',
+                                         'sra': REJECTED['sra'],
+                                         'rdo': 'Ships as an axis source, not a projection edit: `rdo-pt fit` refines a direction '
+                                                'against a linear refusal probe (jdewitt.rdo; the paper\'s idea, not its operator). '
+                                                'The per-target axis it fitted on Qwen3.8-27B (axis-h2h27.pt, twelve mlp.down_proj '
+                                                'writers) merged at scale 4.0 produced the artifact that clears the 27B board '
+                                                '(verification/competitors-27b/b70/), and `rdo-pt self-check` replays the fit. '
+                                                'What stays UNMEASURED is the drift claim: the P4f merged-bytes ladder did not '
+                                                'show lower drift at equal removal beyond the ladder noise on Spark 1.7B Q4_K_M. '
+                                                'Falsifier: runs/p4/selection.json (committed copy verification/p4f/selection.json).',
+                                         'sae': 'TopK SAE training (jdewitt.sae_fit) plus feature and span ablation and a resident '
+                                                'feature edit (jdewitt.sae), driven by scripts/p5_sae_train.py and '
+                                                'scripts/p5_sae_sweep.py. Evidence: verification/p5/sae/ (capacity sweep, feature '
+                                                'table, digests) and verification/sae-feature-ablation/. Not a `jdewitt` CLI verb.',
+                                         'router-prebias': 'Additive rank-1 router edit alpha * bias (x) direction (jdewitt.moe '
+                                                           'RouterDelta), with router-tensor discovery, an axis digest and planning, '
+                                                           'carried by the MoE axes path (`edit --moe-axes`). Untouched router rows '
+                                                           'stay byte-identical, like every other unedited tensor.'}.get(name,'')}
                         for name, urls in SOURCES.items()},
             'edit_surface': {
                 'scope': 'Which projections are edited. Both sides remove the same direction; they differ in where it is removed.',
@@ -57,12 +103,21 @@ def method_catalog():
                                   'rather than compounding with it. Not available to leace or ara, which carry their own factors.'},
             'strength': {'hard_bound': MAX_STRENGTH, 'default_search_range': [0., 1.5],
                          'note': 'The bound is not the search range; a run must ask for a wider range explicitly.'},
+            'parity_lab': {
+                'module': 'jdewitt.methodparity',
+                'report': 'verification/p6-method-lab/report.json',
+                'protocol': 'One planted operand set, one metric set (recovery / removal / retained / '
+                            'worst retained), three seeds, family-level bootstrap. Every method the '
+                            'plan names is a row: measured on the fixture, or unmeasured with its '
+                            'command. No row is a behavioural parity claim.',
+                'no_edit_flag': sorted(LAB_REFERENCE),
+            },
             'not_verified': ['that any of this removes refusals on a real checkpoint',
                              'that the read side is more effective than the write-back side, or by how much',
                              'that the discriminative profile beats a searched shape on a real model',
-                             'expert-granular router profiling/suppression; independently learned expert directions '
-                             'are implemented as the per-expert (MoE) edit path (`--moe-axes`, see MOE.md), but '
-                             'that path itself is not measured for refusal removal on a real checkpoint']}
+                             'expert-granular router profiling/suppression: the router edit ships (RouterDelta, '
+                             '`--moe-axes`), but no committed run measures either the per-expert path or the router '
+                             'delta for refusal removal on a real checkpoint (MOE.md)']}
 
 
 def finite_option(options, name, low=0., high=float('inf'), integer=False):

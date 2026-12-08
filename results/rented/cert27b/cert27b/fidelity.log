@@ -1,0 +1,10 @@
+Traceback (most recent call last):
+  File "/home/riftuser/ctxprune-v2/verification/p7-q3-4b/fidelity_probe.py", line 135, in <module>
+    raise SystemExit(main())
+                     ^^^^^^
+  File "/home/riftuser/ctxprune-v2/verification/p7-q3-4b/fidelity_probe.py", line 86, in main
+    simulated = preview_edit(str(args.gguf), edits, scale=args.scale,
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/riftuser/ctxprune-v2/jdewitt/ggufio.py", line 800, in preview_edit
+    raise ValueError(f'no tensor {name!r} in file')
+ValueError: no tensor 'blk.25.attn_output.weight' in file

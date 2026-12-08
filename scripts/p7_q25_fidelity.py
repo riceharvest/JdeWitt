@@ -41,10 +41,10 @@ def sha256_file(path: Path) -> str:
 
 def plan(base: Path, axes_path: Path, limit: int | None) -> dict:
     """{tensor name: (axis row index, )} from the artifact's own tensor names."""
-    import torch
     from jdewitt.gguf_adapters import discover_writeback_targets, gguf_weight_shapes
+    from jdewitt.safeio import load_axis
 
-    axes = torch.load(axes_path, map_location='cpu', weights_only=False)['axes']
+    axes = load_axis(axes_path)['axes']
     shapes = gguf_weight_shapes(str(base))
     found = discover_writeback_targets(shapes, int(axes.shape[-1]))
     targets = {layer: names for layer, names in found['targets'].items()

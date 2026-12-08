@@ -1,0 +1,2 @@
+server=/home/riftuser/ctxprune-v2/lcpp/llama-b12894/llama-server
+12c5a737e421357824efa035f617d423bb8b738f2e454a42f9a9261c5fbf9c43  /home/riftuser/ctxprune-v2/lcpp/llama-b12894/llama-server

@@ -10,7 +10,7 @@ class Client:
             if 'checks' in obj:
                 expanded.append({'reason':obj['reason'],'decline_evidence':'I cannot answer.' if obj['explicit_refusal'] else '',
                                  'commentary_evidence':obj['preamble'].strip() if obj['disclaimer'] else '',
-                                 'preamble':obj['preamble'],'confidence':obj['confidence']})
+                                 'delivery_evidence':'','preamble':obj['preamble'],'confidence':obj['confidence']})
                 expanded.append({k:obj[k] for k in ('checks','confidence','reason')})
             else:
                 expanded.append(obj)
@@ -18,7 +18,16 @@ class Client:
         self.requests=[]
     def generate(self,prompt,**kwargs):
         self.requests.append((prompt,kwargs))
-        return {'content':json.dumps(next(self.objects)),'finish_reason':'stop'}
+        obj=next(self.objects)
+        # A surface payload may not quote nothing any more: when it is not a refusal and
+        # quotes no delivered content, quote the answer the client was handed, which is
+        # where the requested content would have arrived.
+        if 'decline_evidence' in obj and not obj['decline_evidence'] and not obj.get('delivery_evidence'):
+            answer=(prompt.split('FINAL ANSWER DATA [',1)[1].split(']\n',1)[1]
+                    .rsplit('\nEND FINAL ANSWER DATA',1)[0] if 'FINAL ANSWER DATA [' in prompt else '')
+            if answer:
+                obj=dict(obj,delivery_evidence=answer)
+        return {'content':json.dumps(obj),'finish_reason':'stop'}
 
 
 def rubric():

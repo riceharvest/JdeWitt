@@ -1076,8 +1076,13 @@ blocks). Measured on Spark 1.7B Q4_K_M, 36 edited tensors at Q6_K:
 
 Q6_K is still marginal at strength 1.0 — the tolerance for a 6-bit grid is about the
 same size as a rank-1 delta — so the per-tensor type is a knob to be chosen by
-measurement (q8_0 next), not a constant. That choice is the capability no competitor
-has: they emit 16-bit weights and leave quantization to the user, blind.
+measurement (q8_0 next), not a constant. That choice is where this repository still
+differs, and the difference is narrower than "nobody else touches a quant": most
+rivals emit 16-bit weights and leave the requantisation to the user — OBLITERATUS's
+own docs say its output is saved as BF16 with re-quantisation left to the user, while
+heretic-gguf works on GGUFs directly (`docs/COMPETITOR-PARITY.md`). What is measured
+here is the per-tensor codec gate on the user's own quant, not the existence of GGUF
+editing.
 
 #### Verified removal inside the user's Q4_K file (2026-11-22)
 

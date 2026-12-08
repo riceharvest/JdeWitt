@@ -1,5 +1,7 @@
 # REGISTRY6 — six trace-discovered layouts, reconciled 1:1
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 The graph trace found residual writers for six families the name registry did not
 know. This batch adds those six layouts to the declarative registry, adds the
 read-side declarations that make `verify-read` able to check them, and holds both
@@ -101,7 +103,7 @@ The same file checks the frozen table:
 * `len(registry) == 62 + 6 == 68`;
 * `sorted(set(registry) - legacy) == EXTENSION_LAYOUTS`;
 * all 62 legacy rows canonicalise to the frozen JSON, and their digest is
-  `c2775874d7b34aed542d80b63a911e6d34a57cfa01102f7b8d901f1fcd94dda5`.
+  `c2775874d7b34aed542d80b63a911e6d34a57cfa01102f7b8d901f1fcd94dda5`. (recorded in `tests/fixtures/legacy-layouts.json`)
 
 The live half — the trace itself running against this registry — is in
 `trace-writers.json` under each row's `reconciliation`, and is 4/4 with zeros for

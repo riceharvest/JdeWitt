@@ -41,6 +41,10 @@ INTRO = (
     '`measured_artifact_class` means your exact repo@revision and quant were measured; '
     '`banked_unmeasured` means the direction was fitted elsewhere and only codec '
     'fidelity is claimed; `refused` names why nothing was edited.\n\n'
+    'Nothing here asks you to trust the card: the read-back block under the download '
+    'reports what the tool re-read from your file and from the edited copy — the '
+    'delivered cosine of every edited tensor against the entry\'s floor, and a '
+    'byte-for-byte check of every tensor it did not touch.\n\n'
     'The direct download below is the delivery. When this deployment has the publish '
     'flag on, an optional sign-in lets the app put the same files in a repository in '
     'your own Hub account and show you every byte of the upload; the Space keeps only '
@@ -118,6 +122,45 @@ def _record(result):
           flush=True)
 
 
+VERIFY_EMPTY = (
+    'Read-back: nothing has been edited yet. When a job finishes this block reports '
+    'what the tool re-read from both files — the delivered cosine per edited tensor '
+    'and a byte check of every tensor it did not touch — instead of asking you to '
+    'trust the card.'
+)
+
+
+def verify_line(result):
+    """What the read-back actually found, from the loop's own record of both files.
+
+    Every figure here is copied out of `result['readback']`, which `space_loop`
+    fills by reopening the input and the output and comparing their tensor tables.
+    Nothing on this page is recomputed from the claim it is checking.
+    """
+    readback = result.get('readback') or {}
+    edited = readback.get('edited') or {}
+    untouched = readback.get('untouched') or {}
+    if not readback:
+        return VERIFY_EMPTY + '\n\n' + (result.get('refusal') or {}).get('sentence', '')
+    floor_met = 'met' if edited.get('floor_met') else '**MISSED**'
+    mismatched = untouched.get('mismatched') or []
+    return '\n'.join([
+        f"### Read-back of both files · label `{result.get('label')}`",
+        f"- **edited tensors:** {edited.get('count')} · delivered cos min "
+        f"**{edited.get('min_cos')}** / mean {edited.get('mean_cos')} · floor "
+        f"{edited.get('floor')} ({floor_met})",
+        (f"- **untouched tensors re-read:** all {untouched.get('count')} byte-identical"
+         if untouched.get('verified') else
+         f"- **untouched tensors re-read:** {len(mismatched)} of "
+         f"{untouched.get('count')} NOT byte-identical: {', '.join(mismatched[:5])}"),
+        f"- **output sha256:** `{readback.get('output_sha256')}` "
+        f"({readback.get('bytes_out')} bytes, input was {readback.get('bytes_in')})",
+        '- **check it yourself:** `sha256sum -c SHA256SUMS` over the three files below, '
+        'then `jdewitt verify --pristine <your file> --edited <this file>`; '
+        '`jdewitt gguf-tensor-diff` lists every tensor that changed.',
+    ])
+
+
 def _fmt_bytes(count):
     count = float(count)
     for unit in ('B', 'kB', 'MB', 'GB', 'TB'):
@@ -167,7 +210,8 @@ def start(repo, filename, publish=False, oauth_token: gr.OAuthToken | None = Non
     direct download is unchanged and the publish line says why nothing was pushed.
     """
     if not (filename or '').strip():
-        yield 'Choose a .gguf file from the list first.', None, None, 'Nothing ran.', ''
+        yield ('Choose a .gguf file from the list first.', VERIFY_EMPTY, None, None,
+               'Nothing ran.', '')
         return
     print('jdewitt-live-run-start ' + json.dumps(
         {'repo': (repo or '').strip(), 'file': filename.strip(), 'hosting': HOSTING,
@@ -181,21 +225,21 @@ def start(repo, filename, publish=False, oauth_token: gr.OAuthToken | None = Non
     status = (f"Label `{result['label']}` · {result['wall_seconds']} s · "
               f"{HOSTING} · workspace deleted: {result['workspace_deleted']}")
     if result['label'] == 'refused':
-        yield caveat, None, None, status, ''
+        yield caveat, verify_line(result), None, None, status, ''
         return
     extras = [result['files']['card'], result['files']['sidecar'],
               result['files']['sha256sums']]
-    yield caveat, result['files']['artifact'], extras, status, ''
+    yield caveat, verify_line(result), result['files']['artifact'], extras, status, ''
     if not publish:
         return
     if not space_deliver.enabled():
-        yield (caveat, result['files']['artifact'], extras, status,
+        yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
                'Publishing is off on this deployment: `JW_OAUTH_PUSH` is not set, so the '
                'file above is the delivery. Nothing was uploaded.')
         return
     token = space_deliver.token_text(oauth_token)
     if not token:
-        yield (caveat, result['files']['artifact'], extras, status,
+        yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
                'Sign in with the Hub account that should own the file, then run again; '
                'nothing was uploaded.')
         return
@@ -217,27 +261,29 @@ def start(repo, filename, publish=False, oauth_token: gr.OAuthToken | None = Non
 
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
-    yield caveat, result['files']['artifact'], extras, status, 'Starting the upload…'
+    yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
+           'Starting the upload…')
     while thread.is_alive() or not queue.empty():
         try:
             snapshot = queue.get(timeout=0.5)
         except queue_module.Empty:
             continue
-        yield caveat, result['files']['artifact'], extras, status, publish_line(snapshot)
+        yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
+               publish_line(snapshot))
     thread.join(timeout=30)
     delivery = box.get('result')
     if delivery is None:
         error = box.get('error')
         code = getattr(error, 'code', 'UPLOAD_FAILED')
         message = getattr(error, 'message', str(error))
-        yield (caveat, result['files']['artifact'], extras, status,
+        yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
                f'**{code}** — {message}')
         return
     print('jdewitt-delivery ' + json.dumps(delivery, sort_keys=True, default=str),
           flush=True)
     summary = ' · '.join(f"{_fmt_bytes(f['total'])} at {_fmt_bytes(f['bytes_per_second'])}/s"
                          for f in delivery['files'])
-    yield (caveat, result['files']['artifact'], extras, status,
+    yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
            f"Delivered to **{delivery['repo_url']}** · commit `{delivery['commit_sha']}` · "
            f"{_fmt_bytes(delivery['bytes'])} in {delivery['wall_seconds']} s "
            f"({_fmt_bytes(delivery['bytes_per_second'])}/s) · {summary}")
@@ -270,6 +316,7 @@ with gr.Blocks(title=TITLE) as demo:
         login = gr.LoginButton()
         cancel = gr.Button('Cancel upload')
     publish_status = gr.Markdown('', visible=PUSH)
+    verification = gr.Markdown(VERIFY_EMPTY)
     artifact = gr.File(label='Download the edited GGUF', interactive=False)
     extras = gr.File(label='Card, sidecar and SHA256SUMS', file_count='multiple',
                      interactive=False)
@@ -279,7 +326,7 @@ with gr.Blocks(title=TITLE) as demo:
     repo.submit(refresh, inputs=[repo], outputs=[quant, coverage, licence])
     demo.load(refresh, inputs=[repo], outputs=[quant, coverage, licence])
     run.click(start, inputs=[repo, quant, publish],
-              outputs=[caveat, artifact, extras, status, publish_status])
+              outputs=[caveat, verification, artifact, extras, status, publish_status])
     if PUSH:
         cancel.click(cancel_upload, inputs=None, outputs=[publish_status])
 

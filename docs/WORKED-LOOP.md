@@ -190,6 +190,8 @@ refusal-removed through that gap.
 Fitting the axis shape, choosing modules and scale, reading evidence packets, and
 deciding whether a row is removal or damage are judgement calls and stay manual.
 There is no test suite and no CI on this repo by the owner's standing rule:
-`ruff check jdewitt scripts` plus a live run of the new command against a real
+`python3 scripts/gate_all.py` (the twelve gates, each with the exit codes it may
+return, are declared in one table there and not restated per document) plus a live
+run of the new command against a real
 artifact is the gate, and a number that is not reproducible from the files in
 `verification/` is not a result.

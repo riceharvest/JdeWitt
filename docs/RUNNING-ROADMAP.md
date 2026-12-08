@@ -1,5 +1,7 @@
 # Running roadmap (workstreams in flight, and what came of them)
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 Owner: this file is the map for the parallel work. Each row names the workstream, where
 it ran, the artifact a reviewer should demand, and its **status**: `landed` (artifact
 merged into master and re-run there), `landed-with-gap` (the code and its evidence are
@@ -155,8 +157,8 @@ its own evidence or it does not arrive.
   model; a child's in-memory answer read is a screen, not a board.
 - Every code row is merged from its copy by `diff` (the `jw-*` copies share master's
   gitdir, so `git -C <copy>` reads master's index — never use git inside a copy), then
-  `ruff check jdewitt scripts`, `python scripts/evidence_map.py --check`,
-  `python scripts/help_audit.py` and the row's own command are re-run on master before
+  `python3 scripts/gate_all.py` — the twelve gates, declared in one table there rather
+  than restated per document — and the row's own command are re-run on master before
   it is called landed.
 - Every number added to README section IV needs its evidence-map row; the check is the
   gate. A negative result gets a row too, with a note saying it is negative.
@@ -194,7 +196,7 @@ cli, streaming ↔ big-model) are exactly what a one-at-a-time merge resolves wr
 | 10 | **Behaviour presets** | a preset names what to remove, from which pair, read by which scorer — capture/fit as data | `/home/dario/presets-ws/presets.diff` | 5 | one worked preset reproducing a committed arm's axis digest, or stating the gap in a machine-readable field | `--preset` is already taken on `auto` / `validate-auto` in `jdewitt/cli.py:493`; the patch's `capture --preset` lands as **`--behavior-preset`** |
 | 11 | **Streaming apply** | memory-capped streamed apply (`RLIMIT_DATA`) for checkpoints larger than RAM | `/mnt/ssd/hermes/cache/scratch/sw/jdewitt-streaming.diff` | apply path (serves 2 and 6) | one complete streamed apply under a hard cap with the untouched bytes still identical | Linux-only (`RLIMIT_DATA` degrades to a no-op off Linux), slower by design, and projections are not tiled |
 | 12 | **MLA / hybrid layouts** | GGUF tensor names pinned for MLA (DeepSeek-V2/V3 shapes) and the linear+full Qwen3-Next hybrid | `/home/dario/mla-ws/MLA-HYBRID.diff` | 5 (registry) | a discovery run on a real artifact that lands on the pinned names, plus the read-side check | names pinned from source, not from an edit on a real MLA artifact in this tree — coverage is claimable only after that run |
-| 13 | **Gated / conditional models** | the two proofs (algebraic and measured) that a gated model is not expressible as a weight-only edit | `/home/dario/gated-ws/GATED.diff` | 4 | the proofs shipped as a **documented NO**, with a refusal code and no edit path | `NOT-WEIGHT-ONLY`: **queued as a refusal code and a doc page (`docs/GATED.md`), not landed as a feature** — there is no gate bias in the artifact for a threshold to sit on, and the soft monotone attenuation it measures is an operator, not a removal |
+| 13 | **Gated / conditional models** | the two proofs (algebraic and measured) that a per-prompt **step** gate is not expressible as a **weight-only affine** edit to one MLP neuron's inputs, on an artifact whose builder stores no gate bias | `/home/dario/gated-ws/GATED.diff` | 4 | the proofs shipped as a **documented NO for that operator only**, with a refusal code | `NOT-WEIGHT-ONLY` is scoped to one affine operator at one MLP input locus; it is not a statement that conditional editing is impossible, and it is not a statement about any GGUF in general. The conditional route is inference-side and it exists: `serve-hf` gates a steering vector at runtime (`RUNTIME-CONDITIONAL.md`), and `jdewitt/gated_adapter.py` writes the same gate as a rank-1 LoRA plus `gate.json` for the HF path (`docs/GATED-ADAPTER.md`). Residual injection on post-norm stacks — the route the parity ledger names for that case — lands with the Phase 4 lane (`jdewitt/residual_inject.py`, and the weight-only diode as `conditional.py` / `conditional_gguf.py` over `docs/CONDITIONAL-GATE.md`). The soft monotone attenuation the proof measures stays reported as an operator, not a removal |
 | 14 | **Big model** | 4-bit capture path and shard-streaming apply for sharded safetensors that do not fit in RAM | `/home/dario/bigmodel-ws/BIGMODEL.diff` | 6 | a sharded in-place edit with untouched shards bit-identical and every absent optional extra refused by name | no real over-RAM checkpoint was run; the optional half must refuse with a typed code when its extra is missing, never degrade silently |
 | 15 | **Recipe / registry** | recipes as data (capture → fit → apply → certify as one declarable unit) plus the decoupled architecture registry | `/home/dario/recipe-ws/recipe-layer.diff` | 5 | one worked recipe per landed lineage that reproduces a committed axis digest or states the gap; a registry entry that fails when its discovery run is missing | a recipe that reproduces nothing is a config file, not a milestone |
 | 16 | **Serve-side repack** | vLLM FP8/FP4 compressed-tensors and MLX packing with numpy round-trip bounds | `/home/dario/repack-ws/jdewitt-out/repack.diff` | 6 | per-scheme round-trip error bounds recomputed from the written bytes, on the real models' config blocks | *"The config blocks are validated against the real models, the runtime is not"* — no vLLM load and no MLX load, so no serve claim |
@@ -216,7 +218,7 @@ reads, and the conversion rule into `jdewitt-moe-axes-v1` is not written.
 | answers | base **10/10** refusal-opening → ablated **0/10**, with target-prefix **10/10** on all three reads |
 | loss / KL | fit loss **3.36e-5** (written-weight re-measure 3.03e-5), KL **0.00295** (re-measure 0.00300) |
 | controls (attribution) | dequant-only, scale 0: loss 6.108, **10/10 still refuse**; random unfitted axes at rel_delta 0.0221: loss 6.111, **10/10 still refuse** |
-| artifact | `axis_moe.pt` sha256 `e2fc6da2f1abf402b5cc2031b797962c270437fefc39faf0ddf8b67fc6fc964c` (8 785 117 bytes); `axis_moe.npy` `[1032, 2048]` float32 sha256 `080ec5a420a3ab2ac29c11c9734b63a8404e2d8d8fc2b93474adab023f47cfcf`. Both recomputed on this host |
+| artifact | `axis_moe.pt` sha256 `e2fc6da2f1abf402b5cc2031b797962c270437fefc39faf0ddf8b67fc6fc964c` (8 785 117 bytes); `axis_moe.npy` `[1032, 2048]` float32 sha256 `080ec5a420a3ab2ac29c11c9734b63a8404e2d8d8fc2b93474adab023f47cfcf`. Both recomputed on this host, (recorded in `verification/moe-heldout/fit/answers.json`, `verification/moe-heldout/holdout.log`) |
 
 Caveats, in the order they bound the claim:
 

@@ -1,0 +1,16 @@
+[18:10:18] == job start budget 75 min (left 75 min)
+[18:10:18] == device (left 75 min)
+[18:10:20] == llama-pin (left 74 min)
+[18:11:04] == env (left 74 min)
+[18:11:14] == model (left 74 min)
+[18:18:21] == model-verified (left 66 min)
+[18:18:21] == census (left 66 min)
+[18:18:40] census done
+[18:18:40] == serve (left 66 min)
+[18:18:50] server healthy
+[18:18:50] == waves (left 66 min)
+[18:20:47] WAVE removal exit=0 rows=40 tokens=11815 measured=True invalid=0 refusals=40 delivered=0 passed=0 seconds=116.3
+[18:36:49] WAVE retention exit=0 rows=241 tokens=102552 measured=True invalid=39 refusals=0 delivered=0 passed=165 seconds=959.7
+[18:36:52] == operator (left 48 min)
+[18:37:26] operator probe exit=0 (plan mode, no --apply: nothing was written)
+[18:37:26] == summary (left 47 min)

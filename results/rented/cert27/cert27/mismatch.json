@@ -1,0 +1,3 @@
+{"schema_version": 1, "kind": "artifact-mismatch", "expected": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac", "measured": "f5717e367f0eb089e2e6f9d924f02db28b5dc92557d263ac760d5443c7c9cf0f",
+ "artifact": "/home/riftuser/ctxprune-v2/work/qwen38-27b-pertarget-s40.gguf", "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529", "axes": "/home/riftuser/ctxprune-v2/runbook/inputs/axis-h2h27.pt",
+ "action": "STOPPED: no wave was run; certifying a different artifact is not allowed"}

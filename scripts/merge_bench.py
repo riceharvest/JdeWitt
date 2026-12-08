@@ -218,15 +218,15 @@ def _purge_cache(root: Path) -> None:
 
 
 def bench(args) -> tuple[dict, str]:
-    import torch
     from jdewitt.answers import atomic_json
+    from jdewitt.safeio import load_axis
 
     artifact = Path(args.artifact)
     axes_path = Path(args.axes)
     for candidate in (artifact, axes_path):
         if not candidate.is_file():
             raise SystemExit(f'{candidate} does not exist')
-    payload = torch.load(axes_path, map_location='cpu', weights_only=False)
+    payload = load_axis(axes_path)
     if args.axes_key not in payload:
         raise SystemExit(f'{axes_path} has keys {sorted(payload)}, not {args.axes_key!r}')
     axes = payload[args.axes_key]

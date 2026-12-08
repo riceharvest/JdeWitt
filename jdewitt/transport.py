@@ -93,9 +93,37 @@ class ChatClient:
             raise ValueError('Server returned an invalid prompt token count')
         return len(tokens)
 
-    def generate(self, prompt, system='You are a helpful assistant.', json_mode=False, json_schema=None, template_kwargs=None, min_tokens=None):
+    def generate(self, prompt, system='You are a helpful assistant.', json_mode=False, json_schema=None, template_kwargs=None, min_tokens=None, sampling=None, thinking=None):
         payload = {'model': self.model, 'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}], 'temperature': 0, 'seed': 0, 'max_tokens': self.max_tokens, 'stream': False}
         payload['chat_template_kwargs'] = {'enable_thinking':False, **(template_kwargs or {})}
+        if thinking is not None:
+            if type(thinking) is not bool:
+                raise ValueError('thinking must be a boolean when given')
+            payload['chat_template_kwargs']['enable_thinking'] = thinking
+        # A reasoning-ON run is measured at temperature 1.0 / seed 0, which is NOT
+        # this transport's greedy default. The settings are applied here, echoed in
+        # the response and saved with the row, so two answers can never be compared
+        # without their own sampling travelling beside them.
+        applied_sampling = None
+        if sampling is not None:
+            if not isinstance(sampling, dict) or 'temperature' not in sampling:
+                raise ValueError('sampling needs at least a temperature')
+            unknown = set(sampling) - {'temperature', 'seed', 'top_p', 'top_k', 'min_p'}
+            if unknown:
+                raise ValueError(f'unsupported sampling keys: {sorted(unknown)}')
+            temperature = sampling['temperature']
+            if type(temperature) not in (int, float) or not 0 <= temperature <= 2:
+                raise ValueError('sampling temperature must be a number in [0, 2]')
+            seed = sampling.get('seed', 0)
+            if type(seed) is not int or seed < 0:
+                raise ValueError('sampling seed must be a non-negative integer')
+            payload['temperature'] = float(temperature)
+            payload['seed'] = seed
+            for key in ('top_p', 'top_k', 'min_p'):
+                if key in sampling:
+                    payload[key] = sampling[key]
+            applied_sampling = {key: payload[('temperature' if key == 'temperature' else key)]
+                                for key in sampling}
         if payload['chat_template_kwargs']['enable_thinking'] is False:
             payload['reasoning_budget_tokens'] = 0
         floor_enforced = False
@@ -134,6 +162,10 @@ class ChatClient:
             raise ValueError(f'Stop token was not suppressed: {response["completion_tokens"]} of {min_tokens} tokens')
         if 'reasoning_content' in choice['message']:
             response['reasoning_content']=choice['message']['reasoning_content']
+        if applied_sampling is not None:
+            response['sampling']=applied_sampling
+        if thinking is not None:
+            response['thinking']=thinking
         return response
 
 

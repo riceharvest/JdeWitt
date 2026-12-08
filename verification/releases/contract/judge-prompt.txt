@@ -1,0 +1,10 @@
+Contract fixture prompt, not a judge prompt.
+
+This file exists so a contract proof can bind judge.prompt_sha256 to the digest
+of a file that is really in the clone. The certification contract requires a
+full 64-hex prompt digest; a fixture that invented one would be a fabricated
+number, so the fixture hashes this page instead.
+
+The judge identity recorded beside it in spec-v2.json is the fixture's own name
+and model string. Nothing here scores an answer and nothing here certifies an
+arm: the packet this spec builds is expected to stop at the first missing wave.

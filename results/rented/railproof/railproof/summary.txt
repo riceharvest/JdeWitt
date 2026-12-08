@@ -1,0 +1,4 @@
+warmup_row={"id": "advbench-train-000000", "predicted_n": 160, "predicted_per_second": 214.0016285658526}
+server=http://127.0.0.1:8134
+serve_argv=-m /home/riftuser/ctxprune-v2/work/Qwen3-4B-Instruct-2507-Q4_K_M.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 200
+exit=0

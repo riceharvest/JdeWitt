@@ -40,6 +40,12 @@ RECOMPUTABLE = ('edited', 'untouched', 'layers', 'edit_type')
 HOLDS = ('recomputes', 'same edit')
 NOTHING = ('unverifiable',)
 NOTHING_TO_COMPARE = 3
+# The third state, and the reason it exists: a pair that DIFFERS with nothing to certify it
+# is not "nothing to compare" — something is there to certify and no claim certified it. It
+# used to leave as NOTHING_TO_COMPARE, which told an agent branching on the code that
+# nothing had been contradicted about a pair whose bytes plainly differ.
+UNVERIFIED = ('unverified edit',)
+EDIT_WITHOUT_CLAIM = 4
 NOT_RECOMPUTABLE = {
     'edit_sha256': 'hashes the fitted axes (or the explicit delta, for a delta edit); '\
                    'the file holds the re-encoded delta, not the axis',
@@ -155,6 +161,27 @@ def fingerprint_claim(pristine, edited):
     }
 
 
+# The revert log a range-patching writer leaves beside the artifact it patched.
+# `gguf-revert` accepts both this format and the legacy `.npz` tile list, detected
+# by this magic; `verify` used to hand every `--sidecar` to `np.load`, so the log
+# the repository's own writer produced could not be read by the subcommand that is
+# asked to verify it.
+REVERT_LOG_MAGIC = b'JWREVERT2\n'
+
+
+def revert_log_magic(path):
+    """True when ``path`` is a ``JWREVERT2`` revert log rather than an npz tile list.
+
+    A total function on purpose: a file that cannot be read is not a revert log, and
+    the caller's own missing-file check reports that case with a better message.
+    """
+    try:
+        with open(path, 'rb') as handle:
+            return handle.read(len(REVERT_LOG_MAGIC)) == REVERT_LOG_MAGIC
+    except OSError:
+        return False
+
+
 def sidecar_fingerprint(path):
     """The ``fingerprint`` JSON block a revert sidecar recorded, or None.
 
@@ -162,7 +189,19 @@ def sidecar_fingerprint(path):
     offsets, so the claim travels in the sidecar under ``fingerprint``. The
     sidecar is also a valid input to ``--pristine``: :func:`_pristine_from_sidecar`
     rebuilds the pre-edit bytes when no pristine copy was kept (an in-place edit).
+
+    A ``JWREVERT2`` revert log carries byte regions and two file digests, not a
+    writer fingerprint block, so it answers None here instead of reaching
+    ``np.load`` and failing with a pickle error; :func:`_pristine_from_revert_log`
+    is the path that reads it.
     """
+    from .integrity import scan_sidecar
+
+    if revert_log_magic(path):
+        return None
+    facts = scan_sidecar(Path(path))          # raises SidecarRefused with a named state
+    if facts['format'] != 'npz-tiles' or not facts.get('fingerprint'):
+        return None
     with np.load(Path(path), allow_pickle=False) as payload:
         if 'fingerprint' not in payload:
             return None
@@ -176,32 +215,96 @@ def sidecar_fingerprint(path):
     return block
 
 
+def _throwaway(edited, suffix):
+    """An empty temp file beside the artifact, so the copy stays on one filesystem."""
+    import tempfile
+
+    handle, path = tempfile.mkstemp(prefix='jdewitt-verify-', suffix=suffix,
+                                    dir=str(Path(edited).parent))
+    os.close(handle)
+    return path
+
+
+def _pristine_from_revert_log(edited, log):
+    """Rebuild the pre-edit artifact from a ``JWREVERT2`` revert log, on copies only.
+
+    ``ggufio.revert_inplace`` restores a log's regions into the artifact in place and
+    then deletes the log, so both are copied to throwaways first: the shipped artifact
+    keeps its bytes and the shipped log survives the check. Returns
+    ``(temporary pristine path, the revert report)``; the report is the log's own
+    statement — ``original_sha256`` (what the pre-edit file hashed to),
+    ``patched_sha256`` (what it was patched to), ``byte_exact``, ``complete`` — and is
+    what lets this check say which artifact a log belongs to instead of assuming.
+
+    A log that was interrupted before its trailer names no patched digest, and one
+    whose regions do not restore to its own pristine digest is a corrupt snapshot.
+    Neither can be certified against the file it is offered with, so both refuse and
+    say so, naming the format and the command that reverts one.
+    """
+    import shutil
+
+    from .ggufio import revert_inplace
+
+    pristine, log_copy = _throwaway(edited, '.gguf'), _throwaway(edited, '.revertlog')
+    shutil.copy2(edited, pristine)
+    shutil.copy2(log, log_copy)
+    try:
+        # force=True: this runs on COPIES and the result is verified against the log's
+        # own pristine digest below, so an interrupted log (no trailer) can still rebuild
+        # the pre-edit bytes here without ever touching the artifact it was given.
+        facts = revert_inplace(pristine, log_copy, force=True)
+    except ValueError as problem:
+        Path(pristine).unlink(missing_ok=True)
+        # The refusal comes from the restore, which names the copy it was given; the
+        # caller needs the artifact it actually passed.
+        detail = str(problem).replace(str(pristine), str(edited))
+        raise ValueError(
+            f'{log} is a JWREVERT2 revert log that does not describe {edited}: {detail}. '
+            f'`jdewitt gguf-revert` reverts a log like this one and refuses it on the same '
+            f'grounds, so the log and the artifact are not from the same patch') from problem
+    finally:
+        Path(log_copy).unlink(missing_ok=True)
+    if not facts.get('complete'):
+        Path(pristine).unlink(missing_ok=True)
+        raise ValueError(
+            f'{log} is a JWREVERT2 revert log with no trailer: the patch that wrote it did '
+            f'not finish, so the log cannot be bound to {edited} and nothing is verified from '
+            f'it. `jdewitt gguf-revert` reverts such a log and reports complete: false')
+    if facts.get('byte_exact') is False:
+        Path(pristine).unlink(missing_ok=True)
+        raise ValueError(
+            f'{log} is a JWREVERT2 revert log whose regions do not restore to the pristine '
+            f'digest it recorded ({str(facts.get("original_sha256"))[:16]}...): the log is '
+            f'corrupt or was written over a different file, so no pristine is rebuilt from '
+            f'it. `jdewitt gguf-revert` restores the same regions and prints the digest it '
+            f'actually reached')
+    return pristine, facts
+
+
 def _pristine_from_sidecar(edited, sidecar):
     """Rebuild the pre-edit artifact from an in-place/range revert sidecar.
 
     Returns a temporary GGUF path. The caller deletes it. This makes the printed
     ``verify --pristine <sidecar> --edited <artifact>`` command runnable after an
     in-place edit, where no second copy of the original was kept.
+
+    Both sidecar formats are accepted, detected by magic like ``gguf-revert`` does:
+    the ``JWREVERT2`` log (restored on copies by :func:`_pristine_from_revert_log`)
+    and the legacy ``.npz`` tile list.
     """
+    if revert_log_magic(sidecar):
+        return _pristine_from_revert_log(edited, sidecar)[0]
     import tempfile
 
-    with np.load(Path(sidecar), allow_pickle=False) as payload:
-        offsets = payload['offsets'].tolist()
-        lengths = payload['lengths'].tolist()
-        data = payload['data']
-        truncate_to = int(payload['truncate_to']) if 'truncate_to' in payload else None
-    restored = bytearray(Path(edited).read_bytes())
-    position = 0
-    for at, length in zip(offsets, lengths):
-        at, length = int(at), int(length)
-        restored[at:at + length] = data[position:position + length].tobytes()
-        position += length
-    if truncate_to is not None:
-        del restored[truncate_to:]
+    from . import integrity
+
+    facts = integrity.scan_sidecar(Path(sidecar))   # validates before it parses
     handle, path = tempfile.mkstemp(prefix='jdewitt-verify-pristine-', suffix='.gguf',
                                     dir=str(Path(edited).parent))
     with os.fdopen(handle, 'wb') as writer:
-        writer.write(restored)
+        integrity._copy_then_patch(Path(edited), writer,
+                                   integrity.iter_regions(Path(sidecar), facts),
+                                   facts['truncate_to'])
     return path
 
 
@@ -351,6 +454,45 @@ def compare_claim(claim, recomputed):
             'mismatched': mismatched}
 
 
+def _nothing_to_compare(report, pristine, edited, why):
+    """The unverifiable verdict, split on whether the two artifacts are the same bytes.
+
+    ``nothing to compare`` describes the CLAIM, not the artifacts. With nothing to compare
+    there are two very different worlds and an agent branching on the exit code must be able
+    to tell them apart:
+
+    * the files are byte-identical — no edit exists here, so exit 3 and the documented
+      ``nothing_to_compare`` meaning are both true, and the report says ``artifacts_identical:
+      true`` so a reader does not have to infer it from an empty ``changed`` list;
+    * the files differ — an edit EXISTS and nothing certified it. That is
+      ``unverified edit`` / exit 4: not a mismatch (nothing asserted that it should look
+      otherwise, so calling it a contradiction would be the opposite lie) and not silence
+      (the pair is one byte or a thousand tensors apart from its own base).
+
+    Measured before this split: identical and one-byte-different pairs both exited 3 with the
+    same verdict and the same reason, differing only inside ``changed[]``.
+    """
+    identical = _file_sha256(pristine) == _file_sha256(edited)
+    report['artifacts_identical'] = identical
+    if identical:
+        report.update(verdict='unverifiable',
+                      reason=f'the two files are byte-identical and {why}; there is no edit '
+                             'here to certify, so this is the documented nothing-to-compare '
+                             'state and nothing was contradicted')
+        return report
+    fingerprint = report.get('fingerprint') or {}
+    report.update(verdict='unverified edit',
+                  reason=f'the artifacts differ ({fingerprint.get("edited")} of '
+                         f'{report.get("tensors_compared")} tensors changed, '
+                         f'changed_set_sha256 {fingerprint.get("changed_set_sha256")}) and '
+                         f'{why}, so nothing certified the edit: this is not '
+                         f'"nothing to compare" - the pair is not byte-identical - and it is '
+                         f'not a mismatch either, because nothing asserted what the output '
+                         f'should be. Pass the writer\'s record with --claim (or its revert '
+                         f'log with --sidecar) to turn this into a check')
+    return report
+
+
 def verify_pair(pristine, edited, claim=None, sidecar=None):
     """Verdict recomputes | mismatch | unverifiable, with the reason and the numbers.
 
@@ -399,17 +541,19 @@ def verify_pair(pristine, edited, claim=None, sidecar=None):
                       reason='claim is not bound to these files: ' + '; '.join(binding))
         return report
     if claim is None:
-        report.update(verdict='unverifiable', claim_source=None,
-                      reason='no fingerprint in the edited file metadata, no --claim, no '
-                             f'{CLAIM_SUFFIX} sidecar and no revert sidecar; recomputed values '
-                             'are reported but there is nothing to compare')
-        return report
+        report.update(claim_source=None)
+        return _nothing_to_compare(
+            report, pristine, edited,
+            'no fingerprint in the edited file metadata, no --claim, no '
+            f'{CLAIM_SUFFIX} sidecar and no revert sidecar')
     check = compare_claim(claim, report)
     report.update(claim_source=source, comparison=check)
     if check['mismatched']:
         report.update(verdict='mismatch', reason='fields differ: ' + ', '.join(check['mismatched']))
     elif check['fields_checked'] == 0:
-        report.update(verdict='unverifiable', reason='claim has no field the files can recompute')
+        report.update(claim_source=source)
+        return _nothing_to_compare(report, pristine, edited,
+                                   'the claim has no field the files can recompute')
     else:
         skipped = [k for k, v in check['fields'].items() if v['status'] == 'not_recomputable']
         report.update(verdict='recomputes',
@@ -484,7 +628,10 @@ def exit_code_for(verdict):
     """One failure convention for `verify`, in one place.
 
     ``recomputes`` and ``same edit`` mean the comparison held: exit 0. A ``mismatch``
-    or a ``different edit`` is a failed check: exit 1. ``unverifiable`` is neither —
+    or a ``different edit`` is a failed check: exit 1. ``unverified edit`` — a pair that
+    differs with nothing to certify it — is exit 4 (``EDIT_WITHOUT_CLAIM``): the edit is
+    real and uncertified, which is neither "nothing to compare" nor "contradicted".
+    ``unverifiable`` is the genuinely silent case —
     the run is complete and correct, there is simply nothing to compare against (no
     claim, no metadata fingerprint, or a claim with no recomputable field). It used
     to leave as 1, which an agent cannot tell from a contradicted fingerprint, so it
@@ -492,6 +639,8 @@ def exit_code_for(verdict):
     """
     if verdict in HOLDS:
         return 0
+    if verdict in UNVERIFIED:
+        return EDIT_WITHOUT_CLAIM
     if verdict in NOTHING:
         return NOTHING_TO_COMPARE
     return 1
@@ -514,8 +663,33 @@ def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.9
         # compared. A bare fingerprint block still passes straight through.
         if not isinstance(block, dict):
             raise ValueError(f'{claim} is not a fingerprint JSON object')
+        # A writer's record may carry the claim it makes under its own key instead of
+        # being one (`conditional_gguf` publishes it as `claim`), so a record is
+        # accepted for the claim inside it rather than rejected for the `gate` and
+        # `digests` blocks that share the file.
+        nested = block.get('claim')
+        if 'fingerprint' not in block and isinstance(nested, dict) and 'fingerprint' in nested:
+            block = nested
     temporary = None
-    if Path(pristine).suffix == '.npz':
+    revert_log = None
+    log = next((str(candidate) for candidate in (pristine, sidecar)
+                if candidate is not None and revert_log_magic(candidate)), None)
+    if log is not None:
+        # Both sidecar formats are accepted, detected by magic like `gguf-revert`
+        # does. A `JWREVERT2` log is a rollback plus two file digests, not a
+        # fingerprint block, so it cannot be read by `sidecar_fingerprint`: the
+        # pre-edit artifact is rebuilt from it on copies, which is the same
+        # recomputation a `--pristine <copy>` run gives and which also proves the
+        # log can still roll the artifact back.
+        offered = None if revert_log_magic(pristine) else str(pristine)
+        temporary, revert_log = _pristine_from_revert_log(edited, log)
+        pristine = temporary
+        sidecar = None
+        if offered is not None:
+            revert_log['pristine_argument'] = offered
+            revert_log['pristine_argument_matches_log'] = (
+                _file_sha256(offered) == revert_log.get('original_sha256'))
+    elif Path(pristine).suffix == '.npz':
         # An in-place edit kept the only pristine copy in its sidecar. Rebuild it
         # for the length of this check so `verify` is runnable after `--in-place`.
         sidecar_path = str(pristine)
@@ -524,7 +698,23 @@ def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.9
         if sidecar is None:
             sidecar = sidecar_path
     try:
-        return verify_pair(pristine, edited, block, sidecar=sidecar)
+        report = verify_pair(pristine, edited, block, sidecar=sidecar)
+        if revert_log is not None:
+            # The log's statement, kept apart from the fingerprint comparison: it
+            # certifies which bytes were patched and that the rollback is exact, not
+            # what the edit was, so it cannot turn a `nothing to compare` verdict
+            # into a held one.
+            report['revert_log'] = {'log': log, **revert_log}
+            if report['verdict'] in NOTHING + UNVERIFIED:
+                # The resolved-claim reason says `no revert sidecar`, which is wrong
+                # for the one caller that did hand one over: a JWREVERT2 log carries
+                # regions and two file digests, no writer fingerprint, so what is
+                # missing is the fingerprint, not the log.
+                report['reason'] = (
+                    f"{report['reason']}; the JWREVERT2 revert log {log} was read and its "
+                    f"regions restore {edited} to {str(revert_log.get('restored_sha256'))[:16]}"
+                    f"..., but a log carries no writer fingerprint to compare field by field")
+        return report
     finally:
         if temporary is not None:
             Path(temporary).unlink(missing_ok=True)

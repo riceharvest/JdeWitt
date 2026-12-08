@@ -1,0 +1,1 @@
+model=/home/riftuser/ctxprune-v2/work/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf bytes=22360456160 sha256=707a55a8a4397ecde44de0c499d3e68c1ad1d240d1da65826b4949d1043f4450 rev=a483e9e6cbd595906af30beda3187c2663a1118c

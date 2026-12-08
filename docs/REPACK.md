@@ -1,5 +1,7 @@
 # Serve-side repack: vLLM FP8/FP4 and MLX, with measured round-trip bounds
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 `export-hf` writes the direction this tool already edits (GGUF → HF safetensors). Neither
 serving stack the lab deploys reads that directory: vLLM wants a compressed-tensors FP8 or
 FP4 checkpoint, MLX wants its own uint32-packed layout and its own `format: mlx` metadata.
@@ -295,7 +297,7 @@ emits that warning is on the path in this version, so the absence is real, not a
 log). Export audit: `weight_scale` `F8_E4M3` on 168/168 tensors, 168
 `weight_global_scale` tensors, fused-group globals shared 48/48 (q/k/v and gate/up
 byte-identical within each layer), no scale params on ignored modules. Export sha
-`49081bc0e33e4479e37918995372e4088369fa1ba4f4048ba625e843df8101d1`, regenerated
+`49081bc0e33e4479e37918995372e4088369fa1ba4f4048ba625e843df8101d1`, regenerated (recorded in `verification/vllm-load-gate/nvfp4-load-gate.json`)
 deterministically from the fixed writer, and the gate record is
 `verification/vllm-load-gate/nvfp4-load-gate.json`. The default FlashInfer backend's
 sm_120 JIT build is an environment limit on that slot; the same weights on Marlin (the

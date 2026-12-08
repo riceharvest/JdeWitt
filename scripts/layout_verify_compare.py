@@ -20,7 +20,6 @@ import mmap
 import re
 
 import numpy as np
-import torch
 from gguf import GGUFReader
 
 from jdewitt.ggufio import axis_delta, decode_values
@@ -52,7 +51,9 @@ def main() -> int:
 
     axis = None
     if args.axes:
-        payload = torch.load(args.axes, map_location='cpu', weights_only=False)
+        from jdewitt.safeio import load_axis
+
+        payload = load_axis(args.axes)
         axis = (payload.get(args.axes_key, payload.get('axes', payload))
                 if isinstance(payload, dict) else payload).detach().float().numpy()
 

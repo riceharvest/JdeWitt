@@ -310,12 +310,11 @@ def _family(meta):
 
 
 def load_records(path):
+    from .safeio import RecordsUnreadable, load_records as load_records_safe
     try:
-        import torch
-    except ImportError as exc:  # pragma: no cover - depends on the interpreter
-        raise SystemExit("reading --records needs torch; the self-check does not "
-                         "(JDEWITT_RDO_BACKEND=python runs the fit in stdlib float64)") from exc
-    state = torch.load(path, map_location="cpu", weights_only=False)
+        state = load_records_safe(path)
+    except RecordsUnreadable as error:
+        raise SystemExit(f'{error.code}: {error.detail}') from error
     records = state["records"] if isinstance(state, dict) and "records" in state else state
     return records
 

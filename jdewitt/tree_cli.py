@@ -4,7 +4,6 @@ from dataclasses import asdict
 from importlib.metadata import version
 import json
 from pathlib import Path
-import pickle
 import re
 import time
 
@@ -16,11 +15,12 @@ from .tree_config import read_tree_config, validate_model_identity
 
 def _upstream_lens(path, identity, expected=None):
     import torch
+    from .safeio import SafeLoadError, load_checkpoint
     try:
         # Memory-map the fitted lens, not model weights. Do not eagerly copy a
         # whole multi-GB lens into RAM just to select several checkpoints.
-        payload = torch.load(path, map_location='cpu', weights_only=True, mmap=True)
-    except (pickle.UnpicklingError, EOFError, TypeError) as error:
+        payload = load_checkpoint(path, mmap=True)
+    except SafeLoadError as error:
         raise ValueError('Invalid safe upstream Jacobian lens tensor file') from error
     if (not isinstance(payload, dict) or set(payload) != {'J', 'n_prompts', 'source_layers', 'd_model'}
             or type(payload['d_model']) is not int or payload['d_model'] != identity['hidden_size']):
@@ -63,8 +63,9 @@ def bind_lens(lens_file, model_identity, output):
 def load_action_bank(path, model_identity, checkpoints):
     """Portable direction evidence only. This never loads/offloads model weights."""
     import torch
+    from .safeio import load_checkpoint
     from .tree_search import Action, _basis_ok
-    payload = torch.load(path, map_location='cpu', weights_only=True, mmap=True)
+    payload = load_checkpoint(path, mmap=True)
     if (not isinstance(payload, dict) or set(payload) != {'model_identity', 'actions'}
             or payload['model_identity'] != model_identity or not isinstance(payload['actions'], dict)
             or not payload['actions']):

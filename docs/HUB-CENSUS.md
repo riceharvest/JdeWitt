@@ -1,5 +1,7 @@
 # Hub census and adapter triage
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 Census artifact `verification/hub-census/2026-11-26.json`: taken 2026-11-26T17:28:06Z (2026-Q4), sha256 `701d2e28000cd448461fe51e47820d7679393413ac5344f3981fde1161131d25`.
 
 137 text-generation repositories checked across 21 publishers (created since 2026-08-01, cap 40 per publisher); 13 derived GGUF/MLX artifacts skipped; 22 model types seen; 0 author errors. Installed transformers 5.20.0; latest published on PyPI 5.24.1.

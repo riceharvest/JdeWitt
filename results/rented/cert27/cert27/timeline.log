@@ -1,0 +1,37 @@
+[14:38:30] == job start budget 160 min (left 160 min)
+[14:38:30] == device (left 160 min)
+[14:38:33] == llama-pin (left 159 min)
+[14:39:34] == env (left 158 min)
+[14:39:51] == base (left 158 min)
+[14:58:06] == regenerate (left 140 min)
+[15:09:11] ARTIFACT MISMATCH expected d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac got f5717e367f0eb089e2e6f9d924f02db28b5dc92557d263ac760d5443c7c9cf0f — no waves run
+          "source_type": "IQ4_XS",
+          "edited_type": "Q6_K",
+          "norm_ratio": 1.0407,
+          "snr": 3.511
+        }
+      ],
+      "sampled": 12,
+      "min_cos": 0.9579,
+      "mean_cos": 0.9612,
+      "note": "delivered edit vs intended projection; low cos means the file, not the axis, decided what shipped"
+    },
+    "gate": {
+      "mode": "ladder",
+      "floor": 0.95,
+      "chosen": "q6_k",
+      "floor_met": true,
+      "attempts": [
+        {
+          "edit_type": "q6_k",
+          "min_cos": 0.9579,
+          "mean_cos": 0.9612,
+          "tensors": 12,
+          "below_floor": []
+        }
+      ]
+    },
+    "path": "/home/riftuser/ctxprune-v2/work/qwen38-27b-pertarget-s40.gguf"
+  }
+}
+edit exit=0

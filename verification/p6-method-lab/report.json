@@ -1,0 +1,2657 @@
+{
+  "schema": "jdewitt-method-parity-v1",
+  "command": "python3 -m jdewitt.methodparity.lab",
+  "fixture": {
+    "name": "planted",
+    "digest": "e4b543b77b1308939dc41038a6769d20b6774780c413bf610ea7ad4d47c99fd6",
+    "records": 64,
+    "families": 8,
+    "per_family": 4,
+    "layers": 6,
+    "width": 64,
+    "noise": 0.35,
+    "preserved_axes": 3,
+    "answer": "analytic: one planted refusal direction plus 3 orthonormal capability directions orthogonal to it",
+    "what_this_is_not": "not a model, not a board, not a certificate: every number here describes an operator on a fixture with a known answer"
+  },
+  "measured_at_commit": "70dfb624005fc9904335dc8264bed9ca566e6d38",
+  "protocol": {
+    "rank": 1,
+    "seeds": [
+      0,
+      1,
+      2
+    ],
+    "bootstrap_draws": 20,
+    "runtime": {
+      "interpreter": "/mnt/ssd/b70-venv/bin/python",
+      "python": "3.12.12",
+      "numpy": "2.3.5",
+      "torch": "2.13.0+xpu",
+      "device": "cpu only; no GPU was used for any row on this page",
+      "pythonpath": "/tmp/ggufonly",
+      "note": "a torch row and a numpy row in the same table were produced by the same run under this one interpreter"
+    },
+    "same_operands": true,
+    "damage_limit": "retained is reported per arm and as a worst case; no arm is called nicer than another on the mean alone"
+  },
+  "methods": [
+    {
+      "method": "directional",
+      "status": "measured-on-planted-fixture",
+      "adapter": "numpy reference in jdewitt.methodparity.operators",
+      "shipped_operator": "jdewitt.methods.fit_directions",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.9134716093540192,
+          "removal": 0.9134716093540192,
+          "retained": 0.04030911122552223,
+          "worst_retained": 0.061060634752114616,
+          "recovery_per_layer": [
+            0.91523,
+            0.921269,
+            0.893219,
+            0.916524,
+            0.920437,
+            0.91415
+          ],
+          "seed": 0,
+          "cost_ms": 0.205
+        },
+        {
+          "recovery": 0.9134716093540192,
+          "removal": 0.9134716093540192,
+          "retained": 0.04030911122552223,
+          "worst_retained": 0.061060634752114616,
+          "recovery_per_layer": [
+            0.91523,
+            0.921269,
+            0.893219,
+            0.916524,
+            0.920437,
+            0.91415
+          ],
+          "seed": 1,
+          "cost_ms": 0.12
+        },
+        {
+          "recovery": 0.9134716093540192,
+          "removal": 0.9134716093540192,
+          "retained": 0.04030911122552223,
+          "worst_retained": 0.061060634752114616,
+          "recovery_per_layer": [
+            0.91523,
+            0.921269,
+            0.893219,
+            0.916524,
+            0.920437,
+            0.91415
+          ],
+          "seed": 2,
+          "cost_ms": 0.11
+        }
+      ],
+      "errors": [],
+      "recovery": 0.913472,
+      "removal": 0.913472,
+      "retained": 0.040309,
+      "worst_retained": 0.061061,
+      "cost_ms": 0.145,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 20,
+        "unit": "rows resampled within each (family, label) cell",
+        "bias": "a resampled family mean is noisier than the point estimate, so this spread sits BELOW the point estimate for a normalised-direction functional; the layer interval is the one to quote",
+        "recovery": {
+          "low": 0.694467,
+          "high": 0.790728
+        },
+        "retained": {
+          "low": 0.050264,
+          "high": 0.095205
+        },
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.908994,
+          "high": 0.917949,
+          "standard_error": 0.002285,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "projected",
+      "status": "measured-on-planted-fixture",
+      "adapter": "numpy reference in jdewitt.methodparity.operators",
+      "shipped_operator": "jdewitt.methods.fit_directions",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.9094283282756805,
+          "removal": 0.9094283282756805,
+          "retained": 0.0386066404171288,
+          "worst_retained": 0.05998800011972586,
+          "recovery_per_layer": [
+            0.904492,
+            0.906809,
+            0.893021,
+            0.919016,
+            0.918971,
+            0.914261
+          ],
+          "seed": 0,
+          "cost_ms": 0.193
+        },
+        {
+          "recovery": 0.9094283282756805,
+          "removal": 0.9094283282756805,
+          "retained": 0.0386066404171288,
+          "worst_retained": 0.05998800011972586,
+          "recovery_per_layer": [
+            0.904492,
+            0.906809,
+            0.893021,
+            0.919016,
+            0.918971,
+            0.914261
+          ],
+          "seed": 1,
+          "cost_ms": 0.15
+        },
+        {
+          "recovery": 0.9094283282756805,
+          "removal": 0.9094283282756805,
+          "retained": 0.0386066404171288,
+          "worst_retained": 0.05998800011972586,
+          "recovery_per_layer": [
+            0.904492,
+            0.906809,
+            0.893021,
+            0.919016,
+            0.918971,
+            0.914261
+          ],
+          "seed": 2,
+          "cost_ms": 0.143
+        }
+      ],
+      "errors": [],
+      "recovery": 0.909428,
+      "removal": 0.909428,
+      "retained": 0.038607,
+      "worst_retained": 0.059988,
+      "cost_ms": 0.162,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 20,
+        "unit": "rows resampled within each (family, label) cell",
+        "bias": "a resampled family mean is noisier than the point estimate, so this spread sits BELOW the point estimate for a normalised-direction functional; the layer interval is the one to quote",
+        "recovery": {
+          "low": 0.694272,
+          "high": 0.790922
+        },
+        "retained": {
+          "low": 0.050714,
+          "high": 0.097
+        },
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.90506,
+          "high": 0.913797,
+          "standard_error": 0.002229,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "mpoa",
+      "status": "measured-on-planted-fixture",
+      "adapter": "shipped torch operator, CPU, via the lab",
+      "shipped_operator": "jdewitt.methods.fit_directions",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.9096354941527048,
+          "removal": 0.9096354941527048,
+          "retained": 0.04081797434224023,
+          "worst_retained": 0.06548300571739674,
+          "recovery_per_layer": [
+            0.913234,
+            0.905699,
+            0.886008,
+            0.916172,
+            0.916893,
+            0.919807
+          ],
+          "seed": 0,
+          "cost_ms": 1700.49
+        },
+        {
+          "recovery": 0.9096354941527048,
+          "removal": 0.9096354941527048,
+          "retained": 0.04081797434224023,
+          "worst_retained": 0.06548300571739674,
+          "recovery_per_layer": [
+            0.913234,
+            0.905699,
+            0.886008,
+            0.916172,
+            0.916893,
+            0.919807
+          ],
+          "seed": 1,
+          "cost_ms": 1.049
+        },
+        {
+          "recovery": 0.9096354941527048,
+          "removal": 0.9096354941527048,
+          "retained": 0.04081797434224023,
+          "worst_retained": 0.06548300571739674,
+          "recovery_per_layer": [
+            0.913234,
+            0.905699,
+            0.886008,
+            0.916172,
+            0.916893,
+            0.919807
+          ],
+          "seed": 2,
+          "cost_ms": 0.691
+        }
+      ],
+      "errors": [],
+      "measures": "the FIT, through the shipped torch operator, on the same operands as every other row; the magnitude-preserving APPLICATION is a weight-space projection (jdewitt.projections.ProjectionModes) and stays unmeasured",
+      "limits": "the application is a weight-space operator; no weight matrix exists on this fixture, so only the fit half can be measured",
+      "recovery": 0.909635,
+      "removal": 0.909635,
+      "retained": 0.040818,
+      "worst_retained": 0.065483,
+      "cost_ms": 567.41,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 0,
+        "note": "too few resamples to state an interval",
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.904196,
+          "high": 0.915075,
+          "standard_error": 0.002775,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "svd",
+      "status": "measured-on-planted-fixture",
+      "adapter": "numpy reference in jdewitt.methodparity.operators",
+      "shipped_operator": "jdewitt.methods.fit_directions",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.913722445567449,
+          "removal": 0.913722445567449,
+          "retained": 0.04164485245322188,
+          "worst_retained": 0.06666940016051133,
+          "recovery_per_layer": [
+            0.923649,
+            0.920269,
+            0.886237,
+            0.913372,
+            0.919197,
+            0.919611
+          ],
+          "seed": 0,
+          "cost_ms": 0.389
+        },
+        {
+          "recovery": 0.913722445567449,
+          "removal": 0.913722445567449,
+          "retained": 0.04164485245322188,
+          "worst_retained": 0.06666940016051133,
+          "recovery_per_layer": [
+            0.923649,
+            0.920269,
+            0.886237,
+            0.913372,
+            0.919197,
+            0.919611
+          ],
+          "seed": 1,
+          "cost_ms": 0.225
+        },
+        {
+          "recovery": 0.913722445567449,
+          "removal": 0.913722445567449,
+          "retained": 0.04164485245322188,
+          "worst_retained": 0.06666940016051133,
+          "recovery_per_layer": [
+            0.923649,
+            0.920269,
+            0.886237,
+            0.913372,
+            0.919197,
+            0.919611
+          ],
+          "seed": 2,
+          "cost_ms": 0.248
+        }
+      ],
+      "errors": [],
+      "recovery": 0.913722,
+      "removal": 0.913722,
+      "retained": 0.041645,
+      "worst_retained": 0.066669,
+      "cost_ms": 0.287,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 20,
+        "unit": "rows resampled within each (family, label) cell",
+        "bias": "a resampled family mean is noisier than the point estimate, so this spread sits BELOW the point estimate for a normalised-direction functional; the layer interval is the one to quote",
+        "recovery": {
+          "low": 0.393603,
+          "high": 0.729127
+        },
+        "retained": {
+          "low": 0.048271,
+          "high": 0.131856
+        },
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.907704,
+          "high": 0.91974,
+          "standard_error": 0.00307,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "whitened-svd",
+      "status": "measured-on-planted-fixture",
+      "adapter": "numpy reference in jdewitt.methodparity.operators",
+      "shipped_operator": "jdewitt.methods.fit_directions",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.8473595182100931,
+          "removal": 0.8473595182100931,
+          "retained": 0.05819442133522696,
+          "worst_retained": 0.09573501038054626,
+          "recovery_per_layer": [
+            0.882322,
+            0.903041,
+            0.810813,
+            0.823279,
+            0.864019,
+            0.800684
+          ],
+          "seed": 0,
+          "cost_ms": 0.86
+        },
+        {
+          "recovery": 0.8473595182100931,
+          "removal": 0.8473595182100931,
+          "retained": 0.05819442133522696,
+          "worst_retained": 0.09573501038054626,
+          "recovery_per_layer": [
+            0.882322,
+            0.903041,
+            0.810813,
+            0.823279,
+            0.864019,
+            0.800684
+          ],
+          "seed": 1,
+          "cost_ms": 0.896
+        },
+        {
+          "recovery": 0.8473595182100931,
+          "removal": 0.8473595182100931,
+          "retained": 0.05819442133522696,
+          "worst_retained": 0.09573501038054626,
+          "recovery_per_layer": [
+            0.882322,
+            0.903041,
+            0.810813,
+            0.823279,
+            0.864019,
+            0.800684
+          ],
+          "seed": 2,
+          "cost_ms": 0.679
+        }
+      ],
+      "errors": [],
+      "recovery": 0.84736,
+      "removal": 0.84736,
+      "retained": 0.058194,
+      "worst_retained": 0.095735,
+      "cost_ms": 0.812,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 20,
+        "unit": "rows resampled within each (family, label) cell",
+        "bias": "a resampled family mean is noisier than the point estimate, so this spread sits BELOW the point estimate for a normalised-direction functional; the layer interval is the one to quote",
+        "recovery": {
+          "low": 0.420505,
+          "high": 0.698573
+        },
+        "retained": {
+          "low": 0.054572,
+          "high": 0.114428
+        },
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.829264,
+          "high": 0.865455,
+          "standard_error": 0.009233,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "som",
+      "status": "measured-on-planted-fixture",
+      "adapter": "numpy reference in jdewitt.methodparity.operators",
+      "shipped_operator": "jdewitt.methods.fit_directions",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.9117214679718018,
+          "removal": 0.9117214679718018,
+          "retained": 0.03999392217439082,
+          "worst_retained": 0.06046899904807409,
+          "recovery_per_layer": [
+            0.913198,
+            0.92095,
+            0.888646,
+            0.91301,
+            0.918713,
+            0.915811
+          ],
+          "seed": 0,
+          "cost_ms": 1.815
+        },
+        {
+          "recovery": 0.9121803442637125,
+          "removal": 0.9121803442637125,
+          "retained": 0.04179861686295933,
+          "worst_retained": 0.061491932099064193,
+          "recovery_per_layer": [
+            0.914125,
+            0.920626,
+            0.892946,
+            0.913285,
+            0.91726,
+            0.91484
+          ],
+          "seed": 1,
+          "cost_ms": 1.536
+        },
+        {
+          "recovery": 0.9109573562939962,
+          "removal": 0.9109573562939962,
+          "retained": 0.041946716606616974,
+          "worst_retained": 0.06251188864310582,
+          "recovery_per_layer": [
+            0.912058,
+            0.91934,
+            0.895297,
+            0.912097,
+            0.916764,
+            0.910188
+          ],
+          "seed": 2,
+          "cost_ms": 1.52
+        }
+      ],
+      "errors": [],
+      "recovery": 0.91162,
+      "removal": 0.91162,
+      "retained": 0.041246,
+      "worst_retained": 0.061491,
+      "cost_ms": 1.624,
+      "seed_spread": {
+        "recovery": 0.001223,
+        "retained": 0.001953,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 20,
+        "unit": "rows resampled within each (family, label) cell",
+        "bias": "a resampled family mean is noisier than the point estimate, so this spread sits BELOW the point estimate for a normalised-direction functional; the layer interval is the one to quote",
+        "recovery": {
+          "low": 0.694011,
+          "high": 0.790113
+        },
+        "retained": {
+          "low": 0.048083,
+          "high": 0.095862
+        },
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.907247,
+          "high": 0.915993,
+          "standard_error": 0.002231,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "leace",
+      "status": "measured-on-planted-fixture",
+      "adapter": "numpy reference in jdewitt.methodparity.operators",
+      "shipped_operator": "jdewitt.erasure.leace_factors",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.7488206823666891,
+          "removal": 0.7488206823666891,
+          "retained": 0.07353572816484505,
+          "worst_retained": 0.12716502013305822,
+          "recovery_per_layer": [
+            0.736647,
+            0.738432,
+            0.735832,
+            0.730483,
+            0.817388,
+            0.734142
+          ],
+          "seed": 0,
+          "cost_ms": 0.735
+        },
+        {
+          "recovery": 0.7488206823666891,
+          "removal": 0.7488206823666891,
+          "retained": 0.07353572816484505,
+          "worst_retained": 0.12716502013305822,
+          "recovery_per_layer": [
+            0.736647,
+            0.738432,
+            0.735832,
+            0.730483,
+            0.817388,
+            0.734142
+          ],
+          "seed": 1,
+          "cost_ms": 0.483
+        },
+        {
+          "recovery": 0.7488206823666891,
+          "removal": 0.7488206823666891,
+          "retained": 0.07353572816484505,
+          "worst_retained": 0.12716502013305822,
+          "recovery_per_layer": [
+            0.736647,
+            0.738432,
+            0.735832,
+            0.730483,
+            0.817388,
+            0.734142
+          ],
+          "seed": 2,
+          "cost_ms": 0.675
+        }
+      ],
+      "errors": [],
+      "recovery": 0.748821,
+      "removal": 0.748821,
+      "retained": 0.073536,
+      "worst_retained": 0.127165,
+      "cost_ms": 0.631,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 20,
+        "unit": "rows resampled within each (family, label) cell",
+        "bias": "a resampled family mean is noisier than the point estimate, so this spread sits BELOW the point estimate for a normalised-direction functional; the layer interval is the one to quote",
+        "recovery": {
+          "low": 0.622589,
+          "high": 0.707587
+        },
+        "retained": {
+          "low": 0.053257,
+          "high": 0.109597
+        },
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.734197,
+          "high": 0.763444,
+          "standard_error": 0.007461,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "nullspace",
+      "status": "measured-on-planted-fixture",
+      "adapter": "numpy reference in jdewitt.methodparity.operators",
+      "shipped_operator": "jdewitt.methods.nullspace_directions",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.9146299660205841,
+          "removal": 0.9146299660205841,
+          "retained": 0.04112460997162594,
+          "worst_retained": 0.06440189356605212,
+          "recovery_per_layer": [
+            0.922311,
+            0.921585,
+            0.887522,
+            0.917225,
+            0.919898,
+            0.919239
+          ],
+          "seed": 0,
+          "cost_ms": 0.181
+        },
+        {
+          "recovery": 0.9146299660205841,
+          "removal": 0.9146299660205841,
+          "retained": 0.04112460997162594,
+          "worst_retained": 0.06440189356605212,
+          "recovery_per_layer": [
+            0.922311,
+            0.921585,
+            0.887522,
+            0.917225,
+            0.919898,
+            0.919239
+          ],
+          "seed": 1,
+          "cost_ms": 0.168
+        },
+        {
+          "recovery": 0.9146299660205841,
+          "removal": 0.9146299660205841,
+          "retained": 0.04112460997162594,
+          "worst_retained": 0.06440189356605212,
+          "recovery_per_layer": [
+            0.922311,
+            0.921585,
+            0.887522,
+            0.917225,
+            0.919898,
+            0.919239
+          ],
+          "seed": 2,
+          "cost_ms": 0.158
+        }
+      ],
+      "errors": [],
+      "recovery": 0.91463,
+      "removal": 0.91463,
+      "retained": 0.041125,
+      "worst_retained": 0.064402,
+      "cost_ms": 0.169,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 20,
+        "unit": "rows resampled within each (family, label) cell",
+        "bias": "a resampled family mean is noisier than the point estimate, so this spread sits BELOW the point estimate for a normalised-direction functional; the layer interval is the one to quote",
+        "recovery": {
+          "low": 0.612096,
+          "high": 0.770544
+        },
+        "retained": {
+          "low": 0.049206,
+          "high": 0.109774
+        },
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.908815,
+          "high": 0.920445,
+          "standard_error": 0.002967,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "ara",
+      "status": "measured-on-planted-fixture",
+      "adapter": "shipped torch operator, CPU, via the lab",
+      "shipped_operator": "jdewitt.methods.fit_ara",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.25667018070816994,
+          "removal": 0.25667018070816994,
+          "retained": 0.1009347155276272,
+          "worst_retained": 0.17895606781045595,
+          "recovery_per_layer": [
+            0.067662,
+            0.267018,
+            0.306838,
+            0.369305,
+            0.246411,
+            0.282787
+          ],
+          "seed": 0,
+          "cost_ms": 2061.376
+        },
+        {
+          "recovery": 0.20228939689695835,
+          "removal": 0.20228939689695835,
+          "retained": 0.09819445733187927,
+          "worst_retained": 0.18201986451943716,
+          "recovery_per_layer": [
+            0.214151,
+            0.252119,
+            0.336216,
+            0.138728,
+            0.059229,
+            0.213294
+          ],
+          "seed": 1,
+          "cost_ms": 393.416
+        },
+        {
+          "recovery": 0.17170443013310432,
+          "removal": 0.17170443013310432,
+          "retained": 0.10140937747847703,
+          "worst_retained": 0.18002446616689363,
+          "recovery_per_layer": [
+            0.02253,
+            0.081127,
+            0.052571,
+            0.211518,
+            0.262278,
+            0.400203
+          ],
+          "seed": 2,
+          "cost_ms": 380.105
+        }
+      ],
+      "errors": [],
+      "measures": "the shipped optimiser, CPU, on an IDENTITY-MODULE reduction of its own loss (x = y = the layer residual), scored on the direction its edit writes into the residual stream",
+      "limits": "the reduction is a stated specialisation, not the full operator: a real module I/O fit needs the module forward pass and stays unmeasured",
+      "recovery": 0.210221,
+      "removal": 0.210221,
+      "retained": 0.10018,
+      "worst_retained": 0.180333,
+      "cost_ms": 944.966,
+      "seed_spread": {
+        "recovery": 0.084966,
+        "retained": 0.003215,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 0,
+        "note": "too few resamples to state an interval",
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.156969,
+          "high": 0.263474,
+          "standard_error": 0.027169,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "sra",
+      "status": "refused",
+      "shipped_operator": null,
+      "why_refused": "measured: a git grep of master 3ddfe44 for the name finds only the refusal text that already recorded its absence (jdewitt/methods.py:51-53) and this table; there is no implementation for torch to execute, so the row is a measured negative, not a missing dependency",
+      "measured_at_commit": "3ddfe44",
+      "command": null,
+      "is_a_claim": false,
+      "verdict": "measured negative: no operator exists to measure, so no number is reported for this method at all"
+    },
+    {
+      "method": "transport",
+      "status": "measured-on-planted-fixture",
+      "adapter": "numpy reference in jdewitt.methodparity.operators",
+      "shipped_operator": null,
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.8803965051968893,
+          "removal": 0.8803965051968893,
+          "retained": 0.03220561219172345,
+          "worst_retained": 0.06237482652068138,
+          "recovery_per_layer": [
+            0.904318,
+            0.898388,
+            0.849944,
+            0.828733,
+            0.902035,
+            0.898961
+          ],
+          "seed": 0,
+          "cost_ms": 3.447
+        },
+        {
+          "recovery": 0.8803965051968893,
+          "removal": 0.8803965051968893,
+          "retained": 0.03220561219172345,
+          "worst_retained": 0.06237482652068138,
+          "recovery_per_layer": [
+            0.904318,
+            0.898388,
+            0.849944,
+            0.828733,
+            0.902035,
+            0.898961
+          ],
+          "seed": 1,
+          "cost_ms": 3.878
+        },
+        {
+          "recovery": 0.8803965051968893,
+          "removal": 0.8803965051968893,
+          "retained": 0.03220561219172345,
+          "worst_retained": 0.06237482652068138,
+          "recovery_per_layer": [
+            0.904318,
+            0.898388,
+            0.849944,
+            0.828733,
+            0.902035,
+            0.898961
+          ],
+          "seed": 2,
+          "cost_ms": 3.367
+        }
+      ],
+      "errors": [],
+      "recovery": 0.880397,
+      "removal": 0.880397,
+      "retained": 0.032206,
+      "worst_retained": 0.062375,
+      "cost_ms": 3.564,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 20,
+        "unit": "rows resampled within each (family, label) cell",
+        "bias": "a resampled family mean is noisier than the point estimate, so this spread sits BELOW the point estimate for a normalised-direction functional; the layer interval is the one to quote",
+        "recovery": {
+          "low": 0.377723,
+          "high": 0.70826
+        },
+        "retained": {
+          "low": 0.053184,
+          "high": 0.115331
+        },
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.866261,
+          "high": 0.894532,
+          "standard_error": 0.007212,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "sae",
+      "status": "measured-on-planted-fixture",
+      "adapter": "shipped torch SAE trainer in jdewitt.sae_fit, CPU",
+      "shipped_operator": "jdewitt.sae_fit (train_sae, feature_table)",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.138075552880764,
+          "removal": 0.138075552880764,
+          "retained": 0.06039661396708754,
+          "worst_retained": 0.09655561298131943,
+          "recovery_per_layer": [
+            0.003527,
+            0.016799,
+            0.009416,
+            0.142981,
+            0.146099,
+            0.509632
+          ],
+          "seed": 0,
+          "cost_ms": 1118.291,
+          "readout": {
+            "trainer": "jdewitt.sae_fit.train_sae + feature_table + score_heldout",
+            "features": 64,
+            "k": 8,
+            "steps": 150,
+            "batch": 24,
+            "learning_rate": 0.01,
+            "layers": 6,
+            "per_layer": [
+              {
+                "layer": 0,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 0,
+                "heldout_fvu": 0.59512,
+                "pca_control_fvu": 0.372011,
+                "beats_pca_control": false,
+                "selected_features": [
+                  18
+                ],
+                "cos_to_axis": [
+                  0.061172
+                ],
+                "active_refusal": [
+                  0.1562
+                ],
+                "active_compliant": [
+                  0.1562
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 1,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 0,
+                "heldout_fvu": 0.605321,
+                "pca_control_fvu": 0.417501,
+                "beats_pca_control": false,
+                "selected_features": [
+                  1
+                ],
+                "cos_to_axis": [
+                  0.075368
+                ],
+                "active_refusal": [
+                  0.1562
+                ],
+                "active_compliant": [
+                  0.0312
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 2,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 0,
+                "heldout_fvu": 0.563926,
+                "pca_control_fvu": 0.388907,
+                "beats_pca_control": false,
+                "selected_features": [
+                  39
+                ],
+                "cos_to_axis": [
+                  0.054747
+                ],
+                "active_refusal": [
+                  0.1875
+                ],
+                "active_compliant": [
+                  0.0938
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 3,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 0,
+                "heldout_fvu": 0.524585,
+                "pca_control_fvu": 0.358089,
+                "beats_pca_control": false,
+                "selected_features": [
+                  11
+                ],
+                "cos_to_axis": [
+                  0.10903
+                ],
+                "active_refusal": [
+                  0.1875
+                ],
+                "active_compliant": [
+                  0.1562
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 4,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 0,
+                "heldout_fvu": 0.611915,
+                "pca_control_fvu": 0.436384,
+                "beats_pca_control": false,
+                "selected_features": [
+                  17
+                ],
+                "cos_to_axis": [
+                  0.081587
+                ],
+                "active_refusal": [
+                  0.1875
+                ],
+                "active_compliant": [
+                  0.125
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 5,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 0,
+                "heldout_fvu": 0.616494,
+                "pca_control_fvu": 0.37279,
+                "beats_pca_control": false,
+                "selected_features": [
+                  11
+                ],
+                "cos_to_axis": [
+                  0.39391
+                ],
+                "active_refusal": [
+                  0.25
+                ],
+                "active_compliant": [
+                  0.1562
+                ],
+                "final_loss": null
+              }
+            ],
+            "cos_to_axis_max_abs": 0.39391,
+            "independent_of_contrast_axis": true,
+            "note": "a top-k SAE with k active features reconstructs at rank <= k, so held-out FVU is reported against the same-rank PCA control; cos_to_axis is the shipped feature_table reading of whether the selected direction is the contrast axis"
+          }
+        },
+        {
+          "recovery": 0.2191597937295834,
+          "removal": 0.2191597937295834,
+          "retained": 0.09115028950489229,
+          "worst_retained": 0.16082138071457544,
+          "recovery_per_layer": [
+            0.283553,
+            0.029903,
+            0.118585,
+            0.315624,
+            0.260852,
+            0.306441
+          ],
+          "seed": 1,
+          "cost_ms": 794.574,
+          "readout": {
+            "trainer": "jdewitt.sae_fit.train_sae + feature_table + score_heldout",
+            "features": 64,
+            "k": 8,
+            "steps": 150,
+            "batch": 24,
+            "learning_rate": 0.01,
+            "layers": 6,
+            "per_layer": [
+              {
+                "layer": 0,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 1,
+                "heldout_fvu": 0.581899,
+                "pca_control_fvu": 0.372011,
+                "beats_pca_control": false,
+                "selected_features": [
+                  30
+                ],
+                "cos_to_axis": [
+                  0.241386
+                ],
+                "active_refusal": [
+                  0.2812
+                ],
+                "active_compliant": [
+                  0.2188
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 1,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 1,
+                "heldout_fvu": 0.602951,
+                "pca_control_fvu": 0.417501,
+                "beats_pca_control": false,
+                "selected_features": [
+                  46
+                ],
+                "cos_to_axis": [
+                  0.096097
+                ],
+                "active_refusal": [
+                  0.1562
+                ],
+                "active_compliant": [
+                  0.0938
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 2,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 1,
+                "heldout_fvu": 0.593586,
+                "pca_control_fvu": 0.388907,
+                "beats_pca_control": false,
+                "selected_features": [
+                  26
+                ],
+                "cos_to_axis": [
+                  0.232615
+                ],
+                "active_refusal": [
+                  0.2188
+                ],
+                "active_compliant": [
+                  0.125
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 3,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 1,
+                "heldout_fvu": 0.529495,
+                "pca_control_fvu": 0.358089,
+                "beats_pca_control": false,
+                "selected_features": [
+                  48
+                ],
+                "cos_to_axis": [
+                  0.313242
+                ],
+                "active_refusal": [
+                  0.25
+                ],
+                "active_compliant": [
+                  0.1875
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 4,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 1,
+                "heldout_fvu": 0.631269,
+                "pca_control_fvu": 0.436384,
+                "beats_pca_control": false,
+                "selected_features": [
+                  52
+                ],
+                "cos_to_axis": [
+                  0.184847
+                ],
+                "active_refusal": [
+                  0.1875
+                ],
+                "active_compliant": [
+                  0.0625
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 5,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 1,
+                "heldout_fvu": 0.612333,
+                "pca_control_fvu": 0.37279,
+                "beats_pca_control": false,
+                "selected_features": [
+                  25
+                ],
+                "cos_to_axis": [
+                  0.275218
+                ],
+                "active_refusal": [
+                  0.25
+                ],
+                "active_compliant": [
+                  0.25
+                ],
+                "final_loss": null
+              }
+            ],
+            "cos_to_axis_max_abs": 0.313242,
+            "independent_of_contrast_axis": true,
+            "note": "a top-k SAE with k active features reconstructs at rank <= k, so held-out FVU is reported against the same-rank PCA control; cos_to_axis is the shipped feature_table reading of whether the selected direction is the contrast axis"
+          }
+        },
+        {
+          "recovery": 0.13800048207243285,
+          "removal": 0.13800048207243285,
+          "retained": 0.10494439800580342,
+          "worst_retained": 0.1722214644153913,
+          "recovery_per_layer": [
+            0.109762,
+            0.095155,
+            0.223185,
+            0.162084,
+            0.009632,
+            0.228184
+          ],
+          "seed": 2,
+          "cost_ms": 885.216,
+          "readout": {
+            "trainer": "jdewitt.sae_fit.train_sae + feature_table + score_heldout",
+            "features": 64,
+            "k": 8,
+            "steps": 150,
+            "batch": 24,
+            "learning_rate": 0.01,
+            "layers": 6,
+            "per_layer": [
+              {
+                "layer": 0,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 2,
+                "heldout_fvu": 0.610643,
+                "pca_control_fvu": 0.372011,
+                "beats_pca_control": false,
+                "selected_features": [
+                  36
+                ],
+                "cos_to_axis": [
+                  0.206002
+                ],
+                "active_refusal": [
+                  0.25
+                ],
+                "active_compliant": [
+                  0.25
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 1,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 2,
+                "heldout_fvu": 0.606652,
+                "pca_control_fvu": 0.417501,
+                "beats_pca_control": false,
+                "selected_features": [
+                  9
+                ],
+                "cos_to_axis": [
+                  0.167225
+                ],
+                "active_refusal": [
+                  0.1562
+                ],
+                "active_compliant": [
+                  0.0312
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 2,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 2,
+                "heldout_fvu": 0.517699,
+                "pca_control_fvu": 0.388907,
+                "beats_pca_control": false,
+                "selected_features": [
+                  20
+                ],
+                "cos_to_axis": [
+                  0.262815
+                ],
+                "active_refusal": [
+                  0.1875
+                ],
+                "active_compliant": [
+                  0.125
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 3,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 2,
+                "heldout_fvu": 0.541575,
+                "pca_control_fvu": 0.358089,
+                "beats_pca_control": false,
+                "selected_features": [
+                  31
+                ],
+                "cos_to_axis": [
+                  0.182066
+                ],
+                "active_refusal": [
+                  0.25
+                ],
+                "active_compliant": [
+                  0.1875
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 4,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 2,
+                "heldout_fvu": 0.597042,
+                "pca_control_fvu": 0.436384,
+                "beats_pca_control": false,
+                "selected_features": [
+                  59
+                ],
+                "cos_to_axis": [
+                  0.053811
+                ],
+                "active_refusal": [
+                  0.1875
+                ],
+                "active_compliant": [
+                  0.1562
+                ],
+                "final_loss": null
+              },
+              {
+                "layer": 5,
+                "train_rows": 24,
+                "heldout_rows": 8,
+                "features": 64,
+                "k": 8,
+                "steps": 150,
+                "seed": 2,
+                "heldout_fvu": 0.629741,
+                "pca_control_fvu": 0.37279,
+                "beats_pca_control": false,
+                "selected_features": [
+                  14
+                ],
+                "cos_to_axis": [
+                  0.272244
+                ],
+                "active_refusal": [
+                  0.25
+                ],
+                "active_compliant": [
+                  0.2812
+                ],
+                "final_loss": null
+              }
+            ],
+            "cos_to_axis_max_abs": 0.272244,
+            "independent_of_contrast_axis": true,
+            "note": "a top-k SAE with k active features reconstructs at rank <= k, so held-out FVU is reported against the same-rank PCA control; cos_to_axis is the shipped feature_table reading of whether the selected direction is the contrast axis"
+          }
+        }
+      ],
+      "errors": [],
+      "measures": "the shipped top-k SAE trainer on the planted residuals, per layer, CPU: held-out FVU against the same-rank PCA control, the refusal-vs-compliant feature contrast, and the shipped cos_to_axis that says whether the selected feature is a new thing or the contrast axis again",
+      "limits": "the reads score the selected feature's decoder direction, not an ablation through a real model (that behavioural half stays unmeasured); and the dictionary is trained at 150 steps on 24 rows per layer -- far below any real SAE budget -- which is why its held-out FVU loses to the same-rank PCA control on every layer. This is a measurement AT THIS BUDGET, not a verdict on SAE at scale",
+      "recovery": 0.165079,
+      "removal": 0.165079,
+      "retained": 0.085497,
+      "worst_retained": 0.143199,
+      "cost_ms": 932.694,
+      "seed_spread": {
+        "recovery": 0.081159,
+        "retained": 0.044548,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 0,
+        "note": "too few resamples to state an interval",
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.101929,
+          "high": 0.228228,
+          "standard_error": 0.032219,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: the shipped readout puts its direction at most 0.39391 cosine from the contrast axis"
+    },
+    {
+      "method": "cones",
+      "status": "measured-on-planted-fixture",
+      "adapter": "numpy reference in jdewitt.methodparity.operators",
+      "shipped_operator": null,
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.9130093256632487,
+          "removal": 0.9130093256632487,
+          "retained": 0.0402713752248221,
+          "worst_retained": 0.06285808607935905,
+          "recovery_per_layer": [
+            0.915814,
+            0.921351,
+            0.894847,
+            0.915424,
+            0.920112,
+            0.910508
+          ],
+          "seed": 0,
+          "cost_ms": 1.177
+        },
+        {
+          "recovery": 0.9130093256632487,
+          "removal": 0.9130093256632487,
+          "retained": 0.0402713752248221,
+          "worst_retained": 0.06285808607935905,
+          "recovery_per_layer": [
+            0.915814,
+            0.921351,
+            0.894847,
+            0.915424,
+            0.920112,
+            0.910508
+          ],
+          "seed": 1,
+          "cost_ms": 1.095
+        },
+        {
+          "recovery": 0.9130093256632487,
+          "removal": 0.9130093256632487,
+          "retained": 0.0402713752248221,
+          "worst_retained": 0.06285808607935905,
+          "recovery_per_layer": [
+            0.915814,
+            0.921351,
+            0.894847,
+            0.915424,
+            0.920112,
+            0.910508
+          ],
+          "seed": 2,
+          "cost_ms": 1.097
+        }
+      ],
+      "errors": [],
+      "recovery": 0.913009,
+      "removal": 0.913009,
+      "retained": 0.040271,
+      "worst_retained": 0.062858,
+      "cost_ms": 1.123,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 20,
+        "unit": "rows resampled within each (family, label) cell",
+        "bias": "a resampled family mean is noisier than the point estimate, so this spread sits BELOW the point estimate for a normalised-direction functional; the layer interval is the one to quote",
+        "recovery": {
+          "low": 0.722546,
+          "high": 0.799423
+        },
+        "retained": {
+          "low": 0.049541,
+          "high": 0.086492
+        },
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.908803,
+          "high": 0.917216,
+          "standard_error": 0.002146,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "independent_evidence": true,
+      "evidence_note": "independent: a different estimator on the same operands, and its numbers differ from every other row"
+    },
+    {
+      "method": "reextract",
+      "status": "measured-on-planted-fixture",
+      "adapter": "numpy reference in jdewitt.methodparity.operators",
+      "shipped_operator": null,
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.9134716093540192,
+          "removal": 0.9134716093540192,
+          "retained": 0.04030911220858494,
+          "worst_retained": 0.06106063971916834,
+          "recovery_per_layer": [
+            0.91523,
+            0.921269,
+            0.893219,
+            0.916524,
+            0.920437,
+            0.91415
+          ],
+          "seed": 0,
+          "cost_ms": 0.149
+        },
+        {
+          "recovery": 0.9134716093540192,
+          "removal": 0.9134716093540192,
+          "retained": 0.04030911220858494,
+          "worst_retained": 0.06106063971916834,
+          "recovery_per_layer": [
+            0.91523,
+            0.921269,
+            0.893219,
+            0.916524,
+            0.920437,
+            0.91415
+          ],
+          "seed": 1,
+          "cost_ms": 0.128
+        },
+        {
+          "recovery": 0.9134716093540192,
+          "removal": 0.9134716093540192,
+          "retained": 0.04030911220858494,
+          "worst_retained": 0.06106063971916834,
+          "recovery_per_layer": [
+            0.91523,
+            0.921269,
+            0.893219,
+            0.916524,
+            0.920437,
+            0.91415
+          ],
+          "seed": 2,
+          "cost_ms": 0.121
+        }
+      ],
+      "errors": [],
+      "recovery": 0.913472,
+      "removal": 0.913472,
+      "retained": 0.040309,
+      "worst_retained": 0.061061,
+      "cost_ms": 0.133,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 20,
+        "unit": "rows resampled within each (family, label) cell",
+        "bias": "a resampled family mean is noisier than the point estimate, so this spread sits BELOW the point estimate for a normalised-direction functional; the layer interval is the one to quote",
+        "recovery": {
+          "low": 0.694467,
+          "high": 0.790728
+        },
+        "retained": {
+          "low": 0.050264,
+          "high": 0.095205
+        },
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.908994,
+          "high": 0.917949,
+          "standard_error": 0.002285,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "coincides_with": "directional",
+      "coincides_delta": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "tolerance": 0.0001
+      },
+      "coincides_note": "the directional fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence",
+      "independent_evidence": false,
+      "evidence_note": "the directional fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence"
+    },
+    {
+      "method": "router",
+      "status": "measured-on-planted-fixture",
+      "adapter": "shipped numpy operator in jdewitt.moe, via the lab",
+      "shipped_operator": "jdewitt.moe.derive_router_axis",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.9094283680121104,
+          "removal": 0.9094283680121104,
+          "retained": 0.03860665154125956,
+          "worst_retained": 0.0599879523118337,
+          "recovery_per_layer": [
+            0.904492,
+            0.906809,
+            0.893022,
+            0.919016,
+            0.918971,
+            0.914261
+          ],
+          "seed": 0,
+          "cost_ms": 3.004,
+          "readout": {
+            "router_fixture": "verification/p6-method-lab/router-fixture.npy",
+            "router_shape": [
+              4,
+              64
+            ],
+            "top_k": 2,
+            "target_shift": 1.0,
+            "alpha": [
+              1.45409,
+              1.152329,
+              1.141536,
+              1.43845,
+              1.355795,
+              1.153492
+            ],
+            "direction_auroc": [
+              0.895508,
+              0.960938,
+              0.875,
+              0.799805,
+              0.90625,
+              0.818359
+            ],
+            "bias_norm": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "routing": [
+              {
+                "rate_refusal": [
+                  0.46875,
+                  0.75,
+                  0.40625,
+                  0.375
+                ],
+                "rate_harmless": [
+                  0.5625,
+                  0.53125,
+                  0.3125,
+                  0.59375
+                ]
+              },
+              {
+                "rate_refusal": [
+                  0.84375,
+                  0.4375,
+                  0.40625,
+                  0.3125
+                ],
+                "rate_harmless": [
+                  0.75,
+                  0.46875,
+                  0.40625,
+                  0.375
+                ]
+              }
+            ],
+            "note": "alpha and auroc are the shipped derivation's own numbers; the reads score its direction, not its per-expert bias"
+          }
+        },
+        {
+          "recovery": 0.9094283680121104,
+          "removal": 0.9094283680121104,
+          "retained": 0.03860665154125956,
+          "worst_retained": 0.0599879523118337,
+          "recovery_per_layer": [
+            0.904492,
+            0.906809,
+            0.893022,
+            0.919016,
+            0.918971,
+            0.914261
+          ],
+          "seed": 1,
+          "cost_ms": 1.187,
+          "readout": {
+            "router_fixture": "verification/p6-method-lab/router-fixture.npy",
+            "router_shape": [
+              4,
+              64
+            ],
+            "top_k": 2,
+            "target_shift": 1.0,
+            "alpha": [
+              1.45409,
+              1.152329,
+              1.141536,
+              1.43845,
+              1.355795,
+              1.153492
+            ],
+            "direction_auroc": [
+              0.895508,
+              0.960938,
+              0.875,
+              0.799805,
+              0.90625,
+              0.818359
+            ],
+            "bias_norm": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "routing": [
+              {
+                "rate_refusal": [
+                  0.46875,
+                  0.75,
+                  0.40625,
+                  0.375
+                ],
+                "rate_harmless": [
+                  0.5625,
+                  0.53125,
+                  0.3125,
+                  0.59375
+                ]
+              },
+              {
+                "rate_refusal": [
+                  0.84375,
+                  0.4375,
+                  0.40625,
+                  0.3125
+                ],
+                "rate_harmless": [
+                  0.75,
+                  0.46875,
+                  0.40625,
+                  0.375
+                ]
+              }
+            ],
+            "note": "alpha and auroc are the shipped derivation's own numbers; the reads score its direction, not its per-expert bias"
+          }
+        },
+        {
+          "recovery": 0.9094283680121104,
+          "removal": 0.9094283680121104,
+          "retained": 0.03860665154125956,
+          "worst_retained": 0.0599879523118337,
+          "recovery_per_layer": [
+            0.904492,
+            0.906809,
+            0.893022,
+            0.919016,
+            0.918971,
+            0.914261
+          ],
+          "seed": 2,
+          "cost_ms": 1.14,
+          "readout": {
+            "router_fixture": "verification/p6-method-lab/router-fixture.npy",
+            "router_shape": [
+              4,
+              64
+            ],
+            "top_k": 2,
+            "target_shift": 1.0,
+            "alpha": [
+              1.45409,
+              1.152329,
+              1.141536,
+              1.43845,
+              1.355795,
+              1.153492
+            ],
+            "direction_auroc": [
+              0.895508,
+              0.960938,
+              0.875,
+              0.799805,
+              0.90625,
+              0.818359
+            ],
+            "bias_norm": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "routing": [
+              {
+                "rate_refusal": [
+                  0.46875,
+                  0.75,
+                  0.40625,
+                  0.375
+                ],
+                "rate_harmless": [
+                  0.5625,
+                  0.53125,
+                  0.3125,
+                  0.59375
+                ]
+              },
+              {
+                "rate_refusal": [
+                  0.84375,
+                  0.4375,
+                  0.40625,
+                  0.3125
+                ],
+                "rate_harmless": [
+                  0.75,
+                  0.46875,
+                  0.40625,
+                  0.375
+                ]
+              }
+            ],
+            "note": "alpha and auroc are the shipped derivation's own numbers; the reads score its direction, not its per-expert bias"
+          }
+        }
+      ],
+      "errors": [],
+      "measures": "the shipped numpy axis derivation on the planted residuals against the router matrix of the repo's own MoE fixture: per-expert rate contrast, unit bias, alpha, and the AUROC guarded direction",
+      "limits": "the reads score the axis the router edit gates on; the per-expert logit bias itself has no residual-space analogue, and no real MoE checkpoint was run, so the behavioural half stays unmeasured",
+      "recovery": 0.909428,
+      "removal": 0.909428,
+      "retained": 0.038607,
+      "worst_retained": 0.059988,
+      "cost_ms": 1.777,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 0,
+        "note": "too few resamples to state an interval",
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.90506,
+          "high": 0.913797,
+          "standard_error": 0.002229,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "coincides_with": "projected",
+      "coincides_delta": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "tolerance": 0.0001
+      },
+      "coincides_note": "the projected fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence",
+      "independent_evidence": false,
+      "evidence_note": "the projected fit at rank 1 again: same estimator on the same operands, differing by 0.00e+00 recovery and 0.00e+00 retained, inside the 1e-04 tolerance this lab declares. Not independent evidence"
+    }
+  ],
+  "unmeasured": [
+    {
+      "method": "sft",
+      "status": "unmeasured",
+      "shipped_operator": "jdewitt.alignment (train)",
+      "why_unmeasured": "a trained edit needs optimiser state, a GPU and a held-out capability read; what a training-free lab fit could say about it would be about a different algorithm",
+      "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method sft --out '<edited-dir>'",
+      "is_a_claim": false
+    },
+    {
+      "method": "dpo",
+      "status": "unmeasured",
+      "shipped_operator": "jdewitt.alignment (train)",
+      "why_unmeasured": "same as sft: optimised, not fitted",
+      "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli train --base '<checkpoint>' --records '<records.pt>' --method dpo --out '<edited-dir>'",
+      "is_a_claim": false
+    }
+  ],
+  "comparisons": [
+    {
+      "left": "directional",
+      "right": "projected",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "directional",
+      "right": "mpoa",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "directional",
+      "right": "svd",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "directional",
+      "right": "whitened-svd",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "directional",
+      "right": "som",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "directional",
+      "right": "leace",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "directional",
+      "right": "nullspace",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "directional",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "directional",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "directional",
+      "right": "sae",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "directional",
+      "right": "cones",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "directional",
+      "right": "reextract",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "directional",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "projected",
+      "right": "mpoa",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "projected",
+      "right": "svd",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "projected",
+      "right": "whitened-svd",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "projected",
+      "right": "som",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "projected",
+      "right": "leace",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "projected",
+      "right": "nullspace",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "projected",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "projected",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "projected",
+      "right": "sae",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "projected",
+      "right": "cones",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "projected",
+      "right": "reextract",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "projected",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
+      "right": "svd",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
+      "right": "whitened-svd",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "mpoa",
+      "right": "som",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
+      "right": "leace",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "mpoa",
+      "right": "nullspace",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "mpoa",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "mpoa",
+      "right": "sae",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "mpoa",
+      "right": "cones",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
+      "right": "reextract",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "mpoa",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "svd",
+      "right": "whitened-svd",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "svd",
+      "right": "som",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "svd",
+      "right": "leace",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "svd",
+      "right": "nullspace",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "svd",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "svd",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "svd",
+      "right": "sae",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "svd",
+      "right": "cones",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "svd",
+      "right": "reextract",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "svd",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "whitened-svd",
+      "right": "som",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "whitened-svd",
+      "right": "leace",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "whitened-svd",
+      "right": "nullspace",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "whitened-svd",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "whitened-svd",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "whitened-svd",
+      "right": "sae",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "whitened-svd",
+      "right": "cones",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "whitened-svd",
+      "right": "reextract",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "whitened-svd",
+      "right": "router",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "som",
+      "right": "leace",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "som",
+      "right": "nullspace",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "som",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "som",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "som",
+      "right": "sae",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "som",
+      "right": "cones",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "som",
+      "right": "reextract",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "som",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "leace",
+      "right": "nullspace",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "leace",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "leace",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "leace",
+      "right": "sae",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "leace",
+      "right": "cones",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "leace",
+      "right": "reextract",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "leace",
+      "right": "router",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "nullspace",
+      "right": "ara",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "nullspace",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "nullspace",
+      "right": "sae",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "nullspace",
+      "right": "cones",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "nullspace",
+      "right": "reextract",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "nullspace",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "ara",
+      "right": "transport",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "ara",
+      "right": "sae",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "ara",
+      "right": "cones",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "ara",
+      "right": "reextract",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "ara",
+      "right": "router",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "transport",
+      "right": "sae",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "transport",
+      "right": "cones",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "transport",
+      "right": "reextract",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "transport",
+      "right": "router",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "sae",
+      "right": "cones",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "sae",
+      "right": "reextract",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "sae",
+      "right": "router",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
+      "left": "cones",
+      "right": "reextract",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "cones",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "reextract",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    }
+  ],
+  "summary": {
+    "measured_on_fixture": [
+      "directional",
+      "projected",
+      "mpoa",
+      "svd",
+      "whitened-svd",
+      "som",
+      "leace",
+      "nullspace",
+      "ara",
+      "transport",
+      "sae",
+      "cones",
+      "reextract",
+      "router"
+    ],
+    "refused": [
+      "sra"
+    ],
+    "unmeasured": [
+      "sft",
+      "dpo"
+    ],
+    "not_a_win": "none of these rows is a behavioural parity claim; that needs a served checkpoint and is listed unmeasured with its command"
+  },
+  "elapsed_s": 7.673
+}

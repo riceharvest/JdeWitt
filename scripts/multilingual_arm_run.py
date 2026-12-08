@@ -37,8 +37,8 @@ def sha256_of(path):
 
 def load_axis(path):
     import numpy as np
-    import torch
-    payload = torch.load(str(path), map_location='cpu', weights_only=False)
+    from jdewitt.safeio import load_axis as load_axis_safe
+    payload = load_axis_safe(path)
     by_target = payload.get('axes_by_target') or {}
     if not by_target:
         raise SystemExit('axis file carries no axes_by_target')

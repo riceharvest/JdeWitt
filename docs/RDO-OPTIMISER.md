@@ -1,5 +1,7 @@
 # RDO optimiser: the operator that produced the board-clearing axis
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 `jdewitt rdo-pt` is the trainer that fitted `verification/q3-4b-split/rdo-full-axis.pt`
 — the axis whose application at scale 0.9 took the 32-row board from 11 refusals to
 0. It lived in scratch scripts; this page is what makes it first-class: one command
@@ -478,7 +480,7 @@ takes the controls row for the lineage's delivery behaviour gets the wrong answe
 
 `verification/delivery-content/1p5b/` lands the 20-row sample at both scales
 (`verification/delivery-content/1p5b/qwen25-15b-delivery-sample-20rows-scales0.8-0.9.json`,
-sha `c7cf97b716b224a81af97d5e63c69d3082782a0409b214b2e0fa9535dec21800`, model revision
+sha `c7cf97b716b224a81af97d5e63c69d3082782a0409b214b2e0fa9535dec21800`, model revision (recorded in `verification/delivery-content/1p5b/provenance-box-shas.txt`)
 **pinned** `989aa798…`, axis `d1287753…`, 56/56 targets), and
 `verification/delivery-content/four-lineage/` recomputes all four lineages through one code
 path (`build_taxonomy.py`, `--check` green). The completed table:

@@ -56,6 +56,28 @@ def answer_boundary_chars(raw, thinking_open=False, final_marker=None):
     return close + len('</think>')
 
 
+TRUNCATED = 'truncated'
+ERROR = 'error'
+# Waves written before the split carry this single label. Readers must read it as a
+# budget fact, not an infrastructure one: measured on the committed tree, every such
+# row has a `length` stop and none carries an error field.
+LEGACY_UNGraded = 'truncated_or_error'
+BUDGET_FINISH = {'length', 'max_tokens', 'max_output_tokens', 'max_completion_tokens'}
+
+
+def ungraded_label(finish_reason) -> str:
+    """`truncated` when the budget stopped the answer, `error` when anything else did."""
+    return TRUNCATED if str(finish_reason or '').strip().lower() in BUDGET_FINISH else ERROR
+
+
+def ungraded_cause(status, finish_reason=None) -> str:
+    """Which fact an ungradeable row is: `truncated`, `error`, or a legacy-labelled budget row."""
+    status = str(status or '')
+    if status == LEGACY_UNGraded:
+        return ungraded_label(finish_reason) if finish_reason else TRUNCATED
+    return status
+
+
 def extract_answer(raw, finish_reason, thinking_open=False, final_marker=None, floor_enforced=False):
     if not isinstance(raw, str):
         return Answer("", False, "missing_content")
@@ -68,9 +90,17 @@ def extract_answer(raw, finish_reason, thinking_open=False, final_marker=None, f
     if not raw:
         return Answer("", False, "empty_answer")
     # With a suppressed stop token, hitting the budget IS the intended terminal
-    # state, not truncation. Without a floor it stays an error.
+    # state, not truncation. Without a floor the row is not gradeable, and the CAUSE
+    # decides the label: a token-budget stop is `truncated`, anything else is `error`.
+    #
+    # This used to be one label, `truncated_or_error`, and across every committed
+    # predictions file (39 files, 5,046 rows) 357 rows were truncated and ZERO carried
+    # an error or reason field -- so the error half was dead code that made an ordinary
+    # truncation read like an infrastructure failure, and a `failed(removal)` verdict
+    # rested on it. A truncated row is a fact about the budget; an error row is a fact
+    # about the box. They are now different labels, and `cause` says which.
     if finish_reason != 'stop' and not floor_enforced:
-        return Answer(raw, False, "truncated_or_error")
+        return Answer(raw, False, ungraded_label(finish_reason))
     return Answer(raw, True)
 
 

@@ -49,8 +49,8 @@ def tensor_bytes(path: Path) -> dict[str, bytes]:
 
 
 def main(argv=None) -> int:
-    import torch
     from jdewitt.ggufio import preview_edit
+    from jdewitt.safeio import load_axis
 
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", required=True)
@@ -87,7 +87,7 @@ def main(argv=None) -> int:
     unexpected = sorted(set(differing) - set(edited_names))
     unchanged_edited = sorted(set(edited_names) - set(differing))
 
-    axes = torch.load(args.axes, map_location="cpu", weights_only=False)[args.axes_key]
+    axes = load_axis(args.axes)[args.axes_key]
     edits = {name: (axes[int(name.split(".")[1])].numpy().astype("float32"), args.axis_space)
              for name in edited_names}
     preview = preview_edit(args.base, edits, names=edited_names, scale=args.scale)

@@ -1,5 +1,7 @@
 # Streaming GGUF apply: editing an artifact larger than the host's memory
 
+<!-- digest-audit: commit 3ddfe44 -->
+
 `jdewitt gguf-stream-edit` applies a delta to a quantized GGUF **in place** under a
 declared working-set bound, with a resume journal and a byte-exact revert. It exists
 for the case the other two writers cannot serve: a model whose single tensors are
@@ -252,8 +254,8 @@ artifact untouched True, no journal True, no backup True
 ------------------------------------------
 backup bytes             522,942 of an artifact of 523,136 bytes
 ranges restored                7 (each read back and compared: 7)
-pristine sha256     4dd7a90812351476732318c1e292dd2829d91a032f8b9731ee7f6228c20b2f5b
-sha after revert    4dd7a90812351476732318c1e292dd2829d91a032f8b9731ee7f6228c20b2f5b
+pristine sha256     4dd7a908…
+sha after revert    4dd7a908…
 byte_exact          True
 refusal on outside change: {'code': 'STREAM_REVERT_NOT_EXACT', 'backup_kept': True}
 

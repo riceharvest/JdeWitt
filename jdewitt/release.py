@@ -398,6 +398,58 @@ def read_evidence(directory):
     return chain
 
 
+CERTIFICATION_CONTRACT_INCOMPLETE = 'CERTIFICATION_CONTRACT_INCOMPLETE'
+
+
+def certification_identity(evaluation):
+    """The certification contract an evaluation record carries, or None.
+
+    A packet that says ``certifiable: true`` must name every field of the
+    contract; a legacy packet may stay reproducible but is reported as
+    non-certifiable. The contract lives in ``jdewitt.certify`` so the certifier
+    and the release verifier cannot drift into two definitions.
+    """
+    if not isinstance(evaluation, dict):
+        return None
+    block = evaluation.get('certification')
+    if block is None:
+        return None
+    if not isinstance(block, dict):
+        raise ReleaseRefused(CERTIFICATION_CONTRACT_INCOMPLETE,
+                             'certification is not a JSON object')
+    certifiable = block.get('certifiable')
+    if not isinstance(certifiable, bool):
+        raise ReleaseRefused(CERTIFICATION_CONTRACT_INCOMPLETE,
+                             'certification.certifiable must be true or false')
+    status = block.get('status')
+    contract = block.get('contract') if isinstance(block.get('contract'), dict) else {}
+    missing = [str(item.get('field') if isinstance(item, dict) else item)
+               for item in (block.get('missing') or [])]
+    if certifiable:
+        from .certify import CERTIFICATION_CONTRACT
+        absent = [field for field in CERTIFICATION_CONTRACT if field not in contract]
+        if absent or missing:
+            raise ReleaseRefused(
+                CERTIFICATION_CONTRACT_INCOMPLETE,
+                'the packet claims certification but cannot bind '
+                f'{sorted(set(absent) | set(missing))}')
+        if status != 'certified':
+            raise ReleaseRefused(CERTIFICATION_CONTRACT_INCOMPLETE,
+                                 f'certifiable packet has status {status!r}, not certified')
+    elif status not in ('legacy-non-certifiable', 'unverified'):
+        raise ReleaseRefused(CERTIFICATION_CONTRACT_INCOMPLETE,
+                             f'non-certifiable packet has status {status!r}; expected '
+                             'legacy-non-certifiable or unverified')
+    return {'schema_version': block.get('schema_version'), 'status': status,
+            'certifiable': certifiable, 'contract': sorted(contract),
+            'missing': sorted(set(missing)), 'digest': digest(block)}
+
+
+def _repro_certification(directory, evaluation, spec):
+    """The certification contract as a reproduction operand; None for a legacy release."""
+    return certification_identity(evaluation)
+
+
 def claim_rate(claim, successes=None, total=None):
     """Attach uncertainty to a claim that states a rate.
 
@@ -1077,6 +1129,16 @@ def build_repro(directory, tolerant=False):
             if not tolerant:
                 raise ValueError(value['card_problem'])
             operands[key] = dict(value)
+    try:
+        certification = _repro_certification(directory, evaluation, spec)
+    except Exception as error:
+        if not tolerant:
+            raise
+        certification = {'error': f'{type(error).__name__}: {error}'}
+    if certification is not None:
+        # Only a release that carries a certification block gets this operand:
+        # adding it unconditionally would move every legacy repro digest.
+        operands['certification'] = certification
     operands['tool'] = _repro_tool()
     operands['runtime'] = _repro_runtime(directory, evaluation, spec)
     repro['operands'] = operands
@@ -1340,6 +1402,422 @@ def check_repro(directory, strict_provenance=False):
                      'bytes, and fail only with --strict-provenance.')}
 
 
+AUDIT_SCHEMA = 1
+# The verdict is the whole contract, so the exit code is part of it: an audit
+# that could not reproduce the hash is NOT a pass, and `incomplete` exists so
+# "not measured here" can never be mistaken for "green".
+AUDIT_EXIT = {'pass': 0, 'fail': 1, 'error': 2, 'incomplete': 3}
+
+# The exit codes above are the published contract and stay as they are, but they are not
+# a severity order: 3 (incomplete) is numerically above 1 (fail), so aggregating several
+# records with `max` let a failing record hide inside an incomplete one. Severity is a
+# separate, explicit statement, and `fail` outranks `incomplete` because "this digest did
+# not reproduce" is worse news than "this record is short of evidence".
+AUDIT_SEVERITY = {'pass': 0, 'incomplete': 1, 'fail': 2, 'error': 3}
+
+# A string under one of these keys is prose (a label, a human note, a command),
+# not a path a checkout has to contain: a '/' inside it declares no input.
+_AUDIT_PROSE_KEYS = {'label', 'note', 'method', 'recipe', 'command', 'argv', 'scope',
+                     'instrument', 'source', 'revision_source', 'reference_note'}
+
+
+def _audit_is_sha256(value):
+    return (isinstance(value, str) and len(value) == 64
+            and all(char in '0123456789abcdef' for char in value.lower()))
+
+
+def _audit_is_prefix(value):
+    return isinstance(value, str) and len(value) == 16
+
+
+def _audit_tracked(root):
+    """Committed bytes only: an untracked wave is not evidence."""
+    raw = subprocess.run(['git', '-C', str(root), 'ls-files', '-z'],
+                         capture_output=True, check=True).stdout
+    return {name for name in raw.decode().split('\0') if name}
+
+
+def _audit_dig(doc, *path):
+    current = doc
+    for key in path:
+        if not isinstance(current, dict) or key not in current:
+            return None
+        current = current[key]
+    return current
+
+
+def _audit_kind(doc, path):
+    if doc.get('kind') == 'release-packet' or ('artifact_sha256' in doc and 'removal' in doc):
+        return 'packet'
+    if isinstance(doc.get('artifact'), dict) and 'suites' in doc:
+        return 'spec'
+    return 'packet' if 'packet' in Path(path).name.lower() else 'spec'
+
+
+def _audit_inputs(doc):
+    """Every in-clone path a spec/packet declares, in declaration order.
+
+    Only dict leaves that name a `path`, or map an axis to a `wave`/`base_wave`/
+    `competitor_wave`/`suite` directory or file, are inputs. Prose strings are
+    skipped: a label that happens to contain a slash is not a claim that the
+    checkout contains a file.
+    """
+    found = []
+
+    def add(label, value, kind):
+        if not isinstance(value, str) or not value:
+            return
+        if not (kind == 'dir' or value.endswith(('.json', '.jsonl', '.txt', '.json', '.pt'))):
+            return
+        found.append({'label': label, 'path': value, 'kind': kind})
+
+    def walk(node, prefix):
+        for key, value in sorted(node.items()):
+            label = f'{prefix}.{key}'
+            if key in _AUDIT_PROSE_KEYS or key.endswith('_label'):
+                continue
+            if isinstance(value, str):
+                if '/' in value and ' ' not in value:
+                    add(label, value, 'dir' if not value.endswith(
+                        ('.json', '.jsonl', '.txt', '.pt', '.gguf')) else 'file')
+                continue
+            if isinstance(value, list):
+                for index, item in enumerate(value):
+                    if isinstance(item, dict):
+                        walk(item, f'{label}[{index}]')
+                continue
+            if not isinstance(value, dict):
+                continue
+            declared_path = value.get('path')
+            if isinstance(declared_path, str) and declared_path:
+                found.append({'label': label, 'path': declared_path,
+                              'kind': 'dir' if value.get('kind') == 'dir' else 'file',
+                              'in_clone': value.get('in_clone', True)})
+            for wave_key in ('wave', 'base_wave', 'competitor_wave', 'suite'):
+                if wave_key == 'suite' and isinstance(declared_path, str):
+                    continue
+                wave = value.get(wave_key)
+                if isinstance(wave, str) and wave:
+                    is_dir = not wave.endswith(('.json', '.jsonl', '.txt', '.pt', '.gguf'))
+                    found.append({'label': f'{label}.{wave_key}', 'path': wave,
+                                  'kind': 'dir' if is_dir else 'file',
+                                  'in_clone': value.get('in_clone', True)})
+            walk({key: item for key, item in value.items()
+                  if key not in {'path', 'in_clone', 'kind', 'wave', 'base_wave',
+                                 'competitor_wave', 'suite', 'axis'}}, label)
+
+    for key in ('suites', 'inputs'):
+        if isinstance(doc.get(key), dict):
+            walk(doc[key], key)
+    return found
+
+
+def _audit_check_input(item, root, tracked):
+    """Classify one declared input. Anything not reproducible from the checkout blocks."""
+    raw = item['path']
+    path = Path(raw).expanduser()
+    if path.is_absolute():
+        # Off-checkout by construction: a permitted difference, never a pass.
+        return {'label': item['label'], 'path': raw, 'kind': item['kind'],
+                'status': 'external',
+                'detail': 'absolute path outside the checkout; a clean clone cannot verify it'}
+    target = root / raw
+    present = target.is_dir() if item['kind'] == 'dir' else target.is_file()
+    if item['kind'] == 'dir':
+        committed = any(name.startswith(raw.rstrip('/') + '/') for name in tracked)
+    else:
+        committed = raw in tracked
+    if item.get('in_clone') is False:
+        return {'label': item['label'], 'path': raw, 'kind': item['kind'],
+                'status': 'external-declared',
+                'detail': 'declared in_clone=false; external evidence, not a checkout input'}
+    if not present:
+        return {'label': item['label'], 'path': raw, 'kind': item['kind'],
+                'status': 'missing', 'detail': 'declared in-clone input is not in the checkout'}
+    if not committed:
+        return {'label': item['label'], 'path': raw, 'kind': item['kind'],
+                'status': 'untracked', 'detail': 'present but not tracked by git'}
+    return {'label': item['label'], 'path': raw, 'kind': item['kind'],
+            'status': 'tracked', 'detail': 'committed'}
+
+
+# ---------------------------------------------------------------------------
+# Digest cache for the reproduction audit
+#
+# The audit re-hashes every declared artifact and base on each run: 33 GB for the
+# 27B arm (16.8 GB artifact + 16.6 GB base), which is the single largest wall-clock
+# cost in the tree and has already cost a gate pass. The cache below skips the read
+# when the file on disk is provably the same file that was read last time -- same
+# resolved path, same size, same mtime in nanoseconds, same ctime in nanoseconds.
+#
+# It cannot make a check pass that would otherwise fail. A cached value only ever
+# stands in for a *recomputation*; every comparison is still against the digest the
+# contract declares, so an entry that holds other bytes still fails the audit, and a
+# same-size edit changes mtime_ns and is re-hashed. The one case no size+mtime cache
+# can see is a file rewritten in place with its mtime restored *and* an entry forged
+# to match, which is why --force-rehash exists: it re-hashes regardless of what the
+# cache says and refreshes the entry. ctime is in the key because nothing in user
+# space can set it back: a byte written or a chmod is a re-hash, never a reuse. An unreadable cache is treated as a cold cache, never as a pass, and a
+# cache that cannot be written is a slow run, never a failed audit.
+DIGEST_CACHE_ENV = 'JDEWITT_DIGEST_CACHE'
+DIGEST_CACHE_PATH = Path('runs') / 'digest-cache.json'
+
+
+def _digest_cache_path(root=None) -> Path:
+    """Where the cache lives: gitignored `runs/`, or $JDEWITT_DIGEST_CACHE."""
+    override = os.environ.get(DIGEST_CACHE_ENV)
+    if override:
+        return Path(override).expanduser()
+    base = Path(root) if root is not None else Path(__file__).resolve().parent.parent
+    return base / DIGEST_CACHE_PATH
+
+
+def _digest_cache_read(cache_path: Path) -> dict:
+    try:
+        data = json.loads(cache_path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def cached_sha256(path, root=None, force=False):
+    """`(sha256, reused)` for `path`, reusing a cache entry whose size and mtime match."""
+    path = Path(path).expanduser()
+    stat = path.stat()
+    cache_path = _digest_cache_path(root)
+    entries = {} if force else _digest_cache_read(cache_path)
+    key = str(path.resolve())
+    entry = entries.get(key) if isinstance(entries.get(key), dict) else {}
+    if (not force
+            and entry.get('size') == stat.st_size
+            and entry.get('mtime_ns') == stat.st_mtime_ns
+            and entry.get('ctime_ns') == stat.st_ctime_ns
+            and isinstance(entry.get('sha256'), str)
+            and _audit_is_sha256(entry['sha256'])):
+        return entry['sha256'], True
+    actual = sha256_file(path)
+    entries[key] = {'size': stat.st_size, 'mtime_ns': stat.st_mtime_ns,
+                    'ctime_ns': stat.st_ctime_ns,
+                    'sha256': actual, 'recorded_at': _now_iso()}
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = cache_path.with_name(cache_path.name + '.tmp')
+        temporary.write_text(json.dumps(entries, indent=1, sort_keys=True) + '\n',
+                             encoding='utf-8')
+        os.replace(temporary, cache_path)
+    except OSError:
+        pass
+    return actual, False
+
+
+def _audit_artifact(name, declaration, supplied, root, force_rehash=False):
+    """Recompute one artifact's hash from bytes, or say exactly why not.
+
+    `missing-listed` (a path the contract lists is not there) and
+    `hash-mismatch` both block; `unlocatable` (an identity with no location and
+    nothing supplied) is the honest incomplete state, never a pass.
+    """
+    declared_sha = declaration.get('sha256')
+    declared_prefix = declaration.get('sha256_prefix_16')
+    declared_bytes = declaration.get('bytes')
+    declared_path = declaration.get('path')
+    record = {'name': name, 'declared_sha256': declared_sha,
+              'declared_sha256_prefix_16': declared_prefix,
+              'declared_path': declared_path, 'declared_bytes': declared_bytes,
+              'supplied': supplied}
+    if declared_sha is None and declared_prefix is None:
+        record.update(status='identity-missing',
+                      detail='the contract declares no sha256 for this artifact')
+        return record
+    if declared_sha is not None and not _audit_is_sha256(declared_sha):
+        record.update(status='identity-invalid',
+                      detail='declared sha256 is not a SHA-256 digest')
+        return record
+    if declared_prefix is not None and not _audit_is_prefix(declared_prefix):
+        record.update(status='identity-invalid',
+                      detail='declared sha256_prefix_16 is not 16 hex characters')
+        return record
+    if (declared_sha and declared_prefix
+            and not declared_sha.lower().startswith(declared_prefix.lower())):
+        record.update(status='identity-invalid',
+                      detail='declared sha256 does not start with its own prefix')
+        return record
+
+    # An explicitly supplied path is an assertion about where the bytes are: if it
+    # is not there the audit does NOT quietly fall back to the declared one, or a
+    # typo would read as a reproduction.
+    candidates = []
+    if supplied:
+        candidates.append(('supplied', Path(supplied).expanduser()))
+    elif isinstance(declared_path, str) and declared_path:
+        declared = Path(declared_path).expanduser()
+        candidates.append(('declared', declared if declared.is_absolute() else root / declared))
+    chosen = next(((where, path) for where, path in candidates if path.is_file()), None)
+    if chosen is None:
+        if candidates:
+            record.update(status='missing-listed',
+                          detail=('the listed path is not present: '
+                                  + ', '.join(str(path) for _, path in candidates)))
+        else:
+            record.update(status='unlocatable',
+                          detail='identity declared, no path named and none supplied')
+        return record
+
+    where, path = chosen
+    actual, reused = cached_sha256(path, root=root, force=force_rehash)
+    actual_bytes = path.stat().st_size
+    record.update(resolved_from=where, resolved_path=str(path),
+                  actual_sha256=actual, actual_bytes=actual_bytes,
+                  digest_source='cache' if reused else 'rehashed')
+    problems = []
+    if declared_sha and actual.lower() != declared_sha.lower():
+        problems.append(f'sha256 expected {declared_sha}, got {actual}')
+    if declared_prefix and not actual.lower().startswith(declared_prefix.lower()):
+        problems.append(f'sha256 prefix expected {declared_prefix}, got {actual[:16]}')
+    if isinstance(declared_bytes, int) and actual_bytes != declared_bytes:
+        problems.append(f'bytes expected {declared_bytes}, got {actual_bytes}')
+    if problems:
+        record.update(status='hash-mismatch', detail='; '.join(problems))
+    else:
+        record.update(status='reproduced',
+                      detail=f'reproduced from bytes: {actual[:16]}...')
+        if declared_sha is None:
+            record['detail'] += ' (prefix and size only; the contract declares no full sha256)'
+    return record
+
+
+def audit_reproduction(spec_path, artifact_path=None, base_path=None, root=None,
+                       force_rehash=False):
+    """Audit a release spec/packet as a reproduction contract.
+
+    One arm, one artifact hash, one base hash: either the bytes are found and
+    hash to the declaration, or the audit says which of the two it is. There is
+    no third passing state -- an artifact the contract names but this machine
+    cannot locate reports `incomplete`, which is non-zero.
+    """
+    root = Path(root) if root is not None else Path(__file__).resolve().parent.parent
+    spec_path = Path(spec_path).expanduser()
+    doc = json.loads(spec_path.read_text(encoding='utf-8'))
+    if not isinstance(doc, dict):
+        raise ValueError(f'{spec_path} must contain a JSON object')
+    kind = _audit_kind(doc, spec_path)
+    tracked = _audit_tracked(root)
+    if kind == 'packet':
+        artifact_decl = {'sha256': doc.get('artifact_sha256'),
+                         'sha256_prefix_16': doc.get('artifact_sha256_prefix_16'),
+                         'bytes': doc.get('artifact_bytes'),
+                         'path': _audit_dig(doc, 'artifact', 'path')}
+        base_decl = {'sha256': doc.get('base_sha256'),
+                     'sha256_prefix_16': doc.get('base_sha256_prefix_16'),
+                     'bytes': _audit_dig(doc, 'base', 'bytes'),
+                     'path': _audit_dig(doc, 'base', 'path')}
+        identity = {'schema_version': doc.get('schema_version'), 'kind': doc.get('kind'),
+                    'lineage': doc.get('lineage'),
+                    'arm_label': _audit_dig(doc, 'arm', 'label'),
+                    'artifact_sha256': doc.get('artifact_sha256'),
+                    'artifact_identity_digest': doc.get('artifact_identity_digest'),
+                    'base_sha256': doc.get('base_sha256')}
+        required = ('schema_version', 'lineage', 'arm_label', 'artifact_identity_digest')
+    else:
+        artifact_decl = dict(doc.get('artifact') or {})
+        base_decl = dict(doc.get('base') or {})
+        identity = {'schema_version': doc.get('schema_version'), 'kind': None,
+                    'lineage': doc.get('lineage'),
+                    'arm_label': _audit_dig(doc, 'arm', 'label'),
+                    'artifact_sha256': artifact_decl.get('sha256'),
+                    'artifact_identity_digest': doc.get('artifact_identity_digest'),
+                    'base_sha256': base_decl.get('sha256')}
+        required = ('schema_version', 'lineage', 'arm_label')
+
+    report = {'schema_version': AUDIT_SCHEMA, 'kind': 'release-repro-audit',
+              'spec': spec_path.relative_to(root).as_posix()
+              if spec_path.is_relative_to(root) else str(spec_path),
+              'spec_kind': kind, 'identity': identity, 'inputs': [],
+              'artifacts': [], 'permitted_differences': [], 'blocking_errors': [],
+              'incomplete_reasons': [],
+              'digest_cache': {'forced': bool(force_rehash), 'path': None,
+                               'reused': [], 'rehashed': []}}
+    report['digest_cache']['path'] = str(_digest_cache_path(root))
+    for field in required:
+        if identity.get(field) in (None, ''):
+            report['blocking_errors'].append(f'identity.{field}: missing')
+    try:
+        relative = spec_path.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        relative = None
+        report['blocking_errors'].append('the contract file is outside the checkout')
+    if relative is not None and relative not in tracked:
+        report['blocking_errors'].append(f'the contract file is not tracked by git: {relative}')
+
+    for item in _audit_inputs(doc):
+        check = _audit_check_input(item, root, tracked)
+        report['inputs'].append(check)
+        if check['status'] in ('missing', 'untracked'):
+            report['blocking_errors'].append(f"{check['label']}: {check['status']} ({check['detail']})")
+        elif check['status'] in ('external', 'external-declared'):
+            report['permitted_differences'].append(f"{check['label']}: {check['status']} - {check['detail']}")
+
+    for name, declaration, supplied in (('artifact', artifact_decl, artifact_path),
+                                        ('base', base_decl, base_path)):
+        check = _audit_artifact(name, declaration, supplied, root,
+                                force_rehash=force_rehash)
+        report['artifacts'].append(check)
+        source = check.get('digest_source')
+        if source in ('cache', 'rehashed'):
+            report['digest_cache']['reused' if source == 'cache' else 'rehashed'].append(name)
+        if check['status'] in ('identity-missing', 'identity-invalid', 'missing-listed', 'hash-mismatch'):
+            report['blocking_errors'].append(f"{name}: {check['status']} ({check['detail']})")
+        elif check['status'] == 'unlocatable':
+            report['incomplete_reasons'].append(
+                f"{name}: {check['detail']}; supply --{name} PATH to reproduce the hash")
+
+    # A declared rebuild that came back different outranks the local hash check: a
+    # clone that has the file can confirm the bytes on record, but a clean box that
+    # re-ran the recipe and got another digest is the answer to the question this
+    # audit exists for, and it is a failure however the local file hashes.
+    declared = doc.get('reproduction')
+    if isinstance(declared, dict) and declared.get('reproduced') is False:
+        regenerated = (declared.get('regenerated_artifact_sha256')
+                       or declared.get('regenerated_artifact_sha256_prefix_8'))
+        absent = ', '.join(str(item) for item in declared.get('missing_inputs') or [])
+        report['declared_reproduction'] = {
+            'reproduced': False,
+            'expected_artifact_sha256': declared.get('expected_artifact_sha256'),
+            'regenerated_artifact_sha256': declared.get('regenerated_artifact_sha256'),
+            'regenerated_artifact_sha256_prefix_8': declared.get(
+                'regenerated_artifact_sha256_prefix_8'),
+            'missing_inputs': declared.get('missing_inputs') or [],
+            'record': declared.get('record'),
+            'source': declared.get('source'),
+        }
+        # The record states what "reproduced: false" is scoped to. A flat "cannot be
+        # rebuilt" would overstate the defect: this arm reproduces on the host that
+        # produced it and is host-dependent elsewhere, which is a different fix.
+        scope = declared.get('reproduced_scope')
+        report['blocking_errors'].append(
+            f"declared reproduction: a clean rebuild produced {regenerated}, not "
+            f"{declared.get('expected_artifact_sha256') or artifact_decl.get('sha256')}"
+            f"{'' if declared.get('regenerated_artifact_sha256') else ' (8-hex prefix)'}"
+            f"{f'; the inputs that produced the committed bytes are not in the clone ({absent})' if absent else ''}"
+            f"{f'; scope: {scope}' if scope else ''}"
+            f"{f'; record {declared.get('record')}' if declared.get('record') else ''}")
+
+    if report['blocking_errors']:
+        verdict = 'fail'
+    elif report['incomplete_reasons']:
+        verdict = 'incomplete'
+    else:
+        verdict = 'pass'
+    report['verdict'] = verdict
+    report['ok'] = verdict == 'pass'
+    report['exit_code'] = AUDIT_EXIT[verdict]
+    report['artifact_reproduced'] = all(check['status'] == 'reproduced'
+                                        for check in report['artifacts'])
+    report['clean_checkout_inputs_verified'] = not any(
+        check['status'] in ('missing', 'untracked') for check in report['inputs'])
+    return report
+
+
 def verify_release(directory,expected_identity=None):
     """Check exact file bytes; this does not certify a model's semantic quality."""
     directory=Path(directory)
@@ -1361,6 +1839,7 @@ def verify_release(directory,expected_identity=None):
     if {k:v for k,v in actual.items() if k not in {'evidence.json','signature.json',*REPRO_SEAL_FILES}}!=record['files']:
         raise ValueError('Release file set/hash mismatch')
     evaluation=json.loads((directory/'evaluation.json').read_text())
+    certification=certification_identity(evaluation)
     readme=(directory/'README.md').read_text()
     if record['release_identity']!=digest({'evaluation':evaluation,'readme':readme}):
         raise ValueError('Release metadata identity mismatch')
@@ -1371,6 +1850,8 @@ def verify_release(directory,expected_identity=None):
             'bytes':sum(v['bytes'] for v in actual.values()),'release_identity':record['release_identity'],
             'ledger_present':ledger is not None,
             'scope':'File integrity only, not independent proof of model quality or authenticity'}
+    if certification is not None:
+        result['certification']=certification
     if ledger is not None:
         result['evidence_entries']=len(ledger['entries'])
         result['ledger_digest']=ledger['ledger_digest']

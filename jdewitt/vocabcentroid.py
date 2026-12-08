@@ -274,6 +274,14 @@ def _stored_cosines(out, tensor, derived, rows_edited):
                           'proves did not move; the shipped rows are decoded from the output file')}
 
 
+def _revert_offer(weights, out_path):
+    """The undo, out of band: it restores the pre-patch bytes and consumes the sidecar."""
+    from .nextsteps import destructive_revert
+    edited = (str(out_path) if out_path is not None
+              else str(Path(weights).with_name(Path(weights).stem + '-centroid' + Path(weights).suffix)))
+    return destructive_revert(edited, edited + '.revert.npz', undoes=str(weights))
+
+
 def _next_commands(weights, out_path):
     """The applied-artifact chain, with the paths this run actually used.
 
@@ -441,6 +449,9 @@ def vocab_centroid(weights, table=None, mode='centroid', out=None, apply=False, 
                                     if out_path is not None else None)},
         'verdict': {'ok': not problems, 'cos_floor': COS_FLOOR, 'problems': problems, 'notes': notes},
         'next': {'commands': _next_commands(weights, out_path),
+                 # Out of band on purpose: run in order, this line would undo the edit
+                 # the other two just reported, and it consumes the sidecar doing it.
+                 'revert': _revert_offer(weights, out_path),
                  'note': ('the diff names the edited tensor; the row-level check in apply.row_identity '
                           'names the denial rows. verify reads the fingerprint this writer records in the '
                           'revert sidecar. A behavioural reading needs a serve and stays gated.')},

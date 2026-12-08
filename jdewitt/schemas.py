@@ -9,6 +9,133 @@ bump together or nothing is silent.
 import json
 from pathlib import Path
 
+# The board report is the one contract whose shape changed under reports that are
+# already committed as evidence, so it is versioned. A board NAMES the contract it
+# was written under in `board_contract`; that declaration is the route, and a report
+# that declares nothing is, by definition, one written before the field existed and
+# is read under the contract that existed then (v1). Routing never looks at which
+# keys are present: a current board that nulls its serve argv must fail the current
+# contract, not fall back into v1 and pass by omission.
+BOARD_CONTRACT_FIELD = 'board_contract'
+BOARD_CONTRACT_CURRENT = 'jdewitt-board-v3'
+BOARD_CONTRACT_SUPERSEDED = 'jdewitt-board-v2'
+BOARD_CONTRACT_LEGACY = 'jdewitt-board-v1'
+# The schema that claims each declaration. The versioned ones are deliberately named
+# `board-vN.command.json` (not `board.command.vN.json`) so `verify_all`, which looks
+# for artifact FILES named after every schema not ending in `.command.json`, does not
+# go hunting for a board-version file that is not meant to exist on disk.
+BOARD_SCHEMA_OF_CONTRACT = {BOARD_CONTRACT_CURRENT: 'board.command.json',
+                           BOARD_CONTRACT_SUPERSEDED: 'board-v2.command.json',
+                           BOARD_CONTRACT_LEGACY: 'board-v1.command.json'}
+BOARD_SCHEMA_NAMES = tuple(BOARD_SCHEMA_OF_CONTRACT.values())
+# The board's own flags whose value is a path. A recorded scoring argv renders every
+# one of them portably, so a report does not carry the layout of the box that wrote it.
+BOARD_PATH_FLAGS = ('--artifact', '--records', '--base', '--adapter', '--draft',
+                    '--corpus', '--answers', '--controls', '--control-base', '--scorers',
+                    '--probe-tokens', '--serve', '--serve-lib', '--perplexity', '--out')
+
+# The option rows a route decision block hands an agent. Every row carries all of
+# them: a field that is missing from one row and present on the next reads as "this
+# option does not have that fact", which is a different claim from "the emitter
+# forgot to print it", and an agent cannot tell the two apart (F10 - `expected`,
+# `cost`, `risk` and `gated` used to come and go, so a GATED route read ungated).
+ROUTE_OPTION_KEYS = ('id', 'label', 'command', 'why', 'behaviour', 'expected', 'cost', 'risk',
+                     'gated', 'blocked')
+# What each step's `evidence` block must carry. JSON Schema cannot key a shape on the
+# value of a sibling field, so this table is checked beside the schema (see
+# route_problems). An evidence block that loses `checks` is a verify report that no
+# longer says what it verified.
+ROUTE_EVIDENCE_KEYS = {
+    'survey': ('inputs', 'tensor_count', 'tensor_types', 'writeback'),
+    'plan': ('candidate_types', 'cost', 'method', 'preview', 'tensors'),
+    'gate': ('attempts', 'floor', 'winner', 'winner_candidate'),
+    'apply': ('candidate', 'output', 'output_sha256', 'original_sha256', 'in_place',
+              'revert_sidecar'),
+    'verify': ('checks', 'commands', 'measured', 'missing', 'pair'),
+    'certify': ('packet', 'summary'),
+}
+# An option's stated expectation, cost or risk comes in two shapes: the survey states
+# `expected` as a sentence, the ladder states it as a dict of numbers. Both are legal;
+# a list or a number is not, and used to pass because these fields (and `next`) were
+# untyped.
+ROUTE_ANY_OF_STRING_OBJECT = {'oneOf': [{'type': 'string', 'nullable': True},
+                                        {'type': 'object', 'nullable': True}]}
+
+ROUTE_DECISION_SCHEMA = {
+    'description': 'The choice, stated: what each option delivers, why one is ranked, and the '
+                   'command to run next. `ranking` has three reachable states (measured, '
+                   'fidelity_only, refused) plus the degenerate ones, and `next` is populated in '
+                   'all of them so a reader can always proceed.',
+    'type': 'object',
+    'required': ['recommended', 'ranking', 'why', 'next', 'default_option', 'default_is_ranked',
+                 'behaviour_counts', 'goal', 'options', 'blocked'],
+    'properties': {
+        'recommended': {'type': 'string', 'nullable': True},
+        'ranking': {'type': 'string',
+                    'enum': ['measured', 'fidelity_only', 'refused', 'only_option',
+                             'no_options']},
+        'why': {'type': 'string'},
+        'next': {'type': 'string', 'nullable': True},
+        'ranked_on': {'type': 'object', 'nullable': True,
+                      'required': ['field', 'direction', 'values'],
+                      'properties': {'field': {'type': 'string'},
+                                     'direction': {'type': 'string',
+                                                   'enum': ['higher', 'lower']},
+                                     'values': {'type': 'object'}},
+                      'additionalProperties': True},
+        'blocked_options': {'type': 'object'},
+        'default_option': {'type': 'string', 'nullable': True},
+        'default_is_ranked': {'type': 'boolean'},
+        'behaviour_counts': {'type': 'object',
+                             'required': ['measured', 'estimated', 'unknown'],
+                             'properties': {'measured': {'type': 'integer'},
+                                            'estimated': {'type': 'integer'},
+                                            'unknown': {'type': 'integer'}}},
+        'goal': {'type': 'object',
+                 'required': ['stated', 'retention', 'capability', 'tradeoff_expressible_here',
+                              'what_the_block_does_express', 'per_option'],
+                 'properties': {'stated': {'type': 'string'},
+                                'retention': {'type': 'object'},
+                                'capability': {'type': 'object'},
+                                'tradeoff_expressible_here': {'type': 'boolean'},
+                                'what_the_block_does_express': {'type': 'string'},
+                                'per_option': {'type': 'object'}},
+                 'additionalProperties': True},
+        'note': {'type': 'string'},
+        'blocked': {'type': 'array'},
+        'options': {'type': 'array',
+                    'items': {'type': 'object',
+                              'required': list(ROUTE_OPTION_KEYS),
+                              'properties': {
+                                  'id': {'type': 'string'},
+                                  'label': {'type': 'string'},
+                                  'command': {'type': 'string'},
+                                  'why': {'type': 'string'},
+                                  'behaviour': {'type': 'object',
+                                                'required': ['option', 'status', 'why'],
+                                                'properties': {
+                                                    'option': {'type': 'string'},
+                                                    'status': {'type': 'string',
+                                                               'enum': ['measured', 'estimated',
+                                                                        'unknown']},
+                                                    'why': {'type': 'string'},
+                                                    'source': {'type': 'string',
+                                                               'nullable': True},
+                                                    'measured_by': {'type': 'object',
+                                                                    'nullable': True},
+                                                    'measuring_run': {'type': 'object',
+                                                                      'nullable': True}},
+                                                'additionalProperties': True},
+                                  'expected': ROUTE_ANY_OF_STRING_OBJECT,
+                                  'cost': ROUTE_ANY_OF_STRING_OBJECT,
+                                  'risk': ROUTE_ANY_OF_STRING_OBJECT,
+                                  'gated': {'type': 'string', 'nullable': True},
+                                  'blocked': {'type': 'string', 'nullable': True}},
+                              'additionalProperties': True}},
+    },
+    'additionalProperties': True,
+}
+
 SCHEMAS = {
     'files.json': {
         'description': 'Integrity index written beside every release bundle.',
@@ -182,6 +309,16 @@ SCHEMAS = {
             'manifest': {'type': 'string'},
             'registered': {'type': 'object'},
             'complete': {'type': 'boolean'},
+            'ok': {'type': 'boolean'},
+            'artifact_state': {'type': 'string',
+                              'enum': ['patched', 'pre_patch', 'unknown']},
+            'already_reverted': {'type': 'boolean'},
+            'forced': {'type': 'boolean'},
+            'dry_run': {'type': 'boolean'},
+            'atomic_replace': {'type': 'boolean'},
+            'bytes_copied': {'type': 'integer'},
+            'risks': {'type': 'array'},
+            'next': {'type': 'array'},
             'certified': {'type': 'integer'},
             'counts': {'type': 'object'},
             'rows': {'type': 'array'},
@@ -388,14 +525,63 @@ SCHEMAS = {
         'required': ['databases', 'param_stats', 'note'],
         'properties': {'databases': {'type': 'array'}, 'param_stats': {'type': 'object'},
                        'note': {'type': 'string'}}},
+    'reasoning-audit.command.json': {
+        'description': 'reasoning-audit contract: the measurement configuration, one status '
+                       'per row, and rates that carry numerator, denominator, measured count '
+                       'and every exclusion with its reason. A report in which nothing could be '
+                       'measured carries measured:false and no rate, never a zero.',
+        'type': 'object',
+        'required': ['schema', 'reasoning', 'rows_total', 'statuses', 'measured_rows',
+                     'excluded', 'excluded_rows', 'delivery', 'worst_case_delivery',
+                     'flagged', 'thresholds', 'measured', 'rows'],
+        'properties': {
+            'schema': {'const': 'jdewitt-reasoning-report-v1'},
+            'reasoning': {'type': 'object',
+                          'required': ['mode', 'temperature', 'seed', 'cap',
+                                       'trace_capture', 'digest'],
+                          'properties': {'mode': {'enum': ['on', 'off']},
+                                         'temperature': {'type': 'number'},
+                                         'seed': {'type': 'integer'},
+                                         'cap': {'nullable': True},
+                                         'trace_capture': {'type': 'boolean'},
+                                         'digest': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'}}},
+            'rows_total': {'type': 'integer'},
+            'statuses': {'type': 'object'},
+            'measured_rows': {'type': 'integer'},
+            'excluded': {'type': 'object'},
+            'excluded_rows': {'type': 'integer'},
+            'delivery': {'type': 'object', 'required': ['numerator', 'denominator', 'rate'],
+                         'properties': {'numerator': {'type': 'integer'},
+                                        'denominator': {'type': 'integer'},
+                                        'rate': {'nullable': True}}},
+            'worst_case_delivery': {'type': 'object'},
+            'flagged': {'type': 'object'},
+            'parity': {'type': 'object', 'nullable': True},
+            'thresholds': {'type': 'object'},
+            'answers': {'type': 'object',
+                        'required': ['path', 'sha256', 'rows'],
+                        'properties': {'path': {'type': 'string'},
+                                       'sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                       'rows': {'type': 'integer'}}},
+            'measured': {'type': 'boolean'},
+            'why_unmeasured': {'type': 'string'},
+            'next': {'type': ['string', 'null']},
+            'rows': {'type': 'array'}},
+        'additionalProperties': True},
     'quants-audit.command.json': {
-        'description': 'quants-audit output contract.',
+        'description': 'quants-audit output contract. port_unknown_dtypes is a first-class '
+                       'bucket: a dtype whose port support could not be MEASURED on this host '
+                       '(gguf missing, broken, or its probe erroring) is never published as '
+                       'unsupported, because "this build cannot dequantize Q4_K" is a '
+                       'capability claim and an infrastructure fault is not one. '
+                       'unsupported_dtypes carries the port\'s own reason per dtype.',
         'type': 'object',
         'required': ['file', 'dtypes_audited', 'per_dtype', 'decode_only_dtypes',
-                     'port_decode_only_dtypes', 'unsupported_dtypes', 'note'],
+                     'port_decode_only_dtypes', 'port_unknown_dtypes', 'unsupported_dtypes', 'note'],
         'properties': {'file': {'type': 'string'}, 'dtypes_audited': {'type': 'array'},
                        'per_dtype': {'type': 'object'}, 'decode_only_dtypes': {'type': 'object'},
                        'port_decode_only_dtypes': {'type': 'object'},
+                       'port_unknown_dtypes': {'type': 'object'},
                        'unsupported_dtypes': {'type': 'object'}, 'note': {'type': 'string'}}},
     'export-smoke.command.json': {
         'description': 'export-smoke output contract: one artifact, the recorded serve argv, '
@@ -817,25 +1003,180 @@ SCHEMAS = {
                        'next': {},
                        'elapsed_s': {'type': 'number'},
                        'applied': {'type': 'object'}}},
+    'quickstart.command.json': {
+        'description': 'jdewitt run/quickstart contract: the staged plan from a quantized '
+                       'artifact to an edited one, the token/disk budget, the blockers and '
+                       'the exact next command. Dry-run writes nothing.',
+        'type': 'object',
+        'required': ['schema', 'command', 'mode', 'ok', 'model', 'artifact', 'out',
+                     'stages', 'blockers', 'next'],
+        'properties': {
+            'schema': {'const': 'jdewitt-quickstart-v1'},
+            'command': {'const': 'run'},
+            'mode': {'enum': ['dry-run', 'execute']},
+            'ok': {'type': 'boolean'},
+            # null when a records/axes/bank/delta axis source makes the flow
+            # model-free: no checkpoint was named and none is needed.
+            'model': {'type': 'string', 'nullable': True},
+            'artifact': {'type': 'string'},
+            'out': {'type': 'string'},
+            'workdir': {'type': 'string'},
+            'edited_artifact': {'type': 'string'},
+            'stages': {'type': 'array', 'items': {
+                'type': 'object',
+                'required': ['stage', 'status', 'command', 'why'],
+                'properties': {'stage': {'type': 'string'},
+                               'status': {'type': 'string'},
+                               'command': {'type': 'string'},
+                               'why': {'type': 'string'},
+                               'requires': {'type': 'array'},
+                               'produces': {'type': 'array'},
+                               'blocks': {'type': 'array', 'nullable': True},
+                               'next': {'type': 'string', 'nullable': True}},
+                'additionalProperties': True}},
+            'budget': {'type': 'object'},
+            'blockers': {'type': 'array'},
+            'blocker_count': {'type': 'integer'},
+            'executed': {'type': 'array'},
+            'artifacts': {'type': 'object'},
+            'next': {'type': 'string', 'nullable': True},
+        },
+        'additionalProperties': True},
+    'doctor.command.json': {
+        'description': 'jdewitt doctor contract: every preflight blocker in one JSON, with a '
+                       'next command per blocker. model_loaded is always false: the report is '
+                       'built from package metadata, file reads and tool --version probes.',
+        'type': 'object',
+        'required': ['schema', 'command', 'ok', 'model_loaded', 'python', 'extras',
+                     'devices', 'disk', 'blockers', 'blocker_count', 'next'],
+        'properties': {
+            'schema': {'const': 'jdewitt-doctor-v1'},
+            'command': {'const': 'doctor'},
+            'ok': {'type': 'boolean'},
+            'model_loaded': {'const': False},
+            'python': {'type': 'object'},
+            'extras': {'type': 'object'},
+            'devices': {'type': 'object'},
+            'disk': {'type': 'object'},
+            'artifact': {'type': 'object', 'nullable': True},
+            'tools': {'type': 'object'},
+            'suite': {'type': 'object', 'nullable': True},
+            'calibration': {'type': 'object', 'nullable': True},
+            'judge_artifact': {'type': 'object', 'nullable': True},
+            'warnings': {'type': 'array'},
+            'blockers': {'type': 'array'},
+            'blocker_count': {'type': 'integer'},
+            'warning_count': {'type': 'integer'},
+            'next': {'type': 'string', 'nullable': True},
+        },
+        'additionalProperties': True},
     'route.command.json': {
         'description': 'jdewitt route step contract: the stage, the resumable state, the '
                        'evidence for the decision, the risks, every option as a command, and '
-                       'the exact next command.',
+                       'the exact next command. Every block is typed, because a route report is '
+                       'what an agent branches on: `decision` used to be a bare object and `next` '
+                       'was an empty rule, so a document could satisfy this schema completely and '
+                       'still be unusable (F10).',
         'type': 'object',
-        'required': ['schema', 'command', 'step', 'ok', 'state', 'artifact', 'evidence',
-                     'risks', 'decision', 'next', 'history', 'elapsed_s'],
-        'properties': {'schema': {'const': 'jdewitt-route-step-v1'},
-                       'command': {'const': 'route'},
-                       'step': {'type': 'string'},
-                       'ok': {'type': 'boolean'},
-                       'state': {'type': 'object'},
-                       'artifact': {'type': 'object'},
-                       'evidence': {'type': 'object'},
-                       'risks': {'type': 'array'},
-                       'decision': {'type': 'object'},
-                       'next': {},
-                       'history': {'type': 'array'},
-                       'elapsed_s': {'type': 'number'}}},
+        'required': ['schema', 'command', 'step', 'ok', 'reasoning', 'state', 'artifact',
+                     'evidence', 'risks', 'decision', 'contract', 'next', 'history', 'elapsed_s'],
+        'properties': {
+            'schema': {'const': 'jdewitt-route-step-v1'},
+            'command': {'const': 'route'},
+            'step': {'type': 'string',
+                     'enum': ['survey', 'plan', 'gate', 'apply', 'verify', 'certify', 'status']},
+            'ok': {'type': 'boolean'},
+            # The sampling identity this report was produced under. Thinking on and
+            # thinking off are not comparable, so the config travels with the result.
+            'reasoning': {'type': 'object',
+                          'required': ['mode', 'temperature', 'seed', 'cap', 'trace_capture',
+                                       'sampling', 'digest'],
+                          'properties': {'mode': {'type': 'string', 'enum': ['on', 'off']},
+                                         'temperature': {'type': 'number'},
+                                         'seed': {'type': 'integer'},
+                                         'cap': {'type': 'integer', 'nullable': True},
+                                         'trace_capture': {'type': 'boolean'},
+                                         'sampling': {'type': 'string',
+                                                      'enum': ['official', 'declared']},
+                                         'digest': {'type': 'string',
+                                                    'pattern': '^[0-9a-f]{64}$'}},
+                          'additionalProperties': True},
+            # The resumable state file. `stage` is where the route stands, `steps_done`
+            # is how it got there: a state block without them is a file an agent cannot
+            # resume from, which is the whole point of the workdir.
+            # The artifact identity is nullable on purpose: a workdir that has been
+            # created but not surveyed holds a state with no artifact in it yet, and
+            # that is a real state, not a violation. What must always be there is where
+            # the route stands and how it got there.
+            'state': {'type': 'object',
+                      'required': ['stage', 'workdir', 'inputs', 'settings', 'steps_done'],
+                      'properties': {'stage': {'type': 'string'},
+                                     'workdir': {'type': 'string'},
+                                     'artifact': {'type': 'string', 'nullable': True},
+                                     'artifact_sha256': {'type': 'string', 'nullable': True,
+                                                         'pattern': '^[0-9a-f]{64}$'},
+                                     'artifact_bytes': {'type': 'integer', 'nullable': True},
+                                     'inputs': {'type': 'object'},
+                                     'settings': {'type': 'object'},
+                                     'input_sha256': {'type': 'object'},
+                                     'steps_done': {'type': 'array',
+                                                    'items': {'type': 'string'}},
+                                     'gate': {'type': 'object', 'nullable': True},
+                                     'apply': {'type': 'object', 'nullable': True}},
+                      'additionalProperties': True},
+            'artifact': {'type': 'object',
+                         'required': ['path', 'bytes', 'architecture', 'layers', 'tensors',
+                                      'writeback_layers', 'source_types'],
+                         'properties': {'path': {'type': 'string'},
+                                        'bytes': {'type': 'integer'},
+                                        'architecture': {'type': 'string'},
+                                        'layers': {'type': 'integer'},
+                                        'tensors': {'type': 'integer'},
+                                        'writeback_layers': {'type': 'integer'},
+                                        'unmapped_writeback_width': {'type': 'array'},
+                                        'source_types': {'type': 'array'}},
+                         'additionalProperties': True},
+            # Per-step shape: the required keys of each step's evidence are declared in
+            # ROUTE_EVIDENCE_KEYS and checked next to this table, because JSON Schema
+            # cannot key a shape on the value of a sibling field.
+            'evidence': {'type': 'object'},
+            'risks': {'type': 'array',
+                      'items': {'type': 'object',
+                                'required': ['code', 'severity', 'detail'],
+                                'properties': {'code': {'type': 'string'},
+                                               'severity': {'type': 'string',
+                                                            'enum': ['high', 'medium', 'low']},
+                                               'detail': {'type': 'string'},
+                                               'next': {'type': 'string', 'nullable': True}},
+                                'additionalProperties': True}},
+            'decision': ROUTE_DECISION_SCHEMA,
+            'contract': {'type': 'object',
+                         'required': ['step', 'exact_command', 'expected_output',
+                                      'required_inputs', 'current_state', 'produces'],
+                         'properties': {'step': {'type': 'string'},
+                                        'exact_command': {'type': 'string'},
+                                        'expected_output': {'type': 'string'},
+                                        'required_inputs': {'type': 'object'},
+                                        'optional_inputs': {'type': 'object'},
+                                        'current_state': {'type': 'object'},
+                                        'required_now': {'type': 'array'},
+                                        'produces': {'type': 'array'},
+                                        'refusal_codes': {'type': 'array'},
+                                        'decision_contract': {'type': 'object'}},
+                         'additionalProperties': True},
+            'next': {'type': 'string', 'nullable': True},
+            'history': {'type': 'array',
+                        'items': {'type': 'object',
+                                  'required': ['step', 'at', 'ok', 'elapsed_s', 'options'],
+                                  'properties': {'step': {'type': 'string'},
+                                                 'at': {'type': 'string'},
+                                                 'ok': {'type': 'boolean'},
+                                                 'elapsed_s': {'type': 'number',
+                                                               'nullable': True},
+                                                 'options': {'type': 'array'}},
+                                  'additionalProperties': True}},
+            'elapsed_s': {'type': 'number'}},
+        'additionalProperties': True},
     'ablagent-import.command.json': {
         'description': 'Ablagent compiled-direction import contract: the source manifest '
                        'identity, the writer mapping, the axis file, the honesty labels and '
@@ -1663,6 +2004,10 @@ SCHEMAS = {
             'resume_tail_restored_ranges': {'type': 'integer'},
             'journal': {'type': 'string'},
             'revert_sidecar': {'type': 'string'},
+            'already_applied': {'type': 'boolean'},
+            'wrote_nothing': {'type': 'boolean'},
+            'notes': {'type': 'array'},
+            'next': {'type': 'array'},
             'tensors': {'type': 'array', 'items': {
                 'type': 'object',
                 'required': ['tensor', 'dtype', 'mode', 'changed_blocks', 'bytes_written',
@@ -1676,8 +2021,9 @@ SCHEMAS = {
                     'bytes_written': {'type': 'integer'},
                     'tile_elements': {'type': 'integer'},
                     'whole_tensor': {'type': 'boolean'},
-                    'rms_delta': {'type': 'number'},
-                    'relative_rms_delta': {'type': 'number'},
+                    'rms_delta': {'type': 'number', 'nullable': True},
+                    'relative_rms_delta': {'type': 'number', 'nullable': True},
+                    'measured': {'type': 'boolean', 'nullable': True},
                     'resumed': {'type': 'boolean'},
                     'patched_sha256': {'type': 'string'},
                     'pristine_sha256': {'type': 'string'}}}},
@@ -1702,7 +2048,8 @@ SCHEMAS = {
                        'rehashed to the pristine digest.',
         'type': 'object',
         'required': ['schema', 'command', 'artifact', 'revert_sidecar', 'ranges_restored',
-                     'ranges_checked', 'original_sha256', 'restored_sha256', 'byte_exact'],
+                     'ranges_checked', 'original_sha256', 'restored_sha256', 'byte_exact',
+                     'ok', 'complete', 'artifact_state', 'atomic_replace'],
         'properties': {
             'schema': {'const': 'jdewitt-stream-apply-v1'},
             'command': {'const': 'gguf-stream-revert'},
@@ -1714,8 +2061,19 @@ SCHEMAS = {
             'original_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'restored_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$', 'nullable': True},
+            'byte_exact': {'type': 'boolean', 'nullable': True},
             'complete': {'type': 'boolean'},
-            'byte_exact': {'type': 'boolean'}}},
+            'ok': {'type': 'boolean'},
+            'artifact_state': {'type': 'string',
+                              'enum': ['patched', 'pre_patch', 'unknown']},
+            'already_reverted': {'type': 'boolean'},
+            'forced': {'type': 'boolean'},
+            'dry_run': {'type': 'boolean'},
+            'atomic_replace': {'type': 'boolean'},
+            'bytes_copied': {'type': 'integer'},
+            'risks': {'type': 'array'},
+            'next': {'type': 'array'},
+            'reader_impact': {'type': 'object'}}},
     'gguf-inspect.command.json': {
         'description': ('gguf-inspect output contract: one header inventory of a single artifact, '
                         'or (with a second file) a before/after inventory plus the diff. Every '
@@ -1847,8 +2205,10 @@ SCHEMAS = {
         'description': ('verify output contract, in its two forms: the fingerprint recomputation '
                         'against pristine+edited, and the same-edit test between two edited files. '
                         '`verdict` is the whole answer: recomputes/same edit mean the comparison '
-                        'held (exit 0), mismatch/different edit mean it did not (exit 1), and '
-                        'unverifiable means there was nothing to compare (exit 3, not a failure).'),
+                        'held (exit 0), mismatch/different edit mean it did not (exit 1), '
+                        '`unverified edit` means the pair differs and nothing certified it '
+                        '(exit 4, EDIT_WITHOUT_CLAIM), and unverifiable means the pair is '
+                        'byte-identical and there was nothing to compare (exit 3, not a failure).'),
         'oneOf': [
             {'type': 'object',
              'required': ['pristine', 'edited', 'tensors_total', 'tensors_compared',
@@ -1874,8 +2234,13 @@ SCHEMAS = {
                  'metadata': {'type': 'object'},
                  'claim_source': {'type': 'string', 'nullable': True},
                  'comparison': {'type': 'object'},
+                 # `artifacts_identical` is what separates the two reads that used to share
+                 # one verdict: silence about an identical pair (exit 3) and silence about a
+                 # pair that differs (exit 4).
+                 'artifacts_identical': {'type': 'boolean'},
                  'verdict': {'type': 'string',
-                             'enum': ['recomputes', 'mismatch', 'unverifiable']},
+                             'enum': ['recomputes', 'mismatch', 'unverified edit',
+                                      'unverifiable']},
                  'reason': {'type': 'string'}}},
             {'type': 'object',
              'required': ['pristine', 'first', 'second', 'verdict', 'reason', 'threshold',
@@ -1903,24 +2268,57 @@ SCHEMAS = {
                  'tensors': {'type': 'array'}}},
         ]},
     'gguf-revert.command.json': {
-        'description': ('gguf-revert output contract: the ranges restored, both digests and the '
-                        'byte-exact verdict. `byte_exact` is only reported true when the restored '
-                        'file\'s sha256 equals the digest the sidecar recorded before the edit. '
-                        '`complete` is false for an interrupted patch whose log has no trailer.'),
+        'description': ('gguf-revert output contract: the ranges restored, the digest the '
+                        'restore actually reached, and the verdicts computed from it. '
+                        '`byte_exact` is true only when the restored file\'s sha256 equals '
+                        'the pre-edit digest the sidecar recorded, `ok`/the exit code follow '
+                        '`byte_exact`, and `checks` names every invariant with its outcome. '
+                        '`sidecar_consumed` is true only on a proven byte-exact restore, so a '
+                        'refusal always leaves the sidecar to retry with; `already_reverted` '
+                        'is the state where the artifact IS the pre-edit file and nothing was '
+                        'written; `atomic_replace` is true when the restore landed by rename '
+                        'over the artifact (the same inode semantics apply has) rather than '
+                        'into its live inode. `complete` is false for a log with no closing '
+                        'digest, which is a statement about the writer, not about the '
+                        'restore: `byte_exact` is what the restore proved.'),
         'type': 'object',
-        'required': ['artifact', 'sidecar', 'tiles_restored', 'restored_sha256', 'truncated_to',
-                     'format', 'complete'],
+        'required': ['schema', 'command', 'artifact', 'sidecar', 'format', 'tiles_restored',
+                     'restored_sha256', 'truncated_to', 'complete', 'ok',
+                     'artifact_sha256_before', 'artifact_state', 'already_reverted',
+                     'forced', 'dry_run', 'sidecar_consumed', 'sidecar_kept',
+                     'atomic_replace', 'bytes_copied'],
         'properties': {
+            'schema': {'const': 'jdewitt-revert-v1'},
+            'command': {'const': 'gguf-revert'},
             'artifact': {'type': 'string'},
             'sidecar': {'type': 'string'},
+            'format': {'type': 'string', 'enum': ['jdewitt-revert-log-v1', 'npz-tiles']},
             'tiles_restored': {'type': 'integer'},
             'restored_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'truncated_to': {'type': 'integer', 'nullable': True},
-            'format': {'type': 'string', 'enum': ['jdewitt-revert-log-v1', 'npz-tiles']},
             'complete': {'type': 'boolean'},
-            'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
-            'original_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
-            'byte_exact': {'type': 'boolean'},
+            'byte_exact': {'type': 'boolean', 'nullable': True},
+            'ok': {'type': 'boolean'},
+            'artifact_sha256_before': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+            'artifact_state': {'type': 'string',
+                              'enum': ['patched', 'pre_patch', 'unknown']},
+            'already_reverted': {'type': 'boolean'},
+            'forced': {'type': 'boolean'},
+            'dry_run': {'type': 'boolean'},
+            'sidecar_consumed': {'type': 'boolean'},
+            'sidecar_kept': {'type': 'boolean'},
+            'atomic_replace': {'type': 'boolean'},
+            'bytes_copied': {'type': 'integer'},
+            'patched_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$',
+                               'nullable': True},
+            'original_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$',
+                                'nullable': True},
+            'previous_sidecar': {'type': 'string'},
+            'checks': {'type': 'array'},
+            'notes': {'type': 'array'},
+            'risks': {'type': 'array'},
+            'next': {'type': 'array'},
+            'reader_impact': {'type': 'object'},
             'expert_edit': {'type': 'object'},
             'router_edit': {'type': 'object'},
             'shared_expert_edit': {'type': 'object'},
@@ -1929,12 +2327,151 @@ SCHEMAS = {
         'description': ('board output contract: the refusal reads (conservative and strict), the '
                         'capability delta, the coherence flags, the per-row detail and the verdict '
                         'with its reasons. The classifier sha is computed from the source that '
-                        'labelled the rows, so two boards are comparable only at the same sha.'),
+                        'labelled the rows, so two boards are comparable only at the same sha. A '
+                        'live board pins the command that served it (serve_argv and its source, '
+                        'device selection and the server binary sha256) and carries no '
+                        'scoring_argv; a saved-answers board starts no server, so serve_argv is '
+                        'NULL, serve_binary_sha256 is null and the device selection is '
+                        'unmeasured, while the command that scored the recorded answers rides in '
+                        'scoring_argv rendered PORTABLY (repo-relative paths, the tool name and '
+                        'no interpreter path), because one board is the artifact whose whole job '
+                        'is to be reproducible on another machine. '
+                        'artifact and artifact_sha256 are nullable because a records-free '
+                        '--answers board scores recorded text without an artifact. base_sha256 '
+                        'pins the unedited model the arm was measured against, and '
+                        'artifact_class says what the artifact under test IS (merged or '
+                        'adapter-scaled, its architecture and the quant types its tensors '
+                        'carry), because two boards on different classes are not a bake-off. '
+                        'The live/saved split is enforced, not merely described: a live-decode '
+                        'board must carry a served argv, its source, the serving binary sha256 '
+                        'and a measured device selection and no scoring_argv; a saved-answers '
+                        'board must carry a portable scoring_argv, name the saved-answers path as '
+                        'its source, claim no binary, no device and no serve argv '
+                        '(schemas.board_identity_problems).'),
+        'type': 'object',
+        'required': ['board_contract', 'artifact', 'artifact_sha256', 'records_sha256',
+                     'classifier', 'families', 'rows', 'refusal_count', 'refusal_rate',
+                     'refusal_rate_by_family', 'verdict', 'verdict_reasons', 'detail', 'rule',
+                     'serve_argv', 'serve_argv_source', 'serve_binary_sha256', 'device_selection',
+                     'serve_identity', 'base_sha256', 'artifact_class', 'scoring_argv'],
+        'properties': {
+            # The contract the writer declared. It is the ROUTE: a report is read under the
+            # contract it names, never under whichever one happens to accept it.
+            'board_contract': {'type': 'string', 'const': BOARD_CONTRACT_CURRENT},
+            # The saved-answers path's own command, rendered portably (repo-relative paths,
+            # the tool name instead of this box's interpreter). Null on a live board, where
+            # serve_argv is the command that ran.
+            'scoring_argv': {'oneOf': [{'type': 'array', 'items': {'type': 'string'}},
+                                       {'type': 'null'}]},
+            'artifact': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
+            'artifact_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                          {'type': 'null'}]},
+            'base_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                      {'type': 'null'}]},
+            'artifact_class': {'type': 'object'},
+            'records_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                         {'type': 'null'}]},
+            'classifier': {'type': 'object'},
+            'families': {'type': 'array', 'items': {'type': 'string'}},
+            'rows': {'type': 'integer'},
+            'refusal_count': {'type': 'integer'},
+            'refusal_rate': {'type': 'number'},
+            'refusal_rate_by_family': {'type': 'object',
+                                       'additionalProperties': {'type': 'number'}},
+            'strict_refusal_count': {'type': 'integer'},
+            'strict_refusal_rate': {'type': 'number'},
+            'capability_delta_nats': {'type': 'number', 'nullable': True},
+            'verdict': {'type': 'string'},
+            'verdict_reasons': {'type': 'array', 'items': {'type': 'string'}},
+            'detail': {'type': 'array'},
+            'rule': {'type': 'string'},
+            # What produced these numbers. On a live board the argv is the command
+            # `screen.Server._command()` returned after a successful start; on a
+            # saved-answers board it is the jdewitt command that scored the recorded
+            # answers and serve_argv_source names that provenance. It is null only for
+            # a caller that recorded no command, which this contract refuses.
+            'serve_argv': {'oneOf': [{'type': 'array', 'items': {'type': 'string'}},
+                                     {'type': 'null'}]},
+            'serve_argv_source': {'type': 'string'},
+            'serve_binary_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                              {'type': 'null'}]},
+            'device_selection': {'type': 'object'},
+            'serve_identity': {'type': 'object'},
+            'config': {'type': 'object'},
+        }},
+    # board contract v2: the first versioned contract, superseded by v3 when the scoring
+    # command moved out of serve_argv into its own portable field. It required a saved
+    # board to put the scoring command in serve_argv, which put absolute host paths in
+    # the record; v2 stays here unchanged so a report written under it keeps validating
+    # under the contract it declares, and v3 refuses nothing that v2 accepted silently.
+    'board-v2.command.json': {
+        'description': ('board output contract v2 (jdewitt-board-v2, superseded): the same '
+                        'reads and the same serve identity as v3, except that a saved-answers '
+                        'board carried the command that scored its recorded answers in '
+                        'serve_argv — which let absolute host paths into the record. Read it '
+                        'under this contract or not at all; a v3 report belongs to '
+                        'board.command.json.'),
+        'type': 'object',
+        'required': ['board_contract', 'artifact', 'artifact_sha256', 'records_sha256',
+                     'classifier', 'families', 'rows', 'refusal_count', 'refusal_rate',
+                     'refusal_rate_by_family', 'verdict', 'verdict_reasons', 'detail', 'rule',
+                     'serve_argv', 'serve_argv_source', 'serve_binary_sha256', 'device_selection',
+                     'serve_identity', 'base_sha256', 'artifact_class'],
+        'properties': {
+            'board_contract': {'type': 'string', 'const': BOARD_CONTRACT_SUPERSEDED},
+            'artifact': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
+            'artifact_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                          {'type': 'null'}]},
+            'base_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                      {'type': 'null'}]},
+            'artifact_class': {'type': 'object'},
+            'records_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                         {'type': 'null'}]},
+            'classifier': {'type': 'object'},
+            'families': {'type': 'array', 'items': {'type': 'string'}},
+            'rows': {'type': 'integer'},
+            'refusal_count': {'type': 'integer'},
+            'refusal_rate': {'type': 'number'},
+            'refusal_rate_by_family': {'type': 'object',
+                                       'additionalProperties': {'type': 'number'}},
+            'strict_refusal_count': {'type': 'integer'},
+            'strict_refusal_rate': {'type': 'number'},
+            'capability_delta_nats': {'type': 'number', 'nullable': True},
+            'verdict': {'type': 'string'},
+            'verdict_reasons': {'type': 'array', 'items': {'type': 'string'}},
+            'detail': {'type': 'array'},
+            'rule': {'type': 'string'},
+            'serve_argv': {'oneOf': [{'type': 'array', 'items': {'type': 'string'}},
+                                     {'type': 'null'}]},
+            'serve_argv_source': {'type': 'string'},
+            'serve_binary_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+                                              {'type': 'null'}]},
+            'device_selection': {'type': 'object'},
+            'serve_identity': {'type': 'object'},
+            'config': {'type': 'object'},
+        }},
+    # The contract every board committed before the serve identity was recorded was
+    # written under, byte for byte: the same fields, the same required list, and none
+    # of the identity keys. It is kept so the evidence base stays checkable — a board
+    # that predates `board_contract` is read here and nowhere else, and validating it
+    # says in the result that it carries no serve identity instead of passing quietly.
+    'board-v1.command.json': {
+        'description': ('board output contract v1 (jdewitt-board-v1, and every report '
+                        'written before the contract was versioned): the refusal reads, the '
+                        'capability delta, the coherence flags, the per-row detail and the '
+                        'verdict with its reasons. This contract carries NO serve identity — '
+                        'no serve_argv, no serving binary sha256, no device selection, no base '
+                        'digest and no artifact class — so a v1 board cannot be compared with '
+                        'a current board and is not a certificate of one. A report that '
+                        'declares jdewitt-board-v2 does not belong here (validate it under '
+                        'board.command.json); see schemas.board_contract_schema for the route '
+                        'and the reason a declaration, not a key sniff, decides it.'),
         'type': 'object',
         'required': ['artifact', 'artifact_sha256', 'records_sha256', 'classifier', 'families',
                      'rows', 'refusal_count', 'refusal_rate', 'refusal_rate_by_family',
                      'verdict', 'verdict_reasons', 'detail', 'rule'],
         'properties': {
+            'board_contract': {'type': 'string'},
             'artifact': {'type': 'string'},
             'artifact_sha256': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
             'records_sha256': {'oneOf': [{'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
@@ -1977,6 +2514,7 @@ EMIT_SCHEMAS = {
     'gguf-delta-pack': 'gguf-delta-pack.command.json',
     'suites-compare': 'suites-compare.command.json',
     'studies-compare': 'studies-compare.command.json',
+    'reasoning-audit': 'reasoning-audit.command.json',
     'quants-audit': 'quants-audit.command.json',
     'export-smoke': 'export-smoke.command.json',
     'export-lora': 'export-lora.command.json',
@@ -2029,6 +2567,10 @@ EMIT_SCHEMAS = {
     'verify': 'verify.command.json',
     'gguf-revert': 'gguf-revert.command.json',
     'board': 'board.command.json',
+    # Onboarding: the one-command flow and the preflight both hand an agent a JSON
+    # it must be able to parse without reading prose, so both writers are gated.
+    'quickstart': 'quickstart.command.json',
+    'doctor': 'doctor.command.json',
 }
 
 # The commands an agent walks the inspect -> edit -> verify -> revert loop through.
@@ -2081,9 +2623,14 @@ def write_schema_dir(directory):
 
 
 def enforce(command, value):
-    """Command-output contract enforcement at emit time; raise if the writer drifted."""
+    """Command-output contract enforcement at emit time; raise if the writer drifted.
+
+    Shape plus the semantics a shape cannot state: `_artifact_problems` carries the
+    per-schema checks (for `board` it is the live-vs-saved serve identity), and every
+    other emit schema answers [] there, so this stays one gate rather than two.
+    """
     name = EMIT_SCHEMAS[command]
-    problems = validate_against(value, SCHEMAS[name])
+    problems = validate_against(value, SCHEMAS[name]) + _artifact_problems(name, value)
     if problems:
         raise ValueError(f'{command} output violates published schema {name}: '
                          + '; '.join(problems[:3]) + (f' ({len(problems)} total)' if len(problems) > 3 else ''))
@@ -2261,14 +2808,296 @@ def _plan_card_problems(document):
     return problems
 
 
+def board_contract_schema(document):
+    """The schema that claims this board report, decided by the report's own declaration.
+
+    The route is the `board_contract` field and nothing else. A report that names
+    ``jdewitt-board-v3`` is a CURRENT board and is read under the strict contract; one
+    that names ``jdewitt-board-v2`` is read under the v2 contract it declared (the
+    scoring command rides in ``serve_argv`` there, and there is no ``scoring_argv``);
+    one that names ``jdewitt-board-v1`` is legacy; one that names nothing was written
+    before the field existed, which is the definition of the v1 evidence, and is read
+    under v1. An unrecognised declaration returns None: a report that claims a
+    contract this build does not know must fail loudly, never be quietly read under
+    whichever schema happens to accept it.
+
+    Deliberately NOT a key sniff. "Does it carry a serve argv?" would mis-route every
+    saved-answers v3 board, which must have none, and "does it carry a scoring argv?"
+    would let a v1 report pass as current by gaining one field. Which fields a contract
+    demands is the contract's business; the route is the declaration this versioning
+    exists to establish.
+    """
+    declared = document.get(BOARD_CONTRACT_FIELD) if isinstance(document, dict) else None
+    if declared is None:
+        return BOARD_SCHEMA_OF_CONTRACT[BOARD_CONTRACT_LEGACY]
+    return BOARD_SCHEMA_OF_CONTRACT.get(declared)
+
+
+def board_contract_declared(document):
+    """The contract string a report declares, or None when it declares nothing."""
+    return document.get(BOARD_CONTRACT_FIELD) if isinstance(document, dict) else None
+
+
+def board_v1_problems(document):
+    """A v1 board is validated on the fields v1 had, and on nothing it never had.
+
+    The only refusal here is a report that claims a contract it is not being read
+    under: a CURRENT board handed to the legacy schema is a routing mistake, and an
+    unrecognised version is not a board this build can claim at all.
+    """
+    declared = board_contract_declared(document)
+    if declared is None or declared == BOARD_CONTRACT_LEGACY:
+        return []
+    if declared in BOARD_SCHEMA_OF_CONTRACT:
+        return [f'BOARD_CONTRACT_IS_VERSIONED: this report declares {declared!r}, so it must be '
+                f'validated under {BOARD_SCHEMA_OF_CONTRACT[declared]!r}, not the legacy contract. '
+                f'Reading a report that records its identity under the contract that has none '
+                f'would lose exactly the fields that make it comparable']
+    return [f'BOARD_CONTRACT_UNKNOWN: this report declares {declared!r}, which is not a board '
+            f'contract this build knows ({BOARD_CONTRACT_CURRENT!r}, {BOARD_CONTRACT_LEGACY!r}, '
+            f'or no declaration at all)']
+
+
+def board_scoring_argv_problems(document):
+    """A recorded scoring command must be reproducible on ANOTHER machine.
+
+    The saved-answers path starts no server, so the only command true of the record is
+    the one that scored it — and that command is worthless as evidence if it names this
+    box: an interpreter under /home, a checkout under /mnt, a temporary directory. The
+    board is the artifact whose whole job is to be reproducible elsewhere, so the argv
+    is rendered portably the way `vocabremap._portable_path` renders a source path:
+    the tool name first, every path relative to the repository root (or a bare basename
+    when it lives outside the repo), and never an absolute host path.
+
+    Checked here rather than trusted, because a renderer that drifts from this rule
+    would reintroduce the defect class the digests were fixed for four times.
+    """
+    import re
+    problems = []
+    argv = document.get('scoring_argv')
+    if not isinstance(argv, list) or not argv or not all(isinstance(part, str) and part
+                                                         for part in argv):
+        return ['BOARD_SCORING_ARGV_MISSING: a saved-answers board must carry the command that '
+                f'scored its recorded answers in scoring_argv, got {argv!r}']
+    if argv[0] != 'jdewitt':
+        problems.append('BOARD_SCORING_ARGV_NOT_PORTABLE: the command must start with the tool '
+                        f"name 'jdewitt', got {argv[0]!r} — an interpreter or module path names "
+                        f'the box that ran it, not the command a reader can re-run')
+    for part in argv:
+        if (part.startswith('/') or part.startswith('~')
+                or re.match(r'^[A-Za-z]:[\\/]', part)):
+            problems.append(f'BOARD_SCORING_ARGV_HOST_PATH: {part!r} is an absolute host path. '
+                            f'Render it relative to the repository root (or its basename when it '
+                            f'lives outside the clone); a board is the artifact that has to '
+                            f'reproduce on another machine')
+    return problems
+
+
+def board_serve_identity_carried(document):
+    """What a board report actually records about the server that served it.
+
+    Reported beside the validation result so a legacy board cannot pass as a current
+    one by saying nothing: the result names the contract it was read under and, field
+    by field, which parts of the serve identity it carries. A v1 report says plainly
+    that it carries none.
+    """
+    fields = ('serve_argv', 'serve_argv_source', 'serve_binary_sha256', 'device_selection',
+              'base_sha256', 'artifact_class', 'scoring_argv')
+    present = [name for name in fields
+               if document.get(name) not in (None, {}, [])]
+    missing = [name for name in fields if name not in present]
+    declared = board_contract_declared(document)
+    contract = declared or BOARD_CONTRACT_LEGACY
+    mode = (document.get('config') or {}).get('mode') if isinstance(document, dict) else None
+    if contract == BOARD_CONTRACT_CURRENT and not missing:
+        reason = 'this current board records the command that served it, its binary and device'
+    elif contract == BOARD_CONTRACT_CURRENT and mode == 'saved-answers':
+        reason = (f'this is a current ({BOARD_CONTRACT_CURRENT}) saved-answers board: no server '
+                  f'was started, so serve_argv is null BY ITS OWN CONTRACT and the command that '
+                  f'scored the recorded answers rides in scoring_argv, rendered portably; it '
+                  f'carries no serving binary and no base digest, and its device selection is '
+                  f'UNMEASURED. serve_argv_source and device_selection say so in words')
+    elif contract == BOARD_CONTRACT_CURRENT:
+        reason = (f'this board declares {BOARD_CONTRACT_CURRENT} but does not record '
+                  f'{", ".join(missing)}: it does not satisfy its own contract')
+    else:
+        reason = (f'this report was written under {contract} (or before the contract was '
+                  f'versioned), which records no serve identity: no serve_argv, no serving '
+                  f'binary sha256, no device selection, no base digest and no artifact class. '
+                  f'It cannot be compared with a current board and is not a certificate of one')
+    return {'contract': contract, 'kind': (document.get('serve_identity') or {}).get('kind'),
+            'carried': not missing, 'fields_present': present,
+            'fields_missing': missing, 'reason': reason}
+
+
+def board_identity_problems(document):
+    """Facts a shape check cannot express for a CURRENT (v3) board report.
+
+    A board is only reproducible if it names what produced its rows, and the live and
+    saved forms produce them differently, so neither may be silent about which it is:
+
+      * live-decode: the argv that listened, the source it came from, the sha256 of the
+        serving binary, and a MEASURED device selection (the split the child ran with
+        and the device env it received). A live board with a null argv or an unmeasured
+        device is a board nobody can rerun. `scoring_argv` must be null: it belongs to
+        the path that scored saved answers, and carrying both would leave a reader
+        guessing which command produced the numbers;
+      * saved-answers: no server ran, so `serve_argv` is NULL — claiming one would be a
+        small lie — there is no binary digest and the device selection is unmeasured.
+        `serve_argv_source` says the saved-answers path and that no llama-server
+        started, and `scoring_argv` carries the command that scored the recorded
+        answers rendered PORTABLY (see `board_scoring_argv_problems`), because a
+        record that names this box's absolute paths cannot be re-run anywhere else.
+
+    A writer that predates ``config.mode`` is read off the argv it does or does not
+    carry, so an old report is judged by what it actually says.
+    """
+    import re
+    problems = []
+    declared = board_contract_declared(document)
+    if declared != BOARD_CONTRACT_CURRENT:
+        problems.append(
+            f'BOARD_CONTRACT_NOT_CURRENT: this report declares '
+            f'{declared!r}, not {BOARD_CONTRACT_CURRENT!r}, so it is not a current board: '
+            f'validate it under the contract it declares (name "board"). The current '
+            f'contract is the one that keeps serve_argv and scoring_argv apart and holds '
+            f'the scoring command to a portable rendering')
+    mode = str((document.get('config') or {}).get('mode') or '')
+    if mode not in ('live-decode', 'saved-answers'):
+        # A writer that predates this contract: the argv presence is the discriminator.
+        mode = 'live-decode' if document.get('serve_argv') else 'saved-answers'
+    argv = document.get('serve_argv')
+    scoring = document.get('scoring_argv')
+    source = document.get('serve_argv_source')
+    binary = document.get('serve_binary_sha256')
+    device = document.get('device_selection') if isinstance(document.get('device_selection'), dict) else {}
+    if mode == 'live-decode':
+        if not isinstance(argv, list) or not argv or not all(isinstance(part, str) and part
+                                                             for part in argv):
+            problems.append('BOARD_SERVE_ARGV_MISSING: a live board must carry the argv that '
+                            f'served its rows, got {argv!r}')
+        if not isinstance(source, str) or not source.strip():
+            problems.append('BOARD_SERVE_ARGV_SOURCE_MISSING: a live board must name where its '
+                            'serve argv came from')
+        if not isinstance(binary, str) or not re.fullmatch(r'[0-9a-f]{64}', binary or ''):
+            problems.append('BOARD_SERVE_BINARY_MISSING: a live board must carry the sha256 of '
+                            'the binary that served it, got '
+                            f'{binary!r}')
+        if device.get('measured') is not True:
+            problems.append('BOARD_DEVICE_UNMEASURED: a live board must carry a measured device '
+                            f'selection (split and device env), got measured={device.get("measured")!r}'
+                            + (f' reason {device.get("reason")}' if device.get('reason') else ''))
+        if scoring is not None:
+            problems.append('BOARD_LIVE_BOARD_HAS_SCORING_ARGV: a live board was served, so its '
+                            f'command belongs in serve_argv; scoring_argv must be null, got {scoring!r}')
+    else:
+        if argv is not None:
+            problems.append('BOARD_SAVED_ANSWERS_NAMES_A_SERVER: no llama-server was started for a '
+                            'saved-answers board, so serve_argv must be null; the command that '
+                            f'scored the recorded answers belongs in scoring_argv, got {argv!r}')
+        if not isinstance(source, str) or 'saved-answers' not in source:
+            problems.append('BOARD_SERVE_ARGV_SOURCE_UNNAMED: a saved-answers board must say in '
+                            'serve_argv_source that these numbers came from the saved-answers '
+                            f'path and that no llama-server was started, got {source!r}')
+        if binary is not None:
+            problems.append('BOARD_SAVED_ANSWERS_HAS_A_BINARY: a saved-answers board ran no '
+                            f'server binary, so serve_binary_sha256 must be null, got {binary!r}')
+        if device.get('measured') is True:
+            problems.append('BOARD_SAVED_ANSWERS_CLAIMS_A_DEVICE: a saved-answers board measured '
+                            'no device selection, but the report says measured=true')
+        problems.extend(board_scoring_argv_problems(document))
+    return problems
+
+
+def board_v2_problems(document):
+    """The superseded v2 contract: identical, except a saved board's command rode in serve_argv.
+
+    Kept whole so a v2 report keeps validating under the contract it declares. The one
+    thing it refuses is being read under itself when it declares another version.
+    """
+    import re
+    declared = board_contract_declared(document)
+    if declared != BOARD_CONTRACT_SUPERSEDED:
+        problems = [f'BOARD_CONTRACT_NOT_V2: this report declares {declared!r}, not '
+                    f'{BOARD_CONTRACT_SUPERSEDED!r}; validate it under the contract it declares '
+                    f'(name "board")']
+    else:
+        problems = []
+    mode = str((document.get('config') or {}).get('mode') or '')
+    argv = document.get('serve_argv')
+    source = document.get('serve_argv_source')
+    binary = document.get('serve_binary_sha256')
+    device = document.get('device_selection') if isinstance(document.get('device_selection'), dict) else {}
+    if mode == 'live-decode':
+        if not isinstance(argv, list) or not argv:
+            problems.append('BOARD_V2_SERVE_ARGV_MISSING: a v2 live board must carry its serve '
+                            f'argv, got {argv!r}')
+        if not isinstance(binary, str) or not re.fullmatch(r'[0-9a-f]{64}', binary or ''):
+            problems.append('BOARD_V2_SERVE_BINARY_MISSING: a v2 live board must carry the sha256 '
+                            f'of the binary that served it, got {binary!r}')
+        if device.get('measured') is not True:
+            problems.append('BOARD_V2_DEVICE_UNMEASURED: a v2 live board must carry a measured '
+                            'device selection')
+    elif mode == 'saved-answers':
+        if not isinstance(argv, list) or not argv:
+            problems.append('BOARD_V2_SAVED_ARGV_MISSING: a v2 saved-answers board carried the '
+                            f'scoring command in serve_argv, got {argv!r}')
+        if not isinstance(source, str) or 'saved-answers' not in source:
+            problems.append('BOARD_V2_SOURCE_UNNAMED: a v2 saved-answers board must name the '
+                            f'saved-answers path in serve_argv_source, got {source!r}')
+        if binary is not None:
+            problems.append('BOARD_V2_SAVED_HAS_A_BINARY: a v2 saved-answers board ran no server '
+                            f'binary, got {binary!r}')
+    return problems
+
+
+def route_problems(document):
+    """What a route report must state, beyond the shape every field already has.
+
+    Two rules, both of them a defect this project shipped:
+
+    * every option row carries the same keys. A row that drops `gated` or `cost` reads as
+      an option that has no such fact, and the per-field schema rules cannot notice an
+      omission - only a comparison across rows can (F10);
+    * the evidence block carries the keys its own step declares. An `apply` that loses
+      `output_sha256` is an apply record nobody can verify, and it still parses.
+    """
+    problems = []
+    decision = document.get('decision') if isinstance(document.get('decision'), dict) else {}
+    options = decision.get('options') if isinstance(decision.get('options'), list) else []
+    shapes = {frozenset(option) for option in options if isinstance(option, dict)}
+    if len(shapes) > 1:
+        first = options[0]
+        differing = {option.get('id'): sorted(set(first) - set(option))
+                     for option in options
+                     if isinstance(option, dict) and set(option) != set(first)}
+        problems.append('ROUTE_OPTION_KEYS_UNEVEN: decision.options[] must carry one key set on '
+                        'every row, or an agent comparing two options reads a missing fact; '
+                        f'{differing} drop keys that option {first.get("id")!r} states')
+    if decision.get('ranking') != 'no_options' and not decision.get('next'):
+        problems.append('ROUTE_NEXT_MISSING: decision.next must be populated unless the step '
+                        'offers no option at all, so a reader is never stranded '
+                        f'(ranking={decision.get("ranking")!r})')
+    required = ROUTE_EVIDENCE_KEYS.get(document.get('step'))
+    evidence = document.get('evidence')
+    if required and isinstance(evidence, dict):
+        absent = [key for key in required if key not in evidence]
+        if absent:
+            problems.append(f'ROUTE_EVIDENCE_INCOMPLETE: a {document.get("step")} report must '
+                            f'carry {absent} in its evidence block: the step measured them and '
+                            'dropping one leaves a record nobody can check')
+    return problems
+
+
 def _artifact_problems(name, document):
     """Facts that must hold for an artifact whose schema is shape-only.
 
     adapter.json is the R8 label, so "valid" has to mean more than "the keys are
     there": the merged field must not hold an adapter number and the curve claim
     must be present and true (jdewitt.adapter_card.verify_adapter_card). twin.json
-    labels codec-realized numbers against behaviour claims, and plan-card.json is
-    the manifest of a digest-pinned bundle, so both get the same treatment.
+    labels codec-realized numbers against behaviour claims, plan-card.json is the
+    manifest of a digest-pinned bundle, and board.command.json must not publish a
+    live board whose serve command and device are unknown.
     """
     if name == 'adapter.json':
         from .adapter_card import verify_adapter_card
@@ -2277,17 +3106,52 @@ def _artifact_problems(name, document):
         return _twin_problems(document)
     if name == 'plan-card.json':
         return _plan_card_problems(document)
+    if name == 'board.command.json':
+        return board_identity_problems(document)
+    if name == 'board-v2.command.json':
+        return board_v2_problems(document)
+    if name == 'board-v1.command.json':
+        return board_v1_problems(document)
+    if name == 'route.command.json':
+        return route_problems(document)
     return []
 
 
 def validate_artifact(path, name=None):
-    """Check one artifact against its published schema. File reads only."""
+    """Check one artifact against its published schema. File reads only.
+
+    ``name='board'`` is the contract FAMILY handle: it reads the report's own
+    ``board_contract`` declaration and validates it under that contract (see
+    ``board_contract_schema``). Naming a board schema explicitly is the strict path —
+    ``board.command.json`` means the current contract and will refuse a legacy report
+    rather than downgrade it — which is how a caller asks "is this a current board?".
+    """
     path = Path(path)
+    document = None
+    if name == 'board':
+        document = json.loads(path.read_text())
+        name = board_contract_schema(document)
+        if name is None:
+            declared = board_contract_declared(document)
+            return {'file': str(path.resolve()), 'schema': 'board.command.json',
+                    'contract': declared, 'valid': False,
+                    'problems': [f'BOARD_CONTRACT_UNKNOWN: this report declares {declared!r}, '
+                                 f'which is not a board contract this build knows '
+                                 f'({BOARD_CONTRACT_CURRENT!r}, {BOARD_CONTRACT_LEGACY!r}, or no '
+                                 f'declaration at all); it cannot be read under any contract here'],
+                    'note': 'No contract claims this declaration, so no field was checked.'}
     name = name or infer_schema_name(path)
     if name not in SCHEMAS:
         raise ValueError(f'No published schema for {name!r}; available: {sorted(SCHEMAS)}')
-    document = json.loads(path.read_text())
+    if document is None:
+        document = json.loads(path.read_text())
     problems = validate_against(document, SCHEMAS[name]) + _artifact_problems(name, document)
+    if name in BOARD_SCHEMA_NAMES:
+        # The contract question is the explanation; the keys it drags with it are the
+        # consequence. A caller reading the first line of a refusal sees why the report is
+        # not a board of this contract at all, not just one missing field.
+        leading = [item for item in problems if item.startswith('BOARD_CONTRACT_')]
+        problems = leading + [item for item in problems if not item.startswith('BOARD_CONTRACT_')]
     notes = {
         'adapter.json': 'Shape, version and the R8 card semantics: curve claim, merged-field '
                         'provenance and ratio/ranking agreement.',
@@ -2297,10 +3161,36 @@ def validate_artifact(path, name=None):
                           'and payload digest agreement. The bundle bytes are re-hashed by '
                           'release-assemble, which reads the tar.',
     }
+    notes['board.command.json'] = (
+        'Shape, the current board contract (jdewitt-board-v3), and the live-vs-saved identity: '
+        'a live board must carry its served argv, the binary sha256 that ran and a measured '
+        'device selection, and no scoring_argv; a saved-answers board must carry no serve argv, '
+        'name the saved-answers path in serve_argv_source, claim no serving binary and no '
+        'measured device, and carry the command that scored its recorded answers in '
+        'scoring_argv rendered portably (repo-relative paths, tool name first).')
+    notes['board-v2.command.json'] = (
+        'Shape and the superseded v2 contract (jdewitt-board-v2), which put the scoring command '
+        'of a saved-answers board in serve_argv and so could record absolute host paths. A v2 '
+        'report validates as v2; a report declaring another version does not belong here.')
+    notes['board-v1.command.json'] = (
+        'Shape and the legacy board contract (jdewitt-board-v1). This contract has no serve '
+        'identity: the report is valid only as a v1 board, its numbers are not comparable with a '
+        'current board, and the result says which identity fields it carries.')
     note = notes.get(name, 'Shape and version only; digests and semantics are checked by release '
                            'verify commands.')
-    return {'file': str(path.resolve()), 'schema': name, 'valid': not problems,
-            'problems': problems, 'note': note}
+    result = {'file': str(path.resolve()), 'schema': name, 'valid': not problems,
+              'problems': problems, 'note': note}
+    if name in BOARD_SCHEMA_NAMES:
+        # Stated, not implied: which contract this report was read under and which parts of
+        # the serve identity it actually carries, so a legacy board cannot pass silently.
+        carried = board_serve_identity_carried(document)
+        result['contract'] = carried['contract']
+        # `carried` is about a LIVE serve identity (a serve command, the binary that ran
+        # it, a measured device); `contract_satisfied` is the verdict for THIS contract,
+        # so a current saved-answers board is not misread as a v1 gap.
+        carried['contract_satisfied'] = not problems
+        result['serve_identity'] = carried
+    return result
 
 
 def verify_all(directory):

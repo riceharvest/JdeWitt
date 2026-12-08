@@ -861,6 +861,45 @@ def reconcile(writers, declared, executed, status=None):
                                                 ('graph_writers', len(graph))]))])
 
 
+def injection_sites(report):
+    """Which operator each traced residual writer needs, and where a hook would go.
+
+    A name list cannot tell an ablation target from a post-norm wall; the trace can.
+    ``linear_write`` is the trace's own flag for "the residual add receives ``W x``
+    directly". When it is false the add receives ``norm(W x)``, and
+    ``W <- W - A(A^T W)`` removes the direction from the wrong quantity — the norm that
+    follows decides what the write actually carries. Those writers need
+    :func:`jdewitt.residual_inject.gain_corrected_delta` (direction exact, magnitude
+    scaled by a per-token factor) or a runtime hook after the norm (exact), and this
+    function reports which, with the norm module names the trace already recorded.
+
+    Pure function over a trace report: no torch, no model, so it runs on a committed
+    ``graph-*.json``.
+    """
+    from .residual_inject import SITE_LINEAR, SITE_POST_NORM, classify_site
+    writers = report.get('writers') or []
+    sites = [classify_site(writer) for writer in writers]
+    post = [site for site in sites if site['site'] == SITE_POST_NORM]
+    linear = [site for site in sites if site['site'] == SITE_LINEAR]
+    hook_points = OrderedDict()
+    for site in post:
+        for module in site['via']:
+            if 'norm' in module or 'layernorm' in module or 'rmsnorm' in module:
+                hook_points.setdefault(module, []).append(site['writer'])
+    return OrderedDict([
+        ('writers', len(sites)),
+        ('linear_write', len(linear)),
+        ('post_norm', len(post)),
+        ('sites', sites),
+        ('hook_points', hook_points),
+        ('ablation_targets', [site['writer'] for site in linear]),
+        ('needs_post_norm_operator', [site['writer'] for site in post]),
+        ('note', ('a post-norm writer is not a projection target: the operator that removes a '
+                  'direction from it lives in jdewitt/residual_inject.py and its behavioural '
+                  'gates are unmeasured')),
+    ])
+
+
 def discover_graph(model, args=(), kwargs=None, seeds=None, hidden=None, registry=True):
     """:func:`trace_model` plus :func:`reconcile` against the registry (when ``registry``)."""
     report = trace_model(model, args, kwargs, seeds=seeds, hidden=hidden)

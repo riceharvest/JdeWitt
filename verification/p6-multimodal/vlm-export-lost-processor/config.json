@@ -1,0 +1,18 @@
+{
+  "architectures": [
+    "Qwen2_5_VLForConditionalGeneration"
+  ],
+  "model_type": "qwen2_5_vl",
+  "text_config": {
+    "model_type": "qwen2_5_vl_text",
+    "hidden_size": 2560,
+    "num_hidden_layers": 36
+  },
+  "vision_config": {
+    "model_type": "qwen2_5_vl_vision",
+    "hidden_size": 1280,
+    "num_hidden_layers": 32
+  },
+  "processor_class": "Qwen2_5_VLProcessor",
+  "note": "FIXTURE, not a published checkpoint: shapes match a 4B Qwen2.5-VL for structure checks only"
+}

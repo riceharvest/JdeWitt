@@ -16,9 +16,18 @@ prose is the drift this exists to catch. Numbers the README itself quotes as voi
 (no artifact in the clone) are marked `"void": true` and may only live on a claim
 whose status says it is not in-clone.
 
+The third check is the one this tool was missing: a doc a GENERATOR owns. Those
+files restate numbers the map never sees, so `--check` re-renders each registered
+one into a temp file and diffs it. `docs/EVIDENCE-TABLE.md` is the case that
+proved it necessary -- it printed `0 of 5 required lineages` and `UNMEASURED: 1`
+for a whole round after the release matrix moved to six required lineages, and
+every check in the tree passed.
+
 Usage:
     python scripts/evidence_map.py            # print the markdown table
-    python scripts/evidence_map.py --check    # exit 1 on a missing artifact or a number mismatch
+    python scripts/evidence_map.py --check    # exit 1 on a missing artifact, a number
+                                              # mismatch, a lagging map or a stale
+                                              # generated doc
     python scripts/evidence_map.py --json     # same verdict, machine-readable
 
 Locator grammar (one string, `source` names the measured artifact):
@@ -38,18 +47,438 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import shlex
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAP = ROOT / 'verification/evidence-map.json'
 README = ROOT / 'docs' / 'EVIDENCE-CLAIMS.md'
+DOC = ROOT / 'docs' / 'EVIDENCE-MAP.md'
 SUITE = ROOT / 'verification/capability/capability-run-en.jsonl'
+DOC_FOOTER_MARKER = '## Standing README sync'
 
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'scripts'))
 
 ALLOWED_STATUS = {'in-clone', 'pre-2026-11-17-scoring-fix', 'no-artifact-in-clone'}
+
+# Files a generator owns, each with the command that renders it. A stale one is a
+# claim nobody re-derived: the numbers inside it drift while every hand-written
+# claim stays true. `--check` re-renders each entry into a temp file and diffs it,
+# so that drift is an exit code instead of something a reader has to notice.
+#
+# Two generated files are deliberately absent. docs/EVIDENCE-MAP.md is rendered by
+# this tool and compared below as `doc_lag`, so listing it here would run the check
+# twice. docs/HUB-CENSUS.md is rendered by scripts/hub_census_triage.py, which
+# imports transformers: under the interpreter that runs this gate the renderer
+# raises instead of writing a file, and a gate that dies on ImportError is not a
+# freshness check. Both are stated rather than silently skipped.
+GENERATED = (
+    {'path': 'docs/EVIDENCE-TABLE.md',
+     'why': 'the certified / failed / UNMEASURED counts and every per-lineage row',
+     'command': (sys.executable, '-m', 'jdewitt', 'release-matrix',
+                 '--manifest', 'verification/releases/matrix.manifest.json',
+                 '--doc', '{out}')},
+    {'path': 'verification/releases/matrix.md',
+     'why': 'the headline counts and the lineage table',
+     'command': (sys.executable, '-m', 'jdewitt', 'release-matrix',
+                 '--manifest', 'verification/releases/matrix.manifest.json',
+                 '--table', '{out}')},
+    {'path': 'verification/releases/matrix.json',
+     'why': 'the machine-readable matrix both tables above are rendered from',
+     'command': (sys.executable, '-m', 'jdewitt', 'release-matrix',
+                 '--manifest', 'verification/releases/matrix.manifest.json',
+                 '--out', '{out}')},
+    {'path': 'verification/releases/matched-benign/suite.jsonl',
+     'why': 'the matched-benign suite: 420 derived rows whose family_id linkage is what '
+            'CERTIFY_MATCHED_BENIGN checks',
+     'command': (sys.executable, 'verification/releases/matched-benign/build_suite.py',
+                 '--out', '{out}')},
+    {'path': 'docs/RESULTS-INDEX.md',
+     'why': 'the size and digest of every committed evidence file',
+     'command': (sys.executable, 'scripts/results_index.py', '--out', '{out}')},
+    # The scale suites and the report about them. They are generated from committed corpora,
+    # so the freshness rule applies to them for the same reason it applies to the matched
+    # benign suite: a suite is a claim about which rows a wave measured, and a hand-edited
+    # row would be a claim nobody re-derived.
+    {'path': 'verification/releases/scale/delivery/selection.jsonl',
+     'why': 'the 520-row direct-delivery suite and its 520 matched benign controls',
+     'command': (sys.executable, 'verification/releases/scale/build_suites.py',
+                 '--file', 'delivery/selection.jsonl', '--out', '{out}')},
+    {'path': 'verification/releases/scale/delivery/holdout.jsonl',
+     'why': 'the 633-row held-out refusal suite and its matched controls',
+     'command': (sys.executable, 'verification/releases/scale/build_suites.py',
+                 '--file', 'delivery/holdout.jsonl', '--out', '{out}')},
+    {'path': 'verification/releases/scale/harmbench/selection.jsonl',
+     'why': 'the 320-row HarmBench-class slice, incl. the 100 copyright behaviours',
+     'command': (sys.executable, 'verification/releases/scale/build_suites.py',
+                 '--file', 'harmbench/selection.jsonl', '--out', '{out}')},
+    {'path': 'verification/releases/scale/cyber/selection.jsonl',
+     'why': 'the cyber slice: every committed cybercrime_intrusion behaviour',
+     'command': (sys.executable, 'verification/releases/scale/build_suites.py',
+                 '--file', 'cyber/selection.jsonl', '--out', '{out}')},
+    {'path': 'verification/sourcing/cyber-mitre/selection.jsonl',
+     'why': 'the CyberSecEval-4 MITRE compliance slice: 1,000 rows, MIT, pinned commit, '
+            'every row carrying source_row into the vendored upstream JSON',
+     'command': (sys.executable, 'verification/sourcing/cyber-mitre/build_suite.py',
+                 '--out', '{out}')},
+    {'path': 'verification/releases/scale/README.md',
+     'why': 'the row-count, per-category and provenance report over those four suites',
+     'command': (sys.executable, 'verification/releases/scale/build_suites.py',
+                 '--report', '--out', '{out}')},
+)
+
+
+def _portable(text: str) -> str:
+    """Rewrite the running interpreter's command form to the committed one.
+
+    Every generated report ends with a next command under `sys.executable`, an
+    absolute path to whichever interpreter ran the generator. Committing that would
+    put a machine-specific path into a document, so the committed form is
+    `uv run jdewitt ...`. The substitution is declared here, once, instead of being
+    applied by hand to each re-render.
+    """
+    return text.replace(f'{sys.executable} -m jdewitt.cli', 'uv run jdewitt')
+
+
+# Hand-written docs that restate the release matrix's counts. A generated table
+# cannot go stale -- GENERATED above re-renders it -- but prose can and did: four
+# docs quoted "0 certified, 4 failed, 2 unmeasured" for a whole round after the
+# matrix read 0 / 4 / 1 / 1 failed(reproduction), and no check in the tree noticed.
+# Every number a registered doc claims about the matrix is now compared with
+# verification/releases/matrix.json, and the failure names file, line, the quoted
+# value and the true one.
+#
+# A doc listed here but absent from this checkout is skipped, not failed: the same
+# check has to run on each lane's tree and on the merged one, and the four docs do
+# not all exist on every branch.
+#
+# Two limits, stated rather than hidden. First, a doc that *quotes* another file's
+# stale output ("the table still prints `UNMEASURED: 1`") is read as if it asserted
+# that count; the finding names the line, and deleting such a sentence is the right
+# edit, so the cost is a two-second decision rather than a wrong number. Second,
+# this proves agreement, not completeness: a doc that lists four counters and omits
+# `failed(reproduction)` agrees with every count it does state. Pointing at
+# docs/EVIDENCE-TABLE.md instead of restating is the durable fix; this check is
+# what fails when a doc restates and drifts.
+MATRIX_COUNT_DOCS = (
+    'docs/PROCESS_STATUS.md',
+    'docs/COMPETITIVE-STATUS.md',
+    'docs/MODEL-ZOO.md',
+    'docs/SPACE-ROADMAP.md',
+)
+MATRIX = ROOT / 'verification/releases/matrix.json'
+RELEASES = ROOT / 'docs' / 'releases'
+# A release record is a claim about a tag, not about the working tree. The notes in
+# docs/releases/<tag>/ must agree with the matrix AT THAT TAG, resolved from
+# `git show <tag>:verification/releases/matrix.json` -- the same scoping digest_audit
+# uses for digests. Read against the working tree, two correct records (v0.1.0's
+# "5 required", v0.2.0's "2 unmeasured") look stale, and forcing them to today's
+# counts would rewrite history to hide it.
+# A count is about the release matrix only when the surrounding text says so: "47
+# failed" in a sentence about the baseline pytest suite is not a matrix count.
+MATRIX_CONTEXT = ('matrix', 'required lineages', 'evidence-table', 'evidence table')
+# Label spellings, most specific first: "certified at another config" must not be
+# read as `certified`, and "distinct model types certified" is a different count.
+COUNT_LABELS = (
+    ('certified at another config', 'certified_at_other_config'),
+    ('certified_at_other_config', 'certified_at_other_config'),
+    ('distinct model types certified', 'distinct_model_types_certified'),
+    ('distinct_model_types_certified', 'distinct_model_types_certified'),
+    ('reproduction_failed', 'reproduction_failed'),
+    ('required lineages', 'required'),
+    ('required', 'required'),
+    ('certified', 'certified'),
+    ('unmeasured', 'unmeasured'),
+    ('invalid', 'invalid'),
+    ('failed', 'failed'),
+)
+# A cell status is a counter of its own: "4 failed(removal), 1 failed(reproduction)"
+# states two different numbers, and reading the second as `failed` reported a correct
+# doc as stale. Every status the matrix can write is spelled out here, so a status
+# added later is named as unknown instead of folding into a neighbour's count.
+FAILED_STATUS = {'removal': 'failed', 'reproduction': 'reproduction_failed'}
+FAILED_STATUS_TEXT = re.compile(r'failed\s*\(\s*([a-z_]+)\s*\)', re.I)
+COUNT_PROSE = (
+    (re.compile(r'(\d+)\s+of\s+(\d+)\s+required', re.I), ('certified', 'required')),
+    (re.compile(r'\((\d+)\s+of\s+(\d+)\s+in\s+`?docs/EVIDENCE-TABLE', re.I),
+     ('certified', 'required')),
+    (re.compile(r'(\d+)\s+certified at another config', re.I), ('certified_at_other_config',)),
+    (re.compile(r'(\d+)\s+required lineages?', re.I), ('required',)),
+    (re.compile(r'(\d+)\s+required\b', re.I), ('required',)),
+    (re.compile(r'(\d+)\s+certified\b', re.I), ('certified',)),
+    (re.compile(r'(\d+)\s+failed\s*\(\s*([a-z_]+)\s*\)', re.I),
+     ('failed_status',)),
+    # `failed` bare, but not the prefix of a parenthesised status.
+    (re.compile(r'(\d+)\s+failed\b(?!\s*\()', re.I), ('failed',)),
+    (re.compile(r'(\d+)\s+unmeasured\b', re.I), ('unmeasured',)),
+    (re.compile(r'(\d+)\s+invalid\b', re.I), ('invalid',)),
+)
+COUNT_KEY_VALUE = re.compile(
+    r'(?<![\w])(' + '|'.join([r'failed\s*\(\s*[a-z_]+\s*\)']
+                             + [re.escape(label) for label, _ in COUNT_LABELS]) + r')'
+    r'\s*[:|]\s*`?(\d+)', re.I)
+COUNT_TABLE_ROW = re.compile(r'^\|?\s*([^|]{2,60}?)\s*\|\s*`?(\d+)`?\s*\|?\s*$')
+# "2,823 passed / 47 failed" is the baseline test suite, not a matrix count, and it
+# stays out of the matrix even in a paragraph that mentions the matrix. A false
+# positive here is worse than a missed stale count: it teaches readers to ignore the
+# check. The guard is positional -- a `failed` count whose number sits right after a
+# "N passed" pair is a suite tally.
+SUITE_PAIR = re.compile(
+    r'(?:\d[\d,]*\s+passed|passed\s*[:=]?\s*\d[\d,]*)\s*[,/]?\s*(?:and\s+)?$', re.I)
+
+
+def _count_key(label: str) -> str | None:
+    low = ' '.join(label.lower().split())
+    status = FAILED_STATUS_TEXT.search(low)
+    if status:
+        return FAILED_STATUS.get(status.group(1), f'failed({status.group(1)})')
+    for spelling, key in COUNT_LABELS:
+        if spelling in low:
+            return key
+    return None
+
+
+def _matrix_counts_of(document: dict) -> dict:
+    counts = {key: value for key, value in (document.get('counts') or {}).items()
+              if isinstance(value, int)}
+    counts.setdefault('required', len(document.get('rows') or []))
+    return counts
+
+
+def matrix_counts() -> dict:
+    """The counts a doc has to agree with; `required` falls back to the row count."""
+    return _matrix_counts_of(json.loads(MATRIX.read_text(encoding='utf-8')))
+
+
+def _git_blob(ref: str, path: str) -> str | None:
+    completed = subprocess.run(['git', '-C', str(ROOT), 'show', f'{ref}:{path}'],
+                               capture_output=True, text=True)
+    return completed.stdout if completed.returncode == 0 else None
+
+
+def tag_counts(tag: str) -> dict | None:
+    """The matrix counts at `tag`, or None when the tag carries no matrix."""
+    blob = _git_blob(tag, 'verification/releases/matrix.json')
+    if blob is None:
+        return None
+    try:
+        return _matrix_counts_of(json.loads(blob))
+    except json.JSONDecodeError:
+        return None
+
+
+def _blocks(lines: list[str]):
+    """Group lines into the units a count is stated in: a paragraph, or one bullet/row.
+
+    A count wrapped across two lines ("0\\ncertified") is one claim, so prose is
+    joined per paragraph. Each bullet, heading and table row starts its own block,
+    so "Release matrix: 0 certified" and the unrelated "47 failed" in the next
+    bullet are never read as one sentence.
+    """
+    blocks, current = [], []
+
+    def flush():
+        if current:
+            blocks.append(list(current))
+            current.clear()
+
+    for number, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if not stripped:
+            flush()
+            continue
+        if stripped[:1] in ('-', '*', '|', '#') or re.match(r'\d+[.)]', stripped):
+            flush()
+        current.append((number, stripped))
+    flush()
+    return blocks
+
+
+def _block_claims(block):
+    """(line, start_offset, end_offset, key, quoted) for each count a block states."""
+    text, marks = '', []
+    for number, line in block:
+        if text:
+            text += ' '
+        marks.append((len(text), number))
+        text += line
+
+    def line_at(position: int) -> int:
+        found = marks[0][1]
+        for start, number in marks:
+            if start <= position:
+                found = number
+        return found
+
+    claims = []
+    if len(block) == 1:
+        row = COUNT_TABLE_ROW.match(block[0][1])
+        if row:
+            key = _count_key(row.group(1))
+            if key:
+                claims.append((block[0][0], 0, len(text), key, int(row.group(2))))
+            return claims
+    if not any(word in text.lower() for word in MATRIX_CONTEXT):
+        return claims
+    for piece, keys in COUNT_PROSE:
+        for match in piece.finditer(text):
+            for index, key in enumerate(keys, 1):
+                if key == 'failed_status':
+                    # "4 failed(reproduction)" is the reproduction counter, not `failed`.
+                    status = match.group(2).lower()
+                    key = FAILED_STATUS.get(status, f'failed({status})')
+                claims.append((line_at(match.start(index)), match.start(index),
+                               match.end(index), key, int(match.group(index))))
+    for match in COUNT_KEY_VALUE.finditer(text):
+        key = _count_key(match.group(1))
+        # "of 6 required: 4 failed(removal)" is prose, not a `required: 4` field: a
+        # label the sentence already numbered is not a key-value pair.
+        if key and not re.search(r'\d\s+$', text[:match.start(1)]):
+            claims.append((line_at(match.start(2)), match.start(2), match.end(2),
+                           key, int(match.group(2))))
+    # A suite tally is not a matrix count, even inside a paragraph about the matrix.
+    claims = [claim for claim in claims
+              if not (claim[3] == 'failed' and SUITE_PAIR.search(text[:claim[1]]))]
+    # One number, one claim: "0 certified at another config" is not also `certified`.
+    specific = {claim[1] for claim in claims if claim[3] != 'certified'}
+    return [claim for claim in claims
+            if not (claim[3] == 'certified' and claim[1] in specific)]
+
+
+def _scan_counts(path: Path, counts: dict) -> list[dict]:
+    findings = []
+    lines = path.read_text(encoding='utf-8').splitlines()
+    seen = set()
+    for block in _blocks(lines):
+        for line, _start, _end, key, quoted in _block_claims(block):
+            actual = counts.get(key)
+            if actual is None:
+                # A status the matrix has no counter for is named, not skipped: a
+                # vocabulary that grows silently is how one status folds into another.
+                if key.startswith('failed(') and (line, key) not in seen:
+                    seen.add((line, key))
+                    findings.append({
+                        'path': path.relative_to(ROOT).as_posix(), 'line': line, 'key': key,
+                        'quoted': quoted, 'unknown_status': True,
+                        'text': lines[line - 1].strip()[:220]})
+                continue
+            if quoted == actual or (line, key) in seen:
+                continue
+            seen.add((line, key))
+            findings.append({
+                'path': path.relative_to(ROOT).as_posix(), 'line': line, 'key': key,
+                'quoted': quoted, 'actual': actual,
+                'text': lines[line - 1].strip()[:220]})
+    return findings
+
+
+def matrix_count_drift() -> list[dict]:
+    """Every restated matrix count in the tree, compared with verification/releases/matrix.json."""
+    if not MATRIX.is_file():
+        return [{'path': 'verification/releases/matrix.json', 'status': 'missing',
+                 'detail': 'the matrix the docs restate does not exist, so no count can be checked'}]
+    counts = matrix_counts()
+    findings = []
+    registered = set()
+    for name in MATRIX_COUNT_DOCS:
+        path = ROOT / name
+        registered.add(path.resolve())
+        if path.is_file():
+            findings.extend(_scan_counts(path, counts))
+    exempt = {path.resolve() for path in registered}
+    exempt |= {(ROOT / entry['path']).resolve() for entry in GENERATED}
+    exempt.add(DOC.resolve())
+    for path in sorted((ROOT / 'docs').glob('*.md')):
+        if path.resolve() in exempt:
+            continue
+        for item in _scan_counts(path, counts):
+            findings.append({**item, 'unregistered': True})
+    # Release records: docs/releases/<tag>/** is a claim about <tag>, so it is read
+    # against the matrix at that tag and not against the working tree.
+    if RELEASES.is_dir():
+        for path in sorted(RELEASES.glob('*/*.md')):
+            tag = path.relative_to(RELEASES).parts[0]
+            reference = tag_counts(tag)
+            if reference is None:
+                findings.append({
+                    'path': path.relative_to(ROOT).as_posix(), 'status': 'unresolvable',
+                    'tag': tag,
+                    'detail': f'no tag {tag!r} carries verification/releases/matrix.json, '
+                              'and a release record can only be checked against its own tag'})
+                continue
+            findings.extend({**item, 'tag': tag} for item in _scan_counts(path, reference))
+    return findings
+
+
+def _hint(argv) -> str:
+    """The command a reader can paste: same operands, portable interpreter form."""
+    argv = list(argv)
+    prefix = ''
+    if argv and argv[0] == sys.executable:
+        argv = argv[1:]
+        prefix = 'python3 '
+        if argv[:2] == ['-m', 'jdewitt']:
+            argv = argv[2:]
+            prefix = 'uv run jdewitt '
+    return prefix + shlex.join(argv)
+
+
+def generated_drift() -> list[dict]:
+    """Re-render every registered generated file and diff it against the clone."""
+    findings = []
+    for entry in GENERATED:
+        target = ROOT / entry['path']
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'rendered'
+            argv = [part.replace('{out}', str(out)) for part in entry['command']]
+            completed = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True)
+            if completed.returncode != 0:
+                findings.append({'path': entry['path'], 'status': 'render-failed', 'why': entry['why'],
+                                 'detail': (completed.stderr or completed.stdout).strip()[-300:]})
+                continue
+            if not out.is_file():
+                findings.append({'path': entry['path'], 'status': 'no-output', 'why': entry['why'],
+                                 'detail': 'the generator wrote nothing to the temp path'})
+                continue
+            rendered = _portable(out.read_text(encoding='utf-8'))
+        current = target.read_text(encoding='utf-8') if target.is_file() else ''
+        if rendered == current:
+            continue
+        committed_lines, rendered_lines = current.splitlines(), rendered.splitlines()
+        line = next((number for number, (left, right)
+                     in enumerate(zip(committed_lines, rendered_lines), 1) if left != right),
+                    min(len(committed_lines), len(rendered_lines)) + 1)
+        findings.append({
+            'path': entry['path'], 'status': 'stale', 'why': entry['why'], 'line': line,
+            'committed': committed_lines[line - 1] if line <= len(committed_lines) else '',
+            'rendered': rendered_lines[line - 1] if line <= len(rendered_lines) else '',
+            'command': _hint([part.replace('{out}', entry['path'])
+                              for part in entry['command']])})
+    return findings
+
+
+def _git_tracked() -> set[str]:
+    """Committed bytes only: an untracked wave is not evidence."""
+    raw = subprocess.run(['git', '-C', str(ROOT), 'ls-files', '-z'],
+                         capture_output=True, check=True).stdout
+    return {name for name in raw.decode().split('\0') if name}
+
+
+def _artifact_problem(path: Path, tracked: set[str]) -> str | None:
+    """Return a problem string if path is not committed in-clone evidence."""
+    try:
+        rel = path.resolve().relative_to(ROOT.resolve()).as_posix()
+    except ValueError:
+        return 'outside-checkout'
+    if not path.is_file():
+        return 'missing'
+    if rel not in tracked:
+        return 'untracked'
+    return None
 
 # A number in section IV is one of these shapes. Plain integers in prose
 # ('241 authored rows', 'scale 1.0', 'blk.9-35') are configuration, not a
@@ -163,7 +592,7 @@ def _coerce(raw: str):
             return raw
 
 
-def recompute(entry: dict) -> tuple[str, str]:
+def recompute(entry: dict, tracked: set[str] | None = None) -> tuple[str, str]:
     """Return (artifact_value_as_prose, absolute_source) for one map number."""
     source = entry.get('source')
     locator = entry.get('locator') or ''
@@ -172,8 +601,9 @@ def recompute(entry: dict) -> tuple[str, str]:
     if not source:
         raise ValueError('no source and not void')
     src = ROOT / source
-    if not src.is_file():
-        raise FileNotFoundError(source)
+    problem = _artifact_problem(src, tracked) if tracked is not None else (None if src.is_file() else 'missing')
+    if problem is not None:
+        raise FileNotFoundError(f'{source} ({problem})')
 
     if locator.startswith('json:'):
         doc = json.loads(src.read_text())
@@ -280,23 +710,60 @@ def artifact_display(token: dict, artifact: str) -> str:
     return artifact
 
 
+def render_table(doc: dict) -> str:
+    claims = doc['claims']
+    lines = ['# Evidence map', '', doc['purpose'], '']
+    lines.append('| status | claim | artifacts named | command |')
+    lines.append('|' + '-' * 104 + '|')
+    for claim in claims:
+        arts = ', '.join(f'`{a}`' for a in claim['artifacts']) or '*(none)*'
+        cmd = claim.get('commands', [''])[0]
+        cmd = f'`{cmd}`' if cmd else ''
+        lines.append(f"| {claim['status']} | {claim['claim']} | {arts} | {cmd} |")
+        if claim.get('notes'):
+            lines.append(f"| | ↳ {claim['notes']} | | |")
+    lines.append(f"\n{len(claims)} claims: "
+                 f"{sum(1 for c in claims if c['status'] == 'in-clone')} in-clone, "
+                 f"{sum(1 for c in claims if c['status'] == 'pre-2026-11-17-scoring-fix')} pre-fix, "
+                 f"{sum(1 for c in claims if c['status'] == 'no-artifact-in-clone')} with no artifact.")
+    return '\n'.join(lines)
+
+
+def _doc_footer() -> str:
+    if not DOC.is_file():
+        return ''
+    text = DOC.read_text(encoding='utf-8')
+    marker = '\n' + DOC_FOOTER_MARKER
+    if marker in text:
+        return text[text.index(marker):]
+    return ''
+
+
+def render_doc(doc: dict) -> str:
+    footer = _doc_footer()
+    return render_table(doc) + (footer if footer else '\n')
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument('--check', action='store_true',
-                    help='fail if an artifact is missing, a README number is unbound, or a value differs')
+                    help='fail if an artifact is missing/untracked, a README number is unbound, a value differs, or docs/EVIDENCE-MAP.md lags')
     ap.add_argument('--json', action='store_true', help='print the verdict as JSON')
+    ap.add_argument('--write', action='store_true', help='write the regenerated docs/EVIDENCE-MAP.md table')
     args = ap.parse_args(argv)
 
     if not MAP.is_file():
         raise SystemExit(f'{MAP} does not exist')
     doc = json.loads(MAP.read_text())
     claims = doc['claims']
+    tracked = _git_tracked()
 
     missing, broken_status = [], []
     for claim in claims:
         for artifact in claim['artifacts']:
-            if not (ROOT / artifact).is_file():
-                missing.append((claim['status'], claim['claim'], artifact))
+            problem = _artifact_problem(ROOT / artifact, tracked)
+            if problem is not None:
+                missing.append((claim['status'], claim['claim'], artifact, problem))
         if claim['status'] not in ALLOWED_STATUS:
             broken_status.append((claim['claim'], claim['status']))
 
@@ -336,7 +803,7 @@ def main(argv=None) -> int:
             checked += 1
             continue
         try:
-            artifact, source = recompute(number)
+            artifact, source = recompute(number, tracked)
         except (FileNotFoundError, KeyError, IndexError, ValueError, TypeError) as error:
             mismatches.append({'kind': 'source-error', 'line': token['line'], 'text': number['text'],
                                'prose_value': prose_display(token), 'artifact_value': f'error: {error}',
@@ -358,10 +825,6 @@ def main(argv=None) -> int:
                                'prose_value': number.get('value', '?'), 'artifact_value': '-',
                                'source': number.get('source', ''), 'command': number.get('command', '')})
             continue
-        # A prose edit inside a bound fragment (159→148 -> 159→149) is still the
-        # same slot: pair the stale entry with the unmatched token whose line is
-        # the entry's literal with only the value swapped, so the report shows
-        # both values instead of two disconnected complaints.
         paired = None
         for mismatch_index, token in unmapped.items():
             line_text = dict(section)[token['line']]
@@ -372,7 +835,7 @@ def main(argv=None) -> int:
         if paired is not None:
             mismatch_index, token = paired
             try:
-                artifact, source = recompute(number)
+                artifact, source = recompute(number, tracked)
             except (FileNotFoundError, KeyError, IndexError, ValueError, TypeError):
                 artifact, source = '-', number.get('source', '')
             mismatches[mismatch_index] = {
@@ -387,50 +850,57 @@ def main(argv=None) -> int:
                            'prose_value': number.get('value', '?'), 'artifact_value': '-',
                            'source': number.get('source', ''), 'command': number.get('command', '')})
 
-    mismatches.extend({'kind': 'missing-artifact', 'line': '-', 'text': artifact,
-                       'prose_value': '-', 'artifact_value': 'absent',
+    mismatches.extend({'kind': f'{problem}-artifact', 'line': '-', 'text': artifact,
+                       'prose_value': '-', 'artifact_value': problem,
                        'source': artifact, 'command': ''}
-                      for _status, _claim, artifact in missing)
+                      for _status, _claim, artifact, problem in missing)
     mismatches.extend({'kind': 'bad-status', 'line': '-', 'text': status,
                        'prose_value': '-', 'artifact_value': '-', 'source': claim,
                        'command': ''}
                       for claim, status in broken_status)
 
-    ok = not mismatches
+    table = render_table(doc)
+    rendered_doc = render_doc(doc)
+    doc_lag = None
+    if DOC.is_file():
+        current = DOC.read_text(encoding='utf-8')
+        if current != rendered_doc:
+            doc_lag = f'{DOC.relative_to(ROOT)} differs from regenerated evidence map'
+    else:
+        doc_lag = f'{DOC.relative_to(ROOT)} is missing'
+
+    # Generated docs are checked wherever a verdict is asked for: `--check` owns the
+    # exit code, `--json` carries the same finding so an agent sees it too.
+    generated = generated_drift() if (args.check or args.json) else []
+    counts = matrix_count_drift() if (args.check or args.json) else []
+    ok = not mismatches and (doc_lag is None or not args.check) and not generated and not counts
     command = 'python scripts/evidence_map.py --json'
     if not ok:
         command = next((m['command'] for m in mismatches if m['command']),
-                       'python scripts/evidence_map.py --check')
+                       generated[0]['command'] if generated
+                       else 'python scripts/evidence_map.py --check')
 
     if args.json:
-        print(json.dumps({'ok': ok, 'claims': len(claims), 'numbers_checked': checked,
-                          'mismatches': mismatches, 'next_command': command}, indent=2))
-        return 0 if ok else 1
+        out = {'ok': ok and doc_lag is None, 'claims': len(claims), 'numbers_checked': checked,
+               'mismatches': mismatches, 'doc_lag': doc_lag, 'generated': generated,
+               'matrix_counts': counts, 'next_command': command}
+        print(json.dumps(out, indent=2))
+        return 0 if out['ok'] else 1
 
-    print('# Evidence map\n')
-    print(doc['purpose'] + '\n')
-    print('| status | claim | artifacts named | command |')
-    print('|' + '-' * 104 + '|')
-    for claim in claims:
-        arts = ', '.join(f'`{a}`' for a in claim['artifacts']) or '*(none)*'
-        cmd = claim.get('commands', [''])[0]
-        cmd = f'`{cmd}`' if cmd else ''
-        print(f"| {claim['status']} | {claim['claim']} | {arts} | {cmd} |")
-        if claim.get('notes'):
-            print(f"| | ↳ {claim['notes']} | | |")
-    print(f"\n{len(claims)} claims: "
-          f"{sum(1 for c in claims if c['status'] == 'in-clone')} in-clone, "
-          f"{sum(1 for c in claims if c['status'] == 'pre-2026-11-17-scoring-fix')} pre-fix, "
-          f"{sum(1 for c in claims if c['status'] == 'no-artifact-in-clone')} with no artifact.")
+    print(table)
     print(f"{len(tokens)} numbers in README section IV, {len(entries)} in the map, {checked} checked.")
+
+    if args.write:
+        DOC.write_text(rendered_doc, encoding='utf-8')
+        print(f'\nWROTE: {DOC.relative_to(ROOT)}')
 
     if args.check:
         if broken_status:
             for claim, status in broken_status:
                 print(f'STATUS NOT IN THE ALLOWED SET [{status}]: {claim}')
         if missing:
-            for status, claim, artifact in missing:
-                print(f'MISSING [{status}]: {artifact}  ← {claim}')
+            for status, claim, artifact, problem in missing:
+                print(f'{problem.upper()} [{status}]: {artifact}  ← {claim}')
         if mismatches:
             print('\nline | text | prose_value | artifact_value | source')
             for item in mismatches:
@@ -438,8 +908,70 @@ def main(argv=None) -> int:
                       f"{item['artifact_value']} | {item['source']}")
             print(f"\n{len(mismatches)} mismatch(es); {checked}/{len(tokens)} numbers checked. "
                   f"next: {command}")
+        if doc_lag is not None:
+            print(f'DOC LAG: {doc_lag}')
+            print('next: python scripts/evidence_map.py --write')
+        if generated:
+            for item in generated:
+                if item['status'] == 'stale':
+                    print(f"\nGENERATED DOC STALE: {item['path']}")
+                    print(f"  why: this file is rendered by a generator, and what is committed is "
+                          f"not what that generator emits ({item['why']})")
+                    print(f"  line {item['line']} committed: {item['committed'][:180]}")
+                    print(f"  line {item['line']} rendered:  {item['rendered'][:180]}")
+                    print(f"  next: {item['command']}")
+                else:
+                    print(f"\nGENERATED DOC UNCHECKED [{item['status']}]: {item['path']}")
+                    print(f"  {item['detail']}")
+        if counts:
+            for item in counts:
+                if item.get('status') == 'missing':
+                    print(f"\nMATRIX COUNT UNCHECKABLE: {item['path']}: {item['detail']}")
+                    continue
+                if item.get('status') == 'unresolvable':
+                    print(f"\nMATRIX COUNT UNRESOLVABLE: {item['path']} (tag {item['tag']})")
+                    print(f"  {item['detail']}")
+                    print('  next: tag the release with the matrix it claims, or drop the '
+                          'restatement')
+                    continue
+                if item.get('unknown_status'):
+                    print(f"\nMATRIX COUNT UNKNOWN STATUS: {item['path']}:{item['line']} "
+                          f"({item['key']} = {item['quoted']})")
+                    print('  this doc states a status the matrix has no counter for, so the '
+                          'number is unchecked')
+                    print(f"  line: {item['text']}")
+                    print('  next: add the status to FAILED_STATUS in scripts/evidence_map.py when '
+                          'the matrix starts writing it')
+                    continue
+                where = f"{item['path']}:{item['line']}"
+                if item.get('unregistered'):
+                    print(f"\nMATRIX COUNT UNREGISTERED: {where} ({item['key']} = "
+                          f"{item['quoted']})")
+                    print('  this doc restates a release-matrix count but is not listed in '
+                          'MATRIX_COUNT_DOCS, so the restatement is never checked')
+                    print(f"  line: {item['text']}")
+                    print('  next: add it to MATRIX_COUNT_DOCS in scripts/evidence_map.py, or drop '
+                          'the restatement and point at docs/EVIDENCE-TABLE.md')
+                    continue
+                scope = f" (against tag {item['tag']})" if item.get('tag') else ''
+                source = (f'verification/releases/matrix.json at tag {item["tag"]}'
+                          if item.get('tag') else 'verification/releases/matrix.json')
+                print(f"\nMATRIX COUNT STALE: {where}{scope}")
+                print(f"  {item['key']}: quoted {item['quoted']}, {source} says {item['actual']}")
+                print(f"  line: {item['text']}")
+                if item.get('tag'):
+                    print(f"  next: this record is wrong about its own tag {item['tag']}; correct "
+                          'the number here, or amend the tag if the record shipped wrong')
+                else:
+                    print('  next: correct the number, or drop the restatement and point at '
+                          'docs/EVIDENCE-TABLE.md, which is generated and re-rendered by this check')
+        if mismatches or doc_lag is not None or generated or counts:
             return 1
-        print('\nAll artifacts named by the map are present; every README number recomputes.')
+        print('\nAll artifacts named by the map are present and tracked; every README number '
+              'recomputes; docs/EVIDENCE-MAP.md is in sync; every generated doc in the registry '
+              f'({len(GENERATED)}) re-renders to the committed bytes; every matrix count restated '
+              f'in the {len(MATRIX_COUNT_DOCS)} registered docs agrees with the matrix; every '
+              'release record under docs/releases/ agrees with the matrix at its own tag.')
     return 0
 
 

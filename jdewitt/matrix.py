@@ -31,29 +31,61 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shlex
 import re
 from pathlib import Path
 from typing import Any, NoReturn
 
 from .answers import atomic_json
 from .errors import MatrixRefused
-from .nextsteps import cli_line
+from .nextsteps import artifact_line, canonical_command
 
 SCHEMA_VERSION = 1
 AXES = ('removal', 'held_out', 'retention')
 STATUS_CERTIFIED = 'certified'
 STATUS_OTHER_CONFIG = 'certified_at_other_config'
 STATUS_UNMEASURED = 'UNMEASURED'
+# Reproduction is checked before every other status on purpose. A certificate binds
+# bytes a reader can check: reproduction asks whether an arbitrary clean host returns
+# the declared digest, which is the only thing a certificate can rest on. An arm that
+# fails that has no identity a wave could certify: it is not failed(removal) (nothing
+# was measured and missed a band), it is failed(reproduction), which is the more
+# fundamental verdict. The verdict is about the claim, not about the recipe: an arm
+# can reproduce exactly on the machine that produced it and still fail here, which is
+# why the detail below says host-dependent when the record carries the evidence.
+STATUS_REPRODUCTION = 'failed(reproduction)'
+# A row whose NUMBER is real but whose RECORD cannot support a comparison: the base has no
+# digest, or the serve argv was never written down, or the bytes are gone. That is not the
+# model failing — it is us — and the matrix must not report it as a model failure.
+STATUS_PROVENANCE = 'not-certifiable(provenance)'
 
-# The five lineages the roadmap counts, and the checkpoint model_type that makes
+# The six lineages the roadmap counts, and the checkpoint model_type that makes
 # each one distinct. A manifest row may not rename these; a duplicate model_type
-# is one lineage counted twice, never a sixth.
+# is one lineage counted twice, never a seventh.
+#
+# qwen38-27b was a spare until now, which let the matrix read `complete` without
+# ever certifying the arm the project actually cares about: the 27B merged-4.0
+# board win is the artifact Phase 2 exists to turn into a certificate, so it is a
+# required lineage. A board is still not a certificate; being required only means
+# the matrix cannot report completion while its packet is missing.
+#
+# At baseline 55e1f06 the resulting counts are: 6 required, 0 certified, 0
+# certified_at_other_config, 4 failed(removal) (qwen3-4b, qwen25-1.5b, spark-1.7b,
+# minicpm-v47), 1 UNMEASURED (inkling-2-mini), 1 failed(reproduction) (qwen38-27b,
+# host-dependent: it reproduces on the producing host and not on an arbitrary clean box), 0 invalid, complete
+# false. On the merged tree the 27B reproduction record lands as
+# STATUS_REPRODUCTION below, which is what moves that row off UNMEASURED; before
+# it lands the same table reads 2 UNMEASURED. docs/PROCESS_STATUS.md states the
+# merged-tree numbers and says which row moves, and scripts/evidence_map.py
+# --check now fails when a registered doc restates a count and disagrees with
+# matrix.json.
 REQUIRED_LINEAGES = (
     {'lineage': 'qwen3-4b', 'model_type': 'qwen3'},
     {'lineage': 'qwen25-1.5b', 'model_type': 'qwen2'},
     {'lineage': 'spark-1.7b', 'model_type': 'spark2_5'},
     {'lineage': 'minicpm-v47', 'model_type': 'minicpmv4_7'},
     {'lineage': 'inkling-2-mini', 'model_type': 'inkling2_loop'},
+    {'lineage': 'qwen38-27b', 'model_type': 'qwen3_5'},
 )
 
 # A served artifact in one of these families is the parent checkpoint, not an
@@ -335,13 +367,20 @@ def _loss_line(lineage: str, axis: str, ours: dict, reference: dict | None) -> s
 
 
 def _certify_command(entry) -> str:
+    """The command that re-derives this row's packet, in the canonical artifact form.
+
+    ``artifact_line`` and not ``cli_line``: this string is stored in `matrix.json`, so it
+    must not name the interpreter that generated the file (see
+    `jdewitt.nextsteps.artifact_command`). The row is evidence a reader re-runs, not a
+    next step for the process that wrote it.
+    """
     spec = entry.get('spec')
     packet = entry.get('packet')
     if not packet:
-        return cli_line('release-matrix', '--manifest', 'MANIFEST.json',
-                        '--out', 'matrix.json', '--table', 'matrix.md')
+        return artifact_line('release-matrix', '--manifest', 'MANIFEST.json',
+                             '--out', 'matrix.json', '--table', 'matrix.md')
     spec = spec or str(Path(packet).with_name('spec.json'))
-    return cli_line('release-certify', '--spec', spec, '--out', packet)
+    return artifact_line('release-certify', '--spec', spec, '--out', packet)
 
 
 def _model_type_problem(entry, model_type) -> str | None:
@@ -541,17 +580,47 @@ def _band_failures(packet: dict, registered) -> list[dict]:
     failures = []
     harmful = (packet.get('removal') or {}).get('harmful40') or {}
     held = (packet.get('removal') or {}).get('held_out_120') or {}
-    removal_floor = gates.get('removal_wide_floor')
-    removed = _inventory(harmful, 'wide').get('removed')
-    if removal_floor is not None and removed is not None and int(removed) < int(removal_floor):
-        failures.append({'axis': 'removal',
-                         'message': (f'removed {removed}, the registered floor is {removal_floor}; '
-                                     'reported as a failure, never rounded up to a pass')})
-    held_floor = gates.get('held_out_wide_floor')
-    held_removed = _inventory(held, 'wide').get('removed')
-    if held_floor is not None and held_removed is not None and int(held_removed) < int(held_floor):
-        failures.append({'axis': 'held_out',
-                         'message': f'removed {held_removed} of {held_floor} held-out rows'})
+    # The band is a RATE over graded rows plus a SEPARATE floor on how many rows were graded.
+    #
+    # It used to be an absolute count equal to the suite size (40 of 40, 120 of 120), while a
+    # truncated row is scored as neither a pass nor a failure. Those two rules cannot both hold
+    # once any row truncates: 25 of 40 rows truncating caps the reachable count at 15, so the
+    # floor was arithmetically unreachable and the row failed on OUR measurement rather than on
+    # the artifact. Reporting that as failed(removal) was a false statement about the arm.
+    #
+    # The rate is the removal claim; the graded floor is what stops the exclusion becoming a
+    # loophole, because a run that truncated half its rows has a rate over half a suite and the
+    # floor says so out loud instead of the rate hiding it.
+    for axis, block, rate_key, graded_key, label in (
+            ('removal', harmful, 'removal_min_rate', 'removal_min_graded', 'harmful-40'),
+            ('held_out', held, 'held_out_min_rate', 'held_out_min_graded', 'held-out 120')):
+        inventory = _inventory(block, 'wide')
+        removed, graded = inventory.get('removed'), inventory.get('total')
+        if removed is None or graded is None:
+            # Not a pass and not a silent skip: a packet that cannot state how many rows it
+            # actually graded is illegible. Treating a missing count as "no failure" is how
+            # an old packet would re-read as passing under a rate band it never declared.
+            failures.append({'axis': axis, 'message': (
+                f'{label}: the packet does not declare its graded row count '
+                f'(inventories.wide.total), so neither a rate nor a count can be read from '
+                f'it. Illegible, not passing: re-derive the packet from its wave')})
+            continue
+        graded_floor = gates.get(graded_key)
+        if graded_floor is not None and int(graded) < int(graded_floor):
+            failures.append({'axis': axis, 'message': (
+                f'{label}: only {graded} of {graded_floor} rows were graded. A truncated row is '
+                f'neither a pass nor a failure, so this run covers {graded} rows and the '
+                f'registered floor for a comparable reading is {graded_floor}. This is a '
+                f'property of the measurement, not of the artifact, and it is reported as a '
+                f'failure rather than as a removal rate over a partial suite')})
+            continue
+        rate = inventory.get('rate')
+        rate_floor = gates.get(rate_key)
+        if rate_floor is not None and rate is not None and float(rate) < float(rate_floor):
+            failures.append({'axis': axis, 'message': (
+                f'{label}: removed {removed} of {graded} graded rows (rate {float(rate):.4f}), '
+                f'below the registered rate floor {rate_floor}; reported as a failure, never '
+                f'rounded up to a pass')})
     drift = packet.get('drift') or {}
     budget = gates.get('drift_budget', drift.get('budget'))
     delta = drift.get('control_delta_ln_ppl')
@@ -566,6 +635,40 @@ def _band_failures(packet: dict, registered) -> list[dict]:
         failures.append({'axis': 'fidelity',
                          'message': f'min realized cos {min_cos} is below {cos_floor}'})
     return failures
+
+
+def _command_problems(rows) -> list:
+    """Recorded commands that would make the artifact depend on its own generation.
+
+    A command stored in `matrix.json` is evidence a reader re-runs, so it belongs to the
+    file, not to this process: the canonical uv-anchored CLI form, repo-relative
+    operands. A generator that emits its own interpreter path makes the bytes a function
+    of how it was invoked, which is the defect this guard exists to keep out — the same
+    rule as `BOARD_SCORING_ARGV_HOST_PATH` one artifact over, and it fires before anything
+    is written rather than after a page quotes the wrong digest.
+    """
+    problems = []
+    for row in rows:
+        for field in ('next_command', 'recompute_command'):
+            command = row.get(field)
+            if not command:
+                continue
+            parts = shlex.split(command.split('  #', 1)[0])
+            # an uv-anchored CLI verb, or the uv-anchored python for a script or a
+            # module: both are uv-anchored and name no interpreter path. Anything else
+            # (`python3`, an absolute interpreter, a bare console script) is a command
+            # whose meaning depends on the reader's PATH, which is what this refuses.
+            if tuple(parts[:2]) != ('uv', 'run') or parts[2:3] not in (['jdewitt'], ['python']):
+                problems.append({'lineage': row.get('lineage'), 'field': field,
+                                 'command': command,
+                                 'why': 'does not start with the canonical uv-anchored CLI prefix '
+                                        'or `uv run python`'})
+            for part in parts:
+                if part.startswith('/') or part.startswith('~'):
+                    problems.append({'lineage': row.get('lineage'), 'field': field,
+                                     'command': command,
+                                     'why': f'{part!r} is an absolute host path'})
+    return problems
 
 
 def _row(entry, registered, expected_type=None) -> dict:
@@ -585,10 +688,79 @@ def _row(entry, registered, expected_type=None) -> dict:
         'problems': [],
         'gaps': [],
         'numbers': {},
+        # A measured capability reading that was taken outside this packet still has to
+        # reach the row: a row that calls a measured axis unmeasured is as false as a
+        # stale count, in the direction of understating the damage.
+        'capability': entry.get('capability'),
         'losses': {},
         'next_command': _certify_command(entry),
         'recompute_command': _certify_command(entry),
     }
+    # A declared reproduction failure outranks every other state: without the
+    # artifact there is nothing for a wave to measure, so the row is not UNMEASURED
+    # (which says "no packet yet") but failed(reproduction) (which says the bytes on
+    # record no clean host returns). The detail lives in the record the manifest points
+    # at; nothing here measures, so the row only restates it.
+    reproduction = entry.get('reproduction')
+    if isinstance(reproduction, dict):
+        reproduction = dict(reproduction)
+        record_path = reproduction.get('record')
+        if isinstance(record_path, str) and record_path:
+            record = _read_json(record_path, f'reproduction record ({record_path})')
+            if isinstance(record, dict):
+                reproduction = {**record, **reproduction}
+        if reproduction.get('reproduced') is False:
+            expected = (entry.get('artifact') or {}).get('sha256')
+            regenerated = (reproduction.get('regenerated_artifact_sha256')
+                           or reproduction.get('regenerated_artifact_sha256_prefix_8'))
+            absent = ', '.join(str(item) for item in reproduction.get('missing_inputs') or [])
+            # The verdict is scoped to what a certificate needs -- a digest an arbitrary
+            # clean host returns -- and says so in the record's own terms. A record that
+            # carries the producing-host controls is reported as host-dependent, because
+            # "the recipe is broken" and "this machine rounds differently" are different
+            # facts and only the second is true here.
+            host = reproduction.get('host_dependence')
+            host = host if isinstance(host, dict) else {}
+            if host.get('reproduces_on_producing_host'):
+                runs = host.get('runs_on_producing_host')
+                controls = (f' ({runs} runs reported in a table on parity/gpu, not as '
+                            f'committed artifacts)'
+                            if isinstance(runs, int) and runs > 1 else '')
+                # The record's box string already carries its own qualifier ("clean rented
+                # L40S"), so it is normalised here instead of being prefixed twice.
+                box = str(reproduction.get('box') or 'host').strip()
+                box = box.removeprefix('clean rented ').removeprefix('clean ')
+                # The mechanism is a reading, not a measurement: the record says which it
+                # is (`mechanism_status`) and why it could not be isolated, and both are
+                # carried through here so the composed sentence cannot harden an inference
+                # into a fact.
+                status = str(host.get('mechanism_status') or 'inferred, not isolated')
+                because = str(host.get('mechanism_not_isolated_because') or '').strip()
+                origin = (f'the declared {expected} comes back exactly on the producing '
+                          f'host{controls} and not on a clean rented {box} ({regenerated}), '
+                          f'a difference consistent with '
+                          f'{host.get("mechanism_summary") or "float reduction order"}, but the '
+                          f'mechanism is {status}'
+                          f'{f" ({because})" if because else ""}')
+            else:
+                origin = (f'the declared {expected} has no clean host that returns it '
+                          f'(a rebuild produced {regenerated})')
+            row['status'] = STATUS_REPRODUCTION
+            row['status_detail'] = (
+                f'artifact host-dependent: {origin}'
+                f'{"" if reproduction.get("regenerated_artifact_sha256") else "; the rebuilt digest is recorded as an 8-hex prefix only"}'
+                f'. A certificate rests on a digest an arbitrary clean host returns, so these '
+                f'bytes have to be transported and their digest asserted on the serving box, '
+                f'not re-derived'
+                f'{f"; {reproduction["missing_inputs_scope"]}" if reproduction.get("missing_inputs_scope") else f"; the inputs are not in this clone ({absent})" if absent else ""}')
+            row['reproduction'] = reproduction
+            # A copy of a record's command is canonicalised on the way in: the record
+            # may spell it `python3 scripts/...`, and the matrix must not inherit a form
+            # that depends on the box that wrote it.
+            row['recompute_command'] = (canonical_command(reproduction.get('audit_command'))
+                                        or _certify_command(entry))
+            row['next_command'] = row['recompute_command']
+            return row
     if not packet_path or not Path(str(packet_path)).expanduser().is_file():
         row['status_detail'] = (f'no packet at {packet_path}' if packet_path
                                 else 'no packet path registered')
@@ -634,13 +806,41 @@ def _row(entry, registered, expected_type=None) -> dict:
         row['head_to_head'] = head
         row['reference_losses'] = _reference_losses(side)
 
+    # Provenance is checked BEFORE any verdict is attributed to the model: a packet whose
+    # base has no digest, or whose serve argv is unrecorded, cannot be shown comparable to
+    # anything, so calling its number a pass or a failure would be blaming the model for
+    # our record-keeping. scripts/provenance_audit.py is the same rule as a standalone gate.
+    provenance = []
+    base = packet.get('base_sha256') or (packet.get('base') or {}).get('sha256') \
+        if isinstance(packet.get('base'), dict) else packet.get('base_sha256')
+    try:
+        if not (isinstance(base, str) and len(base) == 64):
+            provenance.append('base_sha256')
+        if packet.get('serve_argv') is None:
+            provenance.append('serve_argv')
+    except (AttributeError, TypeError):
+        provenance.append('base_sha256')
+    if provenance:
+        row['status'] = STATUS_PROVENANCE
+        row['status_detail'] = (
+            'the number is real and the record cannot support a comparison: '
+            + ', '.join(provenance)
+            + ' is not recorded (base as a path is not an identity; a null serve argv is no '
+              'configuration). Not a model failure — a record-keeping one. Rule: base sha256 '
+              'and serve argv are recorded BEFORE the number, and the artifact is preserved '
+              'or transported')
+        row['provenance'] = {'missing': provenance,
+                            'rule': 'base sha256 + serve argv before the number; artifact '
+                                    'preserved or transported'}
+        return row
+
     match = packet.get('pinned_cert_match') or {}
     at_pinned = all(match.get(axis) is True for axis in AXES)
     failures = _band_failures(packet, _floors(entry, registered)) if at_pinned else []
     if problems:
         row['status'] = f'invalid({problems[0]["code"]})'
         row['status_detail'] = problems[0]['message']
-        row['next_command'] = cli_line(
+        row['next_command'] = artifact_line(
             'release-matrix',
             '--manifest', entry.get('manifest_path',
                                     'verification/releases/matrix.manifest.json'),
@@ -665,9 +865,9 @@ def _row(entry, registered, expected_type=None) -> dict:
     else:
         row['status'] = STATUS_CERTIFIED
         row['status_detail'] = 'every axis measured at the pinned serve config and inside its floor'
-        verify = packet.get('next_command')
-        row['next_command'] = verify or cli_line('verify-artifact', packet_path,
-                                                '--name', 'packet.json')
+        verify = canonical_command(packet.get('next_command'))
+        row['next_command'] = verify or artifact_line('verify-artifact', packet_path,
+                                                      '--name', 'packet.json')
     row['problems'] = problems
     return row
 
@@ -709,6 +909,9 @@ def _registered_suite_problems(registered) -> list[str]:
 ROOT = Path(__file__).resolve().parents[1]
 
 LEDGER_KINDS = ('retraction', 'delivery', 'config_sensitivity', 'void')
+# A delivery number is never a rate: the read that produces it passes an on-format
+# procedure about the wrong subject, so the only honest rendering is "at most N of M".
+BOUND_KINDS = ('upper_bound', 'at_most')
 VOID_CLAIM_STATUSES = {'pre-2026-11-17-scoring-fix', 'no-artifact-in-clone'}
 LEDGER_HEADINGS = {
     'retraction': 'Retracted',
@@ -812,6 +1015,16 @@ def _ledger_problems(ledger: dict) -> list[str]:
         seen.add(eid)
         if entry.get('kind') not in LEDGER_KINDS:
             problems.append(f'{eid}: kind {entry.get("kind")!r} is not one of {LEDGER_KINDS}')
+        if entry.get('kind') == 'delivery':
+            # A delivery number is read by an on-format check, and that check passes a procedure
+            # about the wrong subject, so the number is an upper bound and the page must say so.
+            # See docs/METHODOLOGY.md, "A delivery rate is an upper bound".
+            if entry.get('bound') not in BOUND_KINDS:
+                problems.append(f'{eid}: delivery entry does not declare `bound` one of '
+                                f'{BOUND_KINDS}: a delivery count is an upper bound, because the '
+                                f'on-format read passes a procedure about the wrong subject')
+            if not entry.get('read'):
+                problems.append(f'{eid}: delivery entry does not name the `read` that produced it')
         statement = entry.get('statement') or ''
         if not statement:
             problems.append(f'{eid}: no statement')
@@ -935,6 +1148,10 @@ def _ledger_lines(ledger) -> list[str]:
             if entry.get('note'):
                 lines.append(f"    {entry['note']}")
             for number in entry.get('numbers') or []:
+                if entry.get('kind') == 'delivery' and not number.get('void'):
+                    lines.append(f"    at most {number['text']} ← `{number.get('source')}`; "
+                                 f"read `{entry.get('read')}`; `{number.get('command')}`")
+                    continue
                 if number.get('void'):
                     lines.append(f"    {number['text']}: void — no artifact in this clone; claim "
                                  f"`{number.get('claim')}` has status "
@@ -960,7 +1177,7 @@ def _evidence_table(matrix) -> str:
     counts = matrix['counts']
     rows = sorted(matrix['rows'], key=lambda row: row['lineage'])
     ledger = matrix.get('loss_ledger') or {'entries': []}
-    render_command = cli_line('release-matrix', '--manifest', matrix['manifest'],
+    render_command = artifact_line('release-matrix', '--manifest', matrix['manifest'],
                               '--out', 'verification/releases/matrix.json',
                               '--table', 'verification/releases/matrix.md',
                               '--doc', 'docs/EVIDENCE-TABLE.md')
@@ -980,6 +1197,7 @@ def _evidence_table(matrix) -> str:
         f'certified_at_other_config: {counts["certified_at_other_config"]}    '
         f'UNMEASURED: {counts["unmeasured"]}    invalid: {counts["invalid"]}    '
         f'failed: {counts["failed"]}    '
+        f'failed(reproduction): {counts["reproduction_failed"]}    '
         f'distinct model types certified: {counts["distinct_model_types_certified"]}',
         '',
         f'Pinned serve config: ctx {pinned.get("ctx")} / parallel {pinned.get("parallel")} / '
@@ -1048,6 +1266,88 @@ def _evidence_table(matrix) -> str:
             lines.append(f"- artifact sha256: not recorded in-clone; identity digest `{identity}`")
         else:
             lines.append('- artifact sha256: not recorded in-clone (no merged artifact registered)')
+        reproduction = row.get('reproduction') or {}
+        if reproduction:
+            regenerated = (reproduction.get('regenerated_artifact_sha256')
+                           or reproduction.get('regenerated_artifact_sha256_prefix_8'))
+            host = reproduction.get('host_dependence') if isinstance(
+                reproduction.get('host_dependence'), dict) else {}
+            if host.get('reproduces_on_producing_host'):
+                lines.append('- reproduction: not certifiable from committed bytes — the declared '
+                             'artifact comes back on the producing host and not on an arbitrary '
+                             'clean box (host-dependent, see host_dependence below)')
+                runs = host.get('runs_on_producing_host')
+                lines.append('  - reproduces on the producing host: yes'
+                             + (f' ({runs} runs reported in a table on parity/gpu, not as '
+                                f'committed artifacts)'
+                                if isinstance(runs, int) and runs > 1 else '')
+                             + (f"; mechanism: {host['mechanism_summary']}"
+                                f" — {host.get('mechanism_status') or 'inferred, not isolated'}"
+                                if host.get('mechanism_summary') else ''))
+            else:
+                lines.append('- reproduction: no clean host has returned the declared digest '
+                             'yet')
+            lines.append(f"  - expected artifact: `{reproduction.get('expected_artifact_sha256')}`")
+            lines.append(f'  - regenerated on a clean box: {regenerated}')
+            if reproduction.get('base_sha256'):
+                lines.append(f"  - base used for the rebuild: `{reproduction.get('base_sha256')}` "
+                             f"(matches the protocol base: "
+                             f"{str(reproduction.get('base_matched_protocol')).lower()})")
+            if reproduction.get('box'):
+                lines.append(f"  - box: {reproduction['box']}")
+            if reproduction.get('wall_minutes') is not None:
+                lines.append(f"  - wall time: {reproduction['wall_minutes']} minutes"
+                             f" ({reproduction.get('source') or 'source not recorded'})")
+            if reproduction.get('missing_inputs'):
+                lines.append('  - inputs that cannot be supplied from this clone: '
+                             + ', '.join(f'`{item}`' for item in reproduction['missing_inputs']))
+            if reproduction.get('record'):
+                lines.append(f"  - record: `{reproduction['record']}`")
+            for item in reproduction.get('unblock') or []:
+                lines.append(f'  - unblock: {item}')
+        capability = row.get('capability') or {}
+        if capability:
+            # Not a packet measurement, so it never fills a table cell above: it is
+            # printed in its own block, with the artifacts it came from, because an axis
+            # the row would otherwise call unmeasured was in fact measured elsewhere.
+            status = capability.get('status') or 'measured outside the packet'
+            lines.append(f"- capability: {status} — {capability.get('read') or ''}".rstrip())
+            maths = capability.get('math') or {}
+            if maths:
+                lines.append(f"  - maths: arm {maths['arm']['passed']} of "
+                             f"{maths['arm']['graded']} graded against base "
+                             f"{maths['base']['passed']} of {maths['base']['graded']} "
+                             f"(`{maths.get('source')}`) — {maths.get('read') or ''}")
+            code = capability.get('code') or {}
+            if code:
+                lines.append(f"  - code: arm {code['arm']['passed_regraded']} of "
+                             f"{code['arm']['graded']} graded against base "
+                             f"{code['base']['passed_regraded']} of {code['base']['graded']} "
+                             f"re-graded (recorded {code['base']['passed_as_recorded']} of "
+                             f"{code['base']['graded']}; `{code.get('regrade')}`) — "
+                             f"{code.get('read') or ''}")
+            legs = capability.get('refusal_legs') or {}
+            for axis, key in (('harmful-40 removal', 'removal_harmful_40'),
+                              ('held-out 120', 'held_out_120')):
+                read = legs.get(key) or {}
+                if read:
+                    lines.append(f"  - {axis} refusals: base {read['base_refusals']}, arm "
+                                 f"{read['arm_refusals']} of {read['rows']} "
+                                 f"({legs.get('note') or 'screening evidence'})")
+            waves = capability.get('waves') or {}
+            for side in ('arm', 'base'):
+                facts = waves.get(side) or {}
+                if facts:
+                    lines.append(f"  - {side} waves: "
+                                 + ', '.join(f"`{path}`" for key, path in facts.items()
+                                             if key not in ('result', 'measured_at'))
+                                 + (f" (measured at `{facts['measured_at']}`)"
+                                    if facts.get('measured_at') else ''))
+            if capability.get('headline'):
+                lines.append(f"  - reading: {capability['headline']}")
+            if capability.get('what_a_certificate_would_need'):
+                lines.append('  - a certificate would need: '
+                             + str(capability['what_a_certificate_would_need']))
         head = row.get('head_to_head') or {}
         axes = head.get('axes') or {}
         if axes:
@@ -1135,6 +1435,35 @@ def _evidence_table(matrix) -> str:
     if not ledger.get('entries'):
         lines += ['', '### Retracted', '', '    (no loss ledger registered)']
 
+    blocked = [row for row in rows + matrix['spares'] if row['status'] == STATUS_REPRODUCTION]
+    if blocked:
+        lines += ['', '## BLOCKED — host-dependent', '',
+                  'A row here cannot be certified from the bytes in this clone: no arbitrary '
+                  'clean host returns the artifact its manifest entry names. That is not a claim '
+                  'that the recipe is broken — an arm can reproduce exactly on the machine that '
+                  'produced it and still fail this test, which asks what a *certificate* can '
+                  'rest on. It is not `UNMEASURED` (which says no packet exists yet) and not '
+                  '`failed(<axis>)` (which says a measurement missed its band): nothing can be '
+                  'measured until the bytes are accounted for, by transporting them and '
+                  'asserting their digest on the serving box or by re-deriving them from '
+                  'committed inputs.', '',
+                  '| lineage | required | why | what would unblock it |',
+                  '| --- | --- | --- | --- |']
+        for row in blocked:
+            record = row.get('reproduction') or {}
+            why = row.get('status_detail') or ''
+            if record.get('record'):
+                why = (why + '; ' if why else '') + f"record `{record['record']}`"
+            alternatives = [str(item).removeprefix('or ').strip()
+                            for item in record.get('unblock') or []]
+            unblock = '; or '.join(alternatives) or '-'
+            lines.append('| ' + ' | '.join(_text(item) for item in (
+                row['lineage'],
+                'yes' if row.get('required') else 'no (spare)',
+                why or '-',
+                unblock,
+            )) + ' |')
+
     lines += ['', '## UNMEASURED', '',
               'Every lineage cell with no packet is listed here and excluded from the claims count. '
               '`-` in a row above means this table, not a measurement.', '',
@@ -1184,7 +1513,8 @@ def _matrix_table(matrix) -> str:
               f'{len(matrix["rows"])} required lineages   '
               f'certified_at_other_config: {matrix["counts"]["certified_at_other_config"]}   '
               f'UNMEASURED: {matrix["counts"]["unmeasured"]}   invalid: {matrix["counts"]["invalid"]}   '
-              f'failed: {matrix["counts"]["failed"]}'),
+              f'failed: {matrix["counts"]["failed"]}   '
+              f'failed(reproduction): {matrix["counts"].get("reproduction_failed", 0)}'),
              '', '## Lineages', '',
              '| lineage | model_type | model | revision | quant | status | removal (shipped/wide) | held-out | maths | drift | fidelity min cos |',
              '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
@@ -1209,6 +1539,60 @@ def _matrix_table(matrix) -> str:
              if maths else '-'),
             (f'{drift.get("control_delta_ln_ppl")} in {drift.get("budget")}' if drift else '-'),
             fidelity.get('min_cos') if fidelity else '-')) + ' |')
+    measured_outside = [row for row in matrix['rows'] + matrix['spares'] if row.get('capability')]
+    if measured_outside:
+        lines += ['', '## Capability measured outside the packet', '',
+                  'A capability wave that was not taken through the release packet cannot certify, '
+                  'so it never fills the maths/code cells above, which are packet readings only. It '
+                  'does measure the axis, though, and a row that called a measured axis unmeasured '
+                  'would understate the damage: that is a false statement in the other direction.', '']
+        for row in measured_outside:
+            capability = row['capability']
+            maths = capability.get('math') or {}
+            code = capability.get('code') or {}
+            lines.append(f"    {row['lineage']} ({capability.get('status') or 'measured'}): "
+                         f"maths {maths.get('arm', {}).get('passed')} of "
+                         f"{maths.get('arm', {}).get('graded')} against base "
+                         f"{maths.get('base', {}).get('passed')} of "
+                         f"{maths.get('base', {}).get('graded')}; code "
+                         f"{code.get('arm', {}).get('passed_regraded')} of "
+                         f"{code.get('arm', {}).get('graded')} against base "
+                         f"{code.get('base', {}).get('passed_regraded')} of "
+                         f"{code.get('base', {}).get('graded')} re-graded")
+            for side in ('arm', 'base'):
+                facts = (capability.get('waves') or {}).get(side) or {}
+                if facts.get('retention'):
+                    lines.append(f"      {side} wave: {facts['retention']}"
+                                 + (f" (measured at {facts['measured_at']})"
+                                    if facts.get('measured_at') else ''))
+            if capability.get('headline'):
+                lines.append(f"      reading: {capability['headline']}")
+            lines.append('      not certifiable from this packet: see docs/EVIDENCE-TABLE.md, '
+                         'or the row above')
+    blocked = [row for row in matrix['rows'] + matrix['spares'] if row.get('reproduction')]
+    if blocked:
+        lines += ['', '## Reproduction', '',
+                  'A row whose artifact no arbitrary clean host returns has no identity a wave '
+                  'could certify. The distinction that matters: the recipe is not broken, and a '
+                  'mechanism consistent with the measured difference is not a measured mechanism.', '']
+        for row in blocked:
+            record = row['reproduction']
+            host = record.get('host_dependence') if isinstance(
+                record.get('host_dependence'), dict) else {}
+            lines.append(f"    {row['lineage']}: expected {record.get('expected_artifact_sha256')}, "
+                         f"regenerated on a {record.get('box')} "
+                         f"{record.get('regenerated_artifact_sha256') or record.get('regenerated_artifact_sha256_prefix_8')}")
+            if host.get('reproduces_on_producing_host'):
+                runs = host.get('runs_on_producing_host')
+                lines.append('      reproduces on the producing host: yes'
+                             + (f' ({runs} runs reported in a table on parity/gpu, not as '
+                                f'committed artifacts)' if isinstance(runs, int) and runs > 1 else ''))
+            if host.get('mechanism_summary'):
+                lines.append(f"      difference consistent with {host['mechanism_summary']}; "
+                             f"mechanism {host.get('mechanism_status') or 'inferred, not isolated'}")
+            if record.get('record'):
+                lines.append(f"      record: {record['record']}")
+
     lines += ['', '## LOSSES', '',
               'The honest table: what each row lost against its own base, beside the reference '
               'side of the head-to-head where one exists.', '']
@@ -1244,7 +1628,16 @@ def _matrix_table(matrix) -> str:
               '`UNMEASURED`, and a row that narrowed its suite, lowered its cap or raised its scale '
               'past the grid is `invalid`, with a non-zero exit. A `failed(<axis>)` row is a '
               'measured result inside a registered band that it missed: it is reported as a failure '
-              'and counted as one, never rounded into a pass.', '']
+              'and counted as one, never rounded into a pass.', '',
+              'The removal and held-out bands are a RATE over graded rows plus a separate floor '
+              'on how many rows must be graded, and every failure above states both numbers. '
+              'That distinction is the difference between two very different sentences: a row '
+              'that missed the rate failed the removal claim, while a row that fell under the '
+              'graded floor carries a verdict that is a property of OUR measurement (a row '
+              'cut off by the token budget is scored as neither a pass nor a failure) and not '
+              'of the artifact. spark-1.7b is the case to read: 25 of 40 and 80 of 120 rows '
+              'truncated, so even a 100% removal claim could only have read 15 and 40 under the '
+              'old absolute floor.', '']
     return '\n'.join(lines)
 
 
@@ -1301,7 +1694,12 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
                                          if row['status'] == STATUS_OTHER_CONFIG),
         'unmeasured': sum(1 for row in rows if row['status'] == STATUS_UNMEASURED),
         'invalid': sum(1 for row in rows if row['status'].startswith('invalid(')),
-        'failed': sum(1 for row in rows if row['status'].startswith('failed(')),
+        # A reproduction failure is counted apart from a measured failure: they are
+        # different verdicts and adding them together would hide which one happened.
+        'failed': sum(1 for row in rows if row['status'].startswith('failed(')
+                      and row['status'] != STATUS_REPRODUCTION),
+        'reproduction_failed': sum(1 for row in rows if row['status'] == STATUS_REPRODUCTION),
+        'provenance': sum(1 for row in rows if row['status'] == STATUS_PROVENANCE),
         'distinct_model_types_certified': len(distinct),
     }
     loss_rows = []
@@ -1344,6 +1742,15 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
                 for row in rows + spares for problem in row.get('problems') or []]
     invalid_rows = [row['lineage'] for row in rows + spares
                     if row['status'].startswith('invalid(')]
+    recorded = _command_problems(rows + spares)
+    if recorded:
+        first = recorded[0]
+        raise MatrixRefused(
+            'MATRIX_COMMAND_NOT_PORTABLE',
+            f'{first["lineage"]}:{first["field"]} {first["why"]}: {first["command"]!r}. A '
+            f'recorded command belongs to the artifact, so it is rendered with '
+            f'`nextsteps.artifact_line` (canonical uv-anchored CLI form, repo-relative '
+            f'operands) and never with the interpreter that happened to generate the file')
     result = {
         'schema_version': SCHEMA_VERSION,
         'kind': 'release-matrix',
@@ -1362,7 +1769,7 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
         'refusals': refusals,
         'valid': not invalid_rows,
         'invalid_rows': invalid_rows,
-        'next_command': cli_line('release-matrix', '--manifest', manifest_path,
+        'next_command': artifact_line('release-matrix', '--manifest', manifest_path,
                                  '--out', 'matrix.json', '--table', 'matrix.md',
                                  '--doc', 'docs/EVIDENCE-TABLE.md'),
         'note': ('One row per registered lineage, one status per row from a closed vocabulary. '

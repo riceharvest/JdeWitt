@@ -1,0 +1,4 @@
+{
+  "tokenizer_class": "Qwen2TokenizerFast",
+  "chat_template": "{{ messages }}"
+}

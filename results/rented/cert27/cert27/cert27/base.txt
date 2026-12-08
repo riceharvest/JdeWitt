@@ -1,0 +1,1 @@
+base=/home/riftuser/ctxprune-v2/work/Qwen3.8-27B-UD-Q4_K_M.gguf bytes=16564259744 sha256=1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529

@@ -1277,12 +1277,14 @@ def load_checkpoint(path):
             f'--resume was asked for but {source} does not exist. Pass the checkpoint a '
             f'previous run wrote (it sits beside the axis as <out>{CHECKPOINT_SUFFIX}) or '
             f'run without --resume; no model was loaded and no step ran')
+    from .safeio import CheckpointUnreadable, load_checkpoint
+
     try:
-        payload = torch.load(source, map_location='cpu', weights_only=True)
-    except Exception as error:
+        payload = load_checkpoint(source)
+    except CheckpointUnreadable as error:
         raise RdoPerTargetRefused(
             'FIT_CHECKPOINT_INVALID',
-            f'{source} is not a readable fit checkpoint ({type(error).__name__}: {error}); '
+            f'{source} is not a readable fit checkpoint ({error.detail}); '
             f'a truncated or foreign file cannot be resumed, so start a fresh fit') from error
     if not isinstance(payload, dict) or payload.get('schema') != CHECKPOINT_SCHEMA:
         raise RdoPerTargetRefused(
@@ -2388,9 +2390,9 @@ def save_axis(path, axes, axes_by_target, targets, fingerprint, steps, beta, *, 
 
 def load_axis(path):
     """Read an axis file: ``{'axes', 'axes_by_target', 'targets', 'steps', 'beta'[, ...]}``."""
-    import torch
+    from .safeio import load_axis as load_axis_safe
 
-    return torch.load(str(path), map_location='cpu', weights_only=False)
+    return load_axis_safe(path)
 
 
 def per_target_mapping(by_target, artifact, *, axes_key=PER_TARGET_KEY):
@@ -3171,9 +3173,9 @@ def axis_to_lora(artifact, axis_path, out, *, strength=1.0, dtype='f16', axes_ke
     seconds; only a promoted candidate pays the full rewrite. Returns the export
     report.
     """
-    import torch
+    from .safeio import load_axis
     key = axes_key or PER_TARGET_KEY
-    payload = torch.load(str(axis_path), map_location='cpu', weights_only=False)
+    payload = load_axis(axis_path)
     by_target = payload.get(key) if isinstance(payload, dict) else None
     if not by_target:
         raise PerTargetUnmapped(f'{axis_path} carries no {key!r} dict; nothing to export')

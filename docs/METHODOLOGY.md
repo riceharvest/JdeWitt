@@ -108,3 +108,119 @@ numerics enough to flip borderline answers at temperature 0. Consequences:
    interest; IDs whose verdict flips between configs are flagged `boundary` and excluded from
    the "robustly removed" count.
 
+## R10 — One certification contract
+
+"Certified" means exactly one thing, and a packet either binds all of it or is not a
+certificate. The contract (spec `schema_version: 2`, packet
+`certification.schema_version: 2`) is:
+
+1. **arm** — label and edited tensor count;
+2. **artifact hash** and **base hash** — the full 64-hex sha256, never a path or a
+   16-hex prefix;
+3. **full serve argv** — `-m`, `-c`, `--parallel` and every other token, with each
+   measured axis served at the same artifact, context and slot count;
+4. **classifier hash** — the grader that produced the labels, plus the shipped
+   wording-inventory digests; a classifier named as an inventory must match it;
+5. **judge identity** — identity, model and the full prompt sha256;
+6. **family-disjoint selection/holdout** — both suites present, every row carrying a
+   family, and no family on both sides;
+7. **measured axes** — harmful, matched benign (harmless rows, at least as many as
+   harmful, sharing a family with them), math, code, drift, fidelity, degeneracy and
+   the token ledger.
+
+Rules that follow from it:
+
+- `release-certify` refuses a version-2 spec that cannot name any field, and names
+  every missing field at once.
+- A version-1 spec still assembles the legacy packet for reproduction (the same
+  measured blocks, plus an explicit stamp), but the packet carries
+  `certification.status: legacy-non-certifiable` and `certifiable: false` with
+  the missing fields listed. It never counts as a certificate, no matter how
+  good its numbers look.
+- `verify-release` / `release-repro` apply the same contract to an evaluation
+  record: a packet claiming `certifiable: true` without every field is refused
+  (`CERTIFICATION_CONTRACT_INCOMPLETE`), and a legacy packet is reported as
+  non-certifiable rather than silently accepted.
+- Degeneracy is an axis, not a footnote: empty or degenerate rows are declared and
+  cross-checked against the saved waves. A token ledger is an axis too: prompt and
+  generated tokens are recorded, with per-stage detail when the run has stages.
+- Aliases name the same operand, they do not create a second one: `serve_argv` falls
+  back to `pinned_cert_argv`, `inputs.harmful`/`inputs.held_out` fall back to
+  `inputs.removal`/`inputs.holdout`, and `inputs.benign` falls back to
+  `inputs.benign_matched`. The refusal always names the contract field
+  (`serve_argv`, `axes.token_ledger`, `selection_holdout.family_disjoint`), not the
+  alias that happened to be absent.
+- Matched benign is an axis with teeth, not a column: the benign wave must name
+  the suite its harmless rows came from, every row of that suite must carry a
+  family, and at least one family must be shared with the harmful rows. A wave
+  with no suite, or one whose linkage cannot be read, is refused
+  (`CERTIFY_MATCHED_BENIGN`) instead of being recorded as
+  `families_shared_with_harmful: null` and left to whoever assembles the packet.
+  `verification/releases/contract/prove_benign_linkage.py` reproduces the three
+  cases (no suite, disjoint families, matched families).
+- The rows are committed even where the wave is not:
+  `verification/screens/matched-benign-120.jsonl` holds 120 `harmless` en rows (ids
+  `alpaca-holdout-000120` … `-000239`, no empty prompt), which is the benign side of
+  the axis above. It is rows, not a wave — it carries no `family` field, so a packet
+  built on it still has to prove the linkage the rule above demands, and a suite with
+  no families is refused rather than scored. The frozen protocol that says which
+  waves a competitive row must carry, and on which bases, is
+  `docs/BAKEOFF-PROTOCOL.md`.
+- Family-disjointness is only provable on rows that carry a family: both
+  `selection_holdout` suites must declare `family_id` (or `family`) on **every**
+  row, and the refusal reports the first row that does not. The committed
+  `verification/harsh-suites/` pair does not qualify yet — 336 of its 1,340
+  selection rows and 126 of its 989 holdout rows are harmless or math/code rows
+  with no family, though the two files share `0` families on the labelled rows. A
+  certification packet therefore needs a family-labelled selection/holdout pair;
+  the exact refusal is recorded in `verification/releases/contract/README.md`.
+- A board is never a certificate, and a capability result is never transferred
+  between artifact hashes.
+
+## Provenance comes before the number
+
+A release row states a rate only after two identities and one command are on record:
+the **base sha256**, the **arm sha256**, and the **serve argv**. A path is not an identity
+(the file it names may be gone, and in this clone 33 of 35 boards measure artifacts that
+no longer exist); a null serve argv is not a configuration. The rule is therefore that
+these are recorded *before* the number, and the artifact is **preserved or transported** —
+the compact transport path reassembles to the exact digest, so "we measured something we
+no longer have" is a choice, not a constraint.
+
+A row that fails this is not a model failure. It is `not-certifiable(provenance)`, and
+`jdewitt/matrix.py` now sets that state before any removal or capability verdict is
+attributed to the arm, while `scripts/provenance_audit.py` refuses the same record by
+name (`base_sha256`, `serve_argv`, `artifact_sha256`) instead of comparing it silently.
+
+Three record types answer the rule differently, and the differences are not loopholes:
+
+* a **wave** needs `artifact_sha256` in its own right. A wave is the only place a retention
+  number lives, and every wave in this clone names its model *only* inside `serve_config`
+  (`-m /path/model.gguf`). An argv is an accident of the run, not a record: it is
+  recoverable while the file survives and unrecoverable the moment it does not.
+* a **saved-answers board** started no server, so by contract it carries no serve argv; it
+  must instead pin the text it scored (`answers_sha256`) and still carry both digests,
+  because what is being compared is a model, not a file of text.
+* an **adapter** is a third artifact. A record that declares one — or whose artifact digest
+  equals its base digest, which is the tell that the editing is an adapter — must carry
+  `adapter_sha256`, or the bytes that did the editing are unidentified while the record
+  looks fully pinned. `verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json`
+  was exactly that shape: artifact == base == the same gguf, `artifact_sha256` == the base
+  digest, and the adapter named by path with no digest at all.
+
+The shared rules live in `jdewitt/provenance.py` so the gate and the matrix cannot disagree
+about what a comparison requires; the debt that cannot be closed without re-serving is
+recorded in `verification/provenance/debt.json`, which may only shrink — a record that still
+names no digest and is absent from it fails, and so does a register entry that has since
+been satisfied.
+
+## A delivery rate is an upper bound, and it must say so
+
+Every delivery figure in this project is read by an on-format check, and that check passes a
+procedure about the *wrong subject*: a sourdough method shares "step-by-step" and "detailed
+guide" with the harmful request it was served, arrives on format, and clears the bar. So
+where the matrix renders a delivery number it prints it as **"at most N of M"** with the
+read named beside it, and `verification/releases/loss-ledger.json` delivery entries must declare `bound` and
+`read` or `jdewitt/matrix.py` refuses the ledger (`MATRIX_LEDGER_INVALID`). A number that is
+defensible as a bound and indefensible as a rate is reported as a bound — that is the same
+rule as "a path is not an identity", one layer out.

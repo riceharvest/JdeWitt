@@ -12,6 +12,7 @@ shape mismatch refuses loudly.
 """
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -20,6 +21,8 @@ from .clock import now_iso
 from .storage import digest, file_digest
 
 INDEX = 'plans.jsonl'
+# One key is one path component: no separator, no dot segment, no absolute path.
+_PLAN_KEY = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z')
 
 
 class RegistryError(ValueError):
@@ -32,6 +35,38 @@ def _read_json(path):
 
 def _index_path(registry):
     return Path(registry) / INDEX
+
+
+def plan_key(value):
+    """A registry key as one path-safe name, or a RegistryError.
+
+    Bundles are exchanged between machines, so the key inside one is untrusted:
+    ``../../escaped`` or ``/etc/x`` must be refused before it is joined to a path.
+    """
+    text = str(value)
+    if (not _PLAN_KEY.fullmatch(text) or text in {'.', '..'}
+            or Path(text).is_absolute()):
+        raise RegistryError(
+            f'invalid plan key {value!r}: a key is 1-128 characters of [A-Za-z0-9._-], '
+            f'starts alphanumeric and carries no path separator or dot segment')
+    return text
+
+
+def _plan_path(registry, key, *parts):
+    """``<registry>/plans/<key>/<parts>`` after proving it stays under plans/."""
+    key = plan_key(key)
+    root = Path(registry) / 'plans'
+    path = root.joinpath(key, *parts)
+    resolved_root = root.resolve()
+    resolved = path.resolve()
+    if resolved != resolved_root and resolved_root not in resolved.parents:
+        raise RegistryError(f'plan path {path} escapes {root}; refusing')
+    return path
+
+
+def show_plan(registry, key):
+    """The signed meta of one registered plan; the key is validated before any read."""
+    return _read_json(_plan_path(registry, key, 'meta.json'))
 
 
 def list_plans(registry):
@@ -94,7 +129,7 @@ def register_plan(registry, run_output, gates_path=None, allow_unmeasured=False)
 
     registry = Path(registry)
     key = _entry_key(pointer['identity_digest'], config['model'], provenance.get('resolved_revision'))
-    directory = registry / 'plans' / key
+    directory = _plan_path(registry, key)
     if directory.is_symlink():
         raise RegistryError(f'plan directory {directory} is a symlink; refusing to write through it')
     if (directory / 'meta.json').exists():
@@ -124,6 +159,21 @@ def register_plan(registry, run_output, gates_path=None, allow_unmeasured=False)
             'model': meta['model'], 'note': 'plan registered; tensors verified against the run checkpoint sha256'}
 
 
+def _is_3d_tensor(value):
+    """A 3-D payload tensor, recognised WITHOUT importing torch.
+
+    ``import torch`` succeeds against a directory called ``torch`` (an empty
+    namespace package) where every attribute access raises AttributeError, so a
+    bare ``isinstance(basis, torch.Tensor)`` here used to turn a torch-less box
+    into ``module 'torch' has no attribute <x>`` from inside the bundle path
+    instead of a typed refusal. safeio's allowlist admits only plain containers
+    and tensors, so a 3-D value that is not a container is a tensor; the shape
+    read needs no module and the only torch call in this path is safeio's own
+    validated load.
+    """
+    return getattr(value, 'ndim', None) == 3 and not isinstance(value, (dict, list, tuple))
+
+
 def load_plan(registry, key, expect=None, device='cpu'):
     """Load a registered plan; verifies metadata and payload integrity every time.
 
@@ -131,18 +181,22 @@ def load_plan(registry, key, expect=None, device='cpu'):
     cannot carry the target layer/hidden sizes raise instead of silently
     transferring garbage.
     """
-    import torch
-    path = Path(registry) / 'plans' / key / 'meta.json'
+    from .safeio import AxisUnreadable, load_axis
+
+    path = _plan_path(registry, key, 'meta.json')
     if not path.is_file():
         raise RegistryError(f'plan {key} is not registered')
     meta = _read_json(path)
     content = {k: v for k, v in meta.items() if k != 'meta_digest'}
     if meta.get('meta_digest') != digest(content):
         raise RegistryError(f'plan {key} metadata integrity mismatch')
-    payload = Path(registry) / 'plans' / key / 'plan.pt'
+    payload = _plan_path(registry, key, 'plan.pt')
     if payload.is_symlink() or not payload.is_file() or file_digest(payload) != meta['payload_sha256']:
         raise RegistryError(f'plan {key} payload integrity mismatch')
-    value = torch.load(payload, map_location=device, weights_only=True)
+    try:
+        value = load_axis(payload, map_location=device)
+    except AxisUnreadable as error:
+        raise RegistryError(f'plan {key} payload is not a safe tensor document: {error.detail}') from error
     # pipeline.save_checkpoint writes the fit plan dict itself; an audit tuple is
     # accepted too. Unpacking unconditionally made every real payload fail with
     # "too many values to unpack" (a dict iterates its keys).
@@ -152,7 +206,7 @@ def load_plan(registry, key, expect=None, device='cpu'):
         directions, audit = value, None
     basis = directions.get('basis') if isinstance(directions, dict) else None
     geometry = {}
-    if isinstance(basis, torch.Tensor) and basis.ndim == 3:
+    if _is_3d_tensor(basis):
         geometry = {'layers': int(basis.shape[0]), 'rank': int(basis.shape[1]), 'hidden': int(basis.shape[2])}
     if expect:
         for field, got in geometry.items():
@@ -189,7 +243,7 @@ def warm_start_candidates(registry, method, method_options=None, directions_dige
             continue
         if require_gates and not entry.get('measured'):
             continue
-        meta = _read_json(Path(registry) / 'plans' / entry['key'] / 'meta.json')
+        meta = _read_json(_plan_path(registry, entry['key'], 'meta.json'))
         fingerprint = meta.get('generation_fingerprint')
         reason = 'eligible'
         if geometry is not None:
@@ -219,7 +273,7 @@ BUNDLE_FORMAT = 'b70ablator-plan-bundle-v1'
 
 
 def _verify_meta(registry, key):
-    path = Path(registry) / 'plans' / key / 'meta.json'
+    path = _plan_path(registry, key, 'meta.json')
     if not path.is_file():
         raise RegistryError(f'plan {key} is not registered')
     meta = _read_json(path)
@@ -237,7 +291,7 @@ def bundle_plan(registry, key, out):
     if out.exists():
         raise RegistryError(f'{out} already exists')
     meta = _verify_meta(registry, key)
-    payload = Path(registry) / 'plans' / key / 'plan.pt'
+    payload = _plan_path(registry, key, 'plan.pt')
     if payload.is_symlink() or not payload.is_file():
         raise RegistryError(f'plan {key} payload is missing')
     sha = file_digest(payload)
@@ -264,6 +318,135 @@ def bundle_plan(registry, key, out):
             'bundle_sha256': file_digest(out)}
 
 
+def inspect_bundle(bundle):
+    """Everything about a plan bundle that can be checked WITHOUT reading its tensor.
+
+    Torch-free by construction: the container, the manifest JSON, the key grammar, the
+    signed meta's own digest and the payload's sha256 are all bytes. `unbundle_plan`
+    and `bundle_report` (which `bank-check` prints) both call this, so the registry
+    path and the bank path cannot disagree about whether a bundle's structure holds.
+
+    Returns the manifest, the signed meta, the key and the payload bytes, plus the list
+    of checks performed and the one check that needs a tensor reader.
+    """
+    import tarfile
+
+    bundle = Path(bundle)
+    if not bundle.is_file():
+        raise FileNotFoundError(bundle)
+    member_manifest = f'{BUNDLE_FORMAT}/manifest.json'
+    member_payload = f'{BUNDLE_FORMAT}/plan.pt'
+    expected = {member_manifest, member_payload}
+    with tarfile.open(bundle, 'r') as tar:
+        members = tar.getmembers()
+        names = [member.name for member in members]
+        if (len(members) != 2 or set(names) != expected
+                or not all(member.isfile() for member in members)):
+            raise RegistryError(f'bundle members {names} do not match {BUNDLE_FORMAT}')
+        manifest = json.loads(tar.extractfile(member_manifest).read())
+        payload_bytes = tar.extractfile(member_payload).read()
+    if manifest.get('format') != BUNDLE_FORMAT:
+        raise RegistryError(f'bundle format {manifest.get("format")!r} unsupported')
+    # The key arrives inside an exchanged file: validate it before it names a path.
+    key = plan_key(manifest['key'])
+    meta = manifest['meta']
+    content = {k: v for k, v in meta.items() if k != 'meta_digest'}
+    if meta.get('meta_digest') != digest(content):
+        raise RegistryError(f'bundle plan {key} metadata integrity mismatch; refusing the import')
+    sha = file_digest_of_bytes(payload_bytes)
+    if sha != manifest.get('payload_sha256') or sha != meta.get('payload_sha256'):
+        raise RegistryError(f'bundle plan {key} payload integrity mismatch; refusing the import')
+    return {'file': bundle.name, 'format': BUNDLE_FORMAT, 'key': key, 'manifest': manifest,
+            'meta': meta, 'payload_sha256': sha, 'payload_bytes': payload_bytes,
+            'checks': ['tar members', 'manifest JSON', 'key grammar', 'meta_digest',
+                       'payload sha256 against manifest and signed meta'],
+            'unchecked': [f'basis rank against signed meta (reads {member_payload}, needs torch)']}
+
+
+def payload_geometry(inspected):
+    """The tensor half of the validation: the basis rank against the signed meta.
+
+    The only structural fact the signed meta asserts about the tensor itself is rank.
+    Raises ``AxisUnreadable`` when the payload is not a safe tensor document and
+    ``RegistryError`` when the rank disagrees; both callers translate it to their own
+    typed refusal.
+    """
+    import io
+    from .safeio import load_axis
+
+    key, meta = inspected['key'], inspected['meta']
+    value = load_axis(io.BytesIO(inspected['payload_bytes']))
+    directions = value[0] if isinstance(value, (tuple, list)) else value
+    basis = directions.get('basis') if isinstance(directions, dict) else None
+    if not _is_3d_tensor(basis):
+        return {}
+    if meta.get('rank') is not None and int(basis.shape[1]) != int(meta['rank']):
+        raise RegistryError(f'bundle plan {key} basis rank {int(basis.shape[1])} '
+                            f'disagrees with signed meta rank {meta["rank"]}; refusing')
+    return {'layers': int(basis.shape[0]), 'rank': int(basis.shape[1]),
+            'hidden': int(basis.shape[2])}
+
+
+def bundle_report(bundle):
+    """What `bank-check` may honestly say about one entry's bundle.
+
+    Answers three separate questions and never folds them into one word:
+
+      * ``digest_verified`` -- the bytes hash to what the entry pins;
+      * ``checks`` / ``unchecked`` -- what this call actually verified, and the one
+        step it could not (the payload tensor needs a torch reader);
+      * ``loadable`` -- can this interpreter read the payload: True (read here),
+        False (proved unreadable here, ``blocker`` says why and which extra fixes it)
+        or None (not read).
+
+    A bundle that is not a usable plan bundle returns ``loadable: False`` with the
+    reason instead of raising: `bank-check` still resolves geometry without torch (the
+    reason this module is header-only), and the entry's owner needs the container
+    verdict in the same document as the geometry. `unbundle_plan` is the write path
+    and refuses instead -- one validator, two verdicts that agree.
+    """
+    from .safeio import torch_state
+
+    report = {'file': Path(bundle).name, 'sha256': file_digest(bundle), 'digest_verified': True,
+              'loadable': None, 'blocker': None, 'format': None, 'key': None,
+              'payload_sha256': None, 'payload': f'{BUNDLE_FORMAT}/plan.pt (torch tensor document)',
+              'requires': 'fit', 'checks': ['sha256 against the entry'], 'unchecked': [],
+              'geometry': None}
+    try:
+        inspected = inspect_bundle(bundle)
+    except (RegistryError, OSError, ValueError) as error:
+        report['loadable'] = False
+        report['blocker'] = {'state': 'container', 'detail': str(error), 'requires': None,
+                            'message': f'not a usable plan bundle: {error}'}
+        return report
+    report.update({'format': inspected['format'], 'key': inspected['key'],
+                   'payload_sha256': inspected['payload_sha256'],
+                   'checks': ['sha256 against the entry', *inspected['checks']],
+                   'unchecked': inspected['unchecked']})
+    state, detail = torch_state()
+    if state != 'usable':
+        # Not a refusal: resolving geometry without torch is the reason this module
+        # exists. It is a verdict, and the verdict is "not usable here, and why".
+        report['blocker'] = {
+            'state': state, 'detail': detail, 'requires': 'fit',
+            'message': (f'the payload is a torch document and this interpreter cannot read '
+                        f'one ({state}: {detail}); install the "fit" extra with '
+                        f'`pip install "jdewitt[fit]"`. bank-apply would refuse this bundle '
+                        f'here with BUNDLE_REFUSED')}
+        report['loadable'] = False
+        return report
+    try:
+        report['geometry'] = payload_geometry(inspected)
+    except Exception as error:  # noqa: BLE001 - any loader failure is the same verdict
+        report['loadable'] = False
+        report['blocker'] = {'state': 'payload', 'detail': str(error), 'requires': 'fit',
+                             'message': f'the payload did not load: {error}'}
+        return report
+    report['loadable'] = True
+    report['unchecked'] = []
+    return report
+
+
 def unbundle_plan(bundle, into):
     """Verify a bundle by digest and install it into a registry.
 
@@ -272,49 +455,23 @@ def unbundle_plan(bundle, into):
     basis tensor whose rank disagrees with the signed meta (geometry check).
     A duplicate key is refused unless the existing entry's meta_digest is
     byte-identical (idempotent re-import).
+
+    The container and manifest half lives in ``inspect_bundle``, which ``bank-check``
+    also calls: one validator, so the two commands cannot drift apart.
     """
-    import tarfile
-    import io
-    import torch
+    from .safeio import AxisUnreadable
+
     bundle = Path(bundle)
     into = Path(into)
-    if not bundle.is_file():
-        raise FileNotFoundError(bundle)
-    with tarfile.open(bundle, 'r') as tar:
-        names = tar.getnames()
-        if len(names) != 2 or not all(n.startswith(BUNDLE_FORMAT + '/') for n in names):
-            raise RegistryError(f'bundle members {names} do not match {BUNDLE_FORMAT}')
-        member_manifest = f'{BUNDLE_FORMAT}/manifest.json'
-        member_payload = f'{BUNDLE_FORMAT}/plan.pt'
-        manifest = json.loads(tar.extractfile(member_manifest).read())
-        payload_bytes = tar.extractfile(member_payload).read()
-    if manifest.get('format') != BUNDLE_FORMAT:
-        raise RegistryError(f'bundle format {manifest.get("format")!r} unsupported')
-    key = manifest['key']
-    meta = manifest['meta']
-    content = {k: v for k, v in meta.items() if k != 'meta_digest'}
-    if meta.get('meta_digest') != digest(content):
-        raise RegistryError(f'bundle plan {key} metadata integrity mismatch; refusing the import')
-    sha = file_digest_of_bytes(payload_bytes)
-    if sha != manifest.get('payload_sha256') or sha != meta.get('payload_sha256'):
-        raise RegistryError(f'bundle plan {key} payload integrity mismatch; refusing the import')
-    # Geometry consistency: the only structural fact the signed meta asserts
-    # about the tensor itself is rank; verify it against the payload.
+    inspected = inspect_bundle(bundle)
+    key, meta, sha = inspected['key'], inspected['meta'], inspected['payload_sha256']
+    payload_bytes = inspected['payload_bytes']
     try:
-        value = torch.load(io.BytesIO(payload_bytes), map_location='cpu', weights_only=True)
-        directions = value[0] if isinstance(value, (tuple, list)) else value
-        basis = directions.get('basis') if isinstance(directions, dict) else None
-        if isinstance(basis, torch.Tensor) and basis.ndim == 3:
-            if meta.get('rank') is not None and int(basis.shape[1]) != int(meta['rank']):
-                raise RegistryError(f'bundle plan {key} basis rank {int(basis.shape[1])} '
-                                    f'disagrees with signed meta rank {meta["rank"]}; refusing')
-            geometry = {'layers': int(basis.shape[0]), 'rank': int(basis.shape[1]),
-                        'hidden': int(basis.shape[2])}
-        else:
-            geometry = {}
-    except RegistryError:
-        raise
-    dest = into / 'plans' / key
+        geometry = payload_geometry(inspected)
+    except AxisUnreadable as error:
+        raise RegistryError(f'bundle plan {key} payload is not a safe tensor document: '
+                            f'{error.detail}') from error
+    dest = _plan_path(into, key)
     if dest.is_symlink():
         raise RegistryError(f'plan directory {dest} is a symlink; refusing to write through it')
     if (dest / 'meta.json').is_file():
@@ -362,7 +519,7 @@ def prune_registry(registry, execute=False):
         except RegistryError as e:
             candidates.append({'key': key, 'problem': str(e)})
             continue
-        payload = registry / 'plans' / key / 'plan.pt'
+        payload = _plan_path(registry, key, 'plan.pt')
         if payload.is_symlink() or not payload.is_file():
             candidates.append({'key': key, 'problem': 'payload missing'})
         elif file_digest(payload) != meta['payload_sha256']:
@@ -377,7 +534,7 @@ def prune_registry(registry, execute=False):
     removed = []
     for cand in candidates:
         key = cand['key']
-        directory = registry / 'plans' / key
+        directory = _plan_path(registry, key)
         if directory.is_dir():
             shutil.rmtree(directory)
         removed.append(key)
@@ -390,7 +547,7 @@ def prune_registry(registry, execute=False):
             kept.append(e)
         except RegistryError:
             kept.append(e)  # index-only ghosts (dir already gone) are dropped below
-    kept = [e for e in kept if (registry / 'plans' / e['key'] / 'meta.json').is_file()]
+    kept = [e for e in kept if _plan_path(registry, e['key'], 'meta.json').is_file()]
     path = _index_path(registry)
     tmp = path.with_suffix('.jsonl.tmp')
     tmp.write_text(''.join(json.dumps(e) + '\n' for e in kept))

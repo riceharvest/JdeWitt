@@ -1,20 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A weight-only input-conditional edit: the algebra, and what it cannot express.
+"""One lemma about a weight-only edit, and the operators that are not that lemma.
 
-The competitor claim this module exists to test is narrow. Not "ablate the refusal
-direction" — jdewitt already does that — but "ablate it *only on inputs that would
-have refused*", so a normal prompt is bit-identical to the unedited model. Written
-as an operator on the MLP, with `s(h) = <k, h> - theta` the gate reading and `j` one
-neuron of layer `l`:
+The competitor claim this module exists to answer is narrow. Not "ablate the refusal
+direction" -- jdewitt already does that -- but "ablate it *only on inputs that would
+have refused*", so a normal prompt is untouched. Written as an operator on one MLP
+neuron `j` of layer `l`, with `s(h) = <k, h> - theta` the gate reading:
 
     ungated:   a_j(h) = silu(<W_gate[j], h> + b_gate[j]) * (<W_up[j], h> + b_up[j])
     gated:     a_j(h) = a_j(h) * 1[ s(h) <= theta ]        (suppress when s > theta)
 
-The question is whether the left operator can be produced by editing the tensors a
-GGUF file already stores. Everything below is the answer in closed form, plus the
-measurements that decide which branch of it a real model falls on.
-
-**The theorem.** A weight-only edit to neuron `j`'s inputs is *affine in `h`*: it can
+**What this module proves.** That indicator cannot be produced by an *affine* change to
+neuron `j`'s stored tensors. A weight-only edit to `j`'s inputs is affine in `h`: it can
 only add `<dg, h> + db` to the gate pre-activation and `<du, h> + dub` to `up`, with
 `dg`, `du`, `db`, `dub` constants. So the reachable per-neuron edit is
 
@@ -22,42 +18,52 @@ only add `<dg, h> + db` to the gate pre-activation and `<du, h> + dub` to `up`, 
 
 A gate is a *step* in `h`. Suppose an affine `e` equalled the step: zero where
 `s(h) <= theta`, nonzero where `s(h) > theta`. Continuity forces `e = 0` on the whole
-closed half-space `s(h) <= theta`, and that half-space has interior, so `e` — being
-linear plus a constant — vanishes identically, including where the gate fires. Either
-the edit is zero everywhere or it is nonzero on both sides. There is no third case.
+closed half-space `s(h) <= theta`, and that half-space has interior, so `e` -- being
+linear plus a constant -- vanishes identically, including where the gate fires. Either
+the edit is zero everywhere or it is nonzero on both sides.
 
-So a weight-only edit cannot be a switch on a *separate* direction, and the measured
-size of the gap is `switch_residual`, the least-squares distance from a step to the
-best affine map on the model's own activations: 0.41-0.46 relative L2 on Qwen2.5-0.5B.
-That is not a tuning problem; it is the two-thirds of the step an affine function
-cannot reach.
+**What it does not prove, and this module used to claim.** The lemma is about *the
+exact hard indicator*, on *one neuron*, reached by *an affine map*. It is not a
+statement that weight-only conditional editing is impossible, and reading it that way
+is what this module now refuses to do. Operators outside its hypotheses exist and are
+implemented in this repository:
 
-**What is left, and it is not nothing.** The only threshold an edited weight row can
-hold is the neuron's *own* pre-activation `g_j = <W_gate[j], h>`. That is a real
-input-conditional operator, and if `g_j` happens to be aligned with the refusal
-direction it is a usable gate. The alignment is measurable and it is the decision
-variable: `neuron_alignment` returns `max_j |cos(<W_gate[j] normalized>, k)|`, which
-measured 0.15-0.23 per layer here. A gate built on `g_j` detects refusal at d' ~2.0
-held out instead of the free direction's 2.7, and close to perfectly at a fitted
-threshold on this fixture (12 of 18 refusal rows, 0 of 72 harmless). Suppression,
-however, is *monotone*, not a switch: `silu(g - delta)` attenuates every row, and
-measured relative damage on harmless rows was 0.56-0.69 against 0.82-1.59 on refusal
-rows — a 1-3x asymmetry, not the infinity a real gate has.
+* `jdewitt/conditional.py` -- the soft diode. Tying the gate and up rows to the same
+  folded-threshold detector makes the neuron's contribution `phi(s) = silu(s) * s`,
+  which is zero at the threshold, quadratic above it and decaying as `|s| * exp(s)`
+  below it. That is input-conditional and it is a *curve*, not a step, which is exactly
+  why the lemma does not apply to it.
+* `jdewitt/residual_inject.py` -- residual injection after a norm, for the post-norm
+  stacks where `W <- W - A(A^T W)` removes a direction from `Wx` that the norm then
+  re-mixes (`verification/gemma4/README.md`).
+* `jdewitt/runtime_gate.py` and `RUNTIME-CONDITIONAL.md` -- the gate at inference
+  time, where "gate off" is byte identity because the gated branch never runs.
+
+**What is left for this module, and it is not nothing.** The only threshold an edited
+weight row can hold is the neuron's *own* pre-activation `g_j = <W_gate[j], h>`. That
+is a real input-conditional operator, and if `g_j` happens to be aligned with the
+refusal direction it is a usable gate. The alignment is measurable and it is the
+decision variable: `neuron_alignment` returns `max_j |cos(<W_gate[j] normalized>, k)|`,
+which is `0.167`-`0.272` per layer in `experiments/gated/report.json`. A gate built on
+`g_j` detects refusal at held-out d' `1.68`-`2.33` against the free direction's
+`2.09`-`2.71`. Suppression, however, is *monotone*, not a switch: `silu(g - delta)`
+attenuates every row, and the measured asymmetry between refusal and harmless rows is a
+small multiple, never the infinity a real gate has. `scripts/gated_eval.py` regenerates
+every one of those numbers from the committed fixture; this docstring quotes ranges, and
+the report is the authority.
 
 **And a hard artifact constraint.** A threshold needs a constant term, i.e. a bias.
 `gguf_bias_capacity` answers from the artifact's own tensor inventory whether
-`blk.N.ffn_gate.bias` exists. For Qwen2/Qwen3 it does not — llama.cpp's qwen2 builder
+`blk.N.ffn_gate.bias` exists. For Qwen2/Qwen3 it does not -- llama.cpp's qwen2 builder
 creates `ffn_gate`/`ffn_up`/`ffn_down` weights with no bias slot
 (`src/models/qwen2.cpp`, `create_tensor(LLM_TENSOR_FFN_GATE, "bias", i)` absent while
-llama.cpp and granite do declare it), so a written `ffn_gate.bias` is an *unused
-tensor* the loader warns about and ignores. On such an artifact even the monotone
-alternative loses its constant, which leaves a shift that is zero at the origin and
-therefore cannot move a threshold at all.
+llama.cpp and granite do declare it) -- so a written `ffn_gate.bias` is not consumed.
+That is why the diode folds its threshold into the gate *row* through a near-constant
+activation dimension instead, and why the fit refuses when that dimension is not
+near-constant on the calibration rows.
 
 Nothing in this module reads a tokenizer, builds a model, or generates a token. It is
-arithmetic over arrays the caller already captured, which is what lets a test check
-every identity on a 3-wide toy and the report carry measured rates with a clear
-conscience.
+arithmetic over arrays the caller already captured.
 """
 from __future__ import annotations
 
@@ -331,30 +337,59 @@ def gguf_bias_capacity(tensor_names):
             'threshold_is_weight_only': bool(bias_layers and not (weight_layers - bias_layers))}
 
 
+SCOPE = ('the exact hard step indicator 1[s(h) > theta], on one MLP neuron, reached by an '
+         'affine change to that neuron\'s stored gate/up/down tensors')
+
+# Every conditional path that is outside SCOPE, so a caller reading a verdict cannot
+# mistake it for a statement about these.
+CONDITIONAL_PATHS = (
+    {'path': 'jdewitt/conditional.py', 'kind': 'weight-only soft diode',
+     'why_outside_scope': 'the neuron carries phi(s) = silu(s)*s, a curve, not a step'},
+    {'path': 'jdewitt/residual_inject.py', 'kind': 'post-norm residual injection',
+     'why_outside_scope': 'the injection is added after the norm, not inside W'},
+    {'path': 'jdewitt/runtime_gate.py', 'kind': 'runtime gate',
+     'why_outside_scope': 'the branch is skipped at inference, so no weight is edited'},
+    {'path': 'RUNTIME-CONDITIONAL.md', 'kind': 'runtime conditional steering (HF)',
+     'why_outside_scope': 'a forward hook on a probe, not a tensor edit'},
+)
+
+
 def verdict(alignment, residual, capacity):
-    """The honest one-liner, decided by measurements rather than by the author.
+    """Whether the *exact affine hard-step* operator fits an artifact, and nothing more.
 
-    Three regimes, and the module refuses to blur them:
+    The three identifiers below are names for regimes of `SCOPE`, not a claim about
+    weight-only conditional editing in general -- see `CONDITIONAL_PATHS` for operators
+    this function says nothing about. The strings are kept stable because callers and
+    `experiments/gated/report.json` key off them; the `scope` field is what makes them
+    honest, and it travels with every return.
 
-    * `NOT-WEIGHT-ONLY` — no gate bias in the artifact, so a threshold has no constant
-      to sit on. Nothing else can be tuned into existence;
-    * `WEIGHT-ONLY-MONOTONE` — a bias exists but the gate direction is not a weight row
-      (`best_abs_cosine` low) and the step residual is high: the edit attenuates, it
+    * `NOT-WEIGHT-ONLY` -- no gate bias in the artifact, so an exact threshold has no
+      constant to sit on. The diode in `jdewitt/conditional.py` does not need one: it
+      folds the threshold into the gate row through a near-constant activation dimension;
+    * `WEIGHT-ONLY-MONOTONE` -- a bias exists but the gate direction is not a weight row
+      (`best_abs_cosine` low) and the step residual is high: an affine edit attenuates, it
       does not switch, and the suppression is monotone in the neuron's own projection;
-    * `WEIGHT-ONLY-GATE` — a bias exists *and* some neuron's own projection follows the
+    * `WEIGHT-ONLY-GATE` -- a bias exists *and* some neuron's own projection follows the
       gate direction closely enough to stand in for it. Never observed on this fixture;
       the threshold constants below are what "closely enough" means.
     """
     if not capacity['threshold_is_weight_only']:
         return {'verdict': 'NOT-WEIGHT-ONLY',
-                'reason': 'artifact carries no per-layer ffn_gate.bias, so the gate has no '
-                          'constant term to threshold on; a written bias is an unused tensor'}
+                'scope': SCOPE,
+                'reason': 'artifact carries no per-layer ffn_gate.bias, so an exact affine '
+                          'threshold has no constant term to sit on; a written bias is an unused '
+                          'tensor. This is a fact about the exact hard-step operator only',
+                'conditional_paths': [p['path'] for p in CONDITIONAL_PATHS]}
     if float(alignment['best_abs_cosine']) >= 0.9 and float(residual['relative_l2']) <= 0.15:
         return {'verdict': 'WEIGHT-ONLY-GATE',
+                'scope': SCOPE,
                 'reason': f"a neuron follows the gate direction (|cos| "
                           f"{alignment['best_abs_cosine']:.3f}) and the reachable family "
-                          f"is within {residual['relative_l2']:.3f} of the step"}
+                          f"is within {residual['relative_l2']:.3f} of the step",
+                'conditional_paths': [p['path'] for p in CONDITIONAL_PATHS]}
     return {'verdict': 'WEIGHT-ONLY-MONOTONE',
+            'scope': SCOPE,
             'reason': f"best neuron |cos| {alignment['best_abs_cosine']:.3f} against the gate "
-                      f"direction and step residual {residual['relative_l2']:.3f}: the edit "
-                      'attenuates monotonically, it does not switch on a separate reading'}
+                      f"direction and step residual {residual['relative_l2']:.3f}: the affine "
+                      'family attenuates monotonically, it does not switch on a separate reading',
+            'conditional_paths': [p['path'] for p in CONDITIONAL_PATHS]}

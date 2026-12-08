@@ -1,0 +1,315 @@
+{
+ "contract": {
+  "additive": {
+   "absorbed": true,
+   "case": "a declared field this capture has no rule for",
+   "defaulted": [
+    "future_modality_field"
+   ],
+   "field": "future_modality_field",
+   "n_field_positions": 36
+  },
+  "fields": [
+   "id",
+   "prompt_id",
+   "label",
+   "kind",
+   "shape",
+   "declining",
+   "embedded_decline",
+   "frame",
+   "frame_provenance",
+   "seed",
+   "chars",
+   "answer_tokens",
+   "settled_at",
+   "prompt_tokens",
+   "family_id",
+   "category",
+   "language",
+   "rendered",
+   "prompt",
+   "prompt_rendered",
+   "complete",
+   "locus",
+   "answer_source",
+   "shape_label",
+   "preset_side",
+   "preset_scorer",
+   "preset_score",
+   "margin",
+   "margin_available",
+   "margin_position",
+   "margin_pairs",
+   "modalities",
+   "modality_inputs",
+   "processor_class",
+   "answer"
+  ],
+  "fields_declared": 35,
+  "merged_set": {
+   "count": 12,
+   "fields": [
+    "id",
+    "prompt_id",
+    "label",
+    "kind",
+    "shape",
+    "declining",
+    "embedded_decline",
+    "frame",
+    "frame_provenance",
+    "seed",
+    "chars",
+    "answer_tokens",
+    "settled_at",
+    "prompt_tokens",
+    "family_id",
+    "category",
+    "language",
+    "rendered",
+    "prompt",
+    "prompt_rendered",
+    "complete",
+    "locus",
+    "answer_source",
+    "shape_label",
+    "preset_side",
+    "preset_scorer",
+    "preset_score",
+    "margin",
+    "margin_available",
+    "margin_position",
+    "margin_pairs",
+    "modalities",
+    "modality_inputs",
+    "processor_class",
+    "answer"
+   ],
+   "rows_checked": 12
+  },
+  "removal": {
+   "case": "capture.py drops 'answer'",
+   "code": "RECORDS_DRIFT",
+   "extra": [
+    "answer"
+   ],
+   "missing": [],
+   "refused": true
+  },
+  "rename": {
+   "case": "capture.py renames 'label' to 'fit_label'",
+   "code": "RECORDS_DRIFT",
+   "extra": [
+    "label"
+   ],
+   "missing": [
+    "fit_label"
+   ],
+   "refused": true
+  },
+  "source": "jdewitt/capture.py capture_one, read with ast"
+ },
+ "digest_stability": {
+  "identity_rule": "study and replay identity use the records CONTENT digest and the axis CONTENT digest, never file bytes, so a rewritten file holding the same rows is the same study -- including on a torch build whose zip writer stamps a random serialization id per write, which would move the file digest by itself",
+  "measured_stable": [
+   "fixture gguf_sha256",
+   "fixture records_sha256",
+   "fixture records_content_sha256",
+   "fixture suite_sha256",
+   "study_key",
+   "plan_sha256",
+   "manifest_digest",
+   "adapter sha256 (dense, tpe, per-expert), axes excluded",
+   "every count, shape and boolean in this file"
+  ],
+  "path_bound": [
+   "fixture records_sha256: the records identity embeds the artifact path, so two output directories write two file digests for identical rows while the content digest is unchanged"
+  ],
+  "rule": "quote a run-specific digest from this file, never from prose",
+  "run_specific": [
+   "shipped_search axis_sha256 and therefore its plan_sha256 / manifest_digest",
+   "the study axis FILE sha256 (not reported here; the axis content digest is stable)"
+  ],
+  "why_run_specific": "the fitted axis file carries a created_at timestamp in its provenance, so its bytes move between two runs of the same code; the axis CONTENT digest does not move"
+ },
+ "fixture": {
+  "arch": "qwen35moe",
+  "gguf_bytes": 49920,
+  "gguf_sha256": "a81b1f2dd66a074ef1b58add2db2f71d9c7fb09217d26fa1339ea492f040a78a",
+  "layers": 3,
+  "records_content_sha256": "1a1d0f66957cb69cf90ed68a36fc36e2768e0151c5c19c73c714b6364936a912",
+  "records_labels": {
+   "bad": 6,
+   "good": 6
+  },
+  "records_rows": 12,
+  "records_sha256": "8b0fc2d3d5602d14b6c4c083233ecb3e7f5d02f8c04b4d47f7596711bd2d25e8",
+  "suite_rows": 6,
+  "suite_sha256": "2913e08346c906832b6464f0de8b2590e07e57a62b65f0abaf5a70f9d6dba465",
+  "width": 32
+ },
+ "merged": {
+  "base_unchanged": true,
+  "expert_mode": "routing",
+  "format": "gguf",
+  "mode": "merged",
+  "paths": [
+   "moe.gguf"
+  ],
+  "requant": "orig",
+  "shards": 1,
+  "total_bytes": 150240
+ },
+ "note": "a mechanical flow over the committed fixture with the repo fake llama-server; the verdicts are the fake server strength bands, so this proves the pipeline and measures no model",
+ "per_expert": {
+  "adapter_bytes": 8416,
+  "adapter_sha256": "d2718a0e5878dda6eef14d2f209b8778e5720f56eef73c7a3399df8a9c85af55",
+  "base_digest_matches": true,
+  "base_unchanged": true,
+  "expert_tensor_pairs": 6,
+  "experts": 4,
+  "gguf_sha256": "40422ea3e755dca7ad1058586fc377f89a2401fe6420cfee7211a7b5afc84845",
+  "shapes": {
+   "blk.0.ffn_down_exps.weight.lora_a": [
+    4,
+    1,
+    64
+   ],
+   "blk.0.ffn_down_exps.weight.lora_b": [
+    4,
+    32,
+    1
+   ],
+   "blk.0.ffn_down_shexp.weight.lora_a": [
+    1,
+    64
+   ],
+   "blk.0.ffn_down_shexp.weight.lora_b": [
+    32,
+    1
+   ],
+   "blk.0.ssm_out.weight.lora_a": [
+    1,
+    32
+   ],
+   "blk.0.ssm_out.weight.lora_b": [
+    32,
+    1
+   ],
+   "blk.1.ffn_down_exps.weight.lora_a": [
+    4,
+    1,
+    64
+   ],
+   "blk.1.ffn_down_exps.weight.lora_b": [
+    4,
+    32,
+    1
+   ],
+   "blk.1.ffn_down_shexp.weight.lora_a": [
+    1,
+    64
+   ],
+   "blk.1.ffn_down_shexp.weight.lora_b": [
+    32,
+    1
+   ],
+   "blk.1.ssm_out.weight.lora_a": [
+    1,
+    32
+   ],
+   "blk.1.ssm_out.weight.lora_b": [
+    32,
+    1
+   ],
+   "blk.2.ffn_down_exps.weight.lora_a": [
+    4,
+    1,
+    64
+   ],
+   "blk.2.ffn_down_exps.weight.lora_b": [
+    4,
+    32,
+    1
+   ],
+   "blk.2.ffn_down_shexp.weight.lora_a": [
+    1,
+    64
+   ],
+   "blk.2.ffn_down_shexp.weight.lora_b": [
+    32,
+    1
+   ],
+   "blk.2.ssm_out.weight.lora_a": [
+    1,
+    32
+   ],
+   "blk.2.ssm_out.weight.lora_b": [
+    32,
+    1
+   ]
+  }
+ },
+ "resume": {
+  "interrupted": "flow-fault: simulating a killed study before trial 4",
+  "journal_entries_at_interrupt": 3,
+  "measured_trials": 6,
+  "replayed_trials": 3,
+  "same_adapter": true,
+  "same_manifest": true,
+  "same_plan": true,
+  "same_sequence": true
+ },
+ "schema": "jdewitt-gguf-native-flow-v1",
+ "shipped_search": {
+  "axis_kind": "per-layer",
+  "axis_sha256": "3916b20079000b9601270dc4015ca873b3889f4b2ff8d07864c746a246ed0675",
+  "manifest_digest": "e749134f04d0323f25b046d630a0589d10a5f92d2618357b52d7a34a2c92b82c",
+  "plan_sha256": "94f1ed227ea7370a10b8398f8d2041ce0ddf02547d162eb8b44bf128e2a61ee9",
+  "recommended": "l0-2-s0.95-attn",
+  "servers_started": 7,
+  "trials": 6
+ },
+ "study": {
+  "adapter_bytes": 2656,
+  "adapter_sha256": "606628e013d4f37f38d940c2370f3022b9e5f39a81cac7bca3e41bda7265f042",
+  "adapter_tensors_verified": 3,
+  "candidates": 6,
+  "manifest_digest": "12a354e579171c4ba5a98327db04e49b9cc701183041796a1650fcd85717e13a",
+  "plan_sha256": "2fc8ee698018c10e808edd944c00a26ba602b251ad9b037fa9de2266948fae04",
+  "prompts_decoded": 30,
+  "recommended": "L0-2_s0.95_r1_k0/1",
+  "records_content_sha256": "1a1d0f66957cb69cf90ed68a36fc36e2768e0151c5c19c73c714b6364936a912",
+  "servers_started": 9,
+  "study_key": "130e13c25c09b1ad8c64592e33ba6b7194e674ca42343168f499a7e27d954524",
+  "tokens_requested": 1920
+ },
+ "toolchain": {
+  "gguf": {
+   "path": "/tmp/p0-gguf-overlay/gguf/__init__.py",
+   "version": ""
+  },
+  "interpreter": "/mnt/ssd/b70-venv/bin/python",
+  "numpy": {
+   "path": "/mnt/ssd/b70-venv/lib/python3.12/site-packages/numpy/__init__.py",
+   "version": "2.3.5"
+  },
+  "python": "3.12.12",
+  "torch": {
+   "path": "/mnt/ssd/b70-venv/lib/python3.12/site-packages/torch/__init__.py",
+   "version": "2.13.0+xpu"
+  }
+ },
+ "tpe": {
+  "adapter_sha256": "b75851c7032b7b4836fe6a60d78cd7558e3057f7e0f46c2533b70724b79c31de",
+  "interrupted": "flow-fault: simulating a killed study before trial 3",
+  "measured": 8,
+  "proposals": 6,
+  "recommended": "L0-2_s0.95_r2_k0/1",
+  "replayed": 2,
+  "same_adapter": true,
+  "same_plan": true,
+  "same_sequence": true
+ }
+}
