@@ -317,7 +317,8 @@ Definitions are given so the numbers are re-derivable; `tensor-diff.json` has ev
   bf16/fp64 and re-quantised; ours is a 4-bit-block in-place patch), so part of any
   difference in (2) is where the codec places the edit, not how big it is.
 - (4) is **not comparable**. Theirs is an activation KL over a corpus they do not state;
-  ours is an activation KL over *my* ten requests, 256 scored positions, at Q4_K vs Q4_K.
+  ours is an activation KL over *my* ten requests — a 328-token corpus scored in 2 chunks
+  of `n_ctx` 128 — at Q4_K vs Q4_K.
   Same instrument class, different protocol. Ours also contains the codec noise of the
   edit, which theirs (bf16) would not. Quote it as "0.105 nats/position on our 10-request
   corpus", never as "we beat their 0.156".
