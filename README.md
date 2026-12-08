@@ -27,16 +27,16 @@ JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the m
 # From the tagged release: a wheel checked into the tag, with its sdist,
 # SHA256SUMS and evidence index beside it. No account, no index, no network
 # for the package itself.
-pip install docs/releases/v0.1.0/jdewitt-0.1.0-py3-none-any.whl
+pip install docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl
 
-# Or from git. Edit, route, serve-side checks and revert: no torch.
-pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt"
+# Or from git, pinned to this tag. Edit, route, serve-side checks and revert: no torch.
+pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"
 
 # Capture and fit. Needs torch and a device.
-pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt"
+pip install "jdewitt[fit] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"
 
 # Intel Arc / XPU: the +xpu torch wheel lives on pytorch's own index only.
-pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt" \
+pip install "jdewitt[fit,xpu] @ git+https://github.com/riceharvest/JdeWitt@v0.2.0" \
   --extra-index-url https://download.pytorch.org/whl/xpu
 # ... and under uv the index-strategy flag is required, because PyPI publishes an
 # unrelated `triton-xpu` and uv only reads the first index that carries a name:
@@ -237,7 +237,8 @@ tui/              Rust terminal front end over the same commands
 | [`docs/COMPETITIVE-STATUS.md`](docs/COMPETITIVE-STATUS.md) | measured position, including what is not measured |
 | [`docs/MODEL-ZOO.md`](docs/MODEL-ZOO.md) | the zoo row contract, the six registered lineages with their real status, and the run that would certify each |
 | [`docs/PROCESS_STATUS.md`](docs/PROCESS_STATUS.md) | the audit baseline: commit, dependency versions, board identities, release-matrix counts |
-| [`docs/releases/v0.1.0/RELEASE-NOTES.md`](docs/releases/v0.1.0/RELEASE-NOTES.md) | what 0.1.0 contains, what it deliberately does not, and the evidence index behind it |
+| [`docs/releases/v0.2.0/RELEASE-NOTES.md`](docs/releases/v0.2.0/RELEASE-NOTES.md) | what 0.2.0 contains (the parity round), what it deliberately does not, and the evidence index behind it |
+| [`docs/releases/v0.1.0/RELEASE-NOTES.md`](docs/releases/v0.1.0/RELEASE-NOTES.md) | the previous tag, kept as published: it was cut from `55e1f06` and predates the parity work |
 | [`docs/RDO-OPTIMISER.md`](docs/RDO-OPTIMISER.md) | the fit: operator, fingerprint, honest limits |
 | [`docs/EVIDENCE-TABLE.md`](docs/EVIDENCE-TABLE.md) | every row with revision, quant, digest, argv |
 | [`docs/WORKED-LOOP.md`](docs/WORKED-LOOP.md) | the commands that produced the committed numbers |

@@ -5,7 +5,7 @@ an exact serve command — the format the competitor with thousands of published
 builds wins on. This file defines the row contract and fills it from committed
 evidence only.
 
-**Read this first: at `0.1.0` no row is certified.** `verification/releases/matrix.json`
+**Read this first: at `0.2.0` no row is certified.** `verification/releases/matrix.json`
 registers **six** lineages as required and reports `certified: 0`, `failed: 4`,
 `unmeasured: 2`. A zoo that printed six "certified" cards today would be six
 fabricated positives, so every card below states what its packet actually
