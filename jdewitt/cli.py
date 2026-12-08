@@ -388,6 +388,106 @@ def _xpu_kernel_check():
             'note':CUDA_SECONDARY_NOTE if backend['rank']!='primary' else 'B70 primary backend; CUDA is second-rank and was not used here.'}
 
 
+def _conditional_edit(args):
+    """`edit --conditional-spec SPEC`: the MLP-neuron diode, not an axis projection.
+
+    One operator, one dispatch. When the spec is set the edit is the conditional
+    diode (`jdewitt/conditional.py`, `conditional_gguf.py`, `edit.conditional_edit`)
+    and the axis writers below must NOT run: they would project a direction the spec
+    never mentions and `--apply` would then report a filename that holds the wrong
+    edit. The operator is reached through the module-level seam p4 left in
+    `edit.py` — ``getattr(args, 'conditional_spec', None)`` — because the flag is
+    declared here (the `edit` subparser lives in this file) and the writer lives
+    there.
+
+    The envelope is the `edit` one, unchanged: the same `schema`/`command` keys,
+    `methods` naming the operator that was considered, `chosen` naming the one that
+    ran, `applied` holding the writer's own gates, and the same exit-code contract
+    (0 with one JSON; a refusal raises and the CLI prints the error envelope with
+    exit 1). Plan mode writes nothing and reports the spec's readiness, so a
+    mistyped layer, neuron or width costs a second and no bytes.
+    """
+    from .edit import (CONDITIONAL_METHOD, artifact_view, conditional_edit,
+                       conditional_method, plan_edit)
+    from .nextsteps import cli_line, module_form
+
+    spec = getattr(args, 'conditional_spec', None)
+    conflicting = [flag for flag, name in (('--records', 'records'), ('--axes', 'axes'),
+                                           ('--bank', 'bank'),
+                                           ('--delta-gguf', 'delta_gguf'),
+                                           ('--moe-axes', 'moe_axes'))
+                   if getattr(args, name, None) is not None]
+    if conflicting:
+        raise ValueError(f"--conditional-spec is its own operator and cannot be combined with "
+                         f"{' '.join(conflicting)}: the diode rewrites one MLP neuron's gate/up/down "
+                         f"slices, not a projected direction. Run them as two edits if both are wanted")
+    artifact = artifact_view(args.gguf)
+    report, _state = plan_edit(args)
+    method = conditional_method(args, artifact)
+    report['methods'] = [row for row in report.get('methods') or []] + [method]
+    report['conditional'] = {'method': method['method'], 'ready': method['ready'],
+                             'reason': method['reason'], 'detail': method.get('detail'),
+                             'spec': str(spec), 'gate': method.get('gate'),
+                             'plan': method.get('plan')}
+    if method.get('ready'):
+        report['chosen'] = CONDITIONAL_METHOD
+        # The diode has no storage type to choose: the writer keeps every tensor in
+        # its own codec, so the codec ladder's floor line is not this edit's gate.
+        report['gate'] = method.get('gate') or report.get('gate')
+        report['next'] = cli_line('edit', '--gguf', str(args.gguf), '--conditional-spec',
+                                  str(spec), '--apply', '--out',
+                                  str(report.get('output') or 'OUT.gguf'))
+        if args.apply:
+            applied = conditional_edit(args, artifact, spec)
+            # The writer must leave the EDITED bytes on disk. `export_and_verify`
+            # reverts as part of its own check, so an output that hashes to the input
+            # means --apply wrote nothing: reporting that as an applied edit would be
+            # a false success with a filename attached. Compare the bytes instead of
+            # trusting the report.
+            from .storage import file_digest
+            written = Path(applied['output'])
+            if not written.is_file():
+                raise ValueError(f'conditional-diode wrote no artifact: {written} does not exist '
+                                 f'after the write; nothing is reported as applied')
+            before, after = file_digest(Path(str(args.gguf))), file_digest(written)
+            if before == after:
+                raise ValueError(
+                    f'conditional-diode left the output byte-identical to the input: {written} '
+                    f'sha256 {after[:16]}... equals {args.gguf}. The write reverted itself — '
+                    f"edit.conditional_edit calls conditional_gguf.export_and_verify, which "
+                    f'restores the source rows as its own byte-exact-revert check and consumes '
+                    f'the sidecar it advertises. An --apply path needs the non-reverting writer '
+                    f'(apply_conditional_gguf) plus the row-scope/realise gates; until then this '
+                    f'command refuses instead of handing back an unedited file. The reverted file '
+                    f'and its .conditional.json record are left at {written} — delete them, they '
+                    f'are not an edited artifact')
+            report['output'] = applied['output']
+            report['applied'] = {'method': applied.get('method'),
+                                 'output': applied['output'],
+                                 'gate': applied['gate'],
+                                 'gate_unmeasured': applied.get('gate_unmeasured'),
+                                 'revert_command': applied.get('revert_command'),
+                                 'notes': applied.get('notes')}
+            report['gate'] = applied['gate']
+            report['notes'] = [row for row in report.get('notes') or []] + [
+                'conditional-diode: no codec-floor ladder ran - the writer keeps every '
+                'tensor in its own codec, so the gate block is its own byte and row '
+                'checks (untouched identity, row scoping, stored-row cosine, revert)']
+            # The writer hands back its own command string; a bare console-script entry
+            # does not exist in a source checkout, so it is re-rendered on the way out.
+            report['next'] = [line for line in (module_form(applied.get('revert_command')),
+                                                cli_line('gguf-inspect', applied['output']))
+                              if line]
+    else:
+        # Not ready: the spec itself is the block (wrong layer, neuron outside
+        # ``intermediate``, detector width that is not the residual width). The plain
+        # plan's fallback chain is a DIFFERENT operator, so it is not offered: the
+        # repair is in the spec, and `conditional.detail` names it.
+        report['chosen'] = None
+        report['next'] = None
+    return report
+
+
 def build_parser():
     """Construct the full argparse tree without importing any command's runtime.
 
@@ -1145,6 +1245,10 @@ def build_parser():
     ed.add_argument('--min-cos',type=float,default=0.95,help='realized-edit floor over the FULL edited footprint; nothing is written below it')
     ed.add_argument('--repair',choices=('none','renorm','norms'),default='none')
     ed.add_argument('--renormalize',action='store_true',help='preserve each edited row norm (projection edits only): remove the direction, keep the output scale. Same flag name as tune/edit-quantized/gguf-stream-edit; the moe-axes plan records it and the writer applies it')
+    # `--conditional-spec` is declared in jdewitt/arguments.py (EDIT_FLAGS, applied to
+    # this subparser by add_arguments(sub) further down) so the flag and the diode's
+    # seam in edit.py share one owner. Declaring it here as well would be a second
+    # builder for the same option and argparse would refuse the duplicate.
     ed.add_argument('--norm-preserve',choices=('frobenius','row'),default=None,
                     help='norm-preserving projection: rescale the edited tensor (frobenius) or each edited row (row) back to its pre-edit norm within --norm-tolerance, instead of the plain W <- W - sum a(a^T W) drop; off by default')
     ed.add_argument('--norm-tolerance',type=float,default=1e-3,
@@ -2396,8 +2500,14 @@ def main():
                 result={'schema':'jdewitt-rdo-pt-v1','command':'rdo-pt','form':'fit',
                         **fit_command(args)}
         elif args.command=='edit':
-            from .edit import edit_command
-            result=edit_command(args)
+            # Two lanes meet here: the flag is declared on this subparser above, the
+            # diode writer lives in edit.py behind getattr(args,'conditional_spec').
+            # Exactly one of the two runs, and the envelope does not change shape.
+            if getattr(args, 'conditional_spec', None) is not None:
+                result=_conditional_edit(args)
+            else:
+                from .edit import edit_command
+                result=edit_command(args)
         elif args.command=='search':
             from .multifid import (parse_floats, parse_ints, parse_kind_grid, search_command)
             args.strengths=parse_floats(args.strengths,'--strengths')
