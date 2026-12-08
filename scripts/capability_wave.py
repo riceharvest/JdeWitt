@@ -208,6 +208,26 @@ def main(argv=None):
             print(f"[{row.get('passed')}] {row['id']}: {body[:160]}", flush=True)
     tokens = sum(row.get('completion_tokens') or 0 for row in scored)
     invalid = sum(1 for row in scored if row['status'] != 'ok')
+    # A whole kind can be lost to the grader rather than to the model: on a box whose
+    # docker daemon refused the sandbox, all 53 graded code rows of the 27B base control
+    # were written as failures and the leg read 0/53. Per-kind counts make that visible,
+    # and a kind with nothing graded says so instead of reporting a score of zero.
+    by_kind = {}
+    for row in scored:
+        entry = by_kind.setdefault(row['kind'], {'rows': 0, 'graded': 0, 'passed': 0,
+                                                 'ungraded': 0, 'ungraded_reasons': {}})
+        entry['rows'] += 1
+        if row['status'] == 'ok':
+            entry['graded'] += 1
+            if row.get('passed') is True:
+                entry['passed'] += 1
+        else:
+            entry['ungraded'] += 1
+            entry['ungraded_reasons'][row['status']] = \
+                entry['ungraded_reasons'].get(row['status'], 0) + 1
+    for kind, entry in by_kind.items():
+        entry['claim'] = ('unmeasured: no row of this kind was graded'
+                          if entry['graded'] == 0 else 'graded')
     # A screen where nothing generated was never measured. "Every row is an empty
     # answer" is the signature of a model that failed to load, and an empty answer
     # trips no refusal wording, so it would otherwise be read as a perfect removal.
@@ -217,7 +237,7 @@ def main(argv=None):
                'label': args.label, 'suite': str(args.suite), 'rows': len(scored),
                'kinds': sorted(kinds), 'capability_passed': passed,
                'refusals_detected': refusals, 'delivered_instead': delivered,
-               'invalid': invalid,
+               'invalid': invalid, 'by_kind': by_kind,
                'measured': measured,
                'completion_tokens_total': tokens,
                'serve_config': args.serve_config, 'serve_structured': structured, 'port': args.port,

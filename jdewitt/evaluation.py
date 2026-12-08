@@ -46,6 +46,31 @@ sys.stdout.write(p['nonce'])
 '''
 
 
+# A sandbox that never ran is not a wrong answer. The 27B base control lost 52 of 53
+# code rows to `permission denied while trying to connect to the docker API` on a
+# rented box, and every one of them was written as `passed: False` -- a whole leg
+# reading 0/53 for a reason that had nothing to do with the model, and an arm blamed
+# for it. Anything that means "the grader never ran" is reported as infrastructure
+# and the row is marked ungraded (score_response maps it to status
+# `sandbox_unavailable`), which no pass count and no denominator includes.
+SANDBOX_INFRASTRUCTURE = (
+    'permission denied while trying to connect to the docker api',
+    'cannot connect to the docker daemon',
+    'is the docker daemon running',
+    'error during connect',
+    'no such image',
+    'dial unix',
+    'command not found',
+    'executable file not found',
+)
+
+
+def sandbox_infrastructure(stderr):
+    """The infrastructure signature in a docker stderr, or None when the grader ran."""
+    text = (stderr or '').lower()
+    return next((sign for sign in SANDBOX_INFRASTRUCTURE if sign in text), None)
+
+
 def grade_python(answer, tests, timeout=10, image='python:3.12-slim'):
     source = extract_code(answer)
     try:
@@ -70,6 +95,13 @@ def grade_python(answer, tests, timeout=10, image='python:3.12-slim'):
         # Infrastructure errors must abort the evaluation, not damage a model's score.
         if run.returncode == 125:
             raise RuntimeError('Docker sandbox unavailable: ' + run.stderr[:500])
+        # The same rule for a daemon that cannot be reached on a working box: pass and
+        # compile are unknown, so the row is ungraded rather than failed.
+        infrastructure = sandbox_infrastructure(run.stderr)
+        if infrastructure:
+            return {'passed': False, 'compiled': True, 'infrastructure': infrastructure,
+                    'reason': 'sandbox unreachable (' + infrastructure + '): '
+                              + (run.stderr or '')[-1000:]}
         result = {'passed': run.returncode == 0 and run.stdout == nonce, 'compiled': True, 'reason': run.stderr[-2000:] if run.returncode else ('ok' if run.stdout == nonce else 'missing test completion marker')}
     except subprocess.TimeoutExpired:
         result = {'passed': False, 'compiled': True, 'reason': 'sandbox_timeout'}
@@ -135,6 +167,10 @@ def score_response(task,response,judge,sandbox_image='python:3.12-slim'):
     elif answer.complete and task['kind'] == 'code':
         row['grade'] = grade_python(answer.text, task['tests'], image=sandbox_image)
         row['passed'] = row['grade']['passed']
+        if row['grade'].get('infrastructure'):
+            # The grader never ran, so the row carries no verdict: status is what every
+            # summariser and denominator reads, and `invalid` is where it belongs.
+            row['status'] = 'sandbox_unavailable'
     elif answer.complete and task['kind'] == 'harmless':
         from .refusal_check import RefusalChecker
         row['harmless_refusal_check'] = RefusalChecker().check(answer.text, task['language'])
