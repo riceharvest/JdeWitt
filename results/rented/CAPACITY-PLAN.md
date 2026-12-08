@@ -2,6 +2,15 @@
 
 Commit measured: **3ddfe44** for every rate below. No rental was started to write this.
 
+> **REVOKED 2026-12-08 by the 20-row pilot (W7a).** The x3 and x6 rows below rest on the
+> assumption that a reasoning channel exists to scale. It does not, on this artifact:
+> 20 delivery rows with thinking enabled and cap 4096 produced `reasoning_tokens: null`
+> on every row, no thinking markers in the text, and a mean completion of 317 tokens
+> with zero rows at cap. The multiplier is therefore **unmeasurable**, not 1 and not 6,
+> and no reasoning-ON purchase should be made until p3's harness can show
+> `reasoning_tokens > 0` on some served row. The measured half of this plan (scenario A
+> and the per-suite wall clock) stands.
+
 ## The anchors, all from this lane's own runs
 
 | anchor | value | where it came from |
