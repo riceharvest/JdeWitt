@@ -26,6 +26,7 @@ served measurement.
 from __future__ import annotations
 
 import argparse
+import importlib
 import json
 import sys
 import tempfile
@@ -387,6 +388,29 @@ def run(out_dir):
     return report
 
 
+def toolchain_identity():
+    """The interpreter and package builds these digests were produced under.
+
+    A digest is a claim about a toolchain as much as about a commit. The per-expert 3-D
+    adapter goes through the vendored ablator and the installed ``gguf`` dequantizer, and
+    two interpreter builds turn the same rows into different bytes -- measured on this
+    repo: ``767305cf…`` under one venv and ``d2718a0e…`` under ``b70-venv`` plus the
+    pure-python ``gguf`` overlay, while the dense and TPE adapters (numpy only) were
+    identical in both. Naming the toolchain is what makes the number falsifiable.
+    """
+
+    def one(name):
+        try:
+            module = importlib.import_module(name)
+        except Exception as error:  # a missing package is a fact about the run, not a fault
+            return {'version': None, 'path': None, 'unavailable': type(error).__name__}
+        return {'version': str(getattr(module, '__version__', '') or ''),
+                'path': str(getattr(module, '__file__', '') or '')}
+
+    return {'interpreter': sys.executable, 'python': sys.version.split()[0],
+            'torch': one('torch'), 'numpy': one('numpy'), 'gguf': one('gguf')}
+
+
 def summarize(report):
     """The numbers this flow proves, in one small document a doc can cite.
 
@@ -402,6 +426,7 @@ def summarize(report):
         'note': ('a mechanical flow over the committed fixture with the repo fake '
                  'llama-server; the verdicts are the fake server strength bands, so this '
                  'proves the pipeline and measures no model'),
+        'toolchain': toolchain_identity(),
         'contract': report['contract'],
         'fixture': {'gguf_sha256': report['fixture']['gguf']['sha256'],
                     'gguf_bytes': report['fixture']['gguf']['bytes'],

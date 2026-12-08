@@ -374,6 +374,15 @@ in `runtime/gguf-native/results/study-flow-summary.json` under `digest_stability
 - **path-bound**: the records file digest also embeds the artifact path, so two output
   directories write two file digests for identical rows.
 
+A digest is also a claim about the TOOLCHAIN that produced it, so the summary names one
+(`toolchain`: interpreter, python, torch, numpy, and the `gguf` package path and version).
+The per-expert 3-D adapter runs through the vendored ablator and the installed `gguf`
+dequantizer, so its bytes move between interpreter builds -- measured on this repo,
+`767305cf…` under one venv and `d2718a0e…` under `b70-venv` plus the pure-python `gguf`
+0.19.0 overlay, while the dense and TPE adapters (numpy only) were identical in both. The
+committed result files are produced under the interpreter `scripts/gate_all.py` runs the flow
+with, so the numbers here are the numbers the gate produces.
+
 Identity therefore follows content, not bytes: a rewritten records file holding the same rows
 is the same study, on any torch build -- including one whose zip writer stamps a random
 serialization id per write, which would move the file digest by itself.
