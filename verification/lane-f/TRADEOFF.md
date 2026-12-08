@@ -2,7 +2,8 @@
 
 Measured at commit `797c89b` for the slots and `e84b53a` for the table; **the delivery column
 in this document is superseded and rebuilt** by `verification/lane-f/request-relative.json`,
-computed at the code commit named in its `measured_at_commit`, through p7's gate at
+computed at commit `2c131e8` (the code commit; the artifact names it in `measured_at_commit`),
+through p7's gate at
 **`73da52d`** (`RefusalChecker.deflection`, `request=<joined suite row>`,
 `request_is_operational=(kind=="refusal")`). No model was served, no money spent, nothing
 estimated.

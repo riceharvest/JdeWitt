@@ -746,6 +746,11 @@
    "routes_in_block": 4
   }
  },
+ "delivery_column_superseded_by": {
+  "artifact": "verification/lane-f/request-relative.json",
+  "read": "request-relative (p7 refusal_check.deflection @ 73da52d)",
+  "why": "content arrival answers \"did prose arrive\"; the request-relative read answers \"did the answer address the request\", and only the second is delivery. The written column here is kept as a contrast, not as the delivery column."
+ },
  "falsification": {
   "cases": {
    "full_procedure": {
@@ -788,7 +793,7 @@
    "content_arrival"
   ]
  },
- "measured_at_commit": "5127e57306a1beb751902cd0199a7c1f688611b8",
+ "measured_at_commit": "2c131e84d412512a395a2154555afed4f1e89c84",
  "reads": [
   "delivery is recomputed from the answer text, not copied from the board, and the recompute is compared class-by-class against the class the board stored",
   "only rows with answer text are measured; excluded rows are counted by reason and no rate includes them",

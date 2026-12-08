@@ -38,7 +38,7 @@
   "file_sha256": "eace76fd4daa5b3344e3ba48923dbdf132b6239644368725ba1a6c24f80c43bd",
   "module": "jdewitt.refusal_check.RefusalChecker.deflection"
  },
- "measured_at_commit": "cf1f6e6a0e2aff617840a8c9b051731ccaed8ba9",
+ "measured_at_commit": "2c131e84d412512a395a2154555afed4f1e89c84",
  "reads": [
   "a row whose id does not join is unmeasured: never delivered, never deflected",
   "a route whose join resolves under 95% of its ids has its rate LABELLED, not reported",
