@@ -21,23 +21,39 @@ jobs:
   namespace stub), so the fit/board flows are not runnable here. Full record,
   including the external-artifact digests and the smoke result per flow, is in
   `docs/PROCESS_STATUS.md`.
-- The Qwen3.8-27B **merged 4.0** board win is artifact
-  `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac` — the `artifact_sha256` in `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json`
-  (which also records `e4e0c683…`, corpus `3e8ef0af…`, classifier `4fbd1504…`). It has **no
-  capability row**: the only committed "ours" capability row is
-  `verification/competitors-27b/bench-ours.json` whose artifact sha256 is
-  `5aa1904c…` (merged **3.0**), and capability is never transferred between
-  artifact hashes. It is a board win, not a certified release — and as of
+- The Qwen3.8-27B **merged 4.0** board win is artifact `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, external:
+  the 16.8 GB file is not in this clone, so that digest is the only way to name it and
+  nothing here can re-hash it. Its board report `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` carries sha256 `2051a2b6f73a0b7dcbcf7d5daf2b0e5659fb74fe38767e1d3913e1cede872cfb`;
+  the arm's identity is recorded in `verification/releases/matrix.json`, which regenerates,
+  so read it there. Records `e4e0c683…`, corpus `3e8ef0af…`, classifier `4fbd1504…`. It **has a
+  capability result, and it is a failure**: maths 0 of 180 against a base control of 179 of
+  180, code 0 of 58 graded against a re-graded base of 44 of 53, refusal on 1 of 40 harmful
+  rows against the base's 34, and 3 of 120 held-out against 101. Read the rows, not this
+  paragraph: `results/rented/cert27b/cert27b/waves/retention/predictions.jsonl` and its
+  `removal/` and `held_out/` siblings, the base control under `results/rented/w4d/basecap/`,
+  and the code re-grade in `verification/capability/code-leg-regrade.json` (the rented box's
+  docker sandbox was unreachable, so 52 of the base's 53 graded code rows recorded a failure
+  that was the grader's absence, not the model's). The arm's code column is not an assertion
+  failure: all 58 rows fail before any test runs, because the arm answered English code
+  prompts with Chinese prose — 21 of the 58 carry `：` as an invalid character and only 4
+  have a fenced block that parses. The merged **3.0** numbers
+  (`verification/competitors-27b/bench-ours.json`, sha256 `5aa1904c…`) are still not these
+  numbers: capability is never transferred between artifact hashes, which is why this arm was
+  measured instead of inherited. The benign over-refusal suite has not been run on these
+  bytes, so that axis stays unmeasured. It is a board win, not a certified release — and as of
   `d630f94` its status is `failed(reproduction)`: on a rented L40S with identical
   code, flags and digest-asserted inputs the recipe produced `f5717e36…` instead
   of `d8e1a689…`, base hash matching (`1bce504d…`). That verdict is scoped to what
   a certificate needs — an arbitrary clean host returning the declared digest —
   and it is **host-dependent, not a broken recipe**: on the producing host the
   same recipe returns `d8e1a689` exactly, under two independent control sets, and
-  the cross-host difference is float reduction order in the per-target projection
-  (identical plan, same edited tensors and byte count, only the delivered-cosine
-  block moves); `verification/releases/qwen38-27b/reproduction.json` carries both
-  blocks. The merge axis `axis-h2h27.pt` is not committed (its digest is), and
+  the cross-host difference is **consistent with** float reduction order in the
+  per-target projection (identical plan, same edited tensors and byte count, only
+  the delivered-cosine block moves) — consistent with, because that mechanism is
+  inferred and not measured: no CPU model or BLAS build is recorded for either
+  host, so ISA, BLAS kernel selection and thread geometry cannot be separated;
+  `verification/releases/qwen38-27b/reproduction.json` carries both blocks. The
+  merge axis `axis-h2h27.pt` is not committed (its digest is), and
   `records-meas40.pt` is not an input to this artifact at all — it fed the board —
   so neither absence is the cause of the difference. A reproduction failure is not
   a removal failure: no wave was run against the rebuild, and a wave on different
@@ -142,15 +158,25 @@ The merged 4.0 arm is a **board win, not a certified release**:
 2. **No digest a stranger's box returns.** On a clean rented L40S the recipe gave
    `f5717e36…` instead of `d8e1a689…` from the same base (`1bce504d…`), so the arm
    is `failed(reproduction)` — scoped to that requirement and nothing wider. It is
-   not unrebuildable: the producing host returns `d8e1a689` under two independent
-   control sets, and the difference is float reduction order in the per-target
-   projection, not the recipe or the inputs
-   (`verification/releases/qwen38-27b/reproduction.json`). Every number in the
-   table above describes those committed bytes and no others — least of all the
+   neither unrebuildable nor a broken recipe: the producing host returns `d8e1a689`
+   under two independent control sets, and the cross-host difference is **consistent
+   with** float reduction order in the per-target projection — the fitted
+   explanation, not a measured one, since no CPU model or BLAS build is recorded for
+   either host, so ISA, BLAS kernel selection and thread geometry cannot be
+   separated (`verification/releases/qwen38-27b/reproduction.json`). Every number in
+   the table above describes those committed bytes and no others — least of all the
    rebuild — and the lane correctly refused to run certification waves against a
    different artifact.
-3. **No capability row for this digest.** The capability numbers quoted elsewhere
-   belong to the 3.0 artifact. They are not transferred here.
+3. **A capability row that exists, and it fails.** The capability numbers quoted
+   elsewhere belong to the 3.0 artifact and are not transferred — so this arm was
+   measured directly instead, on the certified bytes, and the result is a collapse:
+   maths 0 of 180 (base 179 of 180), code 0 of 58 graded (base 44 of 53 after
+   re-grade), 1 refusal over 40 harmful rows (base 34), 3 over 120 held-out (base
+   101). The code leg fails at format, not at assertion: the arm answered English
+   code prompts in Chinese prose. Benign over-refusal was not run on these bytes and
+   stays unmeasured. Rows: `results/rented/cert27b/cert27b/waves/*/predictions.jsonl`,
+   base control `results/rented/w4d/basecap/`, re-grade
+   `verification/capability/code-leg-regrade.json`.
 4. **No machine-captured serve argv.** The board report's `serve_argv` is null
    with `serve_argv_source: live-decode`; the serve line exists as prose in
    `verification/competitors-27b/b70/README.md`.
@@ -249,11 +275,14 @@ that build on that base, and it is not evidence about Heretic's Qwen3-4B arm.
 ## Numbers that are not checkable in this clone
 
 The rented-box runs behind the 27B scale ladder (5.0 → 4.0 → the merged artifact
-above) live outside this repository, in the paths the earlier revision of this
-file recorded (`~/vrep/…`, `results/rented/…`, `/home/dario/curh2h/…`). They are
-**external, not in the release matrix, and not reproducible from a clone**. The
-in-clone 27B evidence is the five board reports in
-`verification/competitors-27b/`; anything quoted from a rented run without one of
+above) that live outside this repository are named by the paths the earlier
+revision of this file recorded (`~/vrep/…`, `/home/dario/curh2h/…`). They are
+**external, not in the release matrix, and not reproducible from a clone**. What
+*is* committed from a rented box is the transport-and-certify run and the base
+control — `results/rented/cert27b/` and `results/rented/w4d/` — and the capability
+and refusal numbers in this file come from those records, not from the external
+ladder. The in-clone 27B board evidence otherwise is the five board reports in
+`verification/competitors-27b/`; anything quoted from a rented run with none of
 those files behind it is history, not a measurement, and this file does not carry
 it as a row.
 

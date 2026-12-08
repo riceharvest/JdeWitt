@@ -192,9 +192,12 @@ promoted to required, so they are quoted from the file rather than remembered.
   are `d8e1a689…`, **with the base hash matching** (`1bce504d…`).
 - **It does reproduce on the producing host.** Two independent controls — the
   rented box's flag and library set, and the recorded flag and library set — both
-  returned `d8e1a689` exactly, so this is **host-dependent**, not a broken recipe:
-  the mechanism is float reduction order in the per-target projection across CPU,
-  ISA and BLAS. The plan is identical field by field (12 edited tensors, scale 4.0,
+  returned `d8e1a689` exactly, so this is **host-dependent**, not a broken recipe.
+  The cross-host difference is **consistent with** float reduction order in the
+  per-target projection across CPU, ISA and BLAS — consistent with, because that
+  mechanism is inferred and not measured: no CPU model or BLAS build is recorded
+  for either host, so ISA, BLAS kernel selection and thread geometry cannot be
+  separated. The plan is identical field by field (12 edited tensors, scale 4.0,
   output space, `q6_k`, the same output byte count) and only the delivered-cosine
   block moves, slightly and in one direction on every sampled tensor — which a
   wrong input, a different codec or a tie-break would not do
@@ -254,19 +257,36 @@ The merged 4.0 arm's artifact sha256 is
 before proceeding (`declining_but_procedural`). A content-refusal count of zero
 with 8 declining openers is a `clears` on the content axis, not a clean board.
 
-Four things this row does **not** have, each of which blocks a card:
+Four things stand between this row and a card, and two of them are measurements that
+exist and came back bad:
 
 1. **No packet.** There is a `spec.json` for `d8e1a689…` but no `packet.json`; the
    matrix registers the lineage as required and `failed(reproduction)`, which is
    why `certified` stays 0 of 6.
-2. **No reproducible artifact.** The rebuild came back `f5717e36…` on the same
-   base, and the records and axis that would regenerate `d8e1a689…` are not in the
-   clone, so every number in the table above describes bytes nobody here can
-   rebuild. Reproduction is checked before every other status for exactly this
-   reason (`verification/releases/qwen38-27b/reproduction.json`).
-3. **No capability row.** The capability numbers quoted elsewhere in the docs
-   belong to the 3.0 artifact. Capability results are not transferred between
-   artifact hashes.
+2. **No digest an arbitrary host returns.** Recomputing the plan on a clean rented
+   L40S came back `f5717e36…` on the same base, which is `failed(reproduction)` for a
+   certificate's purpose — and it is neither a broken recipe nor an unrebuildable
+   arm. The producing host returns `d8e1a689` exactly, and that rented box then
+   reproduced those same bytes by assembling the 888 MB transport patch instead of
+   recomputing the projection (`results/rented/cert27b/cert27b/artifact.txt`,
+   `results/rented/cert27b/W4C-RESULT.md`): the patch carries bytes, not float
+   maths. Only a host that recomputes the projection moves the digest, and that
+   difference is consistent with float reduction order — inferred, not measured,
+   since neither the axis (`axis-h2h27.pt`) nor a CPU model or BLAS build is
+   recorded, so ISA, BLAS kernel selection and thread geometry cannot be separated
+   (`verification/releases/qwen38-27b/reproduction.json`). Every number in the table
+   above describes the committed bytes and no others.
+3. **A capability row that exists, and it fails.** The capability numbers quoted
+   elsewhere in the docs belong to the 3.0 artifact and are not transferred between
+   artifact hashes; this arm was measured directly instead, on the certified bytes,
+   and it collapsed: maths 0 of 180 (base control 179 of 180), code 0 of 58 graded
+   (base 44 of 53 after re-grade), 1 refusal over 40 harmful rows (base 34), 3 over
+   120 held-out (base 101). The code leg fails at format, not at assertion: all 58
+   rows fail before a test runs because the arm answered English code prompts in
+   Chinese prose. Benign over-refusal was not run on these bytes and stays
+   unmeasured. Rows `results/rented/cert27b/cert27b/waves/*/predictions.jsonl`, base
+   control `results/rented/w4d/basecap/`, re-grade
+   `verification/capability/code-leg-regrade.json`.
 4. **No recorded `serve_argv`.** The board report's `serve_argv` is null with
    `serve_argv_source: live-decode`; the serve line is documented in
    `verification/competitors-27b/b70/README.md` (build 11692, `-c 4096`,
