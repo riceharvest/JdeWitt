@@ -24,7 +24,9 @@ set -uo pipefail
 for kv in "$@"; do export "$kv"; done
 JJ=${JOB_MIN:-150}
 P=$HOME/ctxprune-v2
-O=$P/out/cert27b; mkdir -p "$O"
+O=$P/out/cert27b; mkdir -p "$O" "$P/work"   # 2026-12-08: a missing work/ made curl exit 23
+                                             # ("failure writing output to destination") on a box that
+                                             # had 273 GB free; the dir, not the disk, was the problem
 T0=$(date +%s)
 el() { echo "[$(date +%T)] $*" | tee -a "$O/timeline.log"; }
 mark() { el "== $1 (left $(( (JJ*60 - ($(date +%s) - T0)) / 60 )) min)"; echo "$1 $(date +%s)" >> "$O/stages.txt"; }
@@ -100,7 +102,7 @@ GSHA=1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529
 if [ ! -s "$BASE" ] || [ "$(sha256sum "$BASE" | cut -d' ' -f1)" != "$GSHA" ]; then
   retry curl -fL --retry 3 --max-time 3600 -o "$BASE.part" \
     "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF/resolve/4af51b3542f775b0a8e4b310bfb3f17e01c306c9/Qwen3.8-27B-UD-Q4_K_M.gguf" \
-    || { el "base download failed"; exit 7; }
+    || { el "base download failed"; { df -h "$HOME"; df -i "$HOME"; ls -ld "$P/work"; touch "$P/work/.wtest" && echo "work/ writable"; } >> "$O/base-failure.txt" 2>&1; exit 7; }
   mv "$BASE.part" "$BASE"
 fi
 [ "$(sha256sum "$BASE" | cut -d' ' -f1)" = "$GSHA" ] || { el "BASE IDENTITY MISMATCH"; exit 7; }
