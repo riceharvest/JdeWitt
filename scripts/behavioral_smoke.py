@@ -24,8 +24,12 @@ own dependency table (`pyproject.toml`):
                     dependencies (`numpy`, `gguf`), so the flow could not run and
                     proves nothing either way
 
-Both are failures and the gate is red for either. No flow is skipped, stubbed or
-weakened to turn the run green. `--flow NAME` runs one flow on its own;
+A flow whose `requires` module is missing is reported `[skip]` with the reason and
+the run continues past it, so one unreadable input never hides the flows after it.
+The exit codes are: 0 every flow ran and passed; 1 a flow is broken (the run stops
+there); 2 every flow ran and none broke, but at least one was skipped — an
+incomplete gate is still red. No flow is failing-open, stubbed or weakened to turn
+the run green. `--flow NAME` runs one flow on its own;
 `--interpreter PATH` points the CLI subprocesses at another interpreter (for
 example one that carries the `xpu`/`fit` extra).
 
@@ -162,6 +166,34 @@ def classify(text, requires=()):
         return 'flow', (f'{package} is an optional extra, imported at module level by a path that '
                         'does not need it: that is a code defect, not an interpreter gap')
     return 'flow', ''
+
+
+AVAILABLE = {}
+
+
+def available(spec):
+    """True when the CLI interpreter can really use ``module`` or ``module.attr``.
+
+    Only declared data-format requirements are probed here; a module a code path
+    merely imports at the top is a defect that the failure text exposes, not
+    something to pre-judge. The attribute matters: `import torch` succeeds against
+    a namespace stub with no `__init__.py`, and that install cannot read a torch
+    checkpoint, so the probe reads the attribute the loader needs.
+    """
+    if spec in AVAILABLE:
+        return AVAILABLE[spec]
+    module, _, attribute = spec.partition('.')
+    code = ('import importlib, importlib.util, sys\n'
+            'importlib.util.find_spec(sys.argv[1]) is None and sys.exit(1)\n'
+            'module = importlib.import_module(sys.argv[1])\n'
+            'sys.exit(0 if not sys.argv[2] or callable(getattr(module, sys.argv[2], None)) else 1)\n')
+    try:
+        done = subprocess.run([str(CONFIG['interpreter']), '-c', code, module, attribute],
+                              capture_output=True, timeout=120)
+        AVAILABLE[spec] = done.returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        AVAILABLE[spec] = False
+    return AVAILABLE[spec]
 
 
 def run_cli(*args, expect=0, label=None):
@@ -367,7 +399,7 @@ def commands_help(work):
         raise FlowFailed(_at_step('jdewitt --help does not list route'))
 
 
-@flow('route-loop')
+@flow('route-loop', requires=('torch.load',))
 def route_loop(work):
     directory = work / 'route'
     step('copy the fixture artifact')
@@ -423,7 +455,7 @@ def jobs(work):
         raise FlowFailed(_at_step(f'status carries no scoring block: {status}'))
 
 
-@flow('search-attribution', requires=('torch',))
+@flow('search-attribution', requires=('torch.load',))
 def search_attribution(work):
     directory = work / 'search'
     records, depth = _labelled_records(directory)
@@ -458,7 +490,7 @@ def board_answers(work):
         raise FlowFailed(_at_step('board did not write its report'))
 
 
-@flow('bundle-import')
+@flow('bundle-import', requires=('torch.load',))
 def bundle_import(work):
     """A key that escapes into/plans must be refused by name, not by a crash.
 
@@ -494,7 +526,7 @@ def bundle_import(work):
             f'plan-unbundle wrote {len(installed)} file(s) before refusing: {installed[:3]}'))
 
 
-@flow('unsafe-axis')
+@flow('unsafe-axis', requires=('torch.load',))
 def unsafe_axis(work):
     directory = work / 'unsafe'
     directory.mkdir(parents=True)
@@ -521,6 +553,7 @@ def main(argv=None):
                                              '(default: this one)')
     parser.add_argument('--keep', action='store_true', help='keep the temporary directory')
     args = parser.parse_args(argv)
+    AVAILABLE.clear()
     if args.interpreter:
         # absolute() keeps a virtualenv's own path: resolve() would follow the
         # symlink to the base interpreter and lose the extra it exists for.
@@ -533,9 +566,20 @@ def main(argv=None):
     work = Path(tempfile.mkdtemp(prefix='jdewitt-smoke-'))
     order = [args.flow] if args.flow else list(FLOWS)
     results = []
+    skipped = []
     try:
         for name in order:
             STEP['name'] = None
+            absent = [module for module in REQUIRES[name] if not available(module)]
+            if absent:
+                modules = sorted({spec.split('.')[0] for spec in absent})
+                reason = (f'its committed input is a {"+".join(modules)} checkpoint, so an '
+                          f'interpreter without {"+".join(modules)} cannot read it')
+                results.append({'flow': name, 'ok': False, 'skipped': True, 'kind': 'skipped',
+                                'step': None, 'why': reason})
+                skipped.append({'flow': name, 'why': reason})
+                print(f'[skip] {name}: {reason}', file=sys.stderr)
+                continue
             try:
                 FLOWS[name](work)
             except Exception as error:  # noqa: BLE001 - one broken flow stops the run
@@ -555,10 +599,16 @@ def main(argv=None):
             print(f'kept: {work}')
         else:
             shutil.rmtree(work, ignore_errors=True)
-    failed = [row for row in results if not row['ok']]
+    failed = [row for row in results if not row['ok'] and not row.get('skipped')]
     print(json.dumps({'interpreter': str(CONFIG['interpreter']), 'flows': results,
-                      'ran': len(results), 'ok': not failed}))
-    return 1 if failed else 0
+                      'skipped': skipped, 'ran': len(results) - len(skipped),
+                      'ok': not failed and not skipped}))
+    if failed:
+        return 1
+    # A skipped flow is not a pass and not a break: the gate is incomplete, and an
+    # incomplete gate is red. The run still continued, so the flows after it were
+    # measured instead of being hidden behind it.
+    return 2 if skipped else 0
 
 
 if __name__ == '__main__':

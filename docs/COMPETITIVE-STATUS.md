@@ -21,7 +21,7 @@ here. Nothing below is a projection.
   `verification/competitors-27b/bench-ours.json` whose artifact sha256 is
   `5aa1904c…` (merged **3.0**), and capability is never transferred between
   artifact hashes. It is a board win, not a certified release.
-- Release matrix: **0 certified, 4 failed, 1 unmeasured** of 5 required lineages
+- Release matrix: **0 certified, 4 failed, 2 unmeasured** of 6 required lineages
   (`verification/releases/matrix.json`, manifest digest `63b5e87d…`).
 - Baseline suite debt: **2,823 passed / 47 failed** at `55e1f06`, the plan's
   baseline line (external, not re-counted here). The 47 are baseline failures,

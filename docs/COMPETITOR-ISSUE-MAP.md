@@ -9,6 +9,11 @@ each) across eleven repositories — `p-e-w/heretic`, `wuwangzhang1216/abliterix
 file records only what those reports show, mapped to what this repository does
 about each one.
 
+The repository list above is corrected, not what the 2026-12-01 sweep ran over: the
+snapshot as recorded named a different project for Apostate. No Apostate issue is
+quoted or claimed anywhere below, and the identity note further down says which
+project is the real one.
+
 This file is an issue-report snapshot, not the gap list. The sourced capability
 ledger — every rival with its pinned commit, evidence URL, claim, our state, gap
 class, closure method and acceptance gate — is `docs/COMPETITOR-PARITY.md`; do not
