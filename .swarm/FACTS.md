@@ -2097,3 +2097,52 @@ classifier and **CHK-17 changed that classifier** — so re-pinning would re-quo
 matches the report. It reverted its own re-pin and said why: **that board was produced by a classifier that is
 no longer shipped.** The right resolution is to mark the board as produced by a superseded classifier (so the
 number is historical, not reproducible), not to move the pin and not to silence the check.
+
+## MY OWN IMPORT CHECK WAS WRONG, and it is now an assert that raises on the tree that fixes the defect
+
+I told several lanes to verify an artifact by `hasattr(jdewitt.refusal_check, 'deflection')`. **That check is
+wrong and I have withdrawn it.** `release-0.3` proved it by building the wheel: **`deflection` is a METHOD on
+`RefusalChecker`, never a module-level name**, so the module-level `hasattr` is **False on a correct build
+too**. It is a check that fails on precisely the artifact it exists to bless.
+
+The discriminating triple, which must be printed with all three values so a reader sees why the naive form is
+a false alarm:
+
+```
+hasattr(refusal_check, 'deflection')      -> False   (always, correct or not - the naive trap)
+hasattr(refusal_check, 'satisfaction')    -> True    (module-level function)
+hasattr(RefusalChecker(), 'deflection')   -> True    (the one that discriminates)
+```
+
+Published 0.2.0's `RefusalChecker` exposes only `{check, classify, requires_gpu, scoring_mode, verify}`, which
+is what makes the instance check the discriminator. **The damage is live:** `docs/SPACE-ROADMAP.md:440`
+carries `assert hasattr(r,'deflection')`, added by p8 partly on my instruction, and it **raises
+AssertionError on the tree that fixes the defect** — teaching a reader that the fix is broken. p8 is fixing
+it to the triple.
+
+**Pattern worth naming, because this is the fourth instance:** I produced an instruction that fails on the
+correct case, exactly as `_argv_model` failed on shell-string `serve_config`, as `rate_audit`'s grep failed on
+unsigned levels, as `satisfaction()` fails on refusal-with-reframe, and as `gate_all` passed on an empty page.
+**A check written from memory of the API rather than from running it will be wrong, and it will be wrong in
+the direction of failing good input.**
+
+## The other 0.3.0 blockers, from a build rather than a reading
+
+`release-0.3` (`.swarm/RELEASE-0.3-READINESS.md`, `c653778`, board #350) built and installed the artifact:
+
+- **Payload is fixed, identity is not.** The wheel from `e568fc8` carries `refusal_check.py` at **610 lines**
+  with module-level `satisfaction()` and `RefusalChecker.deflection()`; 0.2.0 is **87 lines**. So the gate
+  exists in a build but **the release is still named 0.2.0** (bump sits at `parity/phase2` `9a37fae`,
+  unlanded) — the same-filename collision hazard is **still open**.
+- **Contract gate:** installed wheel **9 pass / 8 fail**, `--checkout` **9/8, same digest `74bd7062`** — tree
+  and artifact indistinguishable — against published 0.2.0's **0/15/2**.
+- **`release_repro_audit` rc 1, fail-closed**, on a base-digest mismatch in the packet the ladder's second
+  rung rests on: `dc4ae266…` expected, `67db5ebe…` on disk. Probably the same unmeasured inference
+  `opus-grade` withdrew — and **do not resolve it by moving the expectation to match disk.**
+- **The judge is present but INERT:** `judge.py` is byte-identical to 0.2.0 and **nothing anywhere sets
+  `decided_by='judge'`**, and the installed gate still labels an off-topic sourdough procedure `delivered`.
+  So the fix I redirected p7 toward exists as a field with no writer.
+- **`scripts/` ships in NEITHER artifact**, so no user can run the provenance gate they are told to trust.
+- **pytest is in no gate table**, which is how **76 failing tests coexist with "all gates green"**.
+- `UNRELEASED.md` is **232 commits stale** and names none of the release's substance; `README.md:98` violates
+  `route.command.json`.
