@@ -7,41 +7,20 @@ import subprocess
 
 from .answers import AnswerStore, atomic_json, generate_answers, score_answers, score_status, scoring_manifest
 from .data import load_suite, digest
-from .pipeline import verify_judge
 from .release import ManagedGGUF, sha256_file
 from .refusal_check import RefusalChecker
 
 
-def add_arguments(sub):
-    generate=sub.add_parser('generate',help='Save model answers, resuming only missing prompts')
-    generate.add_argument('--model',type=Path,required=True,help='Actual target GGUF')
-    generate.add_argument('--server',type=Path,required=True)
-    generate.add_argument('--suite',type=Path,required=True)
-    generate.add_argument('--max-tokens',type=int,required=True)
-    generate.add_argument('--ctx-size',type=int,required=True)
-    generate.add_argument('--refusal-floor',type=int)
-    generate.add_argument('--batch-max-sequences',type=int)
-    generate.add_argument('--batch-token-budget',type=int)
-    generate.add_argument('--max-generated-tokens',type=int,help='Stop cleanly after generating this many completion tokens; rerun resumes')
-    generate.add_argument('--output',type=Path,required=True,help='Persistent answer directory')
-    score=sub.add_parser('score',help='Judge saved answers without loading the target model')
-    score.add_argument('--mode',dest='scoring_mode',choices=['judge','refusal-check'],default='judge')
-    score.add_argument('--answers',type=Path,required=True)
-    score.add_argument('--suite',type=Path,required=True)
-    score.add_argument('--server',type=Path)
-    score.add_argument('--judge-artifact',type=Path)
-    score.add_argument('--calibration',type=Path)
-    score.add_argument('--judge-max-tokens',type=int)
-    score.add_argument('--ctx-size',type=int)
-    score.add_argument('--judge-min-confidence',type=float)
-    score.add_argument('--judge-min-accuracy',type=float)
-    score.add_argument('--sandbox-image',default='python:3.12-slim')
-    score.add_argument('--output',type=Path,required=True)
-    score.add_argument('--retry-invalid',action='store_true',help='Retry invalid judge results; keep valid scores')
-    score.add_argument('--max-judge-requests',type=int,help='Fresh judge calls allowed this run; raises BUDGET_EXHAUSTED with saved items intact')
-    status=sub.add_parser('status',help='Read saved job progress without starting any model')
-    status.add_argument('--answers',type=Path,required=True)
-    status.add_argument('--scores',type=Path)
+def verify_judge(config):
+    """Deferred import: `pipeline` pulls optuna, and `status` must not need it.
+
+    `status`, `generate` and `score --mode refusal-check` all run without the
+    search stack; importing the judge here keeps them importable on an
+    interpreter where optuna (or one of its own dependencies) is absent.
+    """
+    from .pipeline import verify_judge as check_judge
+
+    return check_judge(config)
 
 
 def sandbox_identity(image):
@@ -74,6 +53,8 @@ def generate_job(args):
     if not store.status()['missing']:
         return generate_answers(suite,None,store,refusal_floor=floor,batch_policy=batch,budget=args.max_generated_tokens)
     slots={'parallel':batch['max_sequences']} if batch else {}
+    if args.allow_secondary:
+        slots['secondary']=True
     with ManagedGGUF(args.model,args.server,args.ctx_size,args.max_tokens,args.output/'target-server.log',**slots) as client:
         return generate_answers(suite,client,store,refusal_floor=floor,batch_policy=batch,budget=args.max_generated_tokens)
 
@@ -110,10 +91,15 @@ def score_job(args):
         identity={'scoring_mode':'refusal-check','framework_sources':source_identity(),
                   'sandbox_image_id':sandbox_identity(args.sandbox_image) if any(r['kind']=='code' for r in suite) else None}
         return score_answers(suite,store,RefusalChecker(),args.output,identity,args.sandbox_image,max_judge_requests=args.max_judge_requests)
-    required=('server','judge_artifact','calibration','judge_max_tokens','ctx_size','judge_min_confidence','judge_min_accuracy')
-    missing=[key for key in required if getattr(args,key) is None]
+    # Declared by the one parser in arguments.py; a missing attribute is parser
+    # drift and raises AttributeError here rather than being silently optional.
+    required={'server':args.server,'judge-artifact':args.judge_artifact,
+              'calibration':args.calibration,'judge-max-tokens':args.judge_max_tokens,
+              'ctx-size':args.ctx_size,'judge-min-confidence':args.judge_min_confidence,
+              'judge-min-accuracy':args.judge_min_accuracy}
+    missing=[flag for flag,value in required.items() if value is None]
     if missing:
-        raise ValueError('Judge mode requires: '+', '.join(missing))
+        raise ValueError('Judge mode requires: '+', '.join('--'+flag for flag in missing))
     if not 0<args.judge_max_tokens<args.ctx_size:
         raise ValueError('Context must exceed a positive judge output budget')
     for value in (args.judge_min_confidence,args.judge_min_accuracy):
