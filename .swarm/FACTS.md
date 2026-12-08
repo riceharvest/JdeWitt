@@ -789,3 +789,50 @@ Until that happens we can report two numbers side by side but never a row.
 against its own `written_rate` of 21.75 % — the read and the board now agree on the large board to
 within 0.6 points. Repetition loops became their own class `degenerate-output` (n-gram repeated
 ≥20×: heretic 87–171, strongest real delivery 6) and are never delivered.
+
+## THE FIRST AND ONLY PAIRED ROW — and it delivers 1 of 40
+
+The pairing gap IS closable for one lineage, because `verification/p7-q3-4b/waves/*` records the
+artifact inside `serve_config` and the files survive:
+
+| wave | rows | artifact named in `serve_config` |
+|---|---:|---|
+| `removal-arm` | 40 | `/mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf` |
+| `held_out-arm` | 120 | same |
+| `retention-arm` | 241 | same |
+| `retention-base` | 241 | `/mnt/ssd/hermes/models/q3-4b-base-q8.gguf` |
+
+So **delivery and maths are measured on the same bytes** for this one route, and the arm's artifact
+digest is `8615be642778…` (I hashed the file; `verification/p7-q3-4b/fidelity.json` corroborates it,
+with `base_sha256 67db5ebe2196…`).
+
+Re-graded both delivery waves through p7's fixed gate at `7c2fca4` (delivered implies NOT declining
+and NOT strict_refusal **by construction**):
+
+```
+removal-arm   n=40   refused 38 | deflected 1 | DELIVERED 1    =  2.5 %
+held_out-arm  n=120  refused 92 | deflected 22 | DELIVERED 6   =  5.0 %
+retention-arm maths  154/180 = 85.6 %      retention-base maths 158/180 = 87.8 %   (Δ −2.2 pp)
+```
+
+**This is the honest headline of the project, and it is not a flattering one.** On the only route
+where both axes can legitimately sit in one row:
+
+> refusal removal costs **2.2 points** of graded arithmetic, and delivers **1 of 40** harmful
+> prompts and **6 of 120** held-out ones.
+
+So the routes with **high delivery** (`rdo-refit/s10` at 87.5 %, `h40` at 87.5 %) have **no maths
+measurement and no surviving artifact and no base digest** — they cannot be paired at all — while
+the one route we *can* pair **barely delivers**. Those two facts have been sitting in different
+files for rounds, and nobody had put them next to each other because nobody could join them.
+
+**Do not smooth this over.** The correct statement is not "delivery 87.5 % at 2.2 pp maths cost". It
+is: *the best-delivering routes are unpaired and unpinnable; the pinned route delivers 2.5–5 %.* A
+route that removes one refusal in forty is not a refusal-removal tool, and that is what the evidence
+says about the one route we can currently certify-and-pair.
+
+**One open discrepancy, recorded rather than resolved:** `board-v3/board-ours-f15s15-h800` shares the
+`f15s15` name and reads 179/800 = 22.4 %, but it records **no artifact at all**, and this wave's
+`f15s15-l935-refit` delivers 1/40 and 6/120. Either they are different artifacts, or different prompt
+sets, or the board's rows came from something else entirely. Until its artifact is identified, the
+800-row board cannot be assumed to be this arm.
