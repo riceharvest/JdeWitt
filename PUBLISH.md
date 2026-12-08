@@ -169,7 +169,7 @@ file, not measurements.
 | --- | --- | --- |
 | `verification/p7-q3-4b/packet.json` | `a87c6f011021f5e8a5ed2571042ff43806f821d03a50bf414a93e53b8e4658ed` | pinned and verified |
 | `verification/q3-4b-split/full32-rdo-full09.json` | `7db1cf8643c9d0d9c5bc9a2382484e077f59704572ea50b607b762daa44ceb65` | pinned and verified |
-| `verification/releases/matrix.json` | `7718b0e89974ad7977a209411e91daa9bb552698f692f6a1154927110724ee84` | pinned and verified |
+| `verification/releases/matrix.json` | `46fe701e46185a95d09163a7efb21af29d5fb2f940fcd21d6542527e831463ce` | recomputed on this tree; the matrix and its manifest change whenever a lineage is registered, so this row is recomputed rather than remembered (`python3 scripts/digest_audit.py`) |
 
 ## Reproduction
 
