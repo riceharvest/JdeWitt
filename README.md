@@ -347,6 +347,7 @@ this project audits against, not a promise that the whole suite passes here.
 
 ## Limits
 
+- **No route is verified on a full model.** `jdewitt methods` lists eighteen catalogue rows and every one carries `full_model_b70_verified: false` (`jdewitt/methods.py:63`), and nothing in this repository sets it true. One route family — an `rdo`-fitted axis applied as a per-tensor projection — has behavioural readings, and they are a 40-row screen plus capability waves on one lineage, not a certificate. [`docs/ROUTE-GUIDE.md`](docs/ROUTE-GUIDE.md) says that route-by-route, with cost, risk and the alternatives a default hides.
 - The edit removes refusal **behaviour** as measured by shape; it does not make a model answer well. Delivery failures are measured and reported, not hidden.
 - Every rate we publish carries its cap: our boards stop answers at 200 tokens and our capability waves at 1024, so a procedure cut short by a cap is an uncounted failure unless the rate says so. That is why [`docs/PUBLICATION.md`](docs/PUBLICATION.md) states cap, sampling, judge and suite row counts beside every number.
 - Our benign over-refusal suite exists and has not been run on any arm, so that axis is unmeasured rather than clean; and its prompts are derived, so a refusal there is over-refusal on a templated probe. Both facts travel with any number it produces.
