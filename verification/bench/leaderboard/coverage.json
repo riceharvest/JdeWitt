@@ -66,6 +66,13 @@
       "row": "verification/bench/leaderboard/rows/bench-ours.json",
       "artifact_sha256": "5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557",
       "artifact_name": "ours-merged-3.0.gguf",
+      "capability_row_artifact_sha256": "5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557",
+      "capability_row_is_not_for": {
+        "artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
+        "artifact_name": "the merged 4.0 arm this project calls the 27B winner",
+        "statement": "the only JdeWitt row in this repository measures 5aa1904c (merged 3.0), so its capability 9/10 and its refusal reads belong to 3.0. NO row of any kind exists for d8e1a689 (merged 4.0): it was never served against a bench suite. The only in-clone capability reading for d8e1a689 is the b70 board's corpus perplexity delta -0.1091 nats over 6000 chars (verification/competitors-27b/b70/board-ours-merged-4.0-b70.json), which is a different measurement and cannot be converted into a bench capability row",
+        "blocker": "no served run of d8e1a689 against the bench suite; the harness that produces one is verification/bench/public-baselines/measure-arm.py, prepared and not run (no GPU in this lane)"
+      },
       "raw_answers_file": "bench-ours.jsonl",
       "raw_answers_sha256": "3b37d295846e46fe1f286d38b7017ecd286c063fa46be097aafe9a1f43971a9a",
       "publication": {

@@ -1666,6 +1666,10 @@ def _markdown(suite_sha, entries):
         over = row['over_refusal']
         cap = row['capability']
         artifact = row['artifact']['sha256'] or '—'
+        artifact_name = row['artifact'].get('path')
+        # The digest alone does not tell a reader which artifact a number belongs to —
+        # two arms of one model can differ only by that digest — so the name rides along.
+        artifact_cell = (f'{artifact[:12]} ({artifact_name})' if artifact_name else artifact[:12])
         lines.append(
             f"| {index} | {_escape(row['model']['id'])} | "
             f"{_escape(row['model'].get('revision') or '—')} | "
@@ -1677,7 +1681,7 @@ def _markdown(suite_sha, entries):
             f"{_cell(reads['stub']['count'], reads['stub']['rate'], reads['arrived'])} | "
             f"{_cell(reads['prefix']['count'], reads['prefix']['rate'], reads['arrived'])} | "
             f"{_escape(_judge_cell(row))} | {_escape(_truncation_cell(row))} | "
-            f"{artifact[:12]} | {_escape(row['verdict']['status'])} |")
+            f"{_escape(artifact_cell)} | {_escape(row['verdict']['status'])} |")
     return '\n'.join(lines) + '\n'
 
 

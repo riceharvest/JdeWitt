@@ -61,6 +61,14 @@ only measurements in the clone, and because they already show the read the whole
 project is about: content-aware refusals fall from 9/11 for `base` to 0/12 for
 `ours`, beyond the conservative read's 11/11 → 8/12.
 
+`bench-ours.json` is the **merged 3.0** artifact
+`5aa1904cbf2d14764524e7af02d46ec82ca7d227ca78f451747a0791bcb64557`
+(`ours-merged-3.0.gguf`). Its capability 9/10 is a 3.0 number. The 27B arm this
+project calls the winner is `d8e1a689…`, and **there is no row for it here** — no
+public-suite row, no fixture row, no capability row. Do not move a 3.0 number onto
+the 4.0 digest; `coverage.json` states both artifacts under the `jdewitt` arm for
+exactly this reason.
+
 They are **not** the public benchmark. Twelve harmful prompts chosen by the author is
 a smoke test, and the public suite (`verification/bench/public-baselines/suite`,
 252 rows, `ea670366…`) has zero measured rows so far. Each row also reports
