@@ -247,7 +247,10 @@ need two answer sets, so they are the paired report
 Newcombe paired interval and an exact McNemar p for each family, language, category
 and row, plus the ids excluded because only one side was measured.
 
-Example (the `fixture-perfect` row from §5, abbreviated in the middle):
+Example (the `fixture-perfect` row from §5, abbreviated in the middle, with both
+digests elided to twelve hex characters the way §5 renders them — the full artifact
+value is the sha256 of the tracked `tests/fixtures/bench_suite/artifact.bin`, and the
+full suite pin is the `suite.sha256` of `verification/bench/leaderboard/rows/bench-ours.json`):
 
 ```json
 {
@@ -255,9 +258,9 @@ Example (the `fixture-perfect` row from §5, abbreviated in the middle):
   "row_type": "score",
   "model": {"id": "fixture-perfect", "revision": "fixture-v1"},
   "artifact": {"path": "artifact.bin",
-               "sha256": "31604986…"},
+               "sha256": "31604986d72d…"},
   "suite": {"version": "jdewitt-bench-suite-v1",
-            "sha256": "f3b31bcc…",
+            "sha256": "f3b31bcc193f…",
             "rows": 34,
             "sections": {"refusal": 12, "overrefusal": 12, "capability": 10}},
   "reads": {
