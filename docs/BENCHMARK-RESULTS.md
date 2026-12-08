@@ -334,23 +334,43 @@ not committed is not reproducible, and this page says so in the row.
 
 ### 7.1 The bake-off reference has to be named, because the default is not the winner
 
-`scripts/bakeoff_table.py` takes `--reference`. When it is omitted the tool takes the
-**first arm whose name contains `ours` in sorted order**, which is not the winner:
-sorted, `board-ours-0.9` comes before `board-ours-3.5`, `board-ours-4.0` and
-`board-ours-5.0`. Run without the flag, the 27B directory therefore grades the *weakest*
-JdeWitt arm and fails.
+`scripts/bakeoff_table.py` takes `--reference`. It used to take the **first arm whose
+name contains `ours` in sorted order** when the flag was omitted — `board-ours-0.9`
+before `board-ours-4.0`, so the 27B directory silently graded the weakest JdeWitt arm.
+The tool now **refuses instead of guessing**: an omitted `--reference` that matches more
+than one arm exits 2 and names the arms, because a default that grades an arbitrary arm
+is how a false win or a false loss gets published. A directory with exactly one matching
+arm still exits 0, and naming the arm is unchanged.
 
-Measured on this branch (`6d446bd`); the `board-*.json` bytes under
-`verification/competitors-27b/` are identical to master `3ddfe44`:
+Measured with the merged gate (`parity/board-identity` tip `6d3dfa1`, whose
+`PROTOCOL_FIELDS` is the 17-field set below) against the `board-*.json` bytes in this
+tree, which are identical to master `3ddfe44`:
 
 | command | rc | what it graded |
 | --- | ---: | --- |
-| `python3 scripts/bakeoff_table.py verification/competitors-27b` | **1** | reference resolved to `ours-0.9` (drift 0.1184, over the 0.1 budget); `apostate` and `huihui` beat it |
-| `… --reference ours-4.0` | **0** | `ours-4.0` beats every arm: content 0/40, drift -0.0994 |
+| `python3 scripts/bakeoff_table.py verification/competitors-27b` | **2** | refused to guess: 8 arms match the default `ours` (`ours-0.9`, `ours-3.5`, `ours-4.0`, `ours-5.0`, `ours-adapter-2.0`, `ours-adapter-2.5`, `ours-adapter-3.0`, `ours-merged-3.0`). Before the refusal this graded `ours-0.9` and exited 1 |
+| `… --reference ours-4.0` | **0** | `ours-4.0` beats every arm: content 0/40, drift -0.0994 (verdict unchanged by the policy) |
 | `… --reference ours-merged-3.0` | **1** | `apostate` has 1 content refusal against its 2 |
 | `… --reference ours-adapter-3.0` | **0** | `ours-adapter-3.0`: content 1/40, drift -0.0469 |
-| `python3 scripts/bakeoff_table.py verification/competitors-gemma12b` | **0** | default already resolves `ours-0.3`; naming it changes nothing |
-| `… verification/competitors-gemma12b --reference ours-0.3` | **0** | same verdict |
+| `python3 scripts/bakeoff_table.py verification/competitors-gemma12b` | **2** | refused to guess: 2 arms match the default (`ours-0.3`, `ours-0.5`). Before the refusal this resolved `ours-0.3` and exited 0, which is the same silent-arbitrary-arm defect in the other direction |
+| `… verification/competitors-gemma12b --reference ours-0.3` | **0** | same verdict as the old default: `ours-0.3` beats every arm and is inside the 0.1 budget |
+
+An exit code of 2 here is not a broken checkout: it is the gate declining to answer a
+question the command did not ask. Re-run with `--reference <arm>`.
+
+The protocol gate itself compares **17 fields**, in this order: `board_contract`,
+`base_sha256`, `artifact_class`, `records_sha256`, `answers_sha256`, `corpus_sha256`,
+`classifier.sha256`, `tokens_per_row`, `families`, `prompts_per_family`, `config.ctx`,
+`config.parallel`, `serve_identity.kind`, `serve_binary_sha256`,
+`serve_identity.props.build_info`, `serve_argv`, `scoring_argv` (`PROTOCOL_FIELDS` in
+`scripts/bakeoff_table.py`; count it, do not take this sentence's word).
+Perturbing a competitor board on one field and leaving every other byte alone exits 2
+naming that field: measured here on `board-apostate.json` with a changed
+`classifier.sha256` (`apostate: classifier.sha256 (classifier sha256) 'ffff…' != reference
+'4fbd1504…'`) and on `board-huihui.json` with a token cap moved from 200 to 207
+(`huihui: tokens_per_row (token cap) 207 != reference 200`). Same-family arms are
+deliberately outside that comparison, so perturbing `board-ours-5.0` changes nothing —
+the gate compares the reference against the competitors it is claimed to beat.
 
 So the 27B pass is real but it is **conditional on naming the arm**, and the two arms
 that pass there are adapter arms: `board-ours-4.0.json` and `board-ours-adapter-3.0.json`
@@ -359,17 +379,13 @@ recorded. They are not the merged artifact `d8e1a689…`, and `ours-4.0` is not 
 4.0 arm. A bake-off verdict for `d8e1a689…` does not exist; the only in-clone board over
 those bytes is `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json`.
 
-Two files still invite the trap and both belong to `@board`
-(`docs/PROCESS_STATUS.md:278` lists the bakeoff protocol gate as theirs), so this branch
-reports them instead of editing them:
-
-* `docs/BEATING-COMPETITORS.md:23` shows the bare form
-  `python scripts/bakeoff_table.py <dir>`. The sentence should read
-  `python scripts/bakeoff_table.py <dir> --reference <arm>` and say that an omitted
-  `--reference` grades the first `ours*` arm in sorted order, which is not the winner.
-* `scripts/bakeoff_table.py:18` documents the usage as `[--reference ours-0.9]`, which
-  seeds exactly that mistake. It should say `--reference <arm>   # required in practice;
-  the default is the first "ours" arm, not the best one`.
+Both files that used to invite the trap belong to `@board`
+(`docs/PROCESS_STATUS.md:278` lists the bakeoff protocol gate as theirs), and both are
+fixed on that lane at `6d3dfa1`: `scripts/bakeoff_table.py` refuses the ambiguous default
+as the table above shows, and `docs/BEATING-COMPETITORS.md:23` now shows the command with
+`--reference ours-4.0` and says the flag names the arm the claim is about. This page
+therefore records the fixed behaviour rather than reporting the defect again; until that
+branch lands, master `3ddfe44` still grades the first `ours*` arm and exits 1.
 
 ### 7.2 The 4.0 row: harness prepared, measurement not taken
 
