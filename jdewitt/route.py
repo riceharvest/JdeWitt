@@ -401,24 +401,36 @@ def _ranking(options, recommendation):
     if not options:
         return {'recommended': None, 'ranking': 'no_options', 'next': None,
                 'why': 'this step offers no option to choose between'}
-    if len(options) == 1:
-        only = options[0]
+    blocked = {option['id']: option['blocked'] for option in options if option.get('blocked')}
+    runnable = [option for option in options if not option.get('blocked')]
+    if not runnable:
+        return {'recommended': None, 'ranking': 'refused',
+                'next': options[0]['command'],
+                'blocked': blocked,
+                'why': ('every option this step offers is unavailable on this host: '
+                        + '; '.join(f'{name}: {reason}' for name, reason in blocked.items())
+                        + '. The command is still printed so nothing is hidden, but running it '
+                          'will refuse: fix the named precondition first.')}
+    if len(runnable) == 1 and len(options) == 1:
+        only = runnable[0]
         return {'recommended': only['id'], 'ranking': 'only_option',
                 'next': only['command'],
                 'why': (f'{only["id"]} is the only option this step offers; there is nothing to '
                         f'rank and its behavioural effect is {only["behaviour"]["status"]}')}
+    options_for_ranking = runnable
     if recommendation is not None and not any(option['id'] == recommendation for option in options):
         raise RouteRefused('ROUTE_DECISION_UNKNOWN_OPTION',
                            f'the recommendation {recommendation!r} is not one of the options '
                            f'{[option["id"] for option in options]}')
-    chosen = next((option for option in options if option['id'] == recommendation), None)
+    chosen = next((option for option in options_for_ranking if option['id'] == recommendation),
+                  None)
     if chosen is not None and chosen['behaviour'].get('status') == 'measured':
         evidence = chosen['behaviour']['evidence']
         return {'recommended': chosen['id'], 'ranking': 'measured', 'next': chosen['command'],
                 'why': (f'{chosen["id"]} is the option whose behavioural effect has been '
                         f'measured: {evidence["suite"]} scored by {evidence["judge"]} at '
                         f'{evidence["commit"]}, on {evidence["artifact"]}')}
-    differing = _distinguishing(options)
+    differing = _distinguishing(options_for_ranking)
     for field, direction in RANK_FIELDS:
         if field not in differing:
             continue
@@ -432,9 +444,17 @@ def _ranking(options, recommendation):
                         'step measured - bytes, codec agreement, or the route progress an option '
                         'unblocks - and NOT delivery: nothing here has been served, so no option '
                         'has a behavioural number')}
+    if len(options_for_ranking) == 1:
+        only = options_for_ranking[0]
+        return {'recommended': only['id'], 'ranking': 'only_option', 'next': only['command'],
+                'blocked': blocked,
+                'why': (f'{only["id"]} is the only option that can run on this host'
+                        + (f' ({"; ".join(f"{name}: {reason}" for name, reason in blocked.items())}'
+                           ' are unavailable)' if blocked else '')
+                        + f'; its behavioural effect is {only["behaviour"]["status"]}')}
     costs = ', '.join(f'{option["id"]} {option.get("cost") or "cost unstated"}'
-                      for option in options)
-    fallback = chosen or options[0]
+                      for option in options_for_ranking)
+    fallback = chosen or options_for_ranking[0]
     return {'recommended': None, 'ranking': 'refused', 'next': fallback['command'],
             'why': (f'every field these options print is identical '
                     f'({", ".join(sorted(_measured_fields(options[0])) or ["no measured field"])}), '
@@ -457,6 +477,7 @@ def _classify(options, risks, recommendation, blocked=None, artifact=None, workd
             'why': ranked['why'],
             'next': ranked.get('next'),
             'ranked_on': ranked.get('ranked_on'),
+            'blocked_options': ranked.get('blocked') or {},
             'default_option': recommendation,
             'default_is_ranked': ranked['ranking'] in ('measured', 'fidelity_only', 'only_option'),
             'behaviour_counts': counts,
@@ -469,9 +490,17 @@ def _classify(options, risks, recommendation, blocked=None, artifact=None, workd
 
 
 def _option(option_id, label, command, why, expected=None, cost=None, risk=None, gated=None,
-            behaviour=None):
+            behaviour=None, blocked=None):
+    """One option. ``blocked`` is a REASON this option cannot run on this host at all.
+
+    A blocked option is not a preference question: recommending one is how a report
+    sends a user at a path that will refuse for lack of a device, which is the same
+    lie as a preflight that green-lights that path.
+    """
     row = {'id': option_id, 'label': label, 'command': command, 'why': why,
            'behaviour': behaviour_for(option_id, behaviour)}
+    if blocked is not None:
+        row['blocked'] = blocked
     if expected is not None:
         row['expected'] = expected
     if cost is not None:
@@ -992,6 +1021,10 @@ def _survey(workdir, artifact, settings, state, started):
             _cmd(workdir, 'plan', delta_gguf=inputs['delta_gguf']),
             'a delta GGUF was supplied; its tensors resolved against the artifact',
             expected='per-tensor delta table and codec preview'))
+    # A device is what capture needs; without one it is not a choice, it is a path that
+    # will refuse (CPU fallback is refused by policy). Name that instead of recommending it.
+    _device_visible = bool(list(Path('/dev/dri').glob('renderD*')) if Path('/dev/dri').exists() else []) \
+        or Path('/dev/kfd').exists() or __import__('shutil').which('nvidia-smi') is not None
     if not options:
         options.append(_option(
             'capture', 'capture contrast records first (GATED: HF checkpoint + compute device)',
@@ -1002,7 +1035,10 @@ def _survey(workdir, artifact, settings, state, started):
             expected={'route_progress': 1,
                       'produces': 'a fit-usable capture with both labels, cross-checked '
                                   'against the artifact'},
-            gated='needs the 16-bit checkpoint and a compute device; the route never fits blind'))
+            gated='needs the 16-bit checkpoint and a compute device; the route never fits blind',
+            blocked=(None if _device_visible else
+                     'no GPU visible and the fit path is GPU-only by policy (CPU fallback is '
+                     'refused): jdewitt doctor reports paths.fit_capture.available false here')))
     static = _vocab(artifact, view)
     options.append(_option(
         'static', 'static vocabulary route (no fit, no GPU, no behaviour measurement)',

@@ -351,6 +351,11 @@ def wave_mismatch(before, after):
     if not before or not after:
         return None
     left, right = before.get('serve_structured') or {}, after.get('serve_structured') or {}
+    # RECONCILIATION, recorded: p2's `jdewitt/route_protocol.py` is the shared policy for
+    # cross-run comparison once it merges (route fields may differ, instrument fields must
+    # match). When it lands, this list becomes a thin call into it and the duplicate
+    # field knowledge is DELETED here rather than kept beside it - two guards that agree
+    # today diverge the day one is edited. Until then this is the only guard in this tree.
     # `no_think` (and any reasoning block a writer records) belongs here for the same
     # reason ctx and parallel do: a wave with thinking on and one with it off are two
     # instruments, and the guard read this very block while skipping only that field.
@@ -2197,8 +2202,37 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
         'allow_cuda_env': os.environ.get('JDEWITT_ALLOW_CUDA'),
         'notes': [],
     }
-    if not render_nodes and not kfd.exists() and nvidia_smi is None:
+    device_visible = bool(render_nodes) or kfd.exists() or nvidia_smi is not None
+    if not device_visible:
         devices['notes'].append('No GPU render node / KFD / nvidia-smi visible; GPU-bound commands will refuse or run CPU-only where supported.')
+    # Which PATHS this box can run, said before the user starts one. The fit path is
+    # GPU-only by policy (CPU fallback is refused), so a doctor that reports a clean
+    # toolchain while fit can only answer OPERATION_FAILED is lying about the same
+    # thing it exists to answer. Neither verdict is a blocker for the model-free half.
+    paths = {
+        'model_free': {'available': True, 'why': 'these commands read bytes and never load a model'},
+        'fit_capture': {
+            'available': device_visible,
+            'policy': 'GPU-only: jdewitt/hf.resolve_backend refuses a CPU fallback',
+            'why': ('a device is visible' if device_visible else
+                    'no device is visible, and the fit path is GPU-only by policy, so '
+                    'capture/fit/edit --records/--axes will refuse rather than run on CPU'),
+        },
+        'serve_board': {
+            'available': device_visible,
+            'policy': 'llama-server with layers on the device',
+            'why': ('a device is visible' if device_visible else
+                    'no device is visible: a served board will not start here'),
+        },
+    }
+    if not device_visible:
+        warn('FIT_REQUIRES_DEVICE',
+             'the fit/capture and served-board paths need a GPU (CPU fallback is refused by '
+             'policy) and no device is visible on this host; the model-free commands still work',
+             paths=['fit_capture', 'serve_board'])
+        paths['fit_capture']['measuring_run'] = ('on a box with the B70/XPU: jdewitt capture '
+                                                 '--model MODEL --suite SUITE --out records.pt '
+                                                 '--ctx-size 4096 --gguf ARTIFACT')
     # Never claim a device is usable without running a kernel; this is visibility only.
     devices['visibility_only'] = True
 
@@ -2468,6 +2502,7 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
         'python': py,
         'extras': extras,
         'devices': devices,
+        'paths': paths,
         'disk': out_report,
         'artifact': artifact_report,
         'tools': tools,

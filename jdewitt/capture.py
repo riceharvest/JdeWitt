@@ -243,6 +243,25 @@ def load_generating_model(factories, source, *, revision, dtype, device, trust_r
             try:
                 candidate = factory.from_pretrained(source, **kwargs).eval()
             except (ValueError, TypeError, RuntimeError, KeyError) as error:
+                # Decide WHICH LAYER FAILED before recording the attempt. An OOM or a
+                # missing device is an infrastructure failure, and reporting it as
+                # "no model factory loaded a generating model for this checkpoint" made
+                # a VRAM shortage look like a bad checkpoint: the user is told their
+                # file is wrong and gets no next step, while the real answer is "free
+                # VRAM" or "this path is GPU-only". Retrying the next factory on a full
+                # device is also what concatenated three OOM texts into one message.
+                device_failure = _device_failure(error)
+                if device_failure is not None:
+                    code, detail, advice = device_failure
+                    from .errors import BackendRefused
+                    raise BackendRefused(
+                        code,
+                        f'{detail} while loading {source} on {device!r}: this is an '
+                        f'infrastructure failure, NOT a bad checkpoint - nothing was '
+                        f'measured, so do not re-download or re-convert the file. {advice}',
+                        device=str(device), checkpoint=str(source),
+                        factory=factory.__name__, error=str(error)[:800],
+                        next=advice) from error
                 attempts.append(f"{factory.__name__}({attention or 'default'}): {error}")
                 continue
             if hasattr(candidate, "generate"):
@@ -252,7 +271,40 @@ def load_generating_model(factories, source, *, revision, dtype, device, trust_r
             del candidate
             break
     raise ValueError("no model factory loaded a generating model for this checkpoint: "
-                     + " | ".join(attempts[:4]))
+                     + " | ".join(attempts[:4])
+                     + (". Every attempt failed on load, not on the device: this is a "
+                        "checkpoint/source problem (arch, revision, remote-code or dtype), "
+                        "not an out-of-memory one"))
+
+
+# Text that means the DEVICE failed, not the checkpoint. Grouped so the diagnosis is a
+# declared rule rather than a substring someone guessed at the call site.
+OOM_MARKERS = ('out of memory', 'outofmemoryerror', 'out_of_device_memory',
+               'ur_result_error_out_of_device_memory', 'cannot allocate memory',
+               'cuda error: out of memory', 'xpu out of memory')
+DEVICE_MARKERS = ('no b70 xpu and no cuda backend present', 'cpu fallback is forbidden',
+                  'no cuda', 'device not found', 'no xpu', 'invalid device ordinal',
+                  'no kernel image is available')
+
+
+def _device_failure(error):
+    """(code, detail, advice) when the failure was the DEVICE, else None.
+
+    A device failure is never a statement about the file, and the two need different
+    next steps: free VRAM / attach a GPU versus re-download or re-convert.
+    """
+    text = f'{type(error).__name__}: {error}'.lower()
+    if any(marker in text for marker in OOM_MARKERS):
+        return ('DEVICE_OUT_OF_MEMORY',
+                'the device ran out of memory',
+                'free VRAM (another process, a smaller --ctx-size or fewer parallel slots), then '
+                'rerun; nothing about the checkpoint is implicated')
+    if any(marker in text for marker in DEVICE_MARKERS):
+        return ('DEVICE_UNAVAILABLE',
+                'no usable device for a model load',
+                'attach the B70/XPU (or opt into the CUDA test backend); the fit path is GPU-only '
+                'by policy and CPU fallback is refused, so this box cannot run it')
+    return None
 
 
 def _hook_factory(width, position, span_end):
