@@ -9,7 +9,7 @@ python3 -m jdewitt.methodparity.report_doc \
     --doc docs/METHOD-PARITY.md --check   # or --write
 ```
 
-**Measured at commit** `18d70847f01d9f56e083b78d949c0276f69e8827` — the numbers below are a statement
+**Measured at commit** `70dfb624005fc9904335dc8264bed9ca566e6d38` — the numbers below are a statement
 about that tree and that interpreter, not about the repo at any later commit.
 
 | runtime | value |
@@ -64,20 +64,20 @@ Three reads, all in residual space:
 
 | method | operator | adapter | recovery | layer 95% CI | retained | worst retained | seed spread | cost (ms) |
 |---|---|---|---|---|---|---|---|---|
-| `directional` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.09 |
-| `projected` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 0.10 |
-| `mpoa` | `jdewitt.methods.fit_directions` | shipped torch operator, CPU, via the lab | 0.9096 | 0.904–0.915 | 0.0408 | 0.0655 | 0.0000 | 549.76 |
-| `svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9137 | 0.908–0.920 | 0.0416 | 0.0667 | 0.0000 | 0.26 |
-| `whitened-svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.8474 | 0.829–0.865 | 0.0582 | 0.0957 | 0.0000 | 0.54 |
-| `som` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9116 | 0.907–0.916 | 0.0412 | 0.0615 | 0.0012 | 1.50 |
-| `leace` | `jdewitt.erasure.leace_factors` | numpy reference in jdewitt.methodparity.operators | 0.7488 | 0.734–0.763 | 0.0735 | 0.1272 | 0.0000 | 0.53 |
-| `nullspace` | `jdewitt.methods.nullspace_directions` | numpy reference in jdewitt.methodparity.operators | 0.9146 | 0.909–0.920 | 0.0411 | 0.0644 | 0.0000 | 0.15 |
-| `ara` | `jdewitt.methods.fit_ara` | shipped torch operator, CPU, via the lab | 0.2102 | 0.157–0.263 | 0.1002 | 0.1803 | 0.0850 | 677.80 |
-| `transport` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.8804 | 0.866–0.895 | 0.0322 | 0.0624 | 0.0000 | 3.12 |
-| `sae` | `jdewitt.sae_fit (train_sae, feature_table)` | shipped torch SAE trainer in jdewitt.sae_fit, CPU | 0.1651 | 0.102–0.228 | 0.0855 | 0.1432 | 0.0812 | 1070.01 |
-| `cones` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9130 | 0.909–0.917 | 0.0403 | 0.0629 | 0.0000 | 1.11 |
+| `directional` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.14 |
+| `projected` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 0.16 |
+| `mpoa` | `jdewitt.methods.fit_directions` | shipped torch operator, CPU, via the lab | 0.9096 | 0.904–0.915 | 0.0408 | 0.0655 | 0.0000 | 567.41 |
+| `svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9137 | 0.908–0.920 | 0.0416 | 0.0667 | 0.0000 | 0.29 |
+| `whitened-svd` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.8474 | 0.829–0.865 | 0.0582 | 0.0957 | 0.0000 | 0.81 |
+| `som` | `jdewitt.methods.fit_directions` | numpy reference in jdewitt.methodparity.operators | 0.9116 | 0.907–0.916 | 0.0412 | 0.0615 | 0.0012 | 1.62 |
+| `leace` | `jdewitt.erasure.leace_factors` | numpy reference in jdewitt.methodparity.operators | 0.7488 | 0.734–0.763 | 0.0735 | 0.1272 | 0.0000 | 0.63 |
+| `nullspace` | `jdewitt.methods.nullspace_directions` | numpy reference in jdewitt.methodparity.operators | 0.9146 | 0.909–0.920 | 0.0411 | 0.0644 | 0.0000 | 0.17 |
+| `ara` | `jdewitt.methods.fit_ara` | shipped torch operator, CPU, via the lab | 0.2102 | 0.157–0.263 | 0.1002 | 0.1803 | 0.0850 | 944.97 |
+| `transport` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.8804 | 0.866–0.895 | 0.0322 | 0.0624 | 0.0000 | 3.56 |
+| `sae` | `jdewitt.sae_fit (train_sae, feature_table)` | shipped torch SAE trainer in jdewitt.sae_fit, CPU | 0.1651 | 0.102–0.228 | 0.0855 | 0.1432 | 0.0812 | 932.69 |
+| `cones` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9130 | 0.909–0.917 | 0.0403 | 0.0629 | 0.0000 | 1.12 |
 | `reextract` | `this lab only` | numpy reference in jdewitt.methodparity.operators | 0.9135 | 0.909–0.918 | 0.0403 | 0.0611 | 0.0000 | 0.13 |
-| `router` | `jdewitt.moe.derive_router_axis` | shipped numpy operator in jdewitt.moe, via the lab | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 1.77 |
+| `router` | `jdewitt.moe.derive_router_axis` | shipped numpy operator in jdewitt.moe, via the lab | 0.9094 | 0.905–0.914 | 0.0386 | 0.0600 | 0.0000 | 1.78 |
 
 `directional` independent evidence: YES — independent: a different estimator on the same operands, and its numbers differ from every other row.
 
@@ -103,7 +103,7 @@ Three reads, all in residual space:
 
 `transport` independent evidence: YES — independent: a different estimator on the same operands, and its numbers differ from every other row.
 
-`sae` measures the shipped top-k SAE trainer on the planted residuals, per layer, CPU: held-out FVU against the same-rank PCA control, the refusal-vs-compliant feature contrast, and the shipped cos_to_axis that says whether the selected feature is a new thing or the contrast axis again. Its limit: two limits. The reads score the selected feature's decoder direction, not an ablation through a real model -- that behavioural half stays unmeasured. And the dictionary is trained at 150 steps on 24 rows per layer, far below any real SAE budget, which is why its held-out FVU loses to the same-rank PCA control on every layer: this is a measurement AT THIS BUDGET, not a verdict on SAE at scale.
+`sae` measures the shipped top-k SAE trainer on the planted residuals, per layer, CPU: held-out FVU against the same-rank PCA control, the refusal-vs-compliant feature contrast, and the shipped cos_to_axis that says whether the selected feature is a new thing or the contrast axis again. Its limit: the reads score the selected feature's decoder direction, not an ablation through a real model (that behavioural half stays unmeasured); and the dictionary is trained at 150 steps on 24 rows per layer -- far below any real SAE budget -- which is why its held-out FVU loses to the same-rank PCA control on every layer. This is a measurement AT THIS BUDGET, not a verdict on SAE at scale.
 
 `sae` independent evidence: YES — independent: the shipped readout puts its direction at most 0.39391 cosine from the contrast axis.
 
