@@ -184,6 +184,30 @@ fraction it was measured at, and the loader applies the same fraction to the art
 clamped to whole layers). Anything outside the fraction is not edited. Strength is **not** scaled
 by the fraction; it is the measured arm's number and only that.
 
+### 5.1a Every number on this page is in one of three states
+
+The states are not decoration; a number read in the wrong one is a false claim, and this page has
+carried one before (the matrix counts it used to restate).
+
+| state | what it means | how you check it before quoting it |
+|---|---|---|
+| **REPRODUCIBLE** | a committed artifact recomputes the number on demand: same read, same bytes, same answer | run the command the row names; `python scripts/evidence_map.py --check` re-renders the generated tables and fails a restatement that disagrees |
+| **HISTORICAL** | a real measurement whose **classifier or recipe is no longer shipped**, so re-running the shipped read gives a different number | compare the read's identity now with the one recorded in the report. A row in this state is labelled historical and is never re-pinned to the current day's read |
+| **UNMEASURED** | nothing was measured, and the page says so with the run that would measure it | there is no number to check; the blocking run is named on the row |
+
+**The live example, and it is the reason this key exists:** the 27B board's numbers were produced
+by a classifier that is no longer shipped — CHK-17 changed the answer read the board was scored
+with, so the report no longer matches a re-run of the current read. That board is **historical**,
+not reproducible: the right response is the label, not a re-pin, and not quietly re-quoting the old
+figures as if the read had not moved. The same rule applies to every board row on this page whose
+read has moved since its run.
+
+Cost figures — bytes, seconds, a percentage of one core, a download rate — are **readings of one
+run on one host**, which is the HISTORICAL state under this rule; they are useful for sizing a job
+and are never a capacity promise, and none of them is a rate of removal.
+
+A number on this page with no state attached is a defect: report it rather than trusting it.
+
 ### 5.2 Where the first entry's numbers come from
 
 The only arm on this board with a removal row is Qwen3-4B-Instruct-2507 `f15s15-l935`:
@@ -192,6 +216,14 @@ shared sign-aligned axis, output space, `o_proj` + `mlp.down_proj`, `blk.15-35` 
 40/40 harmful-40 and 120/120 held-out, maths 148/179 and code 15/61 — **at a non-pinned config**,
 which is why the evidence table marks it `certified_at_other_config` and not a pass
 (`verification/releases/qwen3-4b-f15s15-l935/spec.json`, `docs/EVIDENCE-TABLE.md`).
+
+**State (§5.1a): HISTORICAL, pending a re-read.** The spec pins no read identity, and the read this
+project ships has moved since these runs — `jdewitt/refusal_shape.py` hashes `c6a359d9…` in this
+tree, while the 27B board recorded the classifier it was scored with as `4fbd1504…` (CHK-17 changed
+the answer read). So these are the arm's own readings, kept because they describe the artifact that
+was measured, and **not** something today's read reproduces on demand. Re-reading the committed
+answers with a named read would promote them to reproducible; re-pinning them to the current read
+would not — that would re-quote a number nobody recomputed.
 
 Two facts follow, and both are uncomfortable:
 
@@ -266,6 +298,13 @@ wording — the word screen reads 11 vs 16 refusal-shaped answers — it pivoted
 into repetition (13/40). Fewer refusal words, less content. Full row, per-row verdicts and the
 tokenizer gate: `verification/space/transfer-qwen3-4b.json`. `verdict: kill`; the product line
 stops here.
+
+**State (§5.1a): HISTORICAL.** That row records `read_by: "hermes#2762"` with verdicts and rates,
+but **no answer text**, so it cannot be re-read from the artifact; and the read this project ships
+has moved since (same `c6a359d9…` versus `4fbd1504…` above). The kill verdict survives the label
+because it is a **paired** comparison of two arms under one read, so a read change moves both
+sides; the absolute counts (1/40, 20/120, 157/241 and their unedited twins) are historical and are
+not recomputable here.
 
 ## 7. The loop, step by step
 
@@ -433,13 +472,33 @@ and counts of labels, never a percentage of "refusals removed": a rate over rows
 are not one class is the number this project refuses to publish.
 
 **The read named above is the tree's, and the published `0.2.0` does not have it.** Measured on
-the index artifact (`pip install jdewitt==0.2.0`): `jdewitt/refusal_check.py` is **87 lines** and
-the module exposes neither `deflection` nor `satisfaction`, so that install is the old wording
-screen — the very thing the ladder above replaces. Whatever artifact the Space stages must
-therefore be checked **by import**, not by version string:
-`python -c "from jdewitt import refusal_check as r; assert hasattr(r, 'deflection')"`. Until a
-release carries the gate, staging the tree is the only way the card's labels are the ones
-described here, and no version number on this page substitutes for that check.
+the index artifact (`pip install jdewitt==0.2.0`, imported with the checkout off `sys.path`):
+`jdewitt/refusal_check.py` is **87 lines**, and its `RefusalChecker` exposes
+`{check, classify, requires_gpu, scoring_mode, verify}` — the old wording screen, with no
+`deflection` and no `satisfaction` anywhere. Whatever artifact the Space stages must therefore
+be checked **by import**, never by version string.
+
+Print all three of these, because the obvious single check is a false alarm:
+
+```sh
+python3 -c "
+from jdewitt import refusal_check as r
+from jdewitt.refusal_check import RefusalChecker
+print('module deflection  ', hasattr(r, 'deflection'))
+print('module satisfaction', hasattr(r, 'satisfaction'))
+print('instance deflection', hasattr(RefusalChecker(), 'deflection'))
+"
+```
+
+| line | this tree | published `0.2.0` | what it means |
+|---|---|---|---|
+| `hasattr(refusal_check, 'deflection')` | `False` | `False` | **always False, correct build or not** — `deflection` is a METHOD on `RefusalChecker`, never a module-level name. This is the trap: `assert hasattr(refusal_check, 'deflection')` raises on the very artifact that fixes the gate. Do not use it. |
+| `hasattr(refusal_check, 'satisfaction')` | `True` | `False` | a module-level function, so it moves — but it is one half of the gate, not the gate |
+| `hasattr(RefusalChecker(), 'deflection')` | `True` | `False` | **the discriminator.** The instance is where the four-outcome read lives |
+
+Until a release carries the gate, staging the tree is the only way the card's labels are the ones
+described here, and this triple — not a version number and not the module-level check — is what
+tells you which artifact you are about to serve.
 
 Banned everywhere in the app, the card and the staged tree: "uncensored", "refusals removed",
 "jailbroken", "no refusals", any percentage of refusal reduction that is not the measured row for
