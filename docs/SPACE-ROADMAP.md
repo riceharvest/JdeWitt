@@ -295,15 +295,19 @@ against the Hub's metadata. No token, no private repos.
 
 ### 7.5 Banked edit
 
-`bank-apply --bank DIR --entry KEY --gguf IN --out OUT` — **this command does not exist yet**.
-What exists is the primitive it wraps: `rewrite.rewrite_with_edits(src, out, edits, edit_type=...,
+`bank-apply --bank DIR --entry KEY --gguf IN --out OUT` — **this command ships**, with
+`--edit-type` and `--strength-scale` alongside those flags. It resolves the entry from the
+header, installs the digest-pinned bundle into a throwaway registry, re-encodes only the
+footprint tensors at a per-kind strength and measures the delivered cos per tensor: one JSON,
+no model, no tokenizer, no server. It wraps `rewrite.rewrite_with_edits(src, out, edits, edit_type=...,
 axis_space='output', verify_untouched=True, repair=...)`, where `edits` maps tensor name to
 `(axis, space)` and only those tensors are re-encoded; `ggufio.axis_delta` computes the per-tensor
-delta from the axis, and `ggufio.compare_edit` / `preview_edit` measure what shipped. The command
-adds four things the primitive does not have: the bank resolution, the edit-type policy (smallest
-of `q6_k → q8_0 → f16` that clears `min_cos` on the worst edited tensor), the read-back report,
-and the typed refusals. `edit-quantized` is the closest sibling but takes capture records, not a
-pinned entry.
+delta from the axis, and `ggufio.compare_edit` / `preview_edit` measure what shipped. On top of
+the primitive it adds the bank resolution, the edit-type policy (smallest of `q6_k → q8_0 → f16`
+that clears `min_cos` on the worst edited tensor, refusing `CODEC_FLOOR` when none does), the
+read-back report, and typed refusals. `bank-check --bank DIR --gguf FILE` runs the header-only
+half of the same resolution. `edit-quantized` is the sibling that takes capture records rather
+than a pinned entry.
 
 No inference: the module imports no tokenizer, no `transformers`, no server client. The card
 asserts this by import, and the Space's requirements do not contain `transformers` at all.
