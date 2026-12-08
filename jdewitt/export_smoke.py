@@ -367,8 +367,12 @@ def model_directory_smoke(directory, out=None, serve_command=None):
     return result
 
 
-def model_directory_command(args):
-    return model_directory_smoke(args.model_dir, args.out)
+# No `model_directory_command(args)` wrapper lives here on purpose. The `--model-dir`
+# flag belongs to no registered subparser -- the `export-smoke` parser defines the GGUF
+# operands only, and cli.py/arguments.py are not this lane's files to extend -- so a
+# handler with that signature would read an argument no parser can give it. The
+# directory half is reached from the `python -m jdewitt.export_smoke --model-dir` parser
+# below, which is the surface this module actually owns.
 
 
 if __name__ == '__main__':  # pragma: no cover - module entry point
