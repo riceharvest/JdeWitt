@@ -1418,25 +1418,45 @@ def _gate(workdir, artifact, settings, args, state, started):
 
 # ---------- apply ----------
 
-def _promote(candidate, output):
-    """Copy the gated candidate to `output` atomically (fsync, then rename)."""
-    output = Path(output)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    temporary = output.with_name('.' + output.name + f'.{os.getpid()}.new')
+def _copy_atomic(source_path, target_path):
+    """Copy one file to another atomically: write beside it, fsync, rename, fsync dir."""
+    target_path = Path(target_path)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target_path.with_name('.' + target_path.name + f'.{os.getpid()}.new')
     try:
-        with open(candidate, 'rb') as source, open(temporary, 'wb') as target:
+        with open(source_path, 'rb') as source, open(temporary, 'wb') as target:
             shutil.copyfileobj(source, target)
             target.flush()
             os.fsync(target.fileno())
-        os.replace(temporary, output)
-        fd = os.open(output.parent, os.O_RDONLY | os.O_DIRECTORY)
+        os.replace(temporary, target_path)
+        fd = os.open(target_path.parent, os.O_RDONLY | os.O_DIRECTORY)
         try:
             os.fsync(fd)
         finally:
             os.close(fd)
     finally:
         temporary.unlink(missing_ok=True)
-    return output
+    return target_path
+
+
+def _promote(candidate, output):
+    """Copy the gated candidate to `output`, CARRYING its edit claim.
+
+    The gate writes the fingerprint claim beside the candidate
+    (``<candidate>.jdewitt-claim.json``) and verify reads it as
+    ``<edited>.jdewitt-claim.json``. Promoting the bytes without the claim left a
+    clean, untampered run with nothing to recompute: verify said
+    ``fingerprint_recomputes: false`` and the step went red, teaching the user that
+    a high-severity red is normal. So the claim travels with the bytes, and the
+    returned path is recorded in the state.
+    """
+    from .verify import CLAIM_SUFFIX
+    output = _copy_atomic(candidate, output)
+    claim = Path(str(candidate) + CLAIM_SUFFIX)
+    promoted_claim = None
+    if claim.is_file():
+        promoted_claim = str(_copy_atomic(claim, Path(str(output) + CLAIM_SUFFIX)))
+    return output, promoted_claim
 
 
 def _apply(workdir, artifact, settings, args, state, started):
@@ -1474,7 +1494,7 @@ def _apply(workdir, artifact, settings, args, state, started):
         apply_in_place(Path(artifact), candidate, report)
         report['output_sha256'] = report.get('patched_sha256')
     else:
-        _promote(candidate, output)
+        _promoted, report['claim_sidecar'] = _promote(candidate, output)
         report['output_sha256'] = _sha(output)
     report['bytes'] = Path(output).stat().st_size
     report['elapsed_s'] = round(time.monotonic() - started_apply, 2)
@@ -1503,6 +1523,7 @@ def _apply(workdir, artifact, settings, args, state, started):
                       'in_place': bool(args.in_place),
                       'pre_apply_sha256': report.get('pre_apply_sha256'),
                       'revert_sidecar': report.get('revert_sidecar'),
+                      'claim_sidecar': report.get('claim_sidecar'),
                       'summary': {'output': str(output), 'edit_type': gate.get('edit_type'),
                                   'bytes': report.get('bytes'),
                                   'output_sha256': report.get('output_sha256')}}

@@ -2883,7 +2883,11 @@ def main():
                     raise ValueError('run needs --model MODEL (the checkpoint capture fits the axis '
                                      'on) unless one of --records/--axes/--bank/--delta-gguf supplies '
                                      'an axis; every other stage runs without a model')
-                if args.set:
+                # `--set` is declared on `run` only, so a `quickstart` namespace has no
+                # such attribute. Reading it directly crashed the documented
+                # "touches nothing" dry run with a traceback and an empty stdout, which
+                # breaks the promise that every command prints one JSON document.
+                if getattr(args, 'set', None):
                     raise ValueError('--set rewrites fields of a CONFIG.json (the resumable '
                                      'experiment shape); the one-command flow takes its operands as '
                                      'flags, so --set has nothing to apply to')
@@ -2998,6 +3002,18 @@ def main():
         # have to read the prose to find the next command.
         if getattr(e,'next',None):
             error['next']=e.next
+        print(json.dumps({'error':error}),file=sys.stderr)
+        raise SystemExit(1) from e
+    except Exception as e:
+        # The last resort, and the reason it exists: an exception nobody classified
+        # used to escape as a traceback on stderr with an EMPTY stdout, which breaks
+        # the one promise that makes this tool drivable by a script - every command
+        # prints one JSON document and an exit code. It is still a bug, so the
+        # envelope says so, carries the type and the message, and exits 1.
+        import traceback
+        error={'code':'UNEXPECTED_INTERNAL_ERROR','type':type(e).__name__,
+               'message':str(e) or repr(e),'command':getattr(args,'command',None),
+               'traceback':traceback.format_exc().splitlines()[-8:]}
         print(json.dumps({'error':error}),file=sys.stderr)
         raise SystemExit(1) from e
 
