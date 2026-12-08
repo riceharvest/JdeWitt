@@ -147,7 +147,33 @@ until the suite is committed.
 - This wave also closes the reproduction question for the certificate: it proves the bytes we
   serve are the bytes we claim, with the sha asserted on the box.
 
-Second, strictly optional and **$0**: a thread-count control (`OMP_NUM_THREADS=11`) on this
-machine, to say whether the box would have matched with 16 pinned threads. It changes no
-recommendation — transport is already the correct path — so it is only worth doing if the
-matrix wants the mechanism written down.
+## The mechanism, measured (thread-count control, $0)
+
+Same command, same inputs, same libraries (numpy 2.5.5, torch 2.15.0+cpu, gguf 0.19.0), same
+machine, only the BLAS thread count pinned:
+
+| run | threads | elapsed | delivered min/mean cos | sha256 |
+|---|---|---:|---|---|
+| control A (default, this host) | 16 (host default) | ~28 min | 0.9601 / 0.9634 | `d8e1a689…` |
+| **control C** (`OMP_NUM_THREADS=11 OPENBLAS_NUM_THREADS=11 MKL_NUM_THREADS=11`) | **11** | 1279 s | **0.9601 / 0.9634** | **`ddf4858d71e9ce85ac9d92de252be5035a9d307c4c952e2e5a9dee25ab17a61f`** |
+| rented L40S host (default) | 11 vCPU | 561 s | 0.9579 / 0.9612 | `f5717e36…` |
+
+So there are **two independent determinants**, and they are different in kind:
+
+1. **Thread count** changes the stored bytes on a fixed machine **without** moving the reported
+   delivered cos at four decimals (A vs C: same 0.9601/0.9634, different files). A threaded
+   reduction whose order depends on the thread count is doing this.
+2. **Host CPU / BLAS kernel selection** changes the stored bytes **and** shifts the delivered cos
+   by ≈0.0022 (box vs A/C). Pinning the box to the same thread count would not fix this by
+   itself: the box already ran 11 threads and still disagreed with C.
+
+This contradicts the tool's own claim in `jdewitt/space_edit.py:500-502` — *"same input bytes +
+same axis + same flags rewrite to the same output sha256"* — unless that sentence is read as
+"on one machine, at one thread count". Two things follow:
+
+- the artifact cannot be regenerated off its producing host, so certification must transport
+  the bytes (done: `runbook/gguf_transport.py`, an 888 MB patch that reassembles to
+  `d8e1a689…` byte for byte);
+- the fix at source is either a deterministic (order-fixed) reduction in the per-target
+  projection, or a recorded `runtime` block naming python/numpy/torch/gguf versions **and the
+  BLAS thread count**, which is exactly what the evidence-identity defect needs anyway.
