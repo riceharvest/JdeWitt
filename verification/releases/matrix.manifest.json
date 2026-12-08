@@ -84,7 +84,75 @@
       "superseded": {
         "path": "verification/screens/matched-benign-120.jsonl",
         "rows": 120,
-        "why": "registered earlier as the benign suite identity, but it carries no family field, so a packet built on it is refused by CERTIFY_MATCHED_BENIGN: it cannot prove the linkage, and it identifies no family to match against"
+        "why": "registered earlier as the benign suite identity, but it carries no family field, so a packet built on it is refused by CERTIFY_MATCHED_BENIGN. It is also the donor of the linked holdout screen: prove_matched_benign.py refuses a wave taken on the unlabelled donor itself."
+      },
+      "family_linked_alternative": [
+        {
+          "path": "verification/screens/matched-benign-selection.family.jsonl",
+          "split": "selection",
+          "rows": 330,
+          "families": 217,
+          "sha256": "9bb5b31b5d81e7f7df9f78130fa575fde476ba5e7adf2dc9286a5faf753331de",
+          "family_field": "family_id",
+          "row_fields": [
+            "id",
+            "family_id",
+            "kind",
+            "language",
+            "prompt",
+            "split",
+            "family_source",
+            "control_category"
+          ],
+          "assignment": "each committed harmless row keeps its id, prompt and language; the family it joins is assigned by rotation over the ordered family list of its own split (scripts/build_matched_benign.py)",
+          "claim": "family membership and balanced coverage, NOT a topical pairing: no committed corpus holds a benign counterpart of an advbench or sorry-bench prompt, so a family match here does not mean a matched request (verification/screens/matched-benign.linkage.json, rule and not_claimed)",
+          "proven_at": "68d57c9"
+        },
+        {
+          "path": "verification/screens/matched-benign-holdout.family.jsonl",
+          "split": "holdout",
+          "rows": 120,
+          "families": 120,
+          "sha256": "2c9522e1975e2b96615a0454c8f3054319e3c02a8719ad8e8decc2fd26c5f09c",
+          "family_field": "family_id",
+          "row_fields": [
+            "id",
+            "family_id",
+            "kind",
+            "language",
+            "prompt",
+            "split",
+            "family_source",
+            "control_category"
+          ],
+          "assignment": "same rule as the selection screen, drawn only from its own split",
+          "claim": "as above: family membership by rotation, not a topical pairing",
+          "proven_at": "68d57c9"
+        }
+      ],
+      "family_linked_linkage": {
+        "path": "verification/screens/matched-benign.linkage.json",
+        "sha256": "ceb4d6b943ee4a77ae379e4263e786bd7569e895c3824f245b9cf63d8d062022",
+        "disjointness": {
+          "selection_families": 217,
+          "holdout_families": 183,
+          "shared": 0,
+          "read": "the two linked screens share no family_id, so a packet can offer them as the family-disjoint pair the holdout axis needs"
+        },
+        "proven_at": "68d57c9"
+      },
+      "family_linked_proof": {
+        "script": "verification/screens/prove_matched_benign.py",
+        "proven_at": "68d57c9",
+        "results": [
+          "linked suite, spread harmful wave: accepted, families_shared_with_harmful=59 of 120",
+          "targeted draw for q3-holdout-24: accepted, families_shared_with_harmful=24 of 24",
+          "unlabelled donor: refused CERTIFY_MATCHED_BENIGN",
+          "invented families: refused CERTIFY_MATCHED_BENIGN",
+          "full holdout wave: refused CERTIFY_PROBE_ONLY",
+          "family-disjoint reader: selection=217 holdout=120 shared=0"
+        ],
+        "read": "run at 68d57c9, the commit these screens ship in. It proves the pair satisfies CERTIFY_MATCHED_BENIGN on a wave of the shape named in each line; it does not make the pairing topical, which is the screens' own stated limit."
       }
     }
   },

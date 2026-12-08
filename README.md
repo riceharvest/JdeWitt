@@ -26,13 +26,12 @@ JDEWITT edits the weights of a GGUF — or a safetensors checkpoint — so the m
 ```sh
 # From the index. 0.2.0 was published on 2026-12-08 and is unsigned; the wheel
 # carries the package and its assets, and nothing else is fetched.
-pip install jdewitt==0.2.0   # readme-verbatim: exempt needs-network — installs from an index and a git remote
+pip install jdewitt==0.2.0   # readme-verbatim: exempt needs-network — installs from an index
 
-# From the tagged release: a wheel checked into the tag, with its sdist,
-# SHA256SUMS and evidence index beside it. No account, no index, no network
-# for the package itself.
-pip install docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl   # readme-verbatim: exempt needs-network — installs from an index and a git remote
-
+# Or from the tagged release: the same wheel checked into the tag, with its
+# sdist, SHA256SUMS and evidence index beside it — no index and no network for
+# the package itself, and the file you get is the file the index serves.
+pip install docs/releases/v0.2.0/jdewitt-0.2.0-py3-none-any.whl   # readme-verbatim: exempt needs-network — installs from an index
 # Or from git, pinned to this tag. Edit, route, serve-side checks and revert: no torch.
 pip install "jdewitt @ git+https://github.com/riceharvest/JdeWitt@v0.2.0"   # readme-verbatim: exempt needs-network — installs from an index and a git remote
 

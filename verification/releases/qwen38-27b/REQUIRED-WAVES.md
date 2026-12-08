@@ -182,6 +182,17 @@ is over-refusal on a templated topic probe. The earlier
 `verification/screens/matched-benign-120.jsonl` is recorded as superseded: it carries
 no family field, so a packet built on it is refused.
 
+Two more benign screens are registered beside it (see
+`registered.benign.family_linked_alternative` in the manifest): the family-linked
+selection screen (330 rows, 217 families, `9bb5b31b…`) and holdout screen (120 rows,
+120 families, `2c9522e1…`), built by rotation over committed harmless rows rather than
+from derived prompts, with `shared: 0` families between them so they can serve as the
+family-disjoint pair. Their own limit is the opposite of this suite's: the row text is
+human-authored and unchanged, but the family a row joins is assigned by rotation, not
+by topic, so a family match there is a membership claim and not a matched request.
+`prove_matched_benign.py` accepts both shapes (59 of 120, 24 of 24) and refuses a wave
+taken on the unlabelled donor.
+
 This arm's benign wave therefore draws from the registered suite (60 of its rows are
 on the 20 selection families, 360 on the 120 holdout families). Run whichever screen
 the packet needs and record how many rows were graded; no packet may quote a benign

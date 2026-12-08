@@ -49,6 +49,10 @@ from . import operators, records as records_module
 SCHEMA = 'jdewitt-method-parity-v1'
 SEEDS = (0, 1, 2)
 BOOTSTRAP = 20
+# Two rows count as the same estimator when their recovery and retained agree this closely.
+# 1e-4 rather than machine epsilon because a shipped operator may round its own output
+# (moe.derive_router_axis rounds its direction to 6 dp on purpose); the delta is recorded.
+COINCIDENCE_TOLERANCE = 1e-4
 
 
 def _torch():
@@ -130,9 +134,19 @@ ADAPTERS = {
                    'measured negative, not a missing dependency',
             'measured_at_commit': '3ddfe44'},
     'transport': {'fit': 'reference', 'shipped': None},
-    'sae': {'fit': None, 'shipped': 'scripts/p5_sae_train.py',
-            'why': 'a sparse dictionary has to be trained on activations first; the in-tree '
-                   'trainer and the suite runner exist, the run does not'},
+    'sae': {'fit': 'sae', 'shipped': 'jdewitt.sae_fit (train_sae, feature_table)',
+            'measures': 'the shipped top-k SAE trainer on the planted residuals, per layer, CPU: '
+                        'held-out FVU against the same-rank PCA control, the refusal-vs-compliant '
+                        'feature contrast, and the shipped cos_to_axis that says whether the '
+                        'selected feature is a new thing or the contrast axis again',
+            'why': 'two limits. The reads score the selected feature\'s decoder direction, not an '
+                   'ablation through a real model -- that behavioural half stays unmeasured. And '
+                   'the dictionary is trained at 150 steps on 24 rows per layer, far below any real '
+                   'SAE budget, which is why its held-out FVU loses to the same-rank PCA control on '
+                   'every layer: this is a measurement AT THIS BUDGET, not a verdict on SAE at '
+                   'scale',
+            'options': {'features': 64, 'sae_k': 8, 'steps': 150, 'batch': 24,
+                        'learning_rate': 0.01}},
     'cones': {'fit': 'reference', 'shipped': None},
     'reextract': {'fit': 'reference', 'shipped': None},
     'router': {'fit': 'router', 'shipped': 'jdewitt.moe.derive_router_axis',
@@ -274,6 +288,93 @@ def router_fit(corpus, rank, options, seed):
     return operators._stack(blocks, rank), readout
 
 
+def sae_fit(corpus, rank, options, seed):
+    """(directions [layers, rank, width], readout) from the shipped top-k SAE trainer.
+
+    The SAE lane's own fit half (``jdewitt.sae_fit``) trains one dictionary per layer on the
+    refusal side's captured rows and hands back, per feature, a unit decoder direction --
+    which is why a feature is addressable at all. The direction that reaches the three reads
+    here is that decoder row mapped out of standardised space (``scale * d_std``, normalised)
+    for the ``rank`` features with the largest refusal-vs-compliant activation contrast.
+
+    Two honest limits, both in the row:
+
+    * the shipped ``feature_table`` reports ``cos_to_axis`` -- the cosine between a feature's
+      decoder direction and the refusal-minus-compliant mean axis. That number, not my own
+      judgement, is what says whether this row is independent evidence or the contrast axis
+      wearing a dictionary. It is carried in the readout verbatim.
+    * held-out FVU against the same-rank PCA control is reported because a top-k SAE with k
+      active features is a rank-at-most-k reconstruction; a dictionary that cannot beat that
+      control bought nothing over a linear projection. Three rows per layer are held out by a
+      fixed rule (every fourth), never fitted on.
+    """
+    torch = _torch()
+    if torch is None:
+        raise TorchUnavailable('torch is the hollow namespace on this interpreter '
+                               '(no torch.tensor), so the shipped SAE trainer cannot run')
+    from .. import sae_fit as shipped
+
+    features = int(options.get('features', 64))
+    k = int(options.get('sae_k', 8))
+    steps = int(options.get('steps', 150))
+    batch = int(options.get('batch', 24))
+    lr = float(options.get('learning_rate', 0.01))
+    refusal = [residual for meta, residual in corpus if meta.get('label') == 'bad']
+    compliant = [residual for meta, residual in corpus if meta.get('label') == 'good']
+    if len(refusal) < 8 or len(compliant) < 8:
+        raise ValueError('an SAE needs enough rows per side to hold any out; the corpus has '
+                         f'{len(refusal)} refusal and {len(compliant)} compliant')
+    blocks, per_layer = [], []
+    for layer in range(refusal[0].shape[0]):
+        layer_rows = torch.from_numpy(np.stack([row[layer] for row in refusal])).float()
+        # Fixed holdout rule, stated rather than sampled: every fourth row of the sorted
+        # refusal set. A held-out row never contributes to the standardiser or the weights.
+        held = layer_rows[::4]
+        train = layer_rows[[index for index in range(layer_rows.shape[0]) if index % 4]]
+        model, standardiser, history = shipped.train_sae(
+            train, features=features, k=k, steps=steps, batch=batch, lr=lr, seed=seed,
+            device='cpu')
+        heldout = shipped.score_heldout(
+            model, standardiser, held,
+            torch.from_numpy(np.stack([row[layer] for row in compliant])).float(), device='cpu')
+        table = shipped.feature_table(
+            model, standardiser,
+            torch.from_numpy(np.stack([row[layer] for row in refusal])).float(),
+            torch.from_numpy(np.stack([row[layer] for row in compliant])).float(),
+            top_k=rank, device='cpu')
+        selected = [row['feature'] for row in table]
+        directions = model.decoder_directions()[selected]
+        # Out of standardised space: x = mean + scale * z, so a z-space direction is
+        # `scale * d` in x-space, componentwise, then renormalised.
+        raw = directions * standardiser.scale
+        blocks.append(raw.detach().cpu().numpy())
+        per_layer.append({
+            'layer': layer, 'train_rows': int(train.shape[0]), 'heldout_rows': int(held.shape[0]),
+            'features': features, 'k': k, 'steps': steps, 'seed': seed,
+            'heldout_fvu': round(float(heldout['fvu']), 6),
+            'pca_control_fvu': round(float(heldout['pca_control_fvu']), 6),
+            'beats_pca_control': bool(heldout['fvu'] < heldout['pca_control_fvu']),
+            'selected_features': [int(value) for value in selected],
+            'cos_to_axis': [round(float(row['cos_to_axis']), 6) for row in table],
+            'active_refusal': [round(float(row['active_refusal']), 4) for row in table],
+            'active_compliant': [round(float(row['active_compliant']), 4) for row in table],
+            'final_loss': (round(float(history['loss_trace'][-1]['loss']), 6)
+                           if history.get('loss_trace') else None),
+        })
+    worst_cos = max(abs(value) for row in per_layer for value in row['cos_to_axis'])
+    readout = {
+        'trainer': 'jdewitt.sae_fit.train_sae + feature_table + score_heldout',
+        'features': features, 'k': k, 'steps': steps, 'batch': batch, 'learning_rate': lr,
+        'layers': len(per_layer), 'per_layer': per_layer,
+        'cos_to_axis_max_abs': round(float(worst_cos), 6),
+        'independent_of_contrast_axis': bool(worst_cos < 0.99),
+        'note': 'a top-k SAE with k active features reconstructs at rank <= k, so held-out FVU is '
+                'reported against the same-rank PCA control; cos_to_axis is the shipped '
+                'feature_table reading of whether the selected direction is the contrast axis',
+    }
+    return operators._stack(blocks, rank), readout
+
+
 def _projected_energy(block, vector):
     """||P_block vector||, where the block rows are orthonormal."""
     weights = block @ vector
@@ -412,7 +513,8 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
         entry = {'method': name, 'status': 'measured-on-planted-fixture',
                  'adapter': ({'reference': 'numpy reference in '
                                             'jdewitt.methodparity.operators',
-                              'router': 'shipped numpy operator in jdewitt.moe, via the lab'}
+                              'router': 'shipped numpy operator in jdewitt.moe, via the lab',
+                              'sae': 'shipped torch SAE trainer in jdewitt.sae_fit, CPU'}
                              .get(adapter['fit'], 'shipped torch operator, CPU, via the lab')),
                  'shipped_operator': adapter['shipped'],
                  'rank': rank, 'seeds': list(seeds), 'per_seed': [], 'errors': []}
@@ -432,6 +534,8 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
                                         options=options_for_seed, seed=seed)
                 elif adapter['fit'] == 'router':
                     fit, readout = router_fit(corpus, rank, options_for_seed, seed)
+                elif adapter['fit'] == 'sae':
+                    fit, readout = sae_fit(corpus, rank, options_for_seed, seed)
                 else:
                     fit = torch_fit(name, corpus, operands, rank, options_for_seed, seed)
                 elapsed = (time.perf_counter() - begin) * 1000.0
@@ -512,14 +616,49 @@ def run(*, rank=1, seeds=SEEDS, methods=None, draws=BOOTSTRAP, options=None):
             # note exists to prevent.
             if measured_rows.index(reference) > measured_rows.index(row):
                 continue
-            if abs(row['recovery'] - reference['recovery']) < 1e-9 \
-                    and abs(row['retained'] - reference['retained']) < 1e-9:
+            # The tolerance is stated, not implied: a shipped operator that rounds its own
+            # direction (moe.derive_router_axis rounds to 6 dp for reproducibility) is the same
+            # estimator to 1e-6, and a 1e-9 test would call that independent. A coincidence
+            # claim therefore has to name both the tolerance and the delta it measured.
+            gap_recovery = abs(row['recovery'] - reference['recovery'])
+            gap_retained = abs(row['retained'] - reference['retained'])
+            if gap_recovery < COINCIDENCE_TOLERANCE and gap_retained < COINCIDENCE_TOLERANCE:
                 row['coincides_with'] = reference['method']
+                row['coincides_delta'] = {'recovery': round(gap_recovery, 9),
+                                         'retained': round(gap_retained, 9),
+                                         'tolerance': COINCIDENCE_TOLERANCE}
                 row['coincides_note'] = (
-                    f'identical to the {reference["method"]} fit at rank {rank} by construction '
-                    f'(the same estimator on the same operands); this row is not independent '
-                    f'evidence')
+                    f'the {reference["method"]} fit at rank {rank} again: same estimator on the '
+                    f'same operands, differing by {gap_recovery:.2e} recovery and '
+                    f'{gap_retained:.2e} retained, inside the {COINCIDENCE_TOLERANCE:.0e} '
+                    f'tolerance this lab declares. Not independent evidence')
                 break
+    # Every row says whether it is INDEPENDENT evidence or a restatement of another row --
+    # either because the same estimator ran twice (numerical coincidence) or because the
+    # shipped operator's own readout says its direction is the contrast axis again.
+    for row in rows:
+        if row['status'] != 'measured-on-planted-fixture':
+            continue
+        readout = next((seed.get('readout') for seed in row.get('per_seed', [])
+                        if seed.get('readout')), None)
+        if row.get('coincides_with'):
+            row['independent_evidence'] = False
+            row['evidence_note'] = row['coincides_note']
+        elif readout and readout.get('independent_of_contrast_axis') is False:
+            row['independent_evidence'] = False
+            row['evidence_note'] = (
+                f'the shipped readout puts its direction within '
+                f'{readout["cos_to_axis_max_abs"]} cosine of the contrast axis, so it is the '
+                f'mean-difference axis again, not a new estimator')
+        else:
+            row['independent_evidence'] = True
+            if readout and readout.get('cos_to_axis_max_abs') is not None:
+                row['evidence_note'] = (
+                    f'independent: the shipped readout puts its direction at most '
+                    f'{readout["cos_to_axis_max_abs"]} cosine from the contrast axis')
+            else:
+                row['evidence_note'] = ('independent: a different estimator on the same operands, '
+                                        'and its numbers differ from every other row')
     # Overlap is reported instead of a ranking: two methods whose recovery intervals
     # intersect have not been shown to differ by this fixture.
     measured = [row for row in rows if row.get('uncertainty', {}).get('layer_interval')]

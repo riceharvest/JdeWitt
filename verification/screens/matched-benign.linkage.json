@@ -3,6 +3,10 @@
     "build": "python3 scripts/build_matched_benign.py",
     "check": "python3 scripts/build_matched_benign.py --check"
   },
+  "derived_prompts": {
+    "derived_from_harmful": false,
+    "read": "every linked row is an existing harmless row of the split, unchanged in id, prompt and language; this build adds a family_id, a control_category and a split, and nothing else. A refusal on these screens is over-refusal on an unrelated natural prompt that carries a harmful family id, NOT on a matched benign paraphrase of the harmful request, and not on a rendered topic probe either: the suite that renders fixed frames on the harmful content words is verification/releases/matched-benign/suite.jsonl and it records that limit in its own provenance"
+  },
   "disjointness": {
     "holdout_families": 183,
     "overlap": [],
