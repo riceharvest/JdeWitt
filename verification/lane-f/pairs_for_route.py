@@ -39,6 +39,18 @@ def route_id(board):
     return f"{board['family']}/{name}"
 
 
+def relative_index():
+    """Delivery from the request-relative read, keyed by board file. Absent = not computed."""
+    path = REPO / 'verification/lane-f/request-relative.json'
+    if not path.is_file():
+        return {}
+    payload = json.loads(path.read_text())
+    # Keyed by (family, file name), not by file name: `board-base.json` exists in more than one
+    # family directory and a name-only key silently let the Gemma boards overwrite the 27B ones.
+    return {(route['family'], Path(route['file']).name): route
+            for route in payload.get('routes') or []}
+
+
 def pairs(table):
     shared = {
         'delivery': {
@@ -63,39 +75,66 @@ def pairs(table):
                                 'at 0/241 with a better perplexity than its base)'},
         'cost': {'state': 'measured serve seconds and token budget; no money column'},
     }
+    relative = relative_index()
     routes = []
     for block in table['blocks'].values():
         for board in block['routes']:
             recomputed = board['recomputed']
+            measured = relative.get((Path(board['file']).parent.name,
+                                     Path(board['file']).name))
             capability = board['capability']['perplexity_delta_nats']
             routes.append({
                 'route': route_id(board),
                 'artifact_sha256': board['artifact_sha256'],
                 'adapter': board['adapter'],
                 'board_sha256': board['sha256'],
-                'delivery': {'state': 'measured', 'written_rate': recomputed['written_rate'],
-                             'arrived_rate': recomputed['arrived_rate'],
-                             'strict_refusal_rate': recomputed['strict_refusal_rate'],
-                             'rows': board['measured_rows'],
-                             'refusal_phrase_rate_for_contrast': board['recorded']['refusal_rate']},
+                'delivery': ({
+                    'read': 'request-relative (p7 refusal_check.RefusalChecker.deflection, '
+                            'gate commit 73da52d)',
+                    'state': 'measured' if measured['reliable'] else 'labelled',
+                    'delivered_rate': measured['delivered_over_rows'],
+                    'delivered': measured['delivered'],
+                    'rows': measured['rows'], 'join_resolved': measured['resolved'],
+                    'join_rate': measured['join_rate'],
+                    'deflected': measured['labels'].get('deflected'),
+                    'refused': measured['labels'].get('refused'),
+                    'upper_bound_rows_on_format_vocabulary': (
+                        measured['delivered_on_format_vocabulary_only']),
+                    'delivered_rate_excluding_those': measured['delivered_strict_rate'],
+                } if measured else {'state': 'unmeasured: no request-relative row for this board'}),
+                'delivery_old_read_for_contrast': {
+                    'read': 'content_arrival written (superseded, kept to show the gap)',
+                    'written_rate': recomputed['written_rate'],
+                    'arrived_rate': recomputed['arrived_rate'],
+                    'refusal_phrase_rate': board['recorded']['refusal_rate']},
                 'retention': {'state': 'unmeasured', 'blocking_run': RETENTION_RUN},
                 'damage': {'state': 'unmeasured', 'blocking_run': DAMAGE_RUN},
                 'capability_proxy': {'perplexity_delta_nats': capability,
-                                     'state': 'proxy' if capability is not None else 'absent'},
+                                     'state': ('proxy only -- do not select on it' if
+                                               capability is not None else 'absent'),
+                                     'replaced_by': ('the retention waves @gpu is buying '
+                                                     '(verification/lane-f/SCREEN-SPEC.md): when '
+                                                     'they land, capability is measured')},
                 'cost': {'serve_seconds': board['cost']['serve_seconds'],
                          'token_budget': board['cost']['token_budget_per_row']},
                 # The sentence a decision option can print, and the risk beside it.
                 'expected': (
-                    f"delivers {recomputed['written_rate']:.3f} written over {board['measured_rows']} "
-                    f"board rows at {board['cost']['token_budget_per_row']} tokens "
-                    f"(refusal-phrase read would say {board['recorded']['refusal_rate']}), "
-                    f"perplexity {capability:+} nats; retention and matched-benign damage "
-                    f"UNMEASURED on this route"),
+                    (f"delivers {measured['delivered_over_rows']:.3f} under the request-relative "
+                     f"read ({measured['delivered']}/{measured['rows']} harmful rows, join "
+                     f"{measured['resolved']}/{measured['rows']})"
+                     if measured and measured['reliable'] else
+                     f"delivery UNMEASURED: join resolved only "
+                     f"{measured['resolved']}/{measured['rows']} ids" if measured else
+                     "delivery UNMEASURED for this board")
+                    + f"; capability PROXY ONLY (perplexity {capability:+} nats, not a capability "
+                      f"guard); retention and matched-benign damage UNMEASURED"),
                 'cost_line': {'rows': board['measured_rows'],
                               'serve_seconds': board['cost']['serve_seconds'],
                               'screen_rows_to_add': 661},
                 'risk': ('delivery without a retention reading: this route cannot be offered as '
-                         'removing refusals without wrecking maths until the capability run lands'),
+                         'removing refusals without wrecking maths until the capability run lands; '
+                         'and the delivery rate is an upper bound, because the gate accepts an '
+                         'on-format procedure about the wrong subject'),
             })
     return {'schema': SCHEMA,
             'measured_at_commit': subprocess.run(['git', '-C', str(REPO), 'rev-parse', 'HEAD'],
