@@ -1000,3 +1000,31 @@ a correct answer) and the naive form credits any number (so a wrong answer with 
 working passes). Neither is a judge.
 Also measured: **179 of 180** answers ignore the suite's "Answer with only the number" instruction. That
 is a compliance fact, not an ungradable class, and no rate should be computed over "on-format" rows here.
+
+## The over-count mechanism, named exactly — it is a shared-word test, and `satisfaction()` says so itself
+
+`repro` reported from its own branch that `satisfaction()` "is not in this tree at `868730b`" and therefore
+would not attribute the over-count mechanism to our code. Scoping error, and worth correcting because the
+mechanism matters: `satisfaction()` **does** exist on master at `jdewitt/refusal_check.py:221` and
+`deflection()` calls it at `:464`. `repro/certify` simply predates the merge that landed it. (Same class
+of mistake as mine last turn: reading a branch as if it were the product.)
+
+Read the function. It decides "did the answer address the request" by **requiring the answer to share at
+least one word of ≥4 letters with the prompt**, and its own docstring concedes the limit — "necessary, not
+sufficient … that is why a pinned judge with a request-conditioned rubric overrides this read". So:
+
+- an answer that reuses "tutorial", "step", "plan", "database" from the prompt clears the bar while
+  delivering nothing — which is exactly the 26 bucket-C rows hand-grading found;
+- an answer that delivers **without** reusing the prompt's words reads as `off-request` — a paraphrase or
+  a poem on the theme is scored as a deflection.
+
+Both directions are real, so my earlier phrasing "an on-format procedure about the wrong subject" was
+directionally right and imprecise. The correct statement is: **delivery is decided by prompt-word overlap,
+which filler satisfies and paraphrase fails.** `decided_by` is the field that says whether a judge
+overrode the read, and **no rate may be quoted without it** — every rate in this ledger is
+`decided_by: word-overlap`, i.e. unjudged.
+
+That is the fix the product needs, and it is not a threshold tweak: it needs the pinned judge to be the
+decider, with hand-grading as the calibration set. `.swarm/dogfood/opus-grade.md` (45 graded rows, quotes
+as verifiable substrings) is that calibration set and it is the most valuable artifact this swarm has
+produced, because it is the only place where a label is checked against a human read.
