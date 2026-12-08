@@ -60,9 +60,180 @@ def cli_command(*args):
     return module_command(ENTRY_MODULE, *args)
 
 
+# Which artifact metadata field a command's own reader needs. This is the one place
+# that says "this command cannot apply to that artifact", so the advertisement, the
+# refusal and the audit read the same table instead of guessing at each other. Only
+# commands whose loader was read out of the module are listed; an unlisted command
+# behaves exactly as before rather than inheriting a guess.
+#
+# Each row names the fields the command's own reader raises on, taken from that
+# module: ``vocabremap.read_tokenizer`` wants ``tokenizer.ggml.tokens``, and
+# ``vocab_delete`` additionally raises ``no tokenizer.ggml.token_type entry``
+# (jdewitt/vocabdelete.py:752). ``vocab-repair`` is deliberately absent: its
+# ``--revert`` path restores bytes from a sidecar and reads no token table, so a
+# blanket requirement would refuse a revert that works.
+METADATA_REQUIREMENTS = {
+    'vocab-centroid': ('tokenizer.ggml.tokens',),
+    'vocab-conjugate': ('tokenizer.ggml.tokens',),
+    'vocab-delete': ('tokenizer.ggml.tokens', 'tokenizer.ggml.token_type'),
+    'vocab-onset-orth': ('tokenizer.ggml.tokens',),
+    'vocab-remap': ('tokenizer.ggml.tokens',),
+    'grammar': ('tokenizer.ggml.tokens',),
+}
+
+# Commands whose own report can resolve the table against a vocabulary without a
+# weights operand (`vocab-remap --list`). The repair sentence may only name a flag
+# the command actually has, or it would advertise a line that refuses.
+LIST_PROBE = ('vocab-remap',)
+
+# Flags whose value is the artifact a next command reads or edits.
+ARTIFACT_OPERANDS = ('--weights', '--artifact', '--gguf')
+
+METADATA_CODE = 'ARTIFACT_METADATA_MISSING'
+
+_FIELDS = {}
+
+
+def artifact_fields(artifact):
+    """The GGUF header's metadata field names; no tensor is read. Cached per path.
+
+    ``None`` means "not answerable" (absent, unreadable, not a GGUF, or gguf-py not
+    installed). That is deliberately different from an empty set: a preflight that
+    cannot measure must not report a missing field, because the next step would then
+    be to "fix" an artifact nobody looked at.
+    """
+    path = str(artifact)
+    if path in _FIELDS:
+        return _FIELDS[path]
+    try:
+        from gguf import GGUFReader
+        fields = set(GGUFReader(path).fields)
+    except Exception:
+        fields = None
+    _FIELDS[path] = fields
+    return fields
+
+
+def missing_metadata(artifact, command):
+    """Fields ``command`` needs that ``artifact`` does not carry (empty when unknown)."""
+    required = METADATA_REQUIREMENTS.get(command)
+    if not required or artifact is None:
+        return []
+    fields = artifact_fields(artifact)
+    if fields is None:
+        return []
+    return [name for name in required if name not in fields]
+
+
+def artifact_gap(artifact, command):
+    """``(path, missing)`` for the first artifact that lacks a required field, else None.
+
+    ``--artifact`` is repeatable on ``vocab-remap``, so the operand can arrive as a
+    list. The gap is then reported against the file that has it, never against the
+    list, because the fix is a different path and not a different flag.
+    """
+    for operand in (artifact if isinstance(artifact, (list, tuple)) else (artifact,)):
+        missing = missing_metadata(operand, command)
+        if missing:
+            return str(operand), missing
+    return None
+
+
+def metadata_repair(command, missing, artifact):
+    """What to do about it, in one sentence a caller can act on.
+
+    The fix names a flag only when the command has it: ``--list`` exists on
+    ``vocab-remap`` and not on the row writers, and a repair that suggests a flag the
+    parser rejects would be the same defect one step further along.
+    """
+    repair = (f'point --weights/--artifact/--gguf at a GGUF whose header carries '
+              f'{" and ".join(missing)} ({artifact} does not)')
+    if command in LIST_PROBE:
+        repair += f', or run `{command} --list` against a vocabulary that has them'
+    return repair
+
+
+def line_command(line):
+    """The jdewitt subcommand a resolved next line runs, or None."""
+    if not isinstance(line, str):
+        return None
+    parts = shlex.split(line.split('  #', 1)[0])
+    try:
+        index = parts.index('-m')
+    except ValueError:
+        return None
+    return parts[index + 2] if len(parts) > index + 2 else None
+
+
+def line_artifact(line):
+    """The artifact path a resolved next line names on an artifact operand, or None."""
+    if not isinstance(line, str):
+        return None
+    parts = shlex.split(line.split('  #', 1)[0])
+    for index, part in enumerate(parts):
+        if part in ARTIFACT_OPERANDS and index + 1 < len(parts):
+            return parts[index + 1]
+    return None
+
+
+def line_blocker(line):
+    """None when the line can run against the artifact it names, else the named block.
+
+    ``{'code', 'command', 'artifact', 'missing', 'message', 'repair'}``: the field
+    that is absent, the file that lacks it, and what to do. A line whose artifact is
+    absent, unreadable or unknown to gguf-py returns None — see :func:`artifact_fields`.
+    """
+    gap = artifact_gap(line_artifact(line), line_command(line))
+    if gap is None:
+        return None
+    command, (artifact, missing) = line_command(line), gap
+    return {'code': METADATA_CODE, 'command': command, 'artifact': artifact,
+            'missing': missing,
+            'message': f'{command} reads {" and ".join(missing)} from {artifact}, which that '
+                       f'artifact does not carry, so the command cannot run on it',
+            'repair': metadata_repair(command, missing, artifact)}
+
+
+def with_requirement(line):
+    """A next line, annotated with the artifact field its own operand cannot supply.
+
+    The note goes AFTER the quoted command (:func:`with_comment` keeps it out of
+    argv), so the line still parses and still runs. What it no longer does is promise
+    a command that will refuse the moment it is pasted: the missing field and the fix
+    are on the same line as the command. A line with no blocker comes back unchanged.
+    """
+    blocker = line_blocker(line)
+    if blocker is None:
+        return line
+    return with_comment(line, f'needs {", ".join(blocker["missing"])}, which '
+                              f'{blocker["artifact"]} does not carry: {blocker["repair"]}')
+
+
+def require_metadata(artifact, command):
+    """The typed refusal for a command whose artifact lacks a field it reads.
+
+    Called before the command's own loader, which would otherwise raise a bare
+    ``ValueError`` that the CLI flattens to INPUT_ERROR — an agent cannot branch on
+    that and a user cannot tell a missing field from a bad flag.
+    """
+    gap = artifact_gap(artifact, command)
+    if gap is None:
+        return
+    artifact, missing = gap
+    from .errors import EditRefused
+    raise EditRefused(METADATA_CODE,
+                      f'{command} reads {" and ".join(missing)} from {artifact}, which that '
+                      f'artifact does not carry. {metadata_repair(command, missing, artifact)}')
+
+
 def cli_line(*args):
-    """Shell-quoted jdewitt CLI command under the current interpreter."""
-    return shlex.join(cli_command(*args))
+    """Shell-quoted jdewitt CLI command under the current interpreter.
+
+    A line whose artifact operand cannot satisfy its command comes back with that
+    requirement named on it (see :func:`with_requirement`). Resolving a next command
+    includes saying whether this artifact can carry it out.
+    """
+    return with_requirement(shlex.join(cli_command(*args)))
 
 
 def module_form(line):

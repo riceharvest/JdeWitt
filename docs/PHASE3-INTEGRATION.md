@@ -135,6 +135,7 @@ printing the help for a human to read. Three new report keys:
 | `arguments_missing` | a dest a dispatch branch (or the handler it calls, one hop into the module, including helpers it passes `args` to) reads, that the branch's own parser never defines |
 | `entry_points_missing` | a module-level `X_command(args)` no registered parser reaches: neither imported by a module `cli.main()` dispatches to, nor wired to its own `python -m jdewitt.<module>` parser |
 | `next_unparsable` / `next_checked` | every `next` value, every `decision.options[].command` and every worked example in `commands.workflows`, produced by a real model-free run, split with `shlex` and passed to the live parser |
+| `next_unsatisfiable` / `next_requirement_checked` | of those lines, the ones that name an artifact-operand command needing a token-table field: the line must either run against the artifact its own operand names or say on the line which field is absent (see "Next lines must run" below) |
 
 `next_checked` is 38 on this tree and `next_unparsable` is `[]`. Current report:
 
@@ -148,8 +149,13 @@ subparsers 140   help_ok 140   commands_covered 140
 next_documented [capture tune edit route ablagent-import edit-quantized hub-census
                  quickstart run doctor export-smoke]   next_missing []
 loop_schemas_missing []   next_bare_prefixes []   model_import_attempts []
-arguments_missing []      entry_points_missing []   next_checked 38   next_unparsable []
+arguments_missing ["edit: conditional_spec"]   entry_points_missing []   next_checked 38   next_unparsable []
+next_requirement_checked 2   next_annotated 2   next_unsatisfiable []
 ```
+
+The `arguments_missing` row is the pre-merge state described under "Gate state in
+each configuration": `edit`'s handler reads `args.conditional_spec` and the
+declaration lives on p1's branch, not this one.
 
 Each check was proven able to fail before it was trusted — the failure was
 introduced, the audit re-run, the file restored:
@@ -193,6 +199,105 @@ the union of those commands' arguments, because one code path is one surface.
 `commands` gained two entries, `one_command` and `preflight`, describing the task
 3.1 and 3.4 flows (stages, what is written, which schema gates the report). They
 are audited like every other advertised line.
+
+### Next lines must run, not just parse
+
+Parsing is half of the 3.3 clause. `edit --gguf
+verification/space/fixtures/fixture-2layer-f16.gguf` advertised
+`vocab-centroid --weights <that same file> … --apply`, and that line exits 1 with a
+bare `INPUT_ERROR` because the fixture carries no `tokenizer.ggml.tokens`: the line
+parsed and then refused the moment a user pasted it. Fixed on both sides of the
+same table, `jdewitt/nextsteps.py::METADATA_REQUIREMENTS`:
+
+| command | header fields its own reader raises on |
+|---|---|
+| `vocab-centroid`, `vocab-conjugate`, `vocab-onset-orth`, `vocab-remap`, `grammar` | `tokenizer.ggml.tokens` |
+| `vocab-delete` | `tokenizer.ggml.tokens` and `tokenizer.ggml.token_type` (`vocabdelete.py` raises `no tokenizer.ggml.token_type entry`) |
+
+(`vocab-repair` is deliberately absent: its `--revert` path restores bytes from a
+sidecar and reads no token table, so a blanket requirement would refuse a revert
+that works.)
+
+* **Advertisement.** `nextsteps.cli_line` → `with_requirement` → `line_blocker`.
+  When the artifact operand's header lacks a listed field, the line keeps its argv
+  and gains a note *after* it (`  # needs …: point --weights/--artifact/--gguf at a
+  GGUF whose header carries …`), so the line still parses, still runs, and now
+  states its own precondition. Nothing is suppressed: the method is still offered,
+  with the reason it cannot apply here. The note never names a flag the command
+  lacks (`LIST_PROBE`, `vocab-remap` only, gates the `--list` suggestion).
+* **Refusal.** `nextsteps.require_metadata`, called from `cli.main()` before the
+  command's loader, raises `EditRefused(METADATA_CODE, …)` so the envelope carries
+  `ARTIFACT_METADATA_MISSING` and names the absent field instead of `INPUT_ERROR`.
+  `artifact_gap` resolves a repeatable operand (`vocab-remap --artifact` takes many)
+  to the file that actually lacks the field, so the message points at that path.
+* **Audit.** `help_audit.header_fields` reads the header itself with `gguf.GGUFReader`
+  (independent of `nextsteps`, so the check is not the writer grading its own work)
+  and `line_requirement_problem` fails the run in both directions: a line that needs
+  a field the header lacks and does not say so, and a line that cries wolf about a
+  field the header does carry.
+
+Direction A — the tensor-only fixture. The advertised line, verbatim:
+
+```
+$ python3 -m jdewitt.cli edit --gguf verification/space/fixtures/fixture-2layer-f16.gguf
+$ … | jq -r '.next[0]'
+/home/linuxbrew/.linuxbrew/opt/python@3.14/bin/python3.14 -m jdewitt.cli vocab-centroid --weights verification/space/fixtures/fixture-2layer-f16.gguf --out verification/space/fixtures/fixture-2layer-f16-edited.gguf --mode centroid-orthogonal --apply  # needs tokenizer.ggml.tokens, which verification/space/fixtures/fixture-2layer-f16.gguf does not carry: point --weights/--artifact/--gguf at a GGUF whose header carries tokenizer.ggml.tokens (verification/space/fixtures/fixture-2layer-f16.gguf does not)
+```
+
+and pasting that line unchanged:
+
+```
+{"error": {"code": "ARTIFACT_METADATA_MISSING", "type": "EditRefused", "message": "ARTIFACT_METADATA_MISSING: vocab-centroid reads tokenizer.ggml.tokens from verification/space/fixtures/fixture-2layer-f16.gguf, which that artifact does not carry. point --weights/--artifact/--gguf at a GGUF whose header carries tokenizer.ggml.tokens (verification/space/fixtures/fixture-2layer-f16.gguf does not)", "command": "vocab-centroid"}}
+exit 1
+```
+
+Direction B — an artifact whose header carries the field. `edit` on a probe built
+from the Qwen3-4B tokenizer advertises the same command with **no** note
+(`note? False`), and both advertised lines run:
+
+```
+$ python3 -m jdewitt.cli edit --gguf /tmp/qwen3-head.gguf     # exit 0
+ … qwen3-head.gguf vocab-centroid --weights /tmp/qwen3-head.gguf --out /tmp/qwen3-head-edited.gguf --mode centroid-orthogonal --apply   # exit 0
+ … qwen3-head.gguf verify --pristine /tmp/qwen3-head.gguf --edited /tmp/qwen3-head-edited.gguf --sidecar /tmp/qwen3-head-edited.gguf.revert.npz   # exit 0
+```
+
+The apply's own row check on that run: `rows_total 151936`, `rows_changed 8`,
+`unchanged_rows 151928`, `differing_bytes_total 126`, revert sidecar 2564 bytes,
+`seconds 13.0`; `verify` reports `tensors_compared 1`, `extra_in_edited []`.
+
+The probe is **not** in the clone: it is the committed
+`verification/vocab-remap/vocab/ggml-vocab-gpt-2.gguf`'s sibling case, built from
+the tokenizer header of the external artifact
+`/mnt/ssd/hermes/models/q3-4b-base-q8.gguf` (a local Qwen3-4B Q8_0, outside this
+repo) plus one 151936×8 F16 `token_embd.weight`. Its generator is in "Reproduce".
+An in-clone control for the same header-present direction, on a **committed**
+artifact, is `python3 -m jdewitt.cli vocab-remap --list --artifact
+verification/vocab-remap/vocab/ggml-vocab-gpt-2.gguf` → exit 0 (`n_vocab 50257`,
+`gpt2:gpt-2:50257`).
+
+Why the in-clone half cannot use the advertised `vocab-centroid` line: every
+committed GGUF under `verification/space/fixtures/` is tensor-only
+(`tokenizer.*` fields: none), and the committed GPT-2 vocabulary is not
+expressible for the packaged opener table — `Cannot` splits to `['C', 'annot']`
+and `Hier` to `['H', 'ier']` on it, which is the refusal the table itself reports.
+The probe is the smallest artifact that answers the question honestly.
+
+The audit's new check was proven able to fail rather than assumed, in both
+directions:
+
+| introduced break | audit output |
+|---|---|
+| `with_requirement` returns the line unchanged | `next_unsatisfiable`: 2 lines (`route-survey $.decision.options[1].command`, `edit-plan $.next`), each `why: "vocab-centroid reads tokenizer.ggml.tokens from …, which does not carry it, and the advertised line does not say so"`; exit 1 |
+| a note appended to a satisfiable line | `line_requirement_problem` → `"vocab-centroid carries a requirement note on /tmp/qwen3-head.gguf, but its header carries every field the command reads"` |
+
+One hook sits outside `nextsteps.py`/`help_audit.py`: `cli._require_artifact_metadata(args)`,
+the first statement inside `main()`'s `try:` (inside it so the `EditRefused` reaches
+the error envelope instead of a traceback). It reads the same table — there is no
+second list of requirements anywhere.
+
+Open item for p1: `ARTIFACT_METADATA_MISSING` is not yet in `errors.EXPLAINER`, so
+`errors` cannot explain it in prose. The code, envelope and exit code are correct
+today; the one-entry explainer text lives in `jdewitt/errors.py`, which is p1's.
 
 ## 3.4 `jdewitt doctor`
 
@@ -578,4 +683,32 @@ python3 -m jdewitt.cli doctor --artifact verification/space/fixtures/fixture-2la
 python3 -m jdewitt.cli run --model M --artifact verification/space/fixtures/fixture-2layer-f16.gguf --out /tmp/q --dry-run
 python3 -m jdewitt.cli route --gguf verification/space/fixtures/fixture-2layer-f16.gguf --workdir /tmp/r survey
 python3 -m jdewitt.cli commands
+```
+
+The 3.3 precondition work, both directions:
+
+```
+# A: tensor-only fixture — the line carries its precondition, and pasting it refuses by name
+python3 -m jdewitt.cli edit --gguf verification/space/fixtures/fixture-2layer-f16.gguf | jq -r '.next[0]'
+python3 -m jdewitt.cli vocab-centroid --weights verification/space/fixtures/fixture-2layer-f16.gguf \
+    --out /tmp/f.gguf --mode centroid-orthogonal --apply     # ARTIFACT_METADATA_MISSING, exit 1
+# B (in-clone control): a committed artifact whose header carries tokenizer.ggml.tokens
+python3 -m jdewitt.cli vocab-remap --list --artifact verification/vocab-remap/vocab/ggml-vocab-gpt-2.gguf   # exit 0
+# B (full loop, external model): probe = that model's tokenizer header + one 8-wide F16 tensor
+python3 - <<'PY'
+import numpy as np
+from jdewitt import ggufio
+from jdewitt.vocabremap import read_tokenizer
+src = read_tokenizer('/mnt/ssd/hermes/models/q3-4b-base-q8.gguf')   # not in the clone
+rows = np.random.default_rng(0).standard_normal((len(src['tokens']), 8)).astype(np.float16)
+# real rows, not zeros: the table needs a non-zero denial-vs-compliance mean to have an axis
+ggufio.write_gguf('/tmp/qwen3-head.gguf',
+                  {'general.architecture': 'qwen3', 'general.name': 'p3-metadata-probe',
+                   'tokenizer.ggml.model': src['model'], 'tokenizer.ggml.pre': src['pre'] or 'qwen2',
+                   'tokenizer.ggml.tokens': src['tokens'],
+                   'tokenizer.ggml.merges': src['merges'],
+                   'tokenizer.ggml.eos_token_id': 151645},
+                  [('token_embd.weight', [8, len(src['tokens'])], 1, rows.tobytes())])
+PY
+python3 -m jdewitt.cli edit --gguf /tmp/qwen3-head.gguf | jq -r '.next[]'   # no '#', run both lines
 ```

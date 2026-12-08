@@ -1797,12 +1797,34 @@ def _bench_legacy_argv(argv):
     return argv
 
 
+def _require_artifact_metadata(args):
+    """Typed refusal when a command's artifact lacks a field the command reads.
+
+    The vocabulary writers read the artifact's token table inside their own loader,
+    which raises a bare ``ValueError`` the CLI flattens to INPUT_ERROR: the agent
+    cannot branch on that and the user cannot tell a missing field from a bad flag.
+    The requirement table lives in ``nextsteps`` (one owner, shared with the
+    advertisement), so this is a lookup, not a second opinion. A command with no
+    requirement, or an artifact that cannot be read, is left alone — see
+    ``nextsteps.artifact_fields`` for why unanswerable is not a claim.
+    """
+    from .nextsteps import METADATA_REQUIREMENTS, require_metadata
+    if args.command not in METADATA_REQUIREMENTS:
+        return
+    artifact = getattr(args, 'weights', None) or getattr(args, 'artifact', None) \
+        or getattr(args, 'gguf', None)
+    require_metadata(artifact, args.command)
+
+
 def main():
     parser=build_parser()
     args=parser.parse_args(_bench_legacy_argv(sys.argv[1:]))
     from .arguments import JOB_COMMANDS
     try:
         exit_code=None
+        # Inside the guard: the refusal is a ValueError subclass, so it reaches the
+        # error envelope (typed code, exit 1) instead of a traceback.
+        _require_artifact_metadata(args)
         if args.command=='tree-ranker-data':
             from .tree_behavior_data import prepare_ranker_data
             result=prepare_ranker_data(args.config)
