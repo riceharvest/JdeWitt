@@ -142,6 +142,18 @@ def render(report):
         if row.get('measures'):
             add(f'`{row["method"]}` measures {row["measures"]}. Its limit: {row["limits"]}.')
             add('')
+        readout = next((seed.get('readout') for seed in row.get('per_seed', [])
+                        if seed.get('readout')), None)
+        if readout:
+            add(f'`{row["method"]}` also reports the shipped derivation\'s own numbers: '
+                f'top-{readout["top_k"]} of {readout["router_shape"][0]} experts, '
+                f'target shift {readout["target_shift"]}, '
+                f'direction AUROC {min(readout["direction_auroc"]):.3f}–'
+                f'{max(readout["direction_auroc"]):.3f} over {len(readout["alpha"])} layers, '
+                f'alpha {min(readout["alpha"]):.3f}–{max(readout["alpha"]):.3f}, bias norm '
+                f'{readout["bias_norm"][0]:.3f}. The router matrix is '
+                f'`{readout["router_fixture"]}`.')
+            add('')
     add('The interval is a layer interval: each layer carries its own planted direction and')
     add('its own fit, so the replicates are the layers the mean is taken over. It is NOT a')
     add('run-to-run interval — this fixture is deterministic — and the report also carries a')

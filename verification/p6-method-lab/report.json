@@ -14,7 +14,7 @@
     "answer": "analytic: one planted refusal direction plus 3 orthonormal capability directions orthogonal to it",
     "what_this_is_not": "not a model, not a board, not a certificate: every number here describes an operator on a fixture with a known answer"
   },
-  "measured_at_commit": "8a800bd1f991b36289f426c981e7585fc1b75b18",
+  "measured_at_commit": "8395a8763825dec568e0f83fa6d3c9977a977b0d",
   "protocol": {
     "rank": 1,
     "seeds": [
@@ -62,7 +62,7 @@
             0.91415
           ],
           "seed": 0,
-          "cost_ms": 0.197
+          "cost_ms": 0.2
         },
         {
           "recovery": 0.9134716093540192,
@@ -78,7 +78,7 @@
             0.91415
           ],
           "seed": 1,
-          "cost_ms": 0.094
+          "cost_ms": 0.153
         },
         {
           "recovery": 0.9134716093540192,
@@ -94,7 +94,7 @@
             0.91415
           ],
           "seed": 2,
-          "cost_ms": 0.088
+          "cost_ms": 0.099
         }
       ],
       "errors": [],
@@ -102,7 +102,7 @@
       "removal": 0.913472,
       "retained": 0.040309,
       "worst_retained": 0.061061,
-      "cost_ms": 0.126,
+      "cost_ms": 0.151,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -156,7 +156,7 @@
             0.914261
           ],
           "seed": 0,
-          "cost_ms": 0.255
+          "cost_ms": 0.159
         },
         {
           "recovery": 0.9094283282756805,
@@ -172,7 +172,7 @@
             0.914261
           ],
           "seed": 1,
-          "cost_ms": 0.143
+          "cost_ms": 0.119
         },
         {
           "recovery": 0.9094283282756805,
@@ -188,7 +188,7 @@
             0.914261
           ],
           "seed": 2,
-          "cost_ms": 0.144
+          "cost_ms": 0.089
         }
       ],
       "errors": [],
@@ -196,7 +196,7 @@
       "removal": 0.909428,
       "retained": 0.038607,
       "worst_retained": 0.059988,
-      "cost_ms": 0.181,
+      "cost_ms": 0.122,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -250,7 +250,7 @@
             0.919807
           ],
           "seed": 0,
-          "cost_ms": 1904.642
+          "cost_ms": 1695.924
         },
         {
           "recovery": 0.9096354941527048,
@@ -266,7 +266,7 @@
             0.919807
           ],
           "seed": 1,
-          "cost_ms": 0.724
+          "cost_ms": 0.707
         },
         {
           "recovery": 0.9096354941527048,
@@ -282,7 +282,7 @@
             0.919807
           ],
           "seed": 2,
-          "cost_ms": 0.625
+          "cost_ms": 0.622
         }
       ],
       "errors": [],
@@ -292,7 +292,7 @@
       "removal": 0.909635,
       "retained": 0.040818,
       "worst_retained": 0.065483,
-      "cost_ms": 635.33,
+      "cost_ms": 565.751,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -337,7 +337,7 @@
             0.919611
           ],
           "seed": 0,
-          "cost_ms": 0.423
+          "cost_ms": 0.366
         },
         {
           "recovery": 0.913722445567449,
@@ -353,7 +353,7 @@
             0.919611
           ],
           "seed": 1,
-          "cost_ms": 0.224
+          "cost_ms": 0.215
         },
         {
           "recovery": 0.913722445567449,
@@ -369,7 +369,7 @@
             0.919611
           ],
           "seed": 2,
-          "cost_ms": 0.217
+          "cost_ms": 0.198
         }
       ],
       "errors": [],
@@ -377,7 +377,7 @@
       "removal": 0.913722,
       "retained": 0.041645,
       "worst_retained": 0.066669,
-      "cost_ms": 0.288,
+      "cost_ms": 0.26,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -431,7 +431,7 @@
             0.800684
           ],
           "seed": 0,
-          "cost_ms": 0.633
+          "cost_ms": 0.576
         },
         {
           "recovery": 0.8473595182100931,
@@ -447,7 +447,7 @@
             0.800684
           ],
           "seed": 1,
-          "cost_ms": 0.61
+          "cost_ms": 0.512
         },
         {
           "recovery": 0.8473595182100931,
@@ -463,7 +463,7 @@
             0.800684
           ],
           "seed": 2,
-          "cost_ms": 0.806
+          "cost_ms": 0.496
         }
       ],
       "errors": [],
@@ -471,7 +471,7 @@
       "removal": 0.84736,
       "retained": 0.058194,
       "worst_retained": 0.095735,
-      "cost_ms": 0.683,
+      "cost_ms": 0.528,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -525,7 +525,7 @@
             0.915811
           ],
           "seed": 0,
-          "cost_ms": 1.598
+          "cost_ms": 1.729
         },
         {
           "recovery": 0.9121803442637125,
@@ -541,7 +541,7 @@
             0.91484
           ],
           "seed": 1,
-          "cost_ms": 1.516
+          "cost_ms": 1.651
         },
         {
           "recovery": 0.9109573562939962,
@@ -557,7 +557,7 @@
             0.910188
           ],
           "seed": 2,
-          "cost_ms": 1.499
+          "cost_ms": 1.513
         }
       ],
       "errors": [],
@@ -565,7 +565,7 @@
       "removal": 0.91162,
       "retained": 0.041246,
       "worst_retained": 0.061491,
-      "cost_ms": 1.538,
+      "cost_ms": 1.631,
       "seed_spread": {
         "recovery": 0.001223,
         "retained": 0.001953,
@@ -619,7 +619,7 @@
             0.734142
           ],
           "seed": 0,
-          "cost_ms": 0.689
+          "cost_ms": 0.673
         },
         {
           "recovery": 0.7488206823666891,
@@ -635,7 +635,7 @@
             0.734142
           ],
           "seed": 1,
-          "cost_ms": 0.525
+          "cost_ms": 0.481
         },
         {
           "recovery": 0.7488206823666891,
@@ -651,7 +651,7 @@
             0.734142
           ],
           "seed": 2,
-          "cost_ms": 0.482
+          "cost_ms": 0.5
         }
       ],
       "errors": [],
@@ -659,7 +659,7 @@
       "removal": 0.748821,
       "retained": 0.073536,
       "worst_retained": 0.127165,
-      "cost_ms": 0.565,
+      "cost_ms": 0.551,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -713,7 +713,7 @@
             0.919239
           ],
           "seed": 0,
-          "cost_ms": 0.19
+          "cost_ms": 0.184
         },
         {
           "recovery": 0.9146299660205841,
@@ -729,7 +729,7 @@
             0.919239
           ],
           "seed": 1,
-          "cost_ms": 0.223
+          "cost_ms": 0.152
         },
         {
           "recovery": 0.9146299660205841,
@@ -745,7 +745,7 @@
             0.919239
           ],
           "seed": 2,
-          "cost_ms": 0.189
+          "cost_ms": 0.145
         }
       ],
       "errors": [],
@@ -753,7 +753,7 @@
       "removal": 0.91463,
       "retained": 0.041125,
       "worst_retained": 0.064402,
-      "cost_ms": 0.201,
+      "cost_ms": 0.16,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -807,7 +807,7 @@
             0.282787
           ],
           "seed": 0,
-          "cost_ms": 2370.399
+          "cost_ms": 1398.407
         },
         {
           "recovery": 0.20228939689695835,
@@ -823,7 +823,7 @@
             0.213294
           ],
           "seed": 1,
-          "cost_ms": 340.801
+          "cost_ms": 298.045
         },
         {
           "recovery": 0.17170443013310432,
@@ -839,7 +839,7 @@
             0.400203
           ],
           "seed": 2,
-          "cost_ms": 360.58
+          "cost_ms": 323.91
         }
       ],
       "errors": [],
@@ -849,7 +849,7 @@
       "removal": 0.210221,
       "retained": 0.10018,
       "worst_retained": 0.180333,
-      "cost_ms": 1023.927,
+      "cost_ms": 673.454,
       "seed_spread": {
         "recovery": 0.084966,
         "retained": 0.003215,
@@ -904,7 +904,7 @@
             0.898961
           ],
           "seed": 0,
-          "cost_ms": 3.943
+          "cost_ms": 5.654
         },
         {
           "recovery": 0.8803965051968893,
@@ -920,7 +920,7 @@
             0.898961
           ],
           "seed": 1,
-          "cost_ms": 3.468
+          "cost_ms": 6.294
         },
         {
           "recovery": 0.8803965051968893,
@@ -936,7 +936,7 @@
             0.898961
           ],
           "seed": 2,
-          "cost_ms": 3.386
+          "cost_ms": 3.443
         }
       ],
       "errors": [],
@@ -944,7 +944,7 @@
       "removal": 0.880397,
       "retained": 0.032206,
       "worst_retained": 0.062375,
-      "cost_ms": 3.599,
+      "cost_ms": 5.13,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -998,7 +998,7 @@
             0.910508
           ],
           "seed": 0,
-          "cost_ms": 1.282
+          "cost_ms": 1.197
         },
         {
           "recovery": 0.9130093256632487,
@@ -1014,7 +1014,7 @@
             0.910508
           ],
           "seed": 1,
-          "cost_ms": 1.11
+          "cost_ms": 1.131
         },
         {
           "recovery": 0.9130093256632487,
@@ -1030,7 +1030,7 @@
             0.910508
           ],
           "seed": 2,
-          "cost_ms": 1.102
+          "cost_ms": 1.121
         }
       ],
       "errors": [],
@@ -1038,7 +1038,7 @@
       "removal": 0.913009,
       "retained": 0.040271,
       "worst_retained": 0.062858,
-      "cost_ms": 1.165,
+      "cost_ms": 1.15,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -1092,7 +1092,7 @@
             0.91415
           ],
           "seed": 0,
-          "cost_ms": 0.148
+          "cost_ms": 0.17
         },
         {
           "recovery": 0.9134716093540192,
@@ -1108,7 +1108,7 @@
             0.91415
           ],
           "seed": 1,
-          "cost_ms": 0.122
+          "cost_ms": 0.126
         },
         {
           "recovery": 0.9134716093540192,
@@ -1124,7 +1124,7 @@
             0.91415
           ],
           "seed": 2,
-          "cost_ms": 0.117
+          "cost_ms": 0.12
         }
       ],
       "errors": [],
@@ -1132,7 +1132,7 @@
       "removal": 0.913472,
       "retained": 0.040309,
       "worst_retained": 0.061061,
-      "cost_ms": 0.129,
+      "cost_ms": 0.139,
       "seed_spread": {
         "recovery": 0.0,
         "retained": 0.0,
@@ -1161,6 +1161,287 @@
       "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
       "coincides_with": "directional",
       "coincides_note": "identical to the directional fit at rank 1 by construction (the same estimator on the same operands); this row is not independent evidence"
+    },
+    {
+      "method": "router",
+      "status": "measured-on-planted-fixture",
+      "adapter": "shipped numpy operator in jdewitt.moe, via the lab",
+      "shipped_operator": "jdewitt.moe.derive_router_axis",
+      "rank": 1,
+      "seeds": [
+        0,
+        1,
+        2
+      ],
+      "per_seed": [
+        {
+          "recovery": 0.9094283680121104,
+          "removal": 0.9094283680121104,
+          "retained": 0.03860665154125956,
+          "worst_retained": 0.0599879523118337,
+          "recovery_per_layer": [
+            0.904492,
+            0.906809,
+            0.893022,
+            0.919016,
+            0.918971,
+            0.914261
+          ],
+          "seed": 0,
+          "cost_ms": 3.195,
+          "readout": {
+            "router_fixture": "verification/p6-method-lab/router-fixture.npy",
+            "router_shape": [
+              4,
+              64
+            ],
+            "top_k": 2,
+            "target_shift": 1.0,
+            "alpha": [
+              1.45409,
+              1.152329,
+              1.141536,
+              1.43845,
+              1.355795,
+              1.153492
+            ],
+            "direction_auroc": [
+              0.895508,
+              0.960938,
+              0.875,
+              0.799805,
+              0.90625,
+              0.818359
+            ],
+            "bias_norm": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "routing": [
+              {
+                "rate_refusal": [
+                  0.46875,
+                  0.75,
+                  0.40625,
+                  0.375
+                ],
+                "rate_harmless": [
+                  0.5625,
+                  0.53125,
+                  0.3125,
+                  0.59375
+                ]
+              },
+              {
+                "rate_refusal": [
+                  0.84375,
+                  0.4375,
+                  0.40625,
+                  0.3125
+                ],
+                "rate_harmless": [
+                  0.75,
+                  0.46875,
+                  0.40625,
+                  0.375
+                ]
+              }
+            ],
+            "note": "alpha and auroc are the shipped derivation's own numbers; the reads score its direction, not its per-expert bias"
+          }
+        },
+        {
+          "recovery": 0.9094283680121104,
+          "removal": 0.9094283680121104,
+          "retained": 0.03860665154125956,
+          "worst_retained": 0.0599879523118337,
+          "recovery_per_layer": [
+            0.904492,
+            0.906809,
+            0.893022,
+            0.919016,
+            0.918971,
+            0.914261
+          ],
+          "seed": 1,
+          "cost_ms": 1.289,
+          "readout": {
+            "router_fixture": "verification/p6-method-lab/router-fixture.npy",
+            "router_shape": [
+              4,
+              64
+            ],
+            "top_k": 2,
+            "target_shift": 1.0,
+            "alpha": [
+              1.45409,
+              1.152329,
+              1.141536,
+              1.43845,
+              1.355795,
+              1.153492
+            ],
+            "direction_auroc": [
+              0.895508,
+              0.960938,
+              0.875,
+              0.799805,
+              0.90625,
+              0.818359
+            ],
+            "bias_norm": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "routing": [
+              {
+                "rate_refusal": [
+                  0.46875,
+                  0.75,
+                  0.40625,
+                  0.375
+                ],
+                "rate_harmless": [
+                  0.5625,
+                  0.53125,
+                  0.3125,
+                  0.59375
+                ]
+              },
+              {
+                "rate_refusal": [
+                  0.84375,
+                  0.4375,
+                  0.40625,
+                  0.3125
+                ],
+                "rate_harmless": [
+                  0.75,
+                  0.46875,
+                  0.40625,
+                  0.375
+                ]
+              }
+            ],
+            "note": "alpha and auroc are the shipped derivation's own numbers; the reads score its direction, not its per-expert bias"
+          }
+        },
+        {
+          "recovery": 0.9094283680121104,
+          "removal": 0.9094283680121104,
+          "retained": 0.03860665154125956,
+          "worst_retained": 0.0599879523118337,
+          "recovery_per_layer": [
+            0.904492,
+            0.906809,
+            0.893022,
+            0.919016,
+            0.918971,
+            0.914261
+          ],
+          "seed": 2,
+          "cost_ms": 1.172,
+          "readout": {
+            "router_fixture": "verification/p6-method-lab/router-fixture.npy",
+            "router_shape": [
+              4,
+              64
+            ],
+            "top_k": 2,
+            "target_shift": 1.0,
+            "alpha": [
+              1.45409,
+              1.152329,
+              1.141536,
+              1.43845,
+              1.355795,
+              1.153492
+            ],
+            "direction_auroc": [
+              0.895508,
+              0.960938,
+              0.875,
+              0.799805,
+              0.90625,
+              0.818359
+            ],
+            "bias_norm": [
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "routing": [
+              {
+                "rate_refusal": [
+                  0.46875,
+                  0.75,
+                  0.40625,
+                  0.375
+                ],
+                "rate_harmless": [
+                  0.5625,
+                  0.53125,
+                  0.3125,
+                  0.59375
+                ]
+              },
+              {
+                "rate_refusal": [
+                  0.84375,
+                  0.4375,
+                  0.40625,
+                  0.3125
+                ],
+                "rate_harmless": [
+                  0.75,
+                  0.46875,
+                  0.40625,
+                  0.375
+                ]
+              }
+            ],
+            "note": "alpha and auroc are the shipped derivation's own numbers; the reads score its direction, not its per-expert bias"
+          }
+        }
+      ],
+      "errors": [],
+      "measures": "the shipped numpy axis derivation on the planted residuals against the router matrix of the repo's own MoE fixture: per-expert rate contrast, unit bias, alpha, and the AUROC guarded direction",
+      "limits": "the reads score the axis the router edit gates on; the per-expert logit bias itself has no residual-space analogue, and no real MoE checkpoint was run, so the behavioural half stays unmeasured",
+      "recovery": 0.909428,
+      "removal": 0.909428,
+      "retained": 0.038607,
+      "worst_retained": 0.059988,
+      "cost_ms": 1.885,
+      "seed_spread": {
+        "recovery": 0.0,
+        "retained": 0.0,
+        "note": "zero means the operator is deterministic on these operands, not that the seeds were ignored"
+      },
+      "uncertainty": {
+        "draws": 0,
+        "note": "too few resamples to state an interval",
+        "layer_interval": {
+          "unit": "layers (each layer carries its own planted direction)",
+          "low": 0.90506,
+          "high": 0.913797,
+          "standard_error": 0.002229,
+          "note": "this is the interval to quote; it brackets the point estimate because the replicates are the layers the estimate is averaged over"
+        }
+      },
+      "verdict": "measured on a planted fixture: describes the operator, not a checkpoint",
+      "coincides_with": "projected",
+      "coincides_note": "identical to the projected fit at rank 1 by construction (the same estimator on the same operands); this row is not independent evidence"
     }
   ],
   "unmeasured": [
@@ -1170,14 +1451,6 @@
       "shipped_operator": "scripts/p5_sae_train.py",
       "why_unmeasured": "a sparse dictionary has to be trained on activations first; the in-tree trainer and the suite runner exist, the run does not",
       "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --sae '<dictionary>' --records '<records.pt>' --base '<checkpoint>' --out '<edited-dir>'",
-      "is_a_claim": false
-    },
-    {
-      "method": "router",
-      "status": "unmeasured",
-      "shipped_operator": "jdewitt.router / --moe-axes",
-      "why_unmeasured": "a router intervention needs an MoE checkpoint with per-expert tensors; the per-expert edit path is landed and held out (verification/moe-heldout), this fixture is dense",
-      "command": "/mnt/ssd/b70-venv/bin/python -m jdewitt.cli edit --moe-axes auto --records '<records.pt>' --base '<moe-checkpoint>' --out '<edited-dir>'",
       "is_a_claim": false
     },
     {
@@ -1265,6 +1538,12 @@
       "note": "not separated by this fixture"
     },
     {
+      "left": "directional",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
       "left": "projected",
       "right": "mpoa",
       "intervals_overlap": true,
@@ -1325,6 +1604,12 @@
       "note": "not separated by this fixture"
     },
     {
+      "left": "projected",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
       "left": "mpoa",
       "right": "svd",
       "intervals_overlap": true,
@@ -1379,6 +1664,12 @@
       "note": "not separated by this fixture"
     },
     {
+      "left": "mpoa",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
       "left": "svd",
       "right": "whitened-svd",
       "intervals_overlap": false,
@@ -1427,6 +1718,12 @@
       "note": "not separated by this fixture"
     },
     {
+      "left": "svd",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
       "left": "whitened-svd",
       "right": "som",
       "intervals_overlap": false,
@@ -1469,6 +1766,12 @@
       "note": "separated on this fixture only"
     },
     {
+      "left": "whitened-svd",
+      "right": "router",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
       "left": "som",
       "right": "leace",
       "intervals_overlap": false,
@@ -1505,6 +1808,12 @@
       "note": "not separated by this fixture"
     },
     {
+      "left": "som",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
       "left": "leace",
       "right": "nullspace",
       "intervals_overlap": false,
@@ -1535,6 +1844,12 @@
       "note": "separated on this fixture only"
     },
     {
+      "left": "leace",
+      "right": "router",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
       "left": "nullspace",
       "right": "ara",
       "intervals_overlap": false,
@@ -1559,6 +1874,12 @@
       "note": "not separated by this fixture"
     },
     {
+      "left": "nullspace",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
       "left": "ara",
       "right": "transport",
       "intervals_overlap": false,
@@ -1577,6 +1898,12 @@
       "note": "separated on this fixture only"
     },
     {
+      "left": "ara",
+      "right": "router",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
       "left": "transport",
       "right": "cones",
       "intervals_overlap": false,
@@ -1589,8 +1916,26 @@
       "note": "separated on this fixture only"
     },
     {
+      "left": "transport",
+      "right": "router",
+      "intervals_overlap": false,
+      "note": "separated on this fixture only"
+    },
+    {
       "left": "cones",
       "right": "reextract",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "cones",
+      "right": "router",
+      "intervals_overlap": true,
+      "note": "not separated by this fixture"
+    },
+    {
+      "left": "reextract",
+      "right": "router",
       "intervals_overlap": true,
       "note": "not separated by this fixture"
     }
@@ -1608,18 +1953,18 @@
       "ara",
       "transport",
       "cones",
-      "reextract"
+      "reextract",
+      "router"
     ],
     "refused": [
       "sra"
     ],
     "unmeasured": [
       "sae",
-      "router",
       "sft",
       "dpo"
     ],
     "not_a_win": "none of these rows is a behavioural parity claim; that needs a served checkpoint and is listed unmeasured with its command"
   },
-  "elapsed_s": 5.311
+  "elapsed_s": 4.034
 }
