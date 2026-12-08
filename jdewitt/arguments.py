@@ -4,10 +4,46 @@
 This is the ONE builder for the job commands (generate/score/status). The
 handlers live in ``job_cli``; a field a handler reads must be declared here, and
 ``job_cli`` carries no second parser to drift from this one.
+
+It also declares the ``edit`` flags this lane owns. ``edit``'s subparser is built
+in ``jdewitt/cli.py`` (another lane's file), so the declaration is applied here,
+to the subparser that file has already registered, rather than in two places.
 """
 from pathlib import Path
 
 JOB_COMMANDS = ('generate', 'score', 'status')
+
+# Flags this lane declares on the `edit` subparser, because the command that reads
+# them lives in jdewitt/edit.py. The dest is the interface: jdewitt.edit
+# .conditional_method reads getattr(args, 'conditional_spec', None) and
+# jdewitt.conditional.ConditionalSpec parses the file it names, so a rename on
+# either side is caught by scripts/job_parser_diff.py.
+EDIT_FLAGS = {'conditional-spec': 'conditional_spec'}
+
+
+def add_edit_arguments(subparsers):
+    """Declare this lane's `edit` flags on the subparser cli.py already built.
+
+    ``subparsers`` is the top-level ``add_subparsers()`` action, or its ``choices``
+    mapping. Failing loudly beats silently dropping the flag: an undeclared flag
+    leaves the seam in ``edit.py`` reading None forever, which looks like "the
+    feature was not asked for" rather than "the parser never grew the option".
+    """
+    parsers = getattr(subparsers, 'choices', None)
+    if parsers is None:
+        parsers = subparsers
+    edit = parsers.get('edit')
+    if edit is None:
+        raise RuntimeError(
+            'jdewitt/arguments.py declares --conditional-spec on the `edit` subparser, '
+            'which jdewitt/cli.py has not registered yet: build_parser() must add '
+            '`edit` before it calls add_arguments(sub)')
+    edit.add_argument(
+        '--conditional-spec', type=Path, default=None,
+        help='a conditional-diode spec JSON (layer, neuron, detector, actuator, theta, '
+             'constant_direction): plans the weight-only conditional edit that '
+             'rewrites one MLP neuron\'s gate/up/down slices and leaves every other '
+             'byte alone; refused on an artifact whose geometry cannot carry it')
 
 
 def add_arguments(sub):
@@ -54,3 +90,4 @@ def add_arguments(sub):
     status = sub.add_parser('status', help='Read saved job progress without starting any model')
     status.add_argument('--answers', type=Path, required=True)
     status.add_argument('--scores', type=Path)
+    add_edit_arguments(sub)

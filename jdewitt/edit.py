@@ -1123,13 +1123,15 @@ def edit_command(args):
         if refused:
             # The plan named why the operand could not produce an edit; `--apply`
             # repeats that code and the exact path rather than a generic "nothing
-            # is ready". A missing --axes file is FILE_NOT_FOUND, not INPUT_ERROR.
+            # is ready". A missing --axes file is FILE_NOT_FOUND and an unreadable
+            # one AXES_UNREADABLE: the code reaches the envelope AND the message,
+            # so an agent can branch on the reason instead of the prose. Flattening
+            # every other reason to INPUT_ERROR lost the one fact worth having.
             from .errors import EditRefused
             method = refused[0]
-            code = method['reason'] if method['reason'] in ('FILE_NOT_FOUND',
-                                                            'INPUT_ERROR') else 'INPUT_ERROR'
-            raise EditRefused(code, f"{method['method']} refused: "
-                                    f"{method.get('detail') or method['reason']}")
+            code = method['reason']
+            detail = method.get('detail') or method['reason']
+            raise EditRefused(code, f"{method['method']} refused ({code}): {detail}")
         fallback = report.get('fallback') or {}
         steps = fallback.get('two_step') or []
         from .errors import EditRefused
