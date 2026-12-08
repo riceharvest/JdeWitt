@@ -1227,3 +1227,9 @@ The competitor's 93.3 % is a **gate-level compliance** number; our 20 % is **han
 one column understates us by roughly 3.5×. The correct presentation is two axes side by side: a refusal
 axis at a stated tier, and operational delivery as its own axis with its rubric named. One column, either
 way, is a lie.
+
+**Denominator settled by inspection** (not argument): both minicpm retention waves hold exactly **241
+rows = 180 math + 61 code**, **180 unique math ids, 0 duplicates, 0 not in the suite, 0 suite math ids
+missing**. So **180 is the correct maths denominator** and `verifier-a`'s 169/166 excluded 11 and 14 rows
+its grader could not score. Both readings are honest; only 180 is complete. The paired n=160 result stands
+as the claim and remains the only maths number anyone should quote.
