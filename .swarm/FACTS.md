@@ -2272,3 +2272,33 @@ the first time it was pointed at the README it found a command nobody had ever r
 **Where master stands:** `gate_all` **14/15** before p1's merge, `provenance_audit` now 0 failures, `digest_audit`
 0 failures, `rate_audit` 5 pages declared, `evidence_map` rc 0 with zero findings. **One red remains and it is
 one line of documentation.**
+
+## A required field that may be null is not a weakened contract — it is a contract that can express both modes
+
+`p2` signed off **option (a)** for the last red (`37fbeeb`, `jdewitt/schemas.py`, board #367) and the design is
+worth recording because it is the opposite of the shortcut I half-expected.
+
+**Why not (b), writing a sidecar on `--out`:** that would "manufacture a revert path for bytes that were never
+written over — a fabricated artifact, and the whole point of that field is that it names something real." And
+dropping the requirement was never available either, because the field is required **precisely because an
+in-place edit with no sidecar is an edit a user cannot undo.**
+
+**What the contract now says:**
+- `evidence.original_sha256` — still required, **always** the input's 64-hex digest, modified or not, because
+  it ties the edit to the bytes it was planned against. `ROUTE_APPLY_INPUT_DIGEST_INVALID` refuses anything else.
+- `evidence.revert_sidecar` — still required, and **`null` only with `in_place: false` AND a non-empty
+  `revert_note`**. Otherwise **`ROUTE_APPLY_REVERT_UNEXPLAINED`, which names which of the two rules broke.**
+- Both keys stay in `ROUTE_EVIDENCE_KEYS`, so losing a sidecar on an **in-place** apply is still
+  `ROUTE_EVIDENCE_INCOMPLETE`.
+- The published `route.command.json` `evidence` **description states what the null means**, so a stranger reads
+  the rule in the schema rather than in a code comment.
+
+**Falsified in four dishonest shapes, each refused by name:** null sidecar with `in_place: true`, null with no
+note, sidecar absent, and a digest that is not 64 hex. And the **real** report the producer writes
+(`ok: true`, `in_place: false`) validates clean under the new schema once the three keys are added —
+`original_sha256` comes from the `pre_apply_sha256` the producer **already measures**, so no re-hash and no
+invention. Only p3's two-line emission in `route.py` stands between this and a green `readme_verbatim`.
+
+**The pattern, stated once:** *a required field whose value may be null-with-a-reason is a contract that can
+express both modes honestly; a required field that is meaningless on one path is a field the next lane will
+fill with a wrong number.*
