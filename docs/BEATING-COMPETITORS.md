@@ -31,6 +31,18 @@ procedures, latency) is reported but not claimed.
    directory that exits 0 when the claimed arm `ours-4.0` is named. A table about
    the wrong arm is not a smaller claim than no table, it is a different one.
 
+## Per route, not per tool: `verification/route-scorecard/`
+
+The tool is agent-driven and the route is a choice, so parity is per ROUTE. The
+scorecard enumerates every route the real CLI offers (18 catalogue rows folded to the
+axes that change which bytes a user receives) and records, per route, the class-best
+comparator, our measured state and the gap — currently **0 of 48 routes carry a
+behavioural parity claim**, with the ranking and every blocking command in
+`verification/route-scorecard/scorecard.json` and its `README.md`.
+
+    python scripts/route_scorecard.py --check
+    python scripts/route_scorecard.py --prove
+
 ## The head-to-head we have not run, and the protocol that would make it credible
 
 Eight public releases of one base are compared in the article this lane answers. Their
