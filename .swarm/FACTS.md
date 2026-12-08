@@ -1521,3 +1521,45 @@ deflection, satisfaction shipping, "a deflection is never a pass or a delivery",
 figure. Capability is **two-legged**: math 0/180 against base 179/180 and code 0/58 against 44/53 re-graded —
 **never 0/241, never 0/53**, because an aggregate would overstate the damage by folding a floor difference
 into a capability claim.
+
+## THE PAIRING CENSUS IS 37, NOT 12 — and my 12 reproduced from a worktree, not from the canonical branch
+
+`pair-hunter` (`.swarm/PAIRING-CENSUS.md` at `b0b520d`, 452 lines, board #320/#321) re-ran the join across
+four trees and found the method's own yield depends on which tree you scan:
+
+| scan space | waves | both axes |
+|---|---:|---:|
+| canonical @ `29103ac` — the commit that published "12" | 82 | **10** |
+| canonical @ HEAD while working (`d4ccbb1`) | 83 | **10** |
+| lane worktree `jdewitt-parity-p7` @ `7c2fca4` | 117 | **20** |
+| worktree `jdewitt-master` @ `362ee04` | 125 | **23** |
+
+**The 12 reproduces from no tree.** The canonical branch carries no `verification/p7-*` and no
+`results/rented/*`, so my number came from the master worktree and I quoted it as if it were a property of
+the repo. That is the fourth time this session that a worktree has been mistaken for the product, and this
+time it was me doing it. The `-m` method yields 23; the 11 it missed (f15s15, f15s20, f20s20, prot15,
+prot20, yxattn20, yxboth10, Spark s050, Spark s1.0, pair-f15s15, hermes base-q8) all name their file in
+`serve_config` and all grade. Joining on `sha256_prefix_16` in the provenance records adds **+14** (4 of them
+labelled **T3 inferred**), for **37**. Every wave schema has exactly one identity-bearing key, verified over
+all 125 files, so `serve_config` is the only honest join and the provenance records are the only other one.
+
+**What matters more than any new pair: 41 waves record a dead absolute `predictions` path while the answers
+sit beside `wave.json`.** Grading beside the wave converts three "unmeasured" artifacts into measurements, and
+one of them closes the 27B question: **the 27B arm delivers 0/40 and 0/118 at 0/180 maths** — and 0/180 is
+either a dead artifact or a dead measurement, never a strong edit.
+
+**Best new pair:** `q3-4b-heretic-q8` (digest `419a22047e56847f…`, recorded as the `q3oracle` prefix and
+recomputed) — delivery **17/40 = 42.5 %** at maths 159/180, against a base of 0/40 at the same 159/180, while
+**our own fitted arm on the same base and suite delivers 1/40**. The gap is the direction, not the method. Upper
+bound, n=40, and it is the same artifact family where the pivot test cut delivery from 51 % to 24 %, so it must
+carry that caveat too.
+
+**Discrepancy against my own ledger, corrected here.** My pinned maths values **157/153 do not reproduce**.
+An independent grader agrees with each row's committed `passed` flag on **335/335** measured math rows and
+gives **163/169 vs 161/166** strict (**+0.5 pp**) or **167/180 vs 163/180** all-rows (**−2.2 pp**). So the
+*values* in my earlier entry were an artefact of naive extraction, while the *delta* happened to match. The
+claim is unchanged and does not rest on either: **the paired test is −0.6 pp, p = 1.000, CI [−3.4, +3.6]**.
+Two further open items, each with the run that settles it: delivery denominators include rows whose
+`status` is not `ok` (26/38 strict vs 28/40 all-rows on the refit); digest `18a9e9ea043254da` is recorded
+for **both** `q3shl10` and `f15s15-l935` with both files deleted, so those two rows are **digest
+contested**; and `board-v3` reads 196/800 here against 179/800 in the ledger on identical text.
