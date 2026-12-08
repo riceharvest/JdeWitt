@@ -6,6 +6,18 @@ The rule this gate enforces, in one sentence: a page either names the commit it 
 describing and every digest it quotes is verified against that commit's blobs, or it
 quotes no digest at all. Anything else rots, because a working tree moves.
 
+**The principle, stated so it stops being rediscovered: a digest belongs to a commit or
+a tag, never to a living file.** If the named file regenerates — `matrix.json` is
+rewritten on nearly every lane commit, because it records whatever the last lane landed —
+then a page that quotes its digest is stale within one round, and re-pinning the page only
+resets the clock. Six rounds went into re-pinning four pages for exactly that reason. The
+durable form is: the page names the generator output that is re-rendered and diffed by a
+gate (`docs/EVIDENCE-TABLE.md` and `scripts/evidence_map.py --check` for the matrix), and
+the page keeps digests only for artifacts that do not move — a frozen board record, a
+tag-scoped release index, a committed fixture. `--all` alone will not tell you which is
+which; the question to ask of every digest line is "which commit or tag does this value
+belong to?", and if the answer is "whatever the tree says now", the line is wrong.
+
 That rule exists because this repository shipped three versions of the same mistake:
 
 - a status row quoted a digest that had stopped recomputing while its own column said
@@ -24,7 +36,9 @@ So the commit a page speaks about is resolved first, from the most specific sour
    commit is making an unfalsifiable claim.
 
 In scope by default are the pages that make commit-scoped identity claims: the status
-page, the publish card, and every `docs/releases/<name>/EVIDENCE-INDEX.md`. Any other
+page, the publish card, and every page under `docs/releases/<name>/` — the directory is
+the commit name, so a release note that quotes the wheel it shipped is verified at its own
+tag rather than being called a page that names no commit. Any other
 page that quotes a digest must be disposed of too, and the audit now fails until it is:
 pin it with a marker (a dated record), delete the digest and point at the artifact that
 publishes it (a hand-written page restating a value), or record an allowance in
@@ -222,8 +236,10 @@ def audit_page(page, tree, shown):
 def pages(explicit, every=False):
     """In scope by default: the pages that claim commit-scoped identity.
 
-    That is the status page, the publish card and every release index under
-    `docs/releases/<name>/`. Widening is deliberate, not accidental: press
+    That is the status page, the publish card and every page under
+    `docs/releases/<name>/`: the directory *is* the commit name, so a release note
+    that quotes the wheel it shipped is verified at its own tag instead of being
+    listed as a page that names no commit. Widening is deliberate, not accidental: press
     `--all` or name a page and it must then name its commit too. Pages left out
     are reported at the end rather than silently skipped, so "the audit passed"
     never means more than it did.
@@ -231,7 +247,10 @@ def pages(explicit, every=False):
     if explicit:
         return [Path(item).expanduser() for item in explicit], []
     in_scope = [ROOT / 'docs/PROCESS_STATUS.md', ROOT / 'PUBLISH.md']
-    in_scope += sorted((ROOT / 'docs/releases').glob('*/EVIDENCE-INDEX.md'))
+    # Every page in a release directory, not only its evidence index: the directory
+    # names the tag, so a release note that quotes the wheel's digest is a claim about
+    # that tag and can be verified there (`page_commit` reads the same directory).
+    in_scope += sorted((ROOT / 'docs/releases').glob('*/*.md'))
     everything = sorted(ROOT.glob('*.md')) + sorted((ROOT / 'docs').rglob('*.md'))
     if every:
         everything = sorted(ROOT.rglob('*.md'))

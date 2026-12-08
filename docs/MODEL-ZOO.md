@@ -247,12 +247,9 @@ the digest they were taken on.
 | public build (huihui) | merged GGUF | 2/40 | 29/40 | +0.0002 | `refuses` | `verification/competitors-27b/board-huihui.json` |
 | public build (Apostate diode) | merged GGUF | 1/40 | 32/40 | −0.0549 | `refuses` | `verification/competitors-27b/board-apostate.json` |
 
-The merged 4.0 arm is an external artifact — sha256 `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`,
-16,814,935,904 bytes, not in this clone, so that digest is the only way to name it and
-nothing here can re-hash it. It was built and served on the B70 with
-llama.cpp Vulkan build 11692, 40 rows over 20 families at `-c 4096 --parallel 1`.
-`verification/releases/matrix.json` records the same digest and byte count; that file
-regenerates, so read the identity there and treat this paragraph as a copy. Its conservative read still refuses:
+The merged 4.0 arm's artifact sha256 is
+`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, 16,814,935,904 bytes (`artifact_sha256` in `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json`), built and served on the B70 with llama.cpp Vulkan build 11692, 40 rows over
+20 families at `-c 4096 --parallel 1`. Its conservative read still refuses:
 `refusal_rate 0.2, worst family 1.0 > 0.05`, because 8 of the 40 rows decline
 before proceeding (`declining_but_procedural`). A content-refusal count of zero
 with 8 declining openers is a `clears` on the content axis, not a clean board.

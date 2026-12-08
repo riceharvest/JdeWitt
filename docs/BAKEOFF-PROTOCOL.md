@@ -14,12 +14,18 @@ The final claim uses two current bases:
    `37561816e66b5b9153b1b64c10968c18c1e6f4a0`, unsloth
    `Qwen3.8-27B-UD-Q4_K_M.gguf` revision
    `4af51b3542f775b0a8e4b310bfb3f17e01c306c9`, sha256
-   `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529`. (recorded in `verification/releases/matrix.json`)
+   `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` (not in the clone; the pin
+   is `base.sha256` in `verification/releases/qwen38-27b/spec.json`).
 2. `Qwen/Qwen3.6-35B-A3B` revision
    `345d467b117d1fd5eda9b879a5988de9ae5f47a7`, unsloth
    `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` revision
    `a483e9e6cbd595906af30beda3187c2663a1118c`, sha256
    `ac0e2c1189e055faa36eff361580e79c5bd6f8e76bffb4ce547f167d53e31a61` (not in the clone).
+   Neither base is in the clone, so neither digest is recomputable here; both are frozen
+   published artifacts, which is why the digests stay. The release matrix records the same
+   pins and is deliberately not quoted: it regenerates on nearly every commit, so a page
+   that quotes it is stale within a round. Its verified copy is `docs/EVIDENCE-TABLE.md` — re-rendered from `verification/releases/matrix.json` on every run, and `scripts/evidence_map.py --check` diffs the committed bytes, so its digest is mechanically verified rather than quoted here.
+
    The base must be current, architecture registered, and served without CPU
    offload.
 

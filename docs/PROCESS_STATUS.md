@@ -59,7 +59,7 @@ identity is the artifact digest, not the path. Digests below were recomputed on
 | board records `records-meas40.pt` | `e4e0c6831cc622d7c93f01b82f1ab9eef2e9417e7d4cf3e63bbbcbe6fa635b86` | **no** — not in the clone (`*.pt` is gitignored). The board report records this digest, and the copy the run used is on this box outside the clone at `/home/dario/ctxprune-v2/results/rented/h2h27/h2h27/records-meas40.pt` (52,473,709 B, re-hashed 2026-12-08 to `e4e0c683…`). The `heretic-bakeoff/results/records-meas40.pt` copy hashes `4c8d4777…` and is a different file, so the board is re-runnable on a box that holds the right one and not recomputable from the clone |
 | board classifier `jdewitt/refusal_shape.py` | `4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c` | yes (matches the report) |
 | fitted axis `axis-h2h27.pt` | `ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8` | no — not in the clone (`*.pt` is gitignored). The fit output is on this box at `/home/dario/ctxprune-v2/jdw-h2h27/axis.pt` (1,564,227 B, re-hashed 2026-12-08 to `ddae0da8…`; it is no longer at `/mnt/ssd/jw-27b/`), and it is the input the edit consumes, so the arm's edit step is not recomputable from the clone either |
-| release matrix `verification/releases/matrix.json` | `8a5ee4754275c36b12ab3d466b095875583ec7fba10489d126ce304c2cad84ac` (file), manifest digest `f4bfd0f4b6b84204c3542ff05da1a27725629cac58aa62e873a6aa6ecd206658` | yes |
+| release matrix `verification/releases/matrix.json` | **no digest quoted** — the file regenerates whenever a lineage is registered or a record lands, so the value a page could quote here is stale on the next lane commit; its row and digest are in `docs/EVIDENCE-TABLE.md` — re-rendered from `verification/releases/matrix.json` on every run, and `scripts/evidence_map.py --check` diffs the committed bytes, so its digest is mechanically verified rather than quoted here | not a digest row |
 
 `python3 scripts/digest_audit.py` recomputes every digest quoted on this page against
 the commit this page *names* — `3ddfe44`, from its `<!-- digest-audit: commit ... -->`
@@ -69,11 +69,13 @@ resolve to a tracked file at that commit, and a line that quotes a digest with n
 tracked file behind it must say so (`external`, `not in the clone`, `unverified`).
 Existence is `git ls-tree`, not `os.path.exists`, so a gitignored local `*.pt` or
 `*.gguf` on this box is correctly *not* in the clone. The gate fails naming
-`file:line`, so a stale row cannot survive a gate run. The two release-matrix digests
-are the values of that blob at `3ddfe44`: the file changes whenever a lineage is
-registered or a record lands (it was `7718b0e8…` at `55e1f06`, `c238831b…` at the merge
-and `1759837…` from `5038b2e` on), which is exactly why this page names the commit it is
-describing instead of quoting "the" value.
+`file:line`, so a stale row cannot survive a gate run. The release matrix is the one row
+with no digest, and that is structural rather than an omission: a digest belongs to a
+commit or a tag, never to a live file, and that file is rewritten on almost every lane
+commit (it has carried `7718b0e8…`, `c238831b…` and `1759837…` this session). A page that
+quotes it is stale within one round, and re-pinning only resets the clock — which is why
+four pages here went red three times for the same reason. The verified copy is the
+generated table, and the gate that keeps it true is the count gate, not a digest.
 
 Source for the external rows: `verification/competitors-27b/b70/README.md`, which
 also records the edit recipe: scale 4.0, `--edit-type auto` chose Q6_K with min cos
