@@ -7,19 +7,19 @@
  "loaders": {
   "load_records": {
    "code": "RECORDS_UNREADABLE",
-   "detail": "RecordsUnreadable: RECORDS_UNREADABLE: evil.pt: UnpicklingError: Weights only load failed.",
+   "detail": "RecordsUnreadable: RECORDS_UNREADABLE: /tmp/tmpav9zo2p7/evil.pt: UnpicklingError: Weights ",
    "marker_written": false,
    "refused": true
   },
   "read_identity": {
    "code": "RECORDS_UNREADABLE",
-   "detail": "RecordsUnreadable: RECORDS_UNREADABLE: evil.pt: UnpicklingError: Weights only load failed.",
+   "detail": "RecordsUnreadable: RECORDS_UNREADABLE: /tmp/tmpav9zo2p7/evil.pt: UnpicklingError: Weights ",
    "marker_written": false,
    "refused": true
   }
  },
  "pass": true,
- "payload": "/tmp/tmpibcr_z5d/evil.pt",
+ "payload": "/tmp/tmpav9zo2p7/evil.pt",
  "payload_note": "a records dict carrying an object whose __reduce__ returns a callable that writes the marker; torch.save alone does not trigger it",
  "schema": "jdewitt-gguf-native-marker-probe-v1"
 }

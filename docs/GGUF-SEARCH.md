@@ -165,8 +165,12 @@ jdewitt gguf-search \
 Keep the winner's adapter on disk and serve it by hand:
 
 ```bash
-jdewitt gguf-search ... --keep-adapters --plan-out plan.json
+# the same operands the run above uses; `...` here used to stand in for --gguf and --axis,
+# which the parser requires, so this line was not a command anyone could run
+jdewitt gguf-search --gguf /models/Qwen3-8B-Q4_K_M.gguf --axis runs/fit/directions.pt \
+  --keep-adapters --plan-out plan.json   # readme-verbatim: exempt needs-gpu — runs llama.cpp fit trials against a served binary
 jq -r '.adapter.path' plan.json          # <workdir>/trials/<id>/adapter.gguf
+# readme-verbatim: exempt needs-serve — needs llama-server serving BASE.gguf with the adapter as a LoRA
 llama-server -m BASE.gguf --lora <that path> -c 2048 -ngl 99
 ```
 

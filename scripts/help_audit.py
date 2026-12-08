@@ -35,17 +35,24 @@ One JSON on stdout:
                         that claim a missing field the artifact's header does carry. Parsing is
                         not running: a next line this project advertises must be executable
                         against the artifact in front of it, or name what is absent.
-  next_templates        [{command, at, next, placeholders}] template lines, i.e. lines that carry
-                        the `UNRESOLVED:` marker naming the operands their reader must supply
-  next_templates_unmarked  template-shaped lines with NO marker: a value the emitter itself could
-                        not supply, printed as if it were one (pasted, it fails about a file
-                        rather than about the choice the reader still has to make)
-  next_markers_stale    lines that carry the `UNRESOLVED:` marker but need nothing, so the marker
-                        has stopped meaning anything
+  next_templates        [{command, at, next, placeholders}] template lines that DECLARE it, via
+                        `next_is_template` / `command_is_template` beside the command, and list the
+                        operands their reader must supply in `next_requires`
+  next_templates_undeclared  template-shaped lines with no declaration: a value the emitter itself
+                        could not supply, printed as if it were one (pasted, it fails about a file
+                        rather than about the choice the reader still has to make). This is F12,
+                        and the declaration is a FIELD, not a note on the line: a note appended to
+                        a command is an argv item to every machine that splits it
+  next_declarations_stale  declarations that no longer describe their line: `_is_template` on a
+                        line that needs nothing, or `_requires` listing operands the line does not
+                        carry, so the declaration has stopped meaning anything
   next_external         lines labelled `EXTERNAL:`, i.e. steps that run outside jdewitt (an
                         install, a direct probe); checked as argv, not as a jdewitt command
   next_external_misplaced  lines labelled EXTERNAL that ARE jdewitt commands, or that name an
                         interpreter/executable that does not exist here
+  next_external_undeclared  lines whose EXTERNAL label and `<key>_is_external` field disagree:
+                        a label with no field (a machine following it sees a line with no
+                        subcommand), or a field with no label (a human cannot see it)
 
 Every probe runs under the same meta-path blocker tests/test_agent_interface.py
 installs, so a model import on a help path raises instead of loading. Each producer
@@ -61,8 +68,8 @@ interpreter 0.20 s). Exit 0 iff help_ok == subparsers == commands_covered, nothi
 no model import was attempted, every loop command publishes a schema, no module
 emits a bare `jdewitt` next line, no dispatch branch reads an undeclared
 argument, no advertised argument is unread, every entry point is reachable,
-every produced next line parses, and every template or external line says which
-it is; otherwise exit 1.
+every produced next line parses, and every template declares itself in a field
+that still describes its line, and every external line says so; otherwise exit 1.
 """
 import ast
 import json
@@ -597,28 +604,30 @@ def looks_like_command(line):
     return argv[0].rsplit('/', 1)[-1].startswith('python') or argv[0] == 'jdewitt'
 
 
-def collect_next_lines(obj, out, trail='$'):
-    """Every advertised next line in one report.
+def collect_next_lines(obj, out, trail='$', holder=None, holder_key=None):
+    """Every advertised next line in one report, with the dict that carries it.
 
-    Three sources, because all three are handed to an agent as "run this": a
-    `next` key, the `command` of each `decision.option`, and the worked examples in
-    `commands.workflows`. A line in the last two that does not parse is the same
-    failure as a bad `next`.
+    Three sources, because all three are handed to an agent as "run this": a `next`
+    key, the `command` of each `decision.option`, and the worked examples in
+    `commands.workflows`. The HOLDER matters as much as the line: the requirement a
+    command carries is a field on the dict beside it, and this audit checks that the
+    field and the line agree.
     """
     if isinstance(obj, dict):
         for key, value in obj.items():
             if key in NEXT_KEYS:
                 for line in (value if isinstance(value, list) else [value]):
                     if isinstance(line, str):
-                        out.append((f'{trail}.{key}', line))
+                        out.append((obj, key, f'{trail}.{key}', line))
             elif key == 'options' and isinstance(value, list):
                 for index, option in enumerate(value):
                     if isinstance(option, dict) and isinstance(option.get('command'), str):
-                        out.append((f'{trail}.options[{index}].command', option['command']))
+                        out.append((option, 'command',
+                                    f'{trail}.options[{index}].command', option['command']))
             elif key in WORKFLOW_KEYS:
                 for line in flatten_strings(value):
                     if looks_like_command(line):
-                        out.append((f'{trail}.{key}', line))
+                        out.append((obj, key, f'{trail}.{key}', line))
             else:
                 collect_next_lines(value, out, f'{trail}.{key}')
     elif isinstance(obj, list):
@@ -653,53 +662,60 @@ def header_fields(path):
         return None
 
 
-def line_requirement_problem(line):
+def line_requirement_problem(holder, key, line):
     """Why an advertised line cannot run on the artifact it names, or None.
 
-    Two directions, because both are defects: a line that needs a field the header
-    does not carry and does not say so (the user pastes a command that refuses), and a
-    line that cries wolf about a field the header does carry (the note stops meaning
-    anything).
+    Three directions, because all three are defects: a line that needs a field the header
+    does not carry and does not declare it (the reader pastes a command that refuses); a
+    declaration that names a field the header DOES carry (the declaration stops meaning
+    anything); and a declared operand list that does not match the placeholders actually
+    in the command, or is declared on a command that needs nothing.
     """
     from jdewitt.nextsteps import METADATA_REQUIREMENTS, line_artifact, line_command
 
     command, artifact = line_command(line), line_artifact(line)
+    declared = holder.get(f'{key}_requires_metadata') or []
     required = METADATA_REQUIREMENTS.get(command, ())
-    if not required or artifact is None:
-        return None
-    fields = header_fields(artifact)
-    if fields is None:
-        return None
-    note = line.split('  #', 1)[1] if '  #' in line else ''
-    missing = [name for name in required if name not in fields]
-    unnamed = [name for name in missing if name not in note]
-    if unnamed:
-        return (f'{command} reads {", ".join(unnamed)} from {artifact}, which does not carry '
-                f'it, and the advertised line does not say so')
-    if not missing and note:
-        return (f'{command} carries a requirement note on {artifact}, but its header carries '
-                f'every field the command reads')
+    fields = header_fields(artifact) if artifact is not None else None
+    if required and artifact is not None and fields is not None:
+        missing = [name for name in required if name not in fields]
+        undeclared = [name for name in missing if name not in declared]
+        if undeclared:
+            return (f'{command} reads {", ".join(undeclared)} from {artifact}, which does not '
+                    f'carry it, and the emitted report does not declare '
+                    f'{key}_requires_metadata for it')
+        stale = [name for name in declared if name in fields]
+        if stale:
+            return (f'{command} declares {key}_requires_metadata {stale} against {artifact}, '
+                    f'but that header carries them: the declaration is stale')
+    elif declared:
+        return (f'{command} carries {key}_requires_metadata {declared}, but nothing in this '
+                f'artifact or this command requires it')
     return None
 
 
-def next_line_shape(line):
-    """What a produced line says about itself: the operands it needs, and its label.
+def next_line_shape(holder, key, line):
+    """What a produced line says about itself, and whether it says it in a FIELD.
 
-    Two labels exist and both are checked in both directions. ``UNRESOLVED:`` marks a
-    template — the emitter could not supply an operand, so the reader must. A line
-    that needs one and does not say so is the F12 defect: pasted, it fails about a
-    missing file and says nothing about the choice still in front of the reader. A
-    marker on a line that needs nothing is the other direction, and it is how a
-    marker stops meaning anything.
+    A command is argv: a note appended to it is a token to every machine that splits the
+    string, which is how the tool's own next step stopped being followable. So the
+    requirement is a field beside the command (`next_is_template`, `next_requires`,
+    `next_requires_metadata`), and this audit checks the field against the line it
+    describes, in both directions: a template that does not declare itself is the defect,
+    and a declaration on a line that needs nothing is how a declaration stops meaning
+    anything.
     """
-    from jdewitt.nextsteps import EXTERNAL, UNRESOLVED, labelled, placeholders
+    from jdewitt.nextsteps import EXTERNAL, labelled, placeholders
 
-    return {'placeholders': placeholders(line),
+    needed = placeholders(line)
+    declared = holder.get(f'{key}_is_template') is True
+    listed = holder.get(f'{key}_requires') or []
+    return {'placeholders': needed, 'declared': declared, 'listed': listed,
             'external': labelled(line, EXTERNAL),
-            'unresolved': labelled(line, UNRESOLVED)}
+            'external_declared': holder.get(f'{key}_is_external') is True}
 
 
-def external_line_problem(line, shape):
+def external_line_problem(line):
     """Why a line labelled EXTERNAL is not the out-of-band step it claims to be.
 
     An install or a direct probe is a real next step and is not dispatchable by this
@@ -724,9 +740,12 @@ def external_line_problem(line, shape):
                 'this interpreter cannot dispatch')
     if not (os.path.exists(argv[0]) or shutil.which(argv[0])):
         return f'names an executable this box does not have: {argv[0]!r}'
-    if shape['placeholders']:
-        return (f'needs {", ".join(shape["placeholders"])} and is labelled EXTERNAL: a '
-                f'template is a template whether or not it is out of band')
+    from jdewitt.nextsteps import placeholders
+
+    needed = placeholders(line)
+    if needed:
+        return (f'needs {", ".join(needed)} and is labelled EXTERNAL: a template is a '
+                f'template whether or not it is out of band')
     return None
 
 
@@ -740,9 +759,11 @@ def next_line_problem(line, parser):
     labelled EXTERNAL is checked as an out-of-band step instead (see
     :func:`external_line_problem`), which is what makes that label mean something.
     """
-    shape = next_line_shape(line)
-    if shape['external']:
-        return external_line_problem(line, shape)
+    from jdewitt.nextsteps import EXTERNAL, labelled
+
+    if labelled(line, EXTERNAL):
+        return external_line_problem(line)
+
     import contextlib
     import io
     import shlex
@@ -882,11 +903,13 @@ def main():
     # to the live parser. Placeholders stay placeholders; they must still be argv.
     import tempfile
     from jdewitt.cli import build_parser
+    from jdewitt.nextsteps import (COMMAND_KEYS, EXTERNAL, METADATA_REQUIREMENTS, line_artifact,
+                                   line_command)
     parser = build_parser()
     next_lines, next_unparsable = [], []
     next_annotated, next_unsatisfiable, requirement_checked = [], [], 0
-    next_templates, next_templates_unmarked = [], []
-    next_markers_stale, next_external, next_external_misplaced = [], [], []
+    next_templates, next_templates_undeclared, next_declarations_stale = [], [], []
+    next_external, next_external_misplaced, next_external_undeclared = [], [], []
     with tempfile.TemporaryDirectory() as tmp:
         for label, argv in PRODUCERS:
             result = probe(CLI, *[piece.format(tmp=tmp) for piece in argv])
@@ -903,23 +926,48 @@ def main():
                 next_unparsable.append({'command': label, 'next': text[:200],
                                         'why': 'output is not one JSON document'})
                 continue
-            for where, line in produced:
+            for holder, key, where, line in produced:
                 next_lines.append({'command': label, 'at': where, 'next': line})
-                shape = next_line_shape(line)
+                shape = next_line_shape(holder, key, line)
                 if shape['external']:
                     next_external.append({'command': label, 'at': where, 'next': line})
-                if shape['unresolved']:
-                    next_templates.append({'command': label, 'at': where, 'next': line,
-                                           'placeholders': shape['placeholders']})
-                elif shape['placeholders']:
-                    # Needs an operand and does not say so. This is the whole of F12:
-                    # the line looks runnable, so the reader learns about the missing
-                    # operand from an INPUT_ERROR about a file, after the fact.
-                    next_templates_unmarked.append({'command': label, 'at': where,
-                                                    'next': line,
-                                                    'placeholders': shape['placeholders']})
-                if shape['unresolved'] and not shape['placeholders']:
-                    next_markers_stale.append({'command': label, 'at': where, 'next': line})
+                if shape['external'] != shape['external_declared']:
+                    # The label lives inside argv (a note), where every machine that
+                    # splits the string reads it as an operand; the FIELD is what a
+                    # program reads. Both must agree, in both directions.
+                    next_external_undeclared.append({
+                        'command': label, 'at': where, 'next': line,
+                        'why': (f'labelled {EXTERNAL} but carries no {key}_is_external field'
+                                if shape['external'] else
+                                f'{key}_is_external is set but the line carries no {EXTERNAL} '
+                                f'note saying it runs outside jdewitt')})
+                if key in COMMAND_KEYS:
+                    # The declaration is checked only where `declare()` can put one: a
+                    # key it walks, beside the command. A worked example in a note
+                    # (`commands.workflows`) is documentation of a shape, and its operand
+                    # names are the point of it -- it is still checked for parsing.
+                    if shape['declared'] and not shape['placeholders']:
+                        next_declarations_stale.append({
+                            'command': label, 'at': where, 'next': line,
+                            'why': f'{key}_is_template is set, but the line needs no operand '
+                                   f'supplied: the declaration has stopped meaning anything'})
+                    elif shape['declared'] and sorted(shape['listed']) != sorted(shape['placeholders']):
+                        next_declarations_stale.append({
+                            'command': label, 'at': where, 'next': line,
+                            'why': f'{key}_requires lists {shape["listed"]}, but the line needs '
+                                   f'{shape["placeholders"]}'})
+                    elif shape['declared']:
+                        next_templates.append({'command': label, 'at': where, 'next': line,
+                                               'placeholders': shape['placeholders']})
+                    elif shape['placeholders']:
+                        # Needs an operand and does not say so. This is the whole of F12:
+                        # the line looks runnable, so the reader learns about the missing
+                        # operand from an INPUT_ERROR about a file, after the fact.
+                        next_templates_undeclared.append({
+                            'command': label, 'at': where, 'next': line,
+                            'placeholders': shape['placeholders'],
+                            'why': f'needs {", ".join(shape["placeholders"])} and carries no '
+                                   f'{key}_is_template / {key}_requires field saying so'})
                 why = next_line_problem(line, parser)
                 if why:
                     target = (next_external_misplaced if shape['external']
@@ -927,15 +975,15 @@ def main():
                     target.append({'command': label, 'at': where, 'next': line, 'why': why})
                 # Parsing is half of "parses and runs": the advertised command also
                 # has to be executable against the artifact its own line names.
-                from jdewitt.nextsteps import METADATA_REQUIREMENTS, line_artifact, line_command
                 if METADATA_REQUIREMENTS.get(line_command(line)) and line_artifact(line):
                     requirement_checked += 1
-                    if '  #' in line:
-                        next_annotated.append({'command': label, 'at': where, 'next': line,
-                                               'artifact': line_artifact(line),
-                                               'missing': METADATA_REQUIREMENTS[
-                                                   line_command(line)]})
-                    unmet = line_requirement_problem(line)
+                    if holder.get(f'{key}_requires_metadata'):
+                        next_annotated.append({
+                            'command': label, 'at': where, 'next': line,
+                            'artifact': line_artifact(line),
+                            'missing': holder[f'{key}_requires_metadata'],
+                            'repair': holder.get(f'{key}_repair')})
+                    unmet = line_requirement_problem(holder, key, line)
                     if unmet:
                         next_unsatisfiable.append({'command': label, 'at': where,
                                                    'next': line, 'why': unmet})
@@ -961,10 +1009,11 @@ def main():
               'next_annotated': next_annotated,
               'next_unsatisfiable': next_unsatisfiable,
               'next_templates': next_templates,
-              'next_templates_unmarked': next_templates_unmarked,
-              'next_markers_stale': next_markers_stale,
+              'next_templates_undeclared': next_templates_undeclared,
+              'next_declarations_stale': next_declarations_stale,
               'next_external': next_external,
-              'next_external_misplaced': next_external_misplaced}
+              'next_external_misplaced': next_external_misplaced,
+              'next_external_undeclared': next_external_undeclared}
     print(json.dumps(report, indent=2))
     clean = (report['help_ok'] == report['subparsers'] == report['commands_covered']
              and not report['help_failed'] and not report['commands_extra']
@@ -975,9 +1024,10 @@ def main():
              and not report['entry_points_missing']
              and not report['next_unparsable']
              and not report['next_unsatisfiable']
-             and not report['next_templates_unmarked']
-             and not report['next_markers_stale']
-             and not report['next_external_misplaced'])
+             and not report['next_templates_undeclared']
+             and not report['next_declarations_stale']
+             and not report['next_external_misplaced']
+             and not report['next_external_undeclared'])
     raise SystemExit(0 if clean else 1)
 
 

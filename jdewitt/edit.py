@@ -831,6 +831,7 @@ def _moe_plan_edits(args, reader, axes):
 
 def _bank_method(args, artifact):
     """A digest-pinned banked axis: the zero-fit path for an agent holding only the GGUF."""
+    from .agent import block_index, parse_layer_scope
     from .bank import resolve
     from .errors import BankRefused
     from .registry import RegistryError, _verify_meta, load_plan, unbundle_plan
@@ -843,6 +844,38 @@ def _bank_method(args, artifact):
         method['reason'] = error.code
         method['detail'] = str(error)
         return method, None
+    targets = resolved.get('targets') or {}
+    # --layers has to bite on a banked axis too. `bank_apply` takes no layer set: it
+    # applies the entry to every tensor the entry names, so accepting --layers here and
+    # dropping it is the F15 defect on the other operand (the caller believes a 64-layer
+    # artifact was confined to 20-24 while all 64 were written). Read out of the resolved
+    # targets, so this is a statement about the artifact in front of it, not a guess.
+    if getattr(args, 'layers', None):
+        wanted = parse_layer_scope(args.layers)
+        names = sorted({name for group in targets.values() for name in group})
+        unscoped = [name for name in names if block_index(name) is None]
+        if unscoped:
+            method['reason'] = 'LAYERS_UNSCOPED_TENSOR'
+            method['detail'] = (f'--layers {args.layers} cannot confine {", ".join(unscoped)}: '
+                                f'this banked entry writes a tensor with no block index')
+            return method, None
+        edited = sorted({block_index(name) for name in names})
+        if not set(edited) & wanted:
+            method['reason'] = 'LAYERS_EMPTY'
+            method['detail'] = (f'--layers {args.layers} names no tensor this banked axis edits: '
+                                f'it edits layers {edited}')
+            return method, None
+        if not set(edited) <= wanted:
+            outside = sorted(set(edited) - wanted)
+            method['reason'] = 'BANK_LAYERS_UNSUPPORTED'
+            method['detail'] = (f'--layers {args.layers} would be ignored: this banked entry '
+                                f'writes every tensor it names (layers {edited}), and bank-apply '
+                                f'in this build applies an entry whole, so layers {outside} '
+                                f'would be edited too. Nothing was written. Apply the delta '
+                                f'this entry stands for with `edit --delta-gguf ... --layers`, or '
+                                f'drop --layers to edit layers {edited}')
+            return method, None
+        method['layers'] = {'requested': str(args.layers), 'kept': names, 'outside': []}
     # The digest check is not an install check: a bundle can hash to its pin and
     # still carry members the loader refuses (a real fixture does). Plan readiness
     # has to mean "apply will run", so the same unbundle+load runs here, in a
@@ -862,7 +895,6 @@ def _bank_method(args, artifact):
                             f'{resolved["bundle"]["file"]!r} but that bundle does not install: '
                             f'{error}')
         return method, None
-    targets = resolved.get('targets') or {}
     method.update({
         'ready': True,
         'entry': resolved['entry']['key'],
@@ -1123,7 +1155,12 @@ def plan_edit(args):
         # No artifact edit is chosen. The plan says so (`chosen: null`) and hands
         # back the exact two-step replacement instead of a command that `--apply`
         # would refuse: write with the vocabulary writer, then verify its sidecar.
-        report['next'] = list(fallback.get('two_step') or fallback['commands'])
+        # `next` is ONE command, the one to run now; the ordered replacement is named
+        # beside it. A list under `next` made every consumer branch on the type (CHK-06),
+        # and eight of the nine emitters in this tool already mean "the next command".
+        steps = list(fallback.get('two_step') or fallback['commands'])
+        report['next'] = steps[0] if steps else None
+        report['next_steps'] = steps
     else:
         report['next'] = chosen['command']
     return report, state
@@ -1413,10 +1450,10 @@ def edit_command(args):
     # The contract, enforced where the record is made: an apply record that cannot
     # name its base, its inputs and the bytes it wrote is refused instead of printed.
     require_record_identity(report)
-    from .nextsteps import cli_line
+    from .nextsteps import cli_line, destructive_revert, line_command
 
+    sidecar = applied.get('revert_sidecar')
     if args.in_place:
-        sidecar = applied.get('revert_sidecar')
         commands = [cli_line('gguf-inspect', args.gguf),
                     cli_line('board', '--artifact', args.gguf, '--records',
                              args.records or '<records.pt from capture>')]
@@ -1427,15 +1464,29 @@ def edit_command(args):
                                         '--edited', args.gguf, '--sidecar', sidecar))
         if sidecar is not None:
             commands.append(cli_line('gguf-revert', args.gguf, sidecar))
-        report['next'] = commands
     else:
         from .rewrite import edit_next_steps
 
-        report['next'] = edit_next_steps(str(args.gguf), str(report.get('output')),
-                                         str(args.records) if args.records else None)
+        commands = edit_next_steps(str(args.gguf), str(report.get('output')),
+                                   str(args.records) if args.records else None)
         if applied.get('revert_sidecar'):
-            report['next'].append(cli_line('gguf-revert', report.get('output'),
-                                           applied['revert_sidecar']))
+            commands.append(cli_line('gguf-revert', report.get('output'),
+                                     applied['revert_sidecar']))
+    # One type for `next` (CHK-06): the single command to run now. The chain stays, in
+    # order, under `next_steps`, and the undo is NEVER in that chain - it restores the
+    # pre-patch bytes and consumes the sidecar, so it is returned as `next_revert`, the
+    # same shape the vocabulary writers use (F2).
+    if commands:
+        revert = [line for line in commands if line_command(line) == 'gguf-revert']
+        steps = [line for line in commands if line_command(line) != 'gguf-revert']
+        report['next'] = steps[0] if steps else (revert[0] if revert else None)
+        report['next_steps'] = steps
+        if revert and sidecar:
+            report['next_revert'] = destructive_revert(report.get('output') or args.gguf,
+                                                       sidecar)
+    else:
+        report['next'] = None
+        report['next_steps'] = []
     report['elapsed_s'] = round(float(report.get('elapsed_s') or 0.0)
                                 + float(applied.get('elapsed_s') or 0.0), 2)
     return report

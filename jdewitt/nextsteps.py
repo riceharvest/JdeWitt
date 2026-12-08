@@ -161,13 +161,14 @@ ARTIFACT_OPERANDS = ('--weights', '--artifact', '--gguf')
 METADATA_CODE = 'ARTIFACT_METADATA_MISSING'
 
 # An operand the emitter cannot supply. A line that still needs one is a template,
-# and a template is honest only while it says so on the line: pasted literally, a
+# and a template is honest only while it says so: pasted literally, a
 # `capture --model MODEL` fails with an error about a missing file, and the reader
-# learns nothing about the one choice they still have to make. Every emitted line
-# therefore carries the operands it wants (`UNRESOLVED:`) or the fact that it is
-# not a jdewitt command at all (`EXTERNAL:`), and scripts/help_audit.py checks
-# both directions mechanically instead of a reader eyeballing the output.
-UNRESOLVED = 'UNRESOLVED'
+# learns nothing about the one choice they still have to make. The fact is attached
+# to the report as FIELDS beside the command (`<key>_is_template`, `<key>_requires`,
+# `<key>_requires_metadata`, `<key>_repair`) rather than as a note appended to the
+# command, because a note appended to argv breaks every machine that splits it; and
+# a step that runs outside jdewitt carries `EXTERNAL:` in its note, which
+# scripts/help_audit.py checks in both directions instead of a reader eyeballing it.
 EXTERNAL = 'EXTERNAL'
 
 # The template vocabulary this project's emitters actually use for a value the
@@ -179,9 +180,13 @@ PLACEHOLDER_NAMES = frozenset({
     'AXES', 'AXES.pt', 'AXIS', 'AXIS.pt', 'ART', 'ARTIFACT', 'ARTIFACT.gguf', 'BANK',
     'BASE', 'BASE.gguf', 'CHECKPOINT', 'DELTA', 'DELTA.gguf', 'DIR', 'EDITED',
     'HF-CHECKPOINT', 'MANIFEST', 'MODEL', 'OUTDIR', 'PLAN', 'PLAN.json', 'RECORDS',
-    'RECORDS.pt',
-    'RUN_OR_MANIFEST', 'SIDECAR', 'SPEC', 'SPEC.json', 'SUITE', 'SUITE.jsonl',
+    'RECORDS.pt', 'RUN_OR_MANIFEST', 'SIDECAR', 'SPEC', 'SPEC.json', 'SUITE', 'SUITE.jsonl',
     'WORKDIR', 'llama-server',
+    # The lower-case template names the emitters actually write. They are listed rather
+    # than pattern-matched so a real value that happens to look like one (a quant name, a
+    # path) is never called unresolved.
+    'a-b', 'checkpoint', 'edited-dir', 'edited.gguf', 'moe-checkpoint', 'pristine.gguf',
+    'records.pt', 'suite.jsonl',
 })
 
 # Extensions that make `<STEM>.<ext>` a data file. An upper-case stem over one of
@@ -237,14 +242,18 @@ def artifact_gap(artifact, command):
     return None
 
 
-def metadata_repair(command, missing, artifact):
+def metadata_repair(command, missing, artifact, flag=None):
     """What to do about it, in one sentence a caller can act on.
 
     The fix names a flag only when the command has it: ``--list`` exists on
     ``vocab-remap`` and not on the row writers, and a repair that suggests a flag the
-    parser rejects would be the same defect one step further along.
+    parser rejects would be the same defect one step further along. ``flag`` is the
+    operand the line actually used, so the sentence names THAT flag rather than a
+    slash-joined trio - which a machine reads as one undocumented flag named
+    ``--weights/--artifact/--gguf`` (CHK-07).
     """
-    repair = (f'point --weights/--artifact/--gguf at a GGUF whose header carries '
+    operand = f'{flag} at' if flag else 'its artifact operand at'
+    repair = (f'point {operand} a GGUF whose header carries '
               f'{" and ".join(missing)} ({artifact} does not)')
     if command in LIST_PROBE:
         repair += f', or run `{command} --list` against a vocabulary that has them'
@@ -274,6 +283,14 @@ def line_artifact(line):
     return None
 
 
+def line_artifact_flag(line):
+    """The artifact operand flag the line itself used (``--gguf`` / ``--weights``)."""
+    if not isinstance(line, str):
+        return None
+    parts = shlex.split(line.split('  #', 1)[0])
+    return next((part for part in parts if part in ARTIFACT_OPERANDS), None)
+
+
 def line_blocker(line):
     """None when the line can run against the artifact it names, else the named block.
 
@@ -289,7 +306,7 @@ def line_blocker(line):
             'missing': missing,
             'message': f'{command} reads {" and ".join(missing)} from {artifact}, which that '
                        f'artifact does not carry, so the command cannot run on it',
-            'repair': metadata_repair(command, missing, artifact)}
+            'repair': metadata_repair(command, missing, artifact, line_artifact_flag(line))}
 
 
 def with_requirement(line):
@@ -335,7 +352,12 @@ def cli_line(*args):
     includes saying whether this artifact can carry it out and what the reader
     still has to bring.
     """
-    return with_requirement(mark_placeholders(shlex.join(cli_command(*args))))
+    argv, _declared = unwrap(args)
+    # PURE argv. The requirement travels as a FIELD (see declare), because a note after
+    # the command is a token to every machine that splits the string: a reader that
+    # shlex-splits `next` got `# UNRESOLVED: ...` as positionals and argparse refused the
+    # whole line, so the tool's own next step could not be followed by a program.
+    return shlex.join(cli_command(*argv))
 
 
 def module_form(line):
@@ -441,21 +463,118 @@ def labelled(line, marker):
     return any(segment.strip().startswith(marker) for segment in annotated(line).split(';'))
 
 
-def mark_placeholders(line):
-    """A next line labelled with the operands its reader still has to supply.
+def unwrap(args):
+    """``(argv, declared)`` with angle-wrapped template operands unwrapped.
 
-    The label goes after the quoted command, so the line still splits into argv
-    and still runs the moment the operands are filled in. What it stops doing is
-    pretending to be a command: `capture --model MODEL` told nobody that MODEL was
-    the one thing standing between them and a capture.
+    ``<'...'>`` is the emitter's own statement that a value is a template, and it is the
+    one statement a machine consumer cannot read: a caller that shlex-splits the printed
+    line sees the brackets as part of the operand, and the contract gate treats any
+    ``<UPPER>`` as an unmarked placeholder (CHK-07). So the brackets come off here and
+    the operand is NAMED on the line instead - the same fact, in a form both a shell and
+    an agent can read.
     """
-    if not isinstance(line, str) or labelled(line, UNRESOLVED):
-        return line
-    needed = placeholders(line)
-    if not needed:
-        return line
-    return note(line, f'{UNRESOLVED}: this line is a template, not a run -- supply '
-                      f'{", ".join(needed)} first')
+    argv, declared = [], []
+    for arg in args:
+        text = str(arg)
+        if len(text) > 2 and text.startswith('<') and text.endswith('>'):
+            inner = text[1:-1]
+            argv.append(inner)
+            if inner not in declared:
+                declared.append(inner)
+        else:
+            argv.append(text)
+    return argv, declared
+
+
+# The keys whose value is a command a reader is expected to run. `declare` walks a
+# finished report and attaches what each one still needs, because a command string is
+# argv and argv cannot carry a note.
+COMMAND_KEYS = ('next', 'command', 'exact_command', 'replay')
+
+
+def requirement_fields(key, line):
+    """``{field: value}`` naming what an emitted command still needs, or ``{}``.
+
+    Three separate facts, each its own field, because they fail differently and only
+    one of them is something a reader SUPPLIES: ``<key>_is_template`` / ``<key>_requires``
+    (operands the reader must type - nothing in this tree can supply them) and
+    ``<key>_requires_metadata`` / ``<key>_repair`` (a field the artifact in front of them
+    lacks, so the fix is a different artifact or a repaired one, not a missing operand).
+    Calling the second kind a template would be the F12 mistake wearing a different hat:
+    a reader told "supply DIR" about a line that needs no directory learns to ignore the
+    flag.
+    """
+    needs = placeholders(line)
+    blocker = line_blocker(line)
+    fields = {}
+    if isinstance(line, str) and labelled(line, EXTERNAL):
+        # A step that runs OUTSIDE jdewitt (an install, a direct probe) is the fourth
+        # kind: it is not dispatchable by this parser, so a machine that tries to follow
+        # it sees a line with no subcommand. The label is already in the note for a
+        # human; it is also a field, because the note is inside argv and everything that
+        # splits the string reads `#`, `EXTERNAL:` and the sentence as operands.
+        fields[f'{key}_is_external'] = True
+    if needs:
+        fields[f'{key}_is_template'] = True
+        fields[f'{key}_requires'] = needs
+    if blocker is not None:
+        fields[f'{key}_requires_metadata'] = blocker['missing']
+        fields[f'{key}_repair'] = blocker['repair']
+    return fields
+
+
+def declare(document):
+    """Annotate every emitted command in ``document`` in place; returns how many.
+
+    The alternative - appending `# UNRESOLVED: supply MODEL` to the line - put the note
+    INTO the argv for any machine that splits the string, so the tool's own next command
+    could not be followed programmatically (CHK-07/CHK-08). The fact is the same; it now
+    lives in a field a program can read and a human reads beside the command.
+    """
+    count = 0
+
+    def annotate(holder, key, uniform=False):
+        """Attach the fields for one command; with ``uniform`` every row states them.
+
+        A requirement on one option row and not on its sibling is the F10 defect in a new
+        place: an agent comparing the rows reads "this option has no requirement" from the
+        row that omits the key. So a list of commands (decision.options[]) states the four
+        fields on every row, with an empty list / null where there is nothing to say.
+        """
+        nonlocal count
+        line = holder.get(key)
+        if not isinstance(line, str):
+            return
+        fields = requirement_fields(key, line)
+        if uniform:
+            fields.setdefault(f'{key}_is_template', False)
+            fields.setdefault(f'{key}_requires', [])
+            fields.setdefault(f'{key}_requires_metadata', [])
+            fields.setdefault(f'{key}_repair', None)
+            fields.setdefault(f'{key}_is_external', False)
+        if fields and not any(name in holder for name in fields):
+            holder.update(fields)
+            count += 1
+
+    def walk(node):
+        if isinstance(node, dict):
+            for key, value in list(node.items()):
+                if key in COMMAND_KEYS and isinstance(value, str):
+                    annotate(node, key)
+                elif isinstance(value, (dict, list)):
+                    walk(value)
+        elif isinstance(node, list):
+            rows = [item for item in node
+                    if isinstance(item, dict) and isinstance(item.get('command'), str)]
+            uniform = bool(rows) and len(rows) == sum(1 for item in node if isinstance(item, dict))
+            for item in rows:
+                annotate(item, 'command', uniform=uniform)
+            for item in node:
+                if isinstance(item, (dict, list)):
+                    walk(item)
+
+    walk(document)
+    return count
 
 
 def environment_line(command, action):
@@ -479,8 +598,8 @@ def script_line(script, *args):
     script is emitted as given (relative to the repository root the report belongs
     to), only the interpreter is pinned.
     """
-    return mark_placeholders(
-        shlex.join([sys.executable or 'python', str(script), *[str(arg) for arg in args]]))
+    argv, _declared = unwrap(args)
+    return shlex.join([sys.executable or 'python', str(script), *argv])
 
 
 def destructive_revert(edited, sidecar, *, undoes=None):

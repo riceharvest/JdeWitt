@@ -1736,8 +1736,76 @@ def _promote(candidate, output):
     return output, promoted_claim
 
 
+def _apply_in_place(artifact, candidate, report, *, replace_sidecar):
+    """``edit.apply_in_place``, refusing rather than accepting a flag it cannot honour.
+
+    The in-place writer gained ``replace_sidecar`` together with the REVERT_SIDECAR_EXISTS
+    gate: the sidecar path is per ARTIFACT, so a second in-place edit finds the first
+    edit's pre-edit bytes in the way, and the refusal that stops it names
+    ``--replace-revert-sidecar``. Route advertises that same flag, and a flag is only
+    honest while route can pass it - this project has already shipped a message naming a
+    flag its own parser rejects, which is worse than no message. So a build whose writer
+    takes no ``replace_sidecar`` refuses HERE, naming the writer, instead of accepting the
+    flag and letting the older writer overwrite the only copy of the bytes that undo the
+    earlier edit. Nothing is written on that path either way.
+    """
+    scratch = _scratch_for_writer(candidate, artifact)
+    try:
+        return _call_in_place(artifact, scratch, report, replace_sidecar=replace_sidecar)
+    finally:
+        Path(scratch).unlink(missing_ok=True)
+
+
+def _call_in_place(artifact, scratch, report, *, replace_sidecar):
+    """Call the writer, passing the flag only when the writer declares it."""
+    import inspect
+
+    from .edit import apply_in_place
+
+    if 'replace_sidecar' in inspect.signature(apply_in_place).parameters:
+        return apply_in_place(artifact, scratch, report, replace_sidecar=replace_sidecar)
+    if replace_sidecar:
+        from .errors import RouteRefused
+        from .nextsteps import cli_line
+
+        raise RouteRefused(
+            'REVERT_SIDECAR_UNSUPPORTED',
+            f'--replace-revert-sidecar cannot be honoured by this build: '
+            f'{apply_in_place.__module__}.apply_in_place takes no replace_sidecar argument, '
+            f'so the sidecar at {artifact}.revert.npz was left exactly as it is and nothing '
+            f'was written to {artifact}',
+            next_command=cli_line('route', '--workdir', report['workdir'], 'apply',
+                                  '--out', str(Path(artifact).with_name(
+                                      Path(artifact).stem + '-edited' + Path(artifact).suffix))))
+    return apply_in_place(artifact, scratch, report)
+
+
+def _scratch_for_writer(candidate, artifact):
+    """A name of route's own to hand the writer, so a refusal cannot eat the candidate.
+
+    ``apply_in_place`` removes the temp it was given when the write fails, because a
+    refused sidecar write must not leave the edit's temp copy behind. For
+    ``edit --in-place`` that temp is scratch; for ``route apply`` it is the GATED
+    CANDIDATE, which route's state names by sha - so a refused apply (REVERT_SIDECAR_EXISTS
+    is the one users hit) DELETED the candidate, and the follow-up the refusal asks for
+    then failed with ``ROUTE_STALE: the gated candidate changed or disappeared`` and
+    demanded a fresh gate first. Following the tool's own message has to work, so route
+    hands the writer a name it owns. A hard link where the filesystem allows one (no copy
+    of a multi-GB artifact), a copy otherwise; the bytes are the same either way.
+    """
+    import shutil
+
+    scratch = Path(str(artifact) + '.jdewitt-apply.tmp')
+    scratch.unlink(missing_ok=True)
+    try:
+        os.link(candidate, scratch)
+    except OSError:
+        shutil.copyfile(candidate, scratch)
+    return scratch
+
+
 def _apply(workdir, artifact, settings, args, state, started):
-    from .edit import apply_in_place, artifact_view
+    from .edit import artifact_view
     from .errors import RouteRefused
     from .nextsteps import cli_line
 
@@ -1767,12 +1835,32 @@ def _apply(workdir, artifact, settings, args, state, started):
               'edit_type': gate.get('edit_type'), 'floor': gate.get('floor'),
               'output': str(output), 'in_place': bool(args.in_place),
               'pre_apply_sha256': state.get('artifact_sha256')}
+    report['workdir'] = str(workdir)
     if args.in_place:
-        apply_in_place(Path(artifact), candidate, report)
+        _apply_in_place(Path(artifact), candidate, report,
+                        replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
         report['output_sha256'] = report.get('patched_sha256')
+        # --in-place overwrote the artifact, so "the artifact the output was produced from"
+        # IS the bytes the sidecar holds, and it names the file to restore them into.
+        report['revert_sidecar_reason'] = None
     else:
         _promoted, report['claim_sidecar'] = _promote(candidate, output)
         report['output_sha256'] = _sha(output)
+        # The two identity fields are stated on this path too, with the values that are
+        # TRUE here rather than omitted: the input the output was produced from is the
+        # artifact, and a revert record would hold a second copy of bytes that are still
+        # on disk untouched. A schema that demanded the sidecar unconditionally made the
+        # README's own `route apply --out` line impossible (README.md:98, INPUT_ERROR,
+        # ROUTE_EVIDENCE_INCOMPLETE); the field is required and answers null WITH a
+        # reason, so the record says why rather than going silent (see route_problems,
+        # which refuses a null here without the reason and a null sidecar on --in-place).
+        report['original_sha256'] = report.get('pre_apply_sha256') or _sha(artifact)
+        report['revert_sidecar'] = None
+        report['revert_sidecar_reason'] = (
+            'the input was not modified: --out wrote a new file and left '
+            f'{artifact} byte-identical, so there are no pre-apply bytes to restore - '
+            'revert by not using the output')
+    report.pop('workdir', None)   # only the refusal above needs it; it is not evidence
     report['bytes'] = Path(output).stat().st_size
     report['elapsed_s'] = round(time.monotonic() - started_apply, 2)
     view = artifact_view(output)
@@ -2224,6 +2312,12 @@ def route_command(args):
         workdir = _default_workdir(args.gguf)
     if workdir is None:
         raise RouteRefused('ROUTE_INPUT', 'route needs --gguf on the first step or --workdir')
+    # Absolute from here on. Every command this report prints names the workdir, so a
+    # relative one is reinterpreted against whatever cwd the reader pastes it from: the
+    # replay then creates a SECOND route and reports ok:true for a tree the reader is not
+    # in (CHK-11). Resolving once, before the state is read, is what makes the printed
+    # command mean the same route anywhere.
+    workdir = workdir.expanduser().resolve()
     state = _load_state(workdir)
     artifact = Path(args.gguf) if args.gguf is not None else (
         Path(state['artifact']) if state and state.get('artifact') else None)

@@ -581,6 +581,15 @@ EXPLAINER = {
     'JOURNAL_INVALID': {
         'meaning': 'The resume journal is unreadable, from a different source, or disagrees with the output tree it names.',
         'agent_action': 'Revert from the journal to restore the output, or choose a fresh --out and journal; the journal is the only record of which tensors are already edited.'},
+    'REVERT_SIDECAR_UNSUPPORTED': {
+        'meaning': 'apply --in-place --replace-revert-sidecar reached a writer whose '
+                   'apply_in_place takes no replace_sidecar argument, so the flag cannot be '
+                   'honoured and the existing revert sidecar was left as it is. Nothing was '
+                   'written to the artifact.',
+        'agent_action': 'Write to a new path instead of chaining in-place edits on this build '
+                        '(route apply --out <artifact>-edited.gguf), or run the in-place edit '
+                        'from an interpreter whose jdewitt writer supports the flag; do not '
+                        'delete the sidecar, it is the only copy of the pre-edit bytes.'},
     'REVERT_REFUSED': {
         'meaning': 'The sparse backup cannot restore the output byte-exactly: a shard, a tensor or a byte range recorded in the journal is missing or no longer the recorded size.',
         'agent_action': 'Restore the named shard from the source checkpoint and re-run revert; a partial revert leaves a tree that is neither the source nor the edit.'},
@@ -728,6 +737,13 @@ EXPLAINER = {
                    'Nothing was written.',
         'agent_action': 'The refusal names the layers the delta actually edits: pass one of '
                         'those, or drop --layers to edit all of them.'},
+    'BANK_LAYERS_UNSUPPORTED': {
+        'meaning': 'A --layers scope reaches a banked axis, and bank-apply in this build '
+                   'applies the entry to every tensor the entry names, so the scope cannot be '
+                   'honoured. Nothing was written.',
+        'agent_action': 'Apply the same edit as an explicit delta with `edit --delta-gguf '
+                        '<delta.gguf> --layers <scope>`, or drop --layers to edit the layers the '
+                        'entry names (the refusal lists them).'},
     'LAYERS_UNSCOPED_TENSOR': {
         'meaning': 'The delta carries a tensor with no block index (output.weight, '
                    'token_embd.weight), which no layer set can confine. Nothing was written.',

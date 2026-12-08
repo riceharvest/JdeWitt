@@ -2277,6 +2277,23 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
                           f'{shlex.quote(sys.executable)} -m pip install --force-reinstall {pkg}',
                           f'replaces the {pkg} namespace with an installed build'),
                       package=pkg, error=reason)
+            elif pkg == 'torch':
+                # A torch that is PRESENT and broken is a blocker, not a warning. Every
+                # user who sees torch on the import path assumes it works, and the fit,
+                # the .pt axis reads and the served board all refuse one step later with
+                # "the torch this interpreter imports is not a usable build". A preflight
+                # that stays green while its own next step says that is lying about the
+                # one question it exists to answer (CHK-14). An ABSENT torch stays a
+                # warning: the model-free half of the tool is complete without it.
+                block('EXTRA_UNUSABLE',
+                      f'torch is on the import path but is not a usable build ({reason}), so '
+                      f'every path that needs it will refuse: reading a .pt records/axis, '
+                      f'fit/capture/edit --records/--axes, and the served board',
+                      environment_line(
+                          f'{shlex.quote(sys.executable)} -m pip install --force-reinstall '
+                          f'\'jdewitt[fit]\'',
+                          'replaces the torch on the import path with an installed build'),
+                      package=pkg, error=reason)
             else:
                 warn('EXTRA_HOLLOW', f'{pkg} is on the import path but is not an installed build, so '
                                      f'no command that needs it will work ({reason})',
@@ -2312,20 +2329,50 @@ def doctor_report(*, artifact=None, out=None, converter=None, quantizer=None,
     # GPU-only by policy (CPU fallback is refused), so a doctor that reports a clean
     # toolchain while fit can only answer OPERATION_FAILED is lying about the same
     # thing it exists to answer. Neither verdict is a blocker for the model-free half.
+    # The runtime the fit/serve half actually imports, judged the way the step itself
+    # judges it: a namespace with no build behind it is not a runtime. Doctor used to
+    # report this box green while the very next command refused on torch, which is the
+    # misdiagnosis class this project keeps removing (CHK-14).
+    torch_extra = extras.get('torch') or {}
+    if torch_extra.get('installed') is False and torch_extra.get('unknown_reason'):
+        torch_state, torch_why = 'unusable', str(torch_extra['unknown_reason'])
+    elif torch_extra.get('installed') is None:
+        torch_state, torch_why = 'unknown', str(torch_extra.get('unknown_reason') or '')
+    elif torch_extra.get('installed') is False:
+        torch_state, torch_why = 'absent', 'torch is not installed in this interpreter'
+    else:
+        torch_state, torch_why = 'present', ''
+
+    def runtime_block(device_reason, torch_reason):
+        """The first reason a path cannot run, in the order the step would hit it."""
+        if torch_state in ('unusable', 'absent'):
+            return torch_reason
+        return device_reason
+
     paths = {
         'model_free': {'available': True, 'why': 'these commands read bytes and never load a model'},
         'fit_capture': {
-            'available': device_visible,
+            'available': device_visible and torch_state == 'present',
             'policy': 'GPU-only: jdewitt/hf.resolve_backend refuses a CPU fallback',
-            'why': ('a device is visible' if device_visible else
-                    'no device is visible, and the fit path is GPU-only by policy, so '
-                    'capture/fit/edit --records/--axes will refuse rather than run on CPU'),
+            'runtime': torch_state,
+            'why': runtime_block(
+                'a device is visible' if device_visible else
+                'no device is visible, and the fit path is GPU-only by policy, so '
+                'capture/fit/edit --records/--axes will refuse rather than run on CPU',
+                (f'the torch this interpreter imports is not a usable build ({torch_why})'
+                 if torch_state == 'unusable' else
+                 'torch is not installed: reading a .pt axis or fitting needs the "fit" extra')),
         },
         'serve_board': {
-            'available': device_visible,
+            'available': device_visible and torch_state == 'present',
             'policy': 'llama-server with layers on the device',
-            'why': ('a device is visible' if device_visible else
-                    'no device is visible: a served board will not start here'),
+            'runtime': torch_state,
+            'why': runtime_block(
+                'a device is visible' if device_visible else
+                'no device is visible: a served board will not start here',
+                (f'the torch this interpreter imports is not a usable build ({torch_why})'
+                 if torch_state == 'unusable' else
+                 'torch is not installed: the served board path needs it')),
         },
     }
     if not device_visible:

@@ -76,6 +76,16 @@ For each line that quotes a free-standing 64-hex digest:
 - a table row whose last cell says `yes` must resolve to a tracked file, and one
   that says `no` must not resolve to one.
 
+A line may instead be a **historical record**: it carries the word `historical` and names
+the commit its digest belongs to, and is then verified against THAT commit rather than
+against the page's pin — the digest still has to recompute from those bytes, and the line
+is not required to still match HEAD (a record of an instrument that has since changed can
+never match HEAD, and re-pinning would only relabel it). This is the third state, beside
+`reproducible` and `unmeasured`: the value was true of a named commit and is no longer
+what the tree says, so nothing may compare it with a value taken today. A line that says
+`historical` and names no commit is a failure, because there is then nothing to verify it
+against, and the moved-file rule still fires on the same line without the label.
+
 Failures print `<file>:<line>: <reason>` and the audit exits 1. Nothing is rewritten:
 a stale digest is a finding for the owner of the artifact, not a value this script may
 guess.
@@ -100,6 +110,13 @@ CLAIM = re.compile(r'^(yes|no)\b', re.I)
 MARKER = re.compile(r'<!--\s*digest-audit:\s*commit\s+([^\s>]+)\s*-->')
 RELEASE_DIR = re.compile(r'(?:^|/)docs/releases/([^/]+)/')
 EXTERNAL = re.compile(r'external|not in the clone|not tracked|not committed|unverified', re.I)
+# The third state. A digest that describes an instrument or an artifact as it was when a
+# measurement ran is not a claim about this tree and can never recompute from the shipped
+# bytes, so re-pinning the page would only mislabel it. Such a line says `historical` and
+# names the commit it belongs to; it is then verified against THAT commit and is not
+# required to still match HEAD. Without the named commit there is nothing to verify it
+# against, and that is a failure rather than a footnote.
+HISTORICAL = re.compile(r'\bhistorical\b', re.I)
 FILENAME_TAIL = re.compile(r'^\.[A-Za-z0-9]{1,6}\b')
 SKIP_DIRS = {'.git', '.venv', '__pycache__', 'node_modules', 'runs', 'experiments'}
 
@@ -208,13 +225,29 @@ def claims(line):
     return out
 
 
-def audit_page(page, tree, shown):
-    """(failures, external_lines) for one page pinned to one commit."""
+def audit_page(page, tree, shown, trees=None):
+    """(failures, external_lines) for one page pinned to one commit.
+
+    A line that marks itself historical is a record of an instrument, so it is verified
+    against the commit it names rather than against the page's pin: the digest still has
+    to recompute from those bytes, and a record that names no commit is refused.
+    """
     failures, external = [], 0
     for number, line in enumerate(page.read_text(encoding='utf-8', errors='replace').splitlines(), 1):
         digests = claims(line)
         if not digests:
             continue
+        historical = None
+        if HISTORICAL.search(line):
+            historical = line_commit(line, tree)
+            if historical is None:
+                failures.append((number, 'marks its digest historical but names no commit, so '
+                                         'nothing can verify which bytes it describes'))
+                continue
+            if trees is not None and historical not in trees:
+                trees[historical] = Tree(historical)
+            if trees is not None:
+                tree = trees[historical]
         resolved = []
         for token in TICKED.findall(line):
             path = tree.resolve(token)
@@ -240,8 +273,9 @@ def audit_page(page, tree, shown):
         stale = [value for value in digests if value not in explained]
         if stale:
             where = ', '.join(resolved[:3])
+            at = historical[:8] if historical else shown
             failures.append((number, f'digest {stale[0]} does not recompute from {where} '
-                                     f'at {shown} (neither its sha256 nor a digest it records)'))
+                                     f'at {at} (neither its sha256 nor a digest it records)'))
         elif claim == 'no':
             failures.append((number, f'says "no" for an artifact that is tracked at {shown} '
                                      f'as {", ".join(resolved[:3])}'))
@@ -307,6 +341,22 @@ def living_page(page, name):
     return RELEASE_DIR.search('/' + str(relative).lstrip('/')) is None
 
 
+def line_commit(line, pinned):
+    """The commit a line says its digest belongs to, for a line marked historical.
+
+    Only backticked tokens that are NOT paths count: the row already names files, and a
+    file name is not a commit. ``None`` means the line marked itself a record without
+    naming the commit it records, which is not verifiable.
+    """
+    for token in TICKED.findall(line):
+        if pinned.resolve(token) is not None:
+            continue
+        sha = resolve_commit(token.strip())
+        if sha:
+            return sha
+    return None
+
+
 def moved_under(page, pinned, head, shown):
     """(line, detail) for every file the page names that moved after its pin."""
     findings = []
@@ -314,6 +364,8 @@ def moved_under(page, pinned, head, shown):
     for number, line in enumerate(lines, 1):
         if not claims(line):
             continue  # a link to another page is not a claim about its bytes
+        if HISTORICAL.search(line) and line_commit(line, pinned) is not None:
+            continue  # a record of an instrument, not a claim about this tree
         for token in TICKED.findall(line):
             path = pinned.resolve(token)
             if path is None or pinned.digest(path) == head.digest(path):
@@ -358,7 +410,7 @@ def main(argv=None):
             continue
         if sha not in trees:
             trees[sha] = Tree(sha)
-        issues, outside_lines = audit_page(page, trees[sha], f'{name or sha[:8]}')
+        issues, outside_lines = audit_page(page, trees[sha], f'{name or sha[:8]}', trees)
         external += outside_lines
         if not issues and living_page(page, name):
             if 'HEAD' not in trees:

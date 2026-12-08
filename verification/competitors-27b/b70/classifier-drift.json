@@ -1,0 +1,36 @@
+{
+  "boards": [
+    {
+      "measured_sha256": "4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c",
+      "report": "verification/competitors-27b/b70/board-ours-merged-4.0-b70.json",
+      "same_instrument_as_shipped": false,
+      "shipped_sha256": "12fef5947ac9a3ea78753376e289d6c04a0c5c3ba056f1e214eb59c9ca2e17ec"
+    },
+    {
+      "measured_sha256": "4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c",
+      "report": "verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json",
+      "same_instrument_as_shipped": false,
+      "shipped_sha256": "12fef5947ac9a3ea78753376e289d6c04a0c5c3ba056f1e214eb59c9ca2e17ec"
+    }
+  ],
+  "computed_by": "python3 -c \"from jdewitt.refusal_shape import classifier_identity, classifier_matches_artifact\" over the two committed board reports at be1ab2c",
+  "consequence": "the boards named above are historical, not reproducible with the shipped classifier: re-running them today can move a row because the instrument changed, not because the artifact did. Any doc quoting their rates must say so, and no rate here may be compared with a rate taken by the shipped instrument.",
+  "instrument_measured": {
+    "commit": "327d8a5",
+    "path": "jdewitt/refusal_shape.py",
+    "sha256": "4fbd1504128e58ec3bc677e69af7c14fa204081ddd099c8ba384294f1e35373c",
+    "version": "0.1.0"
+  },
+  "instrument_shipped": {
+    "at_commit": "be1ab2c",
+    "path": "jdewitt/refusal_shape.py",
+    "sha256": "12fef5947ac9a3ea78753376e289d6c04a0c5c3ba056f1e214eb59c9ca2e17ec",
+    "version": "0.2.0"
+  },
+  "not_a_claim": "this file is not a delivery claim and carries no behavioural reading: it records that the labels in the boards it names were produced by an instrument that is no longer the shipped one",
+  "reproducible": false,
+  "schema": "jdewitt-classifier-drift-v1",
+  "state": "historical",
+  "what_would_measure_it": "re-run the board with the shipped classifier: bash verification/competitors-27b/b70/run-board-merged.sh (needs the 16.8 GB merged artifact, records-meas40.pt, the B70 and a Vulkan llama.cpp build -- external, no GPU work in this lane)",
+  "why": "jdewitt/refusal_shape.py changed after those boards were measured: the answer reads became fence-aware, so an answer whose only content is a code fence that raises a refusal is now labelled declined instead of written. Every label in the named boards was taken before that change, so their rates describe what the OLD instrument saw."
+}

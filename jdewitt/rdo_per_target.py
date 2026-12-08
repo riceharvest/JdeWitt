@@ -2544,6 +2544,20 @@ def _architecture_of(shapes, path):
         return None
 
 
+def scale_calibration_block():
+    """The one shape of ``scale_calibration``, because the contract publishes one.
+
+    ``jdewitt/schemas.py`` declares ``scale_calibration`` as an OBJECT, and the fit path
+    always emitted ``{'calibration': [...]}`` - but ``next-command`` (line below) and the
+    self-check path emitted a bare LIST. So ``rdo-pt next-command``, the command
+    ``docs/RDO-OPTIMISER.md`` tells a reader to run, refused its own published schema
+    ("$.scale_calibration: expected object") on every invocation: a documented command
+    that could never succeed. One helper, called by every emitter, is what stops a fourth
+    shape appearing; a caller may add ``note`` to the returned dict for its own context.
+    """
+    return {'calibration': list(SHIPPING_SCALE_SOURCES)}
+
+
 def is_shipping_scale(scale, *, tolerance=1e-9):
     """True when ``scale`` is the measured shipping scale, within float noise.
 
@@ -2898,7 +2912,7 @@ def self_check_command(args):
             Path(args.out), args.gguf, args.scale, args.records, args.base, args.corpus,
             args.board_out or Path(args.out).with_name(f'{Path(args.out).stem}-board.json'))
         summary['next_command_gap'] = PER_TARGET_APPLY_GAP
-        summary['scale_calibration'] = list(SHIPPING_SCALE_SOURCES)
+        summary['scale_calibration'] = scale_calibration_block()
     return summary
 
 
@@ -2912,7 +2926,7 @@ def next_command_summary(args):
     axis = Path(args.out)
     summary = {'schema': 'jdewitt-rdo-pt-v1', 'command': 'rdo-pt', 'form': 'next-command',
                'axis': str(axis), 'scale': float(args.scale),
-               'scale_calibration': list(SHIPPING_SCALE_SOURCES),
+               'scale_calibration': scale_calibration_block(),
                'next_command': next_command(axis, args.gguf, args.scale, args.records, args.base,
                                             args.corpus,
                                             args.board_out or axis.with_name(f'{axis.stem}-board.json')),
@@ -3124,7 +3138,7 @@ def fit_command(args):
         'fingerprint_sha256': fingerprint['fingerprint_sha256'],
         'fingerprint': str(args.out),
         'scale': float(args.scale),
-        'scale_calibration': {'calibration': list(SHIPPING_SCALE_SOURCES)},
+        'scale_calibration': scale_calibration_block(),
     }
     if fingerprint.get('resumed_from'):
         summary['resumed_from'] = fingerprint['resumed_from']
