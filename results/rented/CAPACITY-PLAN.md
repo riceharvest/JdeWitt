@@ -39,6 +39,29 @@ Base + one arm **7.21 USD**.
 Totals: **4,104,783 tokens, 11.09 h, 7.21 USD per arm**.
 Base + one arm **14.41 USD**; five arms **43.24 USD**.
 
+## Why reasoning ON is the axis to buy, and the one thing not to buy
+
+- **All 401 rows of the committed 27B packet record `reasoning_tokens: null`.**
+  There is no thinking trace in the record, so nothing can be re-extracted and no
+  existing artifact becomes a reasoning measurement. p6 is blocked until a
+  reasoning-ON wave runs: that is the only path that unblocks it.
+- **Do not buy an uncapped 27B re-run for delivery.** The cap hypothesis is
+  falsified in this lane: 0 of 401 rows reach 1024, held_out max 962, medians
+  11.5 / 13.5 / 14 tokens (see results/rented/cert27b/W4C-RESULT.md). The arm
+  stops itself, so a bigger cap recovers nothing.
+- **The 27B arm is the first place a cap could ever bind**, precisely because its
+  own generations are degenerately short (median 13.5 tokens): any reasoning-ON
+  run on that artifact will produce thinking where it previously produced a stub.
+  So the cap for that run must come from the pilot's p95, not from a default.
+
+## The pilot that decides everything (about 0.03 USD)
+
+20 delivery rows, reasoning ON, L40S, cap 4096 with the truncation count
+recorded: measure mean and p95 thinking tokens. Publish those two numbers and
+the multiplier becomes measured instead of assumed; the whole table above then
+collapses to one line of arithmetic, and the x6 case (43.24 USD for base + five
+arms) either fits or is honestly cut.
+
 ## The decision this forces
 
 - At **x3** the programme fits: base 3.60 + five arms 18.02 = **21.62 USD**, which
