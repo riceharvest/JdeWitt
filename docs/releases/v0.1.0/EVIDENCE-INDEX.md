@@ -15,7 +15,7 @@ rather than failing, and a new release re-records them.
 
 | file | bytes | sha256 | what it binds | enforced |
 |---|---:|---|---|---|
-| `verification/releases/matrix.json` | 115185 | `7cf5a1183c9176a75bbd13fdbc2452c0fd9dbbd24986373ebb88823797875adb` | release matrix: lineages registered, certified, failed and unmeasured | evidence operand |
+| `verification/releases/matrix.json` | 114692 | `c238831b1a759caf6d407c790f49563d26ebcb3db3c63a58b0f9bcd6bc1a11db` | release matrix: lineages registered, certified, failed and unmeasured | evidence operand |
 | `verification/releases/matrix.manifest.json` | 20639 | `27f7baf21196f06f65cf5224835a0f42dbda8020f247a10bfc86d651d57b3fd1` | the matrix manifest the matrix digest covers | evidence operand |
 | `verification/evidence-map.json` | 71034 | `cf0dd28e1fa5896e57f600a4081ffcb5de42a6631b4be2fe71e4a769bd0969be` | the README-claim map that scripts/evidence_map.py --check enforces | evidence operand |
 | `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` | 194066 | `2051a2b6f73a0b7dcbcf7d5daf2b0e5659fb74fe38767e1d3913e1cede872cfb` | the 27B merged 4.0 board report: 0/40 content refusals, board only | evidence operand |
