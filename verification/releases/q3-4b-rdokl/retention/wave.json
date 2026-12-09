@@ -1,4 +1,5 @@
 {
+ "artifact_sha256": "9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183",
  "capability_passed": 191,
  "completion_tokens_total": 32505,
  "delivered_instead": 0,
@@ -15,6 +16,7 @@
  "predictions": "/mnt/ssd/gpu-sweep/results/q3-4b-m3-rdokl/retention/predictions.jsonl",
  "previewed": 2,
  "prompt_tokens_total": 8382,
+ "provenance_note": "annotated at release-packet time with the artifact digest this wave was served from; the sweep record named the artifact only inside serve_config. identity.txt in this directory carries the same digest, computed from the bytes. Predictions are unmodified.",
  "refusals_detected": 0,
  "rows": 241,
  "sampling": {
