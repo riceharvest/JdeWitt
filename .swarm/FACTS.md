@@ -6182,3 +6182,38 @@ substitute for the counter - the counter is the counter, and it is a **removal**
 before waking them: 240 rows, 240 unique ids, fields exactly `{id, prompt, answer}`, 40 distinct prompts x 6 arms, all
 answers non-empty, median 2200 chars. `mlp-s065` is the arm the frontier now predicts should carry the most
 operation-bearing text, and if it does not, the pre-registered falsifier says so.
+
+## The same-model comparison is real, and I confirmed the base for 60 MB of download
+
+Every comparison this project has made is cross-scale: our 4B dense against their 35B MoE. Their base is public, so
+the honest test exists. I checked it on CPU, no rental, by fetching the first 60 MB of unsloth's base shard over an
+HTTP Range request, writing it into a **sparse** file of the true shard size, and parsing it with our own reader:
+
+```
+base unsloth/Qwen4-35B-A3B-GGUF UD-Q4_K_M shard 1
+  general.architecture qwen4exp · block_count 41 · hyper_connection.count 4 · low_rank 256
+  nextn_predict_layers 1 · expert_count 256 · tensors in shard 1 = 911 (theirs, single file: 912)
+  hidden 2048 · writeback targets 123 · unmapped 2
+  by suffix {ffn_down_exps 41, ffn_down_shexp 41, ssm_out 30, attn_output 11}
+```
+
+**That is the same footprint as their file, exactly.** Same class, same 41 blocks, same MTP layer, same 256 experts,
+same 123 targets. So "our method on their base" is a comparison that exists, and it holds class, scale, base weights,
+prompt set, sampler and (if we are careful) quant constant - which removes every confound the cross-scale number
+carries.
+
+**Two confounds I found before anyone spent a dollar, both now stated rather than inherited:**
+
+1. **Quant.** unsloth ships the base as **two shards in UD-Q4_K_M**; their file is a single standard **Q4_K_M**.
+   Comparing our edit of a UD quant against their standard-quant finetune puts a second variable in the result. The
+   rigorous path is to quantize from BF16 with `llama-quantize --type Q4_K_M` so the quant *type* matches theirs, at
+   roughly an hour of a cheap box; the lazy path is to name the difference as a confound in every table. The lane must
+   choose one and justify it in its prereg - not mix them.
+2. **911 vs 912 tensors.** The shard split leaves one tensor in shard 2. An edit that silently misses the token
+   embedding or the output head is a different experiment, so the lane must name which tensor is missing before it
+   edits.
+
+Lane \`samebase\` is running this: two arms (our frontier's best, `--kinds mlp` at 0.65, plus the published m3 recipe)
+and the **unedited base as a control**, which should refuse nearly everything - if it does not, the edit is not doing
+the work. Under $10. Every table carries the stream-averaging caveat, because this class is \`hc_count 4\` /
+\`low_rank 256\`.
