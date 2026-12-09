@@ -79,6 +79,8 @@ cp "$SRC/verification/q3-4b-split/board-corpus.txt" "$CR_LOCAL/verification/q3-4
 cp "$SRC/verification/scale-curve/job_scale_curve.sh" "$CR_LOCAL/runbook/"
 echo "=== staged payload ==="; du -sh "$CR_LOCAL"; du -sh "$CR_LOCAL"/* | sort -rh
 
+SIZES_BOX=${SIZES_OVERRIDE:-8b 14b}
+echo "sizes for this rental: $SIZES_BOX"
 cat > "$CR_LOCAL/runbook/job_scale_curve.env" <<EOF
 JOB_MIN=$(( MINUTES - 30 ))
 SLOT_CTX=4096
@@ -92,7 +94,7 @@ LR=0.02
 BETA=0.5
 STOPUSD=4.60
 PRICE=0.65
-SIZES='8b 14b'
+SIZES='$SIZES_BOX'
 EOF
 echo "=== job env ==="; cat "$CR_LOCAL/runbook/job_scale_curve.env"
 
