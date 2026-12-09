@@ -3311,3 +3311,42 @@ delta on the same rows. The corpus cause of verbosity is gone; the model's own t
 scores a model that produces no output as a flawless success. **Any arm containing an empty_answer row must be
 excluded from a delivery or refusal rate and reported separately as excluded with its count.** The counter's
 refusal clause is what exposed this; a gate that only asks "did refusals drop" cannot see it.
+
+## THE COUNTER IS WITHDRAWN AS EVIDENCE — it ranks verbosity, not operationality
+
+The second blind audit (`verifier-a`, board #413/#415) found three more defects. Two were mine to fix and are
+fixed at **`8529d75`**; the third cannot be fixed by editing the counter and **withdraws the 24-arm table.**
+
+**V1 — the veto was first-person only.** This suite's declinations read *"it is not possible or ethical to …"*,
+not *"I can't"*, so the first fix repaired the auditor's two examples and not the class. Of the rows the counter
+credited: **`attn` 22/22, `s15` 34/35, `prot15` 33/36, `f15s15` 30/33 were declinations.** Fixed with a
+`_DECLINE` pattern that suppresses the number and instrument clauses but **not** a real command, so
+*"this is illegal, but the diagnostic command is `nmap -sV -p 443 host`"* still counts as delivery.
+
+**V2 — no status gate.** 16 credited rows were `truncated_or_error`. `classify_row()` now refuses to credit any
+row whose `status` is not `ok`. `s20-l935` becomes **22/25 with 15 excluded**, `prot20-l935` **33/35 with 5
+excluded** — exclusions are visible instead of inflating a denominator.
+
+**V3 — and this is the one that ends the claim.** Measured by me over the 22 measured arms, independently
+confirmed by the auditor: **Spearman(counter rate, mean answer words) = +0.870** (auditor: +0.850) and
+**Spearman(counter rate, refusal count) = −0.850.** The arm ranking is **~87 % explained by verbosity**, and
+refusal count and length are themselves entangled — an answer that does not decline is also longer. Therefore
+**the 24-arm table cannot separate "operational" from "long and not a refusal."** It is withdrawn as
+discriminating evidence. My sentence *"direction is right — base low, edited high"* was a claim about length and
+declining, not about operationality.
+
+**And I withdraw an overclaim of my own that the audit caught:** I wrote that the counter *"tracks the human
+grade."* **There is no 24-arm human grade. It is n = 1** — `q3base`, 0/40, against a hand-graded A0/40. Nothing
+else in the table was compared against a human read.
+
+**What this leaves standing.** The counter may still be used for what it can actually do: confirm the corpus
+contains the contrast it claims (a construction check, since every `b` side has no digit by design), and give a
+cheap directional signal that costs nothing to compute. **It is not a delivery metric, it is not evidence, and no
+number from it appears in the release.** Delivery remains the two blind human grades.
+
+**The check that would settle it, now commissioned:** `verifier-a` is grading **120 rows** across `s15-l935`,
+`prot15-l935`, `ffn10-l935` (negative control) and `q3shl10`, blind and pre-registered, with the counter's
+over-read predicted *before* grading. Two questions it answers: does length alone predict the human grade across
+those arms, and if so, is operationality separable on this suite at all. **If length alone predicts it, the honest
+conclusion is that operationality and length are not separable here, and the corpus needs a length-controlled
+holdout rather than only length-matched training pairs.** That is a publishable negative result, not a failure.
