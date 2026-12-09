@@ -3961,3 +3961,72 @@ ruff clean, `help_audit` rc 0 (141/141, 40/40 next lines parseable), `evidence_m
 `jdewitt edit`'s own delta path has the **same pair** — `_apply_delta` calls `gguf_edit` with no `edit_type` while
 `plan_edit` previews at one, and `--scale` never reaches that writer. And **`apply`/`verify`/`certify` still accept
 `--scale`/`--edit-type` and never record them.** Both belong with the re-run-wipes-downstream-state work.
+
+## THE PRODUCT THESIS NOW HOLDS AT THE POINT OF CHOICE
+
+`fix-dogfood` closed the two defects that falsified the core claim — *"there is no one best way, the user
+chooses"* — at branch **`dogfood/agent-first-choices` @ `3df1807`**, stacked on the already-landed `c04e318` so it
+does not undo it, merging onto master `c3507d1` with **zero conflicts** and 9/9 falsifiers passing there.
+`tests/test_choice_disclosure.py`: **9 tests, one per issue, and all 9 FAIL on the old build** with nine distinct
+assertion errors.
+
+**`survey` now returns `recommended: None`, `ranking: refused`, and offers all four axis sources as one table** —
+`source-delta-gguf`, `source-bank`, `source-axes`, `source-records`, plus `capture` and `static` — each carrying
+`needs {checkpoint, torch, device, files}`, `cost`, `risk` and `leaves_route`, read by **survey, `run --dry-run`
+and `route --help` from a single `route.AXIS_SOURCE_CHOICES`** so they cannot drift into different subsets again.
+`expected.route_progress` is **gone from `RANK_FIELDS`** and **gated options are excluded from ranking entirely**.
+
+### The lane's judgement, which is better than my instruction
+
+I asked whether the fix was to disclose more or to remove the ranking. It answered **both, and they are not the
+same fix**:
+
+- **`route_progress` was never a measurement.** It says "this option produces the artefact the next step wants",
+  which is true of `capture` **by definition**, so it **ranked a pipeline position as if it were an effect** — and
+  it beat a runnable option while sitting next to a row saying capture could not run on this box.
+- **Deleting the field alone would not fix it**, because a `fidelity_only` ranking would still compare a **gated
+  option against an ungated one**. Hence the structural half: *an option that needs something this route cannot
+  supply is not a candidate, it is a fact about the user's box.*
+- **It kept `fidelity_only` where the numbers are real** — the gate's `preview_min_cos`/byte ladder is a genuine
+  measurement of this artifact — rather than removing ranking wholesale. **The rule it applied is the right one:
+  rank only what the step measured about this artifact, and never rank an option the user cannot run.**
+
+**And the reason `recommended: null` is useful rather than a shrug:** a null recommendation over four *unlabelled*
+commands is an abdication; a null recommendation where each option states *what it needs* — "this one needs
+nothing you might not have" — **is a decision.** The invariant worth holding is not "recommend well", it is **"never
+offer a subset."**
+
+### The rest of the eight, each proved against the old build
+
+- **Upstream re-runs now name what they dropped**: `invalidated[]` carries each discarded step's verdict, report
+  path, timestamp and elapsed time, with a **`DOWNSTREAM_DISCARDED` risk**. `steps_done` is **derived from records
+  that still stand**, so it can no longer claim work in the message that erases it.
+- **`status` replays risks** from each live step's own report — `UNMAPPED_HIDDEN_WIDE`, `CODEC_FLOOR`, 2×
+  `BELOW_FLOOR` — with `risks_source` naming which step found each, and a **HIGH red turns `ok` false and outranks
+  stage order**. Nothing is re-measured.
+- **`steps_done` records a verdict**: `gate -> refused tries 2 ['CODEC_FLOOR','BELOW_FLOOR','BELOW_FLOOR']`, with
+  `history` keeping one row per *run* (a log) and `state.steps` one row per *step*.
+- **`static`'s off-route output is REPORTED, not claimed** — `OFFROUTE_OUTPUT` with digest, size, sidecar bytes,
+  `same_as_input`, `in_route_state: false` and a `verify` command. **And the lane deliberately refused to make
+  `static` a route step**, arguing that *"inventing a `gate: passed` for work that measured nothing would be the
+  same lie in the other direction."* **That is correct, and it is a better answer than the one the report asked
+  for** — the issue said "an option offered as a peer route is not a route", and the honest fix was to make the
+  state machine *see* the artefact, not to pretend it graded it.
+- **The advertised workflow's step 1 now carries `--delta-gguf`**, so step 2 no longer refuses at its own start,
+  and `docs/AGENT-FIRST.md` follows the same sequence.
+- **`OUT_EXISTS` replaces the naked "already exists" refusal**, naming bytes, sha256 and the sidecar, with an
+  **`--overwrite` that is a question, not a clobber**: the writer lands a temp file, compares digests and reports
+  `identical: true, replaced: false` (proved: **inode unchanged**, no `.new` left) or `identical: false, replaced:
+  true` with both digests. `jdewitt/outguard.py` holds the guard once for all five vocab writers.
+
+### Two scope refusals I want on the record
+
+The lane **left five other `--out` guards untagged** — `edit.py:1266`, `cli.py:1911/1934/2954`, `agent.py:1865` —
+because **those writers have no `--overwrite`, so pointing their refusal at one would be a refusal naming a flag
+the parser rejects.** It left the shared helper in place rather than half-wire a refusal that lies. That is the
+third time this session a lane declined to produce a message that would be technically typed and substantively
+false, and it is the behaviour I want to be the norm.
+
+**Full suite, both trees, same command:** base `c04e318` 1759 passed / 293 failed / 165 errors → mine 1768 / 293 /
+165, **failed+error ID sets identical (458 ids, zero diff)**, the +9 being the new falsifiers. All 458 are the
+box's hollow `torch` and a missing `fit` extra, verified identical on base.
