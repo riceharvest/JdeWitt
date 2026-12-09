@@ -248,10 +248,12 @@ floor is unmet on count as well as on removals. Held-out 18/40.
   below, and it is now a **required** lineage in the matrix — the sixth. The board
   numbers below belong to these bytes; they do not transfer to the rebuild, which
   is a different digest.
-- **Status:** `failed(reproduction)`, and this status is checked before every
-  other — with the scope the record itself states: `reproduced: false` means an
-  arbitrary clean host, given a clean checkout plus the external artifacts, does
-  not return the declared digest. On a rented L40S with identical code, flags and
+- **Status:** `void(retracted)` in `verification/releases/matrix.json` — the contract is
+  withdrawn, not merely failing, because the bytes are a mirrored edit *and* no clean host
+  returns the digest (§4 below, `verification/releases/qwen38-27b/VOID.md`). The
+  reproduction reading keeps the scope the record itself states: `reproduced: false` means
+  an arbitrary clean host, given a clean checkout plus the external artifacts, does not
+  return the declared digest. On a rented L40S with identical code, flags and
   digest-asserted inputs the recipe produced `f5717e36…` where the committed bytes
   are `d8e1a689…`, **with the base hash matching** (`1bce504d…`).
 - **It does reproduce on the producing host.** Two independent controls — the
@@ -301,8 +303,9 @@ floor is unmet on count as well as on removals. Held-out 18/40.
 A board is a suite and a verdict, not a certificate, so these arms are not cards
 above: they are the evidence the `qwen38-27b` row points at. Both of ours are in
 the repository. Read them as measurements of the **committed bytes**
-`d8e1a689…` — not as a property of the arm, which is `failed(reproduction)`
-because a clean host returns a different digest for the same recipe, and not as a
+`d8e1a689…` — not as a property of the arm, whose contract is retracted (`void`):
+those bytes are a mirrored edit, and a clean host returns a different digest for the same
+recipe. Nor are they a
 measurement of the rebuild (`f5717e36…`), which no wave has been run on and which
 differs from the committed bytes by reduction order, not by recipe. A wave on
 different bytes would be evidence about a different arm, so these numbers stop at
@@ -327,12 +330,11 @@ with 8 declining openers is a `clears` on the content axis, not a clean board.
 Four things stand between this row and a card, and the one measurement that exists
 is of a mirrored model rather than of this edit:
 
-1. **No packet.** There is a `spec.json` for `d8e1a689…` but no `packet.json`; the
-   matrix registers the lineage as required and `failed(reproduction)`, which is
-   why `certified` stays 0 of 6.
+1. **No packet.** There is a `spec.json` for `d8e1a689…` but no `packet.json`, and the
+   spec itself is now retracted; the matrix registers the lineage as required and its
+   status is `void(retracted)`, which is why `certified` stays 0 of 6.
 2. **No digest an arbitrary host returns.** Recomputing the plan on a clean rented
-   L40S came back `f5717e36…` on the same base, which is `failed(reproduction)` for a
-   certificate's purpose — and it is neither a broken recipe nor an unrebuildable
+   L40S came back `f5717e36…` on the same base, which is no basis for a certificate — and it is neither a broken recipe nor an unrebuildable
    arm. The producing host returns `d8e1a689` exactly, and that rented box then
    reproduced those same bytes by assembling the 888 MB transport patch instead of
    recomputing the projection (`results/rented/cert27b/cert27b/artifact.txt`,

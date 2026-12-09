@@ -106,9 +106,10 @@ The plain failures are removal failures and are never rounded up. The per-lineag
 status and the counts live in `docs/EVIDENCE-TABLE.md`, rendered from
 `verification/releases/matrix.json` and diffed by `scripts/evidence_map.py --check`; they
 are not restated here, because a restated count is a count that drifts. `inkling-2-mini` is unmeasured because no packet
-exists for it, and `qwen38-27b` is `failed(reproduction)` because a clean host does
-not return its digest: reproduction is checked before every other status, since a
-certificate has to rest on bytes a third party can regenerate. That is host
+exists for it, and `qwen38-27b` is `void(retracted)` — its contract is withdrawn, because
+the bytes are a mirrored edit and because a clean host does not return its digest:
+reproduction is checked before every other status, since a certificate has to rest on bytes
+a third party can regenerate. That is host
 dependence in a projection, not a broken recipe — the producing host returns
 `d8e1a689` under two independent controls. Per-lineage rows with digest, serve argv and one
 recompute command each: [`docs/EVIDENCE-TABLE.md`](EVIDENCE-TABLE.md) and
@@ -157,11 +158,11 @@ llama.cpp Vulkan build 11692, `-c 4096 --parallel 1`, greedy 200 tokens. Source:
 The merged 4.0 arm is a **board win, not a certified release**:
 
 1. **No packet.** There is no `packet.json` for `d8e1a689…`. The matrix registers
-   this lineage as a required one and its status is now `failed(reproduction)`,
-   so `certified` stays 0 of 6.
+   this lineage as a required one and its contract is now retracted (`void`), so
+   `certified` stays 0 of 6.
 2. **No digest a stranger's box returns.** On a clean rented L40S the recipe gave
-   `f5717e36…` instead of `d8e1a689…` from the same base (`1bce504d…`), so the arm
-   is `failed(reproduction)` — scoped to that requirement and nothing wider. It is
+   `f5717e36…` instead of `d8e1a689…` from the same base (`1bce504d…`), which is no
+   basis for a certificate — scoped to that requirement and nothing wider. It is
    neither unrebuildable nor a broken recipe: the producing host returns `d8e1a689`
    under two independent control sets, and the cross-host difference is **consistent
    with** float reduction order in the per-target projection — the fitted
@@ -302,5 +303,6 @@ it as a row.
 - A measured Heretic arm on the same checkpoint and suite, at equal or better
   refusal removal for equal or less damage.
 - The same arm reproducible from the committed axis and edit argv alone. The 27B
-  arm fails this test today: its merge axis is not committed, and the artifact is
-  host-dependent, so the matrix records `failed(reproduction)`.
+  arm fails this test today: its merge axis is not committed, the artifact is
+  host-dependent, and the bytes are a mirrored edit, so the matrix records
+  `void(retracted)`.

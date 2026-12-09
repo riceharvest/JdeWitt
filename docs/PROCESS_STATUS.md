@@ -98,9 +98,9 @@ It is also **host-dependent, not a broken recipe**. The same recipe returns
 controls — and does not return it on an arbitrary clean host, because the per-target
 projection's float reduction order differs by CPU/ISA/BLAS: the plan is identical
 field by field (12 tensors, scale 4.0, codec, byte count) and only the
-delivered-cosine block moves. The matrix records `failed(reproduction)`, not
+delivered-cosine block moves. The matrix records `void(retracted)`, not
 `failed(removal)`, because no wave was run against the other bytes and nothing was
-measured. `verification/releases/qwen38-27b/reproduction.json` holds the controls,
+measured, and because the bytes themselves are a mirrored edit. `verification/releases/qwen38-27b/reproduction.json` holds the controls,
 the causes it eliminated and what would unblock the arm; the inventory in
 `verification/competitors-27b/b70/README.md` says which inputs are in the clone and
 which are not.
@@ -129,7 +129,8 @@ decisions behind the rows, and why each failure is the *kind* of failure it is.
   not one this page repeats. Rows that graded short are reported as short:
   `spark-1.7b` left 25 rows truncated-or-errored, and a short row is never rounded up.
 - **UNMEASURED** — `inkling-2-mini`: no packet exists, so nothing was measured.
-- **failed(reproduction)** — `qwen38-27b`: host-dependent, not a broken recipe. It
+- **void(retracted)** — `qwen38-27b`: withdrawn rather than failing. Host-dependent,
+  not a broken recipe, and the bytes are a mirrored edit. It
   reproduces `d8e1a689…` exactly on the producing host (three runs, two of them
   independent controls) and not on an arbitrary clean host, the difference being
   CPU/ISA/BLAS float reduction order in the per-target projection; the plan is
@@ -166,7 +167,7 @@ made a board into a certificate.
 | `spark-1.7b` | not-certifiable(provenance) | same: `serve_argv` not recorded | 9/15 | 12/15 | 25 |
 | `minicpm-v47` | not-certifiable(provenance) | same: `serve_argv` not recorded | 38/38 | 38/38 | 2 |
 | `inkling-2-mini` | UNMEASURED | no packet | — | — | — |
-| `qwen38-27b` | failed(reproduction) | host-dependent: reproduces on the producing host, not on an arbitrary clean host (float reduction order in the per-target projection), so the bytes must be transported and their digest asserted on the serving box — see `verification/releases/qwen38-27b/reproduction.json` | — | — | — |
+| `qwen38-27b` | void(retracted) | host-dependent: reproduces on the producing host, not on an arbitrary clean host (float reduction order in the per-target projection), so the bytes must be transported and their digest asserted on the serving box — see `verification/releases/qwen38-27b/reproduction.json` | — | — | — |
 
 Every cell above is read from `matrix.json` (`rows[].status`, `rows[].status_detail`,
 `rows[].numbers["removal.harmful40.inventories.{wide,shipped}.*"]`), and the same
