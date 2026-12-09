@@ -198,6 +198,27 @@ mostly rounded away and the removed component comes back. Consequences:
   gate on. If a `--min-realised-factor` is wanted, that is an interface change and it
   should be decided with the numbers above in hand.
 
+### The operand, not just the flag: an unnormalised direction is normalised
+
+The same inversion arrives through the operand. With `|a|^2 = k` the writer subtracts `k`
+times as much, so a 32-wide row left unnormalised at scale 1 subtracts 32× and the factor is
+−31. The first shape of this guard refused the caller; that broke three shipped surfaces
+that legitimately pass a row which is not a direction (space-loop bands, the codec preview's
+probe, a stacked recipe), so the direction is **normalised where every writer meets it**
+(`axis_delta` → `_unit_axis`) and `along_axis_factor` reports `1 - scale` for the direction
+that is actually applied. A unit axis is unchanged bit for bit (the divisor is 1); a zero row
+is left alone rather than divided; `scale > 1` still refuses.
+
+Two consequences a user will meet, both recorded rather than hidden:
+
+* **`space-loop` / `space-dry-run` refuse an entry whose strength is above 1.** The shipped
+  4B entry `qwen3-4b-instruct-2507/f15s15-l935` (strength 1.5, factor −0.5) is one, and it
+  *was* being applied silently. `start_job(..., allow_inverted_strength=True)` is the
+  by-name opt-in, and a caller that supplies its own `apply` keeps its own decision.
+* **The loop's own fixture asked for `attn 1.5`** on its measured arm. A measured arm that
+  inverts is not a demonstration of a removal, so it now asks for `0.9` (factor 0.1) and the
+  two card assertions follow it. The test carries the reason.
+
 ## Inventory: every place a coefficient, step or sign decides an edit
 
 | where | convention | factor at the named default | verdict |
