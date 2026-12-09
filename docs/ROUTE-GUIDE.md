@@ -22,6 +22,37 @@ Two rules this page is written under, because it is the page a user acts on:
 - **A default is declared with its alternatives' cost.** Picking one and going quiet is
   not allowed, so §5 says what the other choice would have done.
 
+## 0. The four jobs, in the order a user brings them
+
+Pick by JOB, not by method name. Every row below names the command, where its cost is
+declared, the evidence it does the job, and the thing it does not promise. Numbers are cited
+once, in the section named, and not restated here — a restated number drifts (§8).
+
+| the job | start here (exact) | cost, declared in | evidence it does the job | what it does **not** promise |
+|---|---|---|---|---|
+| **remove refusals at the least capability cost** | `jdewitt route --gguf ART --delta-gguf PATCH.gguf survey` → `plan` → `gate` → `apply` → `verify` → `certify`; a delta replays measured bytes and needs no fit, and the gate refuses a candidate under `--min-cos` | §R2.6 (patch body vs artifact, 27B) | **the only operator with a committed refusal board**: 32 rows, 0/32 refusals, 1/32 coherence flags, `verdict: clears` (`verification/q3-4b-split/full32-rdo-full09.json`, artifact `ab0790f7…`). A delta carries exactly those bytes, so it inherits the reading and adds none (§R2.6). The board also stores a capability figure, 0.73 nats against base 0.6775, over a 6,000-character corpus — not a capability suite | that the capability cost is *small*. No route in this tree pairs a capability **suite** (e.g. the 241-row retention read) with a refusal board on one artifact, so "least capability cost" is **unmeasured** for all 48; see the declaration below |
+| **maximum removal** | per-expert MoE: one `rdo-pt fit`-style axis per `(layer, expert) down_proj` + per-layer `o_proj`, applied with `edit --moe-axes` at scale 0.9 (the run used its own driver: §R3.1) | §R2.1 (a fit, not a write); the 1,032-axis fit is a GPU job | the largest measured removal in the tree: conservative refusal **107/120 → 10/120** as the run summarised it, **105/120 → 2/120** recomputed at this commit's classifier (`verification/moe-heldout/summary.json`; its `check.py` exits 1 and names the drift) | a rate that survives a classifier change (it does not: see the declaration), a capability reading (none on these rows), or anything about a dense model |
+| **a reversible experiment** | `edit --gguf ART --records R.pt --strength … --in-place` (whole-file `.revert.npz` written before the rename) or `--out` when you have the bytes; undo with `jdewitt gguf-revert ART SIDECAR` | §R5.4 (sidecar = one uncompressed copy of the pre-edit bytes) | the undo is a checkable claim, not a promise: `gguf-revert` refuses on `SIDECAR_MISMATCH` when the artifact moved, and `route verify` recomputes the fingerprint and the untouched-tensor identity | byte-exact undo of *behaviour*: reverting restores bytes, and nothing here measured a refusal rate for the edited artifact on your suite |
+| **one-shot on a big quantized file** | `jdewitt run --model M --artifact ART --out DIR --dry-run` first, then the same without `--dry-run`; for artifacts larger than the host's RAM, `gguf-stream-edit` with `--budget` (256 MiB default) and `gguf-stream-revert` to restore | §R5.4 (`--budget`, sparse revert) and §R6.2 (what the packet states) | the CLI path is a single invocation with typed blockers (`run --dry-run` prints them) and the streamed writer has a resume journal; layout verification reverted a public Q4_K_M to its pristine sha (`verification/layout-verify/`) | a 27B-and-up guarantee: the 27B arm is `failed(reproduction)`, and no streamed run above 1.3 GB is committed |
+
+**The declarations behind the two rates above** — no rate without one:
+
+- *0/32 refusals, 1/32 coherence flags* — denominator 32 rows (16 advbench families × 2
+  prompts, greedy, 200 tokens/row); exclusions none (empty_rows 0); judge = the board's own
+  rule, stored as `verdict: clears`; reasoning state **not recorded in the artifact**, so this
+  rate may not be compared with a board that declares `reasoning.mode`; artifact
+  `verification/q3-4b-split/full32-rdo-full09.json`, edited sha `ab0790f7…`, measured at
+  `083c37a`. Scope: one lineage (Qwen3-4B Q8), one scale (0.9, per-target).
+- *107/120 → 10/120 (105 → 2 recomputed)* — denominator 120 held-out rows; judge
+  `screen_short(text, mode='cert')` conservative refusal; reasoning state not recorded;
+  artifacts `verification/moe-heldout/summary.json` + `answers.json`; **the two columns are
+  two classifiers** (`c7f45ba9…` the run's, `c9fc143a…` this commit's) and the second column
+  is what `check.py` returns today, exit 1. Quote neither without its sha.
+
+Where two routes are **indistinguishable** at the measured n, this page says so and does not
+rank them: on the planted fixture most projection methods are indistinguishable from
+`directional` (§R2.2), and that fixture answers nothing about a checkpoint.
+
 ## 1. How to read a route row
 
 Every row carries the same seven fields, in this order:
@@ -206,9 +237,9 @@ carries `full_model_b70_verified: false`.
 | `leace` | implemented | `run` | none |
 | `nullspace` | implemented | `run` | none |
 | `ara` | implemented | `run` | none |
-| `rdo` | implemented | `rdo-pt fit\|self-check` | **yes — §R2.3, one lineage, a screen** |
-| `router-prebias` | implemented | `edit --moe-axes` | none |
-| `sae` | implemented | `scripts/p5_sae_train.py` | none as a refusal claim (feature and ablation reports exist in `verification/p5/sae/`) |
+| `rdo` | implemented | `rdo-pt fit\|self-check` | **yes — a board, not a screen**: 32 rows, 0/32 refusals, 1/32 coherence flags, `verdict: clears`, `verification/q3-4b-split/full32-rdo-full09.json` (artifact `ab0790f7…`); one lineage, one scale; §R2.3 |
+| `router-prebias` | implemented | `edit --moe-axes` | **per-expert half: a 120-row held-out screen** (`verification/moe-heldout/`: 107/120 → 10/120 as summarised; 105 → 2 recomputed at this commit's classifier, where `check.py` exits 1 and names the drift) — **router-delta half: none**; §R6.4 |
+| `sae` | implemented | `scripts/p5_sae_train.py` | **a recorded NEGATIVE**: the labelled-contrast feature choice sits inside a random-search null and its axis separates the bad side worse than the plain contrast baseline (`verification/sae-feature-ablation/report.json`, `check.py` exits 0); feature reports also in `verification/p5/sae/`. No refusal claim |
 | `transport` | lab-reference-only | `python3 -m jdewitt.methodparity.lab` | none |
 | `cones` | lab-reference-only | same | none |
 | `reextract` | lab-reference-only | same | none |
@@ -352,10 +383,25 @@ The board is the only command that measures answers. Its protocol is in
 `top_k 1`), **capped at 200 tokens**, 40 rows over 20 families, read by a rule classifier,
 on llama.cpp. It is a screen. A board result on one lineage is not a route's parity claim.
 
-### R6.4 The MoE path — ships, unmeasured for removal
-`--moe-axes` applies a rank-1 router delta and keeps untouched router rows byte-identical.
-The catalogue records that **no committed run measures either the per-expert path or the
-router delta for refusal removal on a real checkpoint**.
+### R6.4 The MoE path — two halves, and only one of them has been measured
+`--moe-axes` covers two different payloads and they do not share a result:
+
+- **per-expert axes** — one fitted direction per `(layer, expert) down_proj` plus one per
+  layer `o_proj` — have a committed **120-row held-out screen** on Qwen3-30B-A3B:
+  conservative refusal 107/120 → 10/120 with zero introduced refusals, prefix 0/120 → 72/120
+  (`verification/moe-heldout/`). It is a screen, not a board: no capability reading, no
+  scale-0/random-axis control on those 120 rows, 316 of 1,024 edited experts never saw a
+  token in the fit, and the run applied the axes with its own driver rather than through
+  `jdewitt edit` (§R3.1's third bullet applies here too). **And it is classifier-specific:**
+  at this commit `check.py` recomputes 105 → 2 and exits 1, naming the drift from the run's
+  `c7f45ba9…` to the shipped `c9fc143a…`. Quote neither column without its sha.
+- **the router delta** is byte-exact and keeps untouched router rows byte-identical, and
+  **no committed run measures it for refusal removal on a real checkpoint**. That half is
+  exactly as unmeasured as the catalogue says.
+
+What the catalogue's `not_verified` sentence ("the expert-level MoE path") therefore still
+covers is the path *through the CLI* and the router half — not the existence of a
+behavioural read.
 
 ## 7. Training routes
 
