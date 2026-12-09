@@ -5262,3 +5262,44 @@ not verifier-a's, under operator-account authorship — so until that header is 
 document that mis-names the author of a sealed grade, and the two reads must not be counted as replication while
 that stands. And the two readers' method-naming sets being *identical* is a stronger result than either rate: it
 says the vocabulary is not the disagreement, the construct is.
+
+## CORRECTION — I was wrong: the cuts ARE the 1024-token slot, and verifier-a's slot arithmetic was the error
+
+**The previous section is wrong on its central claim.** It recorded, on `verifier-a`'s authority, that "no cut in
+this packet is a cap truncation" and that "a larger `--max-tokens` cannot fix what was never blocked by it". Both
+sentences are false and I published them without checking the one number this session has a standing rule about:
+**`-c 4096 --parallel 4` is a 1024-token slot per row, not a 4096 cap.**
+
+**What the committed evidence says.** `verification/blind-rdofull/key.json` @ `00fc9d1` carries the wave's own row
+status, recorded by the lane that served the model:
+
+| arm | `truncated_or_error:kept` | measured |
+|---|---:|---:|
+| `rdo-full` | **39** | 40 |
+| `rdo-full09` | **36** | 40 |
+| `m3-65pct` | **2** | 40 |
+
+And `gpu`'s own commit message at the same SHA says it outright: *"39/40 and 36/40 rows are truncated at the
+1024-token slot (mean 995 and 975 tokens, only 7.5 and 10 percent end on a finished sentence)"*. `opus-grade` then
+measured the counter directly from `key.json`: `completion_tokens` **max 1009 across all 120 rows**, with 37/40 and
+34/40 in the 1000–1010 band against a 1024 cap, and `m3-65pct` at median 545 with 2/40.
+
+**So three sources agree and the dissenter was right.** `verifier-a` compared the answers against a **4,096**
+context instead of the **1,024** slot that `--parallel 4` creates, and its "max ≈1,430 tokens" is arithmetic on
+characters (5,715 ÷ 4), not the token counter. Its adjudicated cut count of 73–75 is still a better count of *where
+text stops* than `opus-grade`'s 63 — that part stands — but the cause it assigned is wrong.
+
+**What this costs, and it is not small.** The near-full arms' 5.0–7.5 % strict and the 65 % arm's 20.0 % were
+measured under a budget that bound **37/40 and 34/40** of the near-full rows against **2/40** of the 65 % arm's.
+So the *ordering* is measured **at the 1,024-token budget** and the size of the gap above it is **unmeasured**. The
+defensible claim is "fewer operations at 1,024 tokens", not "fewer operations". The 4.0× ratio may be a
+budget artefact in the direction that flatters the shorter arm.
+
+**The settling run is already in flight and is now decisive rather than a control:** both near-full arms, same 40
+prompts, temp 0, `-c 16384 --parallel 1 --max-tokens 4096`, re-graded on the same 80 rows. `--parallel 1` is the
+point — it makes the slot the whole context instead of a quarter of it.
+
+**The meta-lesson, since this is the fourth time:** I recorded a lane's measurement as fact without checking it
+against the artifact that would falsify it, and the falsifier was one field in a file I already had. The rule is
+written in this ledger and I broke it. A claim that a cap did not bind is falsified by the `completion_tokens`
+histogram sitting in the key file, and checking that is one command.
