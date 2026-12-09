@@ -1100,9 +1100,9 @@ def s5(tree):
     report.check('verify refuses a record that states scale 4.0 and no signed factor',
                  plain['rc'] == 1 and document.get('verdict') == 'mismatch',
                  f'rc={plain["rc"]} verdict={document.get("verdict")}')
-    report.check('and says which invariant failed',
-                 'scale 4' in str(document.get('reason')),
-                 str(document.get('reason'))[:200])
+    report.check('and says which invariant failed, in words rather than only the field name',
+                 'signed along-axis factor' in str(document.get('reason')),
+                 str(document.get('reason'))[:220])
     measured = tree.run('verify', '--pristine', base, '--edited', edited, '--axes', axes,
                         '--axis-limit', '2', timeout=7200)
     checked = measured.get('document') or {}

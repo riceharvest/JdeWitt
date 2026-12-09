@@ -636,7 +636,17 @@ def verify_pair(pristine, edited, claim=None, sidecar=None, axes=None, axes_key=
     check = compare_claim(claim, report)
     report.update(claim_source=source, comparison=check)
     if check['mismatched']:
-        report.update(verdict='mismatch', reason='fields differ: ' + ', '.join(check['mismatched']))
+        # Name the invariant, not only the field. "fields differ: effective_along_axis_factor"
+        # tells a reader which key disagreed but not what it means; the sign contradiction
+        # carried the whole argument ("scale 4 with no signed factor is a possible
+        # inversion") and it was being dropped on the floor.
+        why = ', '.join(check['mismatched'])
+        detail = [fields[str(key)]['reason']
+                  for key in check['mismatched']
+                  if isinstance(fields := (check.get('fields') or {}).get(str(key)), dict)
+                  and fields.get('reason')]
+        report.update(verdict='mismatch',
+                      reason='fields differ: ' + why + (': ' + '; '.join(detail) if detail else ''))
     elif check['fields_checked'] == 0:
         report.update(claim_source=source)
         return _nothing_to_compare(report, pristine, edited,
