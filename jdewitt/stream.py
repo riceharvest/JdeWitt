@@ -409,24 +409,35 @@ class Journal:
         return False
 
 
-def read_journal(path):
-    """Header plus verified records; raises STREAM_JOURNAL_MISMATCH on any damage."""
+def read_journal(path, next_command=None):
+    """Header plus verified records; raises STREAM_JOURNAL_MISMATCH on any damage.
+
+    ``next_command`` is threaded through every refusal here because they are all the
+    same statement - this journal cannot be resumed - and the reader is stuck in the
+    same place: a journal that is empty, torn, hand-edited, foreign or chained to
+    nothing is cleared by starting the run on a journal of its own, and the line for
+    that is handed back instead of leaving the reader to guess.
+    """
     path = Path(path)
     if not path.is_file():
-        raise StreamRefused('INPUT_ERROR', f'{path} is not a stream journal')
+        raise StreamRefused('INPUT_ERROR', f'{path} is not a stream journal',
+                            next_command=next_command)
     lines = path.read_bytes().splitlines()
     if not lines:
         raise StreamRefused('STREAM_JOURNAL_MISMATCH',
-                            f'{path} is empty; there is nothing to resume')
+                            f'{path} is empty; there is nothing to resume',
+                            next_command=next_command)
     try:
         header = json.loads(lines[0])
     except json.JSONDecodeError as exc:
         raise StreamRefused('STREAM_JOURNAL_MISMATCH',
-                            f'{path} header is not JSON: {exc}') from exc
+                            f'{path} header is not JSON: {exc}',
+                            next_command=next_command) from exc
     if header.get('schema') != STREAM_SCHEMA:
         raise StreamRefused(
             'STREAM_JOURNAL_MISMATCH',
-            f'{path} is schema {header.get("schema")!r}, not {STREAM_SCHEMA!r}')
+            f'{path} is schema {header.get("schema")!r}, not {STREAM_SCHEMA!r}',
+            next_command=next_command)
     previous = hashlib.sha256(lines[0] + b'\n').digest()
     records = []
     for index, line in enumerate(lines[1:], start=1):
@@ -447,7 +458,7 @@ def read_journal(path):
             raise StreamRefused(
                 'STREAM_JOURNAL_MISMATCH',
                 f'{path} record {index} is not JSON ({exc}); the journal is torn or was '
-                f'edited and cannot be resumed') from exc
+                f'edited and cannot be resumed', next_command=next_command) from exc
         claimed = record.pop('chain', None)
         expected = _chain(previous, record)
         if claimed != expected:
@@ -459,7 +470,7 @@ def read_journal(path):
                 'STREAM_JOURNAL_MISMATCH',
                 f'{path} record {index} ({record.get("tensor")!r}) fails its chain digest: the '
                 f'journal was edited after it was written, so what it says has moved cannot be '
-                f'trusted')
+                f'trusted', next_command=next_command)
         record['chain'] = claimed
         previous = bytes.fromhex(claimed)
         records.append(record)
@@ -794,6 +805,8 @@ def _already_applied(path, journal_path, revert_path, header, records, entries, 
     violation in its own document, leaving a journal that neither a plain re-run nor
     ``--no-resume`` could get past.
     """
+    from .nextsteps import cli_line
+
     pristine = header.get('artifact_sha256')
     rows = [_resumed_row(record, header) for record in records if 'final' not in record]
     return {'schema': STREAM_SCHEMA, 'command': 'gguf-stream-edit', 'artifact': str(path),
@@ -814,7 +827,41 @@ def _already_applied(path, journal_path, revert_path, header, records, entries, 
                       f'hashes to its recorded patched digest {str(recorded)[:16]}, so there '
                       f'is nothing to resume and nothing was written. Re-running is safe and '
                       f'does not apply the edit twice.'],
-            'next': [f'python -m jdewitt.cli gguf-stream-revert {path} {revert_path}']}
+            'next': [cli_line('gguf-stream-revert', path, revert_path)]}
+
+
+def _write_revert_base(revert_path, pristine):
+    """Create the revert log's HEADER, durably, before anything claims a base.
+
+    The log starts with the magic and the pre-edit digest, and ``revert_base`` — the
+    offset the first entry lands at — is exactly its length. ``stream_apply`` writes
+    this page before it writes the journal, because the journal's header STATES that
+    offset: written the other way round, a ``SIGKILL`` in the window left a journal
+    claiming a base with no log behind it, and the next run refused with "the pre-edit
+    bytes are gone", which was false — nothing had been written.
+
+    ``fsync`` here is the whole point of the ordering: a header that is still in the
+    page cache when the machine dies is not a captured base.
+    """
+    with open(revert_path, 'wb') as handle:
+        handle.write(REVERT_LOG_MAGIC + bytes.fromhex(pristine))
+        handle.flush()
+        os.fsync(handle.fileno())
+
+
+def _stale_journal_note(journal_path, state, artifact_sha256, observed):
+    """What the caller cleared, and the two digests that made clearing it safe.
+
+    A journal is only cleared when the artifact still hashes to the digest the journal
+    itself recorded as pre-edit, so no written byte can be lost. The fact is reported
+    rather than done quietly: a run that silently deleted a journal would be the same
+    class of defect as one that silently kept a red.
+    """
+    return {'state': state, 'journal': str(journal_path),
+            'cleared_because': ('the artifact still hashes to the pre-edit digest the journal '
+                                'recorded, so no tensor was written and nothing can be lost by '
+                                'starting this run fresh'),
+            'artifact_sha256': artifact_sha256, 'observed': dict(observed)}
 
 
 def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=None,
@@ -856,23 +903,35 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
     del reader
     digest = plan_digest(entries, artifact_bytes)
 
+    from .nextsteps import cli_line
+
     resuming = journal_path.is_file()
     done, previous_records, header = {}, [], None
     revert_base = 0
+    discarded = None
+    # A journal for another plan, another file, or a damaged one is not this run and
+    # cannot be resumed: the way forward is a journal of its own. Built before the read
+    # so every refusal on this path hands back the same runnable line.
+    fresh_run = cli_line('gguf-stream-edit', path, '--tensor', '<NAME=DELTA.npy>',
+                         '--journal', str(journal_path) + '.new',
+                         '--revert', str(revert_path) + '.new')
     if resuming:
-        header, previous_records = read_journal(journal_path)
+        header, previous_records = read_journal(journal_path, next_command=fresh_run)
+        pristine = header.get('artifact_sha256')
         if header.get('plan_digest') != digest:
             raise StreamRefused(
                 'STREAM_JOURNAL_MISMATCH',
                 f'{journal_path} was written for a different edit of this artifact (plan '
                 f'{str(header.get("plan_digest"))[:16]} != {digest[:16]}) or for a different '
                 f'artifact. Resuming would finish somebody else\'s plan on top of half of this '
-                f'one; point --journal at the run you mean to continue')
+                f'one; point --journal at the run you mean to continue',
+                next_command=fresh_run)
         if int(header.get('artifact_bytes', -1)) != artifact_bytes:
             raise StreamRefused(
                 'STREAM_JOURNAL_MISMATCH',
                 f'{path} is {artifact_bytes} bytes but the journal describes '
-                f'{header.get("artifact_bytes")}; this is not the artifact the run edited')
+                f'{header.get("artifact_bytes")}; this is not the artifact the run edited',
+                next_command=fresh_run)
         final = [record for record in previous_records if 'final' in record]
         if final:
             # The journal says this run FINISHED. There is nothing to resume: resuming
@@ -884,24 +943,63 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
             if recorded is not None and current == recorded:
                 return _already_applied(path, journal_path, revert_path, header,
                                         previous_records, entries, started, digest, recorded)
+            if pristine is not None and current == pristine:
+                # The run finished and the artifact is its PRE-EDIT file again: a revert
+                # ran (a restore consumes the sidecar) or the edit was never landed. The
+                # journal describes bytes this file no longer carries and blocks nothing,
+                # so it is cleared rather than refused; the report says so.
+                discarded = _stale_journal_note(
+                    journal_path, 'finished-run-already-reverted', current,
+                    {'recorded_patched_sha256': recorded, 'recorded_pristine_sha256': pristine})
+                journal_path.unlink(missing_ok=True)
+                resuming = False
+            else:
+                raise StreamRefused(
+                    'STREAM_JOURNAL_MISMATCH',
+                    f'{journal_path} records this run as FINISHED (patched sha256 '
+                    f'{str(recorded)[:16]}) but {path} now hashes to {current[:16]}, which is '
+                    f'neither that digest nor the pre-edit digest the journal recorded '
+                    f'({(str(pristine)[:16] if pristine else "unrecorded")}). The artifact '
+                    f'changed after the edit, so there is no run to resume and re-applying '
+                    f'would edit bytes twice',
+                    next_command=(cli_line('gguf-stream-revert', path, revert_path)
+                                  if revert_path.is_file() else cli_line('gguf-inspect', path)))
+        written = [record for record in previous_records if 'tensor' in record]
+        if written and not resume:
+            # A refusal that contradicted itself: it offered "re-run WITHOUT --no-resume"
+            # and "revert this sidecar", and the sidecar it named may not exist. It now
+            # names what the journal records and offers two moves that are both real.
+            names = ', '.join(str(record.get('tensor')) for record in written[:6])
+            more = '' if len(written) <= 6 else f' (+{len(written) - 6} more)'
             raise StreamRefused(
                 'STREAM_JOURNAL_MISMATCH',
-                f'{journal_path} records this run as FINISHED (patched sha256 '
-                f'{str(recorded)[:16]}) but {path} now hashes to {current[:16]}, which is '
-                f'neither that digest nor the pre-edit digest the journal recorded '
-                f'({str(header.get("artifact_sha256"))[:16]}). The artifact changed after the '
-                f'edit, so there is no run to resume and re-applying would edit bytes twice. '
-                f'`gguf-stream-revert {path} {revert_path}` verifies and restores the pre-edit '
-                f'bytes; delete the journal only after deciding the edit should not exist')
-        if not resume:
-            raise StreamRefused(
-                'STREAM_JOURNAL_MISMATCH',
-                f'{journal_path} describes a run that did NOT finish, so a tensor is half '
-                f'written; starting over would re-apply the edit to tensors the journal says '
-                f'are already done. Two ways out, both safe: re-run WITHOUT --no-resume to '
-                f'resume (the in-flight tensor is rolled back to its pre-edit bytes first), or '
-                f'run `gguf-stream-revert {path} {revert_path}` to restore the pre-edit bytes '
-                f'and then delete {journal_path.name} to start a fresh edit')
+                f'{journal_path} describes a run that did NOT finish and {len(written)} '
+                f'tensor(s) are already rewritten ({names}{more}), so starting over would '
+                f're-apply the edit to bytes the journal says are done',
+                next_command=cli_line('gguf-stream-edit', path, '--tensor', '<NAME=DELTA.npy>'))
+        if not written and not revert_path.is_file():
+            # THE WEDGE: the journal exists, a tensor is not written and the revert base
+            # was never captured (writers before this one wrote the journal header FIRST,
+            # so any kill in that window left a journal claiming a base that was never
+            # there). Nothing can have moved, and the only question is whether this is
+            # still the file the journal started on.
+            current = _sha256(path)
+            if pristine is not None and current == pristine:
+                discarded = _stale_journal_note(
+                    journal_path, 'journal-before-revert-base', current,
+                    {'recorded_pristine_sha256': pristine,
+                     'journal_revert_base': header.get('revert_base')})
+                journal_path.unlink(missing_ok=True)
+                resuming = False
+            else:
+                raise StreamRefused(
+                    'STREAM_JOURNAL_MISMATCH',
+                    f'{journal_path} records no written tensor and its revert base is missing, '
+                    f'and {path} hashes to {current[:16]}, not the pre-edit digest the journal '
+                    f'recorded ({(str(pristine)[:16] if pristine else "unrecorded")}), so this is '
+                    f'not the file that run started on. This command wrote nothing',
+                    next_command=cli_line('gguf-inspect', path))
+    if resuming:
         for record in previous_records:
             if 'final' not in record:
                 done[record['tensor']] = record
@@ -923,13 +1021,32 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
                     f'{journal_path} records {record["tensor"]} as written with sha256 '
                     f'{record["patched_sha256"][:16]} but its bytes now hash to '
                     f'{current[:16]}; the artifact changed outside this run, so resuming '
-                    f'would skip a tensor that is no longer edited')
-        pristine = header.get('artifact_sha256')
+                    f'would skip a tensor that is no longer edited',
+                    next_command=cli_line('gguf-inspect', path))
+        if not revert_path.is_file():
+            # Bytes really were written and the copy that undoes them is gone. No jdewitt
+            # command can conjure that copy back, so the line names the read that says
+            # what this file is now; the message says where the bytes have to come from.
+            written = [record.get('tensor') for record in previous_records if 'tensor' in record]
+            raise StreamRefused(
+                'STREAM_JOURNAL_MISMATCH',
+                f'{journal_path} records {len(written)} rewritten tensor(s) '
+                f'({", ".join(str(name) for name in written[:6])}) but {revert_path} does not '
+                f'exist, so the pre-edit bytes of those ranges are gone and this run cannot be '
+                f'reverted by this tool. Nothing was written by this command. Restore {path.name} '
+                f'from its own source copy; do not re-run the edit on these bytes',
+                next_command=cli_line('gguf-inspect', path))
         journal = Journal(journal_path)
         journal.resume()
     else:
         pristine = _sha256(path)
         journal = Journal(journal_path)
+        # ORDER THAT MATTERS, and the reason this is written before `journal.start`:
+        # the journal header states `revert_base`, so the revert log has to exist and be
+        # durable FIRST. Written the other way round, a SIGKILL in the window between the
+        # two left a journal claiming base 42 with no log to back it, and every later run
+        # refused with a diagnosis ("the pre-edit bytes are gone") that was false.
+        _write_revert_base(revert_path, pristine)
         journal.start({'artifact': str(path), 'artifact_bytes': artifact_bytes,
                        'artifact_sha256': pristine, 'budget_bytes': int(budget_bytes),
                        'plan_digest': digest, 'revert_base': len(REVERT_LOG_MAGIC) + 32,
@@ -943,15 +1060,7 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
     # its ranges sit AFTER the last recorded length, so restoring them and truncating
     # the log is what stops the resumed tile being added twice.
     tail_restored = 0
-    if not resuming:
-        revert_path.write_bytes(REVERT_LOG_MAGIC + bytes.fromhex(pristine))
-    else:
-        if not revert_path.is_file():
-            raise StreamRefused(
-                'STREAM_JOURNAL_MISMATCH',
-                f'{journal_path} says a run is in progress but {revert_path} is missing, so the '
-                f'pre-edit bytes of the tensors already written are gone and this run cannot be '
-                f'reverted. Restore the artifact from its own source copy and start a fresh run')
+    if resuming:
         with open(revert_path, 'r+b') as backup:
             ranges, _end = _read_ranges(backup, revert_base)
             if ranges:
@@ -1062,6 +1171,15 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
                        'measured_peak_bytes': peak,
                        'bound_with_allowance_bytes': int(ceiling),
                        'bound_holds': None if peak is None else peak <= ceiling},
+            # A journal this run cleared because it could not describe any written byte.
+            # Null on the ordinary path, so a reader can tell "cleared a stale journal"
+            # from "there was none" without reading prose.
+            'stale_journal_discarded': discarded,
+            'notes': ([f'{discarded["journal"]} described no written byte and was cleared '
+                       f'before this run started ({discarded["state"]}); the artifact hashes '
+                       f'to {str(discarded["artifact_sha256"])[:16]}, the pre-edit digest that '
+                       f'journal recorded, so nothing was lost']
+                      if discarded else []),
             'elapsed_s': round(time.time() - started, 3)}
 
 
@@ -1091,7 +1209,8 @@ def stream_revert(path, revert_path, journal_path=None, *, force=False, dry_run=
     path, revert_path = Path(path), Path(revert_path)
     if not path.is_file():
         raise ValueError(f'{path} does not exist')
-    facts = integrity.scan_sidecar(revert_path)
+    facts = integrity.scan_sidecar(revert_path, artifact=path,
+                                   command='gguf-stream-revert')
     pristine = facts.get('pristine_sha256')
     lock = sidecar_lock(revert_path, timeout=lock_timeout).acquire()
     try:

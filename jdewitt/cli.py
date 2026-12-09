@@ -2765,7 +2765,11 @@ def main():
             # used to exit 0 with ok:false while its own decision block still said certify,
             # so the red could walk into a certificate. Same for a gate that did not clear
             # its floor. (reasoning 857a756)
-            if isinstance(result,dict) and step=='verify' and result.get('ok') is False:
+            # A survey that could not read an operand it was handed, and a status standing
+            # on a failed check, are the same class: the document still prints (it names
+            # the code and the repair command), and the exit says the route is not clear.
+            if isinstance(result,dict) and result.get('ok') is False \
+                    and step in ('verify','survey','status',None):
                 exit_code=1
         elif args.command=='fit':
             # fit_command checks torch only after its operand pre-flight, so a

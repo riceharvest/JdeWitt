@@ -175,7 +175,7 @@ def _missing_text(missing):
     return ', '.join(parts) + more
 
 
-def _verify_bundle(bank_dir, entry):
+def _verify_bundle(bank_dir, entry, gguf=None):
     """The entry's bundle: the digest it pins, its structure, and whether it loads HERE.
 
     `verified` used to be the whole answer after a sha256 comparison, which made
@@ -186,21 +186,32 @@ def _verify_bundle(bank_dir, entry):
     interpreter cannot read is ``loadable: false`` with the reason and the extra that
     fixes it, never a bare "verified".
     """
+    from .nextsteps import cli_line
     from .registry import bundle_report
 
     bundle = entry['bundle']
     path = Path(bank_dir) / bundle['file']
+    # Every BUNDLE_BAD_DIGEST names the one command that confirms the repair: the
+    # refusal leaves the user holding a file to restore, and `bank-check` re-hashes the
+    # bundle on disk. It used to be the one refusal in this family with no `next`.
+    verify = (cli_line('bank-check', '--bank', Path(bank_dir), '--gguf', gguf)
+              if gguf is not None else None)
     if not path.is_file():
         raise BankRefused(
             'BUNDLE_BAD_DIGEST',
             f'entry {entry["key"]!r} pins bundle {bundle["file"]!r} at sha256 '
-            f'{bundle["sha256"]}, but that file is missing from {Path(bank_dir)}')
+            f'{bundle["sha256"]}, but that file is missing from {Path(bank_dir)}; restore '
+            f'it from the bank release (the pinned bytes are the only copy that may be '
+            f'applied) and re-run the check',
+            next_command=verify)
     actual = _file_digest(path)
     if actual.lower() != str(bundle['sha256']).lower():
         raise BankRefused(
             'BUNDLE_BAD_DIGEST',
             f'entry {entry["key"]!r} pins bundle {bundle["file"]!r} at sha256 '
-            f'{bundle["sha256"]}, but the file hashes to {actual}')
+            f'{bundle["sha256"]}, but the file hashes to {actual}; restore the pinned bytes '
+            f'from the bank release and re-run the check',
+            next_command=verify)
     return bundle_report(path)
 
 
@@ -309,7 +320,7 @@ def resolve(bank_dir, gguf, key=None):
             f'cannot decode; covered source types: '
             f'{", ".join(entry["sources"]["quant_types"])}')
 
-    bundle = _verify_bundle(bank_dir, entry)
+    bundle = _verify_bundle(bank_dir, entry, gguf)
     covered_types = {str(name).casefold() for name in entry['sources']['quant_types']}
     return {
         'schema': SCHEMA,

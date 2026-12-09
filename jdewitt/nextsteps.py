@@ -586,8 +586,12 @@ def environment_line(command, action):
     that was correct — and labelling it is also what keeps the next reader from
     treating an install as the next stage of a route.
     """
-    return note(str(command), f'{EXTERNAL}: not a jdewitt command, it changes this '
-                              f'interpreter -- {action}')
+    # "it changes this interpreter" was the wording of the first caller (a pip install)
+    # and it is wrong for the other kind that uses this: a listing of the directory a
+    # missing sidecar should be in. The label states the one thing that is true of every
+    # line here - it runs in this environment, not through this tool.
+    return note(str(command), f'{EXTERNAL}: not a jdewitt command, it runs in this '
+                              f'environment -- {action}')
 
 
 def script_line(script, *args):

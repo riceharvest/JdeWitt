@@ -35,6 +35,7 @@ from __future__ import annotations
 import errno
 import hashlib
 import os
+import shlex
 import shutil
 import struct
 import zipfile
@@ -189,26 +190,68 @@ def _corrupt(path, detail):
         f'restore the artifact from its own source copy')
 
 
-def _require_sidecar_file(path):
-    """``path`` must be a regular file we can read; name the state when it is not."""
+def _require_sidecar_file(path, artifact=None, command='gguf-revert'):
+    """``path`` must be a regular file we can read; name the state when it is not.
+
+    ``artifact`` and ``command`` exist for one reason: a missing sidecar is the state a
+    user is most often stuck in, and the refusal used to name the two spellings a
+    writer can leave without naming the command that would restore the file. When a
+    sibling sidecar is on disk the line handed back is that restore, with the path
+    that actually exists; when none is, it is the listing that shows what is there.
+    """
     path = Path(path)
     if path.is_dir():
         raise SidecarRefused(
             'SIDECAR_NOT_A_FILE',
             f'{path} is a directory, not a revert sidecar. Nothing was read and nothing was '
-            f'written; pass the file the writer reported as its revert_sidecar')
+            f'written; pass the file the writer reported as its revert_sidecar',
+            next_command=_sibling_sidecar(artifact, command, path))
     if not path.exists():
         raise SidecarRefused(
             'SIDECAR_MISSING',
             f'no revert sidecar at {path} (the path does not exist). Nothing was read and '
             f'nothing was written; a revert for an in-place edit leaves the sidecar beside '
-            f'the artifact as <artifact>.revert.npz or <artifact>.stream.revert')
+            f'the artifact as <artifact>.revert.npz or <artifact>.stream.revert',
+            next_command=_sibling_sidecar(artifact, command, path))
     if not path.is_file():
         raise SidecarRefused(
             'SIDECAR_NOT_A_FILE',
             f'{path} exists but is not a regular file (socket, fifo or device); a revert '
-            f'sidecar must be a file this process can read. Nothing was written')
+            f'sidecar must be a file this process can read. Nothing was written',
+            next_command=_sibling_sidecar(artifact, command, path))
     return path
+
+
+# The two names the writers leave beside an artifact. Ordered as the message spells
+# them; the first one present is offered as the repair.
+SIDECAR_SUFFIXES = ('.stream.revert', '.revert.npz')
+
+
+def _sibling_sidecar(artifact, command, path):
+    """The revert command pointed at a sibling sidecar that exists, else ``ls -l``.
+
+    A missing sidecar is not always a typo: a revert CONSUMES its sidecar, so this
+    state also means "already reverted". Either way the next move is a question about
+    the directory, and both answers are one command away — the restore with the path
+    that is really there, or the listing that shows there is none.
+    """
+    from .nextsteps import cli_line, environment_line
+
+    if artifact is not None:
+        artifact = Path(artifact)
+        for suffix in SIDECAR_SUFFIXES:
+            candidate = Path(str(artifact) + suffix)
+            if candidate.is_file():
+                return cli_line(command, artifact, candidate)
+        return environment_line(
+            f'ls -l {shlex.quote(str(artifact.parent))}',
+            f'lists what is beside {artifact.name}; no sidecar is there, so either the '
+            f'revert already ran (a restore consumes its sidecar) or it was never written')
+    return environment_line(
+        f'ls -l {shlex.quote(str(path.parent))}',
+        'lists the sidecars beside the artifact so the right one can be named')
+    return environment_line(
+        f'ls -l {shlex.quote(str(path.parent))}', 'lists the sidecars beside the artifact')
 
 
 def _log_scan(path):
@@ -345,7 +388,7 @@ def _npz_scan(path):
             'end_of_entries': None}, None
 
 
-def scan_sidecar(path):
+def scan_sidecar(path, artifact=None, command='gguf-revert'):
     """Validate a revert sidecar and return what it claims, without trusting it.
 
     Raises :class:`SidecarRefused` with a code that names the state — missing, not a
@@ -355,7 +398,7 @@ def scan_sidecar(path):
     (``complete``), how many regions it holds and their byte total. Nothing here
     proves the claim; :func:`restore` does that by rebuilding the file and hashing it.
     """
-    path = _require_sidecar_file(path)
+    path = _require_sidecar_file(path, artifact=artifact, command=command)
     facts, log_problem = _log_scan(path)
     if facts is not None:
         if facts['torn'] and facts['pristine_sha256'] is None:

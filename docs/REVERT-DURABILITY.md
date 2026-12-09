@@ -130,6 +130,22 @@ the bytes free and the `--dry-run` that verifies the same sidecar without the ro
   `rms_delta`/`relative_rms_delta` from the record, so a resumed run's document satisfies
   its own schema. A journal written before those fields existed reports
   `rms_delta: null, measured: false` rather than inventing a number.
+* **The revert log is written before the journal that names it.** The journal header
+  states `revert_base`, so the log has to exist and be `fsync`ed first; written the other
+  way round, a `SIGKILL` in the window between the two left a journal claiming
+  `revert_base: 42` with no log behind it, and every later run refused with "the pre-edit
+  bytes ... are gone" — false, because nothing had been written — and named no move.
+* **A journal that describes no written byte is cleared, not refused.** When the journal
+  has no finished tensor and the artifact still hashes to the digest the journal recorded
+  as pre-edit (also the state after a revert consumed the sidecar, or after a run
+  finished and was reverted), re-running the same command starts a fresh edit and reports
+  `stale_journal_discarded` with both digests and the reason. That state used to be a
+  dead end only a hand-deleted journal could clear. When bytes WERE written and the log
+  is gone, the refusal says so, names the tensors whose pre-edit bytes are lost, and
+  hands back the read that identifies the file.
+* Every `STREAM_JOURNAL_MISMATCH` carries a `next`: a journal of its own
+  (`--journal <path>.new`) for a foreign, torn or edited journal, the revert for a
+  finished run whose bytes moved, and `gguf-inspect` for a file whose backup is gone.
 
 ## Concurrency
 
