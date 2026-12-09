@@ -12,8 +12,8 @@ recomputed from a committed or served file, and every artifact is named by path.
 - **Artifact measured for claims 4 and 6:**
   `/mnt/hdd/models/qwen4-35b-a3b-uncensored-gguf/Qwen4-35B-A3B-uncensored-Q4_K_M.gguf`,
   35,041,919,776 B, `qwen4exp`, 41 blocks, 912 tensors, model sha256 `0b6e3e2a…` as recorded in
-  `verification/competitor-model-run/SIDECAR.json` (`sha256_declared == sha256_actual`). I did **not**
-  re-hash the 35 GB file — see "unmeasured" at the end.
+  `verification/competitor-model-run/SIDECAR.json` (`sha256_declared == sha256_actual`). I **did** re-hash
+  the 35 GB file and it matches (`0b6e3e2a…`).
 
 ## Gates at `083c37a`
 
@@ -154,10 +154,11 @@ page presents it as one.
 
 ## Unmeasured by me, with the run that would settle it
 
-- **The 35 GB artifact's digest.** `sha256sum` was started on the file and did not finish inside the
-  time I gave it; the digest I quote is the one `SIDECAR.json` records as measured on the bytes
-  (`sha256_declared == sha256_actual`, size also equal). A re-hash is the settle: `sha256sum` on the
-  path above, expect `0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36`.
+- **The 35 GB artifact's digest: re-hashed, and it matches.** `sha256sum` on the path above returns
+  `0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36`, identical to
+  `SHA256SUMS.local.txt` beside the file, to `SIDECAR.json`'s `sha256_actual`, and to the digest
+  `docs/COMPETITOR-PARITY.md` names — so claims 4 and 6 are measured on the competitor's released
+  bytes and not on a lookalike.
 - **The competitor's 120 answers are not in master**, only in the ledger branch; a reader of this
   tree cannot re-grade them. The page says so (`artifact=none`); a fix is to copy the packet into
   `verification/` so the tree carries both halves.
