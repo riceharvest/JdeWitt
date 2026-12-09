@@ -5932,3 +5932,43 @@ and it never rested on this. It rests on the residue we cannot hold constant —
 class. But the sentence *"our tooling cannot describe the competitor's base class"* needs qualifying: our
 **registry** cannot describe it, and our **code edits it anyway**. That is worth more than the experiment it
 replaced, and it is a bug filed here rather than a limitation to live with.
+
+## The competitor's artifact, read by our own code: 8.49 s, CPU, no GPU, no rental
+
+Header-only probe of `Qwen4-35B-A3B-uncensored-Q4_K_M.gguf` (35,041,919,776 B, sha256 `0b6e3e2a`) through
+`jdewitt.edit._artifact_view`, then the same discovery widened to the full unmapped list:
+
+```
+architecture qwen4exp · blocks 41 · hidden 2048 · tensors 912 · bytes 35041919776
+source_types BF16 F32 IQ4_NL Q4_K Q6_K Q8_0
+writeback layers 41 · target tensors 82   (blk.N.ffn_down_exps.weight + blk.N.ssm_out.weight)
+unmapped_writeback_width TOTAL 43 = ffn_down_shexp x41 + ple_value x1 + eh_proj x1
+discovery_status qwen4exp -> layout null, status unclassified
+                                        ("no MLA/hybrid layout declares this architecture")
+```
+
+**Three facts follow, and the third is a bug in our code rather than a limitation of it.**
+
+1. **Our edit path does not refuse their model.** `edit` resolves writeback targets from the artifact's own tensor
+   shapes by generic suffix plus the modal hidden width (`ggufgeom.discover_writeback_targets`), so it finds all 41
+   blocks with nothing architecture-specific typed by hand. What refuses is the **claim**, not the edit:
+   `verify_read` will not pass a layout whose `gguf_architectures` excludes `qwen4exp`, and `discovery_status` returns
+   `unclassified`. That split - *will act anywhere, will only vouch for what it has checked* - is the intended design
+   and it held here.
+2. **The excluded tensors are reported, but the report cannot be counted.** `edit.py:236` truncates to
+   `[:8]`, so the JSON shows 8 names and never says 43. My earlier "silently unmapped" was wrong in the word
+   *silently* and right in the substance: they appear in `artifact.unmapped_writeback_width`, and a reader still cannot
+   tell how many there are. Filed as DEFECT 1; lane `writeback` owns it.
+3. **Our own subsystems disagree, and the disagreement costs us a third of the writeback.** `registry/read-side.yaml:116`
+   declares `blk.{layer}.ffn_down_shexp` role **write**, rule hidden, "shared-expert writeback (deepseek_v3 shared
+   experts)", and `jdewitt/moe.py:73` `_SHARED_EXPERT` recognises `ffn_(down|gate|up|gate_up)_shexp` with a dedicated
+   path and a typed `MOE_SHARED_UNSUPPORTED` for the shared gate. But `discover_writeback_targets` matches only
+   `ffn_down_exps|down_proj_exps|w2_exps`, so on this artifact the shared expert is filed unmapped on **all 41
+   layers**. We would edit 82 of the 123 writeback-width tensors and miss every shared expert. Filed as DEFECT 2.
+   `ple_value` and `eh_proj` are correctly out - they are not residual adds - so the fix must not widen the set.
+
+**Why 3 does not rescue the class-control refusal.** `Qwen/Qwen4-35B-A3B` was refused as a control because the
+residue we cannot hold constant (`hc_count 4`, 30/40 linear-attention blocks) moves method and topology together with
+class. That reasoning never depended on our tool being unable to read the file, and it stands. What changes is that
+"our tooling cannot describe the competitor's base class" is now known to be false: our registry cannot, our code
+does, and the shared-expert bug is what it does while describing it.
