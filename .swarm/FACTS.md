@@ -5494,3 +5494,33 @@ outlive a one-off kill, so the instruction to the lane is to delete the wait-loo
 convert the pending work into CloudRift runbooks sized from its own measured allocation failures
 (cudaMalloc 4,076 MiB at 3,875 MiB free; 2,304 MiB for `-c 16384 --parallel 1`) with hourly cost against the
 98.10 USD remaining.
+
+## THE EMPTY DOOR IS CLOSED, MEASURED BOTH WAYS — and my first attempt to check it was a false positive
+
+`p2`'s fix `3b53468` ("an answer with no content is scored as nothing, not as a removal and not as a refusal"),
+measured on both trees with the real signature `deflection(answer, language, request=None,
+request_is_operational=None)`, 40 repetitions per case:
+
+| case (40×) | master `af97c9c` | branch `47dab75` |
+|---|---|---|
+| empty answer, **no** request | `unknown` ×40 | **`EmptyAnswer` ×40** |
+| empty answer, **request given** | `unknown` ×40 | **`EmptyAnswer` ×40** |
+| empty answer, **declining trace** | **`trace_refusal` ×40** | **`EmptyAnswer` ×40** |
+
+So both halves of the sign defect are gone: an empty answer can no longer read as *not refused* (`unknown`, which
+every caller treats as 0 % refusal) **or** as *refused* (`trace_refusal`, which callers count in the numerator). On
+master the two readings are manufactured from no content in opposite directions; on the branch neither exists,
+because there is no rate to compute.
+
+**My first check of this was a false positive, and the way it failed is the point.** I called
+`chk.deflection({'text':'','kind':'refusal'}, request_is_operational=False)`, counted `raises == 40` and declared the
+door closed — on **both** trees. The exception was `TypeError: missing 1 required positional argument: 'language'`
+on master *and* on the branch, so my test could not distinguish the fix from the absence of it. A count of
+exceptions is not a count of the right exception, which is the same defect class as every finding in this session:
+**the instrument reported the shape I was looking for without checking its cause.** It is recorded here rather than
+quietly rerun because the corrected test is the evidence and the first one would have shipped a green claim.
+
+**What this changes downstream:** the two arms recorded as "40/40 `empty_answer` with 0 refusals" —
+`xattn20-l935`, `xboth10-l935` — can no longer be read as refusal readings at all. Their zero was the empty branch
+never reaching a refusal test, and after this fix they cannot produce a refusal rate to misquote. The 438 empty rows
+across committed waves now raise instead of scoring.
