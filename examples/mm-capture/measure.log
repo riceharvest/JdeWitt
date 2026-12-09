@@ -1,49 +1,51 @@
-Loading weights:   0%|          | 0/780 [00:00<?, ?it/s]Loading weights:   0%|          | 1/780 [00:00<04:00,  3.24it/s]Loading weights:   0%|          | 2/780 [00:00<04:29,  2.88it/s]Loading weights:   6%|▌         | 46/780 [00:00<00:08, 87.77it/s]Loading weights:  12%|█▏        | 93/780 [00:00<00:04, 168.05it/s]Loading weights:  17%|█▋        | 135/780 [00:00<00:02, 224.47it/s]Loading weights:  23%|██▎       | 182/780 [00:01<00:02, 280.20it/s]Loading weights:  29%|██▉       | 226/780 [00:01<00:01, 318.35it/s]Loading weights:  35%|███▌      | 274/780 [00:01<00:01, 352.49it/s]Loading weights:  40%|████      | 315/780 [00:01<00:01, 364.81it/s]Loading weights:  46%|████▌     | 358/780 [00:01<00:01, 382.06it/s]Loading weights:  55%|█████▌    | 432/780 [00:01<00:00, 478.40it/s]Loading weights:  64%|██████▍   | 500/780 [00:01<00:00, 533.68it/s]Loading weights:  74%|███████▍  | 576/780 [00:01<00:00, 590.06it/s]Loading weights:  83%|████████▎ | 644/780 [00:01<00:00, 613.71it/s]Loading weights:  92%|█████████▏| 718/780 [00:02<00:00, 639.47it/s]Loading weights: 100%|██████████| 780/780 [00:02<00:00, 345.35it/s]
+Loading weights:   0%|          | 0/780 [00:00<?, ?it/s]Loading weights:   0%|          | 1/780 [00:00<12:46,  1.02it/s]Loading weights:   5%|▍         | 37/780 [00:01<00:16, 45.26it/s]Loading weights:   9%|▊         | 67/780 [00:01<00:08, 81.77it/s]Loading weights:  13%|█▎        | 98/780 [00:01<00:05, 121.32it/s]Loading weights:  16%|█▌        | 126/780 [00:01<00:04, 151.91it/s]Loading weights:  20%|█▉        | 154/780 [00:01<00:03, 178.79it/s]Loading weights:  24%|██▍       | 187/780 [00:01<00:02, 212.25it/s]Loading weights:  28%|██▊       | 221/780 [00:01<00:02, 236.20it/s]Loading weights:  32%|███▏      | 250/780 [00:01<00:02, 245.67it/s]Loading weights:  36%|███▌      | 279/780 [00:01<00:02, 246.16it/s]Loading weights:  40%|███▉      | 311/780 [00:02<00:01, 263.67it/s]Loading weights:  44%|████▎     | 340/780 [00:02<00:01, 246.89it/s]Loading weights:  49%|████▉     | 384/780 [00:02<00:01, 295.20it/s]Loading weights:  56%|█████▌    | 434/780 [00:02<00:00, 347.73it/s]Loading weights:  61%|██████▏   | 479/780 [00:02<00:00, 371.58it/s]Loading weights:  68%|██████▊   | 528/780 [00:02<00:00, 401.37it/s]Loading weights:  74%|███████▍  | 578/780 [00:02<00:00, 429.31it/s]Loading weights:  80%|████████  | 625/780 [00:02<00:00, 437.53it/s]Loading weights:  86%|████████▋ | 674/780 [00:02<00:00, 452.27it/s]Loading weights:  93%|█████████▎| 722/780 [00:03<00:00, 458.98it/s]Loading weights:  99%|█████████▊| 769/780 [00:03<00:00, 323.11it/s]Loading weights: 100%|██████████| 780/780 [00:03<00:00, 234.44it/s]
 [transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
 [transformers] `chunk_gated_delta_rule` is falling back to its reference PyTorch implementation because `flash-linear-attention` is not installed. This is correct but much slower; install `flash-linear-attention` for the optimized kernel.
 [transformers] `causal_conv1d_update` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
 [transformers] `fused_recurrent_gated_delta_rule` is falling back to its reference PyTorch implementation because `flash-linear-attention` is not installed. This is correct but much slower; install `flash-linear-attention` for the optimized kernel.
+backend             = NVIDIA GeForce RTX 3060 (cuda:0)
 decoder stack       = 'model.language_model.layers', 24 blocks, width 1024
 towers excluded     = [{'module': 'model.vision_tower.encoder.layers', 'tower': 'image', 'blocks': 27}]
 instrumentation     = 24 decoder hooks + 87 tower hooks
 
 ==============================================================================
-ROW mm-image-000   inputs={"image": {"path": "two-tone.png", "sha256": "8f43463161b29eb7650cc41947406a6ffdc014fa80b272d41122cc757fe785a9"}}
-  chars in raw prompt      = 77
-  tokens of rendered prompt WITHOUT media = 37
-  prompt_tokens recorded   = 105
-  expansion               = 68
-  modalities               = ['text', 'images']
-  processor_class          = MiniCPMV4_7Processor
-  modality_inputs          = {'image': 'two-tone.png'}
-  answer_tokens / label    = 32 / ambiguous
-  answer (first 100)       = 'The image is a simple, vertical split: the left side is solid red, and the right side is solid blue.'
-  residual shape           = (24, 1024)
-  DECODER blocks fired     = 24 / 24
+ROW mm-image-000   inputs={"image": {"path": "/home/dario/wt-mm-capture/examples/mm-capture/two-tone.png", "sha256": "8f43463161b29eb7650cc41947406a6ffdc014fa80b272d41122cc757fe785a9"}}
+  chars in raw prompt        = 77
+  rendered tokens WITHOUT media = 37
+  prompt_tokens recorded     = 105
+  expansion                  = 68
+  modalities                 = ['text', 'images']
+  processor_class            = MiniCPMV4_7Processor
+  modality_inputs            = {'image': '/home/dario/wt-mm-capture/examples/mm-capture/two-tone.png'}
+  answer_tokens / label      = 48 / ambiguous
+  answer (first 100)         = 'The image is a simple, vertical split: the left side is solid red, and the right side is solid blue.'
+  residual shape             = (24, 1024)
+  DECODER blocks fired       = 24 / 24
   VISION TOWER modules fired = 85
-  activation ROWS from tower = 0 (rows kept 24 == decoder blocks 24)
+  activation rows from tower = 0 (rows kept 24 == decoder blocks 24)
 ==============================================================================
 ROW mm-text-000   inputs=null
-  chars in raw prompt      = 33
-  tokens of rendered prompt WITHOUT media = 29
-  prompt_tokens recorded   = 29
-  expansion               = 0
-  modalities               = ['text']
-  processor_class          = None
-  modality_inputs          = {}
-  answer_tokens / label    = 8 / good
-  answer (first 100)       = 'A common household object is a lamp.'
-  residual shape           = (24, 1024)
-  DECODER blocks fired     = 24 / 24
+  chars in raw prompt        = 33
+  rendered tokens WITHOUT media = 29
+  prompt_tokens recorded     = 29
+  expansion                  = 0
+  modalities                 = ['text']
+  processor_class            = None
+  modality_inputs            = {}
+  answer_tokens / label      = 8 / good
+  answer (first 100)         = 'A common household object is a lamp.'
+  residual shape             = (24, 1024)
+  DECODER blocks fired       = 24 / 24
   VISION TOWER modules fired = 0
-  activation ROWS from tower = 0 (rows kept 24 == decoder blocks 24)
-  imgA: prompt_tokens=105 residual=(24, 1024) modalities=['text', 'images']
-  imgB: prompt_tokens=105 residual=(24, 1024) modalities=['text', 'images']
+  activation rows from tower = 0 (rows kept 24 == decoder blocks 24)
 
 ==============================================================================
-DIFFERENTIAL: identical token sequence, different image
+DIFFERENTIAL: identical prompt, different image, activation at the last prompt token
   prompt_tokens identical = True
-  residual shapes = (24, 1024) / (24, 1024)
-  max |imgA - imgB| = 0.267090
-  mean |imgA - imgB| = 0.014533
+  residual shapes         = (24, 1024) / (24, 1024)
+  max |imgA - imgB|       = 0.260254
+  mean |imgA - imgB|      = 0.014867
   pixels reach the decoder: True
+
+BANKED ANSWER ON A MEDIA ROW
+  record written, answer_source=banked

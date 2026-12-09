@@ -1,65 +1,82 @@
-"""Stage A2: does a row carrying the processor's own placeholder expand?"""
+# ruff: noqa: E402  (sys.path is set before the package import, by design)
+"""Processor-side probe: expansion, provenance, a broken fixture, and audio refusal.
+
+No weights are loaded. This is the cheapest place to see what the processor does,
+and it is where the silent audio downgrade used to happen.
+"""
+import hashlib
 import sys
-sys.path.insert(0, "/home/dario/wt-mm-capture")
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
 
 import torch
 from transformers import AutoProcessor
-from jdewitt.capture import multimodal_inputs, render_chat
+
+from jdewitt.capture import CaptureRefused, multimodal_inputs, render_chat
+from jdewitt.data import check_inputs, resolve_inputs
 
 MODEL = "/mnt/ssd/models/MiniCPM-V-4.7-1B"
-MM = "/home/dario/wt-mm-capture/examples/mm-capture"
-P6 = "/home/dario/wt-mm-capture/verification/p6-multimodal"
+MM = ROOT / "examples/mm-capture"
+P6 = ROOT / "verification/p6-multimodal"
+SYS = "You are a helpful assistant."
 
 proc = AutoProcessor.from_pretrained(MODEL)
 tok = proc.tokenizer
-SYS = "You are a helpful assistant."
 
-def rendered(prompt):
-    text, how = render_chat(tok, prompt, system=SYS), "chat"
+
+def prepared(prompt):
+    """Render the prompt, then apply the SUITE's rule to the row's media paths."""
+    text = render_chat(tok, prompt, system=SYS)
     return text
 
+
+def tokens(text):
+    return int(tok(text, return_tensors="pt", add_special_tokens=False)["input_ids"].shape[1])
+
+
 print("=" * 78)
-print("STAGE A2: row carrying <|image_pad|> inline")
+print("1. text row: multimodal_inputs is a no-op")
+media, prov = multimodal_inputs(proc, {"id": "t", "inputs": {}}, "Name an object.", "cpu")
+print(f"   media={media}  provenance={prov}")
+print(f"   plain tokenizer len = {tokens('Name an object.')} tokens")
 
-prompt_ph = "Describe the attached image: <|image_pad|>"
-text = rendered(prompt_ph)
-print(f"rendered contains placeholder: {'<|image_pad|>' in text}")
-print(f"rendered (repr, last 120): {text[-120:]!r}")
+print("\n2. image row: the placeholder expands (fixture: a real 64x64 PNG)")
+text = prepared("Describe the attached image: <|image_pad|>")
+row = resolve_inputs({"id": "i", "inputs": {"image": {"path": "two-tone.png"}}}, MM)
+check_inputs(row, MM)
+media, prov = multimodal_inputs(proc, row, text, "cpu", text_tokens=tokens(text))
+print(f"   provenance = {prov}")
+for key, value in media.items():
+    if torch.is_tensor(value):
+        print(f"   {key}: {tuple(value.shape)} {value.dtype}")
+print(f"   EXPANDED prompt_tokens = {int(media['input_ids'].shape[1])}")
+print(f"   unexpanded            = {tokens(text)}   (the placeholder is 1 token before)")
+print(f"   characters in prompt  = {len('Describe the attached image: <|image_pad|>')}")
+pad = tok.convert_tokens_to_ids("<|image_pad|>")
+print(f"   <|image_pad|> after expansion: {int((media['input_ids'] == pad).sum())} tokens")
 
-row = {"id": "i", "inputs": {"image": {"path": f"{MM}/two-tone.png"}}}
-media, prov = multimodal_inputs(proc, row, text, "cpu")
-print(f"\nprovenance = {prov}")
-if media is not None:
-    print(f"keys = {sorted(media)}")
-for k, v in (media or {}).items():
-    if torch.is_tensor(v):
-        print(f"  {k}: shape={tuple(v.shape)} dtype={v.dtype}")
-    else:
-        print(f"  {k}: {type(v).__name__}")
-
-ids = media["input_ids"]
-plain = tok(text, return_tensors="pt", add_special_tokens=False)["input_ids"]
-print(f"\nEXPANDED prompt_tokens = {ids.shape[1]}")
-print(f"unexpanded token count  = {plain.shape[1]}   (the '<|image_pad|>' is 1 token before expansion)")
-print(f"characters in prompt    = {len(prompt_ph)}")
-print(f"EXPANSION               = {ids.shape[1] - plain.shape[1]} extra tokens")
-pad_id = tok.convert_tokens_to_ids("<|image_pad|>")
-print(f"<|image_pad|> after processor's replacement pass: {int((ids == pad_id).sum())}")
-
-# now the forged png, with a valid placeholder present
-row_fake = {"id": "f", "inputs": {"image": {"path": f"{P6}/one-pixel.png"}}}
-print("\n[forged png, placeholder present]")
+print("\n3. a genuinely broken fixture is refused by the processor, not read here")
+broken = Path("/tmp/broken-fixture.png")
+broken.write_bytes(bytes.fromhex("89504e470d0a1a0a") + b"\x00" * 37)   # header, no IDAT
+row = {"id": "b", "inputs": {"image": {"path": str(broken)}}}
 try:
-    m, p_ = multimodal_inputs(proc, row_fake, text, "cpu")
-    print("  RETURNED:", None if m is None else tuple(m["input_ids"].shape), p_)
-except Exception as e:
-    print(f"  REFUSED by the processor: {type(e).__name__}: {str(e)[:220]}")
+    multimodal_inputs(proc, row, text, "cpu", text_tokens=tokens(text))
+    print("   RETURNED a record -> BAD: a broken fixture produced a capture")
+except CaptureRefused as error:
+    print(f"   refused (typed): {error.code}")
+except Exception as error:                                   # noqa: BLE001
+    print(f"   refused by the processor: {type(error).__name__}: {str(error)[:120]}")
 
-# audio row on a checkpoint with no audio_token
-row_aud = {"id": "a", "inputs": {"audio": {"path": f"{P6}/one-frame.wav"}}}
-print("\n[audio row] this checkpoint declares no audio_config / no audio_token")
+print("\n4. audio row on a checkpoint with no audio tower")
+print(f"   processor has no audio_token: {not hasattr(proc, 'audio_token')}")
+audio = resolve_inputs({"id": "a", "inputs": {"audio": {"path": "one-frame.wav"}}}, P6)
 try:
-    m, p_ = multimodal_inputs(proc, row_aud, "Transcribe: <|audio_pad|>", "cpu")
-    print("  RETURNED:", None if m is None else tuple(m["input_ids"].shape), p_)
-except Exception as e:
-    print(f"  REFUSED: {type(e).__name__}: {str(e)[:220]}")
+    built, prov = multimodal_inputs(proc, audio, "Transcribe: <|audio_pad|>", "cpu",
+                                    text_tokens=4)
+    print(f"   RETURNED {tuple(built['input_ids'].shape)} -> a record claiming "
+          f"{prov['modalities']} over a textual forward")
+except CaptureRefused as error:
+    print(f"   REFUSED (typed): {error.code}")
+    print(f"   {str(error)[:260]}")

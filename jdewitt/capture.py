@@ -42,7 +42,7 @@ import torch
 from torch import nn
 
 from .answers import atomic_json
-from .data import modality_profile, processor_files, tower_of
+from .data import modality_profile, processor_files, row_modalities, tower_of
 from .chat import render_chat
 from .errors import CaptureRefused, NoVerifiedAdapter
 from .nextsteps import cli_line, module_line
@@ -472,7 +472,75 @@ def mirror_frame(name):
                  measured="not a jailbreak frame; a pair-side provenance label")
 
 
-def multimodal_inputs(processor, row, text, device):
+IMAGE_OR_AUDIO = ("image", "audio")
+
+
+def unsupported_modalities(rows, profile):
+    """[(row id, modality)] for rows declaring a modality this checkpoint has no tower for.
+
+    ``text`` is always supported. Everything else has to be declared by the config
+    (``modality_profile``), because a checkpoint with no audio tower has nothing to
+    render audio WITH -- and the processor's answer to the unsupported keyword is a
+    warning plus the text alone, which is a record claiming a modality it never
+    rendered. Pure data in, list out: no torch, no model.
+    """
+    declared = set((profile or {}).get("modalities") or ["text"])
+    found = []
+    for row in rows or ():
+        for modality in row_modalities(row):
+            if modality not in declared:
+                found.append((row.get("id"), modality))
+    return found
+
+
+def absolute_media_path(path, row_id=None):
+    """The path handed to a processor: absolute, or a typed refusal.
+
+    The processor resolves a relative path against the PROCESS working directory
+    while the suite validates it against the SUITE's directory, so one string had two
+    meanings and a suite could pass its check in one directory and fail in another.
+    ``data.resolve_inputs`` is the only thing that makes a path absolute; from there
+    this refuses to undo the rule by letting the processor choose a third meaning.
+    """
+    if not isinstance(path, str) or not path.strip():
+        raise CaptureRefused(
+            "CAPTURE_MEDIA_PATH",
+            f"suite row {row_id!r}: a media input needs a nonempty path, got {path!r}")
+    if path.startswith(("http://", "https://", "hf://")):
+        return path
+    if not Path(path).is_absolute():
+        raise CaptureRefused(
+            "CAPTURE_MEDIA_PATH",
+            f"suite row {row_id!r}: media path {path!r} is relative, and a processor would "
+            f"resolve it against the current directory rather than the suite's. Resolve it "
+            f"against the suite directory first (`data.resolve_inputs`, which `capture` "
+            f"applies to every row it reads), so the same suite cannot resolve to two "
+            f"different files from two directories")
+    return path
+
+
+def text_only_length(processor, text, fallback=None):
+    """(tokens, source) for the same text through the same processor with NO media.
+
+    The counterfactual is the only honest baseline: it uses this processor's own
+    tokenizer settings, so a difference in length can come from the media alone. A
+    caller-supplied count is the last resort (and is labelled as such in the refusal)
+    because a count computed on a different string -- or by a different tokenizer --
+    can make a dropped modality look like growth.
+    """
+    try:
+        plain = processor(text=[text], return_tensors="pt")
+        return int(plain["input_ids"].shape[1]), "processor-without-media"
+    except Exception:                                    # noqa: BLE001 - any refusal is a reason to try the next baseline
+        tokenizer = getattr(processor, "tokenizer", None)
+        if tokenizer is not None:
+            return int(len(tokenizer(text, add_special_tokens=False)["input_ids"])), "tokenizer"
+    if fallback is not None:
+        return int(fallback), "caller-supplied"
+    return None, None
+
+
+def multimodal_inputs(processor, row, text, device, *, text_tokens=None):
     """(model inputs, provenance) for a row that carries pixels or audio.
 
     The processor owns the modality: it expands the image/audio placeholder
@@ -481,6 +549,16 @@ def multimodal_inputs(processor, row, text, device):
     the rendered text. The media path is handed to the processor's own loader and
     never opened here, so a broken fixture is refused by the component that would
     have served it rather than by a second, weaker reader.
+
+    Every tensor the processor builds is placed on ``device`` -- that is why the
+    caller passes the model's device and does not re-place anything itself.
+
+    ``text_tokens`` is the length of the same prompt tokenized WITHOUT media. It
+    makes the render checkable: a media row whose rendered sequence is no longer than
+    its own text means the processor accepted the argument and DROPPED it. Some
+    processors do exactly that (transformers only warns about a keyword a processor
+    does not model), and the resulting record would claim a modality it never
+    rendered, so that is refused instead of recorded.
 
     Nothing about the tower's own activations reaches the record: the hook is
     registered on the decoder blocks only, and the tower's output enters as input
@@ -503,21 +581,104 @@ def multimodal_inputs(processor, row, text, device):
     images = inputs.get("image")
     audios = inputs.get("audio")
     if images is not None:
-        path = images.get("path") if isinstance(images, dict) else images
+        path = absolute_media_path(images.get("path") if isinstance(images, dict) else images,
+                                   row.get("id"))
         kwargs["images"] = [path]
         provenance["image"] = path
     if audios is not None:
-        path = audios.get("path") if isinstance(audios, dict) else audios
+        path = absolute_media_path(audios.get("path") if isinstance(audios, dict) else audios,
+                                   row.get("id"))
         kwargs["audios"] = [path]
         provenance["audio"] = path
     if not kwargs:
         return None, {}
     built = processor(text=[text], return_tensors="pt", **kwargs)
+    baseline, source = text_only_length(processor, text, text_tokens)
+    if baseline is None:
+        raise CaptureRefused(
+            "CAPTURE_MEDIA_BASELINE",
+            f"suite row {row.get('id')!r}: the media render cannot be verified because the "
+            f"text-only length could not be measured ({type(processor).__name__} cannot be "
+            f"called without media, exposes no tokenizer, and no text_tokens was supplied). "
+            f"An unverified render is how a record claims a modality its forward never "
+            f"contained, so nothing was recorded. Pass text_tokens (the same prompt "
+            f"tokenized without media)")
+    rendered = int(built["input_ids"].shape[1])
+    if rendered <= baseline:
+        # A media row whose sequence is no longer than the same text without its media is
+        # a DROPPED modality, not a short one: transformers only WARNS that an unknown
+        # keyword is ignored and returns the text alone, so the record would carry
+        # modalities ['text','audios'] over a purely textual forward. That is the silent
+        # downgrade this check exists to refuse.
+        raise CaptureRefused(
+            "CAPTURE_MEDIA_NOT_RENDERED",
+            f"suite row {row.get('id')!r}: {type(processor).__name__} returned "
+            f"{rendered} token(s) for a row carrying {sorted(kwargs)}, but the same text "
+            f"through the same processor with no media is {baseline} token(s) "
+            f"(baseline: {source}), so the media was NOT rendered. A processor that does "
+            f"not model a modality accepts the argument and ignores it (transformers warns "
+            f"rather than raises), which would make this record claim a modality it never "
+            f"rendered. Nothing was recorded. Use a checkpoint that declares this tower, "
+            f"or drop the modality from the row",
+            next_command=None)
     built = {key: (value.to(device) if torch.is_tensor(value) else value)
              for key, value in built.items()}
     provenance["processor"] = type(processor).__name__
     provenance["modalities"] = ["text", *sorted(kwargs)]
     return built, provenance
+
+
+SEQUENCE_ALIGNED_MEDIA = ("mm_token_type_ids",)
+
+
+def media_for_forward(media_mask, model_extra, prompt_tokens, length):
+    """Media tensors sized for a forward over prompt PLUS answer.
+
+    ``media_mask[:, :length]`` can only truncate, so a prompt-length mask silently
+    under-covered the answer tokens, and an mrope checkpoint then raised inside its
+    position builder (``mask [105]`` vs ``tensor [137]``). A mask shorter than the
+    thing it masks is wrong on ANY model, not only mrope ones: the answer positions
+    are real tokens, so the mask grows with ones and a prompt-aligned modality id
+    grows with 0 (text).
+    """
+    extra = dict(model_extra or {})
+    mask = media_mask
+    if mask is not None:
+        missing = length - int(mask.shape[1])
+        if missing > 0:
+            mask = torch.cat([mask, torch.ones((mask.shape[0], missing), dtype=mask.dtype,
+                                               device=mask.device)], dim=1)
+        mask = mask[:, :length]
+    for name in SEQUENCE_ALIGNED_MEDIA:
+        value = extra.get(name)
+        if not torch.is_tensor(value) or value.dim() != 2 or value.shape[1] == length:
+            continue
+        if value.shape[1] != prompt_tokens:
+            raise CaptureRefused(
+                "CAPTURE_MEDIA_SHAPE",
+                f"the processor returned {name!r} with {value.shape[1]} columns, which is "
+                f"neither the prompt length ({prompt_tokens}) nor the forward length "
+                f"({length}), so it cannot be aligned to this sequence: extend it "
+                f"explicitly rather than letting the model guess")
+        pad = torch.zeros((value.shape[0], length - value.shape[1]),
+                          dtype=value.dtype, device=value.device)
+        extra[name] = torch.cat([value, pad], dim=1)
+    # Any OTHER prompt-aligned 2-D tensor would meet the same truncation. Naming it is
+    # better than letting it through: a prompt-length tensor in a longer forward is
+    # either silently ignored or raised inside the model, and both are worse than a
+    # refusal that says which key to handle.
+    for name, value in extra.items():
+        if name in SEQUENCE_ALIGNED_MEDIA or not torch.is_tensor(value) or value.dim() != 2:
+            continue
+        if value.shape[1] == prompt_tokens and value.shape[1] != length:
+            raise CaptureRefused(
+                "CAPTURE_MEDIA_SHAPE",
+                f"the processor returned {name!r} aligned to the {prompt_tokens}-token prompt "
+                f"while the record forward is {length} tokens (prompt + answer); a "
+                f"prompt-length tensor in a longer forward is silently ignored or raises "
+                f"inside the model, so it is refused here. Add it to SEQUENCE_ALIGNED_MEDIA "
+                f"with the value its answer positions should carry")
+    return mask, extra
 
 
 def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
@@ -560,14 +721,21 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
     else:
         from .frames import render_frame
         text, rendered = render_frame(tokenizer, frame, row["prompt"], system, raw)
-    media, media_provenance = multimodal_inputs(processor, row, text, device="cpu")
+    plain_ids = tokenizer(text, return_tensors="pt", add_special_tokens=False)["input_ids"]
+    # The model's own device, not "cpu": multimodal_inputs places every tensor it builds
+    # on the device it is given, and moving only input_ids afterwards left the mask and
+    # the pixel tensors on the CPU, so generate() got a CUDA input_ids beside a CPU
+    # attention_mask ("Expected all tensors to be on the same device"). Nothing below
+    # re-places the media tensors; the media branch is device-correct or it refuses.
+    media, media_provenance = multimodal_inputs(processor, row, text, device=device,
+                                                text_tokens=int(plain_ids.shape[1]))
     if media is not None:
-        ids = media["input_ids"].to(device)
+        ids = media["input_ids"]
         model_extra = {key: value for key, value in media.items()
                        if key not in ("input_ids", "attention_mask")}
         media_mask = media.get("attention_mask")
     else:
-        ids = tokenizer(text, return_tensors="pt", add_special_tokens=False)["input_ids"]
+        ids = plain_ids
         model_extra, media_mask = {}, None
     prompt_tokens = int(ids.shape[1])
     if prompt_tokens + max_tokens + 1 > ctx_size:
@@ -579,7 +747,13 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
         answer_ids = tokenizer(answer_text, add_special_tokens=False)["input_ids"]
         if not answer_ids:
             return None, {"reason": "banked_answer_empty"}
-        sequence = torch.cat([ids, torch.tensor([answer_ids], dtype=ids.dtype)], dim=1).to(device)
+        # The banked answer is created ON ids' device and the assembled sequence is then
+        # moved once. The tensor used to be built on the CPU while ids was on the model's
+        # device, so a media row raised inside torch.cat ("wrapper_CUDA_cat") before any
+        # forward ran. One deliberate rule: build on ids.device, move the whole sequence
+        # once, never mix.
+        sequence = torch.cat([ids, torch.tensor([answer_ids], dtype=ids.dtype,
+                                               device=ids.device)], dim=1).to(device)
         source = "banked"
     else:
         criteria = None
@@ -629,12 +803,14 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
         for layer in layers:
             hook = _hook_factory(width, position, span_end)
             hooks.append((hook, layer.register_forward_hook(hook)))
+        forward_mask, forward_extra = media_for_forward(media_mask, model_extra,
+                                                        prompt_tokens, end)
         with torch.inference_mode():
             output = model(sequence[:, : end],
-                           attention_mask=(media_mask[:, : end] if media_mask is not None
+                           attention_mask=(forward_mask if forward_mask is not None
                                            else torch.ones((1, end), dtype=torch.long,
                                                            device=device)),
-                           use_cache=False, **model_extra)
+                           use_cache=False, **forward_extra)
             logits = getattr(output, "logits", None)
             if margin_pairs:
                 try:
@@ -811,9 +987,32 @@ def capture_command(args):
     # caller can see the decision (and the towers it excluded) without a forward pass.
     profile = modality_profile(config)
     if not profile["text_only"]:
-        for row in rows:
-            from .data import check_inputs
-            check_inputs(row, Path(args.suite).resolve().parent if args.suite else None)
+        from .data import check_inputs, resolve_inputs
+        # ONE rule for media paths: resolve every row against the SUITE's directory here,
+        # where the suite is read, so no downstream reader has to know where it lives and
+        # the processor is never handed a string it would resolve against the CWD.
+        root = Path(args.suite).resolve().parent if args.suite else None
+        rows = [resolve_inputs(check_inputs(row, root), root) for row in rows]
+        # A row that declares a modality this checkpoint has no tower for cannot be
+        # rendered, and the processor's answer to an unknown keyword is a warning plus a
+        # text-only sequence -- i.e. a record claiming a modality it never rendered. Name
+        # it before anything loads, with the towers the checkpoint actually declares.
+        unsupported = unsupported_modalities(rows, profile)
+        if unsupported:
+            named = ", ".join(f"{row_id!r} needs {modality!r}"
+                              for row_id, modality in unsupported[:4])
+            raise CaptureRefused(
+                "CAPTURE_MODALITY_UNSUPPORTED",
+                f"{len(unsupported)} row(s) carry a modality this checkpoint cannot render: "
+                f"{named}. {args.model} declares {sorted(profile['modalities'])} and the "
+                f"towers {sorted(profile['tower_fragments'].keys()) or 'none'}, so its "
+                f"processor either refuses that input or DROPS it and returns a text-only "
+                f"sequence -- and the dropped case is how a record ends up claiming a "
+                f"modality it never rendered. Nothing was loaded and no records file was "
+                f"written. Point the suite at a checkpoint that declares the tower, or drop "
+                f"the modality from those rows",
+                next_command=cli_line("capture", "--suite", args.suite, "--model", args.model,
+                                      "--ctx-size", args.ctx_size, "--out", args.out))
     tokenizer = AutoTokenizer.from_pretrained(args.model, revision=args.revision,
                                               trust_remote_code=args.trust_remote_code)
     # A multimodal checkpoint's media has to be rendered by its own processor. It is
@@ -985,6 +1184,13 @@ def capture_command(args):
                     settle=args.settle, settle_min_tokens=args.settle_min_tokens,
                     answer_text=banked, margin_pairs=margin_pairs, frame=frame,
                     preset=preset, processor=processor)
+            except CaptureRefused:
+                # A refusal states something about the OPERANDS (this checkpoint cannot
+                # render this modality, this processor returned an unexpanded sequence),
+                # and it is true of every row that carries the same input. Filing it as a
+                # per-row discard is how a whole capture becomes zero records that look
+                # like a bad row each: it must leave the loop.
+                raise
             except (ValueError, RuntimeError) as error:
                 # A DEVICE failure is the box, not the row. Filing it as a per-row
                 # discard is how a broken backend turned 266 rows into an empty

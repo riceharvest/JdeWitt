@@ -240,13 +240,59 @@ def row_modalities(row):
     return ['text'] + [name for name in ('image', 'audio', 'video') if name in inputs]
 
 
+def resolved_media_path(path, root=None):
+    """The path a media input is actually read from: ONE rule for both sides.
+
+    A relative local path resolves against the SUITE's directory (``root``), never
+    against the process working directory. ``check_inputs`` validates what this
+    returns and ``resolve_inputs`` hands that exact absolute string to the model's
+    processor, because the processor resolves a relative path against the CWD: two
+    rules for one string is how a suite validates in one directory and fails in
+    another, which reads to a user as "the feature is broken". Remote paths are
+    returned unchanged; they are recorded, never fetched.
+    """
+    if not isinstance(path, str):
+        return path
+    if path.startswith(('http://', 'https://', 'hf://')):
+        return path
+    candidate = Path(path)
+    if not candidate.is_absolute() and root is not None:
+        candidate = Path(root) / candidate
+    return str(candidate.resolve()) if candidate.is_absolute() else str(candidate)
+
+
+def resolve_inputs(row, root=None):
+    """The row with every media path made absolute against the suite directory.
+
+    Applied once, where the suite is read, so no downstream reader has to know the
+    suite's location and no reader can disagree with another about it. A row with no
+    ``inputs`` is returned unchanged, which keeps every text suite byte-identical.
+    """
+    inputs = row.get('inputs')
+    if not isinstance(inputs, dict) or not inputs:
+        return row
+    resolved = {}
+    for modality, value in inputs.items():
+        if isinstance(value, dict):
+            entry = dict(value)
+            if 'path' in entry:
+                entry['path'] = resolved_media_path(entry['path'], root)
+            resolved[modality] = entry
+        elif isinstance(value, str):
+            resolved[modality] = resolved_media_path(value, root)
+        else:
+            resolved[modality] = value
+    return {**row, 'inputs': resolved}
+
+
 def check_inputs(row, root=None):
     """Validate one row's multimodal inputs without loading them.
 
     A path that does not resolve is refused here rather than inside a model load,
     and the sha256 that is recorded is the one the run consumed, so a fixture that
-    changes under a capture is visible afterwards. Relative paths resolve against
-    ``root`` (the suite's own directory) when given.
+    changes under a capture is visible afterwards. Relative paths resolve through
+    ``resolved_media_path`` against ``root`` (the suite's own directory) when given,
+    which is the same rule the processor is then handed an absolute path by.
     """
     inputs = row.get('inputs') or {}
     for modality in ('image', 'audio', 'video'):
@@ -267,9 +313,7 @@ def check_inputs(row, root=None):
                 raise ValueError(f'suite row {row.get("id")!r}: a remote {modality} input needs '
                                  f'a pinned sha256 so the run is reproducible offline')
             continue
-        candidate = Path(path)
-        if not candidate.is_absolute() and root is not None:
-            candidate = Path(root) / candidate
+        candidate = Path(resolved_media_path(path, root))
         if not candidate.is_file():
             raise ValueError(f'suite row {row.get("id")!r}: {modality} input {path!r} does not exist')
         actual = file_digest(candidate)
