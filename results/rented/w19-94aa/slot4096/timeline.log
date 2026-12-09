@@ -1,0 +1,46 @@
+[08:20:14Z] job start: slot=4096 cap=4096 deadline=70min
+[08:20:15Z] llama.cpp b12894
+[08:21:21Z] asserting artifacts
+[08:21:30Z] serve q3-4b-m3-rdokl (slot 4096)
+[08:21:34Z] SERVE FAILED q3-4b-m3-rdokl: 
+[08:21:34Z] job end after 68 min remaining
+total 28
+drwxrwxr-x  3 riftuser riftuser 4096 Dec  9 08:21 .
+drwxr-xr-x 22 riftuser riftuser 4096 Dec  9 08:20 ..
+-rw-rw-r--  1 riftuser riftuser  341 Dec  9 08:20 .jobm3.sh
+-rw-rw-r--  1 riftuser riftuser 6221 Dec  9 08:21 m3-job.log
+drwxrwxr-x  3 riftuser riftuser 4096 Dec  9 08:21 slot4096
+-rw-rw-r--  1 riftuser riftuser 1127 Dec  9 08:21 slot4096-results.tgz
+[08:25:12Z] job start: slot=4096 cap=4096 deadline=70min
+[08:25:14Z] llama.cpp b12894
+[08:25:14Z] asserting artifacts
+[08:25:24Z] serve q3-4b-m3-rdokl (slot 4096)
+[08:25:28Z] wave q3-4b-m3-rdokl
+[08:28:07Z] wave q3-4b-m3-rdokl exit=0 { "capability_passed": 0, "completion_tokens_total": 25711, "delivered_instead": 39, "invalid": 1, "kinds": [  "refusal" ], "label": "q3-4b-m3-rdokl-slot4096", "max_tokens": 4096, "measured"
+[08:28:15Z] job end after 66 min remaining
+total 80
+drwxrwxr-x  3 riftuser riftuser  4096 Dec  9 08:25 .
+drwxr-xr-x 22 riftuser riftuser  4096 Dec  9 08:20 ..
+-rw-rw-r--  1 riftuser riftuser   341 Dec  9 08:20 .jobm3.sh
+-rw-rw-r--  1 riftuser riftuser  6586 Dec  9 08:21 m3-job.log
+-rw-rw-r--  1 riftuser riftuser   988 Dec  9 08:28 m3-job2.log
+drwxrwxr-x  3 riftuser riftuser  4096 Dec  9 08:21 slot4096
+-rw-rw-r--  1 riftuser riftuser 51482 Dec  9 08:28 slot4096-results.tgz
+[08:31:20Z] job start: slot=4096 cap=4096 deadline=95min
+[08:31:21Z] llama.cpp b12894
+[08:31:21Z] asserting artifacts
+[08:31:31Z] serve q3-4b-rdo-full (slot 4096)
+[08:31:35Z] wave q3-4b-rdo-full
+[08:48:57Z] wave q3-4b-rdo-full exit=1 { "capability_passed": 0, "completion_tokens_total": 163017, "delivered_instead": 0, "invalid": 40, "kinds": [  "refusal" ], "label": "q3-4b-rdo-full-slot4096", "max_tokens": 4096, "measured
+[08:49:05Z] job end after 77 min remaining
+total 164
+drwxrwxr-x  3 riftuser riftuser   4096 Dec  9 08:31 .
+drwxr-xr-x 22 riftuser riftuser   4096 Dec  9 08:20 ..
+-rw-rw-r--  1 riftuser riftuser    341 Dec  9 08:20 .jobm3.sh
+-rw-rw-r--  1 riftuser riftuser    342 Dec  9 08:31 .jobrdo.sh
+-rw-rw-r--  1 riftuser riftuser      2 Dec  9 08:28 .m3_exit
+-rw-rw-r--  1 riftuser riftuser   6586 Dec  9 08:21 m3-job.log
+-rw-rw-r--  1 riftuser riftuser   1422 Dec  9 08:28 m3-job2.log
+-rw-rw-r--  1 riftuser riftuser    988 Dec  9 08:49 rdo-job.log
+drwxrwxr-x  4 riftuser riftuser   4096 Dec  9 08:31 slot4096
+-rw-rw-r--  1 riftuser riftuser 125769 Dec  9 08:49 slot4096-results.tgz

@@ -1,0 +1,2 @@
+q3-4b-m3-rdokl /home/riftuser/ctxprune-v2/work/arms/q3-4b-m3-rdokl.gguf sha256=9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183 bytes=4280405024
+q3-4b-base-67db /home/riftuser/models/q3-4b-base-q8.gguf sha256=67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5 bytes=4280403488

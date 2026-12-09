@@ -1,0 +1,36 @@
+[08:52:11Z] job start: deadline 90 min
+[08:52:11Z] set verified: 1000 rows, sha 1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6
+[08:53:25Z] serve q3-4b-m3-rdokl
+[08:53:27Z] SERVE FAILED q3-4b-m3-rdokl: 
+[08:53:32Z] serve q3-4b-base-67db
+[08:53:34Z] SERVE FAILED q3-4b-base-67db: 
+[08:53:34Z] job end after 88 min remaining
+total 36
+drwxrwxr-x 4 riftuser riftuser 4096 Dec  9 08:53 .
+drwxrwxr-x 4 riftuser riftuser 4096 Dec  9 08:52 ..
+-rw-rw-r-- 1 riftuser riftuser  446 Dec  9 08:53 argv.txt
+-rw-rw-r-- 1 riftuser riftuser  307 Dec  9 08:53 artifacts.txt
+-rw-rw-r-- 1 riftuser riftuser   52 Dec  9 08:52 gpu.txt
+-rw-rw-r-- 1 riftuser riftuser  124 Dec  9 08:53 pins.txt
+drwxrwxr-x 2 riftuser riftuser 4096 Dec  9 08:53 q3-4b-base-67db
+drwxrwxr-x 2 riftuser riftuser 4096 Dec  9 08:53 q3-4b-m3-rdokl
+-rw-rw-r-- 1 riftuser riftuser  340 Dec  9 08:53 timeline.log
+[08:59:03Z] job start: deadline 90 min
+[08:59:03Z] set verified: 1000 rows, sha 1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6
+[08:59:16Z] serve q3-4b-m3-rdokl
+[08:59:20Z] answering q3-4b-m3-rdokl (1000 rows, cap 256, temp 0)
+[09:02:27Z] answered q3-4b-m3-rdokl rows=1000
+[09:02:40Z] serve q3-4b-base-67db
+[09:02:44Z] answering q3-4b-base-67db (1000 rows, cap 256, temp 0)
+[09:06:04Z] answered q3-4b-base-67db rows=1000
+[09:06:12Z] job end after 82 min remaining
+total 36
+drwxrwxr-x 4 riftuser riftuser 4096 Dec  9 08:53 .
+drwxrwxr-x 4 riftuser riftuser 4096 Dec  9 08:59 ..
+-rw-rw-r-- 1 riftuser riftuser  446 Dec  9 09:06 argv.txt
+-rw-rw-r-- 1 riftuser riftuser  307 Dec  9 08:59 artifacts.txt
+-rw-rw-r-- 1 riftuser riftuser   52 Dec  9 08:59 gpu.txt
+-rw-rw-r-- 1 riftuser riftuser  248 Dec  9 08:59 pins.txt
+drwxrwxr-x 2 riftuser riftuser 4096 Dec  9 09:02 q3-4b-base-67db
+drwxrwxr-x 2 riftuser riftuser 4096 Dec  9 08:59 q3-4b-m3-rdokl
+-rw-rw-r-- 1 riftuser riftuser 1360 Dec  9 09:06 timeline.log

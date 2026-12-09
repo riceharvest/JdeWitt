@@ -80,7 +80,10 @@ PY=${PY:-python3}
 for spec in ${ARMS:-}; do
   label=${spec%%=*}; path=${spec#*=}
   if [ "$(left)" -lt 8 ]; then say "deadline: $(left) min left, not starting $label"; echo "skipped_$label=deadline" >> "$O/identity.txt"; continue; fi
-  argv="-m $path -c $SLOT_CTX --parallel 1 -ngl 99 --jinja --no-webui --max-tokens $CAP"
+  # --max-tokens belongs to the CLIENT (capability_wave.py); llama-server has no such flag and
+  # refuses to start with it ("error: invalid argument: --max-tokens"). Caught on a rented box
+  # 2026-12-09: the server argv is serve-only, the cap is passed to the wave client below.
+  argv="-m $path -c $SLOT_CTX --parallel 1 -ngl 99 --jinja --no-webui"
   out=$O/$label; mkdir -p "$out"
   {
     echo "label=$label"

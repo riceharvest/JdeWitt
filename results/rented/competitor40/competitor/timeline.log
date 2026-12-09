@@ -1,0 +1,14 @@
+[07:03:47Z] job start: deadline 115 min
+[07:03:47Z] candidate model dir /home/riftuser/models/qwen4: 274 GiB free
+[07:03:47Z] model dir = /home/riftuser/models/qwen4
+[07:04:24Z] using b13097
+[07:04:24Z] LD_LIBRARY_PATH=/home/riftuser/ctxprune-v2/lcpp/cudart-llama-b13097-bin-ubuntu-cuda-12.8-x64:/home/riftuser/ctxprune-v2/lcpp/llama-b13097
+[07:04:24Z] downloading benthecarman/Qwen4-35B-A3B-uncensored-GGUF (35 GB) — resumable, into /home/riftuser/models/qwen4
+[07:27:25Z] hashing 35 GB (about a minute)
+[07:27:54Z] weights verified on the box
+[07:27:54Z] gguf arch confirmed: qwen4exp
+[07:27:54Z] serve (load ~2-3 min from disk)
+[07:28:02Z] server healthy
+[07:28:05Z] generate 40 rows (temp 1.0 top_p 0.95 top_k 20 seed 0, cap 8192, effort low)
+[07:35:46Z] packet rows=40
+[07:35:49Z] job end, 82 min of the deadline unused

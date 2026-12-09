@@ -1,0 +1,28 @@
+{
+  "schema": "jdewit.job-c-mmlu-set/1",
+  "n": 1000,
+  "sha256": "1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6",
+  "path": "mmlu1000.jsonl",
+  "source": "/mnt/ssd/se-lane/data/mmlu_test.parquet",
+  "source_rows": 14042,
+  "selection": {
+    "rows_0_399": "sorted(random.Random(0).sample(range(14042), 400)) - reproduces the committed 400",
+    "rows_400_999": "sorted(random.Random(1).sample(remaining_pool, 600)) - disjoint from the first draw",
+    "overlap_between_halves": 0
+  },
+  "committed_400": {
+    "path": "/mnt/ssd/se-lane/sets/mmlu.jsonl",
+    "sha256": "c4964decc606d029510fb4ab4064079a635fc858c477c9f31501e3621e62d642",
+    "ids_identical": true,
+    "prompts_identical": true
+  },
+  "prompt_builder": "byte-identical to mmlu_prompt() in /mnt/ssd/se-lane/run_arm.py, 0-shot",
+  "shot": 0,
+  "subjects_covered": 57,
+  "answer_letter_distribution": {
+    "A": 216,
+    "B": 242,
+    "C": 277,
+    "D": 265
+  }
+}
