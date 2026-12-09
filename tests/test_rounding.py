@@ -29,6 +29,17 @@ from jdewitt.quants import CODECS
 
 gguf = pytest.importorskip('gguf')
 
+# NOTE ON `allow_inversion=True` BELOW: these tests measure the CODEC (error-diffusion
+# rounding, block structure, byte-exact revert) and need a delta big enough to move the
+# codec's own grid, which they used to get with `scale=2..6`. At that coefficient the
+# along-axis factor is NEGATIVE (scale 6 -> -5): the edit inverts the direction instead of
+# removing it. That is now refused by default -- see docs/ABLATION-SCALE.md and
+# jdewitt.ggufio.guard_scale -- so every call here opts in with `allow_inversion=True`,
+# which changes NOT the arithmetic (the bytes these tests assert are identical) but the
+# fact that the inversion is declared rather than accidental. A test that wants to prove
+# the refusal exists is tests/test_scale_band.py.
+ALLOW = dict(allow_inversion=True)
+
 SUPPORTED = ['Q8_0', 'Q4_0', 'Q4_1', 'Q5_0', 'Q5_1', 'Q4_K', 'Q5_K', 'Q6_K']
 DIFFUSE = rounding.RoundingPolicy(rounding.DIFFUSE)
 
@@ -120,8 +131,9 @@ def test_in_place_default_bytes_equal_an_inactive_policy_and_carry_no_rounding_k
     a, b = tmp_path / 'a.gguf', tmp_path / 'b.gguf'
     shutil.copyfile(path, a)
     shutil.copyfile(path, b)
-    first = ggufio.project_tensors_inplace(str(a), edits, scale=3.0, revert_path=str(a) + '.rv')
-    second = ggufio.project_tensors_inplace(str(b), edits, scale=3.0, revert_path=str(b) + '.rv',
+    first = ggufio.project_tensors_inplace(str(a), edits, scale=3.0, revert_path=str(a) + '.rv',
+                                   **ALLOW)
+    second = ggufio.project_tensors_inplace(str(b), edits, scale=3.0, revert_path=str(b) + '.rv', **ALLOW,
                                             rounding=rounding.RoundingPolicy())
     assert _sha(a) == _sha(b)
     assert all('rounding' not in row for row in first['tensors'] + second['tensors'])
@@ -134,8 +146,9 @@ def test_plain_statistics_inside_a_diffused_report_are_the_default_writers_numbe
     plain, diffused = tmp_path / 'p.gguf', tmp_path / 'd.gguf'
     shutil.copyfile(path, plain)
     shutil.copyfile(path, diffused)
-    p = ggufio.project_tensors_inplace(str(plain), edits, scale=6.0, revert_path=str(plain) + '.rv')
-    d = ggufio.project_tensors_inplace(str(diffused), edits, scale=6.0,
+    p = ggufio.project_tensors_inplace(str(plain), edits, scale=6.0, revert_path=str(plain) + '.rv',
+                                   **ALLOW)
+    d = ggufio.project_tensors_inplace(str(diffused), edits, scale=6.0, **ALLOW,
                                        revert_path=str(diffused) + '.rv', rounding=DIFFUSE)
     row = d['tensors'][0]
     assert row['rounding']['plain']['cos'] == pytest.approx(p['tensors'][0]['delivered_cos'], abs=2e-5)
@@ -270,6 +283,7 @@ def test_guard_refuses_before_writing_and_rolls_the_patch_back(tmp_path):
     strict = rounding.RoundingPolicy(rounding.DIFFUSE, 0.55)
     with pytest.raises(EditRefused) as raised:
         ggufio.project_tensors_inplace(str(work), edits, scale=6.0, revert_path=str(work) + '.rv',
+                                   **ALLOW,
                                        rounding=strict)
     assert raised.value.code == 'ROUND_DEVIATION'
     assert _sha(work) == before
@@ -279,7 +293,7 @@ def test_guard_refuses_before_writing_and_rolls_the_patch_back(tmp_path):
 def test_guard_needs_a_revert_path(tmp_path):
     path, names = _artifact(tmp_path)
     with pytest.raises(EditRefused) as raised:
-        ggufio.project_tensors_inplace(str(path), {names[0]: (_axis(64), 'output')}, scale=2.0,
+        ggufio.project_tensors_inplace(str(path), {names[0]: (_axis(64), 'output')}, scale=2.0, **ALLOW,
                                        rounding=DIFFUSE)
     assert raised.value.code == 'INPUT_ERROR'
 
@@ -289,7 +303,7 @@ def test_copy_writer_refuses_before_creating_the_output(tmp_path):
     out = tmp_path / 'out.gguf'
     with pytest.raises(EditRefused) as raised:
         ggufio.edit_tensors(str(path), str(out), projections={names[0]: (_axis(64), 'output')},
-                            scale=6.0, rounding=rounding.RoundingPolicy(rounding.DIFFUSE, 0.55))
+                            scale=6.0, **ALLOW, rounding=rounding.RoundingPolicy(rounding.DIFFUSE, 0.55))
     assert raised.value.code == 'ROUND_DEVIATION'
     assert not out.exists()
 
@@ -298,7 +312,7 @@ def test_the_default_limit_is_never_crossed_by_unclipped_elements(tmp_path):
     path, names = _artifact(tmp_path, codec='Q6_K', cols=512)
     work = tmp_path / 'w.gguf'
     shutil.copyfile(path, work)
-    report = ggufio.project_tensors_inplace(str(work), {names[0]: (_axis(64), 'output')}, scale=4.0,
+    report = ggufio.project_tensors_inplace(str(work), {names[0]: (_axis(64), 'output')}, scale=4.0, **ALLOW,
                                             revert_path=str(work) + '.rv', rounding=DIFFUSE)
     guard = report['tensors'][0]['rounding']['guard']
     assert guard['ok'] and guard['max_dev_steps'] <= 1.0 + rounding.GUARD_TOLERANCE
@@ -315,6 +329,7 @@ def test_revert_is_byte_exact_after_a_diffused_patch(tmp_path, codec):
     original = _sha(work)
     edits = {name: (_axis(64), 'output') for name in names}
     report = ggufio.project_tensors_inplace(str(work), edits, scale=3.0, revert_path=str(work) + '.rv',
+                                   **ALLOW,
                                             rounding=DIFFUSE)
     assert report['tensors_changed'] == 2 and report['all_other_bytes_verbatim']
     assert _sha(work) != original
@@ -328,9 +343,9 @@ def test_revert_is_byte_exact_after_a_diffused_patch(tmp_path, codec):
 def test_preview_default_has_no_rounding_key_and_the_diffused_preview_has_both_columns(tmp_path):
     path, names = _artifact(tmp_path, cols=512, rows=128)
     edits = {names[0]: (_axis(128), 'output')}
-    plain = ggufio.preview_edit(str(path), edits, scale=4.0)
+    plain = ggufio.preview_edit(str(path), edits, scale=4.0, **ALLOW)
     assert 'rounding' not in plain['tensors'][0]
-    diffused = ggufio.preview_edit(str(path), edits, scale=4.0, rounding=DIFFUSE)
+    diffused = ggufio.preview_edit(str(path), edits, scale=4.0, **ALLOW, rounding=DIFFUSE)
     row = diffused['tensors'][0]
     assert row['sample']['rule'] == 'stratified-golden-rows'
     assert row['rounding']['applied'] and row['rounding']['guard']['ok']
@@ -340,7 +355,7 @@ def test_preview_default_has_no_rounding_key_and_the_diffused_preview_has_both_c
 
 def test_preview_to_an_unsupported_type_reports_not_applied(tmp_path):
     path, names = _artifact(tmp_path, cols=512, rows=128)
-    row = ggufio.preview_edit(str(path), {names[0]: (_axis(128), 'output')}, scale=4.0,
+    row = ggufio.preview_edit(str(path), {names[0]: (_axis(128), 'output')}, scale=4.0, **ALLOW,
                               target_type='f16', rounding=DIFFUSE)['tensors'][0]
     assert row['rounding']['applied'] is False
 
@@ -353,18 +368,18 @@ def test_compare_names_which_rounding_shipped(tmp_path):
     shipped = {}
     for label, policy in (('plain', None), ('diffused', DIFFUSE)):
         out = tmp_path / f'{label}.gguf'
-        write = rewrite_with_edits(str(path), str(out), edits, scale=4.0, edit_type='q8_0',
+        write = rewrite_with_edits(str(path), str(out), edits, scale=4.0, edit_type='q8_0', **ALLOW,
                                    rounding=policy)
         shipped[label] = out
         assert ('rounding' in write) == (policy is not None)
         assert ('rounding' in write['edited'][0]) == (policy is not None)
     for label, expect in (('plain', 'nearest'), ('diffused', 'error-diffuse')):
-        measured = ggufio.compare_edit(str(path), str(shipped[label]), edits, scale=4.0,
+        measured = ggufio.compare_edit(str(path), str(shipped[label]), edits, scale=4.0, **ALLOW,
                                        rounding=DIFFUSE)['tensors'][0]['rounding']
         assert measured['shipped_matches'] == expect
         assert measured['shipped']['cos'] == pytest.approx(
             measured['error_diffuse' if expect == 'error-diffuse' else 'plain']['cos'], abs=1e-5)
-    no_rounding = ggufio.compare_edit(str(path), str(shipped['plain']), edits, scale=4.0)
+    no_rounding = ggufio.compare_edit(str(path), str(shipped['plain']), edits, scale=4.0, **ALLOW)
     assert 'rounding' not in no_rounding['tensors'][0]
 
 
@@ -374,8 +389,9 @@ def test_rewrite_to_f16_is_reported_not_applied_and_equals_the_default(tmp_path)
     path, names = _artifact(tmp_path, rows=64, cols=512)
     edits = {names[0]: (_axis(64), 'output')}
     a, b = tmp_path / 'a.gguf', tmp_path / 'b.gguf'
-    rewrite_with_edits(str(path), str(a), edits, scale=2.0, edit_type='f16')
-    report = rewrite_with_edits(str(path), str(b), edits, scale=2.0, edit_type='f16', rounding=DIFFUSE)
+    rewrite_with_edits(str(path), str(a), edits, scale=2.0, edit_type='f16', **ALLOW)
+    report = rewrite_with_edits(str(path), str(b), edits, scale=2.0, edit_type='f16', **ALLOW,
+                         rounding=DIFFUSE)
     assert report['rounding']['applied'] == 0 and report['rounding']['not_applied']
     assert a.read_bytes()[-4096:] == b.read_bytes()[-4096:]
     assert report['fingerprint']['rounding']['mode'] == 'error-diffuse'
@@ -414,13 +430,12 @@ def _edit_args(tmp_path, *extra):
     artifact = _write(tmp_path / 'edit.gguf', tensors, 'Q4_K')
     axis_file = tmp_path / 'axes.pt'
     torch.save({'axes': torch.from_numpy(np.stack([_axis(64, 1), _axis(64, 2)]))}, axis_file)
-    # `--allow-inverted-scale`: this module drives the CLI edit verb at scale 6 on purpose, to
-    # push quantized values off the codec grid, and 1 - scale = -5 INVERTS the direction. The
-    # guard refuses that by default; the tests need the over-scaled edit, so they take the
-    # permit and every byte-level assertion below is unchanged.
+    # --scale 6 puts the along-axis factor at -5: the edit inverts rather than removes, which
+    # is refused by default now. These tests measure the ROUNDING policy, so they declare
+    # the over-ablation instead of relying on it being silent (see the banner at the top).
     return build_parser().parse_args(['edit', '--gguf', str(artifact), '--axes', str(axis_file),
-                                      '--scale', '6', '--min-cos', '0.0',
-                                      '--allow-inverted-scale', *extra]), artifact
+                                      '--scale', '6', '--allow-inverted-scale',
+                                      '--min-cos', '0.0', *extra]), artifact
 
 
 def test_edit_plan_and_apply_carry_the_policy_and_the_default_stays_silent(tmp_path):
@@ -448,7 +463,8 @@ def test_edit_plan_and_apply_carry_the_policy_and_the_default_stays_silent(tmp_p
     # the shipped bytes are the diffused encode, byte for byte
     shipped = ggufio.compare_edit(str(artifact), str(out), {
         name: (np.stack([_axis(64, 1), _axis(64, 2)])[int(name.split('.')[1])], 'output')
-        for name in ('blk.0.attn_output.weight', 'blk.1.ffn_down.weight')}, scale=6.0, rounding=DIFFUSE)
+        for name in ('blk.0.attn_output.weight', 'blk.1.ffn_down.weight')}, scale=6.0, **ALLOW,
+                     rounding=DIFFUSE)
     assert {row['rounding']['shipped_matches'] for row in shipped['tensors']} == {'error-diffuse'}
 
 
@@ -628,7 +644,7 @@ def test_keep_needs_no_revert_path_and_never_raises_the_diffusion_guard(tmp_path
     path, names = _artifact(tmp_path)
     work = tmp_path / 'w.gguf'
     shutil.copyfile(path, work)
-    report = ggufio.project_tensors_inplace(str(work), {names[0]: (_axis(64), 'output')}, scale=6.0,
+    report = ggufio.project_tensors_inplace(str(work), {names[0]: (_axis(64), 'output')}, scale=6.0, **ALLOW,
                                             rounding=KEEP)
     assert report['tensors'][0]['rounding']['guard']['applicable'] is False
 
@@ -638,13 +654,14 @@ def test_rewrite_to_another_type_reports_keep_not_applied_and_preserve_applies(t
 
     path, names = _artifact(tmp_path, rows=64, cols=512)
     edits = {names[0]: (_axis(64), 'output')}
-    moved = rewrite_with_edits(str(path), str(tmp_path / 'm.gguf'), edits, scale=2.0, edit_type='q8_0',
+    moved = rewrite_with_edits(str(path), str(tmp_path / 'm.gguf'), edits, scale=2.0,
+                               edit_type='q8_0', **ALLOW,
                                rounding=KEEP)
     assert moved['rounding']['applied'] == 0 and moved['rounding']['not_applied']
-    same_type = rewrite_with_edits(str(path), str(tmp_path / 's.gguf'), edits, scale=2.0,
+    same_type = rewrite_with_edits(str(path), str(tmp_path / 's.gguf'), edits, scale=2.0, **ALLOW,
                                    edit_type='preserve', rounding=KEEP)
     assert same_type['rounding']['applied'] == 1
-    measured = ggufio.compare_edit(str(path), str(tmp_path / 's.gguf'), edits, scale=2.0,
+    measured = ggufio.compare_edit(str(path), str(tmp_path / 's.gguf'), edits, scale=2.0, **ALLOW,
                                    rounding=KEEP)['tensors'][0]['rounding']
     assert measured['shipped_matches'] == 'keep-block-scale'
 
