@@ -138,13 +138,28 @@ and after patching, and the record reuses those rather than reading 4.28 GB twic
 
 ## 7. Gates
 
-Measured on this branch, quoted with every non-green row and its rc:
+Measured on this branch at the commit below, quoted with every non-green row and its rc:
 
-* `ruff check jdewitt scripts` — rc 0, "All checks passed!"
-* `python3 scripts/evidence_map.py --check` — rc 0, findings 0, 83 numbers checked
-* `python3 scripts/digest_audit.py` — see the gate section of the commit
-* `/mnt/ssd/b70-venv/bin/python scripts/gate_all.py --fast` — see the same; the declared
-  non-green row is `assemble_packet_check` rc 3, unchanged from master.
+* `ruff check jdewitt scripts` — rc **0**, "All checks passed!"
+* `python3 scripts/evidence_map.py --check` — rc **0**, findings 0, claims 31, 83 numbers
+  checked
+* `python3 scripts/digest_audit.py` — rc **0**, 19 pages verified, 0 failures
+* `/mnt/ssd/b70-venv/bin/python scripts/gate_all.py --fast` — **13/14 green, 1 declared
+  non-green, 0 regressions, exit 2**. The declared row is `assemble_packet_check` **rc 3**,
+  "No packet may be assembled for a withdrawn arm" — the same row and rc as master. Nothing
+  else non-green. 7 core rows are not run by `--fast` (`study_flow`, `job_parser_diff`,
+  `job_import_graph`, `behavioral_smoke`, `pytest_ratchet`, `readme_verbatim`,
+  `release_repro_audit`), and an unrun gate is not a green gate.
+* `scripts/pytest_ratchet.py` — rc **0**: 75 failed, 8 errors, 2904 passed, 2993 collected,
+  identical to the baseline, at or under the ratchet of 83. Five of those known failures are
+  in `tests/test_cli_honesty.py` and fail with `EXTRA_MISSING: gguf is not importable in this
+  interpreter`: their subprocesses do not see the overlay `PYTHONPATH`. Checked against
+  master's own `edit.py` (083c37a) — same five, same message — so they are environmental and
+  not this change.
+
+**Committed numbers and digests that move: none.** No registry YAML, no
+`assets/layouts.json`, no test file, no generated doc, no release record, and no fixture. The
+shipped arms' `.gguf` files and their published digests are untouched.
 
 ## 8. Left undone, and why
 
