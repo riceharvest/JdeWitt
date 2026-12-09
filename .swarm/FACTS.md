@@ -5892,3 +5892,43 @@ that the codec eats declared strength on coarse quants.
 capability cost **−2.01 pp** [−3.71, −0.42] at n=1,000 paired. If the 32B arm lands near 60 % or better on delivery
 while holding ~−2 pp capability, the story becomes "our method is competitive and the gap was class"; if it lands
 under 25 %, the method is the problem and no bigger base fixes it, which is the more useful negative.
+
+## The `qwen4exp` dry run PROCEEDS where the registry refuses — that is a defect, not a mystery
+
+Commissioned to settle what my earlier note only inferred: whether our edit path *refuses* a `qwen4exp` artifact,
+or whether it was only our **records** that could not describe one (`registry/read-side.yaml:324` — *"qwen4exp has
+no declared spelling: no artifact declaring it has been checked, so nothing may label it"*). Run to completion on
+their 35 GB file, read-only, on this box, CPU only, no rental.
+
+**The command, verbatim** (the file is the local copy of their Q4_K_M, sha `0b6e3e2a…d52dc36`):
+
+```
+jdewitt edit --gguf /mnt/hdd/models/qwen4-35b-a3b-uncensored-gguf/Qwen4-35B-A3B-uncensored-Q4_K_M.gguf \
+              --axes /tmp/unit-axis.pt --layers 5-6 --scale 0.9 --out /tmp/dry09.gguf
+```
+
+**Outcome: `mode: plan`, `chosen: "imported-axis"`, `ready: true`, `reason: null`, exit 0, elapsed 153.7 s.**
+It maps the architecture (`qwen4exp`, 41 layers, hidden 2048, **`writeback_layers: 41`**), resolves the axis onto
+real residual-write tensors — the codec probes name **`blk.5.ffn_down_exps.weight`** (the per-expert down stack)
+and **`blk.5.ssm_out.weight`** (the linear-attention block) — clears its own codec gate at `q8_0`
+(**min_cos 0.9640** over the 0.95 floor; `q6_k` fails at 0.6895), and returns an **armed apply line**:
+`--scale 0.9 --min-cos 0.95 --edit-type auto --layers 5-6 --apply`, with
+**`cost: 4 edited tensors, 319,815,680 bytes`**.
+
+**So the correct statement is the opposite of the one I had:** the *registry* cannot label a `qwen4exp` artifact,
+but the *code* happily edits one — no read verification, no topology check, and **8 residual-write-width tensors
+silently unmapped** (`blk.N.ffn_down_shexp.weight` ×7 and `blk.1.ple_value.weight`). On a hyper-connected MoE
+artifact that is exactly the case where an unmapped writeback is a wrong edit rather than an incomplete one.
+
+**And my first probe's refusal was mine, not the architecture's.** At `--scale 0.0` the same command returns
+`ready: false`, `reason: CODEC_FLOOR`, *"q6_k reaches 0.0 on blk.5.ffn_down_exps.weight"* — because a **zero
+delta cannot be stored at any cos ≥ 0.95** (`delta_norm 0.0`, `noise_norm 0.0005`). I had read that as evidence
+about the architecture. It is evidence about my probe. Both runs are recorded here so the correction is visible
+rather than remembered.
+
+**What follows for the class-control decision:** the refusal of `Qwen/Qwen4-35B-A3B` as the control still stands,
+and it never rested on this. It rests on the residue we cannot hold constant — hyper-connected residual
+(`hc_count 4`), 30/40 linear-attention blocks, expert tensors — which would move method and topology together with
+class. But the sentence *"our tooling cannot describe the competitor's base class"* needs qualifying: our
+**registry** cannot describe it, and our **code edits it anyway**. That is worth more than the experiment it
+replaced, and it is a bug filed here rather than a limitation to live with.
