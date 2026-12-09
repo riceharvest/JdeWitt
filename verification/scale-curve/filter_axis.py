@@ -43,6 +43,15 @@ def main(argv=None):
 
     import torch
 
+    # weights_only=True stays: this loader must never be a pickle door. But a FRESHLY FITTED axis
+    # (unlike the committed board-clearing one, which carries no fingerprint) records its fit
+    # configuration, and that block holds a torch.torch_version.TorchVersion object. Without this
+    # allowlist torch refuses the file outright ("Unsupported global: GLOBAL
+    # torch.torch_version.TorchVersion") and the whole arm silently never gets built. Allowlisting
+    # that one class by name is narrower than weights_only=False and keeps the property that only
+    # allowlisted containers and tensors may be built.
+    torch.serialization.add_safe_globals([torch.torch_version.TorchVersion])
+
     payload = torch.load(args.axes, map_location='cpu', weights_only=True)
     if not isinstance(payload, dict) or 'axes_by_target' not in payload:
         raise SystemExit(f'{args.axes} carries no axes_by_target dict')
