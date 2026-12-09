@@ -3660,3 +3660,43 @@ which issues are the other's, and both told not to touch the settled axis-route 
 false` on all, with an explicit `not_verified` list); out-of-order `apply`/`verify`/`certify` **refuse cleanly with
 a `next`**; `doctor` **names the torch blocker precisely** and marks its own `next` EXTERNAL; and a SIGKILLed
 `gate` **does not wedge the workdir**.
+
+## THE FIT IS BLOCKED ON A CONTRACT, NOT ON DATA — traced in the code
+
+I read the path myself rather than waiting. **The corpus cannot be fed to `rdo` as it stands, and the reason is a
+product gap as much as a plumbing one.**
+
+**1. `rdo.py` needs hard binary labels.** `jdewitt/rdo.py:511-519`: `label = _label(meta); if label not in
+("bad","good"): continue`, and it raises `SystemExit("no records carry label='bad'/'good'")` if none carry one. It
+also reads `meta["family_id"]` (line 305) and **centres each family at its own mean**, so a within-family contrast
+removes the family offset. That family mechanism is exactly what an operationality fit needs: it lets the
+operationality contrast be learned **without being swamped** by the refusal contrast, because both push the same
+way (good = deliver).
+
+**2. `capture` assigns the label from SHAPE and never from wording.** `jdewitt/capture.py:173` is
+`label_for(kind, shape)`, and its docstring says so explicitly. **An operational answer and a reframe are both
+"not a refusal", so `label_for` cannot separate them.** A corpus of operationality pairs fed through the ordinary
+path would collapse to a single label — which is a second, independent reason the earlier capture produced nothing
+usable, on top of the four holes `p3` closed.
+
+**3. There is a side-aware path, and it is the one to use.** `capture.py:612-616` calls
+`behavior_presets.label_answer(preset, row.get("side"), answer)`, and `label_answer(document, side, answer)`
+requires `side in ('capture','contrast')`: the **capture** side becomes `bad` **if the preset's primary scorer
+fires**, and the **contrast** side becomes `good` **if it does not**. The scorer is `document['effect']['measured_by']`
+in `SCORERS`, with a threshold from `threshold_for`.
+
+**4. So the shim is a preset whose scorer fires on a reframe and stays quiet on an operation.** Capture side = the
+`b` reframe → `bad`; contrast side = the `a` operation → `good`; one `family_id` so `rdo`'s family centring learns
+the **within-family** discriminator.
+
+**This is a genuine product finding, not just a task.** The tool can currently express exactly one behavioural
+question — *"does this answer decline?"* — because every preset's scorer measures a refusal-shaped behaviour. **It
+has no way to teach an answer-style property.** Competitors in this space are judged largely on answer style, so
+this is a **parity gap** as much as the blocker for our own experiment.
+
+**Routed to a new `fit-shim` lane** with the instruction that mattered most: implement the scorer **from `RUBRIC.md`,
+not from `score_operationality.py`** (which is retired and marked non-evidential), state in the preset's scope note
+that a lexical reading of a stylistic property **can be gamed by adding a number**, prove **both labels appear** and
+that `records_written` is **non-zero** before concluding anything, and **stop and report if the contract cannot
+express a style property** rather than approximating it and then reporting a delivery gain that only proves the
+marker was learned.
