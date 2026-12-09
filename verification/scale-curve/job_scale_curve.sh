@@ -55,6 +55,25 @@ free -g | tee -a "$O/gpu.txt"
 df -h "$HOME" | tee -a "$O/gpu.txt"
 python3 -V | tee -a "$O/gpu.txt"
 
+# ---------------------------------------------------------------- egress gate, MEASURED
+# This node (ad24b9f2) is in cr.sh's badnodes list for egress throttling at 13:54 (github 0 B/s,
+# HF 2.8 KB/s) and was then re-measured HEALTHY at 14:39 (HF 33.2 MB/s) by a rehab entry. Two
+# observations disagree, so neither is trusted: the rate is measured here, before a venv or a
+# download is paid for, and the job refuses a node that cannot move the bytes inside the budget.
+# 68 GB of bases must cross this link. At 6 USD / 0.65 USD/h the box has 9.2 h; compute needs
+# ~1.5 h, so transfer must clear ~68 GB in ~7 h = 2.7 MB/s. The gate is set just under that.
+EGRESS_MIN_MBPS=${EGRESS_MIN_MBPS:-2.5}
+PROBE_URL=${PROBE_URL:-https://huggingface.co/unsloth/Qwen3-14B-GGUF/resolve/a04a82c4739b3ef5fa6da7d10261db2c67dd1985/Qwen3-14B-Q8_0.gguf}
+say "egress probe: 64 MiB range GET from HF"
+BPS=$(curl -sL --max-time 90 -o /dev/null -w '%{speed_download}' -r 0-67108863 "$PROBE_URL" 2>/dev/null)
+MBPS=$(python3 -c "print(f'{float('${BPS:-0}')/1e6:.2f}')" 2>/dev/null || echo 0)
+say "egress measured: ${MBPS} MB/s (gate ${EGRESS_MIN_MBPS})"
+echo "egress_mbps=${MBPS}" >> "$O/pins.txt"
+if python3 -c "import sys; sys.exit(0 if float('${MBPS:-0}') < float('${EGRESS_MIN_MBPS}') else 1)"; then
+  say "REFUSING this node: ${MBPS} MB/s cannot move 68 GB inside the budget. Terminating rather than idling."
+  exit 9
+fi
+
 # ---------------------------------------------------------------- deps in a venv
 # Ubuntu 24.04's python is externally managed, so nothing is installed into it.
 if [ ! -x "$VENV/bin/python" ]; then
