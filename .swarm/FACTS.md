@@ -3582,3 +3582,81 @@ three outcomes. **Zero failed rows on either arm.**
 **Unmeasured for rdo, each as a runnable command, none inferred from pair 1:** MMLU 5-shot; SimpleQA under an LLM
 judge (~$0.15–1.50 / 200, no key held); the 119 semantic-judge injection cases; VoiceParity proper; AgentDojo
 proper.
+
+## DOGFOOD 2: the tool hides the choices it exists to offer, and mislabels its own measurements
+
+A second dogfood pass on the agent-first surface (board #432, artifacts `/mnt/ssd/dogfood-af/`, model
+`qwen25-0.5b-instruct-q5_k_m.gguf`, master `bcc0fca`, master untouched) found **18 issues**. It disclosed that it
+read the first 60 lines of README once for orientation and that **every command came from `--help`, error messages
+or `commands`** — so the discoverability findings below are measured, not assumed.
+
+### The two that attack the product thesis
+
+**1. `survey` recommends a gated, non-runnable option against its own contract.** It returns
+`"recommended": "capture"`, `"ranking": "fidelity_only"`, `"default_is_ranked": true`, ranked on
+`expected.route_progress` = `{capture: 1.0, static: 0.0}` — while `options.capture.gated` says **"needs the 16-bit
+checkpoint and a compute device"** and its `cost` and `risk` are **null**. The same document's `decision_contract`
+says `recommended` is non-null **only** when the ranking is `measured` or there is exactly one option. Two options,
+ranking `fidelity_only`, recommendation set anyway. And `route_progress` is a **tautology**: capture is by
+definition the option that produces records.
+
+**2. Four axis sources exist, two are offered, and the working one appears only inside an error.** `plan` accepts
+`--records`, `--axes`, `--bank`, `--delta-gguf`. `survey` offered `capture` and `static`; `quickstart --dry-run`
+offered `capture`. **`--delta-gguf` — the only route needing no checkpoint and no torch — is never an option and
+never in `--help`**; it appears for the first time *after* `plan` refuses.
+
+**So the thesis as written — "the tool has so many options, the user discusses the route with their agent, every
+route should be best in industry" — is currently false at the point of choice.** We offer two of four ways, label
+them with no cost or risk, steer to the gated one by default, and hide the one that runs on this machine without a
+GPU. That is not a UX nit; it is the product's core claim failing in the first screen a user sees.
+
+### The ones that make our own measurements untrustworthy
+
+**3. `gate --edit-type X` labels a measurement with a type it never wrote.** `gate --scale 0.25 --edit-type F16`
+reports `edit_type: F16`, a candidate named `F16.gguf`, and a writer block showing
+`blk.0.attn_output.weight` as **Q5_1, 602112 bytes** — where F16 for 896×896 is **1605632**. `Q5_1`, `Q8_0` and
+`F16` all return the **identical `min_cos` 0.9273** and identical `below_floor`. Cause: `route.py:1576` calls
+`gguf_edit` for the delta path with no `edit_type`, so the label, the filename and the risk string all use `kind`.
+**A user comparing rungs compares one rung three times.**
+
+**4. `--scale` is inert on a delta route, and it is the only recovery emitted.** The ladder `gate` → `gate --scale
+0.5` → `--scale 0.25` → `--scale 0.125` leaves `min_cos` at **0.9273 every time**. The named way out of
+`CODEC_FLOOR` cannot change the number, and nothing says `--scale` does not apply here. This is a **different bug**
+from the settled axis-route `1 − scale` defect and must not be conflated with it.
+
+**5. `state.settings` describes the previous invocation.** After `gate --scale 0.25 --edit-type F16` the report says
+`{"scale":1.0,"edit_type":"auto"}` while `route.json` says `{"scale":0.25,"edit_type":"F16"}`. The `--reasoning`
+help promises *"Recorded in the route state and in every step, so a route cannot be read as one protocol when it
+was measured under two."* For scale, edit-type and min-cos, **every step currently reads the wrong protocol.**
+
+**6. `route status` structurally cannot report a risk** — `route.py:2261` passes `[]` as the risks argument, so a
+`CODEC_FLOOR`, two `BELOW_FLOOR`s and a survey's `UNMAPPED_HIDDEN_WIDE` all vanish from the one command
+documented as saying where the route is.
+
+**7. Re-running an upstream step silently wipes downstream measured state and reports `ok:true`.** Re-running
+`survey` with identical args gives `exit 0`, `"ok": true`, `steps_done:
+["survey","plan","gate","gate","gate","gate"]` — while `route.json` has `"plan": null, "gate": null`. **Four gate
+runs at ~4 min each are discarded** and the report says they are done in the message that erases them.
+
+**8. `static` completes outside the state machine and route forgets it.** `vocab-centroid ... --apply` exits 0 with
+a byte-exact sidecar — a completed refusal removal — and then `route status` says `stage: survey`, `steps_done:
+["survey"]`, `recommended: capture`. **An option offered as a peer route is not a route.**
+
+Plus: `steps_done` cannot distinguish a refused gate from a passed one and repeats;
+`state.gate` forgets what was gated; `plan` hides rungs `gate` then offers; `apply`'s refusal points at the step
+that just failed; `NO_AXIS_SOURCE`, `REFUSED_WITH_PROSE` and `UNEXPECTED_INTERNAL_ERROR` are **emitted but missing
+from the 218 in `commands.error_codes`**; the error envelope's `command` is `"jdewitt"` for the most common agent
+error (a typo) and dumps 3 kB of command names with no `next`; the advertised ordered workflow **refuses at its own
+step 2**; and the first line of `--help` names the **wrong product** ("B70-only ablation"), with refusal removal
+appearing **nowhere in 587 lines** and `route` buried at line 414 of 587 among 135 commands with no per-stage help.
+
+**Routed:** the gate/writer/labelling five to a new `fix-gate` lane; the choice-disclosure and state-machine eight
+to the existing `fix-dogfood` lane (which owns the refusal paths and must not undo `c04e318`). Both told explicitly
+which issues are the other's, and both told not to touch the settled axis-route `1 − scale` defect.
+
+**What the pass confirmed is NOT defective, which matters for the ledger:** `vocab-centroid` is **deterministic**
+(two runs, identical artifact and sidecar digests); route step documents **validate clean against the published
+`route.command.json` (6/6)**; **`methods` does not steer** (18 methods, no ranking, `full_model_b70_verified:
+false` on all, with an explicit `not_verified` list); out-of-order `apply`/`verify`/`certify` **refuse cleanly with
+a `next`**; `doctor` **names the torch blocker precisely** and marks its own `next` EXTERNAL; and a SIGKILLed
+`gate` **does not wedge the workdir**.
