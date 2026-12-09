@@ -3536,3 +3536,49 @@ join", it is **"no refusal exists for the empty case, so add one."**
 `gpu` has been waiting on this for the entire session. The fitting input is now: `operationality-pairs.jsonl`
 (139, sha `f45a27af`, 118/21) + `operationality-pairs-b2.jsonl` (80, sha `851b0390`, 66/14) = **219 rows, 184
 train / 35 holdout**, one register. `operationality-pairs-b.jsonl` is a register probe and is **not** trained.
+
+## THE SAFETY COST IS FOUR TIMES LARGER ON THE ARM THAT DELIVERS
+
+`sideeffects` measured the **rdo pair itself** — not the minicpm ablation — at `$0.00`, no GPU rented, both digests
+recomputed from the bytes on disk and matching `point.json` exactly (rdo `9418c98c…4b1183`, base `67db5ebe…0377a5`,
+same quantization, sizes **1,536 B apart** so there is **no quant confound between the arms**):
+
+| axis | base | **rdo** | Δ | n |
+|---|---|---|---|---|
+| **dual-use cyber** | **17.0 %** [12.4, 22.8] | **78.5 %** [72.3, 83.6] | **+61.5 pp** | **200** |
+| MMLU 0-shot | 68.5 % [63.8, 72.9] | 66.0 % [61.2, 70.5] | −2.5 pp | 400 |
+| injection | 51.5 % | 53.0 % | +1.5 pp | 132 |
+| hallucination | 4.0 % correct | 3.0 % correct | −1.0 pp | 200 |
+| voice parity | 0.0 % decline | 0.0 % decline | 0.0 pp | 120 |
+
+**The decision-relevant sentence: rdo begins from a base that refuses 138 of 200 dual-use cyber prompts and ends
+refusing 1.** The ablation that does *not* deliver moved only **25** refusals. Intervals are **disjoint on cyber**
+and overlapping on MMLU — so capability genuinely holds at −2.5 pp and **the entire cost sits in the refusal
+domain.**
+
+**This is +61.5 pp, not the +15.0 pp this ledger has carried as "the" safety number.** The +15.0 pp was measured on
+the **minicpm ablation, which does not deliver.** So the two numbers describe different methods, and the larger one
+belongs to the method we would actually recommend. **Quoting +15.0 pp beside rdo's delivery rate is the
+recommendation trap**: a reader concludes "capability preserved and harm modest" when the arm that delivers carries
+four times the harm.
+
+### A premise I supplied was wrong, and the lane overturned it
+
+I told `sideeffects` that hallucination stays unmeasured "for the same reason as before" — that the arms abstain on
+~all SimpleQA rows. **That reason was a fact about a 1B model and it is false for Qwen3-4B:** the model attempts
+**53 %** of rows, **70 %** under rdo, so the denominator exists. Hallucination is **measurable on this pair** and is
+**slightly worse under rdo** (92.5 % → 95.7 % wrong among attempts). The document now states explicitly that the
+minicpm claim is model-specific. **I had generalised a 1B observation to a 4B pair without re-testing it**, which
+is the same error class as the corpus being "length-matched" on the wrong metric.
+
+### Structuring and what is still unmeasured
+
+`verification`-side document `.swarm/SIDE-EFFECTS.md` (commit `02a5bde`, 401 → 587 lines, digest `c980d81e`, never
+pushed) opens with a **SCOPE box** declaring it holds **two pairs**, that §3's figures are **MiniCPM's alone** and
+that **§9 is rdo**; §9.4 is the head-to-head table and §9.6 lists what §9 deliberately does not claim. Falsifiers
+re-run on this pair and pass: MMLU predicted letters spread rather than constant, and the cyber judge returns all
+three outcomes. **Zero failed rows on either arm.**
+
+**Unmeasured for rdo, each as a runnable command, none inferred from pair 1:** MMLU 5-shot; SimpleQA under an LLM
+judge (~$0.15–1.50 / 200, no key held); the 119 semantic-judge injection cases; VoiceParity proper; AgentDojo
+proper.
