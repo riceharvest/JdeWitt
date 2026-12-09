@@ -4902,8 +4902,9 @@ sha `dc4ae2660e73cc2af48989d74044a2c1f484d5e7a71fc36ee559e8c7ebc32e73`; axis
 `20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743` (54 per-target rows, layers 9–35);
 artifacts `q3-4b-rdo-full.gguf` sha `2a1709355bc6a59c52bb511d1f87a1233f73b06cb3b14c28282e51451e06f096` and
 `q3-4b-rdo-full09.gguf` sha `ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be`.
-Commit measured: canonical `d173f0a`, lane `parity/phase5` at the commit that carries
-`runtime/gguf-native/results/rdo-realised-factor.json`.
+Commit measured: canonical `d173f0a`; evidence committed on lane `parity/phase5` as `bdd07a4`
+(`runtime/gguf-native/results/rdo-realised-factor.json`), and re-running the committed sweep script
+reproduces that file's 108 per-target rows byte-for-byte.
 
 **The decisive test.** Dequantise `M_base` and `M_artifact` from the GGUF for one `ffn_down` and one `attn_output`
 tensor, form `D = M_art − M_base`, and take the exact spectrum from `eigh(D Dᵀ)` on the 2560 out-side. A pure
