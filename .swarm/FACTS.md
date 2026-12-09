@@ -6079,3 +6079,37 @@ honestly, and now it cites `config.json` instead of a note.
 than the main forward pass. Editing it is a real decision about what "we removed the refusal direction" means, and
 right now the tool takes it implicitly because the suffix matched. It should be explicit - edited, or excluded, but
 said out loud - which is why it goes to the `writeback` lane next.
+
+## Split expert storage and the MTP rule, landed at 59fc91b, verified in the tree
+
+Branch `fix/split-experts-and-mtp` `ce4bb41` ff-merged to master, status page re-baselined `59fc91b`.
+Gate: **19/21 green, 2 declared, 0 regressions, exit 2**. `digest_audit` 19 pages 0 failures, `rate_audit` 5 pages
+fully declared 0 failures, `evidence_map --check` findings 0, claims 31, 83 of 83 numbers.
+
+**What I checked myself rather than accepting:**
+
+1. **Their real file, in the landed tree.** `writeback_targets 123`, by suffix `{ffn_down_exps 41, ffn_down_shexp 41,
+   ssm_out 30, attn_output 11}`, `unmapped_writeback_width_total 2` with `{nextn.eh_proj 1, ple_value 1}`,
+   `mtp_predict_layers 1`, `mtp_blocks [40]`, `mtp_targets_total 3`, `mtp_policy included`, and the three MTP targets
+   are exactly `blk.40.{attn_output,ffn_down_exps,ffn_down_shexp}.weight`.
+2. **The split-storage fix, on the repo's own `moe_fixture` build, both trees.** master `10` targets / `4` unmapped;
+   branch `14` / `0`, with `blk.2` gaining `ffn_down_exps.{0,1,2,3}`. The lagging planes are routed experts, so at
+   `5b0a2e8` a model that stores experts split would have presented **zero** routed-expert writeback targets - it would
+   have looked like a dense model. That is the same defect class as the shared expert, one naming convention over.
+3. **The claim about a published artifact, because it touches a released result.** `verification/competitors-27b/b70/
+   edit-apply-s40.json` (dated Dec 4) records `writeback_layers 65` on a model whose `layers` is 65 with a 64-layer
+   backbone: **we edited an MTP block in that published 27B result and the record has no field that says so**
+   (`mtp_predict_layers` and `mtp_targets_total` are absent, being fields that did not exist yet). The lane's claim
+   holds exactly. This changes no rate and voids no result - the edited tensors are the same tensors - but a reader of
+   that record could not have known, and now a reader of any new record can.
+
+**Four restatements of one table were found while making it reachable**, and they are the real reason the shared-expert
+bug existed: `edit.KIND_SUFFIXES` hardcoded `{'mlp': ('ffn_down',)}`, `recipe.GGUF_SUFFIX_KIND` held two names,
+`recipes.artifact_surface` did its own membership test, and `ggufgeom` kept its own `expert_down` regex. All now read
+one `ggufgeom.writeback_kinds()`. **Also fixed: `--kinds` was parsed and then ignored on the imported-axis path** while
+`--records` honoured it - a flag that did nothing is worse than a flag that is absent.
+
+**MTP decision, on the record:** `MTP_POLICY = 'included'`. The block writes the same hidden space the axis is fitted
+in, nothing in the tree measures inclusion either way, and excluding stays available via `--layers`. The alternative
+was dropping a name the rule selects on a hunch. Either is defensible; silently taking it was not, and that is what
+`5b0a2e8` did.
