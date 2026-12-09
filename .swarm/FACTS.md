@@ -5478,3 +5478,19 @@ usually called. If it is a community abliteration rather than the competitor's p
 produce a number that looks like theirs and is not — which is worse than no number. The lane has been told to
 establish the exact repo, declared digest, uploader and on-disk digest match before running anything, and to refuse
 if it cannot.
+
+### Addendum — the local jobs had to be killed twice, and one of them re-armed itself
+
+The first kill was not enough. `gpu`'s lane had two local jobs alive, one of them a **wait-loop that fires when the
+GPU goes idle**: `runbook/queue-4096.sh 7000 240` (pid 502537) launched a
+`local_pairsweep.sh … q3-4b-rdo-full-c16384p1` (pid 547714) which started
+`llama-server -c 16384 --parallel 1` (pid 548077) **within seconds of my first kill freeing VRAM** — 6.6 GB and the
+GPU at 96 %. Both were stopped again, and the box is now clean: no `llama-server`, no pairsweep, no queue script,
+and the only compute process left is the user's own video player (`dragon /mnt/ssd/bish/out/youtube_4k.mp4`,
+646 MiB).
+
+**The lesson is the script, not the process.** A job that re-arms itself when a resource becomes free will always
+outlive a one-off kill, so the instruction to the lane is to delete the wait-loop rather than stop its child, and to
+convert the pending work into CloudRift runbooks sized from its own measured allocation failures
+(cudaMalloc 4,076 MiB at 3,875 MiB free; 2,304 MiB for `-c 16384 --parallel 1`) with hourly cost against the
+98.10 USD remaining.
