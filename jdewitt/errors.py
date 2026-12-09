@@ -247,9 +247,11 @@ EXPLAINER = {
                         'error). Fix that reason, then re-run. Do not fit an empty capture and do '
                         'not hand it to spanfit.'},
     'ANSWERS_UNMATCHED': {
-        'meaning': '--answers was passed and none of its ids matched a suite id on the join key '
-                   '(id). Every row would be regenerated instead of reusing the banked answers, at '
-                   'full decode cost, with the file the caller passed silently unused.',
+        'meaning': '--answers (or --mirror-answers) was passed and NONE of its ids matched a '
+                   'captured suite id on the join key (id). With --answers every row would be '
+                   'regenerated instead of reusing the banked answers, at full decode cost; with '
+                   '--mirror-answers no mirror record would be built at all. Either way the file '
+                   'the caller passed is silently unused.',
         'agent_action': 'Check that --answers is a predictions.jsonl from a wave over THIS suite '
                         '(same id strings). The refusal names the key and the id counts on both '
                         'sides; a suite whose id is a pair id (family_id-style) needs a matching '

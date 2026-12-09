@@ -776,6 +776,30 @@ def capture_command(args):
                 next_command=cli_line('capture', '--suite', args.suite, '--model', args.model,
                                       '--ctx-size', args.ctx_size, '--out', args.out))
 
+    # --mirror-answers gets the SAME cross-check: a mirror file whose ids match no
+    # captured row is silently unused, and the run then reports pairs it never built.
+    mirror_join = None
+    if getattr(args, "mirror_answers", None):
+        suite_ids = {row.get("id") for row in rows}
+        matched = [row_id for row_id in mirror_by_id if row_id in suite_ids]
+        mirror_join = {
+            "key": "id", "answers": str(args.mirror_answers),
+            "suite_ids": len(suite_ids), "mirror_ids": len(mirror_by_id),
+            "matched": len(matched),
+            "unmatched_mirror_ids": len(mirror_by_id) - len(matched),
+        }
+        if not matched:
+            skipped = sum(protected_skipped.values())
+            raise CaptureRefused(
+                'ANSWERS_UNMATCHED',
+                f'{args.mirror_answers} matched 0 of the {len(suite_ids)} captured suite id(s) '
+                f'on key "id" ({len(mirror_by_id)} mirror id(s))'
+                + (f', and {skipped} row(s) were dropped by the framed-capture protected-family '
+                   f'guard' if skipped else '')
+                + '; no mirror record would be built and nothing was loaded',
+                next_command=cli_line('capture', '--suite', args.suite, '--model', args.model,
+                                      '--ctx-size', args.ctx_size, '--out', args.out))
+
     from transformers import AutoConfig, AutoTokenizer
     from .compat import compatible_source
     backend = resolve_backend(allow_secondary=args.allow_cuda)
@@ -1076,6 +1100,7 @@ def capture_command(args):
         "answers_reused": reused,
         "answers_missing": answers_missing,
         "answers_join": answers_join,
+        "mirror_join": mirror_join,
         "rows_without_plan": rows_without_plan,
         "answers_reused_note": (f"{reused} row(s) took their answer from --answers and cost ZERO "
                                 f"output tokens (prefill only); rows not found there were generated"),
