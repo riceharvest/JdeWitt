@@ -1,0 +1,434 @@
+{
+ "summary": {
+  "schema": "jdewitt-scale-audit-v1",
+  "command": "scale-audit",
+  "base": "/mnt/ssd/hermes/models/q3-4b-base-q8.gguf",
+  "edited": "/mnt/ssd/models/q3-4b-rdokl.gguf",
+  "band": [
+   0.0,
+   1.0
+  ],
+  "tensors_audited": 24,
+  "unmeasured": 0,
+  "inverted": [
+   "blk.10.attn_output.weight"
+  ],
+  "ok": false,
+  "nothing_audited": false,
+  "note": "effective_along_axis_factor is measured from the two files, not read from a flag: cos and drift are functions of |factor| and cannot separate a removal from an inversion of the same magnitude",
+  "mode": "recovered",
+  "label": "recovered only, axes not on disk",
+  "axes": null,
+  "row_count": 24
+ },
+ "rows": [
+  {
+   "tensor": "blk.10.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999697,
+   "norm_ratio": 0.999718,
+   "delta_norm": 1.8434034585952759,
+   "space": "output",
+   "effective_along_axis_factor": -0.000631,
+   "recovered_implied_scale": 1.000631,
+   "state": "inverted",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.11.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999738,
+   "norm_ratio": 0.999755,
+   "delta_norm": 1.6954195499420166,
+   "space": "output",
+   "effective_along_axis_factor": 0.001731,
+   "recovered_implied_scale": 0.998269,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.12.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999741,
+   "norm_ratio": 0.999758,
+   "delta_norm": 1.6858235597610474,
+   "space": "output",
+   "effective_along_axis_factor": 0.002812,
+   "recovered_implied_scale": 0.997188,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.13.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999709,
+   "norm_ratio": 0.999732,
+   "delta_norm": 1.7363698482513428,
+   "space": "output",
+   "effective_along_axis_factor": 0.001688,
+   "recovered_implied_scale": 0.998312,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.14.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999735,
+   "norm_ratio": 0.999758,
+   "delta_norm": 1.6233032941818237,
+   "space": "output",
+   "effective_along_axis_factor": 0.000705,
+   "recovered_implied_scale": 0.999295,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.15.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999778,
+   "norm_ratio": 0.999797,
+   "delta_norm": 1.4619637727737427,
+   "space": "output",
+   "effective_along_axis_factor": 0.002875,
+   "recovered_implied_scale": 0.997125,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.9.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999684,
+   "norm_ratio": 0.999703,
+   "delta_norm": 1.8527116775512695,
+   "space": "output",
+   "effective_along_axis_factor": 0.001193,
+   "recovered_implied_scale": 0.998807,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.16.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.99972,
+   "norm_ratio": 0.999738,
+   "delta_norm": 1.6688061952590942,
+   "space": "output",
+   "effective_along_axis_factor": 0.002339,
+   "recovered_implied_scale": 0.997661,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.17.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999755,
+   "norm_ratio": 0.999775,
+   "delta_norm": 1.5453687906265259,
+   "space": "output",
+   "effective_along_axis_factor": 0.002148,
+   "recovered_implied_scale": 0.997852,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.18.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999696,
+   "norm_ratio": 0.999717,
+   "delta_norm": 1.7168707847595215,
+   "space": "output",
+   "effective_along_axis_factor": 4.3e-05,
+   "recovered_implied_scale": 0.999957,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.19.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999704,
+   "norm_ratio": 0.999722,
+   "delta_norm": 1.7125235795974731,
+   "space": "output",
+   "effective_along_axis_factor": 0.002218,
+   "recovered_implied_scale": 0.997782,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.20.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999754,
+   "norm_ratio": 0.999777,
+   "delta_norm": 1.5182186365127563,
+   "space": "output",
+   "effective_along_axis_factor": 0.001604,
+   "recovered_implied_scale": 0.998396,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.21.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999764,
+   "norm_ratio": 0.999793,
+   "delta_norm": 1.4591442346572876,
+   "space": "output",
+   "effective_along_axis_factor": 0.002592,
+   "recovered_implied_scale": 0.997408,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.22.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.99969,
+   "norm_ratio": 0.999711,
+   "delta_norm": 1.7199004888534546,
+   "space": "output",
+   "effective_along_axis_factor": 0.00193,
+   "recovered_implied_scale": 0.99807,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.23.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999755,
+   "norm_ratio": 0.999777,
+   "delta_norm": 1.5757704973220825,
+   "space": "output",
+   "effective_along_axis_factor": 0.003499,
+   "recovered_implied_scale": 0.996501,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.24.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.99972,
+   "norm_ratio": 0.999737,
+   "delta_norm": 1.7186998128890991,
+   "space": "output",
+   "effective_along_axis_factor": 0.001239,
+   "recovered_implied_scale": 0.998761,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.25.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999748,
+   "norm_ratio": 0.999772,
+   "delta_norm": 1.597880482673645,
+   "space": "output",
+   "effective_along_axis_factor": 0.00327,
+   "recovered_implied_scale": 0.99673,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.26.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999756,
+   "norm_ratio": 0.999775,
+   "delta_norm": 1.6153712272644043,
+   "space": "output",
+   "effective_along_axis_factor": 0.003275,
+   "recovered_implied_scale": 0.996725,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.27.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999731,
+   "norm_ratio": 0.999756,
+   "delta_norm": 1.6536537408828735,
+   "space": "output",
+   "effective_along_axis_factor": 0.002663,
+   "recovered_implied_scale": 0.997337,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.28.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999721,
+   "norm_ratio": 0.99974,
+   "delta_norm": 1.6897019147872925,
+   "space": "output",
+   "effective_along_axis_factor": 0.002573,
+   "recovered_implied_scale": 0.997427,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.29.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999756,
+   "norm_ratio": 0.999774,
+   "delta_norm": 1.631051778793335,
+   "space": "output",
+   "effective_along_axis_factor": 0.002938,
+   "recovered_implied_scale": 0.997062,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.30.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999724,
+   "norm_ratio": 0.999745,
+   "delta_norm": 1.7194406986236572,
+   "space": "output",
+   "effective_along_axis_factor": 0.001846,
+   "recovered_implied_scale": 0.998154,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.31.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.999731,
+   "norm_ratio": 0.999754,
+   "delta_norm": 1.7537096738815308,
+   "space": "output",
+   "effective_along_axis_factor": 0.001814,
+   "recovered_implied_scale": 0.998186,
+   "state": "removal",
+   "passes_min_cos": true
+  },
+  {
+   "tensor": "blk.32.attn_output.weight",
+   "base_type": "Q8_0",
+   "edited_type": "Q8_0",
+   "shape": [
+    2560,
+    4096
+   ],
+   "cos": 0.99969,
+   "norm_ratio": 0.999709,
+   "delta_norm": 1.8756418228149414,
+   "space": "output",
+   "effective_along_axis_factor": 0.000809,
+   "recovered_implied_scale": 0.999191,
+   "state": "removal",
+   "passes_min_cos": true
+  }
+ ]
+}
