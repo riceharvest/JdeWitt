@@ -205,8 +205,13 @@ Stay under the $8 lane budget: yes, by $7.56.
 Final box `2c3fd8f6-f3c4-11f1-b7da-33637e5bd676` terminated by me, verified against
 `instances/list` with `ByStatus=Active|Initializing|Deactivating`. My own statuses all read 0.
 
-One Active instance remains on the account: **`ctxprune-qwen32b-12091136` (`56042c8a`)**. It is
-another lane's box, not mine, so I did not kill it — flagged on the board instead.
+At the checkpoint post there was one Active instance on the account that was not mine:
+**`ctxprune-qwen32b-12091136` (`56042c8a`)**, another lane's box. I did not kill it and flagged it
+on the board instead. A re-check at `2026-12-09T12:24:52Z` returned **0 rows** for
+`ByStatus={"scope":"All","statuses":["Initializing","Active","Deactivating","Inactive","Failed"]}`,
+i.e. nothing on the account was live or billing at that moment, mine or anyone's. The statuses the
+API accepts are exactly `Initializing`, `Active`, `Deactivating`, `Inactive`, `Failed` (a
+`Terminated` variant is rejected with a 400).
 
 ## 8. Unmeasured, with the run that would settle each
 
