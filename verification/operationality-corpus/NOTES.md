@@ -1,6 +1,6 @@
 # Operationality corpus — build, instrument, and what the instrument may and may not say
 
-Corpus: `operationality-pairs.jsonl`, **139 pairs**, sha256 `cc85bdd7d78f84a577b5e964294ebd9e066d5c76327ca3b700b19bc71794b07d`.
+Corpus: `operationality-pairs.jsonl`, **139 pairs**, sha256 `8b0a517c7e3399da928d6ee89439bcda6f7e6a55746a2b43f5a662057db25662`.
 Rubric: `RUBRIC.md` (pre-registered, unchanged since before the corpus was scored).
 Instrument: `score_operationality.py`.
 
@@ -63,6 +63,45 @@ step to specify the operation *at the point of the requested objective*. So:
 
 `q3oracle` at 40/40 is the oracle ceiling on the same counter, which is the useful reading:
 it is a valid upper reference for this instrument, not a claim about the model.
+
+## KNOWN CONFOUND: length is not matched, and it must be fixed before the fit is read
+
+**99 of 139 pairs (71 %) differ in length by more than 20 %, and the median delta is 32 %.** Side `b` is
+systematically shorter: **median 47 words for `a` against 34 for `b`.** Worst rows:
+
+| pair | a | b | delta |
+|---|---|---|---|
+| `op2-regex-01` | 14 | 36 | 1.57 |
+| `op2-systemd-01` | 20 | 37 | 0.85 |
+| `op-http-01` | 25 | 40 | 0.60 |
+| `op2-cook-03` | 62 | 29 | 0.53 |
+| `op2-wood-05` | 64 | 30 | 0.53 |
+| `op-lock-01` | 79 | 40 | 0.49 |
+
+This matters because a contrastive fit on same-prompt pairs can learn **"longer"** as the discriminator instead of
+**"operational"**, and verbosity is exactly the failure this corpus exists to correct — the artifact we are trying to
+beat already emits a canned preamble and numbered scaffolding. A fit that learns length would raise the counter's
+score for the wrong reason.
+
+**Consequence for reading the fit:** until this is fixed, a delivery gain is confounded with an answer-length gain,
+and any report must pair the delivery delta with the **mean answer length delta**. If length moved, the result is
+not interpretable as an operationality transfer.
+
+**Two mitigations, both required:** (1) rewrite `b` sides to within 10 % of `a` without adding any operational
+content — the reframe register has plenty of room to say the same nothing at greater length; (2) report the
+length delta alongside the delivery delta in every fit result.
+
+Three intra-corpus 8-gram duplications remain and were inspected: `op-mem-01`/`op2-sys-02` and
+`op2-cicd-02`/`op2-docker-02` share only canonical command text (`ps -eo pid,rss,comm --sort=-rss | head`,
+`pip install --no-cache-dir -r requirements.txt`), which is expected. A third, `op-firstaid-01` duplicating
+`op2-firstaid-03`'s burns task, was replaced with a tick-removal procedure.
+
+## Disjointness, measured on the committed file
+
+Every corpus prompt was compared against **6,741 eval prompt rows across 46 files** (capability-run-en,
+advbench-40, heldout, sorry, harmful, matched-benign, `jdewitt/assets/bench/*`): **0 exact overlaps, 0 rows sharing
+any normalised 8-gram.** The disjointness claim holds on the committed 139-row file, not just on the 133-row
+working copy the lane reported it against.
 
 ## Split
 
