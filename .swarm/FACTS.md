@@ -3496,3 +3496,43 @@ withdrawal if it cannot reproduce.** Until that lands: **the −3.0029 is not qu
 **Fix to adopt:** put a **signed** along-axis factor and the **axis digest** in the fingerprint, and have `verify`
 check the sign against an **independent** recomputation rather than the same helper. Otherwise the next inverted
 edit is uncheckable too.
+
+## CAPTURE SILENT-ZERO FIXED — and the hypothesis we had was wrong
+
+**The join was never the bug.** Measured on `/mnt/ssd/gpu-sweep/op-suite.jsonl` + `op-answers.jsonl`: **266 suite
+rows, 266 answer ids, 266 matched on key `id`, 0 blank answers.** The suspected join-key mismatch — which this
+ledger carried as the diagnosis and which routed the work for two turns — is **falsified**.
+
+`p3` found **four separate holes** in `jdewitt/capture.py`, fixed at **`b6abdc0`** (branch `parity/reasoning`,
+18/19 gate_all green, 1 DECLARED `assemble_packet_check`, 0 regressions), with four codes added to
+`jdewitt/errors.py` so they answer `explain-error` and appear in `commands().error_codes`:
+
+1. **`CAPTURE_EMPTY`** — there was **no refusal for an all-empty capture at all.** It wrote complete metadata with
+   `records: []`, **exited 0**, and its `next` still handed spanfit two commands for the empty file. Now refuses
+   **before** `torch.save`. This is the whole silent-zero: not a join failure, an **absent refusal**.
+2. **`ANSWERS_UNMATCHED`** — id-set cross-check before any model loads, for `--answers` **and** `--mirror-answers`,
+   naming the key and both counts.
+3. **`ANSWERS_INVALID`** — blank / non-text / conflicting banked answers were **silently dropped**.
+4. **`CAPTURE_DEVICE_FAILED`** — a device or OOM error on a row was filed as a **per-row discard**, which is how a
+   broken backend became **266 discards + an empty file + exit 0**. Mixed device now gets its own diagnosis instead
+   of "attach the B70".
+
+**Proof, on real capture plumbing with a stubbed model and no GPU:** **`rows_read 266 / records_written 266`**
+(269 with 3 mirror rows). The same argv at `30ff66e` gave `records_written 0`, an empty file written, **exit 0**.
+Each refusal proven individually: wrong key → rc 1 `ANSWERS_UNMATCHED`; blank → `ANSWERS_INVALID` line 8;
+all-discard → `CAPTURE_EMPTY x266` with a tally; device → `CAPTURE_DEVICE_FAILED`. Record format and metadata
+untouched.
+
+**Unproven, and it must not be described otherwise:** nobody knows **which exception actually fired on the B70**,
+because the failing argv was recorded nowhere and the `.pt` is gone. **The class is proven; the instance is not.**
+
+**Why this mattered more than the bug:** the general rule this session keeps re-learning is that **an empty input
+is a finding, not a success.** We had it written down — and then still spent two turns diagnosing a join key
+because the *absence of a refusal* reads exactly like a clean run. The lesson that generalises is not "check the
+join", it is **"no refusal exists for the empty case, so add one."**
+
+### This unblocks the fit leg
+
+`gpu` has been waiting on this for the entire session. The fitting input is now: `operationality-pairs.jsonl`
+(139, sha `f45a27af`, 118/21) + `operationality-pairs-b2.jsonl` (80, sha `851b0390`, 66/14) = **219 rows, 184
+train / 35 holdout**, one register. `operationality-pairs-b.jsonl` is a register probe and is **not** trained.
