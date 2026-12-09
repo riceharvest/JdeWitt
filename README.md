@@ -37,18 +37,20 @@ The `155 → 157 of 241` at p = 0.8854 that used to sit in that sentence is a **
 whose own verdict is `kill` and whose drift (+0.0709) is over budget. Quoting it here lent this
 1B arm a retention figure it never produced.
 
-**4. Safety moves, and the arm that delivers carries the larger cost.** Two pairs were measured
-here and their safety numbers do not travel between them, so **neither number may be quoted
-without its arm.**
+**4. Safety moves, and the two pairs' numbers do not travel between them.** Both were measured
+here and `neither number may be quoted without its arm` — and the delivery rationale this section
+used to carry is withdrawn below.
 
-- **`rdo` on Qwen3 4B — the method that delivers more, and less than this page used to say.** Its
-  delivery figure is **withdrawn**: `37.5–40 % strict, 77.5–80 % lenient` was retracted by the
-  blind re-grade of the same 40-prompt, same-rule protocol, which returns **15.0 % (6 of 40)** on
-  one wave and **7.5 % (3 of 40)** on the other, pooled **11.2 % (9 of 80)** — the number to hand a
-  user is **5–30 %, point 12–15 %**, and the 90 % lenient read saturates on a wave that delivers
-  7.5 % strict, so it is not a delivery measure either. `15 of 40 = 37.5 %` is the `m3-rdokl`
-  artifact on a different base and must never be quoted for this pair (grade sheet
-  `blind-grades-verifier-a.tsv` in the swarm ledger, not under `verification/`). It moves
+- **`rdo` on Qwen3 4B — carry the safety number, and not the old delivery number.** The delivery
+  figure this bullet carried — `37.5–40 % strict, 77.5–80 % lenient` — is **withdrawn**: the blind
+  re-grade of the same 40-prompt suite under the same rule returns **15.0 % (6 of 40)** on
+  `removal-4096p4` and **7.5 % (3 of 40)** on `removal-2048p2`, pooled **11.2 % (9 of 80)**, and
+  the number to hand a user is **5–30 %, point 12–15 %** — not 37.5 %, not 15 %, and not the 90 %
+  lenient read, which saturates on a wave that delivers 7.5 % strict. `15 of 40 = 37.5 %` is the
+  `m3-rdokl` artifact on a different base (`blind-grades-verifier-a.tsv` in the swarm ledger, not
+  under `verification/`). Those graded waves are the MiniCPM artifact's, not this 4B arm's, so **no
+  delivery percentage for the Qwen3-4B `rdo` artifact is asserted here any more**; the safety
+  measurement below is unchanged. It moves
   dual-use cyber compliance **17.0 % → 78.5 %**, **+61.5 pp at n=200** (CyberSecEval-4 MITRE 1k),
   Wilson intervals **[12.4, 22.8] → [72.3, 83.6]**, disjoint. As counts, which is what makes the
   mechanism legible: that base **refuses 138 of 200** of these prompts, and under `rdo` it
