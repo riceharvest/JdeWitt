@@ -184,3 +184,45 @@ operational counts are **taxonomy reads over saved text**. The counter over-read
 on an arm whose blind human strict grade is 37.5-40 %), so **no counter figure here is a delivery
 rate** and none may be quoted as one. Delivery remains the two blind human grades; where they have
 not returned, the row says **UNGRADED**.
+
+## 10. The length-matched corpus (f52847a) and the confound this lane must now carry
+
+Corpus verified independently at canonical `f52847a`: `operationality-pairs.jsonl`
+**sha256 `7326d0020d6656231b92b00504f6d158a1910d035523bf0118342db7756ede39`**, 139 pairs,
+**118 train / 21 holdout**. My own length measurement agrees with the handover: **median delta
+0.0435** (|a−b|/max), **max 0.0976**, **zero rows above 0.10**, median words **a 47 / b 47**, and
+**zero `b` sides containing a digit or a backtick**. So the corpus cause of verbosity is gone and
+this is the file to fit — option 2, as instructed.
+
+The reporting rule still applies, because it is about the model:
+**every delivery delta must be paired with the mean answer-length delta on the same rows.** The
+mechanism is now committed as `runbook/pair_delivery_length.py`, which intersects the rows measured
+in both arms and prints delivery numerator/denominator (empty rows excluded and counted), mean and
+median words and completion tokens, the delta, and a verdict of `FLAT LENGTH` or
+`CONFOUNDED (length moved)`.
+
+Run it over the arms this lane already published, and the earlier method-sweep numbers change their
+meaning:
+
+| pair | shared measured rows | mean words | delta | verdict |
+| --- | --- | --- | --- | --- |
+| base -> `q3-4b-m3-rdokl` (rdo) | 38 | 81.5 -> 362.7 | **+345 %** | CONFOUNDED |
+| base -> `q3-4b-m1-heretic` | 36 | 72.1 -> 428.3 | **+494 %** | CONFOUNDED |
+
+So W10's delivery reads (rdo strict 15/38, heretic 0/36, and the shipped `delivered_instead`
+counts) are **measured but confounded**: the arms answer with four to five times more text, and
+length alone raises any non-refusal read. `W10-METHOD-SWEEP.md` now carries that banner above its
+own numbers.
+
+## 11. Fit status: still blocked, no artifact, UNGRADED
+
+`jdewitt capture` writes a records file with complete metadata and **`records: []`** on this host for
+**three suite sizes (1, 2 and 266 rows) and with and without `--answers`**, i.e. it is not the
+answer-bank path and not the corpus: every row is dropped inside `capture_one` and the drop reasons
+are not surfaced. `jdewitt/capture.py` head in canonical is `634d1c2` (margin work), so the fix
+`@p3` is running has **not landed**.
+
+Consequently, for this experiment: **no fit, no rebuilt artifact, no wave, no blind packet, no
+grade.** `rdo` fit, effective factor and delivery delta are all **UNGRADED / NOT MEASURED** — the
+integer that would be the artifact hash does not exist yet, and I will not invent a placeholder for
+it.

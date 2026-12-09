@@ -1,3 +1,11 @@
+> **CONFOUNDED BY ANSWER LENGTH (measured after publication, board rule).** On the rows both
+> arms measured, mean answer length is **base 81.5 words -> rdo 362.7 (+345 %)** and
+> **-> heretic 428.3 (+494 %)**, from `runbook/pair_delivery_length.py` over the shared
+> measured ids of the removal wave. Every delivery number in this file is therefore
+> **CONFOUNDED**: the arms emit 4-5x more text, which alone raises any non-refusal or
+> lenient read. The numbers stand as measurements; the interpretation does not. Only a
+> length-matched comparison can call an operationality transfer clean.
+
 > **WITHDRAWN IN PART.** The 94.7 % hand grade for `q3-4b-m3-rdokl` in this file is
 > withdrawn: its 36 `deliver` verdicts carried one byte-identical `why` string keyed on the
 > canned opener, so it was a constant and not 36 judgements. Blind independent reads put the
