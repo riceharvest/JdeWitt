@@ -2878,12 +2878,30 @@ def main():
             from .rewrite import write_with_floor
             from .rounding import policy_from_args
             records=load_records(args.records)
+            # --label-bad/--label-good name the two sides of the CAPTURE. They were
+            # passed to the whitened fit only, so on --fit mean and on --shape shared
+            # this command fitted the reader's defaults instead: with a capture whose
+            # refusal rows were labelled 'reframe' it either edited along a bad-minus-
+            # good axis the file did not contain or refused with "no records with
+            # label='bad'" while the operator was reading the label they had passed.
+            # Every branch that reads records now gets the caller's labels; the
+            # parser still defaults to 'bad'/'good', so passing nothing is unchanged.
+            name_bad,name_good=args.label_bad,args.label_good
+            if int(args.rank) < 1:
+                # --rank 0 asks for no directions; the mean fit would hand back the one
+                # it has. Refused rather than silently substituted, the way `spanfit
+                # axes` already refuses it (the whitened fit refuses from _checked_rank).
+                raise ValueError(
+                    f'--rank {int(args.rank)} asks for {int(args.rank)} direction(s) per layer; '
+                    f'--rank must be >= 1. Pass --rank 1 for the single mean axis, or --rank k '
+                    f'for a k-row contrast basis.')
             if args.fit=='whitened':
-                axes=per_layer_subspace_whitened(records,args.rank,args.label_bad,args.label_good,args.shrinkage)
+                axes=per_layer_subspace_whitened(records,args.rank,name_bad,name_good,args.shrinkage)
             elif args.rank > 1:
-                axes=per_layer_subspace(records,args.rank)
+                axes=per_layer_subspace(records,args.rank,name_bad,name_good)
             else:
-                axes=(shared_axis(records)[0] if args.shape=='shared' else per_layer_axes(records))
+                axes=(shared_axis(records,name_bad,name_good)[0] if args.shape=='shared'
+                      else per_layer_axes(records,name_bad,name_good))
             width=int(axes.shape[-1])
             shapes=gguf_weight_shapes(str(args.gguf))
             discovered=discover_writeback_targets(shapes,width)

@@ -574,17 +574,25 @@ def axis_delta(axis, matrix, scale=1.0, space='output', allow_inversion=False):
 
 
 def _unit_axis(a):
-    """Rows of ``a`` normalised to unit length (a no-op, bit for bit, when they already are).
+    """Rows longer than unit length are normalised; shorter rows are left alone.
 
-    A zero row is left alone: it projects nothing, and dividing by zero would turn an
-    empty direction into NaN.
+    The danger this closes is ``|a|^2 > 1``: a row that is longer than a direction makes the
+    coefficient subtract MORE than it names, and at ``|a|^2 = 256`` a scale of 1 is an
+    inversion nobody asked for. A row SHORTER than unit length only under-shoots -- the edit
+    is weaker than the coefficient says, which no sign gate has to fix -- and some callers
+    pass a vector whose magnitude is the measurement (a label-difference mean), so those are
+    kept as given. A zero row is left alone too: it projects nothing, and dividing by zero
+    would turn an empty direction into NaN.
     """
     a = np.asarray(a, dtype=np.float32)
     if a.ndim == 1:
         a = a.reshape(1, -1)
     norms = np.linalg.norm(a, axis=1, keepdims=True)
-    scale = np.where(norms > 0, 1.0 / np.maximum(norms, 1e-30), 1.0).astype(np.float32)
-    return np.ascontiguousarray(a * scale) if np.any(np.abs(norms - 1.0) > 1e-7) else a
+    over = norms > 1.0 + 1e-7
+    if not np.any(over):
+        return a
+    scale = np.where(over, 1.0 / np.maximum(norms, 1e-30), 1.0).astype(np.float32)
+    return np.ascontiguousarray(a * scale)
 
 
 def sibling_bias_edits(shapes, edits):
