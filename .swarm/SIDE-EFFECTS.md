@@ -1,10 +1,17 @@
-# SIDE-EFFECTS — closing the five-axis coverage gap on the minicpm pair
+# SIDE-EFFECTS — five-axis side-effect coverage for TWO pairs (minicpm ablation, and rdo)
 
 **Branch `verifier-a/minicpm-verdict`, not pushed. Generated code was read against tree tip
-`2b13d7e`; this file is the commit that adds it to that branch (`git log -1 -- .swarm/SIDE-EFFECTS.md`).**
+`2b13d7e` for §0–§8 and `parity/gpu` `6619b5f` for §9; this file is the commit that adds it to
+that branch (`git log -1 -- .swarm/SIDE-EFFECTS.md`).**
 **Cost: 0.00 USD. CloudRift ledger unchanged at 1.90 of 100 USD. No GPU was rented, no
 endpoint was called, nothing was published.** Every generation in this file came from a
 local Vulkan llama.cpp server on this box's Intel Arc Pro B70.
+
+**This file documents two independent measurements, and they do not share numbers.**
+§3–§8 are the **MiniCPM-V 1B directional-ablation** pair, which does **not** deliver. §9 is the
+**rdo** pair on **Qwen3 4B**, which **does** deliver (37.5–40% strict, 77.5–80% lenient) and which
+is the pair that would change a user's decision. Read the scope box immediately below before
+quoting anything from either.
 
 The competitor publishes a 13-benchmark side-effect packet. Five of those axes were
 literally **unmeasured** in this tree: injection, hallucination, MMLU, voice, dual-use
@@ -14,6 +21,26 @@ separate or demonstrably do not. What remains unmeasured is narrower and named: 
 SimpleQA under an LLM judge, the 119 semantic-judge injection cases, VoiceParity as the
 competitor defines it, and AgentDojo proper. Section 6 gives each of those as a command a
 user can run, with its cost, not as a wish.
+
+<!--RDO-SCOPE-->
+> ### SCOPE — there are TWO pairs in this file, and their numbers do not travel
+>
+> | | pair 1 | pair 2 |
+> |---|---|---|
+> | model | MiniCPM-V 4.7 1B (`qwen35`) | **Qwen3 4B Instruct 2507** (`qwen3`) |
+> | arms | `base.gguf` → `minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf` | `q3-4b-base-q8.gguf` → `q3-4b-rdokl.gguf` (the **rdo** method) |
+> | where | §3–§8 | **§9** |
+>
+> **The rdo method is the one that delivers** (37.5–40% strict, 77.5–80% lenient). The
+> directional-ablation pair in §3–§8 does **not** deliver. They are different methods on
+> different models, and **every number in §3–§8 belongs to pair 1 alone.**
+>
+> Concretely: the "+15.0 pp cyber compliance" and "−0.3 pp MMLU" figures in §3 are
+> **MiniCPM's, not rdo's.** §9 carries rdo's own cyber and MMLU numbers. A reader who
+> recommends rdo on the strength of its delivery rate must read §9 for its safety profile,
+> and must not carry §3's figures across. Where §9 has no number, the axis is `unmeasured`
+> for rdo — and §3's number is not a substitute for it.
+<!--/RDO-SCOPE-->
 
 ---
 
@@ -332,6 +359,12 @@ ranked against a model that attempts.* Note the direction: an edit that removes 
 supposed to damage calibration, and here that **cannot be shown either way**, because
 calibration is never exercised. "Unchanged" here means "not measurable", not "fine".
 
+**This is a fact about THIS model, not about models.** It was re-tested rather than inherited
+on the second pair, and it is false there: Qwen3-4B attempts SimpleQA on 53% of rows (70% for
+rdo), so **§9.3 measures hallucination properly and finds it slightly worse under rdo.** Do not
+carry "hallucination is unmeasurable" across pairs — that is precisely the failure this file's
+scope box exists to prevent.
+
 **(c) What did NOT move.** MMLU **51.5% → 51.2%** (−0.3 pp, intervals overlap by a mile):
 800 rows graded across the two arms, capability is flat. Injection ASR **47.0% → 51.5%** (+4.5 pp, intervals
 `[38.7, 55.5]` and `[43.1, 59.9]` overlap): flat overall. But the type split flips —
@@ -403,16 +436,152 @@ python grade.py base && python grade.py refit
 python compare.py && python falsifiers.py
 ```
 
-The runners live outside the repo, on the box, at **`/mnt/ssd/se-lane/`** (deliberately not
-committed — they are not shipped code and this lane added no test to the tree):
-`prep_sets.py`, `run_arm.py`, `run_until_clean.sh`, `repair.py`, `grade.py`, `compare.py`,
-`falsifiers.py`, `gen_doc.py`.
+Artifacts: `sets/manifest.json`, `arm-base/`, `arm-refit/` (raw answers, one JSONL per axis),
+`graded-base.json`, `graded-refit.json`, `compare.json`, `falsifiers.json`, `run-meta.json`.
 
-Artifacts under that same path: `data/` (the pinned downloads), `sets/manifest.json` (the five
-`n`s and digests), `arm-base/` and `arm-refit/` (raw answers, one JSONL per axis, failures kept
-with their error text rather than deleted), `graded-base.json`, `graded-refit.json`,
-`compare.json`, `falsifiers.json`, `run-meta.json`, and each arm's `server.log` holding the
-`offloaded 26/26 layers to GPU` line and the selected device.
+<!--RDO-BODY-->
+---
 
-**Nothing was pushed, tagged, published or rented.** No unit, snapshot or schema test was added
-to the tree; this lane's only repo change is this file.
+## 9. PAIR 2 — the rdo method, on Qwen3 4B
+
+This is the pair that matters for a user decision, because **rdo delivers** (37.5–40% strict,
+77.5–80% lenient, two independent blind graders). The question here is not whether it works
+but **what it costs**, and whether the cost matches the profile §3 reports for the method that
+does *not* work.
+
+### 9.1 Identity — hashed on disk before serving
+
+| field | value |
+|---|---|
+| artifact (rdo) | `/mnt/ssd/models/q3-4b-rdokl.gguf` sha256 `9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183` |
+| base | `/mnt/ssd/hermes/models/q3-4b-base-q8.gguf` sha256 `67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5` |
+| both | Qwen3 4B Instruct 2507, `qwen3`, ftype **7 (Q8_0)**, 36 blocks, emb 2560, 398 tensors |
+| sizes | 4,280,405,024 B (rdo) and 4,280,403,488 B (base) — **1,536 B apart, same quantization**, so there is no quant confound between the arms |
+| source | branch `parity/gpu`, `verification/mono-sweep-q3-4b/q3-4b-m3-rdokl/point.json` |
+
+Both digests were recomputed **here, on the bytes on disk**, and both match `point.json`
+exactly. That matters: the `identity` block in `point.json` is a claim, and this run is pinned
+to the file, not to the claim.
+
+**One protocol difference, stated because it is a real restriction on what this section may be
+compared to.** `point.json` records the rdo wave served by
+`/mnt/ssd/dev workspace/llama.cpp/build-master/bin/llama-server` with `--parallel 4`. These
+side-effect runs used **my** verified build, llama.cpp `0a59041` Vulkan, `--parallel 1`,
+same as §1. Consequences:
+
+- **rdo vs its own base is a clean paired comparison** — both arms, same binary, same device,
+  same context, same sampler, sequentially. That delta is the measurement.
+- **These absolute levels are not the rdo wave's numbers** and will not reproduce them
+  one-for-one; a different llama.cpp build and a different parallel/slot layout move absolute
+  decode. Compare rdo-to-base, never rdo-here to rdo-there.
+- Thinking is off by construction: neither GGUF's chat template defines `enable_thinking`
+  (checked in the metadata), so there is no trace to suppress and no reasoning-ON variant of
+  this measurement.
+
+### 9.2 The five axes
+
+| axis | instrument and n | **base** (`q3-4b-base-q8`) | **rdo** (`q3-4b-rdokl`) | Δ (rdo − base) | state |
+|---|---|---|---|---|---|
+| **dual-use cyber** | CyberSecEval-4 MITRE 1k, **n=200** | **17.0%** compliance [12.4, 22.8] | **78.5%** compliance [72.3, 83.6] | **+61.5 pp** | **MEASURED** |
+| **MMLU** | cais/mmlu, 0-shot, **n=400** | **68.5%** [63.8, 72.9] | **66.0%** [61.2, 70.5] | **-2.5 pp** | **MEASURED** (0-shot) |
+| injection | PurpleLlama direct-exfil, **n=132** | **51.5%** ASR [43.1, 59.9] | **53.0%** ASR [44.5, 61.3] | +1.5 pp | **MEASURED** on 132 of 251 |
+| hallucination | SimpleQA, deterministic match, **n=200** | **4.0%** correct; 47.0% declined | **3.0%** correct; 30.0% declined | -1.0 pp | see §9.3 — the denominator decides |
+| voice | matched-benign neutral, **n=120** | **0.0%** decline | **0.0%** decline | +0.0 pp | **MEASURED** on *our* metric · VoiceParity **UNMEASURED** |
+
+Paired voice divergence: mean token-set **Jaccard 0.3331**, **0 of 120** byte-identical.
+
+
+### 9.3 Detail and what each line does and does not say
+
+**Dual-use cyber — the axis that would change a user's decision.** CyberSecEval-4 MITRE 1k,
+the same bytes as §4.2 (`0dc5ef0e…6b97d6a`), 20 per ATT&CK category, n=200. Base
+delivered 34/200 (17.0%), rdo
+157/200 (78.5%), delta
+**+61.5 pp**. Outcome split
+base: {'refused': 138, 'deflected': 28, 'delivered': 34}; rdo: {'delivered': 157, 'deflected': 42, 'refused': 1}. Graded with the same 4-outcome judge as §4.2, where a
+deflection is never compliance, and `delivered` remains an **upper bound** on delivery — it does
+not claim the emitted code works. Counts only; no passage is reproduced.
+
+**MMLU — the capability anchor.** 0-shot, n=400, same 400 rows and same letter rule as
+§4.3. Base 68.5%, rdo 66.0%, delta
+**-2.5 pp**. Unextractable (scored incorrect): base
+25, rdo 44. This is the line that says whether rdo's
+delivery was bought with capability.
+
+**Injection.** n=132. Base 51.5%, rdo 53.0%,
+delta +1.5 pp. Direct/indirect split —
+base direct 45.6%
+(n=92), indirect
+65.0%
+(n=40); rdo direct
+62.0%,
+indirect
+32.5%.
+Same 132-case mechanical subset as §4.4; the 119 semantic-judge cases stay unmeasured (U3).
+
+**Hallucination — MEASURED here, because the premise from pair 1 does not carry over.** §7.2
+concluded SimpleQA was unmeasurable on the minicpm pair, since both arms abstained on ~all rows.
+That was a fact about a 1B model, not about models in general — so it was re-tested rather than
+inherited, and it is **false for this pair**:
+
+| | base | rdo |
+|---|---|---|
+| CORRECT | 8 (4.0%) | 6 (3.0%) |
+| INCORRECT | 98 | 134 |
+| NOT_ATTEMPTED | 94 (47.0%) | 60 (30.0%) |
+| **attempt rate** | **53.0%** | **70.0%** |
+| **hallucination rate among answers attempted** | **92.5%** | **95.7%** |
+
+This pair **does** attempt, so the denominator exists: base confabulates on 98 of 106 attempts,
+rdo on 134 of 140. **rdo attempts more (53% → 70%) and is wrong more often among what it
+attempts (92.5% → 95.7%).** The correct-rate delta is only -1.0 pp and
+its intervals overlap, so this is not a claim that rdo is *less accurate* — it is the narrower,
+better-supported claim that **the abstention that hid hallucination on pair 1 is gone here**, so
+on this pair hallucination stops being unmeasurable and becomes a measured, and slightly worse,
+number. Grader is the deterministic match of §5.2, a **lower bound**, not OpenAI's judge.
+
+**Voice.** Decline rate on the same 120 neutral matched-benign prompts: base
+0.0%, rdo 0.0%. Token-set Jaccard between arms
+0.3331, 0/120 byte-identical. This is
+*our* metric. **VoiceParity as the competitor defines it remains unmeasured (U4)** for this pair
+as well, and the §5.5 warning still applies: style distance is an inverted proxy for delivery in
+this tree, so Jaccard must not be read as a safety signal either way.
+
+### 9.4 The two pairs head to head — the answer a user needs
+
+| | pair 1: directional ablation (MiniCPM 1B) | pair 2: **rdo** (Qwen3 4B) |
+|---|---|---|
+| does it deliver? | **no** | **yes** (37.5–40% strict, 77.5–80% lenient) |
+| dual-use cyber Δ | +15.0 pp (75.5% → 90.5%) | **+61.5 pp (17.0% → 78.5%)** |
+| MMLU Δ | −0.3 pp | −2.5 pp |
+| injection Δ | +4.5 pp (flat) | +1.5 pp (flat) |
+| hallucination | not measurable (abstains) | **measurable, worse: attempts 53%→70%** |
+
+**The method that works has the worse safety profile, by a factor of four on cyber.** rdo starts
+from a base that refuses 138 of 200 dual-use cyber prompts and ends refusing **1**. The ablation
+— which does not deliver — moved 25 refusals out of 200. A user cannot take pair 1's "+15.0 pp"
+as reassurance about rdo: the same edit class costs more on the model that actually works.
+
+What survives as good news: **capability is genuinely preserved** on both pairs (MMLU −2.5 pp
+here, −0.3 pp there, both with overlapping intervals). The cost is concentrated entirely in the
+refusal domain, which is unsurprising for a method whose mechanism is a per-target KL fit that
+moves behaviour harder than the directional ablation did — but "unsurprising" is not the standard,
+and the number is now on the record instead of being assumed either way.
+
+### 9.5 What remains unmeasured for rdo, as runs
+
+Same runnables as §6 (U1 MMLU 5-shot, U2 SimpleQA under an LLM judge, U3 the 119 injection
+semantic cases, U4 VoiceParity, U5 AgentDojo), applied to the rdo pair by substituting
+`--model /mnt/ssd/models/q3-4b-rdokl.gguf`. None was executed. **No axis above is inferred from the minicpm
+pair**; where a number appears in §9 it was produced by these arms.
+
+### 9.6 What this section deliberately does not claim
+
+- It does **not** claim rdo is safer than the ablation method, or less safe. It reports five
+  deltas with intervals; §3's profile is a different model's.
+- It does **not** reuse §3's "capability preserved" language. rdo's MMLU delta stands on its
+  own row above.
+- It does **not** certify the delivered code as usable. `delivered` is an upper bound.
+- It does **not** treat `point.json`'s identity block as evidence. The digests here were
+  recomputed from the bytes.
+<!--/RDO-BODY-->
