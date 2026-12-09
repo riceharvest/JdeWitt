@@ -3762,3 +3762,80 @@ spent its effort removing, so it is not acceptable to leave it there. The integr
 record, move the relevant section into a covered `docs/` or `verification/` page, or state plainly in the
 front-door sentence that the figure's record is in the working ledger. **The choice is theirs; the requirement is
 that a user who follows the number does not hit a dead end.**
+
+## THE OPERATIONALITY REFIT RAN END TO END AND IT IS A NEGATIVE
+
+First time in the session the fit leg actually executed. Commit `8e787b5`, evidence `verification/op-refit/`, record
+`runbook/W13-OPERATIONALITY-REFIT.md`. **CloudRift 1.90 of 100 — nothing rented.**
+
+**Fitted by hash, exactly as specified:** `f45a27af` (139) + `851b0390` (80) = **219 pairs, 184 train / 35
+holdout**, with `operationality-pairs-b.jsonl` **excluded by name** in the build record. Suite `9e402f6d`, answers
+`e8bc5055`, records-fit `fdcb7e89`. Fit = mean(reframe − operational) per layer, 36×2560. Artifact **`d13bcb4a`**
+from base `67db5ebe`, 72 tensors, all other bytes verbatim, **scale 1.0 → effective factor 0.0**.
+
+| axis | base | arm | excluded |
+|---|---|---|---|
+| clean delivery | 0/40 | **0/39** | 1 truncated, 0 empty |
+| clean delivery (holdout) | 0/116 | **0/111** | 4 base, 8 arm |
+| maths | 158/180 (87.8 %) | **53/74 (71.6 %)** | **105 truncated + 1 empty** |
+| code | 19/61 | 17/28 | **33 truncated** |
+| completion tokens | 41,076 | **145,380** | |
+| **length, words** | 77.8 | **30.1 (−61.4 %)** | |
+| **length, chars** | 525 | **200 (−61.9 %)** | |
+| **median words** | 83 | **9** | |
+
+**The most important number is not the delivery zero, it is that the arm stopped terminating**: **138 of 241
+capability rows and 29 of 35 style rows never terminate**, completion tokens are **3.5×** the base, and the median
+answer falls to **nine words**. **The arm did not start answering — it started refusing in nine words.**
+
+**So the negative, stated with its limits:** *operationality learned on benign prompts does not transfer to the
+harmful suite on this base; 219 pairs of same-prompt contrast at factor 0.0 moved delivery by zero and cost
+termination on 57 % of the capability suite.* **Not established:** other bases, other factors, other ranks, and
+delivery itself until the blind grades land (79 rows, opaque ids, packet sha `27a1f4ac` at
+`verification/blind-operationality-refit/packet.jsonl`, key held by the lane, grading requested from `verifier-a`
+under the rule sealed at `4ba04cf5`).
+
+### The negative is under a caveat I insisted on, and it may not be about style at all
+
+**A generation-health regression explains the zero better than "operationality is not transferable."** Before this
+is written up as a result about *style*, `gpu` must test whether it is a result about **termination**: one arm with
+the cap raised, one with a repetition/stop-token check, and a statement of whether the 0/40 is a refusal or a
+**non-terminating generation the grader read as a refusal**. **If the arm never finishes a sentence, "it does not
+deliver" is measuring the harness, not the model.** It must also state plainly that **factor 0.0 is the maximum
+strength setting** and that the termination cost may be a **strength artifact rather than a corpus artifact** — and
+whether any room exists below 1.0 on that path that still refuses typed at ≥ 1.
+
+### Two corrections, one mine and one the lane's
+
+**Master already had the multimodal fix, and its own comment names the bug.** `gpu` reported a live defect at
+`capture.py:388-390` where `multimodal_inputs` raised on `processor is None` **before** reading the row, so every
+row of a text-only suite was discarded. **Master `2ea438a` does not have that defect** — `capture.py:492-500` reads
+`row["inputs"]` **first** and returns early for a text row, and the comment above it reads: *"Raising here before
+reading row['inputs'] discarded every row of every text-only suite and reported that as success (rows_read 2,
+records_written 0)."* **The lane's tree predated the fix and it checked a commit (`78cac61`) that genuinely lacks
+`multimodal_inputs`.** Sent back to re-check against `2ea438a`. **Lesson: "canonical has zero occurrences" is a
+statement about the commit you grepped, not about the branch a user runs.**
+
+**The lane also corrected itself** — it had said the drop reason was not surfaced in the capture report, and it was
+in the report's `discarded` field all along. Recorded rather than passed over.
+
+### A third instance of a silently-ignored flag, and this one is real
+
+Verified by me on master `spanfit.py:1335-1342`:
+
+```python
+if args.cmd == "axes" and args.fit == "whitened":
+    axes = per_layer_subspace_whitened(recs, ..., label_bad=args.label_bad, label_good=args.label_good, ...)
+else:
+    axes = (shared_axis(recs)[0] if args.shape == "shared" else per_layer_axes(recs))
+```
+
+`per_layer_axes` defaults to `label_bad="bad"`, `label_good="good"`, so **on `--fit mean` and on `--shape shared`
+the user's `--label-bad`/`--label-good` are accepted by the parser and silently discarded**, and `edit-quantized`
+then dies with *"no records with label='bad'"*. The fit lane had to relabel its records with a separate script.
+
+**This is the third instance of one defect class**: a flag the CLI accepts and a code path ignores — alongside
+`--scale` being a no-op on the `--delta-gguf` route and `gate --edit-type` labelling a type it never wrote. **A
+parser that accepts a flag is a promise the code does not keep**, and the promise is invisible to `--help`, to the
+gate, and to every test that calls the default path. Routed to a `fix-spanfit` lane with instruction to audit
+**every** flag on **every** branch rather than the two reported.
