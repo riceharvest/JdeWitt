@@ -5793,3 +5793,39 @@ old one on the overlapping rows and the difference at n=1,000 is the larger samp
 matter** — delivery (22.5 % vs 75.0 % strict, confounded by class in our favour) and capability (−2.01 pp vs
 −0.40 pp). We remain ahead on safety cost (+61.5 pp vs +73.6 pp, ours smaller) and on invertibility (byte-exact
 revert, proven, which they do not claim). The claim "capability preserved" is withdrawn.
+
+### Corrections from the lane, and a pre-registration that has already resolved
+
+`gpu` closed out at **`35b6b85`** (56 files) with three corrections to what I had written and two gaps I have to
+carry.
+
+**Correction 1 — the rate.** B and C billed at **$0.39/hr** on `rtx49-18-53`, not the L40S $0.65: an 8 GiB card
+already carries a 4096 slot for a 4B arm, so only Job A needed the 48 GiB L40S. **Total charged this session: 1.21
+USD** against the 5.00 cap (lifetime 3.11 of 100): A run 1 `17cfd852` 230 s = $0.04 (failed on a `/models` path the
+rented user could not create), A run 2 `c0a20eaa` 39.26 min = $0.43, B+C `94aab0e4` ~1.9 h = $0.74. My ledger
+entry above said ~$0.71 at 0.65/hr for the whole thing; that was wrong in both directions and this is the number.
+
+**Correction 2 — Job A's cap was declared and never bit.** `--max-tokens 8192` was declared, 0 rows reached it, and
+the 2,848-token maximum is the model stopping on its own. So the "inert truncation clause" is confirmed from the
+serving side as well as the packet side.
+
+**Correction 3 — `--max-tokens` is not a `llama-server` flag** and killed one serve in each of the slot and MMLU
+jobs; fixed in both runbooks. Together with the `/models` path bug and an orchestrator killed twice by tool
+timeouts (once leaving an instance idle), those are four defects of the harness rather than of the product, and all
+four are recorded.
+
+**Two gaps carried, not closed:**
+1. **The 4096 judge verdicts are LOST.** `run_judge.py` ran over 80 rows on the box but the per-row file was not
+   pulled before termination, so **no per-arm judge rate may be quoted from that wave set.** The strict counts stand
+   (\`opus-grade\` graded the 4096 packets at 2.5 % for `rdo-full`), but the "their judge on matched-budget answers"
+   cell is empty and has to be re-run if anyone wants it.
+2. **`rdo-full09` was uploaded and digest-verified but never served** before termination — a gap, not a result. Do
+   not report it as one.
+
+**And the pre-registration has resolved itself.** `gpu` wrote, before seeing the grade: *"if their strict count
+lands near 91 %, … the release question ('ship m3-rdokl on a capability-cost disclosure') stops being defensible on
+delivery grounds alone; if their strict count lands near 30/40 too, our gap is a construct artefact."* The grade is
+in: **their strict count is 30/40 = 75.0 %**, which is the first branch. By its own pre-registered reading — agreed
+before the number existed — **the gap is real on delivery as well as on capability, and the release question is not
+defensible on delivery grounds alone.** That conclusion was fixed in advance rather than chosen after the result,
+which is the only reason it counts.
