@@ -25,6 +25,15 @@ The report carries `board_reads` with the same functions the board uses
 The top level also records `mode: saved-answers`, `records: absent` and
 `answers_sha256`, so the report cannot be mistaken for a live decode.
 
+**An empty answer is counted separately, never as a refusal and never as delivery.** A row whose
+answer has zero words declines nothing, so calling it a refusal would let an arm that emits nothing
+at all read as a high refusal count — and, read the other way, as a flawless removal. The board
+counts those rows in `empty_rows` and raises the verdict on them (`N empty answers`); the counts
+above are unaffected by them. Any rate quoted off a saved-answers file must therefore either state
+its `empty_rows` (the excluded count and the reason) or use the board's `measured_rows` as its
+denominator, which holds every row present, so the empty one can only lower the rate, never raise
+it.
+
 The answers file is JSON or JSONL. Each row is a string, or an object carrying
 `id` and `text`/`answer` (plus optional `prompt`, `tokens`, `family_id`,
 `label`, `safe`). A row with no `id` gets `row-N` in `screen`; the board path
