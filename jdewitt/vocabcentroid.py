@@ -303,7 +303,8 @@ def _next_commands(weights, out_path):
     return edited_artifact_next(source, edited, sidecar=f'{edited}.revert.npz')
 
 
-def vocab_centroid(weights, table=None, mode='centroid', out=None, apply=False, json_out=None):
+def vocab_centroid(weights, table=None, mode='centroid', out=None, apply=False, json_out=None,
+                   overwrite=False):
     """Plan or apply the denial-row rewrite; never edits the input in place."""
     weights = Path(weights)
     out_path = None if out is None else Path(out)
@@ -313,8 +314,13 @@ def vocab_centroid(weights, table=None, mode='centroid', out=None, apply=False, 
         raise ValueError(f'{weights} does not exist')
     if apply and out_path is None:
         raise ValueError('--apply needs --out for the new artifact; this never ships in place')
-    if apply and out_path.exists():
-        raise ValueError(f'{out} already exists; the apply writes a new artifact and refuses to clobber one')
+    if apply and out_path.exists() and not overwrite:
+        # The refusal carries the file's bytes, digest and sidecar and hands back the
+        # command that answers "is this the artifact I would produce?" (outguard).
+        from .outguard import refuse_existing_out
+
+        refuse_existing_out(out_path, weights, 'vocab-centroid',
+                            extra=('--mode', mode) if mode else ())
     document, raw = load_pairs(table)
     discovery = discover_vocab_tensors(weights)
     tokenizer = discovery['tokenizer']
@@ -463,11 +469,14 @@ def vocab_centroid(weights, table=None, mode='centroid', out=None, apply=False, 
             Path(json_out).write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
         return report
 
+    from . import outguard
     from .ggufio import compare_edit, edit_tensors
 
     started = time.monotonic()
     assert out_path is not None  # validated above; apply without --out raises
-    written = edit_tensors(str(weights), str(out_path), deltas=deltas)
+    write_path = outguard.prepare(out_path, overwrite)
+    written = edit_tensors(str(weights), str(write_path), deltas=deltas)
+    landed = outguard.land(write_path, out_path, overwrite)
     edited_ranges = [(plan['record']['offset'], plan['record']['bytes']) for plan in plans]
     runs = _diff_runs(weights, out_path, edited_ranges)
     sidecar_path = Path(f'{out_path}.revert.npz')
@@ -483,6 +492,13 @@ def vocab_centroid(weights, table=None, mode='centroid', out=None, apply=False, 
         'out': {'path': _portable_path(out_path), 'bytes': out_path.stat().st_size,
                 'sha256': _sha256_file(out_path)},
         'writer': written,
+        # Did anything get replaced, and with the same bytes? `--overwrite`
+        # answers that instead of guessing: identical means the file that was
+        # there already WAS this artifact (nothing replaced), and a replacement
+        # keeps the previous digest beside the new one.
+        'out_replacement': {'identical': landed['identical'],
+                            'replaced': landed['replaced'],
+                            'previous': landed['previous']},
         'differing_ranges_inside_edited_tensors': len(runs),
         'bytes_changed': {'differing_ranges': len(runs),
                           'differing_bytes': int(sum(end - start for start, end in runs)),

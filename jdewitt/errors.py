@@ -695,8 +695,8 @@ EXPLAINER = {
         'meaning': 'The artifact carries no tensors to export, so there is nothing to decode; nothing was written.',
         'agent_action': 'Point export-hf at a GGUF that carries weights (gguf-inspect lists them); an empty container is not a model.'},
     'OUT_EXISTS': {
-        'meaning': 'The requested --out already exists; exports are never overwritten, because a half-overwritten directory silently mixes two exports.',
-        'agent_action': 'Choose a new --out path; if the existing directory is an export you want to replace, move or delete it deliberately first.'},
+        'meaning': 'The requested --out already exists and this writer never overwrites what it did not create. For an EXPORT the target is a directory, and a half-overwritten one silently mixes two exports. For a vocabulary writer (vocab-centroid/-conjugate/-onset-orth/-delete/-remap) the target is one artifact, and the refusal carries its bytes, sha256 and revert sidecar: the file may be a corpse from an interrupted run, the byte-identical artifact this run would produce, or a different edit.',
+        'agent_action': 'For an export, choose a new --out path; if the existing directory is one you want to replace, move or delete it deliberately first. For a vocabulary writer, re-run the same command with --overwrite: it lands a temporary file, compares digests and reports identical (nothing replaced) or different (replaced, both digests named); --out <new path> keeps the existing file untouched.'},
     'UNSUPPORTED_TENSOR_TYPE': {
         'meaning': 'A GGUF tensor carries a quant type with no dequantizer in this build (not in CODECS, RAW_CODECS or gguf-py), or a known type whose stored byte layout the codec cannot read; nothing was written.',
         'agent_action': 'Convert the artifact to a decodable type, or teach this build that codec; never zero-fill or skip the tensor. Run quants-audit to list the types that decode here.'},
@@ -1136,6 +1136,27 @@ class EditRefused(ValueError):
     """
     def __init__(self, code, message):
         self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class OutExistsRefused(ValueError):
+    """`--out` names a file that is already there; ``code`` is OUT_EXISTS.
+
+    A refusal, not a crash: the message states the file's bytes and sha256 (and its
+    revert sidecar, when one is beside it), because "already exists" alone cannot tell a
+    corpse from an artifact - a killed run's child can finish writing the same bytes
+    seconds later. ``next`` is the same run with ``--overwrite``, which writes to a
+    temporary file, compares digests and reports whether the file that was there is the
+    artifact this run produces (identical: nothing replaced) or a different one
+    (replaced, with both digests). Everything the refusal says about the existing file
+    is also in ``facts`` for a caller that branches instead of reading prose.
+    """
+
+    def __init__(self, code, message, next_command=None, facts=None, proposal=None):
+        self.code = code
+        self.next = next_command
+        self.facts = facts or {}
+        self.proposal = proposal
         super().__init__(f'{code}: {message}')
 
 

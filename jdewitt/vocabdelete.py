@@ -729,6 +729,7 @@ def _maybe_write(report, json_out):
 
 
 def vocab_delete(weights, table=None, out=None, apply=False, include_byte_alphabet=False,
+                 overwrite=False,
                  json_out=None, mapping_out=None):
     """Plan (default) or apply a vocabulary deletion on a quantized artifact."""
     weights = Path(weights)
@@ -737,8 +738,10 @@ def vocab_delete(weights, table=None, out=None, apply=False, include_byte_alphab
         raise ValueError(f'{weights} does not exist')
     if apply and out_path is None:
         raise ValueError('--apply needs --out for the new artifact; this never edits the input in place')
-    if apply and out_path.exists():
-        raise ValueError(f'{out} already exists; the apply writes a new artifact and refuses to clobber one')
+    if apply and out_path.exists() and not overwrite:
+        from .outguard import refuse_existing_out
+
+        refuse_existing_out(out_path, weights, 'vocab-delete')
     table_path = Path(table) if table is not None else PACKAGED_TABLE
     document = json.loads(table_path.read_text())
     if document.get('schema') != PAIRS_SCHEMA:
@@ -982,7 +985,11 @@ def vocab_delete(weights, table=None, out=None, apply=False, include_byte_alphab
                         'offset': tensor['offset'], 'bytes': edit['bytes']})
         replacements[tensor['name']] = _row_copy_writer(scanned['data_base'] + tensor['offset'],
                                                         edit['row_bytes'], edit['kept_rows'])
-    written = _write_container(out_path, scanned, blobs, tensors, replacements, weights)
+    from . import outguard
+
+    write_path = outguard.prepare(out_path, overwrite)
+    written = _write_container(write_path, scanned, blobs, tensors, replacements, weights)
+    landed = outguard.land(write_path, out_path, overwrite)
 
     after = _scan(out_path)
     expected_changed = {'tokenizer.ggml.tokens', 'tokenizer.ggml.token_type'} | set(renumbered)
@@ -1011,8 +1018,13 @@ def vocab_delete(weights, table=None, out=None, apply=False, include_byte_alphab
     revert = revert_delete(out_path, sidecar_path, reverted_path)
     if reverted_path.exists():
         reverted_path.unlink()
-    report['apply'] = {'out': {'path': _portable_path(out_path), 'bytes': written['bytes'],
-                               'sha256': _sha256_file(out_path)},
+    report['apply'] = {
+        # Replaced or already identical: `--overwrite` answers that instead of guessing.
+        'out_replacement': {'identical': landed['identical'],
+                            'replaced': landed['replaced'],
+                            'previous': landed['previous']},
+        'out': {'path': _portable_path(out_path), 'bytes': written['bytes'],
+                'sha256': _sha256_file(out_path)},
                        'metadata': metadata, 'tokenizer': token_checks, 'tensors': tensors_identity,
                        'load': load, 'reencode': reencode, 'revert': revert, 'sidecar': sidecar,
                        'seconds': round(time.monotonic() - started, 1)}
