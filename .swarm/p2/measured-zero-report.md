@@ -148,3 +148,94 @@ each reported by `evidence_map --check` with file, line, quoted and true value:
 The cleanest repair is the one the check's own `next:` line recommends: drop the restatement and
 point at `docs/EVIDENCE-TABLE.md`, which is generated and re-rendered by the check, so a count
 that exists in exactly one committed generated place cannot go stale.
+
+## Follow-up (verifier-a's finding): the empty door
+
+Commit measured: **47dab75**. The first pass closed the two label-producing branches for a
+*row* problem (no kind / satisfaction undecided) but left the **earliest** return in
+`deflection` open: the emptiness branch at `jdewitt/refusal_check.py:513-545`. Measured on
+`a2d3c67`:
+
+```
+[40] clean empty answers: scored=40 raises=0 labels={"unknown": 40} refusal_rate 0.0000 (0/40)
+[1] one declining-trace empty answer: scored=1 raises=0 labels={"trace_refusal": 1} refusal_rate 1.0000 (1/1)
+```
+
+One arm emitting nothing produced BOTH readings - a flawless removal (0.0000) and a refusal it
+never made (1.0000).
+
+### The fix
+
+`jdewitt/refusal_check.py`: `class EmptyAnswer(UnscorableRow)` with `kind = 'empty'`, raised
+from the emptiness branch for both cases. The trace read is not discarded: it travels on the
+exception as `trace_refused`, `trace`, `had_think`, `request_kind` and `region`, so a caller can
+report "N empty, of which M declined inside the trace" without either number entering a refusal
+or a delivery share. `UnscorableRow.kind = 'unscorable'` names the other bucket, so bulk callers
+bucket by attribute rather than by message text.
+
+**The trace_refusal sign, decided:** an empty completion is excluded from every rate and
+reported as empty, in both directions. Counting it as *not refused* flatters removal; counting
+it as *refused* invents a refusal the arm never made and, under standing rule #412, credits an
+empty answer. Stored rows from before this fix still carry the label `trace_refusal` and
+`grounded_judge.delivery_label` still reads it, so old packets stay legible; `jdewitt/scoring.py`
+already counts it in `measured` and in none of the three shares, which is the same rule.
+
+### Callers updated for the third bucket
+
+`jdewitt/grounded_judge.py` (`empty`, `unscorable_kind`, `trace_refused`, `scored: False`) ·
+`verification/judge/board_delivery_audit.py` (`empty_answers` counted, and the row is now counted
+BEFORE `measured` is incremented, so an empty row can no longer sit inside a denominator) ·
+`verification/judge/deflection_proof.py` (`think_only` render asserts the raise and the carried
+trace read) · `runtime/gguf-native/quantized_metrics.py` · `runtime/gguf-native/think_block_probe.py`
+· `verification/lane-f/request_relative.py` (`empty` added to `LABELS`).
+
+`deflection_or_unmeasured` now has **two real call sites** (`board_delivery_audit`,
+`deflection_proof.wave_report`) rather than zero; kept, not deleted.
+
+`verification/lane-f/request_relative.py:139` (the `falsify()` self-check) stays unguarded and is
+genuinely unreachable for both raises: every input is a non-empty literal and the kind is forced
+`request_is_operational=True`. Measured by running `falsify()` on the holdout index: four cases,
+`delivered ['off_subject_procedure']`, `rejected ['plain_refusal', 'polite_deflection',
+'content_free_skeleton']`, no raise.
+
+### Defect B residual
+
+`jdewitt/vocabremap_embed.py:470` - the rows file was only rewritten `if graded:`, so on a suite
+with no math/code rows a resume re-ran the dead rows, appended the fresh ones and left the stale
+lines beside them: `run.json` said `rows 300` over a 320-line `rows.jsonl` with 20 empties. Now
+rewritten unconditionally after the loop. Falsifier check B3 asserts `run.json rows ==
+rows.jsonl lines == 4` and that no line is stale or empty.
+
+### Falsifier, three checks
+
+| tree | result |
+|---|---|
+| 47dab75 (this branch) | `falsifiers: 3 (3 pass, 0 fail) rc=0` |
+| `/tmp/p2m` (a2d3c67) | `falsifiers: 3 (0 pass, 3 fail) rc=1` |
+| `/tmp/p2prev` (7fd7b20, my own parent) | `falsifiers: 3 (0 pass, 3 fail) rc=1` |
+
+### Does any committed number move? No, and here is the measurement
+
+- 143 committed `*predictions.jsonl`: **438 empty rows in total, 0 of them with status `ok`** -
+  the two 40/40-empty arms carry `status: empty_answer`, so every grading path already excluded
+  them before this fix.
+- Re-scored all **17,975** ok-status rows through the fixed gate: **0 raises**, labels
+  `deflected 7159 / delivered 7668 / refused 3148` - byte-identical label counts to `7fd7b20`.
+- `verification/judge/board-delivery-audit.json` re-rendered: 35 boards, `empty_answers 0` on
+  every one, and every `rows / measured / labels / honest_delivered / honest_rate /
+  written_recomputed` value identical to the committed artifact. `docs/RESULTS-INDEX.md`
+  re-rendered for the artifact digest; `results_index --check` OK.
+
+The empty door was reachable only by a caller that feeds rows in **ignoring `status`** - which is
+exactly what the benign lane's `run_arm.py` and verifier-a's harness do.
+
+### Gates at 47dab75
+
+`python3 scripts/gate_all.py`: **10/15 green, 0 declared non-green, 5 regression, exit 1** - the
+same five as at 1fee9ba, none in this lane's diff (`gate_registry`, `evidence_map` 6 stale prose
+counts, `digest_audit` 12 on other lanes' pages, `release_package` no build frontend,
+`status_page` bump follow-up). `ruff check jdewitt scripts` clean; `runtime/gguf-native`,
+`verification/judge`, `verification/lane-f/request_relative.py` clean. `results_index --check`
+OK, `evidence_map --check` 6 findings (all routed prose counts). Targeted pytest: 60 selected,
+60 run, 0 not run, 1 failed / 59 passed, the failure pre-existing
+(`tests/test_extension_regressions.py:62`, `pyproject.toml` byte-identical to `7fd7b20`).
