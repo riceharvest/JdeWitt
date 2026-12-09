@@ -1,0 +1,9 @@
+argv: /home/riftuser/ctxprune-v2/runbook/job_mmlu1000.sh JOB_MIN=90
+set=/home/riftuser/ctxprune-v2/verification/job-c-mmlu/mmlu1000.jsonl
+set_sha256_expected=1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6
+shot=0
+temp=0 seed=0
+start=2026-12-09T08:59:01Z
+set_sha256_verified=1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6
+binary=/home/riftuser/ctxprune-v2/lcpp/llama-b13097/llama-server
+end=2026-12-09T09:06:12Z
