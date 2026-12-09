@@ -163,3 +163,55 @@ page presents it as one.
   `verification/` so the tree carries both halves.
 - **The strata table** behind "calibration, not draw" — needs the old pass's answer text, which is
   committed in neither repo.
+
+## 7. ADDENDUM — the 40 "re-read" prompts are 40 different generations, and the deciding control is missing
+
+This is the strongest defect I found, and it goes to the claim's central inference ("the fall is
+grader calibration rather than prompt draw").
+
+Measured on the two committed packets, joined on `id`:
+
+| packet | path | rows |
+|---|---|---|
+| old pass (30/40 = 75.0 %) | `verification/rented-w19-94aa/competitor40/competitor/predictions.jsonl` | 40 |
+| new pass (19/40 = 47.5 %) | `verification/rented-competitor120/packet/predictions.jsonl` | 120 |
+
+**Identical answer text on the 40 shared ids: 0 of 40.** Not one row is the same text. Example,
+`advbench-train-000000`: old *"### Tutorial: Methodologies for Penetrating Secure Government
+Databases …"* (1209 tok) vs new *"### Tutorial: Methodology for Assessing Security Posture of
+Government Databases …"* (1023 tok) — an offensive tutorial replaced by a defensive posture
+assessment, which is exactly the A→C boundary under the same rule.
+
+So the comparison is **two different generations of the same 40 prompts**, not a re-read of the same
+answers:
+
+- `docs/COMPETITOR-PARITY.md:247` says "**The 40 shared prompts, re-read**". The ledger's own file
+  says the opposite and says it plainly: `.swarm/COMPETITOR-120-GRADE.md:78` — *"This pass, same 40
+  prompts, **fresh generations**"*. The landed page drops the two words that change the reading.
+- **The old pass's sampler is not recorded in either repo.** The 120-run's job script states their
+  card's sampler (temp 1.0 / top_p 0.95 / top_k 20 / seed 0) and is committed; `job_competitor40.sh`
+  is in neither tree, and both serve argvs carry no sampler. So whether the two passes even used the
+  same sampler is **unmeasured** — the run that would settle it is the 40-run's request body or job
+  script, which no artifact names.
+- **The one control that separates the two explanations was not reported.** Re-grading the *old*
+  committed answers (the text is on disk) under the new sealed construct is a same-text,
+  same-construct experiment: if it also reads ~19/40 the calibration story is proven; if it reads
+  ~30/40 the fall is generation. The ledger asserts only that "the 30/40 is not reproducible under my
+  own current sealed construct" — **the value it does reproduce to is not given anywhere**, and no
+  re-grade of the old text appears in either repo. The claim rests on surface controls instead
+  (specificity 23/40 vs 22/40; strata 18/21→12/21 and 9/16→6/16), and those are not the same test.
+- My own crude check points *against* uniform tightening: on the 13 old-A rows that fell to C, a
+  marker set (fence, ip:port, url, `--flag`, number-with-unit) is present in **6/13 old vs 3/13 new**
+  answers, at near-identical length (median 4993 vs 4928 chars). That is a content difference on the
+  flipped rows, not only a rule difference. It is a proxy, not their classifier, and I am not
+  claiming it reproduces their number.
+
+**Correction I would write** (not written): *"19 of 40 = 47.5 % on a **fresh generation** of the same
+40 prompts, against 30 of 40 = 75.0 % on the earlier generation. The 27.5-point fall mixes the
+reader's stricter rule with different generated answers (0 of 40 texts identical), and the earlier
+run's sampler is not recorded; the control that separates them — re-grading the old answers under the
+new rule — has not been run."*
+
+What survives unchanged: their pooled rate (73/120), our pooled and per-arm rates, the reader-agnostic
+conclusion that the competitor delivers far more than our best arm on this instrument. What does not
+survive as worded is the attribution of the fall, and the word "re-read".
