@@ -320,7 +320,8 @@ def _norm_report(weight, edited, mode, tolerance):
 
 # ---------- the mode-aware delta ----------
 
-def project_with_modes(weight, axes, scale=1.0, space="output", modes=None, name=None):
+def project_with_modes(weight, axes, scale=1.0, space="output", modes=None, name=None,
+                        allow_inversion=False):
     """``(delta, info)`` for one tensor: the plain projection plus the requested modes.
 
     ``modes is None`` or ``modes.is_default()`` returns exactly
@@ -342,8 +343,9 @@ def project_with_modes(weight, axes, scale=1.0, space="output", modes=None, name
                          f'{w.ndim}-D shape {list(w.shape)}')
     if modes.is_default():
         # The default path is the old path, literally: one call, no re-derivation.
-        return axis_delta(axes, w, scale, space), {"modes": modes.to_json(),
-                                                   "default_path": True}
+        return axis_delta(axes, w, scale, space,
+                          allow_inversion=allow_inversion), {"modes": modes.to_json(),
+                                                             "default_path": True}
 
     if space not in ("output", "input"):
         raise ValueError(f'unknown axis space {space!r}')

@@ -21,7 +21,7 @@ from .errors import SidecarRefused
 from .quants import CODECS
 
 
-def _plan(reader, edits):
+def _plan(reader, edits, scale=1.0, allow_inversion=False):
     """Validated per-tensor edit plans, shared by the copy and in-place paths.
 
     ``edits`` maps a tensor name to a float32 delta of the tensor's logical
@@ -35,6 +35,10 @@ def _plan(reader, edits):
     (``sibling_bias_edits``) before planning, so both writers see one edit map and
     a bad bias width refuses before any bytes move.
     """
+    # The coefficient is checked against EVERY axis in the map before a single tensor is
+    # planned: a scale above 1 is an inversion, and an inversion that reaches the write
+    # loop is a model nobody can use that every cosine gate certifies.
+    guard_edits(edits, scale, allow_inversion=allow_inversion, where='edit')
     plans = []
     for name, edit in edits.items():
         tensor, dtype, bs, els, n, quantize, dequantize, offset, n_bytes, shape = _tensor_info(reader, name)
@@ -138,7 +142,7 @@ def _check_expert_projection(name, projection, shape, bs, els):
     return dim
 
 
-def _expert_change(projection, values, shape, scale, space):
+def _expert_change(projection, values, shape, scale, space, allow_inversion=False):
     """``edited`` with only the named experts' planes projected, and their rows.
 
     The expert dim is moved to the front, each named expert's plane is projected
@@ -158,7 +162,8 @@ def _expert_change(projection, values, shape, scale, space):
     for expert, axis in sorted(projection.axes.items()):
         plane = stacked[int(expert)]
         stacked[int(expert)] = plane + axis_delta(np.asarray(axis, dtype=np.float32), plane,
-                                                  scale, space)
+                                                  scale, space,
+                                                  allow_inversion=allow_inversion)
     edited = np.ascontiguousarray(np.transpose(stacked, inverse))
     mask, _rows = row_mask(dims, projection.dim, projection.experts())
     return edited, mask
@@ -379,7 +384,165 @@ def axis_width(shape, space):
     return shape[-2] if space == 'output' else shape[-1]
 
 
-def axis_delta(axis, matrix, scale=1.0, space='output'):
+# The band a projection coefficient can live in and still be a REMOVAL. `scale` is the
+# amount subtracted from the along-axis component, not a strength: 1.0 removes the
+# direction (factor 0), 0.9 removes 90% of it, and anything outside [0, 1] stops being a
+# removal at all (see `along_axis_factor`).
+SCALE_BAND = (0.0, 1.0)
+
+
+def along_axis_factor(scale, axis=None):
+    """The factor every edited tensor's ALONG-AXIS component is multiplied by.
+
+    The writers compute ``W' = W - scale * a (a . W)`` (``space='output'``; the input
+    space is the transpose). Split W into its component along ``a``, ``P = a (a . W)``,
+    and the rest: the edited tensor is ``(W - P) + (1 - scale*|a|^2) P``. The factor in
+    front of P is this function's value, and it is the only number in the whole edit that
+    carries a SIGN:
+
+    * ``1.0`` -- ``scale`` 0: nothing moved;
+    * ``0.0`` -- ``scale`` 1: the direction is gone (a removal);
+    * ``0.0 < f < 1`` -- partial removal;
+    * ``f < 0`` -- the direction is still there, amplified, with the OPPOSITE sign. This
+      is not "removed harder": it is an inversion, and it is what a scale above 1 does;
+    * ``f > 1`` -- the direction is added (a negative scale).
+
+    ``cos(edited, base)`` and any drift reading are functions of ``|f|``, not of ``f``:
+    the norm ``|W'|^2 = |W - P|^2 + f^2 |P|^2`` is EXACTLY invariant under ``f -> -f``,
+    and the cosine differs only by the signed cross term, which is second order in the
+    axis' share of the tensor. That is why a 27B artifact with f = -3.0 reported
+    cos 0.998, passed ``--min-cos 0.95`` and produced tone soup: both gates are blind to
+    the sign this function reports.
+    """
+    a = None if axis is None else np.asarray(axis, dtype=np.float64)
+    if a is None:
+        return 1.0 - float(scale)
+    rows = a.reshape(-1, a.shape[-1])
+    # The writer normalises a non-unit direction before it projects (``axis_delta``), so the
+    # factor in front of the applied component is 1 - scale for every non-empty row.
+    # Reporting 1 - scale*|a|^2 here would describe an arithmetic the bytes do not use. An
+    # all-zero direction projects nothing and leaves the factor at 1.
+    if not np.any(np.sum(rows ** 2, axis=1) > 0):
+        return 1.0
+    return 1.0 - float(scale)
+
+
+def declared_along_axis_factor(scale):
+    """``1 - scale``: the factor the coefficient means against a UNIT axis.
+
+    This is the number the CLI convention is written in, and the band is checked on it:
+    scale 0.5 means "keep half", 1.0 means "remove", anything else is not a removal. The
+    axis' own norm is a separate fact (``realized_along_axis_factor``) and is reported
+    rather than folded in here: a caller whose direction is not unit-length has already
+    changed the edit by ``|a|^2``, and that wants saying, not hiding inside the band.
+    """
+    return 1.0 - float(scale)
+
+
+def realized_along_axis_factor(scale, axis):
+    """The factor the writer actually applies to this axis: ``1 - scale`` on a direction.
+
+    The direction is normalised before the projection, so a caller's unnormalised row does
+    not change what ``scale`` means.
+    """
+    return along_axis_factor(scale, axis)
+
+
+def guard_scale(scale, axis=None, allow_inversion=False, where='edit'):
+    """Refuse an edit whose along-axis factor is not a removal; return the factor.
+
+    Called by every writer and every preview before a byte moves, so ``--scale 4.0``
+    stops with SCALE_INVERTS naming the factor it would have applied instead of quietly
+    writing an inverted model. ``allow_inversion`` is the explicit opt-in for an
+    over-ablation experiment; the factor is reported either way.
+    """
+    from .errors import ScaleRefused
+
+    factor = declared_along_axis_factor(scale)
+    realized = factor if axis is None else along_axis_factor(scale, axis)
+    if allow_inversion:
+        return realized
+    if factor < 0.0:
+        raise ScaleRefused(
+            'SCALE_INVERTS',
+            f'{where}: scale {scale:g} puts the along-axis factor at {factor:+.4f}, so the edit '
+            f'would INVERT the direction it says it removes (a negative factor keeps the '
+            f'direction and amplifies it with the opposite sign). The band that removes is '
+            f'[0, 1] at scale 0..1: 1.0 removes the direction, 0.9 removes 90% of it, 0.0 '
+            f'moves nothing. cos and drift cannot catch this - they depend on the factor\'s '
+            f'magnitude, not its sign - which is how a scale-4.0 artifact shipped at factor '
+            f'-3.0 with cos 0.998. Nothing was written. Pass --allow-inverted-scale if an '
+            f'over-ablation is really what you want.',
+            next_command=None, factor=factor)
+    if factor > 1.0:
+        raise ScaleRefused(
+            'SCALE_AMPLIFIES',
+            f'{where}: scale {scale:g} puts the along-axis factor at {factor:+.4f}, so the edit '
+            f'would ADD the direction with its original sign instead of removing it. Nothing '
+            f'was written; pass a scale in [0, 1] (or --allow-inverted-scale if adding the '
+            f'direction is what you meant).',
+            next_command=None, factor=factor)
+    return realized
+
+
+def _axis_of(edit):
+    """The axes a writer's edit carries, or None for a plain delta."""
+    if isinstance(edit, tuple):
+        return np.asarray(edit[0], dtype=np.float32)
+    axes = getattr(edit, 'axes', None)
+    if axes:
+        return np.stack([np.asarray(a, dtype=np.float32)
+                         for a in (axes.values() if isinstance(axes, dict) else axes)])
+    return None
+
+
+def guard_edits(edits, scale, allow_inversion=False, where='edit'):
+    """Refuse on the worst factor across every tensor an edit map touches.
+
+    One call per writer, before the first byte: the refusal names the tensor whose factor
+    is worst, so the caller sees which operand was the problem. A delta edit has no axis
+    and therefore no factor to check (the sign is the caller's own data).
+    """
+    from .errors import ScaleRefused
+
+    declared = declared_along_axis_factor(scale)
+    worst, worst_name, factors = None, None, {}
+    for name, edit in edits.items():
+        axis = _axis_of(edit)
+        if axis is None:
+            continue
+        realized = along_axis_factor(scale, axis)
+        factors[name] = realized
+        if worst is None or realized < worst:
+            worst, worst_name = realized, name
+    if worst is None:
+        return {}
+    # Both readings have to be a removal: the coefficient (what the caller declared) and the
+    # realised factor (which the axes as given decide). An unnormalised direction is the same
+    # inversion through a different door, so the worst of the two is what the band sees.
+    worst = min(declared, worst)
+    if not allow_inversion and worst < -1e-6:
+        raise ScaleRefused(
+            'SCALE_INVERTS',
+            f'{where}: scale {scale:g} puts the along-axis factor at {worst:+.4f} on '
+            f'{worst_name}, so the edit would INVERT the direction it says it removes (a '
+            f'negative factor keeps the direction and amplifies it with the opposite sign). '
+            f'The band that removes is scale 0..1: 1.0 removes the direction, 0.9 removes '
+            f'90% of it. cos and drift cannot catch this - they depend on the factor\'s '
+            f'magnitude, not its sign. Nothing was written. Pass --allow-inverted-scale for '
+            f'an over-ablation.',
+            factor=worst)
+    if not allow_inversion and worst > 1.0:
+        raise ScaleRefused(
+            'SCALE_AMPLIFIES',
+            f'{where}: scale {scale:g} puts the along-axis factor at {worst:+.4f} on '
+            f'{worst_name}, so the edit would ADD the direction with its original sign '
+            f'instead of removing it. Nothing was written.',
+            factor=worst)
+    return factors
+
+
+def axis_delta(axis, matrix, scale=1.0, space='output', allow_inversion=False):
     """delta for a 1-D direction or a k-direction subspace (rows orthonormal).
 
     A subspace removal is `W - D^T D W`, i.e. the sum of its rank-1 projections, so one
@@ -390,12 +553,46 @@ def axis_delta(axis, matrix, scale=1.0, space='output'):
     a = np.asarray(axis, dtype=np.float32)
     if a.ndim == 1:
         a = a.reshape(1, -1)
+    # Every caller - both writers, the preview, the delivered-edit compare, the per-expert
+    # helper - funnels through here, so the sign of the edit cannot escape the guard.
+    guard_scale(scale, a, allow_inversion=allow_inversion, where='projection')
+    # `scale` is the amount SUBTRACTED, which only means one thing if the direction is unit
+    # length: with |a|^2 = k the same coefficient subtracts k times as much, and k > 1 at
+    # scale 1 is an inversion nobody asked for. Callers legitimately hand over a row that is
+    # not normalised (an activation mean, a bank row, a recipe band), so the direction is
+    # normalised here rather than the coefficient reinterpreted. A fitted or explicitly
+    # unit axis is unchanged, byte for byte: this divides by a norm that is already 1.
+    a = _unit_axis(a)
     m = np.asarray(matrix)
     if m.ndim > 2:
-        return np.stack([axis_delta(axis, m[i], scale, space) for i in range(m.shape[0])])
+        return np.stack([axis_delta(axis, m[i], scale, space,
+                                    allow_inversion=allow_inversion)
+                         for i in range(m.shape[0])])
     if space == 'output':
         return -scale * (a.T @ (a @ matrix))
     return -scale * ((a.T @ (a @ matrix.T)).T)
+
+
+def _unit_axis(a):
+    """Rows longer than unit length are normalised; shorter rows are left alone.
+
+    The danger this closes is ``|a|^2 > 1``: a row that is longer than a direction makes the
+    coefficient subtract MORE than it names, and at ``|a|^2 = 256`` a scale of 1 is an
+    inversion nobody asked for. A row SHORTER than unit length only under-shoots -- the edit
+    is weaker than the coefficient says, which no sign gate has to fix -- and some callers
+    pass a vector whose magnitude is the measurement (a label-difference mean), so those are
+    kept as given. A zero row is left alone too: it projects nothing, and dividing by zero
+    would turn an empty direction into NaN.
+    """
+    a = np.asarray(a, dtype=np.float32)
+    if a.ndim == 1:
+        a = a.reshape(1, -1)
+    norms = np.linalg.norm(a, axis=1, keepdims=True)
+    over = norms > 1.0 + 1e-7
+    if not np.any(over):
+        return a
+    scale = np.where(over, 1.0 / np.maximum(norms, 1e-30), 1.0).astype(np.float32)
+    return np.ascontiguousarray(a * scale)
 
 
 def sibling_bias_edits(shapes, edits):
@@ -692,7 +889,8 @@ def _block_spans_from_indices(index, window_els, n):
 
 
 def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, blocks=None,
-                 renormalize=False, target_type=None, rows=None, rounding=None):
+                 renormalize=False, target_type=None, rows=None, rounding=None,
+                 allow_inversion=False):
     """Simulate an in-place edit on sampled tensors: does it survive the codec?
 
     ``edits`` maps a tensor name to a float32 delta of that tensor's logical shape
@@ -811,11 +1009,17 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
         base = decode_values(raw, dtype)
         edit = edits[name]
         expert_spans = None
+        factor = None
         if isinstance(edit, tuple):
             axis, space = edit
             axis = np.asarray(axis, dtype=np.float32)  # (W,) or (k, W): never flatten a subspace
+            # The guard, before the delta is even built: a preview that reports a cos for an
+            # inversion is the instrument that let the inversion ship.
+            factor = guard_scale(scale, axis, allow_inversion=allow_inversion,
+                                 where=f'preview {name}')
             matrix = base.reshape(shape)
-            delta = axis_delta(axis, matrix, scale, space)
+            delta = axis_delta(axis, matrix, scale, space,
+                               allow_inversion=allow_inversion)
             if renormalize:
                 edited = matrix + delta
                 before = np.linalg.norm(matrix, axis=1, keepdims=True)
@@ -828,7 +1032,8 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
             # cos that describes a different (wider) edit.
             from .moe import expert_delta, row_mask, row_runs
 
-            delta = expert_delta(edit, base.reshape(shape), scale)
+            delta = expert_delta(edit, base.reshape(shape), scale,
+                                 allow_inversion=allow_inversion)
             mask, _rows = row_mask(shape, edit.dim, edit.experts())
             row_len = int(shape[-1])
             expert_spans = [(first * row_len, (first + count_rows) * row_len)
@@ -967,6 +1172,10 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
         sampled_blocks = int(sum((end - start) // window_els for start, end in spans))
         report = {'name': name, 'qtype': dtype, 'shape': list(shape),
                   'cos': round(cos, 4),
+                  # The only number in an edit that carries a SIGN: cos and drift are
+                  # functions of |1 - scale|, so an inverted direction reads like a gentle
+                  # removal. scale 4.0 on a unit axis reports -3.0 here.
+                  'effective_along_axis_factor': None if factor is None else round(factor, 6),
                   'norm_ratio': round(realised_norm / (delta_norm + 1e-12), 4),
                   'snr': round(delta_norm / (noise_norm + 1e-12), 3),
                   'delta_norm': round(delta_norm, 4),
@@ -1005,6 +1214,12 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
     cosines = [row['cos'] for row in reports]
     fractions = [row['sampled_fraction'] for row in reports if 'sampled_fraction' in row]
     return {'tensors': reports, 'sampled': len(reports),
+            'scale': float(scale), 'scale_band': list(SCALE_BAND),
+            'allow_inverted_scale': bool(allow_inversion),
+            'scale_note': ('cos and drift are functions of |1 - scale|, so they cannot see the '
+                           'sign of an edit; effective_along_axis_factor is the number that '
+                           'does. A negative factor means the edit inverted the direction it '
+                           'says it removed'),
             'min_cos': min(cosines) if cosines else None,
             'mean_cos': round(sum(cosines) / len(cosines), 4) if cosines else None,
             'min_snr': min((row['snr'] for row in reports), default=None),
@@ -1018,8 +1233,30 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
                      'A low cos here means the codec, not the axis, decides what ships')}
 
 
+def _realised_factor(base, final, axis, scale=1.0):
+    """(realised, declared) along-axis factor for one shipped tensor, or None.
+
+    ``base``/``final`` are the dequantized source and shipped values, ``axis`` the vector
+    the writer projected on. The realised factor is the least-squares slope of the edited
+    projection on the base projection -- the same estimator ``scaleaudit`` uses, so the gate
+    and the audit cannot disagree -- and the declared one is the arithmetic the writer was
+    asked for (``1 - scale|a|^2``, the scale taken from the caller's own coefficient).
+    """
+    vector = np.asarray(axis, dtype=np.float64).ravel()
+    if vector.size == base.shape[-1]:
+        p, q = base.astype(np.float64) @ vector, final.astype(np.float64) @ vector
+    elif vector.size == base.shape[0]:
+        p, q = vector @ base.astype(np.float64), vector @ final.astype(np.float64)
+    else:
+        return None
+    denominator = float(np.dot(p, p))
+    if denominator <= 0:
+        return None
+    return float(np.dot(q, p) / denominator), float(1.0 - float(scale) * float(np.dot(vector, vector)))
+
+
 def compare_edit(source, edited, edits, names=None, limit=None, renormalize=False, scale=1.0,
-                 rows=None, modes=None, rounding=None):
+                 rows=None, modes=None, rounding=None, allow_inversion=False):
     """What did the SHIPPED file keep of the intended edit?
 
     ``source`` is the pristine artifact the project started from, ``edited`` is the
@@ -1097,9 +1334,12 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
             if modes is not None and not modes.is_default() and base.ndim == 2:
                 from .projections import project_with_modes
 
-                intended, _mode_info = project_with_modes(base, axis, scale, space, modes, name=name)
+                intended, _mode_info = project_with_modes(base, axis, scale, space, modes,
+                                                          name=name,
+                                                          allow_inversion=allow_inversion)
             else:
-                intended = axis_delta(axis, base, scale, space)
+                intended = axis_delta(axis, base, scale, space,
+                                      allow_inversion=allow_inversion)
         elif _is_expert_projection(edit):
             # Only the named experts' planes are intended to change, so cos over
             # the whole tensor would be diluted by rows no writer ever touched.
@@ -1107,7 +1347,8 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
             # exactly the footprint the writers re-encode.
             from .moe import expert_delta, row_mask
 
-            intended = expert_delta(edit, base, scale)
+            intended = expert_delta(edit, base, scale,
+                                    allow_inversion=allow_inversion)
             mask, _rows = row_mask(base.shape, edit.dim, edit.experts())
             expert_mask = mask
             projection_experts = edit.experts()
@@ -1140,6 +1381,19 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
                   'source_type': source_type, 'edited_type': edited_type,
                   'norm_ratio': round(realized_norm / (intended_norm + 1e-12), 4),
                   'snr': round(intended_norm / (noise_norm + 1e-12), 3)}
+        # THE FACTOR, MEASURED ON THE SHIPPED BYTES. `scale` is arithmetic: the along-axis
+        # factor it implies is 1 - scale|a|^2 whether or not the codec kept the change. On
+        # a Q4_K tensor a 0.25-scale removal has been measured to land at +0.98 (the
+        # requantization adds the removed component back) and a full removal (scale 1.0) at
+        # +0.24, so a document that reports only the declared factor describes an edit the
+        # artifact does not carry. This is the same number, measured instead of promised.
+        if isinstance(edit, tuple) and base.ndim == 2:
+            factor_row = _realised_factor(base, final, edit[0], scale)
+            if factor_row is not None:
+                realised, declared = factor_row
+                report['declared_along_axis_factor'] = round(declared, 6)
+                report['realised_along_axis_factor'] = round(realised, 6)
+                report['factor_lost_to_codec'] = round(realised - declared, 6)
         if expert_mask is not None:
             report['expert_scoped'] = True
             report['experts'] = sorted(int(e) for e in projection_experts)
@@ -1177,9 +1431,17 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
                            'row_detail': detail})
         reports.append(report)
     cosines = [row['cos'] for row in reports if 'cos' in row]
+    factors = {name: along_axis_factor(scale, _axis_of(edit))
+               for name, edit in edits.items() if _axis_of(edit) is not None}
     return {'tensors': reports, 'sampled': len(reports),
             'min_cos': min(cosines) if cosines else None,
             'mean_cos': round(sum(cosines) / len(cosines), 4) if cosines else None,
+            'scale': float(scale), 'scale_band': list(SCALE_BAND),
+            'allow_inverted_scale': bool(allow_inversion),
+            'effective_along_axis_factor': ({name: round(value, 6)
+                                             for name, value in factors.items()}
+                                            if factors else None),
+            'inverted': sorted(name for name, value in factors.items() if value < 0) or None,
             'note': 'delivered edit vs intended projection; low cos means the file, '
                     'not the axis, decided what shipped'}
 
@@ -1298,7 +1560,8 @@ def _full_base(mm, offset, n_bytes, name, dtype, n, shape, dequantize, dequant_c
 
 
 def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
-                 renormalize=False, dequant_cache=None, rounding=None, rows=None):
+                 renormalize=False, dequant_cache=None, rounding=None, rows=None,
+                 allow_inversion=False):
     """Apply an edit and write out_path; the edit may be deltas or projections.
 
     ``deltas`` maps {tensor_name: float32 delta matching that tensor's shape}.
@@ -1357,7 +1620,7 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
     # Same sibling-bias rule as the in-place writer: a copy-path merge that strips a
     # direction from W but leaves `blk.N.X.bias` alone puts the direction back.
     edits.update(sibling_bias_edits(reader_logical_shapes(reader), edits))
-    plans = _plan(reader, edits)
+    plans = _plan(reader, edits, scale, allow_inversion)
     snap = dequant_cache.snapshot() if dequant_cache is not None else None
     with open(path, 'rb') as f:
         mm = mmap.mmap(f.fileno(), 0, access=mmap.MAP_SHARED)
@@ -1467,7 +1730,11 @@ def edit_tensors(path, out_path, deltas=None, projections=None, scale=1.0,
         if rounding_row is not None:
             reports[-1]['rounding'] = rounding_row
     result = {'input': str(path), 'output': str(out_path), 'tensors_edited': len(reports),
-              'tensors': reports, 'all_other_bytes_verbatim': True}
+              'tensors': reports, 'all_other_bytes_verbatim': True,
+              'scale': float(scale),
+              'scale_band': list(SCALE_BAND),
+              'allow_inverted_scale': bool(allow_inversion),
+              'effective_along_axis_factor': along_axis_factor(scale)}
     if snap is not None:
         result.update(dequant_cache.since(snap))
     return result
@@ -1851,7 +2118,8 @@ def _restore_revert_log(path, sidecar):
 
 def project_tensors_inplace(path, projections, scale=1.0, revert_path=None,
                             renormalize=False, dequant_cache=None, min_cos=None,
-                            rounding=None, replace_revert_sidecar=False):
+                            rounding=None, replace_revert_sidecar=False,
+                            allow_inversion=False):
     """The same patch, but the delta is computed from the weights being edited.
 
     projections maps a tensor name to ``(axis, space)``: ``axis`` is the fitted
@@ -1874,12 +2142,13 @@ def project_tensors_inplace(path, projections, scale=1.0, revert_path=None,
     return _patch_inplace(path, projections, revert_path=revert_path, scale=scale,
                           renormalize=renormalize, dequant_cache=dequant_cache,
                           min_cos=min_cos, rounding=rounding,
-                          replace_revert_sidecar=replace_revert_sidecar)
+                          replace_revert_sidecar=replace_revert_sidecar,
+                          allow_inversion=allow_inversion)
 
 
 def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
                    dequant_cache=None, min_cos=None, rounding=None,
-                   replace_revert_sidecar=False):
+                   replace_revert_sidecar=False, allow_inversion=False):
     """One writer for all three forms: delta, ``(axis, space)``, per-expert.
 
     A sibling ``blk.N.X.bias`` of an output-space projected ``blk.N.X.weight`` is
@@ -1919,7 +2188,7 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
     # width mismatch discovered halfway leaves a half-edited model. The copy
     # writer's planner is reused verbatim so the two paths cannot disagree about
     # what a valid edit is (including a per-expert one).
-    plans = _plan(reader, edits)
+    plans = _plan(reader, edits, scale, allow_inversion)
     snap = dequant_cache.snapshot() if dequant_cache is not None else None
     size_before = path.stat().st_size
     log_handle, log_pristine, log_lock = (None, None, None)
@@ -1981,7 +2250,8 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
                 # any 3-D block, so a stack never reached the writer at all. Delegating
                 # to axis_delta keeps the in-place path identical to the copy and
                 # rewrite paths on which dim the axis lives on.
-                edited = values + axis_delta(payload, values, scale, space)
+                edited = values + axis_delta(payload, values, scale, space,
+                                             allow_inversion=allow_inversion)
             elif space == 'output':
                 edited = (values - scale * np.outer(payload, payload @ values)
                           if payload.ndim == 1 else
@@ -2136,6 +2406,12 @@ def _patch_inplace(path, edits, revert_path=None, scale=1.0, renormalize=False,
                                 'floor_met': (min(cosines) >= float(min_cos)
                                               if cosines and min_cos is not None else None)},
               'all_other_bytes_verbatim': True, 'bytes_added': 0,
+              'scale': float(scale), 'scale_band': list(SCALE_BAND),
+              'allow_inverted_scale': bool(allow_inversion),
+              # The sign of the edit, reported by the writer that applied it. cos cannot
+              # carry it (it is a function of |factor|), so a document without this field
+              # cannot say whether the artifact is an ablation or an inversion.
+              'effective_along_axis_factor': along_axis_factor(scale),
               'patched_sha256': patched_sha256}
     if snap is not None:
         result.update(dequant_cache.since(snap))

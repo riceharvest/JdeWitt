@@ -288,7 +288,7 @@ def test_stream_path_matches_the_inplace_writer_for_a_projection(tmp_path):
     build_fixture(theirs)
     rng = np.random.default_rng(5)
     axis = rng.normal(0, 1, 1024).astype(np.float32)
-    axis /= np.linalg.norm(axis)
+    axis /= np.linalg.norm(axis)   # a direction is unit-length (see jdewitt.ggufio.guard_scale)
 
     # The weight's output side is 256 wide, so this axis is the input side.
     edits = {'blk.0.w.weight': (axis, 'input')}
@@ -315,6 +315,7 @@ def test_a_tensor_that_cannot_fit_is_refused_by_name_and_size(tmp_path):
     from jdewitt.errors import StreamRefused
     rng = np.random.default_rng(3)
     axis = rng.normal(0, 1, 1024).astype(np.float32)
+    axis /= np.linalg.norm(axis)   # a direction is unit-length (see jdewitt.ggufio.guard_scale)
     tiny = stream.MIN_BUDGET_BYTES
     with pytest.raises(StreamRefused) as caught:
         stream.stream_apply(artifact, {'blk.0.w.weight': (axis, 'input')}, budget_bytes=tiny)
@@ -335,6 +336,7 @@ def test_the_refusal_names_every_tensor_that_cannot_fit(tmp_path):
     from jdewitt.errors import StreamRefused
     rng = np.random.default_rng(4)
     axis = rng.normal(0, 1, 1024).astype(np.float32)
+    axis /= np.linalg.norm(axis)   # a direction is unit-length (see jdewitt.ggufio.guard_scale)
     edits = {'blk.0.w.weight': (axis, 'input'), 'blk.1.w.weight': (axis, 'input')}
     with pytest.raises(StreamRefused) as caught:
         stream.stream_apply(artifact, edits, budget_bytes=stream.MIN_BUDGET_BYTES)

@@ -26,7 +26,7 @@
         ]
       },
       "strength": {
-        "attn": 1.5,
+        "attn": 0.9,
         "mlp": 0.75
       },
       "edit": {

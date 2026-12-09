@@ -82,7 +82,7 @@ def test_the_unmeasured_sentence_is_the_roadmap_copy():
                                    delivered_cos=0.9999, tensors=4)
     assert sentence.startswith('This file was **not** measured.')
     assert '`jdewitt/loop-fixture@base-rev`' in sentence
-    assert '`attn 1.5, mlp 0.75`' in sentence
+    assert '`attn 0.9, mlp 0.75`' in sentence
     assert 'delivered cos `0.9999` on `4` tensors' in sentence
     assert 'No claim is made about this model\'s answers.' in sentence
 
@@ -113,7 +113,11 @@ def test_the_card_states_the_five_facts_and_the_label(measured_job):
     card = measured_job['card']
     assert '`measured_artifact_class`' in card
     assert '`jdewitt/loop-fixture@base-rev`' in card            # base repo@rev
-    assert 'attn 1.5, mlp 0.75' in card                          # applied strength
+    # The fixture asks for 0.9 on attn, not 1.5: `scale` is the amount SUBTRACTED, so a
+    # strength above 1 puts the along-axis factor below zero (1 - 1.5 = -0.5) and the loop
+    # now REFUSES such an entry before the edit instead of shipping a mirrored model whose
+    # cosine still passes. The measured arm of this fixture is a removal, so it says so.
+    assert 'attn 0.9, mlp 0.75' in card                          # applied strength
     assert '`jdewitt/loop-fixture@base-rev` `Q4_K_M`' in card     # artifact class
     assert '`-c 4096 --parallel 4`' in card                      # config
     assert 'Delivered cos' in card and '`1.0`' in card           # delivered cos

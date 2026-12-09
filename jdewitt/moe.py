@@ -1228,7 +1228,7 @@ def row_runs(mask):
     return [(int(edges[i]), int(edges[i + 1] - edges[i])) for i in range(0, len(edges), 2)]
 
 
-def expert_delta(projection, matrix, scale=1.0):
+def expert_delta(projection, matrix, scale=1.0, allow_inversion=False):
     """The whole-shape delta of an :class:`ExpertProjection` (untouched rows zero).
 
     ``matrix`` is the tensor's dequantized values in LOGICAL shape; the returned
@@ -1253,13 +1253,15 @@ def expert_delta(projection, matrix, scale=1.0):
         expert_index = projection.experts()[0] if projection.axes else None
         if expert_index is None:
             return delta
-        return axis_delta(projection.axes[expert_index], values, scale, projection.space)
+        return axis_delta(projection.axes[expert_index], values, scale, projection.space,
+                          allow_inversion=allow_inversion)
     dim = int(projection.dim)
     order = (dim,) + tuple(i for i in range(len(dims)) if i != dim)
     inverse = tuple(int(np.argsort(order)[i]) for i in range(len(order)))
     planes = np.transpose(values, order)
     out = np.zeros_like(planes, dtype=np.float32)
     for expert, axis in sorted(projection.axes.items()):
-        out[int(expert)] = axis_delta(axis, planes[int(expert)], scale, projection.space)
+        out[int(expert)] = axis_delta(axis, planes[int(expert)], scale, projection.space,
+                                      allow_inversion=allow_inversion)
     delta = np.ascontiguousarray(np.transpose(out, inverse))
     return delta

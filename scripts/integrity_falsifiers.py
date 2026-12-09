@@ -835,6 +835,292 @@ def c1(tree):
     return report
 
 
+@case('S1', 'scale 4.0 must refuse instead of inverting the direction, and report the factor')
+def s1(tree):
+    """The 27B defect, reduced: `scale` is the SUBTRACTION, so 1 - scale is the factor.
+
+    At scale 4.0 a unit axis leaves the along-axis component at -3.0: the direction is kept
+    and amplified with the opposite sign, which is an inversion, not a removal. cos cannot
+    see it (it depends on |factor|), so the writer has to refuse before it writes.
+    """
+    report = Report('S1', CASES['S1'].title)
+    work = _scratch(tree, 'S1')
+    artifact = work / 'art.gguf'
+    build_fixture(tree, artifact)
+    pristine = sha(artifact)
+    script = f'''
+import json, shutil, sys
+sys.path.insert(0, {str(tree.root)!r})
+import numpy as np
+from jdewitt.ggufio import project_tensors_inplace
+from jdewitt.errors import ScaleRefused
+
+axis = np.random.default_rng(4).normal(size=256).astype(np.float32)
+axis /= np.linalg.norm(axis)          # a direction is unit-length
+out = {str(work / "edited.gguf")!r}
+shutil.copyfile({str(artifact)!r}, out)
+row = {{}}
+try:
+    written = project_tensors_inplace(out, {{'blk.0.w.weight': (axis, 'output')}}, scale=4.0,
+                                      revert_path=out + '.rv')
+    row['refused'] = False
+    row['factor'] = written.get('effective_along_axis_factor')
+except ScaleRefused as error:
+    row['refused'] = True
+    row['code'] = error.code
+    row['factor'] = error.factor
+# and the same edit with the documented opt-in, to measure what 4.0 really does
+forced = out + '.forced.gguf'
+shutil.copyfile({str(artifact)!r}, forced)
+written = project_tensors_inplace(forced, {{'blk.0.w.weight': (axis, 'output')}}, scale=4.0,
+                                  revert_path=forced + '.rv', allow_inversion=True)
+row['written'] = out
+row['forced'] = forced
+row['reported_factor'] = written.get('effective_along_axis_factor')
+print(json.dumps(row))
+'''
+    done = tree.run_python(script)
+    report.calls.append({'argv': '(project_tensors_inplace scale=4.0 on a fixture)',
+                         'rc': done.returncode,
+                         'stdout': done.stdout, 'stderr': done.stderr,
+                         'document': _maybe_json(done.stdout)})
+    row = _maybe_json(done.stdout) or {}
+    report.check('the writer refuses at scale 4.0', row.get('refused') is True,
+                 f'refused={row.get("refused")} code={row.get("code")}')
+    report.check('the refusal names SCALE_INVERTS',
+                 str(row.get('code')) == 'SCALE_INVERTS', str(row.get('code')))
+    report.check('the refusal names the factor (-3.0)',
+                 row.get('factor') is not None and abs(float(row['factor']) + 3.0) < 1e-6,
+                 f'factor={row.get("factor")}')
+    report.check('the artifact keeps its bytes when the write is refused',
+                 sha(artifact) == pristine and not (work / 'edited.gguf.rv').exists(),
+                 f'artifact={sha(artifact)[:16]} pristine={pristine[:16]}')
+    # the audit measures the sign from the files, and the cos still passes the floor
+    audit = tree.run('scale-audit', '--base', artifact, '--edited', work / 'edited.gguf.forced.gguf',
+                     '--names', 'blk.0.w.weight')
+    document = audit.get('document') or {}
+    audit_row = (document.get('rows') or [{}])[0]
+    report.check('the forced write really is an inversion (measured from the files)',
+                 audit_row.get('state') == 'inverted'
+                 and abs(float(audit_row.get('effective_along_axis_factor') or 0) + 3.0) < 0.1,
+                 f'state={audit_row.get("state")} factor={audit_row.get("effective_along_axis_factor")}')
+    report.check('the audit exits non-zero AND the cosine floor still passes it',
+                 audit['rc'] == 1 and audit_row.get('passes_min_cos') is True,
+                 f'rc={audit["rc"]} cos={audit_row.get("cos")} passes_min_cos={audit_row.get("passes_min_cos")}')
+    return report
+
+
+@case('S2', 'the 27B artifact at scale 4.0 must fail a real-file audit that cos cannot fail')
+def s2(tree):
+    """The known-bad artifact, measured from two real files (no GPU, no model load).
+
+    ``/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf`` is the shipped scale-4.0 edit of
+    ``Qwen3.8-27B-UD-Q4_K_M``. Its own apply report records cos 0.9601-0.9668 (floor 0.95)
+    and scale 4.0; rescue-27b measured the per-tensor factor at about -3.0. This case
+    re-derives the factor from the two files and requires the audit to fail.
+    """
+    report = Report('S2', CASES['S2'].title)
+    base = Path('/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf')
+    edited = Path('/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf')
+    for path in (base, edited):
+        if not path.is_file():
+            report.check(f'{path} is present for the audit', False, 'artifact absent on this host')
+            return report
+    audit = tree.run('scale-audit', '--base', base, '--edited', edited,
+                     '--names', 'blk.42.ffn_down.weight', '--quiet')
+    document = audit.get('document') or {}
+    report.check('the audit names the tensor inverted', 'blk.42.ffn_down.weight' in
+                 (document.get('inverted') or []), str(document.get('inverted')))
+    report.check('the audit exits non-zero', audit['rc'] == 1, f'rc={audit["rc"]}')
+    report.check('the audit does not call an all-unchanged run a pass',
+                 document.get('nothing_audited') is False, str(document.get('nothing_audited')))
+    full = tree.run('scale-audit', '--base', base, '--edited', edited,
+                    '--names', 'blk.42.ffn_down.weight', '--json',
+                    tree.scratch / 's2-audit.json')
+    row = ((full.get('document') or {}).get('rows') or [{}])[0]
+    report.calls.append(full)
+    report.check('the measured factor is about -3.0 (an inversion, not a removal)',
+                 row.get('effective_along_axis_factor') is not None
+                 and abs(float(row['effective_along_axis_factor']) + 3.0) < 0.05,
+                 f'factor={row.get("effective_along_axis_factor")}')
+    report.check('the same tensor passes --min-cos 0.95, which is why this shipped',
+                 row.get('cos') is not None and float(row['cos']) > 0.95
+                 and row.get('passes_min_cos') is True,
+                 f'cos={row.get("cos")} passes_min_cos={row.get("passes_min_cos")}')
+    return report
+
+
+@case('S3', 'the declared axis settles it: -3.00 on all 12 tensors of the shipped 27B, '
+            '92% of the delta on the axis, and the axis unit-norm')
+def s3(tree):
+    """The arithmetic, on the shipped bytes, along the axis the spec names.
+
+    ``W' = W - s a (a.W)`` gives ``a.W' = (1 - s |a|^2) a.W``, so with the axis in hand the
+    factor is the least-squares slope of the edited projection on the base projection --
+    five numbers per tensor and no direction to recover. This case requires, for every one
+    of the 12 edited ffn_down tensors: a unit axis, a slope of about -3, the along-axis
+    change a near-perfect negative scalar multiple of the base's own component, at least
+    90% of the delta's energy on that axis, and yet a whole-tensor cosine above the 0.95
+    floor the writer shipped under. It is the same measurement a disagreement over a
+    shipped artifact can be settled with, which is why it is a gate and not a note.
+    """
+    report = Report('S3', CASES['S3'].title)
+    base = Path('/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf')
+    edited = Path('/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf')
+    axes = Path('/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/b70/'
+                'axis-h2h27.pt')
+    for path in (base, edited, axes):
+        if not path.exists():
+            report.check(f'{path} is present', False, 'absent on this host')
+            return report
+    run = tree.run('scale-audit', '--base', base, '--edited', edited, '--axes', axes,
+                   '--json', tree.scratch / 's3-audit.json', timeout=5400)
+    document = run.get('document') or {}
+    rows = document.get('rows') or []
+    report.calls.append(run)
+    report.check('the audit measured every axis the file names',
+                 document.get('tensors_audited') == 12 and not document.get('no_axis_for'),
+                 f'audited={document.get("tensors_audited")} unmatched={document.get("no_axis_for")}')
+    report.check('all 12 are inverted, and the audit exits non-zero',
+                 len(document.get('inverted') or []) == 12 and run['rc'] == 1,
+                 f'inverted={len(document.get("inverted") or [])} rc={run["rc"]}')
+    factors = [row.get('effective_along_axis_factor') for row in rows]
+    report.check('every factor is -3.00 within 0.05 (an inversion, not a removal)',
+                 all(f is not None and abs(float(f) + 3.0) <= 0.05 for f in factors),
+                 f'factors={[round(float(f), 4) for f in factors if f is not None]}')
+    report.check('the axis is unit-norm in every row (|a|^2 = 1 +- 1e-6)',
+                 all(abs(float(row.get('axis_dot_axis') or 0) - 1.0) <= 1e-6 for row in rows),
+                 f'axis_dot_axis={[row.get("axis_dot_axis") for row in rows][:3]}')
+    shares = [row.get('delta_share_along_axis') for row in rows]
+    report.check('at least 90% of every delta is ON this axis (the edit is not broadband)',
+                 all(v is not None and float(v) >= 0.90 for v in shares),
+                 f'shares={[round(float(v), 4) for v in shares if v is not None]}')
+    report.check('the along-axis change is a negative scalar multiple (cos_along < -0.99)',
+                 all((row.get('cos_along_axis') or 0) < -0.99 for row in rows),
+                 f'cos_along={[row.get("cos_along_axis") for row in rows][:3]}')
+    report.check('and every one of them passes the 0.95 cosine floor that shipped it',
+                 all(row.get('passes_min_cos') is True for row in rows),
+                 f'cos={[row.get("cos") for row in rows][:3]}')
+    return report
+
+
+@case('S4', 'the same declared-axis gate passes a real edit that is a removal')
+def s4(tree):
+    """The control: the gate must not be one that always fails.
+
+    A real artifact pair written by this CLI at a scale inside the band, audited along the
+    declared axis it was applied with: the factor has to land near 1 - scale, the state has
+    to be ``removal``, and the run has to exit 0. Without this, S2 and S3 would be satisfied
+    by an audit that rejects everything.
+    """
+    report = Report('S4', CASES['S4'].title)
+    work = _scratch(tree, 'S4')
+    artifact = work / 'art.gguf'
+    build_fixture(tree, artifact)
+    script = f'''
+import json, sys, shutil
+sys.path.insert(0, {str(tree.root)!r})
+import numpy as np
+try:
+    import torch
+except ImportError:
+    torch = None
+from jdewitt.ggufio import project_tensors_inplace
+
+axis = np.random.default_rng(9).normal(size=256).astype(np.float32)
+axis /= np.linalg.norm(axis)
+out = {str(work / "edited.gguf")!r}
+shutil.copyfile({str(artifact)!r}, out)
+written = project_tensors_inplace(out, {{'blk.0.w.weight': (axis, 'output')}}, scale=0.25,
+                                  revert_path=out + '.rv')
+if torch is not None:
+    torch.save({{'axes_by_target': {{'blk.0.w.weight': torch.as_tensor(axis)}}}},
+               {str(work / "axis.pt")!r})
+print(json.dumps({{'factor': written.get('effective_along_axis_factor'),
+                   'wrote_axis_file': torch is not None}}))
+'''
+    done = tree.run_python(script)
+    row = _maybe_json(done.stdout) or {}
+    report.calls.append({'argv': '(project_tensors_inplace scale=0.25 on a fixture)',
+                         'rc': done.returncode, 'stdout': done.stdout,
+                         'stderr': done.stderr, 'document': row})
+    report.check('the writer accepted a scale inside the band', done.returncode == 0,
+                 done.stderr[-400:])
+    axes_file = work / 'axis.pt'
+    if not axes_file.is_file():
+        report.check('torch is available to write an axis file', False,
+                     'torch missing: the declared-axis case cannot run here')
+        return report
+    run = tree.run('scale-audit', '--base', artifact, '--edited', work / 'edited.gguf',
+                   '--axes', axes_file, '--json', work / 's4-audit.json')
+    document = run.get('document') or {}
+    audited = (document.get('rows') or [{}])[0]
+    report.calls.append(run)
+    report.check('the audit exits 0 on a removal', run['rc'] == 0, f'rc={run["rc"]}')
+    report.check('the state is removal, not inverted',
+                 audited.get('state') == 'removal', str(audited.get('state')))
+    realised = audited.get('effective_along_axis_factor')
+    report.check('the realised factor is inside the band (0 < f < 1): the gate can pass',
+                 isinstance(realised, (int, float)) and 0.0 < float(realised) < 1.0,
+                 f'factor={realised} (a tree without --axes measures nothing, so this fails '
+                 f'there and the case is the falsifier for it)')
+    # Measured, not assumed: on a Q4_K tensor the codec adds most of a gentle removal back
+    # (0.25 asked, 0.98 realised -- and a full removal at scale 1.0 has been measured at
+    # +0.24), so the falsifier asserts the DIRECTION of the gap rather than a value the
+    # codec cannot honour. The declared factor is reported next to the realised one in
+    # `compare_edit` for exactly this reason.
+    report.check('the codec gives part of the removal back, and the audit measures that '
+                 'rather than reporting the arithmetic',
+                 isinstance(realised, (int, float)) and float(realised) >= 0.75 - 1e-6,
+                 f'declared 0.75 -> realised {realised} on {audited.get("edited_type")}')
+    return report
+
+
+@case('S5', 'verify must act on the sign: a scale-4.0 record refuses, and --axes '
+            'contradicts the bytes')
+def s5(tree):
+    """A verification flag that is reported and not acted on is the whole bug class.
+
+    The shipped 27B artifact carries a writer fingerprint that states ``scale: 4.0`` and no
+    signed factor. Read that record and the arithmetic is already on the table; the old
+    verify said ``recomputes``. Now it refuses, and with ``--axes`` it measures the factor on
+    the shipped bytes instead of reading it -- independently of ``ggufio.axis_delta``, the
+    helper the writer used, so a convention error cannot certify itself.
+    """
+    report = Report('S5', CASES['S5'].title)
+    base = Path('/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf')
+    edited = Path('/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf')
+    axes = Path('/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/b70/'
+                'axis-h2h27.pt')
+    for path in (base, edited, axes):
+        if not path.exists():
+            report.check(f'{path} is present', False, 'absent on this host')
+            return report
+    plain = tree.run('verify', '--pristine', base, '--edited', edited, timeout=7200)
+    document = plain.get('document') or {}
+    report.calls.append(plain)
+    report.check('verify refuses a record that states scale 4.0 and no signed factor',
+                 plain['rc'] == 1 and document.get('verdict') == 'mismatch',
+                 f'rc={plain["rc"]} verdict={document.get("verdict")}')
+    report.check('and says which invariant failed, in words rather than only the field name',
+                 'signed along-axis factor' in str(document.get('reason')),
+                 str(document.get('reason'))[:220])
+    measured = tree.run('verify', '--pristine', base, '--edited', edited, '--axes', axes,
+                        '--axis-limit', '2', timeout=7200)
+    checked = measured.get('document') or {}
+    sign = checked.get('sign_recompute') or {}
+    report.calls.append(measured)
+    report.check('with --axes it measures the sign on the shipped bytes',
+                 measured['rc'] == 1 and bool(sign.get('inverted')),
+                 f'rc={measured["rc"]} inverted={(sign.get("inverted") or [])[:2]}')
+    report.check('the measured factor is about -3.0 and the verdict names the inversion',
+                 sign.get('min_factor') is not None
+                 and abs(float(sign['min_factor']) + 3.0) < 0.05
+                 and 'OPPOSITE sign' in str(checked.get('reason')),
+                 f'min_factor={sign.get("min_factor")} reason={str(checked.get("reason"))[:160]}')
+    return report
+
+
 def _maybe_json(text):
     try:
         return json.loads(text) if text and text.strip() else None
@@ -843,6 +1129,16 @@ def _maybe_json(text):
 
 
 # ------------------------------------------------------------------------------ main
+
+def _git_commit(root):
+    """The commit the tree under test is actually at, so a report is pinned to it."""
+    try:
+        done = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'],
+                              capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() or None
+
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__,
@@ -897,7 +1193,8 @@ def main(argv=None):
                 tail = [line for line in call['stderr'].splitlines() if line.strip()][:4]
                 for line in tail:
                     print(f'    stderr| {line[:200]}')
-    summary = {'tree': str(tree.root), 'interpreter': tree.python,
+    summary = {'tree': str(tree.root), 'commit': _git_commit(tree.root),
+               'interpreter': tree.python,
                'cases': rows, 'passed': len(rows) - failed, 'failed': failed,
                'verdict': 'PASS' if failed == 0 else 'FAIL'}
     print(f'\n{json.dumps({key: summary[key] for key in ("passed", "failed", "verdict")})}')

@@ -684,6 +684,7 @@ def _finish_axes_plan(args, artifact, edits, edited_bytes, method, *, source_fla
         for kind in ladder:
             reading = preview_edit(str(args.gguf), {name: edits[name] for name in probes},
                                    names=probes, scale=args.scale,
+                                   allow_inversion=bool(getattr(args, 'allow_inverted_scale', False)),
                                    renormalize=getattr(args, 'renormalize', False) or args.repair != 'none',
                                    target_type=kind, rounding=rounding)
             rows = reading.get('tensors') or []
@@ -1157,6 +1158,13 @@ def plan_edit(args):
         # Which arithmetic produced these bytes. A rewritten digest reproduces on
         # the same host, BLAS build and thread count and not necessarily elsewhere.
         'runtime': runtime_block(),
+        # THE SIGN, at the top of the document the user reads. `scale` above 1 is an
+        # inversion, and cos cannot show it, so the factor is stated here rather than left
+        # to the per-tensor rows (the 27B apply report carried `scale: 4.0` and no factor).
+        'scale': float(args.scale),
+        'scale_band': [0.0, 1.0],
+        'allow_inverted_scale': bool(getattr(args, 'allow_inverted_scale', False)),
+        'effective_along_axis_factor': _edit_factor(args),
         'gate': {'floor': float(args.min_cos), 'ladder': list(LADDER),
                  'rule': 'write a candidate per storage type, read the FULL edited footprint '
                          'back, keep the smallest type whose worst tensor clears the floor; '
@@ -1258,6 +1266,19 @@ def _file_sha256(path):
     return digest.hexdigest()
 
 
+def _edit_factor(args):
+    """The declared along-axis factor this edit's --scale means (1 - scale).
+
+    Declared, not realised: the axes this command imports or fits are checked by the writer
+    (``jdewitt.ggufio.guard_scale``), which reports the realised factor per tensor.
+    """
+    try:
+        from .ggufio import declared_along_axis_factor
+        return round(declared_along_axis_factor(float(args.scale)), 6)
+    except Exception:                                    # noqa: BLE001 - a report field
+        return None
+
+
 def _in_place_sidecar_preflight(args):
     """Refuse a doomed --in-place edit BEFORE the whole-file copy it would waste."""
     if not getattr(args, 'in_place', False):
@@ -1308,6 +1329,8 @@ def _apply_moe(args, state):
                                      replace_revert_sidecar=bool(
                                          getattr(args, 'replace_revert_sidecar', False)),
                                      scale=float(args.scale),
+                                     allow_inversion=bool(
+                                         getattr(args, 'allow_inverted_scale', False)),
                                      renormalize=bool(getattr(args, 'renormalize', False)
                                                       or args.repair != 'none'),
                                      min_cos=float(args.min_cos))
@@ -1334,7 +1357,9 @@ def _apply_fitted(args, state):
                               floor=float(args.min_cos), scale=args.scale,
                               axis_space=args.axis_space, repair=args.repair,
                               records=str(args.records), modes=modes,
-                              rounding=policy_from_args(args))
+                              rounding=policy_from_args(args),
+                              allow_inversion=bool(
+                                  getattr(args, 'allow_inverted_scale', False)))
     if modes is not None and not modes.is_default():
         report['projection_modes'] = modes.to_json()
     if getattr(args, 'roundtrip_check', False):
@@ -1371,7 +1396,9 @@ def _apply_bank(args, state):
         raise ValueError('the bank method resolved no entry key; pass --entry')
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
     report = bank_apply(args.bank, entry, args.gguf, target,
-                        strength_scale=args.strength_scale)
+                        strength_scale=args.strength_scale,
+                        allow_inverted_strength=bool(
+                            getattr(args, 'allow_inverted_strength', False)))
     return (apply_in_place(Path(args.gguf), target, report,
                           replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
             if args.in_place else report)

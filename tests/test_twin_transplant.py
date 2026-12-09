@@ -139,6 +139,10 @@ def test_revert_refuses_an_artifact_that_changed_since_the_patch(tmp_path):
     with pytest.raises(SidecarRefused, match='PARTLY REVERTED or FOREIGN') as refused:
         revert_inplace(pristine, sidecar)
     assert refused.value.code == 'SIDECAR_MISMATCH'
+    # A refusal that knows the recovery hands it back: --force is the exact, proven
+    # recovery for a mismatch (the restored bytes are re-verified against pre_edit
+    # before they land), so next must name it rather than leaving the caller stranded.
+    assert refused.value.next and '--force' in refused.value.next
     assert open(pristine, 'rb').read() == touched
     assert sidecar.exists()
 

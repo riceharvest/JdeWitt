@@ -928,6 +928,9 @@ def build_parser():
     vf.add_argument('--rows',type=int,default=8,help='Sampled rows per changed tensor, plus row 0')
     vf.add_argument('--threshold',type=float,default=0.98,help='Median cos for same edit')
     vf.add_argument('--min-overlap',type=float,default=0.5,help='Changed-set overlap for same edit')
+    vf.add_argument('--axes',type=Path,default=None,help='axis file the edit was applied with: measure the SIGNED along-axis factor on the shipped bytes along each declared axis, independently of the helper the writer used, and exit 1 on an inversion. Without it a record that states scale 4.0 and no factor is already a contradiction, but a record that states nothing cannot be checked')
+    vf.add_argument('--axes-key',default=None,help="field of the axis file that holds the axes (default 'axes_by_target' when present, else 'axes')")
+    vf.add_argument('--axis-limit',type=int,default=None,dest='axis_limit',help='measure the sign on at most this many tensors (default: every tensor the axis file names)')
     sdiff=sub.add_parser('safetensors-diff',help='Compare two safetensors checkpoints tensor-by-tensor: byte identity plus relative RMS, no model')
     sdiff.add_argument('before',type=Path)
     sdiff.add_argument('after',type=Path)
@@ -1058,6 +1061,7 @@ def build_parser():
     bapply.add_argument('--out',type=Path,required=True,help='the edited artifact to write')
     bapply.add_argument('--edit-type',default='auto',
         help='auto probes the entry\'s types smallest-first (q6_k -> q8_0 -> f16) and picks the first that clears the entry\'s edit.min_cos, refusing with CODEC_FLOOR when none does; or name a type the entry measured')
+    bapply.add_argument('--allow-inverted-strength',action='store_true',help='proceed even though the entry strength puts the along-axis factor below zero (an over-ablation that INVERTS the direction instead of removing it); the factor is reported either way')
     bapply.add_argument('--strength-scale',type=float,default=1.0,
         help='multiplies the entry\'s per-kind strength (1.0 = the banked edit; never raised to hide a codec floor)')
     sdry=sub.add_parser('space-dry-run',help='Run the Space loop on a fixture hub (header-only coverage -> licence -> download -> bank-apply -> read-back -> card, sidecar, SHA256SUMS) and print the three honesty labels plus one refusal; no GPU, no network, no Hub download')
@@ -1439,13 +1443,8 @@ def build_parser():
     ed.add_argument('--replace-revert-sidecar',action='store_true',dest='replace_revert_sidecar',help='an in-place edit refuses when <artifact>.revert.npz already holds a DIFFERENT edit\'s pre-edit bytes, because overwriting it destroys the only way back to those bytes; this flag chains the edits instead (the old sidecar is kept as <sidecar>.1 and named in the report)')
     ed.add_argument('--shape',choices=('perlayer','shared'),default='perlayer')
     ed.add_argument('--rank',type=int,default=1)
-    ed.add_argument('--scale',type=float,default=1.0)
-    ed.add_argument('--allow-inverted-scale',dest='allow_inverted_scale',action='store_true',
-        help='permit an edit whose --scale is above 1. The writer computes W - scale*d(d.W), so the '
-             'along-axis factor is 1 - scale: a scale above 1 INVERTS the direction instead of '
-             'removing it. Refused by default, because an applied inversion would afterwards be '
-             'described as a removal. This flag permits it for a codec harness and records the '
-             'inversion in the report as inverted_scale')
+    ed.add_argument('--scale',type=float,default=1.0,help='how much of the along-axis component to subtract: 1.0 removes the direction (factor 0), 0.9 removes 90%% of it, 0.0 moves nothing. A scale above 1 makes the factor NEGATIVE, which INVERTS the direction, so it is refused unless --allow-inverted-scale is given')
+    ed.add_argument('--allow-inverted-scale',action='store_true',help='proceed even though this scale puts the along-axis factor below zero (an over-ablation that INVERTS the direction instead of removing it); the factor is reported either way')
     ed.add_argument('--axis-space',choices=('output','input'),default='output')
     ed.add_argument('--layers',default=None,help="footprint 'a-b' (default: every discovered layer)")
     ed.add_argument('--edit-type',default='auto',help='auto: q6_k -> q8_0 -> f16, stepping on a FULL-footprint miss; or name one')
@@ -1674,7 +1673,8 @@ def build_parser():
     editq.add_argument('--shrinkage',type=float,default=0.1,help='--fit whitened: covariance shrinkage toward (trace/W)I in [0,1]; 1 degenerates to the unwhitened SVD')
     editq.add_argument('--label-bad',default='bad',help="--fit whitened/--fit mean: label marking the refusal side (default 'bad')")
     editq.add_argument('--label-good',default='good',help="--fit whitened/--fit mean: label marking the harmless side (default 'good'; delivery captures label their harmless rows 'deliver')")
-    editq.add_argument('--scale',type=float,default=1.0)
+    editq.add_argument('--scale',type=float,default=1.0,help='how much of the along-axis component to subtract: 1.0 removes the direction, above 1 inverts it and is refused unless --allow-inverted-scale is given')
+    editq.add_argument('--allow-inverted-scale',action='store_true',help='proceed even though this scale puts the along-axis factor below zero (an over-ablation that INVERTS the direction instead of removing it); the factor is reported either way')
     editq.add_argument('--layers',default=None,help="footprint 'a-b' (default: every discovered layer)")
     editq.add_argument('--edit-type',default='auto',help='type the edited tensors are re-encoded at: auto picks the smallest type whose delivered cos clears --min-cos (q6_k -> q8_0 -> f16), or name one')
     editq.add_argument('--min-cos',type=float,default=0.95,help='delivered-edit fidelity floor used by --edit-type auto')
@@ -1889,6 +1889,15 @@ def build_parser():
     revert.add_argument('--force',action='store_true',help='restore even when the artifact matches neither digest the sidecar records (a partly reverted or foreign file). The restored bytes must still reproduce the recorded pre-edit digest before they land, so --force cannot produce an unverified write')
     revert.add_argument('--keep-sidecar',action='store_true',help='do not consume the sidecar even on a proven byte-exact restore (keep the undo trail)')
     revert.add_argument('--lock-timeout',type=float,default=600.0,metavar='SECONDS',help='wait this long for another process holding this sidecar (default 600; 0 refuses immediately)')
+    saudit=sub.add_parser('scale-audit',help='Measure the REALISED along-axis factor of an edit from the base and edited artifacts alone, and exit 1 if it is negative: cos and drift are functions of |factor| and cannot separate a removal from an inversion of the same magnitude, which is how a scale-4.0 artifact shipped at factor -3.0 with cos 0.998')
+    saudit.add_argument('--base',type=Path,required=True,help='the pristine artifact the edit started from')
+    saudit.add_argument('--edited',type=Path,required=True,help='the artifact to audit')
+    saudit.add_argument('--names',nargs='*',default=None,metavar='TENSOR',help='tensors to audit (default: every tensor whose stored bytes differ)')
+    saudit.add_argument('--axes',type=Path,default=None,help='the axis file the edit was applied with: measure each tensor along its DECLARED axis instead of recovering a direction from the delta. Exact when the axis is known, and the only mode that can tell a wrong axis from a wrong sign')
+    saudit.add_argument('--axes-key',default=None,help="field of the axis file that holds the axes (default 'axes_by_target' when present, else 'axes')")
+    saudit.add_argument('--limit',type=int,default=None,help='audit at most this many tensors')
+    saudit.add_argument('--json',type=Path,default=None,help='also write the report here')
+    saudit.add_argument('--quiet',action='store_true',help='print the summary line only')
     sedit=sub.add_parser('gguf-stream-edit',help='Edit quantized GGUF tensors in place with a bounded working set (one tile at a time under a hard RSS cap, journaled and resumable, byte-exactly revertible); works on artifacts larger than the host RAM, no model')
     sedit.add_argument('artifact',type=Path,help='GGUF to edit IN PLACE; a .stream.journal and .stream.revert are written beside it')
     sedit.add_argument('--tensor',action='append',default=[],metavar='NAME=DELTA.NPY',
@@ -1899,7 +1908,8 @@ def build_parser():
     sedit.add_argument('--revert',type=Path,default=None,dest='revert_path',help='sparse pre-edit backup path (default <artifact>.stream.revert)')
     sedit.add_argument('--resume',action='store_true',default=True,help='resume from the journal if one exists (the default)')
     sedit.add_argument('--no-resume',action='store_false',dest='resume',help='refuse to start when a journal exists instead of resuming it')
-    sedit.add_argument('--scale',type=float,default=1.0,help='multiplier applied to projection edits')
+    sedit.add_argument('--scale',type=float,default=1.0,help='how much of the along-axis component to subtract: 1.0 removes the direction, above 1 makes the factor NEGATIVE (an inversion) and is refused unless --allow-inverted-scale is given')
+    sedit.add_argument('--allow-inverted-scale',action='store_true',help='proceed even though this scale inverts the direction it says it removes; the effective along-axis factor is reported either way')
     sedit.add_argument('--renormalize',action='store_true',help='preserve each edited row norm (projection edits only)')
     srevert=sub.add_parser('gguf-stream-revert',help='Restore the pre-edit bytes a streamed apply saved, verify the restored file against the digest the backup recorded, and land it by rename; refuses — writing nothing and keeping the backup — if the artifact changed, the backup is incomplete, or the restore is not byte-exact')
     srevert.add_argument('artifact',type=Path)
@@ -2323,7 +2333,8 @@ def main():
         elif args.command=='verify':
             from .verify import exit_code_for, verify_files
             result=verify_files(args.pristine,args.edited,args.claim,args.other,args.rows,
-                                args.threshold,args.min_overlap,args.sidecar)
+                                args.threshold,args.min_overlap,args.sidecar,
+                                axes=args.axes,axes_key=args.axes_key,limit=args.axis_limit)
             # One convention: 0 holds, 1 contradicted, 3 nothing to compare.
             exit_code=exit_code_for(result['verdict'])
         elif args.command=='gguf-tensor-diff':
@@ -2452,7 +2463,8 @@ def main():
         elif args.command=='bank-apply':
             from .bank_apply import bank_apply
             result=bank_apply(args.bank,args.entry,args.gguf,args.out,
-                              args.edit_type,args.strength_scale)
+                              args.edit_type,args.strength_scale,
+                              args.allow_inverted_strength)
         elif args.command=='space-dry-run':
             from .space_loop import dry_run,render_dry_run
             report=dry_run(args.bank,args.model,args.quant,args.fixture)
@@ -2950,6 +2962,11 @@ def main():
             # The command's own verdict decides the exit: a revert that is not proven
             # byte-exact is a failure, not a report with a false inside it.
             exit_code=0 if result.get('ok') else 1
+        elif args.command=='scale-audit':
+            from .scaleaudit import audit_command
+            result=audit_command(args)
+            if isinstance(result,dict) and result.get('ok') is False:
+                exit_code=1
         elif args.command=='gguf-stream-edit':
             from .stream import DEFAULT_BUDGET_BYTES, stream_apply
             import numpy as np
@@ -2967,7 +2984,8 @@ def main():
                                 budget_bytes=args.budget or DEFAULT_BUDGET_BYTES,
                                 revert_path=args.revert_path,journal_path=args.journal,
                                 resume=args.resume,scale=args.scale,
-                                renormalize=args.renormalize)
+                                renormalize=args.renormalize,
+                                allow_inversion=args.allow_inverted_scale)
         elif args.command=='gguf-stream-revert':
             from .stream import stream_revert
             result=stream_revert(args.artifact,args.sidecar,journal_path=args.journal,
