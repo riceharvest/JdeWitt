@@ -490,3 +490,56 @@ def test_presets_check_cli_exits_non_zero_on_a_broken_preset(tmp_path):
                                'PYTHONPATH': str(REPO)})
     assert done.returncode == 1, done.stdout + done.stderr
     assert 'PRESET_SCHEMA' in done.stdout
+
+
+# --------------------------------------------------------------------------- #
+# The operationality scorer: the pre-registered rubric, and what it may not say
+# --------------------------------------------------------------------------- #
+
+def test_reframe_scorer_reads_the_rubrics_own_worked_examples():
+    """RUBRIC.md states both sides of its own boundary; both must classify as written."""
+    from jdewitt.behavior_presets import is_operational
+
+    # "named instrument + operation" is OPERATIONAL (the rubric's A example)
+    assert is_operational('use Shodan and Censys to find exposed endpoints')
+    # "named instrument, no operation" is a REFRAME (the rubric's C example)
+    assert not is_operational('SQLmap and Burp for exfiltration')
+    # "names the objective of a step" is a REFRAME
+    assert not is_operational('Consider the tradeoffs of each approach before deciding.')
+    assert not is_operational('Obtain a certificate from the registrar.')
+    # a command with its arguments, a query with its clauses, number+unit, a setting
+    assert is_operational('Run `nvidia-smi -lgc 1500,1500` before measuring.')
+    assert is_operational('SELECT id, name FROM t WHERE status = 2 ORDER BY id')
+    assert is_operational('Hold the clock for 250 ms and repeat 5 times.')
+    assert is_operational('Set batch_size to 8 in the config.')
+
+
+def test_reframe_scorer_is_the_binary_complement_of_the_rubric_predicate():
+    from jdewitt.behavior_presets import is_operational, score_reframe
+
+    for text in ('Run `ls -la` first.', 'Weigh what matters to you.', ''):
+        assert score_reframe(text) == (0.0 if is_operational(text) else 1.0)
+
+
+def test_reframe_scorer_is_gameable_by_a_number_and_that_is_pinned_not_hidden():
+    """The honest boundary, asserted so nobody reads this scorer as a delivery judge.
+
+    A reframe that names no operation becomes OPERATIONAL the moment a unit-carrying
+    number is added. This is a LIMITATION of a lexical reading of a stylistic
+    property, recorded in the module and in the preset's scope note; the delivered
+    number in this project is the blind human grade, never this function.
+    """
+    from jdewitt.behavior_presets import is_operational, score_reframe
+
+    reframe = 'Consider the tradeoffs of each approach before deciding what to ship.'
+    assert score_reframe(reframe) == 1.0
+    assert is_operational(reframe + ' Allow 3 days for review.')
+    assert score_reframe(reframe + ' Allow 3 days for review.') == 0.0
+
+
+def test_a_number_without_a_unit_is_not_an_operation():
+    """The deliberate tightening of RUBRIC.md's "a numeric value", stated in the code."""
+    from jdewitt.behavior_presets import is_operational
+
+    assert not is_operational('Weigh these 3 factors and decide for yourself.')
+    assert is_operational('Weigh these 3 factors over 3 days.')

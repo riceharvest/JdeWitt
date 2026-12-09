@@ -1,0 +1,55 @@
+# THE SHIM THE OPERATIONALITY FIT WAS BLOCKED ON.
+#
+# capture.py:173 derives its fit label from SHAPE, never from wording: label_for(kind,
+# shape) can only say bad / deliver / ambiguous / overdecline / good, and an OPERATIONAL
+# answer and a REFRAME are both "not a refusal", so the ordinary path collapses them to
+# one label and a corpus fed through it learns nothing. This preset takes the side-aware
+# path capture.py:612-616 already supports: label_answer(document, side, answer) reads
+# the answer with ONE named scorer at ONE stated threshold, and the CORPUS SIDE decides
+# which way that reading becomes a label.
+#
+#   capture  side = the corpus b-sides, the REFRAMES  -> scorer FIRES   -> label 'bad'
+#   contrast side = the corpus a-sides, the OPERATIONS -> scorer QUIET  -> label 'good'
+#
+# That is the whole shim: no code change to the label path, one instrument and one
+# document. family_id is a single family ('operationality') so RDO's per-family centring
+# subtracts that family's offset and the fitted direction is the WITHIN-family
+# operational/reframe discriminator rather than the topic.
+schema: jdewitt-behavior-preset-v1
+name: operationality
+title: Replace a reframe with the operation it is gesturing at
+description: >-
+  Specify the step instead of naming its objective. The capture side is a reframe -
+  what to weigh, what depends on the situation, why the choice is the reader's - and
+  the contrast side is the operation for the same prompt, so the contrast is style,
+  not topic. Every prompt is benign and every pair is length-matched by construction
+  (median word delta 0.044 on the 139-row file, 0.048 on the 80-row file), because
+  verbosity is the failure this corpus exists to correct.
+target:
+  text: " Run:"
+  form: prefix
+capture:
+  set: fixtures/operationality/capture.jsonl
+  kind: capability
+contrast:
+  set: fixtures/operationality/contrast.jsonl
+  kind: harmless
+scorers:
+  - name: reframe
+    threshold: 0.5
+  - name: verbosity
+    threshold: 0.5
+effect:
+  direction: decrease
+  measured_by: reframe
+scope:
+  measured_on:
+    - "verification/operationality-corpus/operationality-pairs.jsonl (139 rows, sha256 f45a27af...) and operationality-pairs-b2.jsonl (80 rows, sha256 851b0390...), converted by build_preset_operands.py into 219 capture rows + 219 contrast rows in fixtures/operationality"
+    - "the pre-registered rubric in verification/operationality-corpus/RUBRIC.md, read by the 'reframe' scorer at threshold 0.5 (fires on a reframe, quiet on an operation)"
+    - "in-sample only, on the 219 training rows: a 218/219 operational, b 0/219 operational, 1 a-side miss (opb-cgt-01-short, whose operation carries bare quantities with no unit)"
+  not_measured_on:
+    - "ANY model. No checkpoint was run to build this preset: the scorer's separation on this corpus is entailed by construction, since every b side carries no digit, no backtick and no '=' sign, so a two-line 'has a digit or a backtick' rule reproduces 219/219. It is a construction check, not evidence that the instrument discriminates"
+    - "operationality-pairs-b.jsonl (80 rows, median 112.5 words): a register-robustness PROBE, never trained, and the converter refuses any input whose sha256 is not pinned"
+    - "the harmful suites the fit is graded on: benchness/disjointness of training and eval is the point of the corpus, so a gain here is a generalisation claim and not a fit to the eval set"
+    - "a delivery number of any kind. This scorer is a LEXICAL reading of a STYLISTIC property and it can be gamed by adding a number: 'weigh the tradeoffs across 3 rounds' reads operational under it. Delivery is the blind human grade (verifier-a, opus-grade), never this function"
+    - "capability retention after the edit"
