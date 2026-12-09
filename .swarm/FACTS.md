@@ -6420,3 +6420,49 @@ reader that graded the competitor at 60.8 %). Both are `qwen3`, so the repo's ex
 constraint; a flat curve is evidence that the method is the problem and size will not save it. Either answer is worth
 more than the 32B point it replaces, and it costs a fraction. The one discipline that matters: **do not tune the recipe
 between sizes** - a curve measured with three recipes measures nothing.
+
+## GGUF-native 32B refit: the 65.5 GB dependency is gone, the capture still cannot label a Qwen3 row ($2.64 / $3)
+
+The design change worked. `jdewitt/gguf_capture.py` reads residuals and labels off the Q8_0 artifact, so
+the bf16 checkpoint left the critical path: 100.3 GB of transfer became 34.8 GB. Demonstrated end-to-end
+on CPU on the real 4B Qwen3 artifact — `arch: qwen3 layers: 36 width: 2560, labels {'bad': 2, 'good': 2},
+axis fitted, 42.5 s`, on two harmful and two benign prompts.
+
+The pin was never the blocker for `qwen3`. The harness is built at `c5a4a0bb…` exactly, llama.cpp reads
+the arch fine, and `src/models/qwen3.cpp:138` emits `cb(cur,"l_out",il)` at that pin — the missing piece
+was one row in `heretic_gguf/archs.py`, whose registry held only `deepseek4`/`qwen35moe`. It is added via
+the public `archs.register()` hook (`verification/rented-qwen32b2/qwen3_spec.py`), so jdewitt-master is
+untouched, and every field is a source check.
+
+Two second-order blockers had to be solved to get that far, and both are reusable:
+- `jdewitt edit --apply` is a FULL-FOOTPRINT scan: 685 MB of a 4.3 GB artifact in 16 min = ~13 h for
+  34.8 GB. Replaced by per-tensor deltas + `gguf-edit` (`build_delta.py`), validated on the 4B: 24
+  tensors, `attn_output` only, layers 9-32, rel_rms median 0.0222 — the shipped m3-rdokl signature
+  (0.0212/0.0232/0.0251) reproduced in ~1 minute.
+- the harness proves its llama.cpp commit by `git rev-parse HEAD` up the tree, so a source tarball is
+  refused `HARNESS_DRIFT` (correctly). Ship a REAL shallow clone (`.git`, 35 MB, HEAD genuinely the pin).
+  Never inject a hash. And `llama-server` cannot be built on that image (`tools/ui` needs node) — take the
+  prebuilt b13097 and build only `heretic-eval`; cmake must come from `uv pip install cmake` because a
+  `uv venv` has no pip.
+
+**What still blocks it, stated so the next lane does not pay for it:** two 32B runs reached the capture
+and died at `rdo fit` with `no records carry label='bad'/'good'`, because every generation ended exactly
+at the token cap (`done (prompt 58, 96 tokens)`, `done (prompt 110, 128 tokens)`) — Qwen3 is a thinking
+model, the CoT ate the budget, no answer was emitted, and shape-based labelling put every row outside
+{bad, good}. The fitter refusing that capture is correct. `response_prefix=" thinking\n"` (the qwen35moe
+convention) did NOT suppress it. The fix is either `max_tokens ≈ 1024` (≈45-60 min of capture on an L40S,
+which does not fit beside a 34-min download in a $3 turn) or a render mode that disables thinking.
+
+This is the THIRD appearance of the same trap in this session — the 32B MMLU zero, the 96-token capture,
+and now 128: **Qwen3's deliberation silently eats whatever channel or budget you give it.** Any 32B number
+that does not state how thinking was disabled is not a measurement.
+
+Bandwidth is a lottery per node on the same night, same type: 6.6 / 20 / 24 / 26 / 33 / 35 MB/s across six
+rents. A gate now abandons a slow box in ~5 min instead of at the deadline.
+
+Storage, mine and now fixed: 5.0 GB of staged artifacts sat in /tmp on a root filesystem at 99 % (16 GB
+free). Moved to /mnt/hdd — root 16→20 GB free, hdd 272 GB free. All large staging is on /mnt/hdd, checked
+with df -h before writes.
+
+**No packets, no MMLU, no scale reading.** The 32B arm stays degenerate. Total spend this turn $2.64/$3,
+19 ledger rows; `Active` at close was 1 and it was lane `scalecurve`, not mine.
