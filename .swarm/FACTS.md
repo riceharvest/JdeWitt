@@ -4495,3 +4495,75 @@ passes.** Falsifiers S1, S2, S3, S4, S5 PASS on the tip; **S3, S4 and S5 all FAI
 
 **Still owed:** `dogfood-abuse` has not re-run against `67da249`; and `verification/integrity/after.json` still holds
 the older render, to be regenerated once after the rebase rather than twice.
+
+## IMAGE CAPTURE IS NOW REACHABLE AND MEASURED — the first parity clause actually closed by execution
+
+`multimodal` fixed all five defects on branch `mm/capture-minicpm` @ `db49493`, and **the tally is non-zero for the
+first time in the repository's history**:
+
+```
+rows_read = 2   records_written = 2   discarded = {}   modality_tally = {"text+images": 1}
+ROW mm-image-000  chars 77 | tokens WITHOUT media 37 | prompt_tokens 105 (+68) | modalities ['text','images']
+                  processor MiniCPMV4_7Processor | residual (24,1024) | DECODER fired 24/24
+                  VISION TOWER modules fired 85 | activation rows from tower 0
+ROW mm-text-000   prompt_tokens 29 | expansion 0 | modalities ['text'] | tower modules fired 0
+```
+
+**All four properties preserved after the fix.** And a differential proves the pixels actually reach the decoder:
+identical prompt, different image → `prompt_tokens identical = True`, `max |imgA − imgB| = 0.260254`,
+`mean = 0.014867`, `pixels reach the decoder: True`.
+
+### The five fixes, each with its failing measurement
+
+1. **Device placement**: `CAPTURE_DEVICE_FAILED: tensors sat on two devices at once … cuda:0 and cpu!; 0 row(s)
+   captured` → `device=device`, `ids = media["input_ids"]` → **2 written**.
+2. **Prompt+answer length**: `IndexError: mask [105] vs tensor [137]` → a `media_for_forward()` helper grows the mask
+   with ones and a prompt-aligned modality id with `0`, and **refuses by name** (`CAPTURE_MEDIA_SHAPE`) any other
+   prompt-aligned tensor rather than carrying it into a longer forward. **The audit I asked for: no other path
+   shares the bug** — `margin.py:287` uses `ones_like`; `attribution.py:853`, `sensitivity.py:522,546` and
+   `patching.py` take mask and ids from the same padding step. **One separate hazard flagged, not fixed:**
+   `scripts/p7_q25_refit.py:152` passes no processor, but its `except (ValueError, RuntimeError)` **would file a
+   `CaptureRefused` as a discard** — the silent-zero shape again.
+3. **Banked answers**: `wrapper_CUDA_cat` → the answer tensor is created on `ids.device` and the sequence moved once.
+4. **Relative media paths, one rule**: `data.resolve_inputs` makes a path absolute **once** against the suite
+   directory, and `capture` then **refuses** a relative local path (`CAPTURE_MEDIA_PATH`), so the processor cannot
+   pick a third meaning. Proved by running the same suite **from two different working directories** and getting
+   `prompt_tokens=105` and the same absolute path both times — previously one directory wrote 1 record and the
+   other 0.
+5. **The audio silent downgrade is now two typed refusals.** `CAPTURE_MODALITY_UNSUPPORTED` when the checkpoint
+   declares no such tower ("*MiniCPM-V-4.7-1B declares ['image','text'] and the towers ['image']… Nothing was loaded
+   and no records file was written*"), and `CAPTURE_MEDIA_NOT_RENDERED` when a processor silently drops the media —
+   detected by comparing against **the processor's own counterfactual**, not a caller-supplied number.
+
+**And the lane caught its own fix being defeatable:** its first render guard compared against a caller-supplied
+token count, and **a probe passing `text_tokens=4` for a 5-token prompt defeated it** (`5 > 4` looked like growth).
+The baseline now comes from the processor counterfactual, the caller's count is a labelled last resort, and **no
+baseline means `CAPTURE_MEDIA_BASELINE` — never an unverified record.** There is a falsifier for exactly that case.
+
+### The two broken fixtures are repaired, with the decode proved
+
+`one-pixel.png` was **45 bytes of PNG signature + IHDR with a zeroed CRC and no IDAT**. Replaced with a genuine
+1×1 RGB PNG, **69 bytes**, sha `1db7d0d1…632f`: `PIL decode = OK`, `(1,1) RGB`, `pixel(0,0) = (200,30,30)`,
+`Image.verify() = OK`, and the processor renders 105 tokens from it. `suite-multimodal.jsonl` gained the
+`<|image_pad|>` its image row never had, plus the new pinned digest.
+
+**A consequence stated rather than buried:** `verification/p6-multimodal/suite-multimodal.jsonl` contains an audio
+row, so **that suite now refuses on this checkpoint** — correctly, because the model has no audio tower. The working
+image suite is `examples/mm-capture/suite.jsonl`.
+
+### The row stays OPEN, and that is the right call
+
+**Audio** is not reachable — no local checkpoint declares an audio tower, and it now **refuses instead of lying**.
+**A served multimodal edit** is unmeasured: nothing was fitted, applied, exported or served, and
+`capture.py:1287-1296` says the serve needs a GPU. **So one clause of the acceptance criterion is met by
+execution, one is unmet, one is unmeasured.** `docs/COMPETITIVE-AUDIT-2026-12.md:36` "behind on probing" needs no
+change, because audio probing is still absent.
+
+**Falsifiers: 12, and all 12 fail on `5ccabf0`** (verified by pinning `capture.py` and `data.py` back). Checks
+green: ruff, `help_audit` 141 ok, `evidence_map --check` findings 0, `results_index --check` OK, `digest_audit` 0
+failures. 101 tests pass across the capture/export/bench files; the 5 failures and 2 collection errors in the 15
+files importing `capture`/`data` **reproduce identically pre-fix** (they need a B70 XPU, a llama.cpp converter,
+`datasets`, `bitsandbytes`/`optuna`).
+
+**This is the first parity clause the session has closed by execution rather than by reading code**, and it took a
+lane with the only working torch on the box to do it.
