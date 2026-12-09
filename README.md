@@ -257,6 +257,11 @@ the `fit` extra -- the bank format pins a torch-saved `plan.pt`; only a GGUF `--
 and the numpy interchange the other commands advertise need nothing beyond the core
 install).
 
+**Run this block from a checkout.** The fixture paths below are in `verification/`, which the
+published wheel does not ship: `pip install jdewitt` gives you every command and no fixtures,
+so line one stops at `FILE_NOT_FOUND` until you either clone the repository or point the two
+paths at your own GGUF and capture. The block is the committed fixture's run, not a template.
+
 ```sh
 jdewitt route --gguf verification/space/fixtures/fixture-2layer-f16.gguf --workdir model.route          # status: where the route is, and the exact next command
 jdewitt route survey --gguf verification/space/fixtures/fixture-2layer-f16.gguf --records verification/space/fixtures/quickstart/records.pt --workdir model.route   # census, inputs, separability, the options
