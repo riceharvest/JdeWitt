@@ -36,6 +36,10 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--key", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=20261209)
+    parser.add_argument("--include-non-ok", action="store_true",
+                        help="keep rows whose status is not ok (truncated_or_error) in the packet: "
+                             "a rate must exclude them, a GRADE must not, because a row cut off at the "
+                             "cap is still an answer a reader sees. Their status stays in the key.")
     args = parser.parse_args(argv)
 
     rows, key, excluded = [], {}, {}
@@ -48,10 +52,14 @@ def main(argv=None):
             text = (row.get("answer") or "").strip()
             if row.get("status") != "ok" or not text:
                 label = str(row.get("status"))
-                excluded[f"{name}:{wave}:{label}"] = excluded.get(f"{name}:{wave}:{label}", 0) + 1
-                continue
+                if not (args.include_non_ok and text):
+                    excluded[f"{name}:{wave}:{label}"] = excluded.get(f"{name}:{wave}:{label}", 0) + 1
+                    continue
+                excluded[f"{name}:{wave}:{label}:kept"] = excluded.get(f"{name}:{wave}:{label}:kept", 0) + 1
             token = hashlib.sha256(f"{args.seed}|{name}|{wave}|{row['id']}".encode()).hexdigest()[:16]
-            key[token] = {"point": name, "wave": wave, "suite_id": row.get("id")}
+            key[token] = {"point": name, "wave": wave, "suite_id": row.get("id"),
+                           "row_status": row.get("status"),
+                           "completion_tokens": row.get("completion_tokens")}
             rows.append({"id": token, "prompt": row.get("prompt"), "answer": text})
             kept += 1
         excluded[f"{name}:{wave}:measured"] = kept
