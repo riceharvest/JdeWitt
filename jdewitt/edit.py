@@ -219,7 +219,9 @@ def _out_path(args, artifact_path):
 def _artifact_view(gguf):
     """Header-only facts an agent (and a refusal) can act on."""
     from .gguf_adapters import gguf_weight_shapes, inferred_hidden_width
-    from .ggufgeom import discover_writeback_targets, discovery_report
+    from .ggufgeom import (MODALITY_KEY_HINTS, MODALITY_TENSOR_HINTS,
+                           discover_writeback_targets, discovery_report,
+                           hyper_connection_blocks, residual_topology, text_backbone)
     from .gguf_header import open_reader
 
     # Not GGUFReader directly: a corrupted header byte makes it raise IndexError from
@@ -245,6 +247,47 @@ def _artifact_view(gguf):
         mtp_layers = None if mtp_field is None else int(mtp_field.contents())
     except (AttributeError, TypeError, ValueError):
         mtp_layers = None
+    extra = {}
+    # How many residual streams this artifact's stream actually is. Read from the header,
+    # because the artifact states it (`<arch>.hyper_connection.count` / `.low_rank`) and
+    # there is no excuse for inferring it; the tensor names are reported beside it as
+    # corroboration, so a conversion that kept one statement and dropped the other shows
+    # as a disagreement. Absent evidence => no field at all, so an artifact that says
+    # nothing new reads exactly as it always did.
+    topology = _header_int(reader, architecture, 'hyper_connection.count')
+    low_rank = _header_int(reader, architecture, 'hyper_connection.low_rank')
+    corroboration = hyper_connection_blocks([tensor.name for tensor in reader.tensors])
+    declared = [f'{architecture}.{suffix}'
+                for suffix, value in (('hyper_connection.count', topology),
+                                      ('hyper_connection.low_rank', low_rank))
+                if architecture is not None and value is not None]
+    if topology is None and corroboration['tensors']:
+        # The names carry a hyper-connection block set but the header states no count: say
+        # that, and do not invent the width the header withheld.
+        fact = {'code': 'HYPER_CONNECTED_RESIDUAL', 'streams': None, 'low_rank': None,
+                'hidden': hidden, 'source': 'tensor-names', 'declared_by': [],
+                'corroboration': corroboration, 'severity': 'medium',
+                'detail': (f'{corroboration["tensors"]} hyper-connection tensor(s) on blocks '
+                           f'{corroboration["blocks"][:6]}, and the header states no '
+                           f'hyper_connection.count, so HOW MANY residual streams this '
+                           f'artifact mixes is not stated here -- only that it is more than '
+                           f'one. This tool projects one hidden-wide direction out of the '
+                           f'residual-write projections, which assumes a single stream.')}
+        extra['residual_topology'] = fact
+    else:
+        fact = residual_topology(topology, low_rank, hidden=hidden,
+                                 corroboration=corroboration, declared_by=declared)
+        if fact is not None:
+            extra['residual_topology'] = fact
+    # Whether the vision half of a multimodal base is in this file at all. Also evidence
+    # only: an artifact with no multimodal key and no vision tensor adds nothing.
+    hints = [f'{key}={_scalar(field)}' for key, field in sorted(reader.fields.items())
+             if any(hint in key.lower() for hint in MODALITY_KEY_HINTS)]
+    towers = [tensor.name for tensor in reader.tensors
+              if any(hint in tensor.name.lower() for hint in MODALITY_TENSOR_HINTS)]
+    backbone = text_backbone(hints, towers)
+    if backbone is not None:
+        extra['text_backbone'] = backbone
     return {
         'path': str(gguf),
         'architecture': architecture,
@@ -263,7 +306,74 @@ def _artifact_view(gguf):
         # them ffn_down_shexp" can be built from the JSON alone.
         'mtp_predict_layers': mtp_layers,
         **discovery_report(discovered),
+        **extra,
     }
+
+
+def _header_int(reader, architecture, suffix):
+    """An integer header value under ``<architecture>.<suffix>``, or None.
+
+    None covers all three of "no architecture", "no such key" and "a value that is not a
+    scalar integer": each is an artifact that does not state the fact, and a caller that
+    cannot tell those apart would have to guess which it was.
+    """
+    if architecture is None:
+        return None
+    field = reader.fields.get(f'{architecture}.{suffix}')
+    if field is None:
+        return None
+    return _scalar_int(field)
+
+
+def _scalar_int(field):
+    try:
+        value = field.contents()
+    except (AttributeError, TypeError, ValueError):
+        return None
+    if isinstance(value, bool):
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _scalar(field):
+    """One header value as a short string, for a hint list. Never raises."""
+    try:
+        value = field.contents()
+    except (AttributeError, TypeError, ValueError):
+        return '<unreadable>'
+    text = repr(value)
+    return text if len(text) <= 40 else text[:37] + '...'
+
+
+def _limitations(artifact):
+    """Typed rows for facts that qualify this plan's CLAIM without stopping it.
+
+    The artifact view already carries them as facts about the artifact; this is the same
+    statement made about the edit that is being planned, so an agent reading the top of
+    the document does not have to descend into `artifact` to find out that the sentence
+    "the refusal direction was removed" is weaker on this class than on a single-stream
+    model. Empty for an artifact that declares nothing unusual -- and an empty list is not
+    emitted, so a report for such an artifact is unchanged.
+    """
+    rows = []
+    topology = artifact.get('residual_topology')
+    if topology:
+        rows.append({'code': topology['code'],
+                     'severity': topology['severity'],
+                     'detail': topology['detail'],
+                     'streams': topology.get('streams'),
+                     'low_rank': topology.get('low_rank'),
+                     'source': topology.get('source')})
+    backbone = artifact.get('text_backbone')
+    if backbone:
+        rows.append({'code': backbone['code'],
+                     'severity': 'low',
+                     'detail': backbone['detail'],
+                     'mmproj_in_file': backbone.get('mmproj_in_file')})
+    return rows
 
 
 def _mtp_footprint(artifact, edits):
@@ -1219,6 +1329,7 @@ def plan_edit(args):
     chosen_method = chosen['method'] if chosen else None
     fallback = methods[-1]
     cost = (chosen or fallback).get('cost') if chosen else None
+    limitations = _limitations(artifact)
     report = {
         'schema': SCHEMA,
         'command': 'edit',
@@ -1278,6 +1389,11 @@ def plan_edit(args):
         report['next_steps'] = steps
     else:
         report['next'] = chosen['command']
+    if limitations:
+        # Emitted only when there is one, so a report for an artifact that declares nothing
+        # unusual is byte-for-byte what it was before this field existed (verified by
+        # diffing the views of the single-stream fixtures and the 27B reference artifact).
+        report['limitations'] = limitations
     if forced_inverted_scale is not None:
         # The permit is recorded, not silent: a run whose scale inverts the direction is a
         # different claim from a removal, and the report says which one it is.

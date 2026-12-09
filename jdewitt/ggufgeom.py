@@ -145,6 +145,97 @@ def mtp_blocks(shapes):
 # (`--layers 0-39` on a 41-block artifact), which the plan then reports as its footprint.
 MTP_POLICY = 'included'
 
+# The header keys an artifact states its residual TOPOLOGY with, as the suffix half of
+# `<architecture>.<suffix>`. llama.cpp's qwen4 spelling (checked against
+# Qwen4-35B-A3B-uncensored-Q4_K_M.gguf, qwen4exp) is:
+#
+#   qwen4exp.hyper_connection.count    = 4     how many residual streams there are
+#   qwen4exp.hyper_connection.low_rank = 256   the rank of the map that MIXES them
+#
+# Both matter: count 4 with hidden 2048 and low_rank 256 is not four independent streams
+# running side by side, it is one 4-wide bundle mixed through a rank-256 matrix -- so a
+# direction fitted on a single hidden-wide vector is a direction in the bundle's mean, and
+# the edit below projects it out of every writer of that bundle. Reported by
+# `residual_topology`, never guessed: the keys are read, and an artifact that states
+# neither them nor any other evidence produces no such field at all.
+HYPER_CONNECTION_KEYS = ('hyper_connection.count', 'hyper_connection.low_rank')
+
+# What the fields of the fact mean, kept next to the code that emits it because a report
+# that prints `hc=4` and stops tells a reader nothing about the operation it qualifies.
+RESIDUAL_TOPOLOGY_CODE = 'HYPER_CONNECTED_RESIDUAL'
+
+
+def hyper_connection_blocks(shapes):
+    """``{'blocks': [...], 'tensors': n}`` from hyper-connection tensor NAMES.
+
+    Corroboration for the header, not the source of truth for it: `blk.<n>.hc_*` is where
+    this family keeps the per-block stream mixing, and `output_hc_*` is the top-level one.
+    A conversion that dropped the header keys but kept the tensors still shows up here,
+    which is why both are reported.
+    """
+    blocks, count = set(), 0
+    for name in shapes:
+        parts = name.split('.')
+        block_level = len(parts) > 2 and parts[0] == 'blk' and parts[2].startswith('hc_')
+        top_level = parts[0].startswith('output_hc')
+        if not (block_level or top_level):
+            continue
+        count += 1
+        if block_level:
+            blocks.add(int(parts[1]))
+    return {'blocks': sorted(blocks), 'tensors': count}
+
+
+def residual_topology(streams, low_rank=None, *, hidden=None, corroboration=None,
+                      declared_by=(), source='header'):
+    """The stated fact about a residual stream that is more than one stream, or None.
+
+    None when ``streams`` is None or 1 -- an artifact that declares one stream, or says
+    nothing, gets no field and therefore no change to its report at all.
+
+    ``streams`` is the declared count (``hyper_connection.count``); ``low_rank`` the rank
+    of the mixing map; ``hidden`` the residual width the edit projects in; ``corroboration``
+    is :func:`hyper_connection_blocks` output; ``source`` says whether the count came from
+    the header or only from tensor names. The detail sentence is what a reader acts on, so
+    it names the asymmetry rather than the number: this tool's removal is a projection in
+    ONE hidden-wide residual space, the HF capture path for the same family reduces the
+    bundle by averaging the streams (``jdewitt/hf.py:residual_vector``,
+    ``rows.reshape(..., streams, width).mean(dim=1)``), and
+    ``docs/upstream-and-architectures.md`` calls that averaging "an experimental adapter,
+    not a quality guarantee".
+    """
+    if streams is None or int(streams) < 2:
+        return None
+    streams = int(streams)
+    low_rank = None if low_rank is None else int(low_rank)
+    mixing = (f'mixed through a rank-{low_rank} low-rank map' if low_rank
+              else 'with no declared mixing rank')
+    bundle = (f'{streams} residual streams ({mixing}), not {streams} independent streams'
+              if streams != 1 else 'one residual stream')
+    detail = (
+        f'this artifact declares {bundle}'
+        + (f' across a {int(hidden)}-wide residual' if hidden else '')
+        + f'. [{" ".join(declared_by)}] This tool removes a refusal direction by projecting '
+          f'ONE hidden-wide vector out of the residual-write projections, which assumes a '
+          f'single stream; on this class the captured direction is a direction in the '
+          f"bundle's mean and the removal is exact per tensor but weaker as a claim about "
+          f'the model. The HF path for the same family states the same limit and reduces the '
+          f'bundle by averaging the streams (jdewitt/hf.py:residual_vector, '
+          f'rows.reshape(..., streams, width).mean(dim=1)); docs/upstream-and-architectures.md '
+          f'calls that "an experimental adapter, not a quality guarantee". The edit here is '
+          f'well defined and the codec gate still applies in full -- what is weaker is the '
+          'sentence "the refusal direction was removed from this model\'s residual '
+          'stream".')
+    return {'code': RESIDUAL_TOPOLOGY_CODE,
+            'streams': streams,
+            'low_rank': low_rank,
+            'hidden': None if hidden is None else int(hidden),
+            'source': source,
+            'declared_by': list(declared_by),
+            'corroboration': corroboration or {'blocks': [], 'tensors': 0},
+            'severity': 'medium',
+            'detail': detail}
+
 # How many names a report prints before it stops. The cap is a display decision, so it
 # lives here once instead of as a `[:8]` at each call site, and it is never the whole
 # answer: `discovery_report` prints the counts beside it, because a bare
@@ -180,6 +271,53 @@ def writeback_tally(names):
         suffix = writeback_suffix(name)
         counts[suffix] = counts.get(suffix, 0) + 1
     return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
+
+
+# Multimodal metadata, and the one thing an artifact of a multimodal base can say about
+# itself: whether the vision half is in this file. `TEXT_BACKBONE_ONLY` is the code because
+# that is the claim an edit here can make -- "we edited the model" and "we edited the text
+# backbone of a multimodal model" are different sentences and a reader should not have to
+# work out which one applies.
+TEXT_BACKBONE_CODE = 'TEXT_BACKBONE_ONLY'
+MODALITY_KEY_HINTS = ('vision', 'mmproj', 'image', 'multimodal', 'video')
+MODALITY_TENSOR_HINTS = ('vision', 'mmproj', 'patch_embd', 'v.blk', 'v.position')
+
+
+def text_backbone(modality_hints, vision_tensors):
+    """The stated fact that a file is (or is not) a text backbone, or None.
+
+    None when nothing multimodal is in the header or the tensor table: an artifact with no
+    such evidence gets no field and therefore no change to its report.
+
+    ``modality_hints`` are the header key=value pairs that mention a modality;
+    ``vision_tensors`` are the tensor names that belong to a vision tower. A GGUF that
+    carries multimodal *metadata* but no vision tensor is a text backbone whose other half
+    was shipped separately -- which is a different artifact from the multimodal model a
+    reader may have in mind, and worth one sentence rather than an inference.
+    """
+    hints = [str(hint) for hint in (modality_hints or [])]
+    towers = sorted(str(name) for name in (vision_tensors or []))
+    if not hints and not towers:
+        return None
+    if towers:
+        detail = (f'this file carries {len(towers)} vision-tower tensor(s) (for example '
+                  f'{towers[:3]}) and {len(hints)} multimodal header hint(s) '
+                  f'{[hint for hint in hints[:4]]}. The writeback footprint is the text '
+                  f'blocks only, so an edit here is an edit of the text backbone and the '
+                  f'vision tower is left exactly as it was.')
+    else:
+        detail = (f'the header carries multimodal metadata {[hint for hint in hints[:4]]} '
+                  f'and the tensor table carries no vision tower, no mmproj key and no '
+                  f'tensor outside the text blocks and their embeddings. An edit of this '
+                  f'file is an edit of the TEXT BACKBONE only; a conversion that ships the '
+                  f'vision half as a separate mmproj artifact is not part of this file and '
+                  f'is not covered by any claim about this edit.')
+    return {'code': TEXT_BACKBONE_CODE,
+            'multimodal_hints': hints,
+            'vision_tensors': len(towers),
+            'mmproj_in_file': any('mmproj' in name.lower() for name in towers)
+                              or any('mmproj' in hint.lower() for hint in hints),
+            'detail': detail}
 
 
 def discovery_report(discovered, limit=DISPLAY_LIMIT):

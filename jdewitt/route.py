@@ -1479,6 +1479,17 @@ def _risks_from_inputs(view, census, evidence, workdir=None, artifact=None):
                            f'{total} hidden-wide tensors are not residual-write names and will '
                            f'not be edited ({by_suffix or "suffixes unavailable"}); at most six '
                            f'named: {unmapped[:6]}'))
+    # A fact about the artifact that qualifies the CLAIM rather than the bytes: the same
+    # rows `edit` reports, raised here so an agent that surveys before it plans cannot miss
+    # them. Absent for an artifact that declares nothing of the sort, which is why the test
+    # double with a bare dict needs no change.
+    topology = view.get('residual_topology')
+    if topology:
+        risks.append(_risk(topology['code'], topology.get('severity') or 'medium',
+                           topology['detail']))
+    backbone = view.get('text_backbone')
+    if backbone:
+        risks.append(_risk(backbone['code'], 'low', backbone['detail']))
     records = evidence.get('records')
     if records:
         if not records.get('ready'):
