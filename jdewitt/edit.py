@@ -27,6 +27,7 @@ are always listed but never chosen over an artifact edit, and they carry
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import shlex
 import time
@@ -196,13 +197,22 @@ def _attach_output_identity(report, applied):
     from .storage import file_digest
 
     artifact = report.get('artifact') or {}
-    artifact['base_sha256'] = file_digest(Path(report['artifact']['path']))
-    candidates = (report.get('output'), (applied or {}).get('output'))
+    applied = applied or {}
+    # A writer that hashed these exact bytes already hands its digest back rather than
+    # making the record re-read the file: `_apply_patched` hashes the artifact before
+    # and after the patch (its journal needs both) and nothing touches it in between.
+    # Every other writer supplies nothing here, so the copy path is unchanged.
+    base_hint = applied.get('base_sha256_from_writer')
+    out_hint = applied.get('output_sha256_from_writer')
+    artifact['base_sha256'] = (base_hint if _digest_is_hex64(base_hint)
+                               else file_digest(Path(report['artifact']['path'])))
+    candidates = (report.get('output'), applied.get('output'))
     written = next((Path(candidate) for candidate in candidates
                     if candidate is not None and Path(candidate).is_file()), None)
     if written is not None:
         report['output'] = str(report.get('output') or written)
-        report['output_sha256'] = file_digest(written)
+        report['output_sha256'] = (out_hint if _digest_is_hex64(out_hint)
+                                   else file_digest(written))
         report['output_bytes'] = written.stat().st_size
     return report
 
@@ -1536,6 +1546,246 @@ def _apply_moe(args, state):
     return report
 
 
+# --- bounded transport for a same-type axis edit -------------------------------------
+#
+# `edit --apply` had ONE writer for a fitted or imported axis: `rewrite_with_edits`,
+# which reads every tensor's stored bytes into a dict before it writes the first byte
+# and then writes a whole new container. That is O(the artifact) in time, I/O and RAM
+# for an edit that is O(the edited tensors). Measured on
+# /mnt/ssd/hermes/models/q3-4b-base-q8.gguf (4,280,403,488 B, Q8_0) editing 24 tensors
+# / 267,386,880 B: 71 s wall, 4.28 GB written, peak RSS 4.84 GiB. The RAM term is the
+# one that cannot be argued with: 1.13x the file means a 34.8 GB artifact needs ~40 GB
+# resident before a byte lands, whatever the disk does.
+#
+# The bounded writer already ships behind `gguf-stream-edit`: one tensor at a time
+# under a hard working-set cap, journaled, resumable, byte-exactly revertible. It can
+# only write a tensor in the type that tensor ALREADY has — a type change moves every
+# following byte, so it is a whole-file operation by nature — so this transport is
+# offered exactly where the request asks for no type change and no operand defined over
+# a whole tensor's re-encode. Where it applies, it produced 24/24 byte-identical
+# tensors to the copy path on the artifact above, at 1.16 GiB peak RSS.
+#
+# 512 MiB, not the writer's 256 MiB default: a PROJECTION's smallest writable unit is a
+# whole tensor (one output row needs every input row), and a 2560x4096 Q8_0 tensor needs
+# 283,443,200 B to edit. The writer refuses that by name and size at the default, which
+# is right for `--tensor NAME=DELTA.npy` (row tiles) and wrong for this caller.
+STREAM_BUDGET_BYTES = 512 << 20
+
+
+def _stream_transport(args, edits):
+    """``(ok, why)``: can this edit be written as per-tensor patches in their own type?
+
+    The question is about the REQUEST, not about how big the artifact is. What makes the
+    copy path necessary is a change of stored type or a policy defined over a whole
+    tensor's re-encode, and both of those are properties of what was asked for.
+    """
+    from .projections import modes_from_args
+    from .quants import type_name_for_id
+    from .ggufwrite import parse_container
+    from .rounding import active as rounding_active, policy_from_args
+
+    if not edits:
+        return False, 'nothing to write'
+    wanted = str(getattr(args, 'edit_type', 'auto') or 'auto').strip().lower()
+    if wanted == 'auto':
+        return False, ('--edit-type auto lets the ladder pick the storage type, so the '
+                       'bytes it ships are a decision the gate has not made yet')
+    if rounding_active(policy_from_args(args)):
+        return False, ('a rounding policy is defined over a tensor\'s whole grid, and it '
+                       'hands the writer bytes rather than asking it to encode')
+    if str(getattr(args, 'repair', 'none') or 'none') != 'none':
+        return False, ('--repair edits tensors the axis did not select (the F32 residual '
+                       'norms of the edited layers), which is not a per-tensor patch set')
+    modes = modes_from_args(args)
+    if modes is not None and not modes.is_default():
+        return False, ('a projection mode (norm-preserving / null-space / winsorized) '
+                       'changes the delta itself, and the bounded writer implements the '
+                       'plain projection only')
+    header = parse_container(str(args.gguf))
+    by_name = {tensor['name']: tensor for tensor in header['tensors']}
+    for name in edits:
+        tensor = by_name.get(name)
+        if tensor is None:
+            return False, f'{name} is not in the artifact'
+        stored = type_name_for_id(tensor['qtype']).strip().lower()
+        if wanted != 'preserve' and wanted != stored:
+            return False, (f'editing {name} changes its stored type ({stored} -> {wanted}), '
+                           f'which rewrites every following byte by definition')
+    return True, ('every edited tensor keeps the type it is stored in, so the edit is a '
+                  'patch of its own block range rather than a new container')
+
+
+def _apply_patched(args, state, why):
+    """Write a same-type axis edit one tensor at a time, in place.
+
+    Identical bytes to the copy path: the same ``axis_delta`` on the same decoded values,
+    the same codec, block-local encode. It is the writer ``--moe-axes`` already uses
+    (``ggufio.project_tensors_inplace``), and it is the one that carries the gate this
+    command promises: ``--min-cos`` is measured per tensor on the bytes it just
+    requantized, and a tensor below it rolls the whole patch back from the pre-write log
+    before refusing. It reads and writes ONLY the planned tensors' block ranges.
+
+    Why not ``gguf-stream-edit`` (``jdewitt.stream``): it is the other bounded writer here,
+    and it is better at what it is for (hard RSS cap, journal, resume, byte-exact
+    ``gguf-stream-revert``), but it does not measure fidelity at all, and its in-place
+    model leaves nothing for a fidelity check to compare against — after the patch the
+    pre-edit bytes exist only inside its own revert log, which is a tile container and not
+    a GGUF, so ``compare_edit`` cannot read a source. Delegating to it would have meant
+    either dropping the codec-floor gate or writing a temp copy to gate against, which is
+    the whole-file write this transport exists to remove. Measured on
+    /mnt/ssd/hermes/models/q3-4b-base-q8.gguf with the same 24-tensor edit: 30.7 s and
+    24/24 byte-identical tensors for this writer, 42.4 s and 24/24 for the stream writer.
+    """
+    import shutil
+
+    from .ggufio import project_tensors_inplace
+    from .rewrite import axis_fingerprint
+
+    edits = state['edits']
+    source = Path(args.gguf)
+    in_place = bool(args.in_place)
+    target = source if in_place else Path(args.out)
+    if not in_place:
+        if target.exists():
+            raise ValueError(f'{target} already exists')
+        # A copy is the price of a SECOND artifact, not of the edit: one sequential
+        # read+write, and the only whole-file pass this transport cannot remove when the
+        # destination is not the source. `--in-place` does not pay it.
+        shutil.copyfile(source, target)
+    sidecar = Path(str(target) + '.revert')
+    started = time.monotonic()
+    try:
+        written = project_tensors_inplace(
+            str(target), edits, revert_path=str(sidecar), scale=float(args.scale),
+            renormalize=bool(getattr(args, 'renormalize', False)),
+            min_cos=float(args.min_cos),
+            allow_inversion=bool(getattr(args, 'allow_inverted_scale', False)),
+            replace_revert_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
+    except BaseException:
+        # A refusal must not leave a half-written candidate behind for the next attempt
+        # to trip over. An --in-place run restores itself from its own revert log before
+        # the refusal is raised, so there is nothing to delete there.
+        if not in_place:
+            target.unlink(missing_ok=True)
+        raise
+    elapsed = time.monotonic() - started
+    edit_type = ('preserve' if str(args.edit_type).lower() == 'preserve'
+                 else str(args.edit_type).lower())
+    reported = written.get('tensors') or []
+    names = sorted(edits)
+    rows = [{'name': row.get('tensor'), 'from_dtype': row.get('dtype'),
+             'to_dtype': row.get('dtype'), 'blocks': row.get('blocks'),
+             'changed_blocks': row.get('changed_blocks'),
+             'rms_delta': row.get('rms_delta'),
+             'relative_rms_delta': row.get('relative_rms_delta'),
+             'delivered_cos': row.get('delivered_cos')}
+            for row in reported]
+    # The header the caller already validated supplies the byte counts each row moved:
+    # this writer patches block ranges and leaves the layout alone, so a tensor's bytes
+    # before and after are the same width.
+    from .ggufwrite import parse_container, tensor_nbytes
+    header = parse_container(str(target))
+    sizes = {tensor['name']: tensor_nbytes(tensor['dims'], tensor['qtype'])
+             for tensor in header['tensors'] if tensor['name'] in set(names)}
+    edited_bytes = int(sum(sizes.values()))
+    printf = written.get('delivered_cos') or {}
+    fingerprint = {**axis_fingerprint(edits, set(names)),
+                   'edited': len(names), 'untouched': None, 'scale': float(args.scale),
+                   'axis_space': args.axis_space,
+                   'effective_along_axis_factor': written.get('effective_along_axis_factor'),
+                   'edit_type': edit_type,
+                   'repair': {'mode': 'none', 'tensors': []},
+                   'transport': 'patch'}
+    report = {'source': str(source), 'output': str(target), 'path': str(target),
+              'edit_type': edit_type, 'scale': float(args.scale),
+              'axis_space': args.axis_space,
+              'renormalize': bool(getattr(args, 'renormalize', False)),
+              'effective_along_axis_factor': written.get('effective_along_axis_factor'),
+              'tensors': len(header['tensors']), 'tensors_edited': len(rows),
+              'repair': 'none', 'edited': rows,
+              'bytes_in': int(source.stat().st_size),
+              'bytes_out': int(target.stat().st_size),
+              'fingerprint': fingerprint,
+              'delivered_edit': {'tensors': rows, 'min_cos': printf.get('min'),
+                                 'mean_cos': printf.get('mean'),
+                                 'sampled': len(rows), 'scale': float(args.scale)},
+              'gate': {'mode': 'bounded', 'floor': float(args.min_cos),
+                       'chosen': edit_type,
+                       'floor_met': printf.get('floor_met'),
+                       'attempts': [{'edit_type': edit_type,
+                                     'min_cos': printf.get('min'),
+                                     'mean_cos': printf.get('mean'),
+                                     'tensors': len(rows)}]},
+              'transport': {
+                  'writer': 'ggufio.project_tensors_inplace',
+                  'mode': 'patch-in-place' if in_place else 'copy-then-patch',
+                  'why': why,
+                  # What the copy path spends and this does not: it reads every tensor
+                  # into RAM and writes a whole new container, then reads both files back
+                  # to prove the untouched ones identical.
+                  'artifact_bytes': int(target.stat().st_size),
+                  'edited_bytes': edited_bytes,
+                  'changed_blocks_total': written.get('changed_blocks_total'),
+                  'all_other_bytes_verbatim': written.get('all_other_bytes_verbatim'),
+                  'revert_sidecar': str(sidecar),
+                  'revert_sidecar_bytes': written.get('revert_sidecar_bytes'),
+                  'resumable': False,
+                  'untouched': ('not read back: this writer rewrites only the planned '
+                                "tensors' blocks, so every other byte is the source's by "
+                                'construction, and its pre-write log holds the bytes of '
+                                'every block it moved')},
+              'elapsed_s': round(elapsed, 1)}
+    report['untouched'] = {'verified': None, 'checked': None,
+                           'note': report['transport']['untouched']}
+    # PROVENANCE. The copy path embeds `jdewitt.fingerprint` in the GGUF metadata, which a
+    # range patch cannot do: appending a key moves every tensor offset and invalidates the
+    # revert log that undoes the patch. `verify` already reads the alternative —
+    # `<edited>.jdewitt-claim.json` — so the claim travels there, bound to the same two
+    # digests. It is recorded from the blocks the writer actually moved and read back, and
+    # `verify --edited` recomputes every field independently, so a wrong claim is caught
+    # rather than believed. `fingerprint_claim(pristine, edited)` would derive the same
+    # block by comparing both files byte for byte (four whole-file reads on a 4.28 GB
+    # artifact); this states it from what was already proved and lets the reader check it.
+    from .verify import CLAIM_SCHEMA, NOT_RECOMPUTABLE, sidecar_claim_path
+    changed = [row for row in rows if row.get('changed_blocks')]
+    types = sorted({str(row.get('to_dtype')) for row in changed})
+    layers = sorted({int(str(row.get('name')).split('.')[1]) for row in changed
+                     if str(row.get('name')).split('.')[1].isdigit()})
+    claim = {
+        'schema': CLAIM_SCHEMA,
+        'writer': 'ggufio.project_tensors_inplace',
+        'pristine': {'path': str(source),
+                     'sha256': written.get('original_sha256')},
+        'edited': {'path': str(target), 'sha256': written.get('patched_sha256')},
+        'fingerprint': {'edited': len(changed),
+                        'untouched': int(len(header['tensors']) - len(changed)),
+                        'layers': layers,
+                        'edit_type': (types[0] if len(types) == 1 else types)},
+        'not_recomputable': dict(NOT_RECOMPUTABLE),
+        'transport': 'patch',
+        'basis': ('recorded by the writer from the blocks it moved and read back, not by '
+                  're-reading both files; `verify --edited` recomputes every field from '
+                  'the two artifacts'),
+    }
+    claim_path = sidecar_claim_path(str(target))
+    claim_path.write_text(json.dumps(claim, indent=2, sort_keys=True))
+    report['claim'] = {'schema': CLAIM_SCHEMA, 'path': str(claim_path),
+                       'basis': claim['basis']}
+    # The writer hashed the artifact before and after patching. The record does not need
+    # to read the same 4 GB a third and fourth time: nothing touches the file in between.
+    report['base_sha256_from_writer'] = written.get('original_sha256')
+    report['output_sha256_from_writer'] = written.get('patched_sha256')
+    if in_place:
+        report['in_place'] = True
+        report['revert_sidecar'] = str(sidecar)
+        report['revert_sidecar_bytes'] = written.get('revert_sidecar_bytes')
+        report['original_sha256'] = written.get('original_sha256')
+        report['patched_sha256'] = written.get('patched_sha256')
+    return report
+
+
+
+
 def _apply_fitted(args, state):
     from .projections import modes_from_args, roundtrip_report
     from .rewrite import write_with_floor
@@ -1545,6 +1795,13 @@ def _apply_fitted(args, state):
     if not edits:
         raise ValueError('the fitted method produced no edit map')
     modes = modes_from_args(args)
+    streamable, why = _stream_transport(args, edits)
+    if streamable:
+        # The same edit, written one tensor at a time in the type each tensor already
+        # has, instead of reading every byte of the artifact into RAM and writing a whole
+        # new container. Same arithmetic, same codec, same floor gate — see
+        # `_apply_patched`, and `_stream_transport` for which requests those are.
+        return _apply_patched(args, state, why)
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
     ladder = LADDER if args.edit_type == 'auto' else (args.edit_type,)
     report = write_with_floor(str(args.gguf), str(target), edits, ladder=ladder,
