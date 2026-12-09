@@ -616,12 +616,16 @@ STAGE_CONTRACT = {
     'gate': {
         'requires': {'state': 'a plan of the same workdir',
                      'artifact': 'the same sha256 the plan was computed on'},
-        'optional': {'--edit_type': 'auto (ladder over storage types) or one type'},
+        'optional': {'--edit_type': ('auto (a ladder over storage types on an axis route; on an '
+                                    'explicit-delta route, whose writer keeps each tensor\'s stored '
+                                    'type, the run is labelled preserve) or one type the writer of '
+                                    'this method can write - a type it cannot is refused '
+                                    'EDIT_TYPE_INAPPLICABLE rather than printed as the label')},
         'produces': ('gate.json', '<workdir>/candidates/<type>/*'),
         'expected_output': 'FULL-footprint realized cos per storage type, the winning candidate '
                            'and its sha256',
         'refusal_codes': ('ROUTE_ORDER', 'ROUTE_STALE', 'ROUTE_INPUT', 'CODEC_FLOOR',
-                          'REWRITE_PLAN'),
+                          'REWRITE_PLAN', 'EDIT_TYPE_INAPPLICABLE'),
         'resets': 'a gate drops the apply/verify/certify records',
     },
     'apply': {
@@ -1138,6 +1142,12 @@ def _preview_table(gguf, edits, types, probes, scale, renormalize):
         table[kind] = {'min_cos': reading.get('min_cos'),
                        'mean_cos': reading.get('mean_cos'),
                        'probed': len(rows),
+                       # The type this reading was taken AT, in a field beside the rows
+                       # rather than only in the key they hang under: a table keyed
+                       # `Q5_1` whose rows carry `qtype: Q6_K` is the shape that let a
+                       # heading and its measurement disagree (each row's `qtype` is the
+                       # tensor's own stored type, not the type it was previewed at).
+                       'target_type': kind,
                        'worst_tensor': (min(rows, key=lambda row: row.get('cos') or 0.0)['name']
                                         if rows else None),
                        'rows': rows, 'source': 'route preview'}
@@ -1355,14 +1365,20 @@ def _plan(workdir, artifact, settings, args, state, started):
                              'bytes_before': info.get('bytes'),
                              'delta_norm': round(float(np.linalg.norm(values)), 6)})
             evidence['tensors'] = rows
-            types = ((settings['edit_type'],) if settings['edit_type'] != 'auto'
-                     else ((meta[rows[0]['name']]['type'],) if rows and rows[0]['name'] in meta
-                           else ('q6_k',)))
+            # The label is the type the WRITER will write, never one tensor's type
+            # standing in for the whole run: keying this table on the first tensor's
+            # type (Q5_1) put a Q6_K row under a Q5_1 heading and offered an option the
+            # gate could not honour. `preserve` says what the writer does - every edited
+            # tensor re-encoded in the type it already stores - so a heading and its rows
+            # cannot disagree, and `--edit-type <unreachable type>` refuses here.
+            types = _delta_type_labels(settings, meta, list(edits),
+                                       workdir=workdir, step='plan')
             evidence['preview'] = _preview_table(
                 artifact, edits, types, list(edits)[:max(1, int(settings['probe_tensors']))],
                 1.0, False)
             evidence['cost'] = {'edited_tensors': len(edits)}
             evidence['candidate_types'] = list(types)
+            evidence['writer_settings'] = _writer_settings('explicit-delta')
     else:
         raise RouteRefused('ROUTE_INPUT', 'plan needs one axis source and none is attached to '
                                           'this route: --records RECORDS.pt (fit the axis from a '
@@ -1413,19 +1429,23 @@ def _plan(workdir, artifact, settings, args, state, started):
             expected={'preview_min_cos': (table or {}).get('min_cos') if isinstance(table, dict) else None},
             cost=_option_cost(ladder, kind, (method.get('cost') or {}).get('edited_tensors')),
             risk=None if clears else 'EXPECTED_CODEC_FLOOR'))
+    lever = _recovery_lever(method['method'])
     options.append(_option(
         'replan', 'change the footprint, strength, rank or shape and re-plan',
-        _cmd(workdir, 'plan', layers='<a-b>', scale='<s>',
+        _cmd(workdir, 'plan', layers='<a-b>', **{lever: '<s>'},
              per_target=True if settings.get('per_target') else None),
         'the plan is deterministic; a new footprint or strength costs one command, no re-fit'))
     static = _vocab(artifact, view)
     options.append(_option('static', 'static vocabulary route', static['commands'][0],
                            'no fit and no server; kept as the fallback when the codec refuses'))
     decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir)
-    report = _base_report('plan', state, workdir, view, evidence, risks, decision, started)
+    # Written before the report, not after it: the state block a step prints must
+    # describe THIS invocation. Setting it afterwards made every report quote the
+    # settings of the PREVIOUS command while route.json held the new ones.
     state['settings'] = settings
     state['inputs'] = inputs
     state['input_sha256'] = _input_shas(inputs)
+    report = _base_report('plan', state, workdir, view, evidence, risks, decision, started)
     for stale in ('gate', 'apply', 'verify', 'certify'):
         state.pop(stale, None)
     state['plan'] = {'at': _now(), 'report': 'plan.json', 'method': method['method'],
@@ -1448,6 +1468,84 @@ def _planned_types(evidence, settings):
     if 'readings' in preview:
         return tuple(row['edit_type'] for row in preview['readings'])
     return tuple(kind for kind, table in preview.items() if isinstance(table, dict))
+
+
+# ---- what a route's WRITER reads, versus what its step accepts ---------- #
+# Every route step shares one flag surface, because a later step re-reads the settings
+# the route was created with. But each METHOD writes through a different writer, and a
+# flag that writer never reads cannot move the number a recovery offers it against.
+# The explicit delta is the case that bit: `--scale` is a real lever for the axis
+# writer and no argument at all to `agent.gguf_edit`, so the documented ladder
+# `gate --scale 0.5`, `0.25`, `0.125` printed ONE identical min_cos three times and
+# read as three rungs. The table is per method and states the read set as measured,
+# not as a wish list: it is what makes a recovery name `--strength` on a delta route
+# and `--scale` on an axis route without anyone having to know which writer ran.
+DELTA_WRITER_READS = {
+    'strength': 'multiplies every tensor in the delta before it is added (agent.gguf_edit)',
+    'layers': 'confines the delta to a layer set (agent.gguf_edit)',
+}
+DELTA_WRITER_IGNORES = {
+    'scale': ('the delta writer takes no scale: it stores base + --strength * delta, so '
+              'changing --scale on this route changes no byte and cannot move min_cos'),
+    'edit_type': ('the delta writer re-encodes each edited tensor in the type that tensor '
+                  'already stores; it cannot write a different one'),
+}
+
+
+def _writer_settings(method_kind):
+    """What this method's writer reads, and what it accepts and never looks at.
+
+    ``None`` for a method whose writer this function has not measured: an unverified
+    claim about which flags matter is the same defect as a label the writer never wrote.
+    """
+    if method_kind != 'explicit-delta':
+        return None
+    return {'read': dict(DELTA_WRITER_READS), 'not_read': dict(DELTA_WRITER_IGNORES)}
+
+
+def _recovery_lever(method_kind):
+    """The settings key this route's writer actually reads when the floor misses."""
+    return 'strength' if method_kind == 'explicit-delta' else 'scale'
+
+
+def _delta_written_types(meta, names):
+    """The storage types the delta writer WILL write for these tensors: each keeps its own."""
+    return sorted({str((meta.get(name) or {}).get('type') or 'UNKNOWN') for name in names})
+
+
+def _delta_type_labels(settings, meta, names, *, workdir, step):
+    """The type label a delta step may print - or the refusal, when it cannot be honoured.
+
+    ``gate`` writes a delta through ``agent.gguf_edit`` -> ``ggufio.edit_tensors``, which
+    re-encodes each edited tensor in the type THAT tensor already stores. There is
+    therefore no target type to hand the writer, and a run labelled with one prints a
+    measurement it did not take: `--edit-type F16` named the candidate ``F16.gguf`` and
+    the risk string F16 while the file held 602112-byte Q5_1 blocks where F16 would be
+    1605632, and Q5_1/Q8_0/F16 runs all returned the identical min_cos because they were
+    one write reported three times. So the label is the type the writer will write -
+    ``preserve`` (the word both writers already use for "each tensor keeps its own
+    stored type") when the delta spans several - and a named type the writer cannot
+    reach is refused HERE, before a candidate exists, rather than relabelled.
+    """
+    written = _delta_written_types(meta, names)
+    requested = str(settings.get('edit_type') or 'auto').strip()
+    folded = requested.casefold()
+    if folded in ('auto', 'preserve'):
+        return ('preserve',)
+    if len(written) == 1 and written[0].casefold() == folded:
+        return (written[0],)
+    from .errors import RouteRefused
+
+    raise RouteRefused(
+        'EDIT_TYPE_INAPPLICABLE',
+        (f'--edit-type {requested} cannot be honoured on this route: an explicit delta is '
+         f'written by gguf_edit, which re-encodes each edited tensor in the type it already '
+         f'stores ({", ".join(written)}), so the candidate would hold {", ".join(written)} '
+         f'blocks under a {requested} label and a reader comparing rungs would compare one '
+         f'write three times. Drop --edit-type (the run is then labelled preserve, which is '
+         f'what it does), or reach the {requested} rung through an axis route (--records or '
+         f'--axes), whose writer re-encodes the edited tensors at a named type'),
+        next_command=_cmd(workdir, step, edit_type='auto'))
 
 
 # ---------- gate ----------
@@ -1518,6 +1616,7 @@ def _gate(workdir, artifact, settings, args, state, started):
     if settings['edit_type'] != 'auto':
         kinds = (settings['edit_type'],)
     method_kind = state['plan']['method']
+    writer_settings = _writer_settings(method_kind)
     edits = None
     if method_kind in ('fitted-axis', 'imported-axis'):
         if method_kind == 'fitted-axis':
@@ -1542,6 +1641,12 @@ def _gate(workdir, artifact, settings, args, state, started):
         for tensor in reader.tensors:
             edits[tensor.name] = (np.asarray(tensor.data, dtype=np.float32).reshape(-1)
                                   * settings['strength'])
+        # The label, the candidate filename and the risk string all come from `kinds`,
+        # and the delta writer takes no type at all - it re-encodes each edited tensor
+        # in the type that tensor already stores. So the label is resolved against the
+        # bytes this writer can produce, or the step refuses before writing anything.
+        kinds = _delta_type_labels(settings, _tensor_meta(artifact), list(edits),
+                                   workdir=workdir, step='gate')
     candidates_dir = Path(workdir) / 'candidates'
     candidates_dir.mkdir(parents=True, exist_ok=True)
     for stale in candidates_dir.glob('*.gguf'):
@@ -1626,6 +1731,17 @@ def _gate(workdir, artifact, settings, args, state, started):
                           'detail': (f"{attempt['edit_type']}: {len(attempt['below_floor'])} tensor(s) "
                                      f"below the floor, worst {attempt['below_floor'][0]}")})
     options = []
+    # The lever a recovery may name is the one THIS route's writer reads. On an axis
+    # route that is --scale. On a delta route --scale is accepted and never read, so
+    # `gate --scale 0.5` as "the way out of CODEC_FLOOR" is a command that reprints the
+    # same min_cos - and the direction is wrong too, which is why the delta branch below
+    # is written out rather than shared: on that route the floor is
+    # cos(realized edit, intended edit) against the delta AS SCALED, so MORE strength
+    # raises the reading (measured on a 0.5B Q5_1/Q6_K delta: strength 0.5 -> 0.8064,
+    # 1.0 -> 0.9273, 2.0 -> 0.9766, 4.0 -> 0.9932; --scale 0.25 -> 0.9273, identical to
+    # 1.0) while less lowers it. A recovery that halved the delta would deepen the miss.
+    lever = _recovery_lever(method_kind)
+    ignored = (_writer_settings(method_kind) or {}).get('not_read') or {}
     if winner is not None:
         default_out = Path(artifact).with_name(
             Path(artifact).stem + '-edited' + Path(artifact).suffix)
@@ -1635,10 +1751,36 @@ def _gate(workdir, artifact, settings, args, state, started):
             'this candidate cleared the floor over every edited tensor and its untouched bytes were verified',
             expected={'edit_type': winner['edit_type'], 'min_cos': winner['min_cos'],
                       'bytes': winner.get('bytes')}))
-        options.append(_option('replan', 'lower the strength or narrow the footprint and re-plan',
-                               _cmd(workdir, 'plan', scale='<s>', layers='<a-b>',
-                                    per_target=True if settings.get('per_target') else None),
-                               'a floor miss is a codec/grid fact; the honest levers are strength and footprint'))
+        options.append(_option(
+            'replan', (f'change the {lever} or narrow the footprint and re-plan'
+                       if lever != 'scale' else
+                       'lower the strength or narrow the footprint and re-plan'),
+            (# the axis route's line is unchanged, flag order included: its numbers and its
+             # printed recoveries belong to the scale lane, not to this fix.
+             _cmd(workdir, 'plan', scale='<s>', layers='<a-b>',
+                  per_target=True if settings.get('per_target') else None)
+             if lever == 'scale' else
+             _cmd(workdir, 'plan', layers='<a-b>', strength='<s>',
+                  per_target=True if settings.get('per_target') else None)),
+            (f'a floor miss is a codec/grid fact; the honest levers are {lever} and footprint'
+             if lever != 'scale' else
+             'a floor miss is a codec/grid fact; the honest levers are strength and footprint')))
+    elif method_kind == 'explicit-delta':
+        retry = round(float(settings.get('strength') or 1.0) * 2.0, 3)
+        options.append(_option(
+            'gate-retry', f're-measure the same delta at strength {retry}',
+            _cmd(workdir, 'gate', strength=retry),
+            (f'--strength is the lever this route reads and --scale is not: {ignored["scale"]}. '
+             f'The floor here is cos(realized edit, intended edit) against the delta as scaled, '
+             f'and the storage noise is roughly fixed, so a LARGER strength raises the reading '
+             f'(and a smaller one lowers it); read the new number as that stronger edit\'s, not '
+             f'as this delta passing the gate'),
+            expected={'strength': retry, 'floor': settings['min_cos']}))
+        options.append(_option(
+            'replan', f'change the footprint or strength and re-plan (strength {retry})',
+            _cmd(workdir, 'plan', layers='<a-b>', strength=retry,
+                 per_target=True if settings.get('per_target') else None),
+            'the plan is deterministic; the gate is the verdict'))
     else:
         retry_scale = round(max(float(settings['scale']) * 0.5, 0.05), 3)
         options.append(_option(
@@ -1668,27 +1810,39 @@ def _gate(workdir, artifact, settings, args, state, started):
                                     '--mode', 'centroid-orthogonal', '--apply'),
                            'a real in-place edit that measures rows and bytes, not answers'))
     decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir)
-    report = _base_report('gate', state, workdir, view,
-                          {'attempts': attempts, 'floor': settings['min_cos'],
-                           'winner': winner['edit_type'] if winner else None,
-                           'winner_candidate': winner['candidate'] if winner else None},
-                          risks, decision, started)
-    report['ok'] = winner is not None
+    # `state.settings` and `state.gate` are filled BEFORE the report is built: a report
+    # that embeds the state as it was when the step began describes the PREVIOUS
+    # invocation, which is how `gate --scale 0.25 --edit-type F16` left a report saying
+    # scale 1.0 / edit_type auto over a plan that said 0.25 / F16 - and how its gate
+    # block said null/null about a gate that had just gated Q8_0 tensors.
     state['settings'] = settings
-    for stale in ('apply', 'verify', 'certify'):
-        state.pop(stale, None)
-    edited_names = ([row['name'] for row in winner['delivered']['tensors']]
-                    if winner else [])
+    measured = {attempt['edit_type']: attempt.get('min_cos') for attempt in attempts}
     state['gate'] = {'at': _now(), 'report': 'gate.json',
                      'candidate': winner['candidate'] if winner else None,
                      'candidate_sha256': (winner['provenance']['candidate_sha256']
                                           if winner else None),
                      'edit_type': winner['edit_type'] if winner else None,
-                     'edited_names': edited_names,
+                     'edit_types_requested': [attempt['edit_type'] for attempt in attempts],
+                     'edited_names': ([row['name'] for row in winner['delivered']['tensors']]
+                                      if winner else []),
                      'floor': settings['min_cos'],
                      'summary': {'edit_type': winner['edit_type'] if winner else None,
+                                 'edit_types_requested': [attempt['edit_type']
+                                                          for attempt in attempts],
                                  'min_cos': winner['min_cos'] if winner else None,
-                                 'attempts': len(attempts)}}
+                                 'measured_min_cos': measured,
+                                 'attempts': len(attempts),
+                                 'delivered': winner is not None}}
+    report = _base_report('gate', state, workdir, view,
+                          {'attempts': attempts, 'floor': settings['min_cos'],
+                           'winner': winner['edit_type'] if winner else None,
+                           'winner_candidate': winner['candidate'] if winner else None,
+                           'settings_read': (writer_settings or {}).get('read'),
+                           'settings_not_read': (writer_settings or {}).get('not_read')},
+                          risks, decision, started)
+    report['ok'] = winner is not None
+    for stale in ('apply', 'verify', 'certify'):
+        state.pop(stale, None)
     _record_step(state, 'gate', report, options)
     return report
 
@@ -2338,8 +2492,10 @@ def route_command(args):
         # artifact/records state that this survey may have just replaced.
         for key in ('plan', 'gate', 'apply', 'verify', 'certify'):
             state.pop(key, None)
-        report = _survey(workdir, artifact, settings, state, started)
+        # Recorded BEFORE the survey prints: a survey re-run with new settings must
+        # report the settings it ran under, not the ones the route was created with.
         state['settings'] = settings
+        report = _survey(workdir, artifact, settings, state, started)
         state['inputs'] = _inputs(args, state)
         state['input_sha256'] = _input_shas(state['inputs'])
         state['survey'] = {'at': _now(), 'report': 'survey.json',

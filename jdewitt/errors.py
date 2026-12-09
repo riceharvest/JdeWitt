@@ -420,6 +420,9 @@ EXPLAINER = {
     'ROUTE_INPUT': {
         'meaning': 'The route step needs an operand the state does not hold (for example gate without a plan, or apply without a gated candidate).',
         'agent_action': 'Run the missing step, or pass the operand (--records/--axes/--bank/--delta-gguf) to plan; the route never invents a fit.'},
+    'EDIT_TYPE_INAPPLICABLE': {
+        'meaning': 'An explicit --delta-gguf route was asked to gate a storage type its writer cannot write: the delta is written by gguf_edit, which re-encodes each edited tensor in the type that tensor already stores, so a named --edit-type would label, name and cost a candidate nobody wrote. Q5_1/Q8_0/F16 runs on one delta therefore returned one identical min_cos. Nothing was written.',
+        'agent_action': 'Drop --edit-type: the run is then labelled preserve and the preview and the gate agree on each tensor\'s own type. To compare storage rungs for the same edit, use an axis route (--records or --axes), whose writer re-encodes the edited tensors at a named type; the recovery command in the message clears the sticky setting with --edit-type auto.'},
     'ABLAGENT_INPUT': {
         'meaning': 'The path is not a readable Ablagent compiled-artifact manifest (candidate.manifest.json), so no direction could be imported.',
         'agent_action': 'Point ablagent-import at the run directory or the manifest file; a run that did not reach S3 has no compiled artifact to import.'},
