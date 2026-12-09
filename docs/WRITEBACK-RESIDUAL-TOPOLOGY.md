@@ -203,7 +203,70 @@ Regression surface checked with the repo's own scripts, all green:
 `scripts/recipe_check.py` 16/16, `scripts/mla_hybrid_check.py` ok, `scripts/moe_check.py`
 63/63, `scripts/router_check.py` 49/49 — plus the gate set quoted in the commit.
 
-## 7. Deliberately not done
+## 7. Gates
+
+Measured at `25d64a8`, interpreter `/mnt/ssd/b70-venv/bin/python`,
+`PYTHONPATH=/tmp/p0-gguf-overlay:$PWD`.
+
+```
+$ ruff check jdewitt scripts
+All checks passed!                                              rc=0
+
+$ python3 scripts/evidence_map.py --check
+findings: 0 (none) claims=31 numbers_checked=83                 rc=0
+
+$ python3 scripts/digest_audit.py
+19 page(s) verified against the commit they name, 14 line(s) quoting an artifact
+outside the clone, 0 failure(s)                                 rc=0
+
+$ /mnt/ssd/b70-venv/bin/python scripts/gate_all.py --fast
+== commit 25d64a8 (edit: state the residual topology an artifact declares)
+ruff                      PASS       rc=0  All checks passed!
+help_audit                PASS       rc=0
+evidence_map              PASS       rc=0
+architecture_config_audit PASS       rc=0
+digest_audit              PASS       rc=0
+absence_audit             PASS       rc=0
+release_package           PASS       rc=0
+validate_notebook         PASS       rc=0
+status_page               PASS       rc=0
+methodparity_report       PASS       rc=0
+assemble_packet_check     DECLARED   rc=3    No packet may be assembled for a withdrawn arm.
+gate_registry             PASS       rc=0
+provenance_audit          PASS       rc=0
+rate_audit                PASS       rc=0
+13/14 green, 1 declared non-green, 0 regression(s): exit 2
+```
+
+`assemble_packet_check rc=3` is the declared non-green, the same row and the same exit code
+(2 = "all green or tolerated, at least one tolerated") as the pre-change baseline at
+`59fc91b`. Nothing else is non-green.
+
+```
+$ /mnt/ssd/b70-venv/bin/python scripts/pytest_ratchet.py
+pytest at 25d64a8: 75 failed, 8 errors, 2904 passed, 2993 collected
+baseline (60c727d): 75 failed, 8 errors, 2904 passed, 2993 collected
+ok: 83 failing is at or under the ratchet of 83                                rc=0
+
+$ /mnt/ssd/b70-venv/bin/python scripts/recipe_check.py      -> 16/16, ok true, rc=0
+$ /mnt/ssd/b70-venv/bin/python scripts/mla_hybrid_check.py  -> ok true, 6 checks, rc=0
+$ /mnt/ssd/b70-venv/bin/python scripts/moe_check.py         -> 63 checks passed, 0 failed
+$ /mnt/ssd/b70-venv/bin/python scripts/router_check.py      -> 49 checks passed, 0 failed
+```
+
+The one failing test inside the ratchet is the pre-existing
+`tests/test_mla_hybrid_layouts.py::test_architectures_json_stays_within_its_published_schema`
+(reproduced on a clean checkout of the base commit in an earlier round), untouched here.
+
+Real command flows exercised, all `rc=0`: `edit` plan on the 35 GB artifact (17 s, header
+only), `edit --axes … --apply` on the declaring fixture, `route survey` on the declaring
+fixture, on the single-stream fixture and on the 35 GB artifact (322 s: header, census and
+the artifact digest). The survey of the real artifact returns exactly three risk rows —
+`UNMAPPED_HIDDEN_WIDE` (low, 2 tensors), `HYPER_CONNECTED_RESIDUAL` (medium) and
+`TEXT_BACKBONE_ONLY` (low) — with `writeback_targets 123` and 2 unmapped, unchanged, and the
+survey of the single-stream fixture returns no risk row at all.
+
+## 8. Deliberately not done
 
 - **No `--assume-single-stream` or `--ignore-topology` flag.** The fact is reported; a flag
   that silences it would exist only to make an overclaim easier to write.
