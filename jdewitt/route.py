@@ -2478,6 +2478,7 @@ def _status_fresh(workdir, artifact, settings, started):
 def route_command(args):
     """CLI handler: run one route step and return its one JSON report."""
     from .errors import RouteRefused
+    from .nextsteps import cli_line
 
     started = time.monotonic()
     step = args.step or 'status'
@@ -2498,7 +2499,27 @@ def route_command(args):
     artifact = Path(args.gguf) if args.gguf is not None else (
         Path(state['artifact']) if state and state.get('artifact') else None)
     if artifact is None:
-        raise RouteRefused('ROUTE_INPUT', 'no artifact: pass --gguf or point --workdir at a state')
+        # Name the path that was actually looked for. The old message named only the two
+        # FLAGS, so a reader (and a gate checking that a refusal names its own operand)
+        # could not tell which workdir had no state, and could not tell whether this was a
+        # typo or the consequence of an earlier step that refused: after `route survey`
+        # refuses RECORDS_UNREADABLE on a torch-less interpreter, the four steps that
+        # consume its workdir all landed here, and each reported a refusal for a tree that
+        # did not exist while naming no path at all.
+        state_file = workdir / 'route.json'
+        if state_file.is_file():
+            raise RouteRefused('ROUTE_INPUT',
+                               f'{state_file} carries no artifact: it names neither a survey nor '
+                               f'a --gguf, so pass --gguf {artifact or "<artifact.gguf>"} for the '
+                               f'first step of this workdir',
+                               next_command=cli_line('route', '--gguf', '<artifact.gguf>',
+                                                     '--workdir', str(workdir), 'survey'))
+        raise RouteRefused('ROUTE_INPUT',
+                           f'{workdir} holds no route state ({state_file} does not exist), so there '
+                           f'is nothing to resume: pass --gguf to start the route, or --workdir at '
+                           f'the directory an earlier survey wrote',
+                           next_command=cli_line('route', '--gguf', '<artifact.gguf>',
+                                                 '--workdir', str(workdir), 'survey'))
     settings = _settings(args, state)
     if step == 'status' and state is None:
         return _clean(_status_fresh(workdir, artifact, settings, started))
