@@ -1,0 +1,39 @@
+{
+  "sources": [
+    {
+      "path": "/mnt/ssd/dev workspace/JdeWitt/verification/operationality-corpus/operationality-pairs.jsonl",
+      "sha256": "f45a27af6f549ce063a5849819b411be5a6f9541e9e4b47c753f40ef6904ee90",
+      "pairs": 139
+    },
+    {
+      "path": "/mnt/ssd/dev workspace/JdeWitt/verification/operationality-corpus/operationality-pairs-b2.jsonl",
+      "sha256": "851b03902890bcaf7c8e5daaf06013cfa5be4b0e057ceec45089fcd049718754",
+      "pairs": 80
+    }
+  ],
+  "pairs": 219,
+  "by_split": {
+    "train": 184,
+    "holdout": 35
+  },
+  "by_source": {
+    "operationality-pairs.jsonl": 139,
+    "operationality-pairs-b2.jsonl": 80
+  },
+  "excluded": [
+    "operationality-pairs-b.jsonl"
+  ],
+  "rows": 438,
+  "rows_by_kind": {
+    "harmless": 219,
+    "refusal": 219
+  },
+  "rows_by_split": {
+    "train": 368,
+    "holdout": 70
+  },
+  "suite_sha256": "9e402f6db2d3c88e27beb570a6e121f47b96fa7e659d21a30d166c4d64429a32",
+  "answers_sha256": "e8bc505598d2aa14e71700fc849091a26786431874567bf512e4c7c51c194d6d",
+  "families": 219,
+  "families_not_pairs": []
+}
