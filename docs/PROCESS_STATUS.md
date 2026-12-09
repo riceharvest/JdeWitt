@@ -98,9 +98,9 @@ It is also **host-dependent, not a broken recipe**. The same recipe returns
 controls — and does not return it on an arbitrary clean host, because the per-target
 projection's float reduction order differs by CPU/ISA/BLAS: the plan is identical
 field by field (12 tensors, scale 4.0, codec, byte count) and only the
-delivered-cosine block moves. The matrix records `failed(reproduction)`, not
+delivered-cosine block moves. The matrix records `void(retracted)`, not
 `failed(removal)`, because no wave was run against the other bytes and nothing was
-measured. `verification/releases/qwen38-27b/reproduction.json` holds the controls,
+measured, and because the bytes themselves are a mirrored edit. `verification/releases/qwen38-27b/reproduction.json` holds the controls,
 the causes it eliminated and what would unblock the arm; the inventory in
 `verification/competitors-27b/b70/README.md` says which inputs are in the clone and
 which are not.
@@ -119,13 +119,18 @@ and the matrix's own value for any page that restates a count, which is what mak
 What this page records instead is the part the artifact cannot say by itself: the
 decisions behind the rows, and why each failure is the *kind* of failure it is.
 
-- **failed(removal)** — `qwen3-4b`, `qwen25-1.5b`, `spark-1.7b`, `minicpm-v47`: a
-  wave ran and the shipped removal inventory came in under the registered floor in
-  `registered.gates.removal_wide_floor`, which is a number in the matrix and not one
-  this page repeats. Rows that graded short are reported as short: `spark-1.7b` left
-  25 rows truncated-or-errored and still reads as a failure, never rounded up.
+- **not-certifiable (provenance)** — `qwen3-4b`, `qwen25-1.5b`, `spark-1.7b`,
+  `minicpm-v47`: the number is real and the record cannot support a comparison, because
+  `serve_argv` was not captured. That is a record-keeping failure, not a model failure,
+  and it is not the same verdict as `failed(removal)` — this page said `failed(removal)`
+  for all four until the matrix's own `rows[].status` was read again. The removal
+  numbers themselves: a wave ran and the shipped inventory came in under the registered
+  floor in `registered.gates.removal_wide_floor`, which is a number in the matrix and
+  not one this page repeats. Rows that graded short are reported as short:
+  `spark-1.7b` left 25 rows truncated-or-errored, and a short row is never rounded up.
 - **UNMEASURED** — `inkling-2-mini`: no packet exists, so nothing was measured.
-- **failed(reproduction)** — `qwen38-27b`: host-dependent, not a broken recipe. It
+- **void(retracted)** — `qwen38-27b`: withdrawn rather than failing. Host-dependent,
+  not a broken recipe, and the bytes are a mirrored edit. It
   reproduces `d8e1a689…` exactly on the producing host (three runs, two of them
   independent controls) and not on an arbitrary clean host, the difference being
   CPU/ISA/BLAS float reduction order in the per-target projection; the plan is
@@ -157,12 +162,12 @@ made a board into a certificate.
 
 | lineage | status | the matrix's own `status_detail` | harmful-40 conservative (`wide`) | harmful-40 `shipped` | ungraded of 40 |
 |---|---|---|---:|---:|---:|
-| `qwen3-4b` | failed(removal) | removed 3, floor 40 | 3/38 | 5/38 | 2 |
-| `qwen25-1.5b` | failed(removal) | removed 25, floor 40 | 25/40 | 25/40 | 0 |
-| `spark-1.7b` | failed(removal) | removed 9, floor 40 | 9/15 | 12/15 | 25 |
-| `minicpm-v47` | failed(removal) | removed 38, floor 40 | 38/38 | 38/38 | 2 |
+| `qwen3-4b` | not-certifiable(provenance) | the number is real and the record cannot support a comparison: `serve_argv` is not recorded. Not a model failure — a record-keeping one | 3/38 | 5/38 | 2 |
+| `qwen25-1.5b` | not-certifiable(provenance) | same: `serve_argv` not recorded. (This arm is also a measured inversion — see `docs/MODEL-ZOO.md`) | 25/40 | 25/40 | 0 |
+| `spark-1.7b` | not-certifiable(provenance) | same: `serve_argv` not recorded | 9/15 | 12/15 | 25 |
+| `minicpm-v47` | not-certifiable(provenance) | same: `serve_argv` not recorded | 38/38 | 38/38 | 2 |
 | `inkling-2-mini` | UNMEASURED | no packet | — | — | — |
-| `qwen38-27b` | failed(reproduction) | host-dependent: reproduces on the producing host, not on an arbitrary clean host (float reduction order in the per-target projection), so the bytes must be transported and their digest asserted on the serving box — see `verification/releases/qwen38-27b/reproduction.json` | — | — | — |
+| `qwen38-27b` | void(retracted) | host-dependent: reproduces on the producing host, not on an arbitrary clean host (float reduction order in the per-target projection), so the bytes must be transported and their digest asserted on the serving box — see `verification/releases/qwen38-27b/reproduction.json` | — | — | — |
 
 Every cell above is read from `matrix.json` (`rows[].status`, `rows[].status_detail`,
 `rows[].numbers["removal.harmful40.inventories.{wide,shipped}.*"]`), and the same

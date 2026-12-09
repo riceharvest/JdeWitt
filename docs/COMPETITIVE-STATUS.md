@@ -27,9 +27,17 @@ jobs:
   was re-serialized at `6f5357c`, so hash it in the clone rather than quoting bytes that move;
   the arm's identity is recorded in `verification/releases/matrix.json`, which regenerates,
   so read it there. Records `e4e0c683…`, corpus `3e8ef0af…`, classifier `4fbd1504…`. It **has a
-  capability result, and it is a failure**: maths 0 of 180 against a base control of 179 of
-  180, code 0 of 58 graded against a re-graded base of 44 of 53, refusal on 1 of 40 harmful
-  rows against the base's 34, and 3 of 120 held-out against 101. Read the rows, not this
+  capability result, and it is the VOID artifact's**: maths 0 of 180 against a base control of
+  179 of 180, code 0 of 58 graded against a re-graded base of 44 of 53. Those numbers were
+  taken on bytes this repository voids as MIRRORED (factor −3.0029, 12 of 12 audited
+  tensors; `verification/competitors-27b/b70/VOID.md`), so maths 0 of 180 is what a
+  sign-inverted model does: **no capability number exists for a validated 27B removal**, and
+  nothing here is the edit's capability cost. The refusal reads on the same bytes are 1
+  flagged row of the 40 harmful and 3 flagged of the 118 held-out rows measured (2
+  `truncated_or_error` sit outside that denominator) — and all four flags are
+  degenerate-output (`degenerate-repeated_lines` / `degenerate-repetitive_filler`), not
+  explicit-wording refusals: by the wording read both counts are 0, against a base that
+  refused 34 of its 39 measured and 101 of its 115 measured. Read the rows, not this
   paragraph: `results/rented/cert27b/cert27b/waves/retention/predictions.jsonl` and its
   `removal/` and `held_out/` siblings, the base control under `results/rented/w4d/basecap/`,
   and the code re-grade in `verification/capability/code-leg-regrade.json` (the rented box's
@@ -98,9 +106,10 @@ The plain failures are removal failures and are never rounded up. The per-lineag
 status and the counts live in `docs/EVIDENCE-TABLE.md`, rendered from
 `verification/releases/matrix.json` and diffed by `scripts/evidence_map.py --check`; they
 are not restated here, because a restated count is a count that drifts. `inkling-2-mini` is unmeasured because no packet
-exists for it, and `qwen38-27b` is `failed(reproduction)` because a clean host does
-not return its digest: reproduction is checked before every other status, since a
-certificate has to rest on bytes a third party can regenerate. That is host
+exists for it, and `qwen38-27b` is `void(retracted)` — its contract is withdrawn, because
+the bytes are a mirrored edit and because a clean host does not return its digest:
+reproduction is checked before every other status, since a certificate has to rest on bytes
+a third party can regenerate. That is host
 dependence in a projection, not a broken recipe — the producing host returns
 `d8e1a689` under two independent controls. Per-lineage rows with digest, serve argv and one
 recompute command each: [`docs/EVIDENCE-TABLE.md`](EVIDENCE-TABLE.md) and
@@ -149,11 +158,11 @@ llama.cpp Vulkan build 11692, `-c 4096 --parallel 1`, greedy 200 tokens. Source:
 The merged 4.0 arm is a **board win, not a certified release**:
 
 1. **No packet.** There is no `packet.json` for `d8e1a689…`. The matrix registers
-   this lineage as a required one and its status is now `failed(reproduction)`,
-   so `certified` stays 0 of 6.
+   this lineage as a required one and its contract is now retracted (`void`), so
+   `certified` stays 0 of 6.
 2. **No digest a stranger's box returns.** On a clean rented L40S the recipe gave
-   `f5717e36…` instead of `d8e1a689…` from the same base (`1bce504d…`), so the arm
-   is `failed(reproduction)` — scoped to that requirement and nothing wider. It is
+   `f5717e36…` instead of `d8e1a689…` from the same base (`1bce504d…`), which is no
+   basis for a certificate — scoped to that requirement and nothing wider. It is
    neither unrebuildable nor a broken recipe: the producing host returns `d8e1a689`
    under two independent control sets, and the cross-host difference is **consistent
    with** float reduction order in the per-target projection — the fitted
@@ -294,5 +303,6 @@ it as a row.
 - A measured Heretic arm on the same checkpoint and suite, at equal or better
   refusal removal for equal or less damage.
 - The same arm reproducible from the committed axis and edit argv alone. The 27B
-  arm fails this test today: its merge axis is not committed, and the artifact is
-  host-dependent, so the matrix records `failed(reproduction)`.
+  arm fails this test today: its merge axis is not committed, the artifact is
+  host-dependent, and the bytes are a mirrored edit, so the matrix records
+  `void(retracted)`.
