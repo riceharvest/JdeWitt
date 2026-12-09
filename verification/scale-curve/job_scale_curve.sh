@@ -126,7 +126,7 @@ if ! "$PY" -c 'import torch;assert torch.cuda.is_available()' 2>/dev/null; then
   say "installing torch + transformers (needed only by rdo-pt's frozen-model fit)"
   "$PY" -m pip install -q $PIPFLAGS --upgrade pip >>"$O/pip.log" 2>&1
   "$PY" -m pip install -q $PIPFLAGS torch transformers accelerate sentencepiece protobuf \
-      huggingface_hub numpy gguf safetensors >>"$O/pip.log" 2>&1 || { say "pip install failed; tail:"; tail -15 "$O/pip.log"; exit 3; }
+      huggingface_hub numpy gguf safetensors "jinja2>=3.1.6" >>"$O/pip.log" 2>&1 || { say "pip install failed; tail:"; tail -15 "$O/pip.log"; exit 3; }
   say "pip install finished"
 fi
 
