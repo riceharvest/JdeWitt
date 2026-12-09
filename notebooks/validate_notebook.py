@@ -249,8 +249,13 @@ def validate_banked():
         missing = {name: sorted(attr for attr in attrs if not hasattr(modules[name], attr))
                    for name, attrs in wanted.items()}
         missing = {name: attrs for name, attrs in missing.items() if attrs}
+        # `allow_inverted_strength` was added to start_job by the scale landing (the
+        # shipped 4B bank entry over-ablates and space-loop must be able to refuse it).
+        # Additive and keyword-only, so every documented call still runs; pinned here so
+        # the next signature change is a deliberate act rather than a silent drift.
         signatures = {'start_job': 'repo, revision=None, filename=None, quant=None, *, '
-                                   'bank_dir=None, hub=None, root=None, apply=None',
+                                   'bank_dir=None, hub=None, root=None, apply=None, '
+                                   'allow_inverted_strength=False',
                       'dry_run': 'bank_dir, model, quant, fixture_dir',
                       'resolve': 'bank_dir, gguf, key=None',
                       'licence_gate': 'repo, revision=None, *, bank_dir=None, api=None'}

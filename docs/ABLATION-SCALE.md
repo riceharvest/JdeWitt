@@ -231,7 +231,7 @@ Two consequences a user will meet, both recorded rather than hidden:
 | `projections.project_with_modes` | mode-aware delta on `axis_delta` | `1 - scale` | guarded both paths |
 | `rewrite.rewrite_with_edits` / `write_with_floor` | own copy of the expression | `1 - scale` | guarded; writes the factor into the **fingerprint that ships inside the artifact** |
 | `bank_apply` | entry `strength` x `--strength-scale`, per kind | `1 - strength` | guarded (`SCALE_INVERTS`), factor per kind reported |
-| `edit.apply_in_place` / `edit_command` | passes `--scale` down | `1 - scale` | guarded; `--allow-inverted-scale` threaded |
+| `edit.apply_in_place` / `edit_command` | passes `--scale` down | `1 - scale` | guarded; `--allow-inverted-scale` threaded. The bank path (`edit --bank --entry`) reads the entry's strength through `bank_apply`, so it takes **either** `--allow-inverted-strength` or `--allow-inverted-scale` — one intent, one behaviour, pinned by `tests/test_edit_bank_inverted_strength.py` |
 | `attribution` (`REMOVAL`, `first_order_scores`) | `h' = h - scale (v.(h-b)) v` | `1 - scale` | documentation and score path only, no write |
 | `layerprobe.project_output` / `writeback_hook` | `work - scale*coef*unit` | `1 - scale` | hook-level probe, no artifact write |
 | `margin.py` | `value - scale*coefficient*unit_value` | `1 - scale` | analysis only |

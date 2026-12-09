@@ -393,7 +393,18 @@ MIN_GATES = 13
 # A gate-shaped script that is in scripts/ but in no row is invisible to every run. It is
 # a finding unless it is named here, with the reason it is not part of the shipped set.
 GATE_SHAPED = re.compile(r'_(audit|check|probe|verify|verbatim|diff|graph)\.py$')
-WAIVED = {}
+# Gate-shaped scripts a row deliberately does not run, each with the reason and the gate
+# that DOES cover its logic. A waiver is a claim that the script has no artifact-free run,
+# not that its code is untested: write the covering gate in the value or the entry is
+# silence wearing a reason.
+WAIVED = {
+    'scale_audit.py': (
+        'needs --base and --edited, so there is no artifact-free run to put in the table; '
+        'the engine it drives (jdewitt.scaleaudit) is gated by pytest_ratchet through '
+        'tests/test_scale_band.py, which measures the factor from two files and fails an '
+        'inversion, and the shipped-artifact case is re-derived by '
+        'scripts/integrity_falsifiers.py --case S2/S3'),
+}
 
 # The gate-shaped scripts that existed before this table did, frozen here so they are
 # visible debt rather than silence. Anything gate-shaped that is NOT in the table and NOT

@@ -1395,10 +1395,16 @@ def _apply_bank(args, state):
     if entry is None:
         raise ValueError('the bank method resolved no entry key; pass --entry')
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
+    # Either spelling is the operator saying "I know the factor goes below zero": the
+    # strength form is the bank entry's own opt-in and the scale form is what `edit`
+    # already documents for its --scale. Reading only the first would leave `edit --bank`
+    # able to refuse an over-ablation and unable to override it, which is the state
+    # help_audit caught (a dest the branch read that its own parser never defined).
+    allow_inverted = bool(getattr(args, 'allow_inverted_strength', False)
+                          or getattr(args, 'allow_inverted_scale', False))
     report = bank_apply(args.bank, entry, args.gguf, target,
                         strength_scale=args.strength_scale,
-                        allow_inverted_strength=bool(
-                            getattr(args, 'allow_inverted_strength', False)))
+                        allow_inverted_strength=allow_inverted)
     return (apply_in_place(Path(args.gguf), target, report,
                           replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
             if args.in_place else report)

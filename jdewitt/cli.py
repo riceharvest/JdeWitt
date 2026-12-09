@@ -1445,6 +1445,7 @@ def build_parser():
     ed.add_argument('--rank',type=int,default=1)
     ed.add_argument('--scale',type=float,default=1.0,help='how much of the along-axis component to subtract: 1.0 removes the direction (factor 0), 0.9 removes 90%% of it, 0.0 moves nothing. A scale above 1 makes the factor NEGATIVE, which INVERTS the direction, so it is refused unless --allow-inverted-scale is given')
     ed.add_argument('--allow-inverted-scale',action='store_true',help='proceed even though this scale puts the along-axis factor below zero (an over-ablation that INVERTS the direction instead of removing it); the factor is reported either way')
+    ed.add_argument('--allow-inverted-strength',action='store_true',help='bank: proceed even though the ENTRY strength puts the along-axis factor below zero, the same over-ablation the scale form refuses; `edit --bank` reads this dest, so without this flag an over-ablating entry could be refused and never overridden')
     ed.add_argument('--axis-space',choices=('output','input'),default='output')
     ed.add_argument('--layers',default=None,help="footprint 'a-b' (default: every discovered layer)")
     ed.add_argument('--edit-type',default='auto',help='auto: q6_k -> q8_0 -> f16, stepping on a FULL-footprint miss; or name one')

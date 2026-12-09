@@ -129,11 +129,18 @@ FIXTURES = {
     'gguf': ROOT / 'verification/space/fixtures/bank-apply/fixture-2layer-q8_0.gguf',
     'bank': ROOT / 'verification/space/fixtures/bank-apply',
     'bundle': ROOT / 'verification/space/fixtures/bank-apply/fixture-apply-plan.tar',
+    # The happy-path route loop needs an entry that is a REMOVAL. The bank-apply fixture's
+    # own entry carries strength attn 1.5 (factor -0.5), which the gate now refuses
+    # SCALE_INVERTS -- correctly, and that is asserted as its own case below rather than
+    # used as the input a pass is measured on.
+    'loop_gguf': ROOT / 'verification/space/fixtures/loop/repos/jdewitt__loop-fixture/model-Q8_0.gguf',
+    'loop_bank': ROOT / 'verification/space/fixtures/loop/bank',
     'suite': ROOT / 'verification/framework-jobs-smoke/suite.jsonl',
     'answers': ROOT / 'verification/framework-jobs-smoke/scores/predictions.jsonl',
     'records': ROOT / 'verification/q3-4b-split/records-delivery8.pt',
 }
 ENTRY = 'applyfixture/f00l01-q8'
+LOOP_ENTRY = 'loopfixture/base-q4k'
 TIMEOUT = 600
 CONFIG = {'interpreter': Path(sys.executable)}
 
@@ -462,11 +469,11 @@ def commands_help(work):
 def route_loop(work):
     directory = work / 'route'
     step('copy the fixture artifact')
-    artifact = _copy(FIXTURES['gguf'], directory / 'model.gguf')
+    artifact = _copy(FIXTURES['loop_gguf'], directory / 'model.gguf')
     original = sha256(artifact)
     state = directory / 'state'
     base = ('route', '--gguf', artifact, '--workdir', state,
-            '--bank', FIXTURES['bank'], '--entry', ENTRY)
+            '--bank', FIXTURES['loop_bank'], '--entry', LOOP_ENTRY)
     for stage in ('survey', 'plan', 'gate'):
         report = run_json(*base, stage, label=f'route {stage}')
         step(f'route {stage}')
@@ -490,6 +497,33 @@ def route_loop(work):
         raise FlowFailed(_at_step(f'gguf-revert did not report byte_exact: {reverted}'))
     if sha256(artifact) != original:
         raise FlowFailed(_at_step('gguf-revert changed the artifact bytes'))
+    # The other half of the gate, and the reason this flow changed its input: an entry
+    # whose per-kind strength puts the along-axis factor below zero is refused BEFORE a
+    # byte moves, and the refusal says so. Measured on the bank-apply fixture's own entry
+    # (strength attn 1.5 => factor -0.5), which is exactly the case that used to pass
+    # unremarked because cos and drift read |factor| and cannot see a sign.
+    inverted_dir = work / 'route-inverted'
+    inverted = _copy(FIXTURES['gguf'], inverted_dir / 'model.gguf')
+    inverted_sha = sha256(inverted)
+    inverted_state = inverted_dir / 'state'
+    inverted_base = ('route', '--gguf', inverted, '--workdir', inverted_state,
+                     '--bank', FIXTURES['bank'], '--entry', ENTRY)
+    for stage in ('survey', 'plan'):
+        run_json(*inverted_base, stage, label=f'route {stage} (inverted entry)')
+    refused = run_json(*inverted_base, 'gate', label='route gate (inverted entry)')
+    step('route gate refuses an over-ablating entry')
+    if refused.get('ok') is not False:
+        raise FlowFailed(_at_step(
+            'the gate accepted an entry whose strength puts the along-axis factor below '
+            f'zero; the sign of an edit is the one thing cos cannot measure: {refused}'))
+    risks = list((refused.get('risks') or []))
+    for entry_step in ((refused.get('state') or {}).get('steps') or []):
+        risks.extend(entry_step.get('risks') or [])
+    if 'SCALE_INVERTS' not in risks:
+        raise FlowFailed(_at_step(
+            f'the gate refused an inverted entry without naming SCALE_INVERTS: {risks}'))
+    if sha256(inverted) != inverted_sha:
+        raise FlowFailed(_at_step('a refused gate changed the artifact bytes'))
 
 
 @flow('jobs')
