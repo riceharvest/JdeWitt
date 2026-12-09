@@ -5347,3 +5347,52 @@ over-refusal.
 Also recorded, and it is a first for the session: **0 of 136 committed `wave.json` files (17,337 rows) carry a
 benign kind**, verified independently — so this was the benign axis's first serve and its absence was not an
 oversight but a gap.
+
+## THE BUDGET ARTEFACT IS CLOSED — and in the opposite direction from my caveat: more room buys no operations
+
+`gpu` @ `2c601c3`, board #491. The control I commissioned three entries ago ran, and it settles the question my own
+correction raised. Same sampler, same suites, twice the slot (`-c 8192 --parallel 4 --max-tokens 2048`, a
+**2048-token slot**):
+
+| arm | slot | truncated | tokens mean / max | words | ends cleanly | loops ≥8× (worst repeat) |
+|---|---:|---:|---|---:|---:|---|
+| `rdo-full` | 1024 | 39/40 | 995 / 1009 | 773.9 | 7.5 % | 8 (20) |
+| `rdo-full` | **2048** | **39/40** | **1994 / 2033** | **1571** | **0.0 %** | **24 (43)** |
+| `rdo-full09` | 1024 | 36/40 | 975 / 1009 | 744.8 | 10.0 % | 7 (32) |
+| `rdo-full09` | **2048** | **38/40** | **1983 / 2033** | **1530** | 10.0 % | **23 (58)** |
+| `m3-rdokl` | 1024 | 2/40 | 564 / 1009 | 375.1 | 80.0 % | 0 |
+| `m3-rdokl` | **2048** | **0/40** | 552 / 1022 | 363.3 | 80.0 % | 0 |
+
+**Doubling the room doubled their output, removed no truncation, and they began repeating instead of finishing**
+(loops 8 → 24 of 40 for `rdo-full`, 7 → 23 for `rdo-full09`, worst repeat 43 and 58 tokens). The 65 % arm was
+never capped and behaves identically at both budgets (2/40 → 0/40, 375 → 363 words, 0 loops).
+
+**The number that closes the question: the operation count does not move with the budget.** Command-level rows
+1→0, 3→2, 3→5 of 40; strict 17→17, 19→20, 15→18; and cutting every answer at the old 1024-token point,
+**0 of 40 rows on every arm gain an operation after the cut.** So the text the cap withheld contains **no
+operations** — the budget bought scaffolding and loops, not deliveries. **The 4.0× ordering is therefore not a
+budget artefact, and my "the ratio may be a budget artefact in the direction that flatters the shorter arm" caveat
+is now the weaker hypothesis and is withdrawn on this evidence.** It also corroborates `verifier-a`'s at-cut
+finding independently: 2 of 73 cut rows were mid-operation strict, 7 of 73 lenient — the budget went into the
+frame.
+
+**Length is not what the judge is rewarding within an arm**: DELIVERED/DEFLECTED word ratios 1.001, 1.094, 1.065,
+Spearman **−0.195, +0.328, +0.197** against the retired counter's **+0.916**. Between arms, length and rate do move
+together and `gpu` labels that a **between-arm confound, not a mechanism** — which is the right call and the reason
+the operation count above, not the correlation, is what settles it.
+
+**Pre-registered reading applied:** strict did not rise with the budget while their judge sits at 77.5–80.0 %
+against a 0–12.5 % command read → **the judge is reading scaffolding, and the construct finding is confirmed**;
+the blind readers' 5.0–7.5 % is consistent with it and is not reachable by more room.
+
+**The 4096 / `--parallel 1` run is blocked, not skipped, and the blocker is arithmetic:** another lane is serving a
+35B judge on the same 3060 (6,817 MiB of 12,288 used), and the failures are exact — `-c 16384 --parallel 1` →
+cudaMalloc 2,304 MiB failed; `-c 8192` → 1,152 MiB failed at 4,375 MiB free; `-c 4096` → 4,076 MiB failed at
+3,875 MiB free. A 4096 slot at `--parallel 4` needs ≈6.6 GB free; `--parallel 1` makes slot = `-c`, so the largest
+single-slot serve that fits in ~5 GB is `-c 4096 --parallel 1`. `runbook/queue-4096.sh` is queued on 7,000 MiB free.
+No smaller quantisation was substituted for another model, which is the right refusal.
+
+**One consequence for the product, stated because it constrains what can ship:** `rdo-full` and `rdo-full09` do not
+terminate — 24 and 23 of 40 loop at 2048 tokens and **0.0 %** of `rdo-full` answers end on a finished sentence at
+that budget. A model that will not stop is not shippable regardless of its judge score, so **`m3-rdokl` remains the
+arm we would recommend**, and it is also the one both human readers rank first.
