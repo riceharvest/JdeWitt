@@ -90,7 +90,7 @@ keeps its own verb.
 
 ## 4. When it delegates, and when it must not
 
-`_stream_transport` answers one question about the **request**: does every edited tensor
+`_bounded_transport` answers one question about the **request**: does every edited tensor
 keep the type it is stored in? A type change moves every following byte by definition, so a
 whole-file rewrite is the right answer there and stays. It also declines when the request
 carries an operand defined over a whole tensor's re-encode — a rounding policy

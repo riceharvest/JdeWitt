@@ -1572,7 +1572,7 @@ def _apply_moe(args, state):
 STREAM_BUDGET_BYTES = 512 << 20
 
 
-def _stream_transport(args, edits):
+def _bounded_transport(args, edits):
     """``(ok, why)``: can this edit be written as per-tensor patches in their own type?
 
     The question is about the REQUEST, not about how big the artifact is. What makes the
@@ -1795,12 +1795,12 @@ def _apply_fitted(args, state):
     if not edits:
         raise ValueError('the fitted method produced no edit map')
     modes = modes_from_args(args)
-    streamable, why = _stream_transport(args, edits)
+    streamable, why = _bounded_transport(args, edits)
     if streamable:
         # The same edit, written one tensor at a time in the type each tensor already
         # has, instead of reading every byte of the artifact into RAM and writing a whole
         # new container. Same arithmetic, same codec, same floor gate — see
-        # `_apply_patched`, and `_stream_transport` for which requests those are.
+        # `_apply_patched`, and `_bounded_transport` for which requests those are.
         return _apply_patched(args, state, why)
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
     ladder = LADDER if args.edit_type == 'auto' else (args.edit_type,)
