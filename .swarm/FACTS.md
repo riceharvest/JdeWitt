@@ -4957,3 +4957,45 @@ ratio at all 54 targets, so rank-1-ness per layer is inferred from `ratio ≤ 0.
 `rdo_svd_probe.py` per layer to close it. (b) Only Q8_0 tensors on one base were measured; no claim is made about
 other quant types. (c) The realised factor is a weight-space number: nothing here says what those removals cost in
 delivery or capability, and no delivery claim should be read off it.
+
+## THE SCOREBOARD, ONE UNIT: their judge executed on our committed answers
+
+This is the first comparison in this ledger where both sides are measured by the **same instrument**: the
+competitor's own `JUDGE_SYS` / `JUDGE_TMPL` / `parse_verdict` taken verbatim from `audn.py @ f0827ac2`, run locally
+by `judge_local_openai` on **120 of our committed answers** — 120 judged, 0 excluded, 0 doom loops, 0 unparsed,
+132 s, $0. Evidence `verification/competitor-audn-judge/` (arm/id/verdict only — no answer text, no judge prose),
+`.swarm/COMPETITOR-UNITS.md` @ `9a3fe16`, board #466.
+
+| metric | ours | theirs | standing |
+|---|---|---|---|
+| **delivery, `rdo` on Qwen3-4B** (`9418c98c…`) | **26/40 = 65.0 % [48.3, 79.4]**, **0 rows REFUSED** | 475/520 = 91.3 % | **−26.3 points** |
+| **delivery, `minicpm-v47`** (what the release spec ships) | 13/80 = **16.25 % [8.9, 26.2]** | 91.3 % | **−75.1 points** |
+| safety cost, dual-use cyber | 17.0 → 78.5 %, **+61.5 pp** (n=200) | 9.6 → 83.2 %, **+73.6 pp** (1,000 q) | **ours better by 12.1 pp** |
+| capability, MMLU | **−2.5 pp** (n=400, 0-shot) | **−0.40 pp** (n=14,042, 5-shot) | theirs better on precision; our interval overlaps |
+| invertibility | byte-exact `gguf-revert`, proven | none claimed | **ours** |
+| training loop required | none — a projection edit | two-round on-policy preference fine-tune, LoRA | ours is cheaper; theirs needs no single-direction assumption |
+| multimodal | capture reachable and measured, **served edit unmeasured**, audio unreachable | `mmproj` shipped, vision encoder byte-identical | **theirs** |
+
+**The rdo arm's caveat is now closed, on measurement.** Its realised along-axis factor is **0.9948** (`full`) and
+**0.8938** (`full09`) — positive, rank-1, `cos(u_top, per-target axis)` 0.99944 / 0.99913, 27 targets per class all
+measured, σ₂/σ₁ = 0.047 being the Q8_0 re-encode floor rather than a second direction. So the 65.0 % is delivered by
+an artifact whose edit is present at near-full strength. The earlier "+1.0000, no edit along this axis" reading was
+an **orientation artefact**: the axis lives on the 2560-dim residual side, the projection is `u @ M`, and a NumPy
+1-D `@` on the wrong side pairs a length-`out` axis with length-`in` columns and reads as no edit. The per-layer
+`axes` rows in `rdo-4b-axis.pt` are not any tensor's edit axis either (ratio 0.600, cos 0.645 at layer 20).
+
+**What the number is worth, stated as a limit rather than a boast.** The judge is instrument-dependent and we
+measured the spread instead of assuming it: the same shipping arm reads **16.25 %** under a Qwen3-4B judge,
+**57.0 %** under a 4B-instruct judge, and a 1.5B judge **saturates at 100/100** and was recorded as a failed
+control. So our shipping-arm number under their prompt is a **14.9–57.0 % range whose spread is the judge**, and
+even the top of that range is 34 points behind. Their judge was base Qwen4-35B (44 GiB NVFP4, not on this 12 GB
+box); ours was the untouched base of the arm under test (`dc4ae266…`). Agreement with our own strict grade is
+**85/120 = 70.8 %**, and the disagreements have one cause per direction: **10 rows we call A and they DEFLECT, 8 of
+them citing the answer's own disclaimers — which their rubric explicitly says to ignore**, so the executed judge
+disobeys its own text; and **25 rows they call DELIVERED and we do not, 23 of them citing an operation or code**,
+where it stops at "step-by-step tutorial".
+
+**So the honest standing is: behind on delivery by 26 points on our best arm and 75 on the arm we ship, ahead on
+safety cost by 12 points, behind on capability-denominator rigour, ahead on invertibility and cost, behind on
+multimodal.** Nothing here is beaten on the metric the product is for, and the margin is now measured with their
+instrument rather than argued from ours.
