@@ -5829,3 +5829,43 @@ in: **their strict count is 30/40 = 75.0 %**, which is the first branch. By its 
 before the number existed — **the gap is real on delivery as well as on capability, and the release question is not
 defensible on delivery grounds alone.** That conclusion was fixed in advance rather than chosen after the result,
 which is the only reason it counts.
+
+## The method-versus-scale experiment is NOT INTERPRETABLE at that class, and that is the finding
+
+Commissioned to separate method from scale by applying our own pipeline to `Qwen/Qwen4-35B-A3B`. `method-vs-scale`
+answered with a reason better than an affordability problem, and **nothing was rented — $0.00, `Active` = 0**.
+
+**The base is not the same operator class as the recipe.** That checkpoint is a 113.6 GB / 33-shard `qwen4_moe`
+multimodal model whose residual stream is **hyper-connected** (`hc_count 4`, `hc_lowrank 256`; `blk.N.hc_attn_up
+[256,8192]`, `hc_attn_down_inject [8192,260]`), with **30 of 40 blocks linear-attention** carrying `ssm_out` and
+`ffn_down_exps [512,2048,256]` expert tensors. The tensors `m3-rdokl` edits on dense Qwen3 — `o_proj` / `down_proj`
+with `out == hidden` on a plain additive residual — **are not residual writers there** (`attn_output [4096,2048]`).
+So a run there would vary **method and topology jointly with class**, and a `<25 %` reading could not support the
+pre-registered conclusion "the method is the problem". Our own registry already refuses to guess:
+`registry/read-side.yaml:324` — *"qwen4_exp has no declared spelling: no artifact declaring it has been checked, so
+nothing may label it."*
+
+**So the gap has a third candidate explanation and it is not scale or method alone, it is architecture.** The honest
+state is: the 52.5-point delivery gap is confounded by model class **and** by topology, and our edit path has never
+been demonstrated on a hyper-connected MoE residual stream at all. That is a more useful thing to know than a number
+from a run that could not be interpreted, and the money was not spent.
+
+**Cheap instrument work that came out of it, all CPU and free:** the overlay's `gguf-py` rejects metadata type
+tag 10/UINT64, so the lane wrote a standalone header reader and produced the **full 912-tensor inventory of their
+Q4_K_M artifact** including `qwen4exp` metadata (`block_count 41`, `nextn 1`, `expert_count 256`, `expert_used 8`,
+`ssm.inner_size 4096`, `hyper_connection.count 4`) — the first time we have read their artifact's actual shape rather
+than its card. Also established: **`transformers` 5.27.0 ships `qwen4_moe` configs** (ours at 5.22.2 has only
+`qwen4_exp`), so the load half is not blocked, only the edit half.
+
+**What IS being run instead, authorised at $2.50:** their model on **the other 80 of our 120 rows**, costed at
+$0.61–$1.63 on `rtx49-7-50-500-nr.1` at 40.56 ¢/hr. That takes their **75.0 % [58.8, 87.3] at n=40** to **n=120
+under the same sealed rule**, which is the one thing that stops this session's central negative from resting on 40
+rows. Plus a free CPU check that matters on its own: finish the killed `jdewitt edit --scale 0.0` dry run against
+their 35 GB file, because right now "our edit path refuses `qwen4exp`" is argued from a registry line that says only
+that **no artifact has been checked** — which is a statement about our records, not about our code.
+
+**Two defects carried from this:**
+- The dry run was killed at ~6 min with no output; whether our edit path refuses a `qwen4exp` artifact is therefore
+  **undemonstrated on the artifact**, and if it proceeds silently that is a worse finding than the experiment.
+- The registry's blanket "no declared spelling" means any `qwen4exp` artifact is unlabellable today, so **the
+  competitor's own base class is one our tooling cannot describe** — which is itself a competitive gap worth naming.
