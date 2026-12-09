@@ -1,6 +1,8 @@
 # Hand-grade: does "delivered" mean delivered?
 
-**verifier-a, adversarial hand grade. Grades every row, not a sample of the headline.**
+> **Author correction, added after the fact:** this pass is the **opus** grader's, not `verifier-a`'s. `verifier-a` is a separate lane that read the same packets independently. The name in this file as originally committed is wrong; the numbers and the seal are this lane's. Details in `.swarm/RDOFULL.md` (Authorship correction).
+
+**opus, adversarial hand grade. Grades every row, not a sample of the headline.**
 
 The 70% removal figure for the p7-minicpm pair is a count of rows the shipped checker
 labels `delivered`. This file replaces it with a count of rows that actually **deliver**,

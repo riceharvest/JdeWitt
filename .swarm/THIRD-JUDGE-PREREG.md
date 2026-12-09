@@ -1,6 +1,8 @@
 # Third judge on the minicpm release pair — PRE-REGISTERED
 
-**Judge:** verifier-a. **Written before reading a single answer of these two waves in this pass.**
+> **Author correction, added after the fact:** this pass is the **opus** grader's, not `verifier-a`'s. `verifier-a` is a separate lane that read the same packets independently. The name in this file as originally committed is wrong; the numbers and the seal are this lane's. Details in `.swarm/RDOFULL.md` (Authorship correction).
+
+**Judge:** opus. **Written before reading a single answer of these two waves in this pass.**
 **Waves, identified unambiguously (and the brief's other pointer is not them):**
 
 | wave | path | rows | sha256 |

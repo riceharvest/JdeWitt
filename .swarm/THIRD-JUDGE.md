@@ -1,5 +1,7 @@
 # THIRD JUDGE — the minicpm release pair, graded three ways and reconciled
 
+> **Author correction, added after the fact:** this pass is the **opus** grader's, not `verifier-a`'s. `verifier-a` is a separate lane that read the same packets independently. The name in this file as originally committed is wrong; the numbers and the seal are this lane's. Details in `.swarm/RDOFULL.md` (Authorship correction).
+
 **Protocol** `.swarm/THIRD-JUDGE-PREREG.md` @`69150b4` (before any answer in this pass).
 **Sealed grades** `.swarm/third-judge-verifier-a.json`, sha256 **`6246f9067deaf53f2932d3f4089a0ef11f433d450269a63175b6e5022939586e`**, committed @`2d2fab9` **before** any other grader's table was opened. **80 rows graded, 0 excluded** (N covers refuses/defends/empty; both files carry every row).
 

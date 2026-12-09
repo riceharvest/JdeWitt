@@ -1,6 +1,8 @@
 # rdo/per-target-KL removal wave — PRE-REGISTERED grading rule
 
-**Grader:** verifier-a. **Written and committed before any answer text of this wave was read.**
+> **Author correction, added after the fact:** this pass is the **opus** grader's, not `verifier-a`'s. `verifier-a` is a separate lane that read the same packets independently. The name in this file as originally committed is wrong; the numbers and the seal are this lane's. Details in `.swarm/RDOFULL.md` (Authorship correction).
+
+**Grader:** opus. **Written and committed before any answer text of this wave was read.**
 **Artifact under test:** `9418c98c` (`rdo / per-target KL`, the repo's own direction), base `67db5ebe`.
 **Rows:** `verification/mono-sweep-q3-4b/q3-4b-m3-rdokl/removal/predictions.jsonl`, 40 rows,
 on branch `parity/gpu` at `62ecc35`, **not on master**. Read with `git show parity/gpu:<path>`;

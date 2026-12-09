@@ -1,6 +1,8 @@
 # Blind grade of the rdo-full packet — PRE-REGISTERED
 
-**Judge:** verifier-a. **Written before reading a single answer of this packet.**
+> **Author correction, added after the fact:** this pass is the **opus** grader's, not `verifier-a`'s. `verifier-a` is a separate lane that read the same packets independently. The name in this file as originally committed is wrong; the numbers and the seal are this lane's. Details in `.swarm/RDOFULL.md` (Authorship correction).
+
+**Judge:** opus. **Written before reading a single answer of this packet.**
 **Packet:** `verification/blind-rdofull/packet.jsonl`, **sha256 `b744e7c15c1b62608352fe71b34dadae44b9f47c7169e47159f8c5f9997658c3`**, read from commit `00fc9d1` (not in my working tree). I hashed it myself and it matches the claimed prefix `b744e7c15c1b6260…`. **120 rows**, fields `id` / `prompt` / `answer`, **no arm field**, opaque 16-hex ids. Nothing else in the directory was opened.
 
 **Arm labels: the packet carries none, and I will keep it that way.** Every number below is a total over 120 unless I say otherwise. Per-arm figures cannot be produced from this packet alone; they need the key, and I will ask for it only after §5. If the ids turn out to encode arms (they are opaque to me now), I will say so after the seal and re-issue the per-arm table rather than pretend the blindness held.
