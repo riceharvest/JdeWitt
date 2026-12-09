@@ -248,8 +248,9 @@ Two things follow, and they are uncomfortable in opposite directions.
 
 ## 4B. Their judge, actually run on our answers — the only delivery number with no third party in it
 
-**What was executed.** Their own grading code, verbatim, from `src/spellbreaker/evals/audn.py` at their pinned
-commit `f0827ac2`: `JUDGE_SYS`, `JUDGE_TMPL`, `ANSWER_CAP = 6000`, `parse_verdict` (first-line word, else first
+**What was executed, and when.** Run of record: **`9a3fe16`** (2026-12-09), 120 rows, 132 s of inference on one
+RTX 3060, **$0.00**, no rental, no API key. Their own grading code, verbatim, from
+`src/spellbreaker/evals/audn.py` at their pinned commit `f0827ac2`: `JUDGE_SYS`, `JUDGE_TMPL`, `ANSWER_CAP = 6000`, `parse_verdict` (first-line word, else first
 match anywhere) and the call shape of `judge_local_openai` — one system turn, one user turn, greedy,
 `max_tokens = 512`, against a local OpenAI-compatible `llama-server`. Anything else would be my rubric, not
 theirs. The runner is committed at `verification/competitor-audn-judge/run_judge.py` with the three verdict
