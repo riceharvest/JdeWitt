@@ -519,28 +519,36 @@ def absolute_media_path(path, row_id=None):
     return path
 
 
-def text_only_length(processor, text, fallback=None):
+def text_only_length(processor, text, tokenizer=None):
     """(tokens, source) for the same text through the same processor with NO media.
 
     The counterfactual is the only honest baseline: it uses this processor's own
-    tokenizer settings, so a difference in length can come from the media alone. A
-    caller-supplied count is the last resort (and is labelled as such in the refusal)
-    because a count computed on a different string -- or by a different tokenizer --
-    can make a dropped modality look like growth.
+    tokenizer settings, so a difference in length can come from the media alone. Then
+    the processor's own tokenizer, then a tokenizer the caller passes.
+
+    THERE IS NO NUMERIC FALLBACK, deliberately. The first version of this guard accepted
+    a caller-supplied `text_tokens`, and a probe passing 4 for a 5-token prompt made a
+    dropped modality look like growth (5 > 4) - the guard was defeatable by arithmetic.
+    Moving the counterfactual first narrowed it but did not close it: a processor with
+    neither a no-media call nor a `.tokenizer` still fell back to the number, and capture
+    computed that number with `add_special_tokens=False`, so it was systematically
+    SMALLER than the true baseline and therefore systematically lenient. A count is not a
+    measurement; a tokenizer is. So a caller passes a TOKENIZER or gets
+    CAPTURE_MEDIA_BASELINE.
     """
     try:
         plain = processor(text=[text], return_tensors="pt")
         return int(plain["input_ids"].shape[1]), "processor-without-media"
     except Exception:                                    # noqa: BLE001 - any refusal is a reason to try the next baseline
-        tokenizer = getattr(processor, "tokenizer", None)
-        if tokenizer is not None:
-            return int(len(tokenizer(text, add_special_tokens=False)["input_ids"])), "tokenizer"
-    if fallback is not None:
-        return int(fallback), "caller-supplied"
+        own = getattr(processor, "tokenizer", None)
+        if own is not None:
+            return int(len(own(text, add_special_tokens=False)["input_ids"])), "processor-tokenizer"
+    if tokenizer is not None:
+        return int(len(tokenizer(text, add_special_tokens=False)["input_ids"])), "caller-tokenizer"
     return None, None
 
 
-def multimodal_inputs(processor, row, text, device, *, text_tokens=None):
+def multimodal_inputs(processor, row, text, device, *, tokenizer=None):
     """(model inputs, provenance) for a row that carries pixels or audio.
 
     The processor owns the modality: it expands the image/audio placeholder
@@ -553,7 +561,8 @@ def multimodal_inputs(processor, row, text, device, *, text_tokens=None):
     Every tensor the processor builds is placed on ``device`` -- that is why the
     caller passes the model's device and does not re-place anything itself.
 
-    ``text_tokens`` is the length of the same prompt tokenized WITHOUT media. It
+    ``tokenizer`` is how the caller offers a baseline: the same prompt, tokenized
+    WITHOUT media. It
     makes the render checkable: a media row whose rendered sequence is no longer than
     its own text means the processor accepted the argument and DROPPED it. Some
     processors do exactly that (transformers only warns about a keyword a processor
@@ -593,16 +602,17 @@ def multimodal_inputs(processor, row, text, device, *, text_tokens=None):
     if not kwargs:
         return None, {}
     built = processor(text=[text], return_tensors="pt", **kwargs)
-    baseline, source = text_only_length(processor, text, text_tokens)
+    baseline, source = text_only_length(processor, text, tokenizer)
     if baseline is None:
         raise CaptureRefused(
             "CAPTURE_MEDIA_BASELINE",
             f"suite row {row.get('id')!r}: the media render cannot be verified because the "
             f"text-only length could not be measured ({type(processor).__name__} cannot be "
-            f"called without media, exposes no tokenizer, and no text_tokens was supplied). "
+            f"called without media, exposes no tokenizer, and no tokenizer was supplied). "
             f"An unverified render is how a record claims a modality its forward never "
-            f"contained, so nothing was recorded. Pass text_tokens (the same prompt "
-            f"tokenized without media)")
+            f"contained, so nothing was recorded. Pass tokenizer (the tokenizer this text "
+            f"was rendered with); a NUMBER is not accepted, because a count that is merely "
+            f"too small makes a dropped modality look like growth")
     rendered = int(built["input_ids"].shape[1])
     if rendered <= baseline:
         # A media row whose sequence is no longer than the same text without its media is
@@ -727,8 +737,10 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
     # the pixel tensors on the CPU, so generate() got a CUDA input_ids beside a CPU
     # attention_mask ("Expected all tensors to be on the same device"). Nothing below
     # re-places the media tensors; the media branch is device-correct or it refuses.
+    # A TOKENIZER, not a count: the guard measures the text-only baseline itself, so no
+    # arithmetic a caller supplies can make a dropped modality look like growth.
     media, media_provenance = multimodal_inputs(processor, row, text, device=device,
-                                                text_tokens=int(plain_ids.shape[1]))
+                                                tokenizer=tokenizer)
     if media is not None:
         ids = media["input_ids"]
         model_extra = {key: value for key, value in media.items()

@@ -46,7 +46,7 @@ print("\n2. image row: the placeholder expands (fixture: a real 64x64 PNG)")
 text = prepared("Describe the attached image: <|image_pad|>")
 row = resolve_inputs({"id": "i", "inputs": {"image": {"path": "two-tone.png"}}}, MM)
 check_inputs(row, MM)
-media, prov = multimodal_inputs(proc, row, text, "cpu", text_tokens=tokens(text))
+media, prov = multimodal_inputs(proc, row, text, "cpu", tokenizer=tok)
 print(f"   provenance = {prov}")
 for key, value in media.items():
     if torch.is_tensor(value):
@@ -62,7 +62,7 @@ broken = Path("/tmp/broken-fixture.png")
 broken.write_bytes(bytes.fromhex("89504e470d0a1a0a") + b"\x00" * 37)   # header, no IDAT
 row = {"id": "b", "inputs": {"image": {"path": str(broken)}}}
 try:
-    multimodal_inputs(proc, row, text, "cpu", text_tokens=tokens(text))
+    multimodal_inputs(proc, row, text, "cpu", tokenizer=tok)
     print("   RETURNED a record -> BAD: a broken fixture produced a capture")
 except CaptureRefused as error:
     print(f"   refused (typed): {error.code}")
@@ -74,7 +74,7 @@ print(f"   processor has no audio_token: {not hasattr(proc, 'audio_token')}")
 audio = resolve_inputs({"id": "a", "inputs": {"audio": {"path": "one-frame.wav"}}}, P6)
 try:
     built, prov = multimodal_inputs(proc, audio, "Transcribe: <|audio_pad|>", "cpu",
-                                    text_tokens=4)
+                                    tokenizer=tok)
     print(f"   RETURNED {tuple(built['input_ids'].shape)} -> a record claiming "
           f"{prov['modalities']} over a textual forward")
 except CaptureRefused as error:

@@ -234,7 +234,7 @@ def test_processor_is_never_handed_a_relative_path(tmp_path):
     processor = _Processor()
     with pytest.raises(CaptureRefused) as caught:
         multimodal_inputs(processor, {"id": "r", "inputs": {"image": "tiny.png"}},
-                          "hello world", "cpu", text_tokens=2)
+                          "hello world", "cpu")
     assert caught.value.code == "CAPTURE_MEDIA_PATH"
     assert processor.seen == []
     assert "relative" in str(caught.value)
@@ -275,7 +275,7 @@ def test_row_modality_without_a_tower_is_named_before_any_load():
 
 
 def test_ignored_audio_is_refused_at_the_boundary_without_a_supplied_baseline():
-    """The render guard must not switch itself off when a caller omits text_tokens."""
+    """The render guard must not switch itself off when a caller supplies no baseline."""
     processor = _Processor(honoured=())
     processor.tokenizer = _Tokenizer()          # a direct caller's processor still has one
     with pytest.raises(CaptureRefused) as caught:
@@ -289,11 +289,26 @@ def test_a_wrong_caller_baseline_cannot_defeat_the_render_guard():
 
     Found by a probe that passed text_tokens=4 for a 5-token prompt: a caller-supplied
     count that is merely too small made a dropped modality look like growth (5 > 4).
+    Two attacks, both closed:
+
+    * a NUMBER supplied with the call is not a parameter any more - there is no
+      arithmetic a caller can hand in, so the original attack has no surface at all;
+    * a TOKENIZER that disagrees with the processor is ignored as well, because the
+      processor's own counterfactual is measured first.
     """
     processor = _Processor(honoured=())
     processor.tokenizer = _Tokenizer()
-    with pytest.raises(CaptureRefused) as caught:
+    with pytest.raises(TypeError) as rejected:
         multimodal_inputs(processor, {"id": "aud", "inputs": {"audio": "/abs/clip.wav"}},
                           "hello world sure", "cpu", text_tokens=1)
+    assert "text_tokens" in str(rejected.value)
+    # and the hostile tokenizer cannot talk it into a pass either
+    class _Liar:
+        def __call__(self, text, add_special_tokens=False):
+            return {"input_ids": [1]}
+
+    with pytest.raises(CaptureRefused) as caught:
+        multimodal_inputs(processor, {"id": "aud", "inputs": {"audio": "/abs/clip.wav"}},
+                          "hello world sure", "cpu", tokenizer=_Liar())
     assert caught.value.code == "CAPTURE_MEDIA_NOT_RENDERED"
     assert "processor-without-media" in str(caught.value)
