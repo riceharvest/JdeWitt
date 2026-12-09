@@ -291,8 +291,10 @@ GATES = (
                    1: 'a required wave is present but has a measured problem',
                    2: 'the release spec is missing or is not a JSON object',
                    3: 'a required wave is missing, so no packet may be assembled yet'},
-        'why': 'the 27B arm is failed(reproduction); 3 here is a declared state of the arm, '
-               'not a defect, which is exactly why this code could not be machine-checked',
+        'why': 'the 27B arm is retracted (status void): its bytes are a mirrored edit and no '
+               'clean host rebuilds them, so there is no artifact identity to bind and 3 is the '
+               'declared state, not a defect - the script now says RETRACTED and names the '
+               'record instead of crashing on a spec that no longer declares an artifact',
     },
     {
         'name': 'provenance_audit',

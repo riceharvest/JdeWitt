@@ -204,7 +204,24 @@ def test_a_retraction_must_name_what_it_retracted(tmp_path):
 # -- the tree itself ----------------------------------------------------------------------
 
 def test_the_committed_retractions_are_complete_and_nothing_else_fails():
-    """The real contracts: 0 fail, and every retraction verifies."""
+    """The real contracts: 0 fail, and every retraction verifies.
+
+    Skipped outside a git checkout on purpose: the audit asks git whether the record is
+    TRACKED, which is the point (an uncommitted note is not a retraction a clone can read),
+    and a git-archive copy - the no-space tree the pytest ratchet runs in - has no index to
+    ask. Skipping says that plainly instead of reporting the archive as a defect.
+    """
+    import subprocess
+    probe = subprocess.run(
+        ['git', '-C', str(ROOT), 'ls-files', '--',
+         'verification/releases/minicpm-v47/spec.json'],
+        capture_output=True, text=True)
+    if not probe.stdout.strip():
+        # Not just "is there a .git above us" (there is one at / on this box, and an
+        # archive copy inherits it): this asks whether THIS tree is the checkout that
+        # tracks its own contracts, which is what the audit's tracking check needs.
+        pytest.skip('this tree does not track its contracts: the retraction check needs a '
+                    'real checkout, not a git-archive copy under a parent repository')
     reports = [audit_reproduction(path, root=ROOT)
                for path in sorted((ROOT / 'verification' / 'releases').glob('*/spec.json'))
                + sorted((ROOT / 'verification' / 'releases').glob('*/packet.json'))]

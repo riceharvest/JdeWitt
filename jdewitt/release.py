@@ -1474,6 +1474,13 @@ def _audit_kind(doc, path):
     return 'packet' if 'packet' in Path(path).name.lower() else 'spec'
 
 
+# What a declared input can BE. A path that ends in one of these is a file; anything else is
+# a directory. `.log` and `.md` are here because a run log and a record ARE files: classifying
+# a declared log as a directory made the audit report a file it had just been handed as
+# absent, which is the kind of false positive that teaches people the gate is noise.
+_AUDIT_FILE_SUFFIXES = ('.json', '.jsonl', '.txt', '.pt', '.gguf', '.log', '.md')
+
+
 def _audit_inputs(doc):
     """Every in-clone path a spec/packet declares, in declaration order.
 
@@ -1487,7 +1494,7 @@ def _audit_inputs(doc):
     def add(label, value, kind):
         if not isinstance(value, str) or not value:
             return
-        if not (kind == 'dir' or value.endswith(('.json', '.jsonl', '.txt', '.json', '.pt'))):
+        if not (kind == 'dir' or value.endswith(_AUDIT_FILE_SUFFIXES)):
             return
         found.append({'label': label, 'path': value, 'kind': kind})
 
@@ -1499,7 +1506,7 @@ def _audit_inputs(doc):
             if isinstance(value, str):
                 if '/' in value and ' ' not in value:
                     add(label, value, 'dir' if not value.endswith(
-                        ('.json', '.jsonl', '.txt', '.pt', '.gguf')) else 'file')
+                        _AUDIT_FILE_SUFFIXES) else 'file')
                 continue
             if isinstance(value, list):
                 for index, item in enumerate(value):
@@ -1518,7 +1525,7 @@ def _audit_inputs(doc):
                     continue
                 wave = value.get(wave_key)
                 if isinstance(wave, str) and wave:
-                    is_dir = not wave.endswith(('.json', '.jsonl', '.txt', '.pt', '.gguf'))
+                    is_dir = not wave.endswith(_AUDIT_FILE_SUFFIXES)
                     found.append({'label': f'{label}.{wave_key}', 'path': wave,
                                   'kind': 'dir' if is_dir else 'file',
                                   'in_clone': value.get('in_clone', True)})

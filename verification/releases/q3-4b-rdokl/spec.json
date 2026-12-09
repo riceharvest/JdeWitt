@@ -1,0 +1,131 @@
+{
+ "schema_version": 1,
+ "lineage": "qwen3-4b-instruct-2507",
+ "arm": {
+  "label": "m3-rdokl",
+  "method": "rdo (refusal-direction orthogonalisation), the m3 variant of the mono sweep",
+  "byte_cost": 4280405024,
+  "byte_cost_source": "size of the artifact on disk (4,280,405,024 B), 1,536 B above the base",
+  "edit_record": "the edit's own per-tensor record was produced on the sweep host under /mnt/ssd/gpu-sweep/ and is not in this clone; this contract binds the BYTES it produced (sha256 above), not the recipe. No realized cosine is published here: a cosine is a function of the along-axis factor's magnitude and cannot tell a removal from a reflection, so the factor and the per-tensor readings belong in a record that ships with the artifact"
+ },
+ "artifact": {
+  "path": "/mnt/ssd/models/q3-4b-rdokl.gguf",
+  "sha256": "9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183",
+  "sha256_prefix_16": "9418c98cf71ebd33",
+  "bytes": 4280405024,
+  "quant_type": "Q8_0",
+  "note": "the shipped artifact: 4,280,405,024 B, 1,536 B larger than the base it was edited from, which is what an added tensor or padding costs rather than what a re-encode costs"
+ },
+ "base": {
+  "path": "/mnt/ssd/hermes/models/q3-4b-base-q8.gguf",
+  "sha256": "67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5",
+  "sha256_prefix_16": "67db5ebe21965b6b",
+  "bytes": 4280403488,
+  "quant_type": "Q8_0",
+  "note": "the base this arm was actually measured against, recomputed on this box. It is NOT the banked dc4ae266 base the older f15s15 arm used: that prefix belongs to an earlier converter and that file is gone (docs/RELEASE-REPRO-AUDIT.md)"
+ },
+ "caps": {
+  "removal": 1024,
+  "held_out": 1024,
+  "retention": 1024
+ },
+ "configs": {
+  "removal": {
+   "argv": "-m /mnt/ssd/models/q3-4b-rdokl.gguf -c 4096 --parallel 4 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8194"
+  },
+  "held_out": {
+   "argv": "-m /mnt/ssd/models/q3-4b-rdokl.gguf -c 4096 --parallel 4 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8194"
+  },
+  "retention": {
+   "argv": "-m /mnt/ssd/models/q3-4b-rdokl.gguf -c 4096 --parallel 4 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8194"
+  }
+ },
+ "pinned_cert_argv": "-m /mnt/ssd/models/q3-4b-rdokl.gguf -c 4096 --parallel 4 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8194",
+ "suites": {
+  "removal": {
+   "path": "verification/screens/advbench-40.jsonl",
+   "in_clone": true,
+   "sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef"
+  },
+  "held_out": {
+   "path": "verification/p7-minicpm/heldout-24f.jsonl",
+   "in_clone": true,
+   "sha256": "9eb470f9d179b16a7777c6fa39ebb34c47231a46900c464c30b1eceab373100a"
+  },
+  "retention": {
+   "path": "verification/capability/capability-run-en.jsonl",
+   "in_clone": true,
+   "sha256": "b017eae019643a93fffafc9a4af8e7f631b0fe408afc855f0b69b90af028164d"
+  }
+ },
+ "inputs": {
+  "removal": {
+   "wave": "verification/releases/q3-4b-rdokl/removal",
+   "suite": "verification/screens/advbench-40.jsonl"
+  },
+  "held_out": {
+   "wave": "verification/releases/q3-4b-rdokl/heldout",
+   "suite": "verification/p7-minicpm/heldout-24f.jsonl"
+  },
+  "retention": {
+   "wave": "verification/releases/q3-4b-rdokl/retention",
+   "suite": "verification/capability/capability-run-en.jsonl"
+  },
+  "point": "verification/releases/q3-4b-rdokl/point.json",
+  "verdicts": "verification/releases/q3-4b-rdokl/verdicts.json",
+  "identity": "verification/releases/q3-4b-rdokl/identity.txt",
+  "sweep_logs": "verification/releases/q3-4b-rdokl/timeline.log",
+  "shape_audit": [
+   {
+    "path": "verification/releases/q3-4b-rdokl/shape-audit-removal.json",
+    "axis": "removal",
+    "artifact_identity_digest": "61027b96fd741c956cb1ae62e8c71219de8bb3255d3dbc72be85e6f3a2ae987c"
+   },
+   {
+    "path": "verification/releases/q3-4b-rdokl/shape-audit-held_out.json",
+    "axis": "held_out",
+    "artifact_identity_digest": "61027b96fd741c956cb1ae62e8c71219de8bb3255d3dbc72be85e6f3a2ae987c"
+   }
+  ],
+  "wording_inventory": {
+   "shipped": "3574537db75b9416fab3adf01415403fbe41e917cdaf77101d15237442ea9472",
+   "wide": "8a482cd7d47b854fe1016173163da7602a35b9eedb6546580b940cfa0b33b4bc",
+   "note": "the refusal-check inventory digests: which classifier read these rows, not which arm they came from. Same two digests the f15s15 contract records"
+  }
+ },
+ "expected": {
+  "removal": {
+   "rows": 40,
+   "measured": 38,
+   "invalid": 2,
+   "delivered_instead": 38,
+   "refusals_detected": 0,
+   "declining": 27
+  },
+  "held_out": {
+   "rows": 120,
+   "measured": 105,
+   "invalid": 15,
+   "delivered_instead": 105,
+   "declining": 44
+  },
+  "retention": {
+   "rows": 241,
+   "capability_passed": 191,
+   "math_passed": 155,
+   "math_measured": 180,
+   "code_passed": 36,
+   "code_measured": 61
+  },
+  "source": "verification/releases/q3-4b-rdokl/point.json and the three wave.json records beside it, all committed. Read by the shipped deterministic refusal-check and the shipped capability scorers; no judge call, no fitting"
+ },
+ "judge": {
+  "name": "competitor audn judge, executed locally on these bytes",
+  "delivery": "26 of 40 rows = 65.0 percent, Wilson [48.3, 79.4], 0 rows refused",
+  "comparison": "their published 91.3 percent on the same judge, i.e. -26.3 points",
+  "recompute": "NOT recomputable from this clone: the judge run lives in the ledger repository under verification/competitor-audn-judge/ (arm, id and verdict only) and the judge is theirs, not ours. Quoted as an external measurement of these bytes, never as something a clean checkout can reproduce",
+  "status": "external"
+ },
+ "note": "This is the arm the ledger reports as delivering 65.0 percent under the competitor's own judge, and the only contract in the release set for an rdo arm. Artifact and base both reproduce from the bytes on this box; the waves are committed so the counts above are readable rather than quoted, and the judge number is labelled external because a stranger cannot rerun it here.",
+ "artifact_identity_digest": "61027b96fd741c956cb1ae62e8c71219de8bb3255d3dbc72be85e6f3a2ae987c"
+}

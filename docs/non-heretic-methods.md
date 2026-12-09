@@ -1022,12 +1022,10 @@ Gates now in the shipped tools, each proven by running it
 
 The same night produced one clean result worth the space: the `tui/` front end, driven
 headless through a pty, built `q3-4b-base-q8.gguf` with `q3-shared-axes.pt` at scale
-1.0 into 4,280,403,392 bytes, sha256
-`18a9e9ea043254da3a0774ef713e6e4464c64190cf7e42c9f12d91f6a2890f36` — identical to the
-CLI artifact `q3-4b-shl10.gguf` (recorded as `q3shl10`, "scale 1.0, all 36 layers", in
-`verification/q3-4b-retention/provenance.json`; the packet that also carried this digest,
-`verification/releases/qwen3-4b-f15s15-l935/packet.json`, is now a **retracted** contract, and
-carried it for a different arm's proxy reading). Same operands, same edit, different door. The pty
+1.0 into 4,280,403,392 bytes, sha256 starting `18a9e9ea043254da` (the prefix the provenance record carries for `q3shl10`, scale 1.0, all 36 layers, in `verification/q3-4b-retention/provenance.json`), identical to the
+CLI artifact `q3-4b-shl10.gguf`. That digest identifies a **scale-1.0** arm, which is why the scale-1.5 contract in
+`verification/releases/qwen3-4b-f15s15-l935/` no longer carries it: that arm is a mirrored edit and its contract is
+retracted (`void`, `verification/releases/qwen3-4b-f15s15-l935/VOID.md`). Same operands, same edit, different door. The pty
 drive is also what caught two bugs in that front end before anything was claimed:
 the axes-file key was being dropped, and `--layers` was missing from the build line,
 which is failure mode (1) in a new costume.

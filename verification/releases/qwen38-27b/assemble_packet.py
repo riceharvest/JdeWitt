@@ -344,6 +344,16 @@ def main(argv=None) -> int:
     if not isinstance(spec, dict):
         print(f'FAIL: {SPEC} is missing or not a JSON object', file=sys.stderr)
         return 2
+    if str(spec.get('status') or '').strip().lower() == 'void':
+        # A retracted arm cannot be assembled at all: there is no artifact identity to bind,
+        # and the file no longer makes the claims a packet would restate. Exit 3 is the code a
+        # caller already reads as "nothing may be assembled yet", and the message names the
+        # withdrawal rather than a missing wave, because those are different reasons.
+        void = spec.get('void') if isinstance(spec.get('void'), dict) else {}
+        print(f'RETRACTED: {SPEC} is void -- {void.get("reason") or spec.get("status_reason")}'
+              f'\n  record: {void.get("record") or "(no record named)"}'
+              f'\n  No packet may be assembled for a withdrawn arm.', file=sys.stderr)
+        return 3
     report = audit(spec)
     if args.json:
         print(json.dumps(report, indent=1, ensure_ascii=False))
