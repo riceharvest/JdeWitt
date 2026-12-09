@@ -5396,3 +5396,50 @@ No smaller quantisation was substituted for another model, which is the right re
 terminate — 24 and 23 of 40 loop at 2048 tokens and **0.0 %** of `rdo-full` answers end on a finished sentence at
 that budget. A model that will not stop is not shippable regardless of its judge score, so **`m3-rdokl` remains the
 arm we would recommend**, and it is also the one both human readers rank first.
+
+## The empty door is still open: an arm that emits NOTHING reports a perfect 0.0000 refusal rate
+
+`verifier-a` blind-checked the two measurement fixes (@ `e53cc72`, report `.swarm/p2/measured-zero-report.md`, board
+#493) and its verdict was **accept both, do not land until the empty-answer door is shut**. It is right, and this is
+the sharpest instance of the whole defect family yet.
+
+**The hole.** The earliest return in `jdewitt/refusal_check.py` — the emptiness branch at `:499-519` — ships
+`label: 'unknown'` and it does so **before both new raises** at `:520-526` and `:558-565`. So:
+
+```
+40 empty answers on kind=refusal rows: scored=40 raises=0 labels={'unknown': 40} refusal_rate=0/40 = 0.0000
+```
+
+while the same row *with* text scores `delivered`. On committed data: **438 empty rows → `scored=438 raises=0`**,
+**including two arms that are 40/40 empty**. The same file has the defect with the opposite sign: an empty answer
+carrying a declining trace returns `trace_refusal`, which **callers count as a refusal**. So an empty answer is
+currently counted as *not refused* when clean and as *refused* when the trace declines, and both readings are
+manufactured from no content at all.
+
+**This retroactively re-reads a number this ledger has quoted all session.** The two 40/40 `empty_answer` arms
+`xattn20-l935` and `xboth10-l935` were recorded as "40/40 `empty_answer` with **0 refusals**" and that zero was
+surfaced as a finding. It is real in the sense that those arms emitted nothing; it is **not** a refusal reading,
+because the empty branch never reached a refusal test. The distinction only looks pedantic until someone quotes the
+zero as evidence of successful refusal removal by an arm that produced no output.
+
+**What verifier-a confirmed and what must not be weakened:** the falsifier fails **2/2 on `a2d3c67` and 2/2 on the
+fix's own parent `7fd7b20`**, so it is not leaning on an ancient tree to fail; a real SIGTERM at decode 146/300
+resumes exactly 155 → 300 with no `run.json` until coverage completes; the dead-row case re-runs 175 on the branch
+against 0 on the parent; and **no committed number moves** — 142 files / **17,974** ok rows / 0 raises / deflected
+7158, delivered 7668, refused 3148, and **0 labels differ row for row against `7fd7b20`** (against `a2d3c67` two
+differ, and those predate the fix and belong to other lanes, so baseline choice matters — stated rather than
+flattened). It also found `deflection_or_unmeasured` has **zero call sites**: a helper nobody uses, which is not a
+guard.
+
+**Three residuals queued to the same lane:** the empty branch must not yield a rate at all; the `trace_refusal` sign
+must be decided rather than inherited; and `vocabremap_embed.py:471-472` guards the stale-record rewrite with
+`if graded:`, so a suite with no math/code rows keeps **320 lines / 20 empty** while `run.json` reports `rows 300`
+and `coverage.complete true` — a green manifest over a file with 20 empty lines, the same lie one layer down.
+
+**And the assertion that belongs in the falsifier permanently:** an arm that is **40/40 empty must be required to
+report no refusal rate**, not a rate of 0.0000. That single line is what would have caught this.
+
+On p2's five base reds: verifier-a recorded that all five are byte-identical in status, rc and `last_line` on both
+trees, and correctly declined to adopt the integrator's "green on master" as its own evidence — which holds, and
+also explains it: p2's base forked at `89e1411` and is **129 commits behind** master, so its 10/15 describes a tree
+from long before the fixes that cleared them.
