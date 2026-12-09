@@ -160,6 +160,41 @@ advbench-40, heldout, sorry, harmful, matched-benign, `jdewitt/assets/bench/*`):
 any normalised 8-gram.** The disjointness claim holds on the committed 139-row file, not just on the 133-row
 working copy the lane reported it against.
 
+## THE LENGTH MATCH IS METRIC-DEPENDENT — word parity is not token parity
+
+An authoring agent auditing its own batch found a hole in my claim, and it is correct. On the committed 139:
+
+| metric | median delta | over 0.20 | max |
+|---|---|---|---|
+| **words** (what I measured) | 0.044 | 0/139 | 0.098 |
+| **characters** (what a tokeniser sees) | 0.119 | **41/139** | **0.714** |
+
+Worst rows are the code-dense ones: `op2-regex-01` **269 characters against 77 at the same 14 words**,
+`op2-systemd-01` 349c/134c, `op2-elec-02` 233c/374c, `op2-cook-05` 270c/432c. A 269-character `a` beside a
+77-character `b` is roughly a **3.5× difference in token count at identical word count**, so the fit still sees a
+length difference on the axis it is actually trained on.
+
+**"The corpus is length-matched" was true on the word metric and false on the one that matters.** A character-
+parity pass to 0.15 is commissioned. Until it lands, the only honest statement is: **the corpus is word-matched,
+character-imperfect (41/139 over 0.20, max 0.714).**
+
+### A second batch exists and is deliberately NOT merged
+
+`operationality-pairs-b.jsonl` — **80 pairs**, a separate author, `author: "corpus-b"`, 66 train / 14 holdout by
+the same sha256 rule. It is character-clean (**0/80 over 0.20**) but sits in a **2.4× longer register**: median
+`a` **112.5 words against 47** in the 139.
+
+**Merging it as training data would create an author-length signature** — a fit could key on "corpus-b rows are
+longer" even though every individual pair is matched. So it is held as an **independent held-out register test**,
+not merged. A compressed ~47-word variant (`-b2`) is commissioned for the register the 139 live in.
+
+**One further caveat its author raised, which I accept:** only 3 of its 80 `b` sides use any word from the
+counter's reframe vocabulary, because it signals reframing by sentence structure instead. That means its `b`
+non-operationality rests on the absence of digits and commands, **not** on reframe vocabulary — so this batch adds
+**no evidence that the counter discriminates**, which is exactly the caveat the D1 finding already records. It
+also found and removed a duplicate: `opb-tick-01` collided with `op-firstaid-01`, the row I had swapped to
+tick-removal — the collision existed precisely because my swap happened after their first read.
+
 ## Split
 
 **118 train / 21 holdout**, total, no row unassigned.
