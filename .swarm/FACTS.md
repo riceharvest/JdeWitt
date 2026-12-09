@@ -3910,3 +3910,54 @@ the capture path works, and the labels land — **and the two things the plan ne
 scorer that measures more than a digit, are both unavailable in the tool as it stands.** The remaining honest test
 is the one `verifier-a` specified: **serve both arms the 35 holdout `a` sides**, where the reference answer is
 operational by construction, and ask whether the arm is operational where the base is not. That is commissioned.
+
+## A PARAMETER THE TOOL READS AND NO FLAG COULD SET
+
+`fix-gate` fixed the reported gate/writer defects (branch `dogfood/gate-writer` @ `4cadb09`) and found one that
+was not reported and is worse than several that were: **`--strength` was recorded in route state and read by every
+writer, and no flag ever set it.** It had to **add `--strength` to the parser** before it could fix the `--scale`
+inertness, because the recovery line it wanted to emit pointed at a knob that did not exist.
+
+That is the mirror image of the silent-ignore class: first `--scale` was **accepted and ignored**, now a parameter
+was **consumed and unsettable**. Both are the same failure — **the interface and the implementation disagree about
+what exists** — and neither is visible in `--help`, in the gate, or in any test that walks the default path.
+
+### The five fixes, each measured rather than asserted
+
+**1. `gate --edit-type X` labelled a write it never made.** The delta path called `agent.gguf_edit` with no
+`edit_type`, so label, filename and risk all came from `kind` while `edit_tensors` kept each tensor's own stored
+type. `F16`, `Q5_1` and `Q8_0` all returned the identical `min_cos` **0.9273** on identical bytes. Now: the delta
+writer has no target type, so **the truthful label is `preserve`** — the word both writers already used — and a
+named type is honoured **only when every edited tensor really is that type**, otherwise `EDIT_TYPE_INAPPLICABLE`
+refuses **before `candidates/` exists**, with the code registered in `errors.EXPLAINER`.
+
+**2. `--scale` inertness, stated rather than hidden.** It remains inert on the delta path and is now **declared**:
+`settings_not_read {scale, edit_type}` appears in both `plan` and `gate`. The recovery moved to the lever that
+works — and the direction is **measured, not assumed**: strength 0.5 → 0.8064, 1.0 → 0.9273, 2.0 → 0.9766, 4.0 →
+0.9932. The emitted retry **doubles strength and says it re-measures a stronger edit.** Refusing to teach `--scale`
+a second meaning on the same route was the right call: *two knobs for one amplitude would be a new lie.*
+
+**3. `state.settings` described the previous run** — cause was assignment order in `survey`/`plan`/`gate`; state is
+now written **before** `_base_report`. Three consecutive gates previously reported `1.0/auto`, `0.25/F16`,
+`0.5/F16` — **permanently one behind.**
+
+**4. `state.gate` now records what was gated and whether it delivered**: `{"edit_type": null,
+"edit_types_requested": ["preserve"], "measured_min_cos": {"preserve": 0.9273}, "delivered": false}`.
+
+**5. `plan` no longer hides rungs `gate` offers.** `candidate_types ['preserve']`, preview tables carry
+`target_type`, options `['gate-preserve']`, and **no type ladder on a route whose writer cannot write those
+types.** Gate→apply promoted a file that reads back `Q6_K 3575040 / Q5_1 602112` — the label honoured on the
+shipped bytes.
+
+**Falsifier:** `tests/test_route_delta_gate.py`, 6 tests, fixture built in-test with no model and no serve — **5 of
+6 fail with the source changes stashed**, the 6th is an over-refusal guard that passes both ways by design. Gates:
+ruff clean, `help_audit` rc 0 (141/141, 40/40 next lines parseable), `evidence_map --check` rc 0, findings 0.
+
+**And it respected its boundaries:** the axis route's `--scale` semantics (1−scale; 2.0 mirrors, 4.0 inverts) are
+**byte-identical to `bcc0fca`, flag order included**, because that defect is another lane's.
+
+### Two more instances of the same pairs, handed on rather than fixed
+
+`jdewitt edit`'s own delta path has the **same pair** — `_apply_delta` calls `gguf_edit` with no `edit_type` while
+`plan_edit` previews at one, and `--scale` never reaches that writer. And **`apply`/`verify`/`certify` still accept
+`--scale`/`--edit-type` and never record them.** Both belong with the re-run-wipes-downstream-state work.
