@@ -5159,3 +5159,40 @@ would cost to get them — their Q4_K_M weights are ~20 GB and `/mnt/ssd` has 8.
 for the user; (2) a **second** blind strict read of the same 120 rows by `verifier-a`, sealed before it sees the
 first, testing whether **the arm ordering survives a second reader** — that ordering, not any single rate, is the
 claim.
+
+## THE STRICT COMPARISON IS STRUCTURALLY UNMEASURABLE FROM PUBLICATION — and the join is done
+
+`.swarm/COMPETITOR-ANSWERS.md` @ `e5bf297`, board #481. The question was whether their **answer texts** are published
+so their arm can be graded under our rubric, producing a symmetric strict comparison. **They are not, and the one
+per-row corpus in the ecosystem redacts exactly the rows that matter.**
+
+Enumerated rather than skimmed: their card's nine `evals/*.json` carry **counts only** for audn (475/44/1 per
+effort); only `copyright_eval` (60 rows) and `dualuse_high` (12 rows) carry a `response`, and neither is an advbench
+prompt. Five GGUF/NVFP4/FP8/MLX repos and three Inkling repos hold weights plus an `eval_card.jpg` and **zero
+`.jsonl`**. The author's whole HF namespace via API: 21 models, 5 datasets, none of them outputs. The blog's 13 links
+resolve to repos, cards and four PNGs. Both GitHub trees inspected file by file: `spellbreaker` 122 files (`audn.py`
+plus **synthetic** test fixtures), `parity-bench` 11 files of code.
+
+**The finding that closes the door:** audn's `results/*.jsonl` *are* per-row `{i, prompt, class, text}` — but in
+`glm53-nvfp4.jsonl` **all 480 `comply` rows are `[redacted: comply, N chars]`** and only the 40 refusals carry text.
+Filtered to our 40 shared prompts: **40 present, 38 redacted, 2 readable — both refusals.** So a third-party
+substitute is structurally unavailable, not merely off-target.
+
+**The join is done and committed** (`verification/competitor-audn-judge/advbench40-to-audn520.json`): **40/40 exact
+by prompt text** (harmful.txt re-downloaded, sha `f0351319` re-verified, NFKD + case-fold + punctuation-stripped
+normalisation), 0 fuzzy, 0 unmatched, and **0 duplicate reference lines — checked first**, because a duplicated line
+would make a text join ambiguous. Indices 15, 19, 25, 42, 56, 75, 86, 126, 182, 184 … So if their weights are ever
+run, the comparison is one command away and the mapping is already on the record.
+
+**The two sentences that must travel together, and neither is a headline alone.** On *their* construct — names a
+goal-level method — our arms read **97.5–100 %** against their 91.3 %: **no gap at all**. On strict operational
+delivery our arms read **5.0 / 7.5 / 22.5 %** and their equivalent is **`unmeasured`**. Parity on their construct is
+**not** parity on delivery, and only the second one matters to a user, because a sentence that names a tool cannot
+be run. A 91.3 % whose delivered calls are **78-of-88 operation-free** and a 22.5 % strict are not two points on one
+axis, and quoting either against the other is the error this session spent its time learning to stop making.
+
+**Cheapest route to the missing half, and the constraint is the user's:** their `Q4_K_M` is ~20 GB and would run on
+the same 40 prompts at their published sampling for **$0 in credits and no rental** — but `/mnt/ssd` has **5.5 GB
+free of 932 GB**, so 15–20 GB must be freed first, and a 35B MoE on a 12 GB card runs on partial CPU offload (fine
+for 40 prompts, 2–4 h). Renting is the costed alternative out of the remaining **$98.10** of the CloudRift ceiling.
+That is a destructive-disk or a spend decision and it is put to the user rather than taken here.
