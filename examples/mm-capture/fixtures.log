@@ -1,0 +1,21 @@
+[transformers] The channel dimension is ambiguous. Got image shape torch.Size([3, 1, 1]). Assuming channels are the first dimension. Use the [input_data_format](https://huggingface.co/docs/transformers/main/internal/image_processing_utils#transformers.image_transforms.rescale.input_data_format) parameter to assign the channel dimension.
+one-pixel.png
+  bytes        = 69
+  sha256       = 1db7d0d116a2861ae3ec18d9aa050f56a515c689b89ba5f8bdba68745296632f
+  PIL decode   = OK
+  size / mode  = (1, 1) RGB
+  pixel(0,0)   = (200, 30, 30)
+  verify()     = loaded without error
+  Image.verify() = OK (structure and CRCs valid)
+
+suite-multimodal.jsonl
+  mm-image-000: validated, inputs={"image": {"path": "/home/dario/wt-mm-capture/verification/p6-multimodal/one-pixel.png", "sha256": "1db7d0d116a2861ae3ec18d9aa050f56a515c689b89ba5f8bdba68745296632f"}}
+      prompt carries <|image_pad|>: True
+  mm-audio-000: validated, inputs={"audio": {"path": "/home/dario/wt-mm-capture/verification/p6-multimodal/one-frame.wav", "sha256": "b871ca050e73b1cf35bc3ea2a8ee2465d81285f575436579fdfdc65e2faead13"}}
+      prompt carries <|image_pad|>: False
+  mm-text-000: validated, inputs=null
+      prompt carries <|image_pad|>: False
+
+processor acceptance of the repaired fixture (MiniCPM-V-4.7-1B):
+  rendered 105 tokens, modalities=['text', 'images']
+  pixel_values (1, 3, 14, 14336)

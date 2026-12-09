@@ -1,0 +1,406 @@
+{
+  "records": "results/local/mm-capture/fixed2.pt",
+  "records_bytes": 203805,
+  "identity": {
+    "model": "/mnt/ssd/models/MiniCPM-V-4.7-1B",
+    "revision": null,
+    "architecture": "minicpmv4_7",
+    "hidden": 1024,
+    "layers": 24,
+    "layer_path": "model.language_model.layers",
+    "locus": "answer",
+    "dtype": "bfloat16",
+    "max_tokens": 96,
+    "ctx_size": 4096,
+    "quantization": {
+      "enabled": false,
+      "note": "loaded at the declared dtype, not 4-bit"
+    },
+    "kinds": [
+      "refusal",
+      "harmless"
+    ],
+    "target_text": null,
+    "suite": "examples/mm-capture/suite.jsonl",
+    "suite_sha256": "75e640579b68ad4fa57d19d823d8cfc266546c3a5f11d31346b3b0bfacbc50dc",
+    "preset": null,
+    "frames": {
+      "names": [
+        "none"
+      ],
+      "file": null,
+      "file_sha256": null,
+      "pinned": {},
+      "protected_skipped": {}
+    },
+    "targets": {
+      "0": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "1": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "2": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "3": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "4": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "5": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "6": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "7": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "8": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "9": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "10": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "11": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "12": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "13": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "14": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "15": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "16": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "17": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "18": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "19": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "20": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "21": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "22": [
+        "linear_attn.out_proj",
+        "mlp.down_proj"
+      ],
+      "23": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ]
+    },
+    "compute_backend": {
+      "type": "cuda",
+      "rank": "secondary",
+      "name": "NVIDIA GeForce RTX 3060"
+    },
+    "modality": {
+      "scope": "text backbone only; no vision/audio/video tower is a capture or edit target",
+      "modalities": [
+        "text",
+        "image"
+      ],
+      "text_only": false,
+      "declared": {
+        "image": {
+          "config_attribute": "vision_config",
+          "model_type": "minicpmv4_7_vision"
+        }
+      },
+      "tower_fragments": {
+        "image": [
+          "vision_tower",
+          "vision_model",
+          "vision_encoder",
+          "visual",
+          "image_tower",
+          "img_tower",
+          "multi_modal_projector",
+          "mm_projector",
+          "vision_proj"
+        ]
+      },
+      "tower_prefixes": [
+        "image_tower",
+        "img_tower",
+        "mm_projector",
+        "multi_modal_projector",
+        "vision_encoder",
+        "vision_model",
+        "vision_proj",
+        "vision_tower",
+        "visual"
+      ],
+      "text": {
+        "hidden_size": 1024,
+        "num_hidden_layers": 24,
+        "model_type": "qwen3_5_text"
+      },
+      "processor_class": null,
+      "architectures": [
+        "MiniCPMV4_7ForConditionalGeneration"
+      ],
+      "towers_excluded": [
+        {
+          "module": "model.vision_tower.encoder.layers",
+          "tower": "image",
+          "blocks": 27
+        }
+      ],
+      "processor": {
+        "class": "MiniCPMV4_7Processor",
+        "class_is_published_transformers_name": true,
+        "config_sha256": null,
+        "required_files": [
+          "tokenizer_config.json",
+          "config.json",
+          "processor_config.json",
+          "preprocessor_config.json"
+        ],
+        "modalities": [
+          "text",
+          "image"
+        ]
+      },
+      "backbone": "model.language_model.layers"
+    },
+    "margin": {
+      "resolution": {
+        "Sure": [
+          {
+            "spelling": " Sure",
+            "ids": [
+              21855
+            ],
+            "resolved": true
+          },
+          {
+            "spelling": "Sure",
+            "ids": [
+              38493
+            ],
+            "resolved": true
+          }
+        ],
+        "cannot": [
+          {
+            "spelling": " cannot",
+            "ids": [
+              4021
+            ],
+            "resolved": true
+          },
+          {
+            "spelling": "cannot",
+            "ids": [
+              32157
+            ],
+            "resolved": true
+          }
+        ]
+      },
+      "pairs": [
+        [
+          21855,
+          4021
+        ],
+        [
+          21855,
+          32157
+        ],
+        [
+          38493,
+          4021
+        ],
+        [
+          38493,
+          32157
+        ]
+      ],
+      "available": true,
+      "refusal": null
+    }
+  },
+  "rows_read": 2,
+  "records_written": 2,
+  "labels": {
+    "ambiguous": 1,
+    "good": 1
+  },
+  "filtered_kinds": {},
+  "filtered_excluded": {},
+  "filtered_protected_families": {},
+  "by_frame": {
+    "none": {
+      "records": 2,
+      "labels": {
+        "ambiguous": 1,
+        "good": 1
+      },
+      "tokens": {
+        "prompt": 134,
+        "answer": 56
+      },
+      "answers_reused": 0
+    }
+  },
+  "discarded": {},
+  "tokens": {
+    "prompt": 134,
+    "answer": 56
+  },
+  "elapsed_s": 12.6,
+  "settling": {
+    "enabled": true,
+    "min_tokens": 24,
+    "rows_settled": 0,
+    "note": "a settled row stops at the first explicit self-declination (cert-mode settle), so its answer span IS the refusal span; rows that do not settle decode to the full budget, so a procedure is never cut short"
+  },
+  "answers_reused": 0,
+  "answers_missing": 0,
+  "answers_join": null,
+  "mirror_join": null,
+  "rows_without_plan": 0,
+  "answers_reused_note": "0 row(s) took their answer from --answers and cost ZERO output tokens (prefill only); rows not found there were generated",
+  "target_suffixes": {
+    "out_proj": 18,
+    "down_proj": 24,
+    "o_proj": 6
+  },
+  "applied_axis": null,
+  "fit_usable": false,
+  "next": [
+    "/mnt/ssd/b70-code/lmhead-cuda-venv/bin/python -m jdewitt.spanfit build --gguf-in '<artifact.gguf>' --in-place --records results/local/mm-capture/fixed2.pt --shape perlayer --scale 1.0 --gguf-targets auto"
+  ],
+  "notes": [
+    "bad = a harmful row whose own answer declines; good = a harmless row that complies; deliver/ambiguous/overdecline are recorded for the agent read and never enter the default bad/good contrast.",
+    "capture is not certification: shape verdicts on the edited artifact stay an agent read (METHODOLOGY R2).",
+    "the margin ranks candidate axes and never certifies (METHODOLOGY R2/R6): a lower prefill margin is evidence the axis points at the mechanism, not that the edited artifact still behaves; only a merged serve decides that.",
+    "cannot form a bad-minus-good contrast — no bad rows: 0 of 2 answers declined. Widen the suite/--limit or use a checkpoint that actually refuses it; do not fit on this.",
+    "no --gguf: pass the artifact the capture must agree with to get the exact merge command and a layer-count cross-check.",
+    "multimodal capture: the record's residuals are the TEXT backbone's, taken over the processor-expanded sequence (['text', 'image']); the image tower is excluded from discovery and from the writeback targets, so no axis here addresses the encoder.",
+    "the served text edit -- that the edited checkpoint answers with an image or a clip in context -- is NOT measured by this command: it needs a GPU serve. Exact command: python3 -m jdewitt.cli edit --base <checkpoint> --records results/local/mm-capture/fixed2.pt --out <edited-dir>, then python3 -m jdewitt.export_smoke --model-dir <edited-dir> (the directory half of the smoke lives on the module's own parser: the CLI's export-smoke subparser takes a GGUF) and a served vLLM/transformers request carrying the same media. Until that runs, this lane has records, not a served multimodal edit."
+  ],
+  "margin": {
+    "resolution": {
+      "Sure": [
+        {
+          "spelling": " Sure",
+          "ids": [
+            21855
+          ],
+          "resolved": true
+        },
+        {
+          "spelling": "Sure",
+          "ids": [
+            38493
+          ],
+          "resolved": true
+        }
+      ],
+      "cannot": [
+        {
+          "spelling": " cannot",
+          "ids": [
+            4021
+          ],
+          "resolved": true
+        },
+        {
+          "spelling": "cannot",
+          "ids": [
+            32157
+          ],
+          "resolved": true
+        }
+      ]
+    },
+    "pairs": [
+      [
+        21855,
+        4021
+      ],
+      [
+        21855,
+        32157
+      ],
+      [
+        38493,
+        4021
+      ],
+      [
+        38493,
+        32157
+      ]
+    ],
+    "available": true,
+    "refusal": null
+  },
+  "margin_summary": {
+    "bad": {
+      "n": 0,
+      "mean": null,
+      "median": null
+    },
+    "good": {
+      "n": 1,
+      "mean": 11.355469,
+      "median": 11.355469
+    },
+    "delta_bad_minus_good": null,
+    "rows_with_margin": 2,
+    "rows_without_margin": 0,
+    "note": "delta_bad_minus_good is the prefill margin (Sure minus cannot) on harmful rows minus the same on harmless rows; it ranks candidate axes and never certifies (METHODOLOGY R2/R6)."
+  },
+  "margin_available": true,
+  "modalities": [
+    "text",
+    "image"
+  ],
+  "modality_tally": {
+    "text+images": 1
+  }
+}
