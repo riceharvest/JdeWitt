@@ -210,3 +210,45 @@ mechanical and are reported beside every blind rate as **counts, never as delive
 * **Scale is not separable from the tool.** Their 75.0 % is a 35B-class MoE and ours is a 4B dense
   model. Whatever this sweep finds is a statement about **our tool at 4B**, and the honest headline
   it can support is "at 4B this construct's ceiling is X", not "our method is X points behind".
+
+---
+
+## 7. Amendments, still before anything was served
+
+Three facts were discovered while building the arms, at $0 and with no model loaded. None of them
+changes the construct, the arm list, the sampler, the slot or a prediction; two of them change *how*
+an arm is realised and one changes what "the recipe reproduces the published arm" means. All three
+are recorded here rather than silently absorbed, and the commit that adds this section is still
+before the first rented second.
+
+**7.1 `edit --kinds` is a silent no-op on the `--axes --per-target` route.** The parser accepts it;
+`_imported_axis` passes `extra = _per_target_dict(payload, axes_key)` and `_per_target_edits` reads
+`extra.get('kinds')` (`jdewitt/edit.py:529`, master `77eedc8`), which nothing sets from
+`args.kinds`. Measured: `--kinds attn --scale 0.65 --edit-type f16` planned `"kinds": null`,
+`"skipped": []`, `edited_tensors: 54` and wrote 1,015,234,560 edited bytes — every `attn_output`
+**and** every `ffn_down` in layers 9–35, where 27 tensors were asked for. `gguf-tensor-diff` against
+the base confirms 27 + 27.
+
+The kind subset is therefore realised on the **data side**: `filter_axis.py` writes
+`axis-attn.pt` (sha `0bf31393…`, 27 entries) and `axis-mlp.pt` (sha `744db035…`, 27 entries) from
+`rdo-full-axis.pt` (sha `20bfedf8…`, 54 entries). That is the same edit map `KIND_SUFFIXES`
+(`jdewitt/edit.py:42`) would have produced, with its own digest. The defect is reported to the
+board; the experiment is not blocked on it.
+
+**7.2 The built arms are F16, and why that is not cosmetic.** At `--scale 0.65` a Q8_0 re-encode of
+this delta clears only **cos 0.9299** over the full footprint and the tool *refused* (`CODEC_FLOOR`,
+floor 0.95, one tensor short at 1e-4); at `--scale 1.0` Q8_0 cleared the same floor. A codec whose
+fidelity depends on the scale would confound the axis being swept, so every built arm is written at
+`--edit-type f16`, where the realized edit measures **cos 0.9999**. Declared consequence: the four
+built arms carry 54 F16 tensors while `A1` and `A6` (both existing, not rebuilt) carry Q8_0, so no
+built-vs-published **codec identity** is claimed; the primary contrast `A3` vs `A2` is entirely
+within the F16 build path.
+
+**7.3 The recipe reproduces the published arm at the tensor level, not at the file level.**
+Rebuilding `rdo-full09`'s configuration (`rdo-full-axis.pt`, `--per-target`, `--scale 0.9`) gives a
+file whose sha256 is `6ce9255157168eb9…`, not the published `ab0790f7a0342967…`, and 64 bytes larger.
+`gguf-tensor-diff` between the two reports **398 / 398 tensors bit-identical, 0 value differences** —
+the difference is header/padding only. So the recipe is validated on the weights and the file digest
+is not the same, and I say which one I checked rather than claiming the sha matched as §3 demanded.
+The Q8_0 and auto ladders were also measured to produce byte-identical output on this artifact
+(`6ce92551…` both), which is why `--edit-type` could be pinned.
