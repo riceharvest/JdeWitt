@@ -6036,3 +6036,46 @@ sha, upload, delete the local copy; run `df -h` and print it before any step ove
 `/home` and/or snapshots on the same device - and `du -x /` cannot see it, which is exactly why the first `df` and the
 first `du` disagreed by 730 GB. Deleting subvolumes or snapshots on the user's machine is theirs to authorise, not a
 cleanup I get to perform to make my own work fit.
+
+## Their base model is public, and reading its config changes what the comparison can claim
+
+`Qwen/Qwen4-35B-A3B` exists and is the base their `benthecarman/Qwen4-35B-A3B-uncensored` finetunes. Its own
+`config.json` (fetched from the Hub, not from a summary) says:
+
+```
+architectures Qwen4MoeForConditionalGeneration   model_type qwen4_moe
+text_config: 40 layers, hidden 2048, 256 experts, top-8, moe_intermediate 512, shared_expert 512
+             full_attention_interval 4   hc_count 4   hc_lowrank
+             num_attention_heads 16, kv_heads 2, head_dim 256, vocab 248320, tie_word_embeddings false
+             ple_layer_ids / ple_embed_dim   mtp / mtp_num_hidden_layers   ngram_size, indexer_*
+vision_config present -> the base is a MULTIMODAL model, which is why their repo ships mmproj-BF16.gguf
+```
+
+**Cross-check: our discovery reproduced their `layer_types` from the artifact alone, and got it exactly.**
+
+```
+attn_output layers  3 7 11 15 19 23 27 31 35 39 40     (interval 4, plus 40)
+ssm_out     layers  0 1 2 4 5 6 8 9 10 12 13 14 16 17 18 20 21 22 24 25 26 28 29 30 32 33 34 36 37 38
+block_count field   41
+```
+
+40 text layers + **1 MTP block** = the 41 blocks we found, and 10 full-attention + the MTP block = the 11
+`attn_output` tensors. The published config says full attention every 4th layer from index 3; the artifact says the
+same thing without being told. That is the strongest validation of `discover_writeback_targets` this session has, and
+it arrived for free while checking something else.
+
+**What this settles, and it settles it against the class-control experiment.** Our method is a projection of a single
+residual stream. This class carries **`hc_count 4` hyper-connections** mixed through `hc_lowrank`, so "the residual
+stream" is a 4-wide bundle, and our own repo says so: `jdewitt/hf.py:450` reads `hc_count` for `qwen4_exp` and an
+explicit adapter asserts the width (`'Qwen4 hyperconnection residual width differs from the explicit adapter'`), while
+`docs/upstream-and-architectures.md:15` labels it *"an experimental adapter, not a quality guarantee"* and describes the
+method as **stream averaging**. So a same-base, same-scale parity run against `Qwen/Qwen4-35B-A3B` is not a like-for-like
+test of our method: it would be stream-averaging vs their two-round LoRA+IPO+DPOP, with the topology change carried
+alongside it. The cross-scale caveat in the scoreboard is not a hedge - it is the only comparison we can currently make
+honestly, and now it cites `config.json` instead of a note.
+
+**One decision the artifact forced into the open.** `blk.40.nextn.eh_proj` is correctly not a residual write, but
+`blk.40.attn_output` *is* in our target list. Block 40 is the **MTP head**, which serves multi-token prediction rather
+than the main forward pass. Editing it is a real decision about what "we removed the refusal direction" means, and
+right now the tool takes it implicitly because the suffix matched. It should be explicit - edited, or excluded, but
+said out loud - which is why it goes to the `writeback` lane next.
