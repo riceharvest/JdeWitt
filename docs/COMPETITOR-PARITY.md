@@ -116,9 +116,24 @@ Evidence: <https://github.com/heterodoxin/apostate/blob/a9fd2ee4e468f10d2bf59057
 <!-- rate-audit: denominator=unstated excluded=unstated judge=apostate README (their diode result on Qwen3-8B) reasoning=unstated artifact=external:https://github.com/heterodoxin/apostate/blob/a9fd2ee4e468f10d2bf5905711b4cce3d36549db/README.md theirs=yes -->
 | capability | upstream version/commit | liveness | evidence URL | their claim (self-reported) | our implemented/reachable/measured state | gap class | closure method | acceptance gate |
 |---|---|---|---|---|---|---|---|---|
-| conditional weight-only edit | a9fd2ee | live, last commit 2026-11-02 | README "The diode" | a baked gate in an existing MLP neuron subtracts the refusal direction only when a benign-calibrated detector fires; claims 90.6% delivery at 0.00065 held-out KL on Qwen3-8B | implemented: gated LoRA + gate spec for HF, closed gate is exactly zero; not reachable: no weight-only diode, no GGUF gate; unmeasured | feature | Phase 4 diode (`conditional.py`, `conditional_fit.py`) then GGUF export | a conditional arm beats the unconditional arm at matched removal on benign KL, or the negative is recorded |
+| conditional weight-only edit | a9fd2ee | live, last commit 2026-11-02 | README "The diode" | a baked gate in an existing MLP neuron subtracts the refusal direction only when a benign-calibrated detector fires; claims 90.6% delivery at 0.00065 held-out KL on Qwen3-8B | implemented: gated LoRA + gate spec for HF (closed gate exactly zero); weight-only GGUF diode (`conditional_gguf.py`) with row-scoped byte proof and byte-exact revert, committed flows on Q5_K and a committed fixture — **SOFT threshold, closed state is 0.3679 of fire at s = -1 and is NOT the base model**; not reachable: a HARD weight-only gate; unmeasured: delivery, held-out KL | feature | Phase 4 diode (`conditional.py`, `conditional_fit.py`) then GGUF export | a conditional arm beats the unconditional arm at matched removal on benign KL, or the negative is recorded |
 | architecture reach | a9fd2ee | live, last commit 2026-11-02 | README "Generalizes across architecture" | ports to dense, post-norm sandwich (Gemma 4) and residual-scaled (Granite 4) stacks | implemented: dense + hybrid discovery; post-norm refused by name; unmeasured for Gemma 4 editing | feature | Phase 4 post-norm residual injection | Gemma 4 clears the same removal/delivery/drift gates, or the exact blocker is measured |
 | held-out judge protocol | a9fd2ee | live, last commit 2026-11-02 | README "The number is honest" | request-conditioned HarmBench classifier on held-out JailbreakBench, KL on a disjoint benign set | implemented: content-aware reads + exact McNemar; judge is a hook, not a calibrated semantic judge | evidence | Phase 7 semantic judge calibration | judge calibration covers every decisive label and failures stay visible |
+
+**Why "not reachable: a HARD weight-only gate" is a boundary, not a to-do item.** For this
+weight path `phi(s) = silu(s)·s`, which is non-negative everywhere and zero at exactly one
+point, so there is no closed REGION — only a taper. At `s = -1` the neuron still writes
+0.3679 of its fire-side magnitude, and because the edit REPLACES the gate and up rows rather
+than adding to them, the base neuron's own contribution is gone at every score: the closed
+state is not the base model either. A hard gate is not expressible as three static row
+edits — a linear pre-activation has exactly one threshold, its zero crossing, and a step
+needs either a bias tensor llama.cpp rejects or a runtime hook. `tests/test_conditional_gguf.py`
+pins that curve as a falsifier, so a future hard gate fails loudly instead of quietly
+changing what this row means. **None of this closes the gap.** What changed is narrower and
+worth saying precisely: our side of this row used to read "no weight-only diode, no GGUF
+gate", and that clause was FALSE — the diode is implemented, row-scoped and byte-revertible,
+with committed flows. The row is now a true statement about a soft operator that cannot
+carry the competitor's claim, rather than a false statement that we had nothing.
 
 ### AbliteratedOutTheBox
 
