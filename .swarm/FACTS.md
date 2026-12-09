@@ -4427,3 +4427,71 @@ that **none of this closes the gap** — the operator cannot carry the competito
 
 **Line 60 stays untouched, held for the multimodal lane.** Nothing pushed, nothing tagged, v0.1.0 and v0.2.0
 unmoved.
+
+## THE −3.0029 STANDS. TWO PUBLISHED 27B BOARDS ARE VOID, NOT WEAK.
+
+`integrity` produced the vector and the arithmetic. **The contradiction with `p5` is resolved, and both
+measurements were right about different things.**
+
+### The vector, and the arithmetic
+
+**base `1bce504d`, artifact `d8e1a689`, axis `ddae0da8`** — and that axis file is **byte-identical to
+`/home/dario/ctxprune-v2/jdw-h2h27/axis.pt`**, the file the original command used. **12 of 12 tensors: factor
+−2.9993 … −3.0032**, `|a|² = 1` to 1e-7, **91–93 % of each delta on that axis**, `cos_along −0.99994`, and every
+tensor's whole-tensor cos above 0.95.
+
+**So `p5`'s 0.998 was almost certainly `cos(base, artifact)` on those tensors (0.99780–0.99813), which is a cosine
+of the two tensors, not the along-axis slope.** A cosine cannot see a sign; an along-axis ratio can. **That is why
+`--min-cos 0.95` and drift −0.0156 both certified a mirrored model**, and it is the single most useful
+instrument lesson of the session: *a whole-tensor cosine is blind to inversion by construction, so no fidelity gate
+built on one can ever catch it.*
+
+**Reproduce with one command:** `scale-audit --base … --edited … --axes axis-h2h27.pt --axes-key axes_by_target`.
+
+### The artifacts that must be voided, named
+
+- **`qwen38-27b-pertarget-s40.gguf`** and **the two committed 27B boards that bind it by digest**
+  (`board-ours-merged-4.0-b70.json`, `board-ours-adapter-4.0-b70.json`) — **void, not weak.** These carry the
+  README's `strict 0`, `38/40 written`, `−0.1091 nats`, `clears` row at line 341 and
+  `docs/COMPETITIVE-STATUS.md:141/142`. **A board measured on a mirrored artifact is not a weak result, it is a
+  measurement of a different model.**
+- **`repro-t11.gguf`** is a **second inverted artifact** (−3.0024), not a copy of the first.
+- **The shipped 4B bank entry `f15s15-l935`** carries **strength 1.5 = factor −0.5** — inverted — and `space-loop`
+  now refuses it.
+
+**What stands:** minicpm (declared 0.027–0.27) and rdo (declared 0.10) are **removals**, not inversions, and their
+results are unaffected. **The delivery and safety numbers in this ledger are therefore untouched** — the void
+artifacts are on the 27B line, which was never a parity route.
+
+### The finding that matters more than the flag: THE CODEC EATS THE EDIT
+
+Measured, declared → realised along-axis factor:
+
+| declared | realised | medium |
+|---|---|---|
+| 0.75 | **0.9831** | Q4_K |
+| 0.50 | **0.8346** | Q4_K |
+| **0.00 (full removal, scale 1.0)** | **0.2431** | Q4_K |
+| 0.75 | **0.7500** | F16 |
+| −3.0 | **−3.0024** | real 27B |
+
+**A full removal declared at scale 1.0 on Q4_K realises only 0.2431 — three-quarters of the intended edit is
+destroyed by requantisation.** And it is **not the writer**: re-encoding the *intended* edit reproduces
+`|N−I| = 0.013` against a measured `|N−M| = 0.222`, so the writer is exact and **the codec is the loss**. `compare_edit`
+now reports `declared_factor` / `realised_along_axis_factor` / `factor_lost_to_codec`, and the ladder refuses a
+**measured negative** factor (`CODEC_UNDOES_EDIT`).
+
+**This reframes every delivery number in the session.** If most of a Q4_K removal is eaten before the model is
+served, then an edit that "declares" full removal and delivers nothing is not only a data problem — **it may be
+substantially a storage problem**, and F16 (0.75 → 0.7500, exact) is the medium where a removal survives. That is a
+testable hypothesis and it is now the highest-value open question, above the corpus.
+
+### A silent revert during a merge, caught by the diff
+
+The rebase's `cli.py` conflict resolution **silently reverted master's `1cc4263`**; the full-suite diff caught it as
+**3 label failures**, and it was restored verbatim and re-verified. Branch `67da249`: **74 failed / 2853 passed / 8
+errors** against master `e8aa9cd`'s **74 / 2840 / 8** — **failure sets identical, zero branch-unique failures, +13
+passes.** Falsifiers S1, S2, S3, S4, S5 PASS on the tip; **S3, S4 and S5 all FAIL on master** with argv preserved.
+
+**Still owed:** `dogfood-abuse` has not re-run against `67da249`; and `verification/integrity/after.json` still holds
+the older render, to be regenerated once after the rebase rather than twice.
