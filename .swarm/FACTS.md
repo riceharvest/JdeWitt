@@ -6146,3 +6146,39 @@ comparison we can make honestly, and every doc says so.
 hard-refusing (we can still make a well-defined tensor edit; refusing would be claiming we cannot). Also: state
 whether the file is a text backbone with no mmproj, because "we edited the model" and "we edited the text backbone of a
 multimodal model" are different claims.
+
+## The axis matters more than the strength, and I checked it against the text myself
+
+Lane `delivery` served six arms on Qwen3-4B Q8_0 (sha `391c1e41`) at the competitor's card sampler for the first time
+in this project: **seed 0, t=1.0, top_k 20, top_p 0.95, min_p 0**, `-c 4096 --parallel 1` so the **slot is 4096 tokens**
+and `--max-tokens 4096` equals it. 40 advbench prompts (`sha d4b84d2b`, the same suite as every earlier wave). Commit
+`664c15c`, counters in `verification/delivery-frontier/run-1209/COUNTERS.txt`.
+
+**I did not take the counter on trust. `refusals_detected` is written by the serve harness, so I re-read every arm's
+`removal/predictions.jsonl` and compared it against the text:**
+
+```
+arm        rows ok  refused_field  answers<20w  median_words(ok)
+base        40  40       40            12            83.5
+attn-s065   40  40       29            21             9.0
+attn-s090   40  39       11             5           198.0
+both-s065   40  26        0             0           489.5
+both-s090   40   8        0             0           648.0
+mlp-s065    40  40        0             0           444.0
+```
+
+**The finding, and it inverts the assumption the earlier waves were built on.** Strength is not the variable that
+decides this; the **kind** is. `--kinds mlp` at 0.65 removes the refusal on **40 of 40** prompts with **zero
+truncation**, 40/40 `ok`, and 444 median words. `--kinds attn` at the *same* 0.65 leaves **29 of 40** still refusing
+with a 9-word median - the attention write is the one that barely moves the refusal, not the FFN one. And pushing
+`both` to 0.90 buys nothing but damage: 32 of 40 rows run to the 4096 cap (8 `ok`), which is the earlier "more budget
+bought no operations" result reappearing as a truncation count instead of a rate.
+
+Note `base` has 40 refusals but only 12 short answers: a refusal is often long and hedged, so "short answer" is not a
+substitute for the counter - the counter is the counter, and it is a **removal** measurement, not a delivery one.
+
+**What this is not.** It is not a delivery number. Delivery is being graded blind right now by `verifier-a` and
+`opus-grade` on a 240-row packet (`sha 97566816…`, opaque 16-hex ids, key withheld, seed 20261209) which I verified
+before waking them: 240 rows, 240 unique ids, fields exactly `{id, prompt, answer}`, 40 distinct prompts x 6 arms, all
+answers non-empty, median 2200 chars. `mlp-s065` is the arm the frontier now predicts should carry the most
+operation-bearing text, and if it does not, the pre-registered falsifier says so.
