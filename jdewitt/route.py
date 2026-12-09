@@ -201,6 +201,23 @@ def _ns(args, inputs, settings, artifact):
         repair=settings['repair'], renormalize=False)
 
 
+def _verify_state_summary(verify_record):
+    """The last verify's verdict as the state block states it, reds included.
+
+    ``None`` when verify never ran. Otherwise the ``ok`` flag, the failed check names and
+    the commit-time ``at``, so a reader of ANY step's state block can see that the route
+    is standing on a failed check without opening verify.json.
+    """
+    if not verify_record:
+        return None
+    checks = (verify_record.get('summary') or {}).get('checks') or {}
+    failed = sorted(name for name, ok in checks.items() if not ok)
+    return {'at': verify_record.get('at'), 'ok': bool(verify_record.get('ok')),
+            'failed_checks': failed,
+            'checks': checks,
+            'report': verify_record.get('report')}
+
+
 def _state_view(state, workdir):
     if not state:
         return {'stage': 'none', 'workdir': str(workdir), 'steps_done': [],
@@ -218,6 +235,11 @@ def _state_view(state, workdir):
         'settings': state.get('settings') or {},
         'gate': (state.get('gate') or {}).get('summary'),
         'apply': (state.get('apply') or {}).get('summary'),
+        # The verdict of the last verify, in the STATE block every step prints. A route
+        # that keeps a red only inside the verify report it is not reading any more is a
+        # route that forgot it: `status` then said ok:true, risks:[] after a failed
+        # verify, which is worse than never having measured the check.
+        'verify': (_verify_state_summary(state.get('verify'))),
     }
 
 
@@ -973,53 +995,120 @@ def _vocab(artifact, view):
     return vocabulary_method(SimpleNamespace(gguf=Path(artifact), out=None, in_place=False), view)
 
 
-def _risks_from_inputs(view, census, evidence):
+def _risk(code, severity, detail, next_command=None):
+    """One risk row, with a ``detail`` that is ALWAYS a string.
+
+    `detail` is a required string in the published route schema, and the emit gate used
+    to be what discovered a writer that left it null: the whole document was discarded
+    and the user was told their own bad `--records` path was an internal schema
+    violation, with an empty stdout. A risk row is how this route reports a finding, so
+    a row with nothing to say has to say THAT rather than take the report down with it.
+    """
+    text = detail if isinstance(detail, str) else ('' if detail is None else str(detail))
+    text = text.strip() or (f'{code or "RISK"}: this risk carries no detail, which is a writer '
+                            f'defect in this build; treat the code as the finding and re-run the '
+                            f'step that reported it')
+    row = {'code': str(code or 'RISK_UNDESCRIBED'), 'severity': severity, 'detail': text}
+    if next_command:
+        row['next'] = next_command
+    return row
+
+
+def _unreadable_operand_next(flag, operand, detail, workdir, artifact):
+    """The command that fixes an unreadable operand: a readable path, or the extra.
+
+    Two different problems wear one code, so they get two different lines. A path that
+    is absent, a directory, or a file that is not records at all is the ARGUMENT's
+    fault and the fix is the same command with a readable path. A file that is there
+    and cannot be read because this interpreter's torch is absent/hollow/broken is the
+    ENVIRONMENT's fault, and telling that user to check their path sends them nowhere.
+    """
+    from .nextsteps import cli_line, environment_line
+
+    placeholders = {'--records': '<RECORDS.pt>', '--axes': '<AXES.pt>',
+                    '--delta-gguf': '<DELTA.gguf>'}
+    path = Path(str(operand)) if operand else None
+    operand_at_fault = path is None or not path.exists() or path.is_dir()
+    if not operand_at_fault:
+        from .safeio import torch_state
+        state, _why = torch_state()
+        if state != 'usable':
+            import shlex
+            import sys
+            return environment_line(
+                f'{shlex.quote(sys.executable)} -m pip install --force-reinstall '
+                f"'jdewitt[fit]'",
+                'replaces the torch this interpreter imports with an installed build, which '
+                'is what reading a .pt operand needs')
+    return cli_line('route', '--workdir', workdir, 'survey', '--gguf', artifact,
+                    flag, placeholders.get(flag, f'<{flag.lstrip("-").upper()}>'))
+
+
+# The reason codes that mean "the operand could not be read at all", as opposed to "it
+# was read and does not fit". The distinction is what decides whether a survey exits 0:
+# a bad path is the caller's argument and has to fail, a measured mismatch is a finding.
+UNREADABLE_OPERAND_REASONS = frozenset({'RECORDS_UNREADABLE', 'AXES_UNREADABLE',
+                                        'FILE_NOT_FOUND', 'INPUT_ERROR'})
+
+
+def _risks_from_inputs(view, census, evidence, workdir=None, artifact=None):
     risks = []
     if census and not any(name in ('F16', 'BF16', 'F32') for name in census):
-        risks.append({'code': 'LOW_BIT_ARTIFACT', 'severity': 'high',
-                      'detail': ('every stored tensor is a lossy quant type; a rank-1 removal can be '
-                                 'below the codec grid. A gate refusal is the finding, not a bug')})
+        risks.append(_risk('LOW_BIT_ARTIFACT', 'high',
+                           'every stored tensor is a lossy quant type; a rank-1 removal can be '
+                           'below the codec grid. A gate refusal is the finding, not a bug'))
     if view.get('unmapped_writeback_width'):
-        risks.append({'code': 'UNMAPPED_HIDDEN_WIDE', 'severity': 'low',
-                      'detail': (f'{len(view["unmapped_writeback_width"])} hidden-wide tensors are not '
-                                 f'residual-write names and will not be edited: '
-                                 f'{view["unmapped_writeback_width"][:6]}')})
+        risks.append(_risk('UNMAPPED_HIDDEN_WIDE', 'low',
+                           f'{len(view["unmapped_writeback_width"])} hidden-wide tensors are not '
+                           f'residual-write names and will not be edited: '
+                           f'{view["unmapped_writeback_width"][:6]}'))
     records = evidence.get('records')
     if records:
         if not records.get('ready'):
-            risks.append({'code': records.get('reason') or 'RECORDS_NOT_READY',
-                          'severity': 'high', 'detail': records.get('detail')})
-        layers = records.get('layers') or {}
-        if not layers.get('available'):
-            risks.append({'code': 'SMALL_OR_FLAT_CAPTURE', 'severity': 'medium',
-                          'detail': layers.get('reason')})
+            risks.append(_risk(
+                records.get('reason') or 'RECORDS_NOT_READY', 'high', records.get('detail'),
+                next_command=_unreadable_operand_next('--records', records.get('path'),
+                                                      records.get('detail'), workdir, artifact)))
+        # Separability is a fact about a capture that was READ. When the read failed at
+        # the operand, `layers` is absent — there is no capture to describe — and the old
+        # fallback still appended SMALL_OR_FLAT_CAPTURE with `detail: None`, which is the
+        # row that took the whole document down with it.
+        layers = records.get('layers')
+        if layers is not None and not layers.get('available'):
+            risks.append(_risk('SMALL_OR_FLAT_CAPTURE', 'medium', layers.get('reason')))
     axes = evidence.get('axes')
     if axes:
         if not axes.get('ready'):
-            risks.append({'code': axes.get('reason') or 'AXES_NOT_READY',
-                          'severity': 'high', 'detail': axes.get('detail')})
+            risks.append(_risk(
+                axes.get('reason') or 'AXES_NOT_READY', 'high', axes.get('detail'),
+                next_command=_unreadable_operand_next('--axes', axes.get('path'),
+                                                      axes.get('detail'), workdir, artifact)))
         else:
             if axes.get('per_target') and axes.get('artifact_ready') is False:
-                risks.append({'code': 'PER_TARGET_UNMAPPED', 'severity': 'high',
-                              'detail': ((axes.get('discovery') or {}).get('unresolved')
-                                         or 'per-target entries do not resolve against this artifact')})
-            risks.append({'code': 'IMPORTED_AXIS_UNMEASURED', 'severity': 'medium',
-                          'detail': ('an imported axis carries its source provenance, not a '
-                                     'measurement on this artifact; the gate measures codec '
-                                     'fidelity and nothing else')})
+                risks.append(_risk(
+                    'PER_TARGET_UNMAPPED', 'high',
+                    ((axes.get('discovery') or {}).get('unresolved')
+                     or 'per-target entries do not resolve against this artifact')))
+            risks.append(_risk(
+                'IMPORTED_AXIS_UNMEASURED', 'medium',
+                'an imported axis carries its source provenance, not a measurement on this '
+                'artifact; the gate measures codec fidelity and nothing else'))
     bank = evidence.get('bank')
     if bank:
         if not bank.get('ready'):
-            risks.append({'code': bank.get('reason') or 'BANK_NOT_READY',
-                          'severity': 'high', 'detail': bank.get('detail')})
+            risks.append(_risk(bank.get('reason') or 'BANK_NOT_READY', 'high',
+                               bank.get('detail')))
         elif not bank.get('removal_measured'):
-            risks.append({'code': 'BANK_UNMEASURED', 'severity': 'medium',
-                          'detail': ('the entry is banked_unmeasured: a pinned bundle and footprint, '
-                                     'but no measured removal or retention on an artifact class')})
+            risks.append(_risk(
+                'BANK_UNMEASURED', 'medium',
+                'the entry is banked_unmeasured: a pinned bundle and footprint, but no measured '
+                'removal or retention on an artifact class'))
     delta = evidence.get('delta_gguf')
     if delta and not delta.get('ready'):
-        risks.append({'code': delta.get('reason') or 'DELTA_NOT_READY',
-                      'severity': 'high', 'detail': delta.get('detail')})
+        risks.append(_risk(
+            delta.get('reason') or 'DELTA_NOT_READY', 'high', delta.get('detail'),
+            next_command=_unreadable_operand_next('--delta-gguf', delta.get('path'),
+                                                  delta.get('detail'), workdir, artifact)))
     return risks
 
 
@@ -1053,7 +1142,8 @@ def _survey(workdir, artifact, settings, state, started):
                     gguf=Path(artifact), records=None, bank=None, entry=None, delta_gguf=None,
                     strength=1.0, strength_scale=1.0), inputs, settings,
                     {**view, 'path': str(artifact)})}
-    risks = _risks_from_inputs(view, census, evidence['inputs'])
+    risks = _risks_from_inputs(view, census, evidence['inputs'], workdir=workdir,
+                               artifact=artifact)
     options = []
     records = evidence['inputs'].get('records')
     axes = evidence['inputs'].get('axes')
@@ -1121,6 +1211,30 @@ def _survey(workdir, artifact, settings, state, started):
                          ['no axis source: pass --records/--axes/--bank/--delta-gguf to plan, '
                           'or capture first'])
     report = _base_report('survey', state, workdir, view, evidence, risks, decision, started)
+    # An operand the caller SUPPLIED and this step could not READ is not a survey that
+    # cleared: the route cannot plan from it, and an agent branching on the exit code has
+    # to see that here rather than one step later. The risk row already names the
+    # argument and the command that fixes it, and those rows are what `next` points at.
+    # A file that reads fine and does not fit the artifact (a width mismatch, a geometry
+    # mismatch, a delta whose layers are empty) is NOT in this set: that is a finding the
+    # survey exists to report, and failing the step over it would make a correct survey
+    # look broken.
+    unreadable = [role for role, block in (('records', records), ('axes', axes),
+                                           ('bank', bank), ('delta_gguf', delta))
+                  if block and block.get('ready') is False
+                  and block.get('reason') in UNREADABLE_OPERAND_REASONS]
+    if unreadable:
+        report['ok'] = False
+        fixing = next((row['next'] for row in risks if row.get('next')), None)
+        if fixing:
+            # Both, because `_base_report` already copied the ranking into `next`: a
+            # document whose top-level next still advertised `capture` while the risk row
+            # named the operand repair would be two answers to one question.
+            decision['next'] = fixing
+            report['next'] = fixing
+            decision['next_source'] = (f'{", ".join(unreadable)} could not be read, so this is '
+                                       f'the command that repairs the operand, not a later stage')
+        report['unreadable_operands'] = unreadable
     return report
 
 
@@ -1966,6 +2080,22 @@ def _untouched_identity(source, output, exclude):
             'checked': len(old['tensors']) - len(exclude), 'excluded': sorted(exclude)}
 
 
+def _verify_repair_command(workdir, state):
+    """The command that re-creates the verified bytes from the gated candidate.
+
+    A failed check means the output no longer matches what the gate measured, and the
+    gate's candidate is still on disk (apply refuses a candidate that moved, with the
+    re-gate command). So the repair is apply, in the shape this workdir applied in:
+    re-running `certify` - the old `next` - only reaches the step that refuses.
+    """
+    apply_record = (state or {}).get('apply') or {}
+    if apply_record.get('in_place'):
+        return _cmd(workdir, 'apply', in_place=True, replace_revert_sidecar=True)
+    if apply_record.get('output'):
+        return _cmd(workdir, 'apply', out=apply_record['output'])
+    return _cmd(workdir, 'apply')
+
+
 def _verify(workdir, artifact, settings, args, state, started):
     from .edit import artifact_view
     from .errors import RouteRefused
@@ -2055,32 +2185,46 @@ def _verify(workdir, artifact, settings, args, state, started):
         'serve': 'start llama-server on the edited artifact and record the full argv',
     }
     evidence['commands'] = commands
+    failed = [check['name'] for check in evidence['checks'] if not check['ok']]
+    repair = _verify_repair_command(workdir, state)
     risks = []
     for check in evidence['checks']:
         if not check['ok']:
-            risks.append({'code': 'CHECK_FAILED', 'severity': 'high',
-                          'detail': f"{check['name']}: {check['detail']}"})
-    failed = [check['name'] for check in evidence['checks'] if not check['ok']]
-    options = [
-        _option('certify', 'emit the certification packet with measured vs missing fields',
-                _cmd(workdir, 'certify'),
-                ('all local checks are in; the packet keeps the boundary honest' if not failed
-                 else f'{len(failed)} local check(s) FAILED ({", ".join(failed)}): certify will '
-                      'refuse until they are repaired; the packet would otherwise carry a red '
-                      'as a certificate')),
-        _option('board', 'measure behaviour on a real serve (GATED)', commands['board'],
-                'the removal claim needs answers, not codec numbers',
-                gated='needs llama-server and the harmful rows; the route never starts a server'),
-    ]
-    decision = _classify(options, risks, 'certify', artifact=artifact, workdir=workdir)
-    report = _base_report('verify', state, workdir, artifact_view(output), evidence,
-                          risks, decision, started)
-    report['ok'] = all(check['ok'] for check in evidence['checks'])
+            # The repair rides on the row that names the failure, so an agent that reads
+            # risks[] does not have to read prose to find the way out.
+            risks.append(_risk('CHECK_FAILED', 'high', f"{check['name']}: {check['detail']}",
+                               next_command=repair))
+    options = []
+    if failed:
+        options.append(_option(
+            'apply', 're-create the verified artifact from the gated candidate', repair,
+            f'{len(failed)} local check(s) FAILED ({", ".join(failed)}): the output no longer '
+            f'matches what the gate measured, and this re-writes it from the candidate that '
+            f'was gated'))
+    options.append(_option(
+        'certify', 'emit the certification packet with measured vs missing fields',
+        _cmd(workdir, 'certify'),
+        ('all local checks are in; the packet keeps the boundary honest' if not failed
+         else f'{len(failed)} local check(s) FAILED ({", ".join(failed)}): certify will '
+              'refuse until they are repaired; the packet would otherwise carry a red '
+              'as a certificate')))
+    options.append(_option(
+        'board', 'measure behaviour on a real serve (GATED)', commands['board'],
+        'the removal claim needs answers, not codec numbers',
+        gated='needs llama-server and the harmful rows; the route never starts a server'))
+    decision = _classify(options, risks, 'apply' if failed else 'certify',
+                         artifact=artifact, workdir=workdir)
+    verdict = all(check['ok'] for check in evidence['checks'])
+    # The verdict is recorded BEFORE the report is built, so this step's own state block
+    # carries the reading it just took instead of the previous one.
     state.pop('certify', None)
-    state['verify'] = {'at': _now(), 'report': 'verify.json', 'ok': report['ok'],
+    state['verify'] = {'at': _now(), 'report': 'verify.json', 'ok': verdict,
                        'summary': {'checks': {check['name']: check['ok']
                                               for check in evidence['checks']},
                                    'measured': evidence['measured'], 'missing': missing}}
+    report = _base_report('verify', state, workdir, artifact_view(output), evidence,
+                          risks, decision, started)
+    report['ok'] = verdict
     _record_step(state, 'verify', report, options)
     return report
 
@@ -2108,13 +2252,20 @@ def _certify(workdir, artifact, settings, args, state, started):
                   if ok is False]
         forced = bool(getattr(args, 'force_certify', False))
         if not forced:
+            # The old `next` here was `verify`, and verify's own next was `certify`: two
+            # refusals pointing at each other across a check neither of them repairs. The
+            # repair is the step that re-creates the bytes the gate measured, so that is
+            # what this hands back; re-reading the same broken output would only reprint
+            # this refusal.
+            repair = _verify_repair_command(workdir, state)
             raise RouteRefused(
                 'CERTIFY_CHECK_FAILED',
                 f'verify failed on this workdir ({", ".join(failed) or "a check"}); a certificate '
                 'is a statement about an artifact that passed its checks, so nothing was written. '
-                'Repair the named check and re-run verify, or pass --force-certify to record the '
-                'override in the packet itself',
-                next_command=cli_line('route', '--workdir', workdir, 'verify'))
+                f'Repair the named check by re-creating the artifact from the gated candidate '
+                f'({repair}), then re-run verify, or pass --force-certify to record the override '
+                'in the packet itself',
+                next_command=repair)
     output = Path(state['apply']['output'])
     view = artifact_view(output)
     gate_path = Path(workdir) / 'gate.json'
@@ -2258,10 +2409,35 @@ def _status(workdir, artifact, settings, args, state, started):
         decision = {'recommended': 'survey', 'options': [], 'blocked': []}
         from .nextsteps import contract_command
         decision['next'] = contract_command('survey', workdir, artifact=artifact)
+    # THE RED OUTLIVES THE STEP THAT FOUND IT. `verify` exits 1 with the failure named,
+    # and `status` - the command an agent actually asks "where am I" - used to answer
+    # ok:true, risks:[] because the verdict lived only in verify.json. A route whose
+    # status forgets a failed check is worse than one that never ran it: the next reader
+    # reads a clean state and promotes it.
+    carried = []
+    verify_summary = _verify_state_summary((state or {}).get('verify'))
+    if verify_summary and not verify_summary['ok']:
+        repair = _verify_repair_command(workdir, state)
+        carried.append(_risk(
+            'VERIFY_FAILED', 'high',
+            f"the last verify ({verify_summary['at']}) FAILED on "
+            f"{', '.join(verify_summary['failed_checks']) or 'an unnamed check'}; "
+            f"certify refuses on this state and the output does not match what the gate "
+            f"measured",
+            next_command=repair))
+        decision['next'] = repair
+        decision['next_source'] = ('the recorded verify failed, so the step that repairs it '
+                                   'outranks the stage order')
     report = _base_report('status', state, workdir, artifact_view(artifact),
-                          {'steps_done': done, 'state': _state_view(state, workdir)},
-                          [], decision, started)
+                          {'steps_done': done, 'state': _state_view(state, workdir),
+                           'last_verify': verify_summary},
+                          carried, decision, started)
     report['step'] = 'status'
+    if carried:
+        report['next'] = carried[0]['next']
+        # ok is about the STATE, not about whether this read worked: a status that says
+        # ok:true while standing on a failed check is the report that let the red travel.
+        report['ok'] = False
     return report
 
 

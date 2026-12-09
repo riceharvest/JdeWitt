@@ -966,9 +966,15 @@ class BankRefused(ValueError):
     interpreter -- is reported as `bundle.loadable` with a blocker, not folded
     into the digest: a torch-less Space resolves geometry legitimately and must
     not be told a bundle is usable when it cannot read it.
+
+    ``next_command`` carries the command that can make progress when one exists, for
+    the same reason :class:`RouteRefused` does: BUNDLE_BAD_DIGEST leaves the user at a
+    file they have to restore, and a refusal that names the repair but not the command
+    that confirms it strands them one step short.
     """
-    def __init__(self, code, message):
+    def __init__(self, code, message, next_command=None):
         self.code = code
+        self.next = next_command
         super().__init__(f'{code}: {message}')
 
 

@@ -1209,6 +1209,12 @@ SCHEMAS = {
             # ROUTE_EVIDENCE_KEYS and checked next to this table, because JSON Schema
             # cannot key a shape on the value of a sibling field.
             'evidence': {'type': 'object'},
+            # The operands a caller SUPPLIED that this step could not read. Present on a
+            # survey (and only then), because an operand that cannot be read is the one
+            # finding that has to fail the step: the route cannot plan from it, and an
+            # agent branching on `ok` has to be able to see which one, and why, without
+            # parsing the prose of a risk row.
+            'unreadable_operands': {'type': 'array', 'items': {'type': 'string'}},
             'risks': {'type': 'array',
                       'items': {'type': 'object',
                                 'required': ['code', 'severity', 'detail'],
@@ -2148,6 +2154,16 @@ SCHEMAS = {
             'revert_sidecar': {'type': 'string'},
             'already_applied': {'type': 'boolean'},
             'wrote_nothing': {'type': 'boolean'},
+            # A journal this run CLEARED because it could not describe any written byte
+            # (a writer that died before capturing its revert base). Null on the ordinary
+            # path, so "cleared a stale journal" and "there was none" stay distinguishable
+            # without reading prose.
+            'stale_journal_discarded': {'type': 'object', 'nullable': True,
+                                        'properties': {'state': {'type': 'string'},
+                                                       'journal': {'type': 'string'},
+                                                       'artifact_sha256': {'type': 'string'},
+                                                       'cleared_because': {'type': 'string'}},
+                                        'additionalProperties': True},
             'notes': {'type': 'array'},
             'next': {'type': 'array'},
             'tensors': {'type': 'array', 'items': {

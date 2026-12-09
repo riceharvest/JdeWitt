@@ -2280,7 +2280,10 @@ def revert_inplace(path, sidecar, force=False, dry_run=False, keep_sidecar=False
     path, sidecar = Path(path), Path(sidecar)
     if not path.is_file():
         raise ValueError(f'{path} does not exist')
-    facts = integrity.scan_sidecar(sidecar)
+    # The artifact and this command are handed to the sidecar scan so a missing sidecar
+    # can name the restore that would work (or the listing that shows there is none)
+    # instead of leaving the reader with the two spellings a writer may have used.
+    facts = integrity.scan_sidecar(sidecar, artifact=path, command='gguf-revert')
     expect = facts.get('pristine_sha256')
     lock = sidecar_lock(sidecar, timeout=lock_timeout).acquire()
     try:

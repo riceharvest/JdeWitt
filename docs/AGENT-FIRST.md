@@ -91,7 +91,10 @@ where each stage is its own command and its own JSON:
 
 - state: `DIR/route.json`, updated atomically; every step refuses a stale artifact,
   records or candidate (`ROUTE_STALE`) instead of re-deriving it. `route` with no
-  step is `status`: where the route is and what is next.
+  step is `status`: where the route is and what is next. A status standing on a
+  failed verify says so (`ok: false`, a `VERIFY_FAILED` risk, the verdict in
+  `state.verify`, and the repair as `next`) instead of reporting a clean route, and
+  `verify`/`certify` hand back that same repair rather than pointing at each other.
 - evidence: `plan` carries every edited tensor's axis norm and per-type cos/snr,
   every layer's separability table, and the byte cost per storage type; `gate`
   carries every attempted type's full read-back rows and the untouched-byte
