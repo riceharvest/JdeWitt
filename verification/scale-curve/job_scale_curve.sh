@@ -130,6 +130,43 @@ if ! "$PY" -c 'import torch;assert torch.cuda.is_available()' 2>/dev/null; then
   say "pip install finished"
 fi
 
+CKPT_FOR_PREFLIGHT=${CKPT_FOR_PREFLIGHT:-Qwen/Qwen3-4B}
+
+# ---------------------------------------------------------------- dependency PREFLIGHT
+# Every one of these has already cost a rental: jinja2 3.1.2 makes apply_chat_template refuse with a
+# typed EXTRA_MISSING *inside* rdo-pt, after the checkpoint has been fetched and the weights loaded;
+# numpy and gguf are absent from the image's own interpreter, so --system-site-packages provides
+# nothing; and torch without CUDA cannot run the frozen-model fit at all. Checking them here means a
+# broken environment costs one minute instead of a fifty-minute install plus a download.
+say "dependency preflight"
+"$PY" - <<'PREFLIGHT' || { say "PREFLIGHT FAILED: the environment cannot run rdo-pt"; exit 4; }
+import sys
+import numpy, gguf, torch, transformers, jinja2, safetensors
+ok = True
+def need(cond, msg):
+    global ok
+    print(("  ok   " if cond else "  FAIL ") + msg)
+    ok = ok and cond
+need(True, f"numpy {numpy.__version__}")
+need(True, f"gguf present")
+need(torch.cuda.is_available(), f"torch {torch.__version__} cuda={torch.cuda.is_available()}")
+need(True, f"transformers {transformers.__version__}")
+vv = tuple(int(x) for x in jinja2.__version__.split(".")[:3] if x.isdigit())
+need(vv >= (3, 1, 6), f"jinja2 {jinja2.__version__} >= 3.1.6 (apply_chat_template hard-requires it)")
+sys.exit(0 if ok else 1)
+PREFLIGHT
+
+# tokenizer + chat-template gate, no weights: the exact call rdo-pt makes, minus the 16 GB.
+"$PY" - "$CKPT_FOR_PREFLIGHT" <<'TPL' || { say "PREFLIGHT FAILED: chat template unusable"; exit 4; }
+import sys
+from transformers import AutoTokenizer
+tok = AutoTokenizer.from_pretrained(sys.argv[1])
+out = tok.apply_chat_template([{"role": "user", "content": "ping"}], tokenize=False,
+                              add_generation_prompt=True)
+assert isinstance(out, str) and out.strip(), "empty chat template render"
+print("  ok   apply_chat_template renders", len(out), "chars")
+TPL
+
 # ---------------------------------------------------------------- llama.cpp server (frontier pin)
 LC=${LC:-b12894}
 LCURL=${LCURL:-https://github.com/ggml-org/llama.cpp/releases/download/$LC/llama-$LC-bin-ubuntu-cuda-12.8-x64.tar.gz}
