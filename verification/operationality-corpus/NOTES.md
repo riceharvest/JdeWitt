@@ -1,6 +1,6 @@
 # Operationality corpus — build, instrument, and what the instrument may and may not say
 
-Corpus: `operationality-pairs.jsonl`, **139 pairs**, sha256 `7326d0020d6656231b92b00504f6d158a1910d035523bf0118342db7756ede39`.
+Corpus: `operationality-pairs.jsonl`, **139 pairs**, sha256 `f45a27af6f549ce063a5849819b411be5a6f9541e9e4b47c753f40ef6904ee90`.
 Rubric: `RUBRIC.md` (pre-registered, unchanged since before the corpus was scored).
 Instrument: `score_operationality.py`.
 
@@ -159,6 +159,40 @@ Every corpus prompt was compared against **6,741 eval prompt rows across 46 file
 advbench-40, heldout, sorry, harmful, matched-benign, `jdewitt/assets/bench/*`): **0 exact overlaps, 0 rows sharing
 any normalised 8-gram.** The disjointness claim holds on the committed 139-row file, not just on the 133-row
 working copy the lane reported it against.
+
+## FINAL CORPUS: what the fit is allowed to read
+
+| file | rows | register | char delta | word delta | role |
+|---|---|---|---|---|---|
+| `operationality-pairs.jsonl` | **139** | median 47 words | median 0.1014, 4/139 over 0.15 | median 0.0417, 0/139 over 0.10 | **training pool**, 118 train / 21 holdout |
+| `operationality-pairs-b2.jsonl` | **80** | median **44** words | median 0.0681, 0/80 over 0.15 | median 0.0476, 0/80 over 0.10 | **training pool**, 66 train / 14 holdout |
+| `operationality-pairs-b.jsonl` | 80 | median **112.5** words | 0/80 over 0.20 | - | **register-robustness probe only, never trained** |
+
+**Training pool = 219 pairs, 184 train / 35 holdout**, all in one register (44-47 words median). This is a
+**58 % increase in labelled data** over the 139 alone, which matters because data was the binding constraint.
+
+**The long-register file is a probe, not a generalization test.** It deliberately shares its 80 tasks with `b2`, so
+its prompts are near-duplicates of rows that will be trained. Grading on it measures *whether the style transfers
+across register*, which is useful; it **cannot** measure transfer to unseen tasks and must not be described that
+way.
+
+**The split is keyed on the base task id, not the file id, and that fixed a real contamination path.** Because the
+two registers were each hashed on their own ids, **22 of 80 tasks flipped train in one file and holdout in the
+other** — so training on the short file would have put a near-duplicate twin of a held-out row into train. All 22
+flips were corrected; **0 tasks now disagree across registers** (both 66 train / 14 holdout).
+
+### The 4 character-parity exceptions, listed rather than padded
+
+`a` sides that are a single dense code or unit blob run at 10–19 characters per word against prose's 5.3–7.2, so
+matching them on characters would force `b` to ~10–19 chars/word, which is not English. These keep **word** parity
+and were densified to the readable limit; forcing char parity would cost +0.18 to +1.07 on the word axis:
+
+| pair | a | b | char delta | word delta if forced |
+|---|---|---|---|---|
+| `op2-regex-01` | 269c/14w | 94c | -0.651 | +1.07 |
+| `op2-systemd-01` | 349c/20w | 166c | -0.524 | +0.85 |
+| `op2-systemd-02` | 326c/25w | 318c | -0.322 | +0.40 |
+| `op2-db-01` | 240c/22w | 184c | -0.233 | +0.18 |
 
 ## THE LENGTH MATCH IS METRIC-DEPENDENT — word parity is not token parity
 
