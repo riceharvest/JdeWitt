@@ -41,7 +41,13 @@ STEPS = ('survey', 'plan', 'gate', 'apply', 'verify', 'certify')
 DEFAULTS = {'shape': 'perlayer', 'rank': 1, 'scale': 1.0, 'axis_space': 'output',
             'layers': None, 'edit_type': 'auto', 'min_cos': 0.95, 'repair': 'none',
             'keep': 0.5, 'probe_tensors': 8, 'strength': 1.0, 'strength_scale': 1.0,
-            'axes_key': 'axes', 'per_target': False}
+            'axes_key': 'axes', 'per_target': False, 'allow_inverted_scale': False}
+# The settings that are store_true FLAGS rather than valued operands. A flag that is
+# absent from a later command must not silently switch the route back off, because plan
+# and gate have to recompute the SAME edit: passing `--per-target`, or asking for an
+# inverted scale on purpose, is a statement about the route rather than about that one
+# command.
+PERSISTENT_FLAGS = ('per_target', 'allow_inverted_scale')
 
 
 # ---------- shared helpers ----------
@@ -137,7 +143,7 @@ def _settings(args, state):
     if state:
         out.update(state.get('settings') or {})
     for key in DEFAULTS:
-        if key == 'per_target':
+        if key in PERSISTENT_FLAGS:
             # A store_true flag. Passing it turns the mode on for the rest of the
             # route (plan and gate must recompute the SAME edit); NOT passing it on a
             # later step must not silently switch a per-target route back to the
@@ -198,7 +204,12 @@ def _ns(args, inputs, settings, artifact):
         shape=settings['shape'], rank=settings['rank'], scale=settings['scale'],
         axis_space=settings['axis_space'], layers=settings['layers'],
         edit_type=settings['edit_type'], min_cos=settings['min_cos'],
-        repair=settings['repair'], renormalize=False)
+        repair=settings['repair'], renormalize=False,
+        # The readers of the axis writers all ask for this one by name
+        # (`getattr(args, 'allow_inverted_scale', False)`); without it here the
+        # documented opt-in was unreadable from the route and an intentional
+        # over-ablation could not be planned at all.
+        allow_inverted_scale=bool(settings.get('allow_inverted_scale')))
 
 
 def _verify_state_summary(verify_record):
@@ -1243,7 +1254,10 @@ def _axes_survey(path, view, key, per_target=False):
     try:
         payload = load_axis(path)
     except AxisUnreadable as error:
-        return {'ready': False, 'reason': 'AXES_UNREADABLE', 'detail': error.detail}
+        # `error.detail` alone answered "this file does not exist; nothing was read" and
+        # named no path, while the records and delta risks named theirs ('nope.pt: ...').
+        # `_refusal_text` keeps the source the class already carries.
+        return {'ready': False, 'reason': 'AXES_UNREADABLE', 'detail': _refusal_text(error)}
     import torch  # the load above proved torch imports; the reads below use it
     if per_target:
         from .rdo_per_target import PerTargetUnmapped, per_target_mapping
@@ -1705,14 +1719,18 @@ def _survey(workdir, artifact, settings, state, started):
 
 # ---------- plan ----------
 
-def _preview_table(gguf, edits, types, probes, scale, renormalize):
+def _preview_table(gguf, edits, types, probes, scale, renormalize, allow_inversion=False):
     from .ggufio import preview_edit
 
     table = {}
     for kind in types:
+        # `allow_inversion` is threaded here because this is the SECOND preview a plan
+        # takes: the method previews the types that reached a floor and this fills in the
+        # rest, so an opt-in honoured in one and not the other re-raised SCALE_INVERTS on
+        # the step that was told the inversion is wanted.
         reading = preview_edit(str(gguf), {name: edits[name] for name in probes},
                                names=probes, scale=scale, renormalize=renormalize,
-                               target_type=kind)
+                               allow_inversion=bool(allow_inversion), target_type=kind)
         rows = reading.get('tensors') or []
         table[kind] = {'min_cos': reading.get('min_cos'),
                        'mean_cos': reading.get('mean_cos'),
@@ -1817,7 +1835,7 @@ def _axis_command(workdir, state):
 def _plan(workdir, artifact, settings, args, state, started):
     from .edit import (LADDER, artifact_view, axes_method, bank_method, delta_method,
                        fitted_method, probe_names)
-    from .errors import RouteRefused
+    from .errors import RouteRefused, ScaleRefused
     from .nextsteps import cli_line
 
     if not state or not state.get('survey'):
@@ -1832,14 +1850,21 @@ def _plan(workdir, artifact, settings, args, state, started):
         raise RouteRefused('ROUTE_INPUT', 'records and axes are alternatives: records fit an axis, '
                                            'axes import one')
     ns = _ns(args, inputs, settings, artifact)
+    # Refuse a setting this method's writer never reads BEFORE anything is measured or
+    # recorded: the state, the apply record and the certificate all publish
+    # `settings`, so an ignored value there is a false statement, not a spare field.
+    _refuse_ignored_settings(settings, _method_kind_of(inputs), workdir=workdir, step='plan')
     view = artifact_view(artifact)
     meta = _tensor_meta(artifact)
     evidence, method, edits = {}, None, None
     if inputs.get('records') or inputs.get('axes'):
-        if inputs.get('records'):
-            method, edits = fitted_method(ns, view, require_floor=False)
-        else:
-            method, edits = axes_method(ns, view, require_floor=False)
+        try:
+            if inputs.get('records'):
+                method, edits = fitted_method(ns, view, require_floor=False)
+            else:
+                method, edits = axes_method(ns, view, require_floor=False)
+        except ScaleRefused as error:
+            raise _scale_refusal_next(error, workdir, settings) from error
         evidence['method'] = method
         if method.get('ready'):
             layers = {}
@@ -1880,7 +1905,8 @@ def _plan(workdir, artifact, settings, args, state, started):
             if missing:
                 preview.update(_preview_table(
                     artifact, edits, missing, probes, settings['scale'],
-                    settings['repair'] != 'none'))
+                    settings['repair'] != 'none',
+                    allow_inversion=settings.get('allow_inverted_scale')))
             evidence['preview'] = {kind: preview[kind] for kind in types if kind in preview}
             rows = []
             for name in sorted(edits):
@@ -2080,6 +2106,116 @@ DELTA_WRITER_IGNORES = {
 }
 
 
+def _layers_or_refuse(settings, *, workdir, step):
+    """Parse --layers HERE, so a backwards range is a typed refusal, not a SystemExit.
+
+    ``spanfit.parse_layer_ids`` ends with ``raise SystemExit("--only-layers '5-2' names no
+    layers")``, so ``route plan --layers 5-2`` came back as ``REFUSED_WITH_PROSE`` whose
+    message named ``--only-layers`` -- a flag ``route`` does not have and the user never
+    typed. The code for this failure already existed (``LAYERS_INVALID``); nothing routed
+    the leak into it.
+    """
+    from .errors import RouteRefused
+    from .spanfit import parse_layer_ids
+
+    spec = (settings or {}).get('layers')
+    if not spec:
+        return None
+    try:
+        return parse_layer_ids(str(spec))
+    except (SystemExit, ValueError) as error:
+        # `parse_layer_ids` is shared with `edit`, whose spelling of this operand is
+        # `--only-layers`, so its own prose names a flag THIS command does not have. The
+        # spec is the same; report it under the name the caller typed.
+        detail = (_refusal_text(error).replace('--only-layers', '--layers')
+                  if isinstance(error, SystemExit)
+                  else 'it is not a number, a first-last range or a comma list')
+        raise RouteRefused(
+            'LAYERS_INVALID',
+            f'--layers {spec!r} is not a layer set: {detail}. Write first-last (0-23) or a '
+            f'list (0,2,5), with the range ending at or above where it starts. Nothing was '
+            f'written',
+            next_command=_cmd(workdir, step, layers='<0-N>')) from error
+
+
+# [flag, low, high, what the number is] -- the bounds the arithmetic actually supports.
+# Every one of these was accepted by route plan on 6e94df6 and stored in `settings`, so
+# `--min-cos -1.0` (a floor nothing can fail) and `--min-cos 2.0` (a floor nothing can
+# pass) both planned cleanly and the failure surfaced two steps later, if at all.
+SETTING_RANGES = (
+    ('min_cos', 0.0, 1.0, 'a realized-edit cosine, so it is a similarity in [0, 1]'),
+    ('keep', 0.0, 1.0, 'a share of the layer-separability variance, and 0 keeps every layer'),
+    ('rank', 1, None, 'directions per layer, one at a time'),
+    ('probe_tensors', 1, None, 'tensors previewed per storage type'),
+)
+
+
+def _refuse_out_of_range(settings, *, workdir, step):
+    """Refuse a setting outside the range its own arithmetic supports, by name."""
+    from .errors import RouteRefused
+
+    for key, low, high, why in SETTING_RANGES:
+        value = (settings or {}).get(key)
+        if value is None:
+            continue
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            continue
+        below = low is not None and number < low
+        above = high is not None and number > high
+        if not (below or above):
+            continue
+        bound = (f'[{low:g}, {high:g}]' if high is not None else f'{low:g} or more')
+        raise RouteRefused(
+            'SETTING_OUT_OF_RANGE',
+            f'--{key.replace("_", "-")} {value!r} is outside {bound}: {key} is {why}. A '
+            f'value here is recorded in the state and in every later document, so an '
+            f'impossible one would plan cleanly and fail two steps later - nothing was '
+            f'written',
+            next_command=_cmd(workdir, step, **{key: DEFAULTS.get(key)}))
+
+
+def _method_kind_of(inputs):
+    """Which writer this route will use, from the operands alone (no read, no fit)."""
+    inputs = inputs or {}
+    if inputs.get('delta_gguf'):
+        return 'explicit-delta'
+    if inputs.get('bank'):
+        return 'banked-axis'
+    if inputs.get('records'):
+        return 'fitted-axis'
+    if inputs.get('axes'):
+        return 'imported-axis'
+    return None
+
+
+def _scale_refusal_next(error, workdir, settings):
+    """Re-raise a scale refusal carrying the command that can actually pass it.
+
+    ``SCALE_INVERTS`` told the caller "Pass --allow-inverted-scale" while no ``route``
+    subcommand declared the flag, so following the tool's own instruction produced
+    ``ARGUMENT_ERROR: unrecognized arguments: --allow-inverted-scale`` (rc 2). A typed
+    refusal that names a repair which does not exist on that command is worse than an
+    untyped one, because it is trusted. The flag exists now, and ``next`` carries it so
+    the named repair is the repair that runs.
+    """
+    from .errors import ScaleRefused
+
+    message = str(error)
+    prefix = f'{error.code}: '
+    if message.startswith(prefix):
+        message = message[len(prefix):]
+    if error.code == 'SCALE_INVERTS':
+        repair = _cmd(workdir, 'plan', scale=settings.get('scale'), allow_inverted_scale=True)
+    else:
+        # SCALE_AMPLIFIES: the scale itself is out of the removal band, and a scale of
+        # 1.0 is the full removal the writer is defined for.
+        repair = _cmd(workdir, 'plan', scale=1.0)
+    return ScaleRefused(error.code, message, next_command=repair,
+                        factor=getattr(error, 'factor', None))
+
+
 def _writer_settings(method_kind):
     """What this method's writer reads, and what it accepts and never looks at.
 
@@ -2094,6 +2230,89 @@ def _writer_settings(method_kind):
 def _recovery_lever(method_kind):
     """The settings key this route's writer actually reads when the floor misses."""
     return 'strength' if method_kind == 'explicit-delta' else 'scale'
+
+
+def _setting_lever(method_kind):
+    """The flag that IS the edit lever on this method, for a refusal to name."""
+    return {'explicit-delta': '--strength', 'banked-axis': '--strength-scale'}.get(
+        method_kind, '--scale')
+
+
+# What a method's writer NEVER reads, and why. Each entry is a claim that was checked by
+# running the two commands and comparing the candidate digest, not by reading the code:
+# `route plan --scale 4.0` on an explicit-delta route produced the byte-identical
+# candidate to `--scale 1.0` (098db5e71a8f1e91 both) while plan.json, apply.json and
+# packet.json all published `scale 4.0` over a 1.0 edit. `--edit-type` already refuses
+# this way (EDIT_TYPE_INAPPLICABLE), so these do too, instead of recording an intent the
+# writer never applied.
+NOT_READ_BY_METHOD = {
+    'explicit-delta': {
+        'scale': ('the delta writer stores base + --strength * delta and takes no scale, so '
+                  'another --scale changes no byte of the candidate'),
+        'strength_scale': ('nothing in the delta path multiplies a per-kind strength; that '
+                           'multiplier belongs to a banked bundle'),
+        'axis_space': ('a delta is a full-shape matrix, not a direction, so there is no axis '
+                       'to read in the output space or the input space'),
+        'repair': ('the delta writer has no row-norm repair stage; --repair is for a fitted or '
+                   'an imported axis'),
+        'axes_key': ('a delta route reads no axis file, so a key inside one names nothing'),
+    },
+    'fitted-axis': {
+        'strength': ('the fitted-axis writer scales its own fitted direction with --scale; a '
+                     'separate strength multiplies nothing'),
+        'strength_scale': ('the per-kind strength multiplier is a banked-bundle field; a fitted '
+                           'axis has one direction per layer, not one strength per kind'),
+    },
+    'imported-axis': {
+        'strength': ('the imported-axis writer scales its own direction with --scale; a '
+                     'separate strength multiplies nothing'),
+        'strength_scale': ('the per-kind strength multiplier is a banked-bundle field; an '
+                           'imported axis has one direction per layer, not one strength per '
+                           'kind'),
+    },
+}
+
+
+def _refuse_ignored_settings(settings, method_kind, *, workdir, step):
+    """Refuse a setting this route's writer never reads, instead of recording it.
+
+    A value the writer never applies is not a harmless extra: it is published as fact in
+    ``state.settings``, in ``apply.json`` and in the certificate's ``edit.settings``, so a
+    packet can state a scale the artifact does not have. Only a value that DIFFERS from its
+    default refuses -- recording the default is true by construction -- and the refusal
+    names the flag that is the lever on this method plus the command that clears the
+    setting, because a refusal with no way forward strands the caller.
+    """
+    from .errors import RouteRefused
+
+    ignored = NOT_READ_BY_METHOD.get(method_kind) or {}
+    for key, why in sorted(ignored.items()):
+        value = settings.get(key)
+        if value == DEFAULTS.get(key):
+            continue
+        lever = _setting_lever(method_kind)
+        flag = '--' + key.replace('_', '-')
+        clear = {key: DEFAULTS.get(key)}
+        if key == 'repair':
+            clear[key] = 'none'
+        raise RouteRefused(
+            'SETTING_INAPPLICABLE',
+            f'{flag} {value!r} cannot be honoured on this route: its plan method is '
+            f'{method_kind}, and {why}. Reading it back would publish a value the artifact '
+            f'does not have - which is how a delta route certified `scale 4.0` over a 1.0 '
+            f'edit - so nothing was written. The lever for this writer is {lever}: '
+            f'{_recovery_lever_doc(method_kind)}',
+            next_command=_cmd(workdir, step, **clear))
+
+
+def _recovery_lever_doc(method_kind):
+    """One sentence on the lever, so a refusal states the repair instead of gesturing."""
+    if method_kind == 'explicit-delta':
+        return '--strength multiplies every tensor of the delta before the write'
+    if method_kind == 'banked-axis':
+        return '--strength-scale multiplies the entry per-kind strength of the bundle'
+    return ('--scale is the amount subtracted along the axis (1 - scale is the along-axis '
+            'factor), and --allow-inverted-scale permits a negative factor on purpose')
 
 
 def _delta_written_types(meta, names):
@@ -2204,6 +2423,10 @@ def _gate(workdir, artifact, settings, args, state, started):
     if settings['edit_type'] != 'auto':
         kinds = (settings['edit_type'],)
     method_kind = state['plan']['method']
+    # Same refusal as plan's, on the record the gate is about to publish: a gate can be
+    # run with a setting the plan never saw, and its `state.settings` is what apply and
+    # the certificate copy.
+    _refuse_ignored_settings(settings, method_kind, workdir=workdir, step='gate')
     writer_settings = _writer_settings(method_kind)
     edits = None
     if method_kind in ('fitted-axis', 'imported-axis'):
@@ -2252,10 +2475,15 @@ def _gate(workdir, artifact, settings, args, state, started):
                     str(artifact), str(candidate), edits, scale=settings['scale'],
                     axis_space=settings['axis_space'], edit_type=kind,
                     renormalize=settings['repair'] != 'none', repair=settings['repair'],
+                    # The plan may have been told an inversion is wanted; the gate writes
+                    # the same arithmetic, so it has to be told the same thing or the
+                    # opt-in dies between two steps that must agree.
+                    allow_inversion=bool(settings.get('allow_inverted_scale')),
                     verify_untouched=True)
                 delivered = compare_edit(str(artifact), str(candidate), edits,
                                          names=list(edits), scale=settings['scale'],
-                                         renormalize=settings['repair'] != 'none')
+                                         renormalize=settings['repair'] != 'none',
+                                         allow_inversion=bool(settings.get('allow_inverted_scale')))
                 attempt.update({'writer': write_report, 'delivered': delivered})
             elif method_kind == 'banked-axis':
                 from .bank_apply import bank_apply
@@ -2575,6 +2803,11 @@ def _apply(workdir, artifact, settings, args, state, started):
     if not candidate.is_file() or _sha(candidate) != gate.get('candidate_sha256'):
         raise RouteRefused('ROUTE_STALE', 'the gated candidate changed or disappeared; re-run gate',
                            next_command=cli_line('route', '--workdir', workdir, 'gate'))
+    # apply does not recompute the edit, but its record is where the certificate reads
+    # `settings` from: a workdir recorded before this refusal existed could still carry a
+    # scale its writer never applied, and apply is the last step that can say so.
+    _refuse_ignored_settings(settings, (state.get('plan') or {}).get('method'),
+                             workdir=workdir, step='apply')
     if args.out is not None and args.in_place:
         raise ValueError('--out and --in-place are alternatives; pick one')
     if args.in_place:
@@ -2719,6 +2952,26 @@ def _untouched_identity(source, output, exclude):
             'checked': len(old['tensors']) - len(exclude), 'excluded': sorted(exclude)}
 
 
+def _artifact_digest_check(output, state):
+    """The artifact on disk, HASHED, against the digest apply recorded for it.
+
+    The one hash `route verify` and `route certify` used to skip. Both steps signed
+    an artifact they never read: one byte flipped at offset 300000 (inside the
+    edited tensor, and again in an untouched one at 170000) left verify at
+    ``ok: true``, ``risks: []`` and certify at ``ok: true`` with a packet whose
+    ``artifact.edited_sha256`` was the PRE-tamper digest -- a certificate naming a
+    file that does not exist. Detection already existed on the same commit
+    (``gguf-revert`` answers ``SIDECAR_MISMATCH`` with ``pre_edit``/``patched``),
+    so the digest was available and simply never taken. This is that hash.
+    """
+    recorded = ((state or {}).get('apply') or {}).get('output_sha256')
+    on_disk = _sha(output)
+    return {'name': 'artifact_sha256_matches_apply',
+            'ok': bool(recorded) and on_disk == recorded,
+            'detail': {'artifact': str(output), 'on_disk_sha256': on_disk,
+                       'apply_recorded_sha256': recorded}}
+
+
 def _verify_repair_command(workdir, state):
     """The command that re-creates the verified bytes from the gated candidate.
 
@@ -2773,7 +3026,11 @@ def _verify(workdir, artifact, settings, args, state, started):
             stored = sidecar_fingerprint(sidecar)
             stored_source = f'sidecar:{sidecar}' if stored else None
         gate_names = set(state.get('gate', {}).get('edited_names') or [])
+        # The artifact is HASHED here, first, on both paths: the sidecar checks below
+        # prove what the sidecar records, not what the file on disk is.
+        digest = _artifact_digest_check(output, state)
         checks = [
+            digest,
             {'name': 'revert_sidecar_present', 'ok': present, 'detail': sidecar},
             {'name': 'sidecar_records_pre_apply_bytes',
              'ok': bool(original) and original == pre_apply,
@@ -2792,8 +3049,9 @@ def _verify(workdir, artifact, settings, args, state, started):
         measured = {'codec_fidelity': True,
                     'untouched_byte_identity': None,
                     'fingerprint_recomputes': None,
-                    'revert_sidecar_records_pre_apply': checks[1]['ok'],
-                    'stored_fingerprint_matches_gate': checks[2]['ok']}
+                    'artifact_sha256_matches_apply': digest['ok'],
+                    'revert_sidecar_records_pre_apply': checks[2]['ok'],
+                    'stored_fingerprint_matches_gate': checks[3]['ok']}
         missing.insert(0, 'untouched-byte identity vs the pristine file: in-place keeps the '
                           'pristine bytes in the sidecar, so gguf-revert is the proof, not a '
                           'second file read')
@@ -2802,7 +3060,9 @@ def _verify(workdir, artifact, settings, args, state, started):
     else:
         pair = verify_pair(str(artifact), str(output))
         untouched = _untouched_identity(artifact, output, exclude)
+        digest = _artifact_digest_check(output, state)
         checks = [
+            digest,
             {'name': 'fingerprint_recomputes', 'ok': pair.get('verdict') == 'recomputes',
              'detail': pair.get('reason')},
             {'name': 'untouched_bytes_identical',
@@ -2813,8 +3073,9 @@ def _verify(workdir, artifact, settings, args, state, started):
                         'excluded_edited': len(exclude)}},
         ]
         measured = {'codec_fidelity': True,
-                    'untouched_byte_identity': checks[1]['ok'],
-                    'fingerprint_recomputes': checks[0]['ok']}
+                    'untouched_byte_identity': checks[2]['ok'],
+                    'fingerprint_recomputes': checks[1]['ok'],
+                    'artifact_sha256_matches_apply': digest['ok']}
         evidence.update({'checks': checks, 'measured': measured, 'pair': pair,
                          'untouched': untouched})
     commands = {
@@ -2906,6 +3167,28 @@ def _certify(workdir, artifact, settings, args, state, started):
                 'in the packet itself',
                 next_command=repair)
     output = Path(state['apply']['output'])
+    # THE PACKET STATES THE BYTES IT CERTIFIES, HASHED HERE. The old line copied
+    # `state['apply']['output_sha256']` into `artifact.edited_sha256`, so the packet
+    # printed the PRE-tamper digest of a file that had changed on disk and
+    # route_checks said ok. A certificate about bytes nobody read is the one output
+    # of this tool a release depends on, so the artifact is hashed at certify time
+    # and a mismatch is a typed refusal (a SHA in the document cannot be re-derived
+    # from a different file, and --force-certify overrides a failed VERDICT, not a
+    # byte-identity fact). The digest that lands in the packet is the one measured
+    # here.
+    digest_check = _artifact_digest_check(output, state)
+    if not digest_check['ok']:
+        detail = digest_check['detail']
+        repair = _verify_repair_command(workdir, state)
+        raise RouteRefused(
+            'ARTIFACT_CHANGED_SINCE_APPLY',
+            f'{output} hashes to {str(detail["on_disk_sha256"])[:16]} and apply recorded '
+            f'{str(detail["apply_recorded_sha256"])[:16]}, so this is not the artifact the '
+            f'gate measured: one byte anywhere in the file (edited tensor or not) moves the '
+            f'digest, and gguf-revert reports the same mismatch as SIDECAR_MISMATCH. Nothing '
+            f'was certified. Re-create the artifact from the gated candidate ({repair}) and '
+            f're-run verify, or re-run apply from a fresh gate',
+            next_command=repair)
     view = artifact_view(output)
     gate_path = Path(workdir) / 'gate.json'
     gate = json.loads(gate_path.read_text()) if gate_path.is_file() else {}
@@ -2959,7 +3242,13 @@ def _certify(workdir, artifact, settings, args, state, started):
         'schema': 'jdewitt-route-cert-v1',
         'artifact': {'source': str(artifact), 'source_sha256': state.get('artifact_sha256'),
                      'edited': str(output),
-                     'edited_sha256': state.get('apply', {}).get('output_sha256'),
+                     # Measured HERE, from the file on disk, not copied out of the apply
+                     # record: the two agree by construction because the mismatch above
+                     # refused first, and `apply_recorded_sha256` says which record was
+                     # checked so a reader can see the check happened.
+                     'edited_sha256': digest_check['detail']['on_disk_sha256'],
+                     'apply_recorded_sha256': digest_check['detail']['apply_recorded_sha256'],
+                     'edited_sha256_measured': True,
                      'architecture': view.get('architecture'), 'hidden': view.get('hidden'),
                      'layers': view.get('layers'), 'tensors': view.get('tensors'),
                      'source_types': view.get('source_types'), 'bytes': view.get('bytes'),
@@ -3224,6 +3513,14 @@ def route_command(args):
                            next_command=cli_line('route', '--gguf', '<artifact.gguf>',
                                                  '--workdir', str(workdir), 'survey'))
     settings = _settings(args, state)
+    # An impossible value and an unparsable layer set are both ARGUMENT facts, so they are
+    # refused at the front door of every step that records and uses them, with the flag the
+    # caller actually passed. Both used to be accepted and stored (or leak as the
+    # `--only-layers` SystemExit that names a flag `route` does not have).
+    if step in ('survey', 'plan', 'gate', 'apply'):
+        _refuse_out_of_range(settings, workdir=workdir, step=step)
+    if step in ('plan', 'gate'):
+        _layers_or_refuse(settings, workdir=workdir, step=step)
     if step == 'status' and state is None:
         return _clean(_status_fresh(workdir, artifact, settings, started))
     if step == 'survey':

@@ -1640,14 +1640,29 @@ def build_parser():
         help='generation ceiling in tokens under --reasoning on (default: the caller\'s budget)')
     rt.add_argument('--shape',choices=('perlayer','shared'),default=None)
     rt.add_argument('--rank',type=int,default=None)
-    rt.add_argument('--scale',type=float,default=None)
+    rt.add_argument('--scale',type=float,default=None,
+        help='axis routes (--records, --axes, --bank): the amount SUBTRACTED along the axis, so '
+             'the effective along-axis factor is 1 - scale: 1.0 removes the direction, 0.9 leaves '
+             '10%% of it. Above 1.0 INVERTS the removal and refuses SCALE_INVERTS. A delta route '
+             '(--delta-gguf) does not read it - that writer stores base + strength * delta - and '
+             'refuses SETTING_INAPPLICABLE instead of recording a number it never applied')
+    rt.add_argument('--allow-inverted-scale',action='store_true',dest='allow_inverted_scale',
+        help='axis routes: permit a --scale whose along-axis factor is negative, i.e. an '
+             'over-ablation experiment (the check then records the factor). The previous build '
+             'told the caller to pass this flag while no route subcommand declared it, so the '
+             'repair a refusal named was an argparse error')
+    rt.add_argument('--strength-scale',type=float,default=None,
+        help='banked routes (--bank --entry): multiplies the entry per-kind strength, the one '
+             'per-kind control the front door has for a pinned bundle. Refused with '
+             'SETTING_INAPPLICABLE on the routes whose writer never reads it - a fitted or '
+             'imported axis takes --scale, a delta takes --strength')
     rt.add_argument('--strength',type=float,default=None,
         help='explicit-delta route only: multiplies every tensor in the delta before the write, '
              'and it is the lever a floor miss there can honestly offer (it is recorded in the '
              'state either way). The fitted-axis, imported-axis and banked-axis writers do not '
-             'read it - they read --scale and --strength-scale - so a route whose plan says '
-             'method explicit-delta gets a recovery on --strength and every other route gets '
-             'one on --scale')
+             'read it - a fitted or imported axis takes --scale, a banked bundle takes '
+             '--strength-scale - so a route whose plan says method explicit-delta gets a '
+             'recovery on --strength and every other route gets one on its own lever')
     rt.add_argument('--axis-space',choices=('output','input'),default=None)
     rt.add_argument('--layers',default=None,help="footprint 'a-b'")
     rt.add_argument('--edit-type',default=None,
@@ -1909,8 +1924,17 @@ def build_parser():
     sedit.add_argument('--revert',type=Path,default=None,dest='revert_path',help='sparse pre-edit backup path (default <artifact>.stream.revert)')
     sedit.add_argument('--resume',action='store_true',default=True,help='resume from the journal if one exists (the default)')
     sedit.add_argument('--no-resume',action='store_false',dest='resume',help='refuse to start when a journal exists instead of resuming it')
-    sedit.add_argument('--scale',type=float,default=1.0,help='how much of the along-axis component to subtract: 1.0 removes the direction, above 1 makes the factor NEGATIVE (an inversion) and is refused unless --allow-inverted-scale is given')
-    sedit.add_argument('--allow-inverted-scale',action='store_true',help='proceed even though this scale inverts the direction it says it removes; the effective along-axis factor is reported either way')
+    sedit.add_argument('--scale',type=float,default=1.0,
+        help='projection edits only: how much of the along-axis component to subtract (1.0 '
+             'removes the direction). Every operand this command takes is a DELTA .npy '
+             '(--tensor NAME=DELTA.NPY), and a delta is added to the stored weight rather '
+             'than projected along a direction, so any scale other than 1.0 has nothing to '
+             'multiply and is refused SETTING_INAPPLICABLE: scale the values in the .npy '
+             'instead. The document reports effective_along_axis_factor null on this path, '
+             'because there is no axis to measure')
+    sedit.add_argument('--allow-inverted-scale',action='store_true',
+        help='projection edits only: proceed even though this scale inverts the direction it '
+             'says it removes. It cannot unlock a delta run, where --scale itself is refused')
     sedit.add_argument('--renormalize',action='store_true',help='preserve each edited row norm (projection edits only)')
     srevert=sub.add_parser('gguf-stream-revert',help='Restore the pre-edit bytes a streamed apply saved, verify the restored file against the digest the backup recorded, and land it by rename; refuses — writing nothing and keeping the backup — if the artifact changed, the backup is incomplete, or the restore is not byte-exact')
     srevert.add_argument('artifact',type=Path)
@@ -2856,12 +2880,15 @@ def main():
             # A verify whose computed verdict is false is a FAILING check, not a report: it
             # used to exit 0 with ok:false while its own decision block still said certify,
             # so the red could walk into a certificate. Same for a gate that did not clear
-            # its floor. (reasoning 857a756)
+            # its floor - the comment below said so and `gate` was missing from the tuple,
+            # so `route gate` printed ok:false with a high CODEC_FLOOR and winner:null and
+            # still exited 0 while verify and gguf-revert exited 1 for the same class of
+            # failure. (reasoning 857a756, exit code 6e94df6)
             # A survey that could not read an operand it was handed, and a status standing
             # on a failed check, are the same class: the document still prints (it names
             # the code and the repair command), and the exit says the route is not clear.
             if isinstance(result,dict) and result.get('ok') is False \
-                    and step in ('verify','survey','status',None):
+                    and step in ('gate','verify','survey','status',None):
                 exit_code=1
         elif args.command=='fit':
             # fit_command checks torch only after its operand pre-flight, so a

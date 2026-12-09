@@ -510,7 +510,13 @@ def route_loop(work):
                      '--bank', FIXTURES['bank'], '--entry', ENTRY)
     for stage in ('survey', 'plan'):
         run_json(*inverted_base, stage, label=f'route {stage} (inverted entry)')
-    refused = run_json(*inverted_base, 'gate', label='route gate (inverted entry)')
+    # expect=1: the command's verdict decides the exit. `route gate` used to print this
+    # refusal and exit 0, so an agent reading the exit code saw a success over a document
+    # that says ok:false; verify and gguf-revert already exit 1 for the same class. The
+    # document still prints in full (that is what the rest of this flow reads), and the
+    # exit is now the verdict.
+    refused = run_json(*inverted_base, 'gate', expect=1,
+                       label='route gate (inverted entry)')
     step('route gate refuses an over-ablating entry')
     if refused.get('ok') is not False:
         raise FlowFailed(_at_step(

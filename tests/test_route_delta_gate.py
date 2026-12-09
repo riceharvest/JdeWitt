@@ -229,17 +229,23 @@ def test_a_delta_gate_state_reports_this_invocation_not_the_previous_one(tmp_pat
     ``state.settings {"scale": 1.0, "edit_type": "auto"}`` over a route.json that held
     0.25/F16, and ``state.gate`` was null although the gate had just gated a candidate -
     so every step's settings block described the PREVIOUS command's protocol.
+
+    The lever here is ``--strength``, not the ``--scale`` this test used to pass: the
+    delta writer reads strength and takes no scale, so ``--scale 0.25`` is now refused
+    with ``SETTING_INAPPLICABLE`` (tests/test_route_writer_settings.py is that falsifier).
+    The assertion is unchanged in kind - the state block must report the value THIS
+    command was given - and only the flag that carries a value into this writer moved.
     """
     artifact, delta = _fixture(tmp_path)
     workdir = tmp_path / 'route'
     route.route_command(_args(artifact, delta, workdir, 'survey'))
     route.route_command(_args(artifact, delta, workdir, 'plan'))
-    gate = route.route_command(_args(artifact, delta, workdir, 'gate', scale=0.25,
+    gate = route.route_command(_args(artifact, delta, workdir, 'gate', strength=0.25,
                                      min_cos=1.0))
-    assert gate['state']['settings']['scale'] == 0.25
+    assert gate['state']['settings']['strength'] == 0.25
     assert gate['state']['settings']['min_cos'] == 1.0
     stored = route._load_state(workdir)
-    assert stored['settings']['scale'] == gate['state']['settings']['scale']
+    assert stored['settings']['strength'] == gate['state']['settings']['strength']
     assert stored['settings']['min_cos'] == gate['state']['settings']['min_cos']
     block = gate['state']['gate']
     assert block is not None

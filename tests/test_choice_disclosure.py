@@ -168,10 +168,16 @@ def test_a_refused_gate_is_recorded_as_refused_and_steps_never_repeat(tmp_path):
     """`["survey","plan","gate","gate","gate","gate"]` with every gate `ok: false`.
 
     The list could not say whether the gate passed, refused, or was run at all.
+
+    The refusal is produced with ``--strength 0.25 --min-cos 1.0``: a floor at 1.0 that
+    this delta cannot hold once its edit is shrunk. It used to be ``--min-cos 1.1``,
+    which is outside the range a cosine can take, and route now refuses that at the
+    front door (``SETTING_OUT_OF_RANGE``) instead of planning a floor nothing can pass -
+    so the floor here is a real one and the gate that refuses is a gate that RAN.
     """
     copied(tmp_path)
     workdir, documents = chain(tmp_path, ('plan',), ('gate',),
-                               ('gate', '--min-cos', '1.1'))
+                               ('gate', '--strength', '0.25', '--min-cos', '1.0'))
     refused = documents[-1]
     assert refused['ok'] is False, refused.get('risks')
     state = refused['state']
