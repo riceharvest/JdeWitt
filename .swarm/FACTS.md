@@ -5443,3 +5443,38 @@ On p2's five base reds: verifier-a recorded that all five are byte-identical in 
 trees, and correctly declined to adopt the integrator's "green on master" as its own evidence — which holds, and
 also explains it: p2's base forked at `89e1411` and is **129 commits behind** master, so its 10/15 describes a tree
 from long before the fixes that cleared them.
+
+## Compute moved off the user's box, and two corrections that are mine
+
+**The user instructed that this work must not run on their machine: it goes to CloudRift.** Done, and recorded here
+because "we stopped" is a claim about processes and should name them.
+
+Stopped on this box: the competitor-model serve
+(`llama-server -m /mnt/hdd/models/qwen4-35b-a3b-uncensored-gguf/…Q4_K_M.gguf -sm layer -ts 26,74`, running 15 min)
+and **seven orphaned `gguf_search_fakes.py` test servers left by pytest runs across three worktrees, the oldest at
+9 h 17 min**. VRAM went from ~6.8 GB to **1.1 GB of 12.3**, and nothing matching `llama-server` or
+`gguf_search_fakes` survives. Local GPU inference is now zero and must stay zero.
+
+**Correction 1 — the disk constraint I built the last two rounds on was wrong.** I measured `/mnt/ssd` (5.5 GB free
+of 932 GB), concluded 20 GB of competitor weights would not fit, and **deleted 22 GB of our own 4B artifacts** to
+make room. But `/mnt/hdd` has **295 GB free**, and the weights were downloaded there: 35,041,919,776 bytes at
+07:16 today. **The deletion was unnecessary.** The six files are recorded with digests at `5b66865` so they are
+rebuildable, but they should not have gone, and the lesson is one line: check every mount before treating one as
+the constraint. Two of the six (`rdokl12/15/40`) were unreferenced sweep artifacts; `q3-4b-heretic-q8`,
+`pair-f15s15-l935` and its revert sidecar carried committed measurements and now exist only as digests.
+
+**Correction 2 — CloudRift is blocked at authentication, not at hardware.** `rift instance list --json` returns
+*"Token has expired"*. Re-authenticating from the cached `~/.config/cloudrift/credentials.yml` fails two ways:
+`rift configure` with `CLOUDRIFT_USER`/`CLOUDRIFT_PASSWORD` set reaches the server and is refused with
+**401 "Account is not activated"**, and the CLI's own guide states API keys are not on its login path, so the
+`api_key` file cannot help. `rift configure` requires an interactive choice (email+password, Google, or GitHub)
+that only the user can make. So the two remaining GPU jobs — the competitor-model run and `gpu`'s 4096 /
+`--parallel 1` control — are **blocked on the user re-authenticating**, and runbooks are being written so they
+execute the moment they do. Remaining ceiling: **100 USD lifetime, 1.90 spent.**
+
+**And an identity risk raised with the lane, before any number is produced from it:** the file on disk is
+`Qwen4-35B-A3B-**uncensored**-Q4_K_M.gguf`, and "uncensored" is what a third-party abliteration of a base model is
+usually called. If it is a community abliteration rather than the competitor's published artifact, the run would
+produce a number that looks like theirs and is not — which is worse than no number. The lane has been told to
+establish the exact repo, declared digest, uploader and on-disk digest match before running anything, and to refuse
+if it cannot.
