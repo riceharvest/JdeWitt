@@ -53,6 +53,10 @@ both recorded as mine.
 - **the 4096 judge verdicts are lost** — `run_judge.py` ran on the box but the per-row file was not pulled, so no
   per-arm judge rate may be quoted for matched-budget answers.
 - `rdo-full09` at 4096: uploaded and digest-verified, **never served**.
-- their model on a **hyper-connected MoE** with our edit path: **undemonstrated** — the registry cannot even label
-  `qwen4exp`, so whether our edit refuses or proceeds on it is an open question, and if it proceeds silently that is
-  a defect.
+- their model's **served edit**: measured at the header, unmeasured at the output. Our edit path resolves all 41
+  writeback layers on `qwen4exp` in 8.5 s of CPU and refuses to *label* it (`unclassified`); what is unmeasured is an
+  actual edit of their artifact, which is not a parity test anyway because their model is already refusal-removed.
+- **our shared-expert coverage on MoE classes**: we would edit 82 of the 123 writeback-width tensors on their
+  artifact and skip `ffn_down_shexp` on all 41 layers, because `ggufgeom`'s expert-down regex excludes a name that
+  `registry/read-side.yaml` and `moe.py` both treat as a residual write. Lane `writeback` owns it; until it lands the
+  row is a known defect, not a capability.
