@@ -297,6 +297,23 @@ GATES = (
                'record instead of crashing on a spec that no longer declares an artifact',
     },
     {
+        'name': 'gate_registry',
+        # This check used to exist ONLY when it failed: the row was synthesised at report time
+        # if an unregistered gate-shaped script turned up, so a passing registry was
+        # indistinguishable from no registry at all. p2 read the absent row as "an unregistered
+        # provenance_audit.py" on a base that predates the row for it. A check that appears only
+        # when it is red cannot be read as green, which is the same defect as an unrun gate
+        # vanishing from the output.
+        'cmd': ('{py}', 'scripts/gate_all.py', '--check-registry'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'every gate-shaped script in scripts/ is a row in this table or is named '
+                      'in the ledger of known-unregistered ones',
+                   1: 'a gate-shaped script exists that no row runs, so it is invisible to '
+                      'every run of this table'},
+        'why': 'a gate-shaped script outside the table is invisible to every run; the check is '
+               'a row so that its passing is visible, not inferred from its absence',
+    },
+    {
         'name': 'provenance_audit',
         'cmd': ('{py}', 'scripts/provenance_audit.py'),
         'group': _CORE, 'fast': True, 'green': 0,
@@ -638,6 +655,9 @@ def main(argv=None):
                     help='seconds any single gate may run before it is a regression (default 900)')
     ap.add_argument('--list-unregistered', action='store_true',
                     help='print gate-shaped scripts that no row names, then exit')
+    ap.add_argument('--check-registry', action='store_true',
+                    help='exit 0 when every gate-shaped script is a row or ledgered, else 1 '
+                         '(the body of the gate_registry row)')
     ap.add_argument('--gguf-overlay', default=None,
                     help='directory carrying a pure-python gguf for the gate interpreter '
                          '(default: $JDEWITT_GGUF_OVERLAY, else /tmp/p0-gguf-overlay)')
@@ -682,6 +702,18 @@ def main(argv=None):
     if args.list_unregistered:
         for name in unregistered():
             print(f'{name}{"  (in the ledger)" if name in KNOWN_UNREGISTERED else "  (FINDING)"}')
+        return 0
+
+    if args.check_registry:
+        fresh = [name for name in unregistered() if name not in KNOWN_UNREGISTERED]
+        if fresh:
+            print('gate-shaped and in no row: ' + ', '.join(fresh))
+            print('  either add a row, or name it in KNOWN_UNREGISTERED with the gate that '
+                  'covers its logic; a script no row runs is invisible to every run of this '
+                  'table')
+            return 1
+        print(f'every gate-shaped script in scripts/ is a row in this table or in the ledger '
+              f'({len(unregistered())} known-unregistered, 0 findings)')
         return 0
 
     problems = self_check()
