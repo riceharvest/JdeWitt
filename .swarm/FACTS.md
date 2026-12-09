@@ -6285,3 +6285,36 @@ belonged to the wrong arm, the `CODEC_FLOOR` I read as an architecture fact when
 third time the failure was reading a measurement of my instrument as a measurement of the world.
 
 Lanes `samebase` and `method-vs-scale` are rented and running against the real market.
+
+## The 32B refit + 32B MMLU are blocked on download capacity, measured (2026-12-09, $0.71 of $3)
+
+The refit and the paired MMLU that were meant to fix the degenerate 32B arm **did not run**, and the
+reason is arithmetic, not design: the job needs `unsloth/Qwen3-32B-GGUF` Q8_0 (34.8 GB) + the
+`Qwen/Qwen3-32B` bf16 checkpoint (65.5 GB) + the llama.cpp cuda tarball (219 MB) = **~100.3 GB**, and
+sustained HF throughput on the only reachable card measured **6.1 MB/s** (368.8 MB in 60 s), so the
+download is **4.57 h**. At 65.0 c/h the $3.00 cap *is* 4.6 h: the transfer alone consumes the whole
+allowance and leaves nothing for fit, apply, serve or grade. The 33.2 MB/s seen on the same node 20
+minutes earlier is a **burst**, not a rate — it is not a basis for sizing the run.
+
+Two defects to hand the next lane:
+- `eu-west-uk-lo-4` (rtx59) rents a VM that **never installs the supplied SSH key** — `ssh_key_auth:true`,
+  `port_mappings:[]`, `Permission denied (publickey)` for riftuser/ubuntu/root, and `cloudinit_commands`
+  key injection does not take either. DC-specific; the same image provisions keys in `ap-east-tw-kn-2`.
+- `ustx1a_a01` (v100, $0.28/h, the cheapest card) refuses both non-`gpup` images at rent time with
+  "ships the open NVIDIA kernel modules, which the assigned GPU cannot load", and the `gpup` build that
+  does load the driver does not install the key. The cheap card is unreachable by this access path.
+
+Also: `ap-east-tw-kn-2` advertises `avail=2` for l40s-24c-kn.1 but **three** rents returned the same
+`node_id` `ad24b9f2` — one physical host, so "2 available" is not 2 independent slots. Its egress is
+transiently throttled (0 B/s github at 13:54, 33 MB/s at 13:39), so a node-id bad-node record can veto a
+node that has since recovered; the fix is `CR_BADNODE_TTL_H=0` per run plus a `badnodes-rehab.tsv` entry,
+never editing the history.
+
+Two of my own errors, recorded so they are not repeated: `if ssh … | head -3` tests **head's** status and
+reported "SSH WORKS" on a box refusing the key; and `uv pip install torch` from the default index wedges
+(1.3 GB cached, ~0.4 MB/s) while `--index-url https://download.pytorch.org/whl/cu121` runs at ~40 MB/s —
+with torch 2.5.1 you must pin `transformers<4.56` (5.x needs torch >=2.6).
+
+**No smaller class was substituted.** A 12B or 14B run would not answer the scale question, and the 32B
+arm still stands as *degenerate, not as a scale reading*. Details and the full rental table:
+`verification/rented-qwen32b2/BLOCKED-DOWNLOAD-CAPACITY.md`.

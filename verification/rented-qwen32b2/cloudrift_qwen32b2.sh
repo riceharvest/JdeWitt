@@ -68,6 +68,7 @@ MSG
 source /home/dario/ctxprune-v2/runbook/cr.sh
 case "$TYPE" in
   l40s-24c-kn.1) CR_PRICE[$TYPE]=0.65 ;;
+  v100-5-85-400-generic.1) CR_PRICE[$TYPE]=0.28 ;;
   l40s-24c-kn.2) CR_PRICE[$TYPE]=1.30 ;;
   rtxpro6000-7-72-750-xam.1) CR_PRICE[$TYPE]=1.99 ;;
   *) CR_PRICE[$TYPE]=0.65 ;;

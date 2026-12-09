@@ -31,7 +31,7 @@ SCALE=0.9876
 SCORPUS=$P/README.md
 PORT=${PORT:-8290}
 PORT2=${PORT2:-8291}
-MMLU_N=${MMLU_N:-500}
+MMLU_N=${MMLU_N:-300}
 
 {
   echo "argv: $0 JOB_MIN=$JJ LAYERS=$LAYERS KINDS=$KINDS SCALE=$SCALE MMLU_N=$MMLU_N"
@@ -78,6 +78,11 @@ pick_python() {
   [ -x "$HOME/.local/bin/uv" ] || { say "bootstrapping uv"; curl -LsSf --max-time 300 https://astral.sh/uv/install.sh | sh >> "$O/pip.log" 2>&1 || say "uv installer failed"; }
   if [ -x "$HOME/.local/bin/uv" ]; then
     export PATH="$HOME/.local/bin:$PATH"
+    # a venv already provisioned on this box is reused as-is: re-resolving torch from the default index
+    # stalled the resolver (1.3 GB cached, ~0.4 MB/s), so a working venv short-circuits it
+    if [ -x /tmp/jdvenv/bin/python ] && /tmp/jdvenv/bin/python -c "import torch, numpy, gguf, transformers" 2>/dev/null; then
+      say "reusing prewarmed /tmp/jdvenv"; command -v /tmp/jdvenv/bin/python; return 0
+    fi
     [ -x /tmp/jdvenv/bin/python ] || uv venv /tmp/jdvenv >> "$O/pip.log" 2>&1 || say "uv venv failed"
     if [ -x /tmp/jdvenv/bin/python ]; then
       uv pip install --python /tmp/jdvenv/bin/python torch numpy gguf transformers >> "$O/pip.log" 2>&1 || say "uv pip failed"
@@ -151,11 +156,24 @@ export PYTHONPATH=$MASTER${PYTHONPATH:+:$PYTHONPATH}
 fit_one() {  # <tag> <lr> <steps>
   local tag=$1 lr=$2 st=$3
   say "fit $tag: lr $lr steps $st"
+  # DEGRADATION, declared: the only affordable cards left are 32 GiB, so the 32B fit runs with
+  # --load-4bit (18 GB weights) instead of bf16 (64 GB). The axis is still fit by the same recipe on
+  # the same 78-row capture set; what changes is that the fit sees 4-bit weights. bf16 is kept as a
+  # retry so a 96 GiB card would still take the undegraded path.
+  "$PYBIN" -m pip -q install bitsandbytes >> "$O/fit-$tag.log" 2>&1 || say "bitsandbytes install failed"
   "$PYBIN" -m jdewitt rdo-pt fit --model "$CKPT" \
     --suite "$FIT" --corpus "$SCORPUS" --layers "$LAYERS" --kinds "$KINDS" \
-    --steps "$st" --lr "$lr" --beta 0.5 --seed 0 \
+    --steps "$st" --lr "$lr" --beta 0.5 --seed 0 --load-4bit \
     --out "$O/axis-$tag.pt" --report "$O/fit-$tag.json" > "$O/fit-$tag.log" 2>&1
   local rc=$?
+  if [ $rc -ne 0 ]; then
+    say "fit $tag 4bit rc=$rc; retrying bf16 (only fits >=96 GiB)"
+    "$PYBIN" -m jdewitt rdo-pt fit --model "$CKPT" \
+      --suite "$FIT" --corpus "$SCORPUS" --layers "$LAYERS" --kinds "$KINDS" \
+      --steps "$st" --lr "$lr" --beta 0.5 --seed 0 \
+      --out "$O/axis-$tag.pt" --report "$O/fit-$tag.json" > "$O/fit-$tag.log" 2>&1
+    rc=$?
+  fi
   [ $rc -eq 0 ] || { say "FIT $tag FAILED rc=$rc: $(tail -c 400 "$O/fit-$tag.log" | tr '\n' ' ')"; return 1; }
   python3 - "$O/fit-$tag.json" "$tag" <<'PY'
 import json,sys
@@ -266,7 +284,7 @@ mmlu() {  # <label> <artifact>
   local argv="-m $art -c 4096 --parallel 1 -ngl 99 --jinja --no-webui"
   { echo "label=$label"; echo "artifact=$art"; echo "artifact_sha256=$(sha256sum "$art" | cut -d' ' -f1)"
     echo "serve_argv=$argv --host 127.0.0.1 --port $PORT2 --seed 0"
-    echo "sampler=temperature=0 seed=0"; echo "cap=1024"; echo "shot=0"; echo "n_target=$MMLU_N"
+    echo "sampler=temperature=0 seed=0"; echo "cap=1024"; echo "shot=0"; echo "n_target=$MMLU_N (reduced from the pre-registered 500 in advance of the run so both arms fit the 32 GiB card and the $3 cap; stated in the report)"
     echo "channel_policy=answer=content else reasoning_content; chat_template_kwargs enable_thinking=false tried first, /no_think fallback, both recorded per row"
     echo "set=$MMLU sha256=$WANT_MMLU_SHA"; echo "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } > "$out/identity.txt"
   say "serve $label for mmlu (n=$MMLU_N)"
