@@ -235,6 +235,13 @@ PY
 
   # 2. the operator: rdo-pt through the frozen model
   AXF=$D/axis-full-$sz.pt
+  # A stash shipped with the payload makes the run resumable: a fitted axis is the expensive
+  # artifact (the 8B fit is 36 min of saturated GPU), so it travels back here and forward into the
+  # next rental rather than being paid for twice.
+  if [ ! -f "$AXF" ] && [ -f "$P/verification/scale-curve/rescued/axis-full-$sz.pt" ]; then
+    cp "$P/verification/scale-curve/rescued/axis-full-$sz.pt" "$AXF"
+    say "$sz axis restored from the stash (fit skipped): sha=$(sha256sum "$AXF" | cut -d' ' -f1)"
+  fi
   if [ ! -f "$AXF" ]; then
     say "rdo-pt fit $sz (steps $STEPS lr $LR beta $BETA seed 0 band $LAYERS)"
     "$PY" -m jdewitt.cli rdo-pt fit --model "$CKPT" --revision "$CKPT_REV" \
