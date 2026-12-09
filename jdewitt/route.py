@@ -1536,6 +1536,7 @@ def _survey(workdir, artifact, settings, state, started):
     view = artifact_view(artifact)
     header, census = _census(artifact)
     from .gguf_adapters import discover_writeback_targets, gguf_weight_shapes
+    from .ggufgeom import writeback_suffix
 
     shapes = gguf_weight_shapes(str(artifact), include_experts=True)
     discovered = (discover_writeback_targets(shapes, view['hidden'])
@@ -1544,7 +1545,10 @@ def _survey(workdir, artifact, settings, state, started):
     kinds = {}
     for layer, names in discovered['targets'].items():
         for name in names:
-            kind = name.split('.')[-2]
+            # The family, not the expert index: split storage names one plane per
+            # expert, and bucketing by that index reported the artifact's kinds as
+            # "0", "1", "2", "3".
+            kind = writeback_suffix(name)
             row = kinds.setdefault(kind, {'tensors': 0, 'layers': [], 'example': name})
             row['tensors'] += 1
             row['layers'].append(int(layer))

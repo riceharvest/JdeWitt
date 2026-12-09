@@ -540,6 +540,8 @@ def tune_command(args):
                     adapters[key] = entry
             basis_counts.update(cached.get('basis_counts') or {})
     if not adapters:
+        from .ggufgeom import writeback_suffix
+
         reader = None
         try:
             from gguf import GGUFReader
@@ -551,7 +553,7 @@ def tune_command(args):
         pairs = {family['key']: [] for family in families}
         for layer in covered:
             for name in discovered['targets'][layer]:
-                suffix = name.split('.')[-2]
+                suffix = writeback_suffix(name)
                 kind = ('attn' if suffix in ATTN_SUFFIXES
                         else 'mlp' if suffix in MLP_SUFFIXES else None)
                 weight = read_primal(primal, (layer, kind)) if (primal and kind) else None

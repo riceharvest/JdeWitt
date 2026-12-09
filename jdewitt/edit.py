@@ -32,6 +32,7 @@ import shlex
 import time
 from pathlib import Path
 
+from .ggufgeom import WRITEBACK_KIND_SUFFIXES
 from .runtime_env import runtime_block
 
 SCHEMA = 'jdewitt-edit-plan-v1'
@@ -41,28 +42,13 @@ METHOD_ORDER = ('fitted-axis', 'imported-axis', 'moe-experts', 'banked-axis', 'e
 KINDS = ('attn', 'mlp')
 
 
-def _kind_suffixes():
-    """The residual-write suffixes each kind names, from the registry's own table.
-
-    Read, not restated: this was ``{'attn': ('attn_output',), 'mlp': ('ffn_down',)}``,
-    a one-suffix-per-kind copy of a table that already names four attn names and four
-    mlp ones. The copy meant ``--kinds mlp`` silently skipped every mlp writeback the
-    same registry declares -- ``w2``, ``down_proj`` and, after the shared-expert
-    writeback was added, ``ffn_down_shexp`` -- so an operator narrowing to mlp got a
-    partial edit that looked complete. Falls back to the bare canonical names when no
-    registry is installable, the same way ``ggufgeom`` does.
-    """
-    try:
-        from .layouts import WRITEBACK_KINDS, load_registry
-        table = load_registry()['gguf']
-        return {kind: tuple(table[kind]) for kind in WRITEBACK_KINDS}
-    except (ValueError, OSError):
-        return {'attn': ('attn_output', 'attn_out', 'ssm_out', 'o_proj'),
-                'mlp': ('ffn_down', 'w2', 'down_proj', 'ffn_down_shexp')}
-
-
-# The residual-write tensor suffix each kind names, as discovery sees the artifact.
-KIND_SUFFIXES = _kind_suffixes()
+# The residual-write tensor suffix each kind names, as discovery sees the artifact:
+# `ggufgeom.writeback_kinds()` reads it from the registry and puts the expert-down names
+# under `mlp`, because a routed expert's down projection IS an mlp residual write in
+# stacked or split storage. This used to be a one-suffix-per-kind copy here and a
+# two-name map in `recipe`, and both omitted the expert names -- so `--kinds mlp`
+# narrowed to the dense/shared down and skipped every routed expert.
+KIND_SUFFIXES = WRITEBACK_KIND_SUFFIXES
 TENSOR_SUFFIXES = tuple(suffix for suffixes in KIND_SUFFIXES.values() for suffix in suffixes)
 
 
@@ -247,6 +233,18 @@ def _artifact_view(gguf):
     discovered = (discover_writeback_targets(shapes, hidden) if hidden is not None
                   else {'targets': {}, 'unmapped_writeback_width': []})
     layers = sorted(discovered['targets'])
+    # The artifact's own statement of how many multi-token-prediction layers it carries,
+    # beside the blocks the tensor names put them in (`mtp_blocks`, from discovery). Two
+    # independent facts, reported side by side, so a reader can see both the count the
+    # header declares and the block the footprint actually reaches -- a `nextn` block
+    # that the header declares and the names do not carry (a conversion defect this tree
+    # has already met once) shows up as a disagreement instead of passing unnoticed.
+    mtp_field = (None if architecture is None
+                 else reader.fields.get(f'{architecture}.nextn_predict_layers'))
+    try:
+        mtp_layers = None if mtp_field is None else int(mtp_field.contents())
+    except (AttributeError, TypeError, ValueError):
+        mtp_layers = None
     return {
         'path': str(gguf),
         'architecture': architecture,
@@ -263,15 +261,51 @@ def _artifact_view(gguf):
         # finding. `discovery_report` states what is edited and what is not, by count
         # and by suffix, so the sentence "43 hidden-wide tensors were not edited, 41 of
         # them ffn_down_shexp" can be built from the JSON alone.
+        'mtp_predict_layers': mtp_layers,
         **discovery_report(discovered),
     }
 
 
+def _mtp_footprint(artifact, edits):
+    """Whether *this plan's* own edit map reaches the artifact's MTP block.
+
+    The artifact view already states what discovery found and the policy applied to it
+    (``mtp_blocks`` / ``mtp_policy``). This is the different question a reader of a plan
+    asks: does the edit I am about to write touch the multi-token-prediction head? The
+    two answers can differ, because ``--layers`` narrows the footprint and can stop
+    before the MTP block, and a reader must be able to see that without comparing two
+    numbers from different parts of the document.
+
+    ``edits`` is the ``{tensor: axis}`` map the chosen method will write, or None when
+    the method names its writes another way (a banked entry, an explicit delta). Then the
+    answer is ``unknown-method`` rather than a guess: those paths resolve their own
+    tensor list and this function will not claim to know it.
+    """
+    from .ggufgeom import MTP_POLICY
+
+    blocks = sorted(int(layer) for layer in (artifact.get('mtp_blocks') or []))
+    if not blocks:
+        return {'blocks': [], 'policy': 'no-mtp-block', 'state': 'no-mtp-block', 'tensors': 0}
+    if edits is None:
+        return {'blocks': blocks, 'policy': MTP_POLICY, 'state': 'unknown-method', 'tensors': None}
+    wanted = set(blocks)
+    hit = sorted(name for name in edits if int(name.split('.')[1]) in wanted)
+    # `policy` and `state` are different statements and both are printed: the tool's
+    # policy is to keep the MTP block, and `--layers` may still have narrowed this plan
+    # past it. Printing only one of them is how "included" and "excluded" end up looking
+    # like a contradiction on a report where both are true.
+    return {'blocks': blocks, 'policy': MTP_POLICY,
+            'state': 'included' if hit else 'excluded',
+            'tensors': len(hit), 'first': hit[:1] or None}
+
+
 def _probe_names(edits, per_kind=2):
     """Ends of the footprint per writeback kind: cheap, and the ends carry the diff."""
+    from .ggufgeom import writeback_suffix
+
     grouped = {}
     for name in sorted(edits):
-        suffix = name.rsplit('.', 2)[1] if name.count('.') >= 2 else name
+        suffix = writeback_suffix(name)
         grouped.setdefault(suffix, []).append(name)
     probes = []
     for suffix in sorted(grouped):
@@ -492,8 +526,18 @@ def _axes_method(args, artifact, require_floor=True, preview=True):
     if provenance is not None:
         method['provenance'] = provenance
     kinds = payload.get('kinds') if isinstance(payload, dict) else None
+    kinds_from = 'axis-file' if kinds else None
+    flag = _kinds(args)
+    if flag:
+        # The imported-axis path read only the axis file's own `kinds`, so
+        # `edit --axes ... --kinds mlp` parsed the flag and then edited every kind --
+        # while the fitted path (`--records`) honoured it, and a plan file's `kinds`
+        # is folded into `args.kinds`. One option, two behaviours: the caller asked,
+        # so the flag wins and the method says where the narrowing came from.
+        kinds, kinds_from = flag, 'flag'
     if kinds:
         method['kinds'] = list(kinds)
+        method['kinds_from'] = kinds_from
     return _axes_edits(args, artifact, axes, method=method,
                        source_flags=['--axes', str(args.axes), '--axes-key', args.axes_key],
                        kinds=kinds, require_floor=require_floor, preview=preview)
@@ -562,6 +606,7 @@ def _per_target_edits(args, artifact, key, by_target, extra, method, *, require_
         method['kinds'] = kinds
         allowed_kinds = set(kinds)
     edits, edited_bytes, skipped = {}, 0, []
+    from .ggufgeom import writeback_suffix
     from .ggufwrite import parse_container, tensor_nbytes
 
     header = parse_container(str(args.gguf))
@@ -572,7 +617,7 @@ def _per_target_edits(args, artifact, key, by_target, extra, method, *, require_
         if wanted is not None and layer not in wanted:
             skipped.append({'name': gguf_name, 'why': 'outside --layers'})
             continue
-        if allowed_kinds is not None and gguf_name.split('.')[-2] not in allowed_kinds:
+        if allowed_kinds is not None and writeback_suffix(gguf_name) not in allowed_kinds:
             skipped.append({'name': gguf_name, 'why': 'kind not in the file\'s kinds'})
             continue
         vector = torch.as_tensor(by_target[hf_name], dtype=torch.float32)
@@ -660,6 +705,7 @@ def _axes_edits(args, artifact, axes, *, method, source_flags, kinds=None,
         return method, None
     edits, edited_bytes = {}, 0
     allowed_kinds = set(kinds) if kinds else None
+    from .ggufgeom import writeback_suffix
     header = parse_container(str(args.gguf))
     by_name = {tensor['name']: tensor for tensor in header['tensors']}
     for layer in layers:
@@ -672,7 +718,7 @@ def _axes_edits(args, artifact, axes, *, method, source_flags, kinds=None,
             # and then grade the codec on an edit nobody asked for.
             continue
         for name in discovered['targets'][layer]:
-            if allowed_kinds is not None and name.split('.')[-2] not in allowed_kinds:
+            if allowed_kinds is not None and writeback_suffix(name) not in allowed_kinds:
                 continue
             edits[name] = (axes[layer].numpy(), args.axis_space)
             tensor = by_name.get(name)
@@ -1178,6 +1224,8 @@ def plan_edit(args):
         'command': 'edit',
         'mode': 'apply' if args.apply else 'plan',
         'artifact': artifact,
+        # Stated for the plan, not only for the artifact: see `_mtp_footprint`.
+        'mtp_footprint': _mtp_footprint(artifact, state.get('edits')),
         'inputs': {'records': None if args.records is None else str(args.records),
                    'axes': None if args.axes is None else str(args.axes),
                    'per_target': bool(getattr(args, 'per_target', False)),

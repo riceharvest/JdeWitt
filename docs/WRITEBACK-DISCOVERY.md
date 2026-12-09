@@ -241,19 +241,10 @@ buildable from the JSON alone: 123 edited by suffix, 2 not edited, one of each n
 
 ## 4. What I deliberately left undone
 
-- **Per-expert split storage is still not discovered.** `blk.2.ffn_down_exps.0.weight`
-  style tensors (one 2-D tensor per expert, no expert dim) land in
-  `unmapped_writeback_width` because the suffix parse yields the expert index. `moe`
-  owns that storage form (`_PER_EXPERT`), so it is the (b)-shaped case that survives —
-  but it is now *counted and named* rather than silently conflated with `ple_value`.
-  Fixing it is a separate change with its own arithmetic (per-expert planes, not one
-  stacked tensor) and was not needed to make either defect honest. It is on the fixture
-  as 4 tensors and absent from their artifact.
-- **`ggufgeom`'s expert-down regex is still hardcoded** (`ffn_down_exps|down_proj_exps|
-  w2_exps`) while `gguf.expert_down` sits in the registry with the same three names.
-  Same class of drift as the one fixed here, but the registry key is read by nothing, so
-  making it the source changes no behaviour and should be its own round with its own
-  check.
+- **Per-expert split storage and the MTP block were left undone here** and are now
+  handled: see [WRITEBACK-SPLIT-AND-MTP.md](WRITEBACK-SPLIT-AND-MTP.md), which reads
+  `gguf.expert_down` from the registry instead of a hardcoded regex, discovers split
+  planes, and states what the tool does with a multi-token-prediction block.
 - **The `CODEC_UNDOES_EDIT` refusal at `--scale 1.0` on this fixture is pre-existing and
   untouched** (it reproduces on the stashed tree). It is not this lane's arithmetic.
 - **`capture` / `spanfit targets` / `reprobe` / `rdo_per_target` keep their own local key

@@ -618,7 +618,7 @@ class GGUFBackend:
 
     def __init__(self, artifact, *, out_path=None):
         from .ggufgeom import (discover_writeback_targets, gguf_weight_shapes,
-                               inferred_hidden_width)
+                               inferred_hidden_width, writeback_suffix)
 
         path = Path(artifact)
         if not path.is_file():
@@ -646,7 +646,7 @@ class GGUFBackend:
                     unsupported.append(name)
                     continue
                 specs.append(TargetSpec(
-                    name=name, layer=int(layer), kind=name.split('.')[-2],
+                    name=name, layer=int(layer), kind=writeback_suffix(name),
                     shape=(int(dims[1]), int(dims[0]))))
         if not specs:
             raise BackendRefused(

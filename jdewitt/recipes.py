@@ -418,9 +418,16 @@ def artifact_surface(gguf, registry=None):
     is and its suffix is in the read table. Whatever is left is reported, not
     guessed at.
     """
-    from .ggufgeom import gguf_weight_shapes, inferred_hidden_width
+    from .ggufgeom import block_parts, gguf_weight_shapes, inferred_hidden_width
 
     table = _registry_tables(registry)['gguf']
+    # The write-back names per kind, with the expert-down names filed under `mlp`: a
+    # routed expert's down projection is an mlp residual write, and split storage makes
+    # it a plain 2-D tensor that this walk can name. Leaving them out reported a
+    # split-storage MoE's mlp surface as empty, so a recipe planned against it edited
+    # the attention writers only.
+    write_suffixes = {kind: set(table[kind]) for kind in ('attn', 'mlp')}
+    write_suffixes['mlp'] |= set(table['expert_down'])
     shapes = gguf_weight_shapes(gguf)
     width = inferred_hidden_width(shapes)
     if width is None:
@@ -439,16 +446,15 @@ def artifact_surface(gguf, registry=None):
             architecture = None
     kinds = {kind: {} for kind in KIND_SIDE}
     unmapped = []
-    import re
     for name, dims in shapes.items():
-        match = re.match(r'^blk\.(\d+)\.(.+)\.weight$', name)
-        if match is None or len(dims) != 2:
+        parsed = block_parts(name)
+        if parsed is None or len(dims) != 2:
             continue
-        layer, suffix = int(match.group(1)), match.group(2).split('.')[-1]
+        layer, suffix = parsed[0], parsed[1]
         in_width, out_width = int(dims[0]), int(dims[1])
         placed = False
         for kind, key in (('attn', 'attn'), ('mlp', 'mlp')):
-            if out_width == width and suffix in table[key]:
+            if out_width == width and suffix in write_suffixes[key]:
                 kinds[kind].setdefault(layer, []).append(name)
                 placed = True
                 break

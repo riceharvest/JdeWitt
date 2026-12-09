@@ -33,6 +33,7 @@ import numpy as np
 
 from .architectures import MAX_STRENGTH
 from .errors import RecipeRefused
+from .ggufgeom import SUFFIX_KIND
 from .storage import file_digest
 
 SCHEMA = 'jdewitt-recipe-v1'
@@ -43,7 +44,12 @@ KL_BUDGET_NATS = 0.10
 # recipe that named a read-side kind would resolve to nothing; the refusal says so
 # instead of writing an empty edit.
 KINDS = ('attn', 'mlp')
-GGUF_SUFFIX_KIND = {'attn_output': 'attn', 'ffn_down': 'mlp'}
+# suffix -> kind, from `ggufgeom`'s one registry-backed table, which files the
+# expert-down names (`ffn_down_exps`, `down_proj_exps`, `w2_exps`) under `mlp`. This
+# was `{'attn_output': 'attn', 'ffn_down': 'mlp'}`: a recipe on a MoE artifact therefore
+# resolved a surface of `attn_output` only and edited none of the routed or shared
+# experts, while the report said the edit was complete.
+GGUF_SUFFIX_KIND = SUFFIX_KIND
 CODEC_AUTO = 'auto'
 CODEC_PRESERVE = 'preserve'
 
@@ -794,11 +800,17 @@ def _writeback_surface(base):
     if hidden is None:
         raise RecipeRefused('RECIPE_TARGET_UNRESOLVED',
                             f'{base}: no residual-write projection, so no recipe target can be named')
+    from .ggufgeom import writeback_suffix
+
     discovered = discover_writeback_targets(shapes, hidden)
     surface = {}
     for layer, names in sorted(discovered['targets'].items()):
         for name in sorted(names):
-            suffix = name.split('.')[-2]
+            # `writeback_suffix`, not split('.')[-2]: split expert storage puts the
+            # expert index there, and reading it as the suffix dropped every split
+            # expert out of the surface -- a recipe would have edited a partial model
+            # and looked complete.
+            suffix = writeback_suffix(name)
             kind = GGUF_SUFFIX_KIND.get(suffix)
             if kind is not None:
                 surface.setdefault(int(layer), {}).setdefault(kind, []).append(name)
@@ -830,6 +842,7 @@ def _edits(recipe, payload, key, base):
     hidden, surface = _writeback_surface(base)
     layer_count = (max(surface) + 1) if surface else 0
     edits = {}
+    from .ggufgeom import writeback_suffix
     if key == 'axes_by_target':
         from .rdo_per_target import per_target_mapping
         try:
@@ -838,7 +851,7 @@ def _edits(recipe, payload, key, base):
             raise RecipeRefused('RECIPE_TARGET_UNRESOLVED', str(error)) from error
         for hf_name, gguf_name in sorted(mapping.items()):
             layer = int(gguf_name.split('.')[1])
-            kind = GGUF_SUFFIX_KIND.get(gguf_name.split('.')[-2])
+            kind = GGUF_SUFFIX_KIND.get(writeback_suffix(gguf_name))
             if kind is None:
                 continue
             strength = _strength_for(recipe, layer, kind, layer_count)
