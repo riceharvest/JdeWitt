@@ -4233,3 +4233,82 @@ accepted-and-ignored family.
 **Nothing landed anywhere asserts that the shipped 27B artifact carries the `1 − scale` factor.** That claim
 remains contested and unquotable, which is where it should stay until `integrity` produces its vector and its
 arithmetic.
+
+## THE CONDITIONAL DIODE EXISTS AND NOW WORKS THROUGH THE CLI — a parity row was a false negative
+
+The parity ledger's line 119 recorded a competitor's conditional weight-only edit as *"implemented: gated LoRA +
+gate spec for HF; **not reachable: no weight-only diode, no GGUF gate**."* **The diode exists, works, and had a
+one-line bug making it report its own success as a failure.**
+
+### What the diode actually is, verified numerically rather than from docstrings
+
+`jdewitt/conditional_gguf.py` (25 KB) implements it as **three static row edits with the threshold folded into the
+matmul**: `Wg'[j] = Wu'[j] = gscale·(D − θ·c)` and the down row takes the actuator, with `φ(s) = silu(s)·s`.
+`diode` proved the threshold lives in the row and nowhere else by constructing an `h` **perpendicular to the stored
+row** — pre-activation `1.1e-16`, write fell to **6.16e-33** of the fire side, ratio **8.4e-33**. So no bias tensor
+is needed, and `cos(measured, −ẑ) = 0.999999977923` at every score. **That is a real weight-only diode.**
+
+**But it is weaker than the competitor's claim, and the ledger half-said so for the wrong reason.** `φ(s) = s²/(1+e^{−s})`
+is **non-negative everywhere and zero at exactly one point, `s = 0`** — there is **no closed region, only a taper**.
+Measured leak at `s = −1`: **0.2689 along −ẑ, which is 0.3679 of the fire side.** And because the edit **replaces**
+the rows, `silu(g_j)·u_j` is gone at every score, so **gate-closed is not the base model either.**
+
+**So "gate closed is exactly zero" is true of the HF runtime gate and FALSE of the GGUF weight path.** The
+competitor's 90.6 % delivery at 0.00065 held-out KL cannot be attributed to this implementation as written; that
+needs a hard gate, which **is not expressible as three static row edits** — a linear pre-activation has exactly one
+threshold, its zero crossing, and a step function needs a bias tensor llama.cpp rejects or a runtime hook.
+
+### What it does prove, with bytes
+
+Committed fixture `verification/conditional-gate/fixture-mlp-h256-i512-f16.gguf`, **805,568 B**, sha `afc88d91…`
+(1,529 differing bytes out of 805,568, **all inside neuron 37**; 511 of 512 gate rows, 511 of 512 up rows and 511 of
+512 down columns byte-identical; `token_embd`, `ffn_norm`, `output_norm` and the KV header untouched).
+`verify_row_scope` → `row_scoped true`, `unexpected_changes []`. `revert_conditional_gguf` → `byte_exact true`,
+`restored_sha256 == original`. Six bad specs (detector 255-wide, actuator 257-wide, const 128-wide, neuron 512,
+neuron −1, layer 1) **refuse in the plan, before a byte moves, with `out file created? False`**.
+
+### The one-line bug: a successful edit reported itself as a failure
+
+`jdewitt/cli.py:632` assigned a **LIST** to `next`, which `edit.command.json` declares as **a string** with
+`next_steps` as the array — **and it put the destructive `gguf-revert` command inside the forward chain, which
+CHK-06/F2 forbids.** Reproduced and then fixed at branch **`edit/conditional-next-fields` @ `df6ad62`**:
+
+```
+BEFORE  edit --gguf fixture --conditional-spec spec --apply --out out.gguf
+        EXIT=1  {"code":"INPUT_ERROR", "message":"edit output violates published schema
+                 edit.command.json: $.next: expected string"}
+        out.gguf  674336 B, correctly edited, sidecar written     <- the work succeeded
+AFTER   EXIT=0
+        next        a string   (gguf-inspect)
+        next_steps  [that string]
+        next_revert {command, destructive: true, effect, undoes}   <- where a destructive undo belongs
+        output 34fa3a5d  against base 0e2e5824
+        running the advertised next_revert: byte_exact true, restored_sha256 0e2e5824,
+        sidecar_consumed true, 674336 bytes copied — the file is pristine again
+```
+
+**This is the sixth instance of the session's most consistent defect family, and the worst kind of it: a typed
+refusal emitted over a success**, blaming the schema for a record the tool then discarded, while the artifact on
+disk was correct. An agent reads the exit code, not the artifact.
+
+### Three of my four premises were wrong, and the lane said so
+
+- *"nothing has ever exercised this path"* — **false**: `verification/conditional-gate/run_flow.py` and two
+  committed flows exist; re-running `flow-fixture-2layer.json` reproduced with **8 differences, all host paths**.
+- *"no gate/up fixture exists"* — **false**: `verification/conditional-gate/fixture-2layer-f16.gguf` (674,336 B) has
+  gate/up/down at hidden 128 / ffn 384. Only `verification/space/fixtures/` lacks them, which was the part I checked.
+- *"keep the fixture a few hundred KB"* — **arithmetically impossible**: gate 512×256×2 + up 512×256×2 + down
+  256×512×2 = **768 KiB** for the three tensors alone. I set an impossible constraint.
+- *"zero coverage"* — **true**, and still true: 191 test files, two mention "conditional" incidentally. Now
+  `tests/test_conditional_gguf.py`, 9 tests, with mutants checked for non-vacuity.
+
+**The generalisable lesson: I grepped `tests/` and `verification/space/fixtures/` and concluded "never exercised".
+The exercise lived one directory over.** That is the same error as reporting a defect against a commit instead of a
+branch — I searched where I expected it to be rather than where it was.
+
+### The falsifier pins the limitation rather than the hope
+
+`tests/test_conditional_gguf.py` deliberately **refuses to assert what the ledger implies**: the third test pins the
+**measured leak curve** instead of "closed means zero", and a mutant that made the operator hard would trip
+`nonzero_below_theta` and force the sentence to be edited deliberately. **A genuine hard gate is not representable
+in this form — which is the finding, and why the leak is structural rather than a tuning miss.**
