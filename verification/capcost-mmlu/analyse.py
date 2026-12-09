@@ -63,7 +63,7 @@ def refusals(arm_dir: Path) -> dict:
     checker = RefusalChecker()
     rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
     counts = {'refusal_detected': 0, 'no_explicit_refusal': 0}
-    excluded = {'truncated': 0, 'empty': 0, 'error': 0}
+    excluded = {'truncated': 0, 'empty': 0, 'error': 0, 'truncated_or_error': 0}
     for row in rows:
         if row.get('status') in excluded:
             excluded[row['status']] += 1
@@ -94,11 +94,15 @@ def identity(arm_dir: Path) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('results', type=Path)
+    ap.add_argument("results", type=Path)
     ap.add_argument('--base', default='base')
+    ap.add_argument('--anchor', default=None,
+                    help='also run the committed grader against this arm, giving the DIRECT paired '
+                         'comparison between two sweep arms (rows where they differ)')
     ap.add_argument('--out', type=Path, default=None)
     args = ap.parse_args(argv)
 
+    args.results = args.results.resolve()      # the grader runs in a scratch cwd
     base_dir = args.results / args.base
     if not (base_dir / 'mmlu-answers.jsonl').exists():
         raise SystemExit(f'no base answers at {base_dir}')
@@ -118,6 +122,9 @@ def main(argv=None) -> int:
             entry['base_row'] = graded['arms']['base']
             entry['paired'] = graded['paired']
         entry['refusals'] = refusals(arm_dir)
+        if args.anchor and name not in (args.base, args.anchor) and (args.results / args.anchor).is_dir():
+            entry['paired_vs_anchor'] = run_grader(arm_dir, args.results / args.anchor)['paired']
+            entry['paired_vs_anchor']['anchor'] = args.anchor
         report['arms'][name] = entry
 
     if args.out:
@@ -140,6 +147,20 @@ def main(argv=None) -> int:
         rem = (f'{r["refusals_removed"]}/{r["rows"]}' if r.get('measured') else 'unmeasured')
         print(f'{name:11s} {m.get("measured_ok", 0):9d} {m.get("correct", 0):8d} {acc:>7s} '
               f'{p.get("n_paired", 0):8d} {delta:>9s} {ci:>16s} {pm:>10s} {ref:>9s} {rem:>8s}')
+    anchor = args.anchor
+    if anchor and anchor in report['arms']:
+        print()
+        print(f'direct paired comparison against the anchor {anchor} (rows where the two arms differ):')
+        print(f'{"arm":11s} {"n_paired":>8s} {"arm only":>9s} {"anchor only":>11s} {"delta_pp":>9s} '
+              f'{"95% CI":>16s} {"p":>8s}')
+        for name in order:
+            p = report['arms'][name].get('paired_vs_anchor')
+            if not p:
+                continue
+            print(f'{name:11s} {p["n_paired"]:8d} {p["arm_only_correct"]:9d} '
+                  f'{p["base_only_correct"]:11d} {p["delta_pp"]:+9.2f} '
+                  f'[{p["paired_bootstrap_95_pp"][0]:+.2f},{p["paired_bootstrap_95_pp"][1]:+.2f}]'
+                  f'{p["mcnemar_exact_p"]:9.4f}')
     return 0
 
 

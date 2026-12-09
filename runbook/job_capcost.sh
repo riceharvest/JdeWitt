@@ -59,8 +59,18 @@ done
 # ---- 2. llama.cpp, same build number as the committed wave ----
 LC=${LC:-b13097}
 LCURL=${LCURL:-https://github.com/ggml-org/llama.cpp/releases/download/$LC/llama-$LC-bin-ubuntu-cuda-12.8-x64.tar.gz}
+# The tarball travels WITH the job if it was staged here (`ctxprune-v2/work/lcpp`), because this
+# node pool's egress to github is measured at ~110 KB/s by another lane: 230 MB that way is 35 min
+# of billed time, and the upload link is already carrying 4.7 GB. Digest asserted when it is ours.
+WANT_LC_SHA=${WANT_LC_SHA:-e97129205b0d17df985e43b00b810cb9b6fba7cad29c0e1d532112716a2ecef9}
 if [ ! -x "$P/lcpp/llama-$LC/llama-server" ]; then
-  ( cd "$P/lcpp" && curl -fL --retry 3 --max-time 1800 -o "llama-$LC.tar.gz" "$LCURL" ) || { say "llama download failed"; exit 5; }
+  if [ -f "$P/lcpp/llama-$LC.tar.gz" ]; then
+    got=$(sha256sum "$P/lcpp/llama-$LC.tar.gz" | cut -d' ' -f1)
+    [ "$got" = "$WANT_LC_SHA" ] || { say "STAGED TARBALL SHA MISMATCH: $got"; exit 5; }
+    say "staged llama.cpp tarball verified ($got), no egress needed"
+  else
+    ( cd "$P/lcpp" && curl -fL --retry 3 --max-time 1800 -o "llama-$LC.tar.gz" "$LCURL" ) || { say "llama download failed"; exit 5; }
+  fi
   tar -xzf "$P/lcpp/llama-$LC.tar.gz" -C "$P/lcpp" || { say "untar failed"; exit 5; }
 fi
 if ! find "$P/lcpp" -name 'libcudart.so.12*' | grep -q .; then

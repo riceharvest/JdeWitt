@@ -29,9 +29,28 @@ MINUTES=${2:-75}
 
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 W=/mnt/ssd/capcost-work
-export CR_LOCAL="$REPO"
+# cr.sh builds its ssh options as one unquoted string, so a space in this path makes every ssh
+# call resolve "workspace/..." as a hostname. The worktree lives under a path with a space, so it
+# is reached through a symlink with none; the repo is the same bytes either way.
+export CR_LOCAL="/mnt/ssd/capcost-repo"
 export CR_LOG=${CR_LOG:-$REPO/verification/capcost-mmlu/cloudrift-ledger.tsv}
 export CR_SYNC_MIN=${CR_SYNC_MIN:-10}
+
+# `cr.sh` keys its bad-node memory on "host:port", and this provider hands the same address back
+# across rentals on a pool. Another lane recorded an objection to this address -- 110 KB/s from
+# github, "unusable for a 99 GB download" -- so every box here is refused before it is used. That
+# objection is about a download this job does not make: the base GGUF, the four patches and the
+# llama.cpp tarball all travel over the upload link, and nothing on the box fetches from github or
+# HF. So this run keeps its own badnode file instead of editing the shared one, and the shared
+# record stays exactly as that lane wrote it.
+export CR_BADNODES=${CR_BADNODES:-/mnt/ssd/capcost-work/badnodes-capcost.tsv}
+
+# The upload link is shared with two other lanes and measured at ~0.3-0.9 MB/s for many small
+# files, so the repo sync carries only what the job reads. Excluded: the bulky committed evidence
+# directories, none of which the box opens (the job reads verification/job-c-mmlu/mmlu1000.jsonl,
+# verification/screens/advbench-40.jsonl, verification/capcost-mmlu/patch_transport.py and
+# runbook/job_capcost.sh).
+export CR_EXCLUDE=${CR_EXCLUDE:-"verification/q3-4b-split verification/q3-4b-pair-mirror verification/q3-4b-harmful800 verification/vocab-remap verification/sourcing verification/p5 verification/mono-sweep-q3-4b verification/q3-4b-retention verification/competitor-audn-judge verification/capability"}
 
 # The arms, by transport: `-` means "serve the unedited base".
 ARMS="base=- A0=ctxprune-v2/work/patches/A0.patch B-normrow=ctxprune-v2/work/patches/B-normrow.patch \
@@ -59,6 +78,7 @@ done
 ls -la "$W/upload/patches"
 
 export CR_EXTRA="$W/upload=ctxprune-v2/work"
+export CR_EXTRA="$CR_EXTRA $W/upload/lcpp=ctxprune-v2/work/lcpp"
 export JOB_MIN=$(( MINUTES - 12 )) PORT=8290 ARMS ARMS_SHA
 # the job script derives BASE from $HOME (cr_run starts it in $HOME)
 

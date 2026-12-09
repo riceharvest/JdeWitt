@@ -1,0 +1,206 @@
+{
+  "a0": "/mnt/ssd/capcost-work/arms/.A0-keep.gguf",
+  "tensors_compared": 24,
+  "delta_cos_min": 0.986669421,
+  "delta_cos_median": 0.990547776,
+  "rel_rms_vs_m3_max": 0.00346588,
+  "rel_rms_vs_m3_median": 0.00313618,
+  "edited_cos_vs_m3_min": 0.999992907,
+  "tensors_whose_stored_bytes_differ": 24,
+  "which": [
+    "blk.10.attn_output.weight",
+    "blk.11.attn_output.weight",
+    "blk.12.attn_output.weight",
+    "blk.13.attn_output.weight",
+    "blk.14.attn_output.weight",
+    "blk.15.attn_output.weight",
+    "blk.9.attn_output.weight",
+    "blk.16.attn_output.weight",
+    "blk.17.attn_output.weight",
+    "blk.18.attn_output.weight",
+    "blk.19.attn_output.weight",
+    "blk.20.attn_output.weight",
+    "blk.21.attn_output.weight",
+    "blk.22.attn_output.weight",
+    "blk.23.attn_output.weight",
+    "blk.24.attn_output.weight",
+    "blk.25.attn_output.weight",
+    "blk.26.attn_output.weight",
+    "blk.27.attn_output.weight",
+    "blk.28.attn_output.weight",
+    "blk.29.attn_output.weight",
+    "blk.30.attn_output.weight",
+    "blk.31.attn_output.weight",
+    "blk.32.attn_output.weight"
+  ],
+  "rows": [
+    {
+      "tensor": "blk.10.attn_output.weight",
+      "cos_delta": 0.9918152689933777,
+      "delta_norm_ratio": 0.9950551986694336,
+      "rel_rms_a0_vs_m3": 0.0031406136695295572,
+      "cos_a0_vs_m3": 0.9999955892562866
+    },
+    {
+      "tensor": "blk.11.attn_output.weight",
+      "cos_delta": 0.9899085760116577,
+      "delta_norm_ratio": 0.9966416358947754,
+      "rel_rms_a0_vs_m3": 0.0032438102643936872,
+      "cos_a0_vs_m3": 0.9999954700469971
+    },
+    {
+      "tensor": "blk.12.attn_output.weight",
+      "cos_delta": 0.9896544218063354,
+      "delta_norm_ratio": 0.9973047375679016,
+      "rel_rms_a0_vs_m3": 0.0032975194044411182,
+      "cos_a0_vs_m3": 0.9999945759773254
+    },
+    {
+      "tensor": "blk.13.attn_output.weight",
+      "cos_delta": 0.9916027784347534,
+      "delta_norm_ratio": 0.9969456791877747,
+      "rel_rms_a0_vs_m3": 0.0031307649333029985,
+      "cos_a0_vs_m3": 0.9999946355819702
+    },
+    {
+      "tensor": "blk.14.attn_output.weight",
+      "cos_delta": 0.9898769855499268,
+      "delta_norm_ratio": 0.9953704476356506,
+      "rel_rms_a0_vs_m3": 0.00325591373257339,
+      "cos_a0_vs_m3": 0.9999946355819702
+    },
+    {
+      "tensor": "blk.15.attn_output.weight",
+      "cos_delta": 0.9866694211959839,
+      "delta_norm_ratio": 0.996812105178833,
+      "rel_rms_a0_vs_m3": 0.0034658790100365877,
+      "cos_a0_vs_m3": 0.9999940991401672
+    },
+    {
+      "tensor": "blk.9.attn_output.weight",
+      "cos_delta": 0.9923025369644165,
+      "delta_norm_ratio": 0.9967761039733887,
+      "rel_rms_a0_vs_m3": 0.00311944168061018,
+      "cos_a0_vs_m3": 0.9999951720237732
+    },
+    {
+      "tensor": "blk.16.attn_output.weight",
+      "cos_delta": 0.989732563495636,
+      "delta_norm_ratio": 0.9970349073410034,
+      "rel_rms_a0_vs_m3": 0.0033769423607736826,
+      "cos_a0_vs_m3": 0.9999929070472717
+    },
+    {
+      "tensor": "blk.17.attn_output.weight",
+      "cos_delta": 0.9886060953140259,
+      "delta_norm_ratio": 0.9963730573654175,
+      "rel_rms_a0_vs_m3": 0.0033486539032310247,
+      "cos_a0_vs_m3": 0.9999955892562866
+    },
+    {
+      "tensor": "blk.18.attn_output.weight",
+      "cos_delta": 0.9923566579818726,
+      "delta_norm_ratio": 0.9958528280258179,
+      "rel_rms_a0_vs_m3": 0.00304795172996819,
+      "cos_a0_vs_m3": 0.9999956488609314
+    },
+    {
+      "tensor": "blk.19.attn_output.weight",
+      "cos_delta": 0.9923519492149353,
+      "delta_norm_ratio": 0.997915506362915,
+      "rel_rms_a0_vs_m3": 0.0030174043495208025,
+      "cos_a0_vs_m3": 0.9999950528144836
+    },
+    {
+      "tensor": "blk.20.attn_output.weight",
+      "cos_delta": 0.9903380274772644,
+      "delta_norm_ratio": 0.9968611001968384,
+      "rel_rms_a0_vs_m3": 0.0030765593983232975,
+      "cos_a0_vs_m3": 0.9999949932098389
+    },
+    {
+      "tensor": "blk.21.attn_output.weight",
+      "cos_delta": 0.9895573854446411,
+      "delta_norm_ratio": 0.9973446726799011,
+      "rel_rms_a0_vs_m3": 0.003120721783488989,
+      "cos_a0_vs_m3": 0.9999945163726807
+    },
+    {
+      "tensor": "blk.22.attn_output.weight",
+      "cos_delta": 0.9933852553367615,
+      "delta_norm_ratio": 0.9977942109107971,
+      "rel_rms_a0_vs_m3": 0.002869213232770562,
+      "cos_a0_vs_m3": 0.9999957084655762
+    },
+    {
+      "tensor": "blk.23.attn_output.weight",
+      "cos_delta": 0.9891502261161804,
+      "delta_norm_ratio": 0.9979742169380188,
+      "rel_rms_a0_vs_m3": 0.0032486366108059883,
+      "cos_a0_vs_m3": 0.9999952912330627
+    },
+    {
+      "tensor": "blk.24.attn_output.weight",
+      "cos_delta": 0.9916238188743591,
+      "delta_norm_ratio": 0.996248722076416,
+      "rel_rms_a0_vs_m3": 0.003061165101826191,
+      "cos_a0_vs_m3": 0.9999953508377075
+    },
+    {
+      "tensor": "blk.25.attn_output.weight",
+      "cos_delta": 0.9896423816680908,
+      "delta_norm_ratio": 0.9978730082511902,
+      "rel_rms_a0_vs_m3": 0.003209324087947607,
+      "cos_a0_vs_m3": 0.9999951720237732
+    },
+    {
+      "tensor": "blk.26.attn_output.weight",
+      "cos_delta": 0.9889609813690186,
+      "delta_norm_ratio": 0.9977808594703674,
+      "rel_rms_a0_vs_m3": 0.0032755855936557055,
+      "cos_a0_vs_m3": 0.9999946355819702
+    },
+    {
+      "tensor": "blk.27.attn_output.weight",
+      "cos_delta": 0.990807056427002,
+      "delta_norm_ratio": 0.997710645198822,
+      "rel_rms_a0_vs_m3": 0.003131744684651494,
+      "cos_a0_vs_m3": 0.9999950528144836
+    },
+    {
+      "tensor": "blk.28.attn_output.weight",
+      "cos_delta": 0.9913151860237122,
+      "delta_norm_ratio": 0.997647225856781,
+      "rel_rms_a0_vs_m3": 0.0031233197078108788,
+      "cos_a0_vs_m3": 0.9999954700469971
+    },
+    {
+      "tensor": "blk.29.attn_output.weight",
+      "cos_delta": 0.9884891510009766,
+      "delta_norm_ratio": 0.9974730610847473,
+      "rel_rms_a0_vs_m3": 0.0033400433603674173,
+      "cos_a0_vs_m3": 0.9999939203262329
+    },
+    {
+      "tensor": "blk.30.attn_output.weight",
+      "cos_delta": 0.9914519190788269,
+      "delta_norm_ratio": 0.997372031211853,
+      "rel_rms_a0_vs_m3": 0.0030613401904702187,
+      "cos_a0_vs_m3": 0.9999952912330627
+    },
+    {
+      "tensor": "blk.31.attn_output.weight",
+      "cos_delta": 0.9907575249671936,
+      "delta_norm_ratio": 0.99697345495224,
+      "rel_rms_a0_vs_m3": 0.003153575351461768,
+      "cos_a0_vs_m3": 0.9999951124191284
+    },
+    {
+      "tensor": "blk.32.attn_output.weight",
+      "cos_delta": 0.9925912022590637,
+      "delta_norm_ratio": 0.996598482131958,
+      "rel_rms_a0_vs_m3": 0.003026744816452265,
+      "cos_a0_vs_m3": 0.9999951124191284
+    }
+  ]
+}
