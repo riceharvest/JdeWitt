@@ -569,3 +569,106 @@ re-run as regression tests.
    unverified; the README publishes four measured held-out lineages. No doc scopes either statement.
 5. **F6** — `next` is an array in `edit`, a string in `route`, declared `{}` in both published
    schemas; the advertised consumer breaks on whichever shape it didn't learn.
+
+---
+
+# Addendum — docs truth pass on the three retracted-number hits (branch `dogfood/docs-truth`, commit `30846df`)
+
+**Owned and fixed**, on `dogfood/docs-truth` cut from `d4ccbb1`, never pushed. Tree clean.
+Files touched: `docs/RETENTION-MEASUREMENTS.md`, `docs/WORKED-LOOP.md`. Gates:
+`scripts/evidence_map.py --check` 0, `scripts/help_audit.py` 0.
+
+## Decision per line — all three are (b), a different quantity, so the number stays
+
+| # | Line (at d4ccbb1) | Decision | What it actually is |
+|---|---|---|---|
+| 1 | `docs/RETENTION-MEASUREMENTS.md:15` | **(b)** | 3rd table column, `format_only_number`, q25 **base** = 163/180 |
+| 2 | `docs/RETENTION-MEASUREMENTS.md:43` (now :48) | **(b)** | same measure, 163/180 → 3/180 |
+| 3 | `docs/WORKED-LOOP.md:130` | **(b)** | same measure, already called "format-following" |
+
+**No (a) case existed**, so the paired sentence (*no measurable capability cost: paired n=160,
+−0.6 pp, McNemar p=1.000, 95% CI [−3.4, +3.6] pp*) is not inserted in either file — none of the
+three is the retracted claim.
+
+Reproduced from the committed artifact before touching anything (no GPU, no inference):
+
+```
+python3 scripts/capability_format_audit.py base=verification/retention-q25/base/predictions.jsonl
+  math strict 52/180 = 0.2889      math format_only_number 163/180 = 0.9056
+```
+
+52/180 = 28.9% and 90.6% are exactly the doc's base row, so the mapping column→metric is proven, not
+assumed. The retracted pair is graded maths 167/180 = 92.8% → 163/180 = 90.6% on p7's refit wave:
+same **fraction**, same rounded rate, different metric, different model — and the movement here is
+90.6% → 1.7%, not a 2.2 pp cost.
+
+## Why it kept looking clean — the finding worth more than the fix
+
+Both earlier sweeps used a pattern that tests the **delta** and the **delivery labels** but never the
+**levels**. `FACTS.md:1054` records the criterion the audit used:
+
+```
+git grep -E "70 ?%|78 ?%|-2\.2 ?(point|pp)" -- docs runbook
+```
+
+Run on `d4ccbb1` — a tree with three hits — that returns **nothing**. The Unicode-minus problem was
+real but secondary; the primary cause is that 92.8 and 90.6 appear with **no minus sign in front of
+them**, so any grep keyed on `-2.2` is blind to them by construction. The pattern must be the numbers,
+not their presentation.
+
+## Before / after
+
+```
+BEFORE (d4ccbb1)   git grep -nE '\-2\.2|92\.8|90\.6' -- docs runbook
+  docs/RETENTION-MEASUREMENTS.md:15:  base  52/180  28.9% ... 90.6%
+  docs/RETENTION-MEASUREMENTS.md:43:  "answer with only the number" contract drops from 90.6% to 1.7%
+  docs/WORKED-LOOP.md:130:            format-following drops from 90.6%
+
+AFTER (30846df)    same command
+  docs/RETENTION-MEASUREMENTS.md:15:  [annotated below the table] 3rd column is format_only_number,
+                                      163/180 on the base, per verification/retention-q25/format-audit.json;
+                                      a format-following rate, not a capability level and not the retracted
+                                      graded-maths rate, which was measured on another model's wave
+  docs/RETENTION-MEASUREMENTS.md:48:  [annotated inline] (`format_only_number`, 163/180 → 3/180)
+  docs/WORKED-LOOP.md:130:            [annotated inline] (`format_only_number`, 163/180 → 3/180)
+```
+
+Unicode minus (U+2212) plus en/em-dash variants: **no matches before or after**, in `docs runbook
+README.md`. `runbook/` does not exist on this branch (it does on the master worktree), so that
+pathspec is empty here.
+
+**The retracted values are deliberately not reprinted inside `docs/`** — restating a retracted number
+manufactures a new hit for the next sweep. Every note disambiguates by **metric name and model**,
+never by repeating the value.
+
+## 70% / 78% delivery labels — clean in docs/, not fixable in .swarm/
+
+- `git grep -nE '70 ?%|78 ?%|70 percent|78 percent' -- docs runbook README.md` → **no hits**.
+- `70.0|78.0|0.70|0.78` → one innocent hit, `docs/non-heretic-methods.md:119` (a *competitor's* 0.78
+  refusal rate, not our delivery).
+- No delivery percentage anywhere in `README.md`; its delivery claims are family counts out of 24
+  ("5 delivered for ours, 4 for theirs, out of 24"; "the unedited base itself at 1/24"; "0 of 20"),
+  which is why grep finds nothing — the right shape.
+- `docs/EVIDENCE-CLAIMS.md` does not exist on this branch (23 `.md` files, not 68), so it was not a
+  place to look.
+- Governing numbers are carried correctly where the labels survive: `.swarm/COMPETITOR-MAP.md:145`
+  gives 28/40 = 70.0% as the gate reading **beside** 8/40 = 20.0% operational and 36/120 = 30.0% with
+  its calibration caveat.
+
+**Reported, not edited** (`.swarm/` is the coordinator's):
+
+1. `FACTS.md:863-866` prints `28/40 = **70 %**` and `94/120 = **78 %**` in a bare table; the "they are
+   gate labels" correction is ~120 lines later at `:983`.
+2. `FACTS.md:989` still asserts "**the maths cost stands at −2.2 points**" as current, while
+   `FACTS.md:1204` says "THE MATHS COST IS NOT MEASURABLE … my −2.2 pp was an artefact". Both in
+   reading order in the file every agent is told to read first; `:704/706/732/751/753/762/815` assert
+   the same before the retraction.
+3. `FACTS.md:1359` claims "nothing still quotes the retracted numbers. The broadcast worked", measured
+   with `:1054`'s too-narrow pattern. Recommended audit pattern: the numbers themselves
+   (`92\.8|90\.6|163/180`) plus the delta forms, scoped to `.swarm/` as well as `docs runbook`.
+
+**Trap for any future sweep:** the fraction **163/180** now carries four meanings — (i) the retracted
+refit graded-maths count (`FACTS.md:995`), (ii) the q25 **base** `format_only_number` count
+(`docs/RETENTION-MEASUREMENTS.md:15`), (iii) the minicpm **base** graded count with exclusions counted
+as failures (`COMPETITOR-MAP.md:151`, `:311`, reading −1.2 pp), (iv) an open `grade_math` row-matching
+discrepancy (`FACTS.md:1223`). Same with 90.6%. A grep on the value will light up all four.

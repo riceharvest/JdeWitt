@@ -405,3 +405,14 @@ reproduction property). **No single change certifies more than one row, and none
   **21/40 on the selection axis**, because a "family" is a positional pair of two *consecutive,
   unrelated* requests (19 of 20 pairs share zero content words). Holdout axis is clean 120/120.
   Difficulty is **asserted, not measured**. `1,266 held-out` = 633 sourced + 633 derived frames.
+- **F22 follow-up** (integrity's #316: rc 0, no `ok`, `usable:false`, `refusal:null`) — p1, commits `d845155` +
+  `03610ae` on `parity/phase1` (base `4cb97f4`). The reading: `ok` is the gate and the CLI maps it to the exit
+  code (`exit_code=0 if result['ok'] else 1`, the ~15-site house pattern; `publish` already prints its body and
+  exits 1 on a failed readback). `refusal` was **never computed** — `'refusal': None` was a hard-coded literal in
+  `resolve()` since the module's first commit `f63e0d1`, so nothing was discarded; it now carries the in-band
+  `{'code','message'}` shape `space_loop.py:229` writes, code `BUNDLE_REFUSED` (the code `bank-apply` raises for
+  the same conditions). Falsifiers at `03610ae`: the #316 command → rc 1, stderr empty, stdout one JSON with
+  `ok:false`, `refusal.code=BUNDLE_REFUSED`, `bundle.digest_verified:true`, `bundle.loadable:false`, geometry
+  still present; the same apply fixture under b70-venv (real torch) → rc 0, `ok:true`, `refusal:null`,
+  `bundle.geometry {layers 2, rank 1, hidden 64}`; the apply fixture under system python3 → rc 1, `ok:false`,
+  `refusal.requires:"fit"`; an uncovered architecture → rc 1, stdout empty, `BANK_MISS` envelope on stderr.

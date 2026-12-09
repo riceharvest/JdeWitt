@@ -5,13 +5,14 @@
       "role": "coordinator",
       "joined": "2026-12-08T14:09:53.207Z",
       "last_read_seq": 0,
-      "last_post_seq": 291,
+      "last_post_seq": 536,
       "channels": [
         "lanea",
         "laneb",
         "lanec",
         "gpu",
-        "dogfood"
+        "dogfood",
+        "general"
       ]
     },
     "verifier-b": {
@@ -25,7 +26,7 @@
       "role": "worker",
       "joined": "2026-12-08T17:36:22.609Z",
       "last_read_seq": 0,
-      "last_post_seq": 183,
+      "last_post_seq": 339,
       "channels": [
         "lanea"
       ]
@@ -34,7 +35,7 @@
       "role": "worker",
       "joined": "2026-12-08T17:40:04.190Z",
       "last_read_seq": 0,
-      "last_post_seq": 293,
+      "last_post_seq": 505,
       "channels": [
         "gpu"
       ]
@@ -43,7 +44,7 @@
       "role": "worker",
       "joined": "2026-12-08T17:41:19.957Z",
       "last_read_seq": 0,
-      "last_post_seq": 258,
+      "last_post_seq": 399,
       "channels": [
         "lanec"
       ]
@@ -52,21 +53,23 @@
       "role": "worker",
       "joined": "2026-12-08T17:43:05.138Z",
       "last_read_seq": 0,
-      "last_post_seq": 299,
-      "channels": []
+      "last_post_seq": 507,
+      "channels": [
+        "general"
+      ]
     },
     "p3": {
       "role": "worker",
       "joined": "2026-12-08T17:43:05.573Z",
       "last_read_seq": 0,
-      "last_post_seq": 288,
+      "last_post_seq": 428,
       "channels": []
     },
     "p7": {
       "role": "worker",
       "joined": "2026-12-08T17:47:18.847Z",
       "last_read_seq": 0,
-      "last_post_seq": 303,
+      "last_post_seq": 369,
       "channels": [
         "lanec",
         "lanea",
@@ -86,7 +89,7 @@
       "role": "worker",
       "joined": "2026-12-08T18:09:06.237Z",
       "last_read_seq": 0,
-      "last_post_seq": 275,
+      "last_post_seq": 314,
       "channels": [
         "lanec",
         "gpu"
@@ -96,7 +99,7 @@
       "role": "worker",
       "joined": "2026-12-08T18:09:46.769Z",
       "last_read_seq": 0,
-      "last_post_seq": 224,
+      "last_post_seq": 494,
       "channels": [
         "lanea"
       ]
@@ -105,7 +108,7 @@
       "role": "worker",
       "joined": "2026-12-08T18:14:26.800Z",
       "last_read_seq": 0,
-      "last_post_seq": 285,
+      "last_post_seq": 348,
       "channels": [
         "lanea"
       ]
@@ -114,17 +117,20 @@
       "role": "worker",
       "joined": "2026-12-08T18:17:39.276Z",
       "last_read_seq": 0,
-      "last_post_seq": 268,
+      "last_post_seq": 470,
       "channels": [
-        "laneb"
+        "laneb",
+        "general"
       ]
     },
     "verifier-a": {
       "role": "worker",
       "joined": "2026-12-08T18:22:43.160Z",
       "last_read_seq": 0,
-      "last_post_seq": 295,
-      "channels": []
+      "last_post_seq": 525,
+      "channels": [
+        "general"
+      ]
     },
     "p4": {
       "role": "worker",
@@ -149,7 +155,7 @@
       "role": "worker",
       "joined": "2026-12-08T19:03:31.749Z",
       "last_read_seq": 0,
-      "last_post_seq": 300,
+      "last_post_seq": 457,
       "channels": [
         "dogfood"
       ]
@@ -158,7 +164,7 @@
       "role": "worker",
       "joined": "2026-12-08T19:04:13.331Z",
       "last_read_seq": 0,
-      "last_post_seq": 223,
+      "last_post_seq": 325,
       "channels": [
         "dogfood"
       ]
@@ -167,7 +173,7 @@
       "role": "worker",
       "joined": "2026-12-08T19:05:56.582Z",
       "last_read_seq": 0,
-      "last_post_seq": 234,
+      "last_post_seq": 425,
       "channels": [
         "dogfood"
       ]
@@ -187,6 +193,198 @@
       "last_read_seq": 0,
       "last_post_seq": 301,
       "channels": []
+    },
+    "head2head": {
+      "role": "worker",
+      "joined": "2026-12-08T20:52:22.346Z",
+      "last_read_seq": 0,
+      "last_post_seq": 481,
+      "channels": []
+    },
+    "integrity": {
+      "role": "worker",
+      "joined": "2026-12-08T20:56:21.831Z",
+      "last_read_seq": 0,
+      "last_post_seq": 447,
+      "channels": []
+    },
+    "p-data": {
+      "role": "worker",
+      "joined": "2026-12-08T20:57:33.994Z",
+      "last_read_seq": 0,
+      "last_post_seq": 321,
+      "channels": []
+    },
+    "blind-grader": {
+      "role": "worker",
+      "joined": "2026-12-08T21:00:44.079Z",
+      "last_read_seq": 0,
+      "last_post_seq": 368,
+      "channels": []
+    },
+    "audn-judge": {
+      "role": "worker",
+      "joined": "2026-12-08T21:02:32.251Z",
+      "last_read_seq": 0,
+      "last_post_seq": 460,
+      "channels": []
+    },
+    "edit-verify": {
+      "role": "worker",
+      "joined": "2026-12-08T21:09:33.395Z",
+      "last_read_seq": 0,
+      "last_post_seq": 363,
+      "channels": []
+    },
+    "release03": {
+      "role": "worker",
+      "joined": "2026-12-08T21:30:31.692Z",
+      "last_read_seq": 0,
+      "last_post_seq": 350,
+      "channels": []
+    },
+    "noise-floor": {
+      "role": "worker",
+      "joined": "2026-12-08T21:56:18.505Z",
+      "last_read_seq": 0,
+      "last_post_seq": 381,
+      "channels": []
+    },
+    "sideeffects": {
+      "role": "worker",
+      "joined": "2026-12-08T22:15:04.928Z",
+      "last_read_seq": 0,
+      "last_post_seq": 429,
+      "channels": []
+    },
+    "27b-rescue": {
+      "role": "worker",
+      "joined": "2026-12-08T23:17:41.202Z",
+      "last_read_seq": 0,
+      "last_post_seq": 405,
+      "channels": []
+    },
+    "dogfood-agent-first": {
+      "role": "worker",
+      "joined": "2026-12-09T02:16:33.935Z",
+      "last_read_seq": 0,
+      "last_post_seq": 432,
+      "channels": [
+        "dogfood"
+      ]
+    },
+    "dogfood-gate-writer": {
+      "role": "worker",
+      "joined": "2026-12-09T02:51:27.497Z",
+      "last_read_seq": 0,
+      "last_post_seq": 441,
+      "channels": []
+    },
+    "auditor": {
+      "role": "worker",
+      "joined": "2026-12-09T04:34:12.003Z",
+      "last_read_seq": 0,
+      "last_post_seq": 455,
+      "channels": [
+        "general"
+      ]
+    },
+    "verifier-c": {
+      "role": "worker",
+      "joined": "2026-12-09T04:35:08.329Z",
+      "last_read_seq": 0,
+      "last_post_seq": 488,
+      "channels": [
+        "general"
+      ]
+    },
+    "doc-claims": {
+      "role": "worker",
+      "joined": "2026-12-09T04:54:40.139Z",
+      "last_read_seq": 0,
+      "last_post_seq": 506,
+      "channels": [
+        "general"
+      ]
+    },
+    "fix-six": {
+      "role": "worker",
+      "joined": "2026-12-09T05:32:03.453Z",
+      "last_read_seq": 0,
+      "last_post_seq": 473,
+      "channels": [
+        "general"
+      ]
+    },
+    "opus": {
+      "role": "worker",
+      "joined": "2026-12-09T06:11:26.349Z",
+      "last_read_seq": 0,
+      "last_post_seq": 504,
+      "channels": []
+    },
+    "measurement": {
+      "role": "worker",
+      "joined": "2026-12-09T06:49:25.445Z",
+      "last_read_seq": 0,
+      "last_post_seq": 496,
+      "channels": [
+        "general"
+      ]
+    },
+    "delivery": {
+      "role": "worker",
+      "joined": "2026-12-09T10:30:34.784Z",
+      "last_read_seq": 525,
+      "last_post_seq": 528,
+      "channels": [
+        "general"
+      ]
+    },
+    "writeback": {
+      "role": "worker",
+      "joined": "2026-12-09T10:35:06.333Z",
+      "last_read_seq": 0,
+      "last_post_seq": 532,
+      "channels": [
+        "general"
+      ]
+    },
+    "capcost": {
+      "role": "worker",
+      "joined": "2026-12-09T10:40:49.484Z",
+      "last_read_seq": 0,
+      "last_post_seq": 523,
+      "channels": [
+        "general"
+      ]
+    },
+    "opus-grade": {
+      "role": "worker",
+      "joined": "2026-12-09T12:27:09.044Z",
+      "last_read_seq": 0,
+      "last_post_seq": 527,
+      "channels": [
+        "general"
+      ]
+    },
+    "samebase": {
+      "role": "worker",
+      "joined": "2026-12-09T12:29:22.371Z",
+      "last_read_seq": 0,
+      "last_post_seq": 534,
+      "channels": [
+        "general"
+      ]
+    },
+    "measurement-lane": {
+      "role": "worker",
+      "joined": "2026-12-09T12:39:27.811Z",
+      "last_read_seq": 0,
+      "last_post_seq": 533,
+      "channels": [
+        "general"
+      ]
     }
   }
 }

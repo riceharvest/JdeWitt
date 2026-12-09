@@ -6269,3 +6269,19 @@ the four class-control rentals **$4.80** — `f9b802e8` $0.05 (node egress 110 K
 $0.23 (`No module named pip`), `d48b0900` $0.57 (venv unavailable), `56042c8a` **$3.95** (119 min, the run above).
 Three of those four were my own defects and each was terminated on discovery. **Total $5.54. `Active` = 0
 account-wide, all five of my ids `Inactive`.**
+
+## Correction, and it is mine: I published a blocker that did not exist
+
+I reported "CloudRift has 0 nodes, every rental blocked, verified directly". **That was false.** Availability lives on
+the nested `variants[]` of each instance type, not on the parent object; I read a field that does not exist on the
+parent, got `None`, coerced it to zero, and announced an empty market. The user caught it from the provider's own UI.
+The correct number, from the same endpoint: **55 of 217 variants available**, including `rtxpro6000-7-72-750-xam.1`
+(96G VRAM, $1.99/h, 1 node), `l40s-24c-kn.1` (48G, 227G RAM, $0.65/h, 2 nodes), `rtx59-7-50-400-ec.1` (32G, avail 5)
+and `v100-5-85-400-generic.1` (32G, $0.28/h).
+
+**Two rules out of it.** A field that is absent is not a field that is zero, and one 503 from one selector is one
+observation, not a market state. Both of those had already bitten this session in other forms - the "37.5-40 %" that
+belonged to the wrong arm, the `CODEC_FLOOR` I read as an architecture fact when it was my own probe - and this is the
+third time the failure was reading a measurement of my instrument as a measurement of the world.
+
+Lanes `samebase` and `method-vs-scale` are rented and running against the real market.

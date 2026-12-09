@@ -65,8 +65,10 @@ free with 78 GB of this session's scratch.
 
 - **their delivery at n=120** — packet `64dccc27` committed, 120/120 ok; a second reader is on it now. Until it lands,
   75.0 % is n=40 and the whole gap rests on 40 rows.
-- **our method on their base** (same base, same scale, same 10 confounds held) — **blocked: CloudRift has 0 nodes**.
-  36 variants, 0 with `nodes>0`, verified directly. Everything is staged; a retry loop is armed.
-- **the 32B refit** at fewer steps / lower lr — ~$1.40, same blocker.
-- **32B MMLU** with `reasoning_content` harvested — ~$1.40, same blocker.
+- **our method on their base** (same base, same scale, same confounds held) — **running**. Lane `samebase` is on an
+  RTX PRO 6000 (96G VRAM) for the HF path. *(An earlier version of this file said "blocked: 0 nodes". That was my
+  parsing bug, corrected: availability lives on `variants[].available_nodes`, not on the parent instance type. 55 of
+  217 variants were available the whole time.)*
+- **the 32B refit** at fewer steps / lower lr and **32B MMLU** with `reasoning_content` harvested — **running** on an
+  L40S, ~$3 for both.
 - the 4096 judge verdicts from the earlier wave are **lost** (the per-row file was never pulled).
