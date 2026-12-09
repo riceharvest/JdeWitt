@@ -2516,7 +2516,9 @@ def per_target_mapping(by_target, artifact, *, axes_key=PER_TARGET_KEY):
         'artifact_layers': (layers[-1] + 1) if layers else 0,
         'writeback_targets_offered': len(offered),
         'writeback_layers_offered': len(discovered['targets']),
+        # Bounded names beside the count, so the slice cannot be read as the whole list.
         'unmapped_writeback_width': list(discovered['unmapped_writeback_width'])[:8],
+        'unmapped_writeback_width_total': len(discovered['unmapped_writeback_width']),
         'mapping_entries': len(mapping),
         'mapping_first': layers[0] if layers else None,
         'mapping_last': layers[-1] if layers else None,

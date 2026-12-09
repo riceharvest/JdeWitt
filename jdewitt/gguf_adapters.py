@@ -53,15 +53,22 @@ HF_TO_LLAMA = (
 
 
 def artifact_adapter_view(shapes):
-    """What discovery saw in this artifact, as facts a refusal can carry."""
+    """What discovery saw in this artifact, as facts a refusal can carry.
+
+    The name list is bounded and the counts beside it are not, because a refusal that
+    printed eight of them said "eight" out loud: on a shared-expert MoE the unmapped
+    list is 41 long and the message named eight. ``discovery_report`` is the single
+    place that decides what is shown and what is counted.
+    """
+    from .ggufgeom import discovery_report
+
     width = inferred_hidden_width(shapes)
     discovered = (discover_writeback_targets(shapes, width) if width is not None
                   else {'targets': {}, 'unmapped_writeback_width': []})
     layers = sorted(discovered['targets'])
     named = [name for layer in layers[:2] for name in discovered['targets'][layer]]
     return {'hidden_width': width, 'writeback_layers': layers,
-            'writeback_names': named, 'unmapped_writeback_width':
-                discovered['unmapped_writeback_width']}
+            'writeback_names': named, **discovery_report(discovered)}
 
 
 def _unresolved_name(key, base, shapes, reason):
@@ -76,10 +83,12 @@ def _unresolved_name(key, base, shapes, reason):
     else:
         carried = ('this artifact carries no residual-write projection name at all '
                    f'(known suffixes: {WRITEBACK_TENSOR.pattern})')
-    unmapped = view['unmapped_writeback_width'][:8]
+    unmapped = view['unmapped_writeback_width']
     raise NoVerifiedAdapter(
         f'{reason} for source_key {key}{looked}: {carried}; width-matching tensors it would '
-        f'not edit: {unmapped or "none"}. A tensor that happens to exist at this width is not '
+        f'not edit ({view["unmapped_writeback_width_total"]} of them, by suffix '
+        f'{view["unmapped_writeback_width_by_suffix"]}): {unmapped or "none"}. A tensor that '
+        f'happens to exist at this width is not '
         f'an adapter, so this refuses instead of guessing one; list what the file carries with '
         f'`python -m jdewitt.spanfit targets --gguf-in <artifact>`',
         source_key=key, looked_for=base, **view)

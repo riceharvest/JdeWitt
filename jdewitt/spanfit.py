@@ -1004,15 +1004,20 @@ def gguf_targets(gguf_in: str, max_probe_layers: int = 512) -> dict:
     """
     from .gguf_adapters import (HF_TO_LLAMA, discover_writeback_targets,
                                 gguf_weight_shapes, inferred_hidden_width)
+    from .ggufgeom import writeback_tally
     shapes = gguf_weight_shapes(gguf_in)
     # The generic view: which residual-write projections this artifact carries at
     # its own hidden width. This is what `build --gguf-targets auto` uses, so an
     # agent can look before it merges instead of reading architecture notes.
     hidden = inferred_hidden_width(shapes)
     auto = discover_writeback_targets(shapes, hidden) if hidden else {'targets': {}, 'unmapped_writeback_width': []}
+    unmapped = auto['unmapped_writeback_width']
     auto_view = {'hidden': hidden, 'layers': len(auto['targets']),
                  'targets_per_layer': [len(names) for _, names in sorted(auto['targets'].items())][:4],
-                 'unmapped_width_tensors': auto['unmapped_writeback_width'][:8]}
+                 # The two counts are what make the capped list readable.
+                 'unmapped_width_tensors': unmapped[:8],
+                 'unmapped_width_tensors_total': len(unmapped),
+                 'unmapped_width_tensors_by_suffix': writeback_tally(unmapped)}
     found, suffixes = {}, {}
     for candidate, suffix in HF_TO_LLAMA:
         name = f"blk.0.{suffix}.weight"
@@ -1475,6 +1480,7 @@ def _main(argv=None):
         if missing:
             width = int(axes.shape[-1])
             unmapped = found['unmapped_writeback_width'][:8]
+            unmapped_total = len(found['unmapped_writeback_width'])
             raise NoVerifiedAdapter(
                 f"--gguf-targets auto: this artifact has no residual-write projection at width "
                 f"{width} for layers {missing[:8]}"
@@ -1482,12 +1488,14 @@ def _main(argv=None):
                 f"found residual-write layers {sorted(targets)} with hidden width "
                 f"{inferred_hidden_width(shapes)}. The axes and the artifact disagree, so a merge "
                 f"here would edit part of the model and look complete. Width-matching tensors it "
-                f"would not edit: {unmapped or 'none'}. List what the file carries with "
+                f"would not edit ({unmapped_total} of them): {unmapped or 'none'}. List what the "
+                f"file carries with "
                 f"`python -m jdewitt.spanfit targets --gguf-in <artifact>`; do not rename a tensor "
                 f"to make this fit — discovery proves a tensor NAME, and certifying a layout is "
                 f"the export smoke, not this merge",
                 width=width, missing_layers=missing[:8], missing_layers_total=len(missing),
                 found_layers=sorted(targets), unmapped_writeback_width=unmapped,
+                unmapped_writeback_width_total=unmapped_total,
                 artifact=str(args.gguf_in))
         keys = sorted(name for names in targets.values() for name in names)
         name_map = {name: name for name in keys}

@@ -163,10 +163,18 @@ def test_the_extension_names_are_the_only_added_architectures():
         == {name: name for name in EXTENSION_LAYOUTS}
 
 
-def test_gguf_writeback_suffix_table_is_unchanged_by_this_batch():
+def test_gguf_writeback_suffix_table_states_every_residual_write_name():
+    """The suffix table, exactly — every name in it and nothing else.
+
+    The `mlp` row gained `ffn_down_shexp` after the shared-expert writeback was found
+    missing here: read-side.yaml already declared it role write / rule hidden and the
+    torch table already listed mlp.shared_expert.down_proj, so the GGUF table was the
+    odd one out and discovery filed 41 hidden-wide tensors on a shared-expert MoE as
+    unmapped. The pin stays exact, because a silent suffix is a silent edit.
+    """
     table = layouts.load_registry()['gguf']
     assert table['attn'] == ('attn_output', 'attn_out', 'ssm_out', 'o_proj')
-    assert table['mlp'] == ('ffn_down', 'w2', 'down_proj')
+    assert table['mlp'] == ('ffn_down', 'w2', 'down_proj', 'ffn_down_shexp')
 
 
 # ------------------------------------------------------- 1:1 trace reconciliation

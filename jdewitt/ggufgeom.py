@@ -47,6 +47,61 @@ def _writeback_names():
 
 WRITEBACK_TENSOR = _writeback_pattern()
 
+# How many names a report prints before it stops. The cap is a display decision, so it
+# lives here once instead of as a `[:8]` at each call site, and it is never the whole
+# answer: `discovery_report` prints the counts beside it, because a bare
+# `unmapped_writeback_width[:8]` cannot be read -- a reader had no way to tell eight
+# names from four hundred and thirty, and on a 41-block shared-expert MoE the list was
+# 43 long and the slice read as the complete finding.
+DISPLAY_LIMIT = 8
+
+
+def writeback_suffix(name):
+    """The write-back suffix a report groups ``blk.<layer>.<suffix>.weight`` by.
+
+    Per-expert split storage (``blk.2.ffn_down_exps.0.weight``) drops its trailing
+    expert index, so the whole family is one bucket rather than one bucket per expert.
+    This is a LABEL for reporting and nothing else: it never decides what discovery
+    accepts, so grouping a name here cannot add it to the edit set.
+    """
+    body = name
+    if body.count('.') >= 2:
+        body = body.split('.', 2)[2]
+    if body.endswith('.weight'):
+        body = body[:-len('.weight')]
+    head, _, tail = body.rpartition('.')
+    if head and tail.isdigit():
+        body = head
+    return body
+
+
+def writeback_tally(names):
+    """``{suffix: count}`` over a name list, largest bucket first and then by name."""
+    counts = {}
+    for name in names:
+        suffix = writeback_suffix(name)
+        counts[suffix] = counts.get(suffix, 0) + 1
+    return dict(sorted(counts.items(), key=lambda item: (-item[1], item[0])))
+
+
+def discovery_report(discovered, limit=DISPLAY_LIMIT):
+    """One discovery result as the fields a reader has to be able to read.
+
+    Two facts, stated separately because they answer different questions: what the
+    edit WILL touch (``writeback_targets``) and what it will NOT touch and why
+    (``unmapped_writeback_width*``). The names are bounded -- they are display -- and
+    the two counts are not, because they are the claim. ``*_by_suffix`` is what makes
+    the count legible without the names: "43 hidden-wide tensors were not edited, 41 of
+    them ffn_down_shexp" is a sentence a reader can build from these five keys alone.
+    """
+    targets = [name for names in discovered['targets'].values() for name in names]
+    unmapped = list(discovered['unmapped_writeback_width'])
+    return {'writeback_targets': len(targets),
+            'writeback_targets_by_suffix': writeback_tally(targets),
+            'unmapped_writeback_width': unmapped[:limit],
+            'unmapped_writeback_width_total': len(unmapped),
+            'unmapped_writeback_width_by_suffix': writeback_tally(unmapped)}
+
 
 def discover_writeback_targets(shapes, width):
     """{layer: [gguf tensor names]} discovered from the artifact itself.
@@ -60,6 +115,15 @@ def discover_writeback_targets(shapes, width):
     they live, on any architecture, with nothing typed by hand. Names that write
     a hidden-wide vector but are not residual-write projections are reported
     separately rather than edited.
+
+    A shared expert's down projection (``ffn_down_shexp``) is a residual write and
+    is discovered like a dense ``ffn_down``, because that is what the registry says
+    three times over: ``gguf.writeback.mlp`` lists it, ``read-side.yaml`` declares it
+    role write / rule hidden, and the torch table lists
+    ``mlp.shared_expert.down_proj``. Its own sigmoid gate (``ffn_gate_inp_shexp``) is
+    not reachable here at all -- its output width is the expert count, so the width
+    test rejects it before any name question is asked, and ``moe`` refuses it by name
+    when it is asked for explicitly. See :func:`discovery_report` for the report.
     """
     by_layer, unmapped = {}, []
     expert_down = re.compile(r'(?:^|\.)(?:ffn_down|down_proj|w2)_exps$')

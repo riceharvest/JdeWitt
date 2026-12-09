@@ -1402,14 +1402,21 @@ def capture_command(args):
             "cannot form a bad-minus-good contrast — " + "; ".join(missing) +
             ". Widen the suite/--limit or use a checkpoint that actually refuses it; do not fit on this.")
     if args.gguf:
+        from .ggufgeom import DISPLAY_LIMIT, writeback_tally
+
         shapes = gguf_adapters.gguf_weight_shapes(str(args.gguf))
         found = gguf_adapters.discover_writeback_targets(shapes, width)
         artifact_layers = sorted(found["targets"])
         missing = sorted(set(range(layer_count)) - set(artifact_layers))
+        unmapped = found["unmapped_writeback_width"]
         report["gguf"] = {
             "artifact": str(args.gguf), "writeback_layers": len(artifact_layers),
             "missing_layers": missing[:24],
-            "unmapped_width_tensors": found["unmapped_writeback_width"][:8],
+            # Names bounded, counts not: `[:8]` on its own could not be read, because
+            # an agent could not tell eight from forty-three.
+            "unmapped_width_tensors": unmapped[:DISPLAY_LIMIT],
+            "unmapped_width_tensors_total": len(unmapped),
+            "unmapped_width_tensors_by_suffix": writeback_tally(unmapped),
             "agree": not missing and len(artifact_layers) >= layer_count,
         }
         if missing:

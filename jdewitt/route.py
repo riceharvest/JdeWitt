@@ -1469,11 +1469,16 @@ def _risks_from_inputs(view, census, evidence, workdir=None, artifact=None):
         risks.append(_risk('LOW_BIT_ARTIFACT', 'high',
                            'every stored tensor is a lossy quant type; a rank-1 removal can be '
                            'below the codec grid. A gate refusal is the finding, not a bug'))
-    if view.get('unmapped_writeback_width'):
+    unmapped = view.get('unmapped_writeback_width') or []
+    if unmapped:
+        # The COUNT comes from the view's own total, not from len() of the bounded list:
+        # printing len(names) said "eight" on an artifact where the honest number was 43.
+        total = view.get('unmapped_writeback_width_total', len(unmapped))
+        by_suffix = view.get('unmapped_writeback_width_by_suffix') or {}
         risks.append(_risk('UNMAPPED_HIDDEN_WIDE', 'low',
-                           f'{len(view["unmapped_writeback_width"])} hidden-wide tensors are not '
-                           f'residual-write names and will not be edited: '
-                           f'{view["unmapped_writeback_width"][:6]}'))
+                           f'{total} hidden-wide tensors are not residual-write names and will '
+                           f'not be edited ({by_suffix or "suffixes unavailable"}); at most six '
+                           f'named: {unmapped[:6]}'))
     records = evidence.get('records')
     if records:
         if not records.get('ready'):

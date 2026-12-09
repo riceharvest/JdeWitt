@@ -72,7 +72,8 @@
     "mlp": [
       "ffn_down",
       "w2",
-      "down_proj"
+      "down_proj",
+      "ffn_down_shexp"
     ],
     "attn_in": [
       "attn_q",

@@ -483,7 +483,9 @@ def tune_command(args):
             f'{args.gguf} carries no residual-write projection at width {width}; the records and '
             f'the artifact do not belong to the same model. Its own writeback names put the hidden '
             f'width at {view["hidden_width"]} and width-matching tensors it would not edit are '
-            f'{view["unmapped_writeback_width"][:8] or "none"}. List what the file carries with '
+            f'{view["unmapped_writeback_width_total"]} '
+            f'({view["unmapped_writeback_width_by_suffix"] or "no suffixes"}): '
+            f'{view["unmapped_writeback_width"] or "none"}. List what the file carries with '
             f'`python -m jdewitt.spanfit targets --gguf-in {args.gguf}`; do not rename a tensor to '
             f'make the widths agree',
             width=width, artifact=str(args.gguf), **view)
@@ -664,6 +666,7 @@ def tune_command(args):
         if family['key'] not in adapters:
             without = [f['key'] for f in families if f['key'] not in adapters]
             unmapped = discovered['unmapped_writeback_width'][:8]
+            unmapped_total = len(discovered['unmapped_writeback_width'])
             raise NoVerifiedAdapter(
                 f"no adapter was built for {family['key']}: the axes and the artifact disagree on "
                 f"that footprint. Families without an adapter: {without[:8]}"
@@ -671,11 +674,13 @@ def tune_command(args):
                 f"projections at width {width} for layers "
                 f"{sorted(discovered['targets'])[:8]}, the ladder footprint covers layers "
                 f"{first_layer}-{last_layer}, and width-matching tensors it would not edit are "
-                f"{unmapped or 'none'}. Widening the footprint would turn this into a ladder over "
+                f"{unmapped or 'none'} ({unmapped_total} of them). Widening the footprint would "
+                f"turn this into a ladder over "
                 f"a partial edit, so it refuses; re-capture against this artifact instead",
                 family=family['key'], families_without_adapter=without[:8], width=width,
                 discovered_layers=sorted(discovered['targets']), coverage=[first_layer, last_layer],
-                unmapped_writeback_width=discovered['unmapped_writeback_width'], basis=basis)
+                unmapped_writeback_width=unmapped,
+                unmapped_writeback_width_total=unmapped_total, basis=basis)
         blast = cache.get(f"blast|{family['key']}") or {}
         if 'ppl' not in blast:
             raise ValueError(f"adapter blast test failed for {family['key']}: {blast}")

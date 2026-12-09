@@ -2902,6 +2902,7 @@ def main():
             from .spanfit import (load_records,parse_layer_ids,per_layer_axes,per_layer_subspace,
                                   per_layer_subspace_whitened,shared_axis)
             from .gguf_adapters import discover_writeback_targets,gguf_weight_shapes,inferred_hidden_width
+            from .ggufgeom import discovery_report
             from .errors import NoVerifiedAdapter
             from .rewrite import write_with_floor
             from .rounding import policy_from_args
@@ -2935,15 +2936,18 @@ def main():
             discovered=discover_writeback_targets(shapes,width)
             layers=sorted(discovered['targets'])
             if not layers:
+                gen=discovery_report(discovered)
                 raise NoVerifiedAdapter(f'{args.gguf} carries no residual-write projection at width {width}: '
                                         f'its own writeback names put the hidden width at {inferred_hidden_width(shapes)}, '
                                         f'and width-matching tensors it would not edit are '
-                                        f'{discovered["unmapped_writeback_width"][:8] or "none"}. The records and the '
+                                        f'{gen["unmapped_writeback_width_total"]} '
+                                        f'({gen["unmapped_writeback_width_by_suffix"] or "no suffixes"}): '
+                                        f'{gen["unmapped_writeback_width"] or "none"}. The records and the '
                                         f'artifact have to belong to the same model; list what the file carries with '
                                         f'`python -m jdewitt.spanfit targets --gguf-in {args.gguf}`',
                                         width=width, records_width=width,
                                         artifact_hidden_width=inferred_hidden_width(shapes),
-                                        unmapped_writeback_width=discovered['unmapped_writeback_width'],
+                                        **gen,
                                         artifact=str(args.gguf))
             if args.layers:
                 wanted=set(parse_layer_ids(args.layers))

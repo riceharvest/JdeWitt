@@ -543,12 +543,15 @@ def reprobe_command(args):
             shapes = gguf_weight_shapes(str(arm_path))
             found = discover_writeback_targets(shapes, int(axes.shape[-1]))
             layers = sorted(found['targets'])
+            unmapped = found['unmapped_writeback_width']
             report['arm'] = {
                 'artifact': str(arm_path),
                 'axis_width': int(axes.shape[-1]),
                 'writeback_layers_at_axis_width': len(layers),
                 'covers_axis_layers': bool(layers) and max(layers) >= int(axes.shape[0]) - 1,
-                'unmapped_writeback_width': found['unmapped_writeback_width'][:8],
+                # Bounded names, unbounded count: the slice alone could not be read.
+                'unmapped_writeback_width': unmapped[:8],
+                'unmapped_writeback_width_total': len(unmapped),
             }
             if not layers or max(layers) < int(axes.shape[0]) - 1:
                 report['notes'].append(

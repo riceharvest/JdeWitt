@@ -25,7 +25,21 @@ gguf:
     # ssm_out is the hybrid/recurrent block's residual write; it belongs to the
     # attention-kind group the editor calls 'attn'.
     attn: [attn_output, attn_out, ssm_out, o_proj]
-    mlp: [ffn_down, w2, down_proj]
+    # ffn_down_shexp is the shared expert's down projection: one dense FFN that runs
+    # for every token, with no expert dim and no router, whose OUTPUT is the residual
+    # stream. It belongs in this list because the two other places that state the same
+    # fact already say so -- registry/read-side.yaml declares
+    # `blk.{layer}.ffn_down_shexp` role write / rule hidden, and the torch table below
+    # lists mlp.shared_expert.down_proj -- and it was missing here, so discovery filed
+    # every shared-expert down as `unmapped` and the generic edit skipped the shared
+    # expert on every layer of a shared-expert MoE (41 of 123 writeback-width tensors
+    # on qwen4exp). Listed under `mlp` because that is the edit kind it is, so
+    # `--kinds mlp` reaches it and per_kind weights apply to it.
+    # What is deliberately NOT here: ffn_gate_shexp and ffn_up_shexp are input-side (the
+    # residual stream is their INPUT), and ffn_gate_inp_shexp is the shared expert's own
+    # sigmoid gate -- a router-type tensor whose output is the expert count, never the
+    # residual width. jdewitt.moe refuses that gate by name (MOE_SHARED_UNSUPPORTED).
+    mlp: [ffn_down, w2, down_proj, ffn_down_shexp]
   # Read-side (input) projections: the residual stream is their INPUT. Editing
   # them is the 'full' surface; grouped-query k/v are only reachable here.
   read:

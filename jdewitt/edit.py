@@ -39,9 +39,31 @@ LADDER = ('q6_k', 'q8_0', 'f16')
 METHOD_ORDER = ('fitted-axis', 'imported-axis', 'moe-experts', 'banked-axis', 'explicit-delta')
 # Writeback kinds a plan or `--kinds` can narrow to; mirrors bank.TARGET_KINDS.
 KINDS = ('attn', 'mlp')
+
+
+def _kind_suffixes():
+    """The residual-write suffixes each kind names, from the registry's own table.
+
+    Read, not restated: this was ``{'attn': ('attn_output',), 'mlp': ('ffn_down',)}``,
+    a one-suffix-per-kind copy of a table that already names four attn names and four
+    mlp ones. The copy meant ``--kinds mlp`` silently skipped every mlp writeback the
+    same registry declares -- ``w2``, ``down_proj`` and, after the shared-expert
+    writeback was added, ``ffn_down_shexp`` -- so an operator narrowing to mlp got a
+    partial edit that looked complete. Falls back to the bare canonical names when no
+    registry is installable, the same way ``ggufgeom`` does.
+    """
+    try:
+        from .layouts import WRITEBACK_KINDS, load_registry
+        table = load_registry()['gguf']
+        return {kind: tuple(table[kind]) for kind in WRITEBACK_KINDS}
+    except (ValueError, OSError):
+        return {'attn': ('attn_output', 'attn_out', 'ssm_out', 'o_proj'),
+                'mlp': ('ffn_down', 'w2', 'down_proj', 'ffn_down_shexp')}
+
+
 # The residual-write tensor suffix each kind names, as discovery sees the artifact.
-KIND_SUFFIXES = {'attn': ('attn_output',), 'mlp': ('ffn_down',)}
-TENSOR_SUFFIXES = ('attn_output', 'attn_out', 'ssm_out', 'ffn_down', 'w2')
+KIND_SUFFIXES = _kind_suffixes()
+TENSOR_SUFFIXES = tuple(suffix for suffixes in KIND_SUFFIXES.values() for suffix in suffixes)
 
 
 # The record has to be able to name its own inputs: a path is not an identity,
@@ -210,7 +232,8 @@ def _out_path(args, artifact_path):
 
 def _artifact_view(gguf):
     """Header-only facts an agent (and a refusal) can act on."""
-    from .gguf_adapters import discover_writeback_targets, gguf_weight_shapes, inferred_hidden_width
+    from .gguf_adapters import gguf_weight_shapes, inferred_hidden_width
+    from .ggufgeom import discover_writeback_targets, discovery_report
     from .gguf_header import open_reader
 
     # Not GGUFReader directly: a corrupted header byte makes it raise IndexError from
@@ -233,7 +256,14 @@ def _artifact_view(gguf):
         'source_types': sorted({tensor.tensor_type.name for tensor in reader.tensors}),
         'bytes': Path(gguf).stat().st_size,
         'writeback_layers': len(layers),
-        'unmapped_writeback_width': discovered['unmapped_writeback_width'][:8],
+        # The names stay bounded for display; the counts beside them do not. This view
+        # used to carry `unmapped_writeback_width[:8]` and nothing else, so a reader
+        # could not tell eight from four hundred and thirty -- on a 41-block
+        # shared-expert MoE the real list was 43 long and the slice read as the whole
+        # finding. `discovery_report` states what is edited and what is not, by count
+        # and by suffix, so the sentence "43 hidden-wide tensors were not edited, 41 of
+        # them ffn_down_shexp" can be built from the JSON alone.
+        **discovery_report(discovered),
     }
 
 
