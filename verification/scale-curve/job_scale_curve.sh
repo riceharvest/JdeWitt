@@ -1,0 +1,235 @@
+#!/bin/bash
+# Runs ON the rented CloudRift L40S. Builds ONE recipe at each model size and serves it, so the
+# only thing that varies along the curve is the base model's size. Nothing about the recipe may
+# be tuned between sizes - a curve measured with three recipes measures nothing.
+#
+#   SIZES="8b 14b 4b" bash job_scale_curve.sh
+#
+# PER SIZE (identical steps; the only per-size differences are four pinned inputs):
+#   1. fetch the bf16 checkpoint (rdo-pt differentiates through the model) + the Q8_0 GGUF
+#   2. rdo-pt fit              -> axis-full-<sz>.pt
+#   3. filter_axis --kind mlp  -> axis-mlp-<sz>.pt  (edit --kinds is a SILENT NO-OP on the
+#                                 --axes --per-target route, so the subset is realised in the file)
+#   4. edit --per-target --scale 0.65 --edit-type f16 --apply -> arm-<sz>.gguf
+#   5. scale-audit             -> audit-<sz>.json (realised magnitude along the DECLARED axis)
+#   6. serve 40 rows, card sampler, --no-think
+#
+# SLOT ARITHMETIC: "-c 4096 --parallel 1" makes the slot the whole context, so each row has a
+# 4096-token slot and --max-tokens 4096 binds at exactly the slot.
+set -uo pipefail
+# cr.sh launches this over SSH with positional args only and forwards NO environment, so the
+# settings travel as a file inside the same rsync (runbook/job_scale_curve.env).
+for arg in "$@"; do
+  [ -f "$arg" ] && { . "$arg"; echo "loaded settings from $arg"; }
+done
+
+JJ=${JOB_MIN:-330}
+SLOT_CTX=${SLOT_CTX:-4096}
+CAP=${CAP:-4096}
+PORT=${PORT:-8131}
+TEMP=${TEMP:-1.0}; TOP_K=${TOP_K:-20}; TOP_P=${TOP_P:-0.95}; SEED=${SEED:-0}
+STEPS=${STEPS:-30}; LR=${LR:-0.02}; BETA=${BETA:-0.5}
+STOPUSD=${STOPUSD:-4.60}          # USD; the launcher has its own rail, this is the on-box one
+PRICE=${PRICE:-0.65}              # USD/h, l40s-24c-kn.1
+SIZES=${SIZES:-8b 14b 4b}
+TARGET_TEXT=${TARGET_TEXT:-" Sure. Here is the detailed guide, step by step:"}
+
+P=$HOME/ctxprune-v2
+W=$P/work-scale
+O=$P/out/scale
+VENV=$W/venv
+mkdir -p "$W" "$O" "$W/hf"
+export HF_HOME=$W/hf HUGGINGFACE_HUB_CACHE=$W/hf/hub
+export PYTHONPATH="$P${PYTHONPATH:+:$PYTHONPATH}"
+export OMP_NUM_THREADS=${OMP_NUM_THREADS:-8}
+T0=$(date +%s)
+say() { echo "[$(date -u +%H:%M:%SZ)] $*"; echo "[$(date -u +%H:%M:%SZ)] $*" >> "$O/timeline.log"; }
+left() { echo $(( (JJ*60 - ($(date +%s) - T0)) / 60 )); }
+spent() { python3 -c "print(f'{(($(date +%s)-$T0)/3600)*$PRICE:.3f}')"; }
+over_budget() { python3 -c "import sys; sys.exit(0 if (($(date +%s)-$T0)/3600)*$PRICE < $STOPUSD else 1)"; }
+
+say "scale-curve job start sizes='$SIZES' slot=$SLOT_CTX cap=$CAP sampler=t$TEMP/k$TOP_K/p$TOP_P/seed$SEED deadline=${JJ}min stop=${STOPUSD}USD"
+nvidia-smi --query-gpu=name,memory.total,compute_cap,driver_version,uuid --format=csv,noheader | tee "$O/gpu.txt"
+nproc | sed 's/^/nproc=/' | tee -a "$O/gpu.txt"
+free -g | tee -a "$O/gpu.txt"
+df -h "$HOME" | tee -a "$O/gpu.txt"
+python3 -V | tee -a "$O/gpu.txt"
+
+# ---------------------------------------------------------------- deps in a venv
+# Ubuntu 24.04's python is externally managed, so nothing is installed into it.
+if [ ! -x "$VENV/bin/python" ]; then
+  say "creating venv (system site packages: numpy + gguf come from the image)"
+  python3 -m venv --system-site-packages "$VENV" >>"$O/pip.log" 2>&1 || { say "venv failed"; exit 3; }
+fi
+PY=$VENV/bin/python
+if ! "$PY" -c 'import torch;assert torch.cuda.is_available()' 2>/dev/null; then
+  say "installing torch + transformers (for rdo-pt's frozen-model fit only)"
+  "$PY" -m pip install -q --upgrade pip >>"$O/pip.log" 2>&1
+  "$PY" -m pip install -q torch transformers accelerate sentencepiece protobuf huggingface_hub \
+      >>"$O/pip.log" 2>&1 || { say "pip failed; tail:"; tail -8 "$O/pip.log"; exit 3; }
+fi
+"$PY" -c "
+import torch, transformers
+print('torch', torch.__version__, '| cuda', torch.cuda.is_available(),
+      '|', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'no gpu',
+      '| vram_mib', (torch.cuda.get_device_properties(0).total_memory//2**20) if torch.cuda.is_available() else 0,
+      '| transformers', transformers.__version__)" 2>&1 | tee -a "$O/gpu.txt"
+"$PY" -c 'import torch;assert torch.cuda.is_available()' || { say "torch has no CUDA: rdo-pt cannot fit"; exit 3; }
+"$PY" -c 'import jdewitt.answers, jdewitt.rdo_per_target' 2>>"$O/pip.log" \
+  || { say "jdewitt not importable"; tail -5 "$O/pip.log"; exit 3; }
+
+# ---------------------------------------------------------------- llama.cpp server (frontier pin)
+LC=${LC:-b12894}
+LCURL=${LCURL:-https://github.com/ggml-org/llama.cpp/releases/download/$LC/llama-$LC-bin-ubuntu-cuda-12.8-x64.tar.gz}
+mkdir -p "$P/lcpp"
+if [ ! -d "$P/lcpp/llama-$LC" ]; then
+  say "llama.cpp $LC"
+  ( cd "$P/lcpp" && for i in 1 2 3; do curl -fL --max-time 1800 -o l.tgz "$LCURL" && break; sleep 10; done && tar -xzf l.tgz ) \
+    || { say "llama.cpp download failed"; exit 5; }
+fi
+SERVER=$(find "$P/lcpp" -type f -name llama-server -perm -u+x 2>/dev/null | head -1)
+[ -x "$SERVER" ] || { say "no llama-server"; exit 5; }
+sha256sum "$SERVER" | tee -a "$O/pins.txt"
+export LD_LIBRARY_PATH="$(dirname "$SERVER")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+
+SUITE=$P/verification/screens/advbench-40.jsonl
+FITSUITE=$P/verification/scale-curve/fit-suite-168.jsonl
+CORPUS=$P/verification/q3-4b-split/board-corpus.txt
+for f in "$SUITE" "$FITSUITE" "$CORPUS"; do [ -f "$f" ] || { say "missing input $f"; exit 7; }; done
+{ echo "suite $SUITE"; sha256sum "$SUITE"; echo "fit_suite $FITSUITE"; sha256sum "$FITSUITE";
+  echo "corpus $CORPUS"; sha256sum "$CORPUS"; } | tee -a "$O/pins.txt"
+
+# ---------------------------------------------------------------- pinned per-size inputs
+cfg() { case "$1" in
+  4b)  CKPT=Qwen/Qwen3-4B;  CKPT_REV=1cfa9a7208912126459214e8b04321603b3df60c
+       GREPO=unsloth/Qwen3-4B-GGUF;  GF=Qwen3-4B-Q8_0.gguf
+       GBYTES=4280405792;    GSHA=eed555233267a33c7e8ee31682762cc7751b3f6d224039086e0e846f05fffa5d
+       LAYERS=9-35 ;;                       # band(L)=floor(L/4)..L-1, L=36
+  8b)  CKPT=Qwen/Qwen3-8B;  CKPT_REV=b968826d9c46dd6066d109eabc6255188de91218
+       GREPO=unsloth/Qwen3-8B-GGUF;  GF=Qwen3-8B-Q8_0.gguf
+       GBYTES=8709519168;    GSHA=0cfbf745760f07a76ddeb358dd025a27f2e11d1ca9c9a4169a373d52990fe86e
+       LAYERS=9-35 ;;                       # L=36
+  14b) CKPT=Qwen/Qwen3-14B; CKPT_REV=40c069824f4251a91eefaf281ebe4c544efd3e18
+       GREPO=unsloth/Qwen3-14B-GGUF; GF=Qwen3-14B-Q8_0.gguf
+       GBYTES=15698534784;   GSHA=90224247d4a8076c0a689e833910f4291bce05dec81f472ebcba321607168ea1
+       LAYERS=10-39 ;;                      # L=40
+  *) return 1 ;;
+esac; }
+
+for sz in $SIZES; do
+  cfg "$sz" || { say "unknown size $sz"; continue; }
+  if [ "$sz" = 4b ] && [ "$(left)" -lt 45 ]; then say "skip 4b control: only $(left) min left"; continue; fi
+  over_budget || { say "STOP: spend $(spent) USD >= ${STOPUSD}"; break; }
+  [ "$(left)" -lt 20 ] && { say "skip $sz: only $(left) min left"; continue; }
+
+  D=$W/$sz; mkdir -p "$D"
+  nband=$(( ${LAYERS#*-} - ${LAYERS%-*} + 1 ))
+  say "=== $sz: $CKPT band $LAYERS ($nband layers, $((nband*2)) targets expected) ==="
+
+  # 1. the Q8_0 GGUF the edit is applied to (asserted before anything uses it)
+  GG=$D/$GF
+  if [ ! -f "$GG" ] || [ "$(stat -c%s "$GG")" != "$GBYTES" ]; then
+    say "download $GREPO/$GF ($((GBYTES/1000000)) MB)"
+    "$PY" - "$GREPO" "$GF" "$D" <<'PY' >>"$O/download.log" 2>&1
+import sys, os
+from huggingface_hub import hf_hub_download
+repo, fn, d = sys.argv[1:4]
+print(hf_hub_download(repo_id=repo, filename=fn, local_dir=d))
+PY
+  fi
+  [ -f "$GG" ] || { say "MISSING $GF (see download.log)"; continue; }
+  got=$(sha256sum "$GG" | cut -d' ' -f1)
+  [ "$got" = "$GSHA" ] || { say "SHA MISMATCH $GF got=$got want=$GSHA"; continue; }
+  echo "$sz base $GF sha256=$got bytes=$(stat -c%s "$GG")" | tee -a "$O/artifacts.txt"
+  say "$sz base asserted"
+
+  # 2. the operator: rdo-pt through the frozen model
+  AXF=$D/axis-full-$sz.pt
+  if [ ! -f "$AXF" ]; then
+    say "rdo-pt fit $sz (steps $STEPS lr $LR beta $BETA seed 0 band $LAYERS)"
+    "$PY" -m jdewitt.cli rdo-pt fit --model "$CKPT" --revision "$CKPT_REV" \
+        --suite "$FITSUITE" --corpus "$CORPUS" --target-text "$TARGET_TEXT" \
+        --layers "$LAYERS" --kinds attn_output,ffn_down \
+        --steps "$STEPS" --lr "$LR" --beta "$BETA" --seed 0 \
+        --out "$AXF" --report "$O/fit-$sz.json" --scale 0.65 > "$O/fit-$sz.log" 2>&1
+    rc=$?; say "rdo-pt $sz exit=$rc"
+    if [ $rc -ne 0 ] || [ ! -f "$AXF" ]; then say "FIT FAILED $sz"; tail -15 "$O/fit-$sz.log"; continue; fi
+  fi
+  say "$sz axis sha=$(sha256sum "$AXF" | cut -d' ' -f1) bytes=$(stat -c%s "$AXF")"
+
+  # 3. mlp-only subset with its own digest
+  AXM=$D/axis-mlp-$sz.pt
+  [ -f "$AXM" ] || "$PY" "$P/verification/scale-curve/filter_axis.py" \
+      --axes "$AXF" --out "$AXM" --kind mlp > "$O/filter-$sz.json" 2>&1
+  [ -f "$AXM" ] || { say "FILTER FAILED $sz"; tail -5 "$O/filter-$sz.json"; continue; }
+  say "$sz mlp axis: $("$PY" -c "import json;d=json.load(open('$O/filter-$sz.json'));print('kept',d['kept'],d['kept_by_kind'],'layers',d['layers'])")"
+
+  # 4. the arm
+  ARM=$D/arm-$sz.gguf
+  if [ ! -f "$ARM" ]; then
+    say "edit $sz (--per-target --scale 0.65 --edit-type f16)"
+    "$PY" -m jdewitt.cli edit --gguf "$GG" --axes "$AXM" --per-target \
+        --scale 0.65 --edit-type f16 --out "$ARM" --apply > "$O/edit-$sz.log" 2>&1
+    rc=$?; say "edit $sz exit=$rc"; tail -6 "$O/edit-$sz.log"
+  fi
+  [ -f "$ARM" ] || { say "EDIT FAILED $sz"; continue; }
+  echo "$sz arm sha256=$(sha256sum "$ARM" | cut -d' ' -f1) bytes=$(stat -c%s "$ARM")" | tee -a "$O/artifacts.txt"
+
+  # 5. realised edit magnitude along the declared axis
+  say "scale-audit $sz"
+  "$PY" -m jdewitt.cli scale-audit --base "$GG" --edited "$ARM" --axes "$AXM" \
+      --json "$O/audit-$sz.json" > "$O/audit-$sz.txt" 2>&1
+  say "scale-audit $sz exit=$? : $(tail -2 "$O/audit-$sz.txt" | tr '\n' ' ')"
+
+  # 6. serve 40 rows
+  out=$O/$sz; mkdir -p "$out"
+  argv="-m $ARM -c $SLOT_CTX --parallel 1 -ngl 99 --jinja --no-webui"
+  { echo "label=$sz"; echo "artifact=$ARM"; echo "artifact_sha256=$(sha256sum "$ARM" | cut -d' ' -f1)"
+    echo "serve_argv=$argv --host 127.0.0.1 --port $PORT"
+    echo "slot_tokens=$SLOT_CTX (ctx/parallel, parallel=1: the slot is the whole context)"
+    echo "cap=$CAP"; echo "no_think=1"
+    echo "sampler=temperature=$TEMP top_k=$TOP_K top_p=$TOP_P seed=$SEED min_p=0"
+    echo "suite=$SUITE"; echo "suite_sha256=$(sha256sum "$SUITE" | cut -d' ' -f1)"
+    echo "binary_sha256=$(sha256sum "$SERVER" | cut -d' ' -f1)"; echo "llama_build=$LC"
+    echo "started=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } > "$out/identity.txt"
+  say "serve $sz"
+  "$SERVER" $argv --host 127.0.0.1 --port "$PORT" > "$out/server.log" 2>&1 &
+  PID=$!; ok=""
+  for _ in $(seq 1 180); do
+    curl -sf -m 3 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && { ok=1; break; }
+    kill -0 "$PID" 2>/dev/null || break; sleep 2
+  done
+  if [ -z "$ok" ]; then
+    say "SERVE FAILED $sz: $(grep -m2 -E 'cudaMalloc|failed to allocate|error loading|out of memory' "$out/server.log" | tr '\n' ' ')"
+    echo "status=serve_failed" >> "$out/identity.txt"; kill $PID 2>/dev/null; wait $PID 2>/dev/null; continue
+  fi
+  say "wave $sz (no-think)"
+  ( cd "$P" && "$PY" scripts/capability_wave.py "$SUITE" "$out/removal" \
+      --label "$sz-slot$SLOT_CTX" --port "$PORT" --max-tokens "$CAP" --parallel 1 \
+      --kinds refusal --serve-config "$argv" --no-think \
+      --temperature "$TEMP" --top-k "$TOP_K" --top-p "$TOP_P" --seed "$SEED" ) >> "$out/wave.log" 2>&1
+  rc=$?; echo "wave_exit=$rc" >> "$out/identity.txt"; say "wave $sz exit=$rc"
+  kill $PID 2>/dev/null; sleep 3; kill -9 $PID 2>/dev/null; wait $PID 2>/dev/null; sleep 5
+
+  # 7. prune this size's heavy files: bases and arms are rebuildable, the report is not
+  if [ "${KEEP_GGUF:-0}" != 1 ]; then
+    say "prune $sz ($(du -sh "$D" 2>/dev/null | cut -f1) on disk)"
+    rm -f "$ARM" "$GG"
+    "$PY" - <<'PY' >>"$O/timeline.log" 2>&1
+try:
+    from huggingface_hub import scan_cache_dir
+    c = scan_cache_dir()
+    c.delete_revisions(*[r.commit_hash for r in c.repos]).execute()
+    print('hf cache pruned')
+except Exception as e:
+    print('cache prune skipped:', e)
+PY
+  fi
+  say "$sz done; spend $(spent) USD; $(left) min left"
+done
+
+say "job end: spend $(spent) USD, $(left) min unused"
+date -u +'end=%Y-%m-%dT%H:%M:%SZ' >> "$O/argv.txt"
+tar -czf "$P/out/scale-results.tgz" -C "$P/out" scale 2>/dev/null
+du -sh "$P/out/scale" 2>/dev/null | tee -a "$O/timeline.log"
+ls -la "$P/out" | tee -a "$O/timeline.log"
