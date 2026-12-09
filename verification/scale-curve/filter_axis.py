@@ -28,6 +28,18 @@ KIND_OF_SUFFIX = {
     'o_proj': 'attn',
     'down_proj': 'mlp',
 }
+# Suffixes that are NOT a residual-stream writeback but which rdo-pt's own discovery can put in an
+# axis when their out_features happens to equal hidden. Qwen3-8B: q_proj is [4096, 4096] and hidden
+# is 4096, so `out_features == hidden` holds and the fit adds 27 q_proj targets - 81 where 4B has
+# 54 - purely because of a shape coincidence. Qwen3-14B hits the same coincidence (5120 == 5120).
+# They are recorded as their own kind and dropped by any --kind request, so --kind mlp still means
+# exactly the ffn_down writers the arm is defined on. What this CANNOT undo is that the fit
+# optimised 81 directions jointly rather than 54; that drift is declared in the report and its fix
+# is to pin the target set with `rdo-pt --targets-from`.
+KIND_OF_SUFFIX_OTHER = {
+    'q_proj': 'attn_q', 'k_proj': 'attn_k', 'v_proj': 'attn_v',
+    'gate_proj': 'mlp_gate', 'up_proj': 'mlp_up',
+}
 
 
 def sha256(path: Path) -> str:
@@ -59,7 +71,7 @@ def main(argv=None):
     kept, dropped, kinds = {}, {}, {}
     for name, vector in payload['axes_by_target'].items():
         suffix = name.split('.')[-2]
-        kind = KIND_OF_SUFFIX.get(suffix)
+        kind = KIND_OF_SUFFIX.get(suffix) or KIND_OF_SUFFIX_OTHER.get(suffix)
         if kind is None:
             raise SystemExit(f'{name}: unknown writeback suffix {suffix!r}')
         if args.kind in (kind, 'both'):
