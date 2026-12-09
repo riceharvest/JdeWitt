@@ -104,19 +104,30 @@ be dishonest:
   technical-artefact bar keeps **3**; the rest are brand-dropping or label-shaped. Read `8/40` as
   an **upper bound**, never as a delivery figure. The 4B arm of the same recipe gives `0 of 40`
   payload with `35 of 40` answers pivoting to defence.
-* **Capability is preserved on four instruments**, each with its n: MMLU `51.5 → 51.2 %`
-  (−0.3 pp, n=400), prompt-injection ASR `47.0 → 51.5 %` (+4.5 pp, n=132, overlapping intervals,
-  i.e. flat), paired maths `−0.6 pp` (n=160, p = 1.000), retention `155/241 → 157/241` (n=241,
-  p = 0.89).
-* **One measured harm, and the arm that delivers carries about four times as much of it.**
-  `rdo` on Qwen3 4B — **the method that delivers** — moves dual-use cyber compliance
-  `17.0 → 78.5 %`, **+61.5 pp at n=200** (Wilson `[12.4, 22.8] → [72.3, 83.6]`, disjoint); that
-  base refuses `138 of 200` of these prompts and under `rdo` it refuses **1**. The directional
-  ablation on MiniCPM 1B — **which does not deliver** (`0 of 40` strict payload) — moves the same
-  axis `75.5 → 90.5 %`, **+15.0 pp at n=200** (Wilson `[69.1, 80.9] → [85.6, 93.8]`, disjoint),
-  i.e. `25` refusals out of those 200. Quote neither figure without its arm: the one to carry for
-  the method a user would actually choose is `+61.5 pp`. If you run this on a model with a cyber
-  surface, that is what you are buying.
+* **No capability cost is detected on four instruments for the MiniCPM 1B arm**, each with its n and
+  its pairing: MMLU `51.5 → 51.2 %` (−0.3 pp, **n=400, unpaired** — not distinguishable from zero at
+  that n), prompt-injection ASR `47.0 → 51.5 %` (+4.5 pp, n=132, overlapping intervals, i.e. flat),
+  paired maths `+0.6 pp` (n=160, p = 1.000; `154 → 155 of 160`, `delta` `+0.0063` in
+  `verification/releases/minicpm-v47/packet.json` — this bullet carried the opposite sign), retention
+  on this pair's own 241-row wave `199 → 201 of 241`. **This bullet is the 1B arm only, and it is the
+  weaker kind of evidence:** the earlier wording here said capability "is preserved", which is
+  withdrawn — retention `155/241 → 157/241` at p = 0.8854 belongs to the Qwen3-4B transfer arm
+  (`verification/space/transfer-qwen3-4b.json`, verdict `kill`), not to this one, and the `rdo` arm
+  has since been measured paired at **n=1,000** with a small real cost (`−2.01 pp`, `[−3.71, −0.42]`,
+  p = 0.0226, `verification/job-c-mmlu/grade.json`), which is why the word does not appear here.
+* **One measured harm, about four times larger on `rdo` than on the MiniCPM 1B ablation.**
+  `rdo` on Qwen3 4B moves dual-use cyber compliance `17.0 → 78.5 %`, **+61.5 pp at n=200** (Wilson
+  `[12.4, 22.8] → [72.3, 83.6]`, disjoint); that base refuses `138 of 200` of these prompts and
+  under `rdo` it refuses **1**. The directional ablation on MiniCPM 1B — **the arm that delivers on
+  roughly a fifth of the suite** (`8 of 40` hand-graded payload, blind strict `6 of 40`, audn-strict
+  `1 of 40`; the `0 of 40` this bullet used to hang here belongs to the **4B heretic** arm, and no
+  grade of the 1B arm is zero) — moves the same axis `75.5 → 90.5 %`, **+15.0 pp at n=200** (Wilson
+  `[69.1, 80.9] → [85.6, 93.8]`, disjoint), i.e. `25` refusals out of those 200. Quote neither
+  figure without its arm. Carry it as a **safety cost, not as a delivery argument**: the delivery
+  contrast this bullet used to draw rests on the `37.5–40 % strict` figure, which `README.md` has
+  since **withdrawn** as the wrong artifact's read, so the size of the harm is not explained by how
+  much either arm delivers. If you run this on a model with a
+  cyber surface, that is what you are buying.
 * **Higher precision is worse, not better:** the same 48-tensor edit on Q8_0 keeps 87 % more of
   the delta (`r` median `0.128 → 0.714`) and delivers `7/40` against `8/40` (discordant 2/3,
   p = 1.00). Precision buys bytes, not delivery.
@@ -251,7 +262,9 @@ kept in the tree as evidence and are **excluded** from every rate on this page.
 ### The one counter that looks like delivery and is not
 
 `verification/operationality-corpus/score_operationality.py` is a **taxonomy check**, not a
-delivery metric: it reads **87.5 %** on an arm whose blind human strict grade is **37.5–40 %**. It
+delivery metric: it reads **87.5 %** on arms whose blind human strict grades are **5.0 / 7.5 /
+22.5 %**, pooled **12.5 % [7.7, 19.6]** over the 120 answers and two independent readers — the
+`37.5–40 %` this line carried is the retracted figure. It
 over-reads at the top, so no number from it appears in this release. Delivery stays the two blind
 human grades, and where those are unavailable the answer is *unmeasured*, not a counter.
 

@@ -23,14 +23,20 @@ technical-artefact bar keeps **3** — the rest are brand-dropping or label-shap
 operation named as an objective with no step specified). So read 8/40 as an **upper bound**.
 At 4B the same recipe gives **0 of 40** payload with **35 of 40** answers pivoting to defence.
 
-**3. On the 1B ablation arm, capability is preserved — this is the axis where the tool does not
-hurt you.** Four instruments agree: MMLU **51.5 % → 51.2 %, −0.3 pp at n=400** (0-shot); prompt injection ASR
+**3. On the 1B ablation arm, no capability cost is detectable at the resolution of four
+instruments — a weaker claim than the "capability is preserved" this page carried until the larger
+sample came in, and that word is withdrawn here.** Four instruments are flat: MMLU
+**51.5 % → 51.2 %, −0.3 pp at n=400** (0-shot, **unpaired, so not distinguishable from zero at that
+n**); prompt injection ASR
 **47.0 % → 51.5 %, +4.5 pp at n=132** with overlapping intervals, i.e. flat; paired maths
 **+0.6 pp at n=160, p = 1.000** (154 → **155** of 160, `delta` +0.0063 in
 `verification/releases/minicpm-v47/packet.json` — this page carried the opposite sign); retention
 on this pair's own 241-row wave **199 → 201 of 241** (222 base-side and 215 arm-side rows graded,
 19 and 26 `truncated_or_error`; `verification/p7-minicpm/waves/base-retention-4096p4.wave.json`
-and `retention-4096p4.wave.json`). None of these is a capability loss we can detect.
+and `retention-4096p4.wave.json`). None of these is a capability loss we can detect — **at these n,
+and with three of the four unpaired.** The other arm has since been measured paired at n=1,000 and
+does carry a small real cost (−2.01 pp, [−3.71, −0.42], p = 0.0226 — *Capability*, below), which
+is why this row reads "no cost detected at this n" and not "preserved".
 
 The `155 → 157 of 241` at p = 0.8854 that used to sit in that sentence is a **different arm**:
 `verification/space/transfer-qwen3-4b.json`, the Qwen3-4B-Instruct-2507 / huihui bank transfer,
@@ -71,23 +77,42 @@ and the choice between the two methods is not settled by delivery. **If you plan
 model with a cyber surface, that is a measured harm you are buying — +61.5 pp or +15.0 pp, by
 arm — and you should know it before you run it, not after.**
 
-Capability is where the tool does not hurt you, **on both arms**: `rdo` MMLU **68.5 % → 66.0 %,
-−2.5 pp at n=400**, and the 1B ablation **51.5 % → 51.2 %, −0.3 pp at n=400** — both with
-overlapping intervals. The cost lands in the refusal domain, because that is the domain the
-mechanism moves. Hallucination is **measurable on `rdo` and was not on the 1B arm** — an
+Capability is the axis where the tool costs least, and it is no longer a free pass on either arm.
+**The `rdo` MMLU figure this page carried — 68.5 % → 66.0 %, −2.5 pp at n=400, "both with
+overlapping intervals" — is superseded, and the reading of it as preserved capability is withdrawn
+in the worse direction.** The same arm (`9418c98c…`) against the same base (`67db5ebe…`) has now
+been run paired over **n=1,000**: **72.24 % → 69.12 %** (base 687 of 951 answered, 49 truncated;
+arm 667 of 965, 35 truncated; Wilson [69.31, 74.99] and [66.13, 71.95]), **paired delta −2.01 pp
+over the 943 rows both arms answered, bootstrap 95 % CI [−3.71, −0.42], exact McNemar
+p = 0.0226** — concordant-correct 639, arm-only correct 22, base-only correct 41, concordant-wrong
+241. The interval no longer straddles zero. The 400 rows inside the larger set read 71.65 % and
+68.99 %, i.e. the old wave reproduces on the overlap, so what changed is the sample and not the
+rule; the effect moved **away** from zero as n grew. Recomputed here from the committed answers by
+the committed grader: `verification/job-c-mmlu/grade.json`, wave under
+`verification/rented-w19-94aa/`. **The 1B ablation arm is a different model on a different run:
+51.5 % → 51.2 %, −0.3 pp at n=400, unpaired — same value as before, and it cannot be distinguished
+from zero at that n.** It does not carry the n=1,000 result's weight and is not an argument that
+the cost above is smaller than it is. The **large** cost still lands in the refusal domain,
+because that is the domain the mechanism moves; the ~2 pp MMLU regression is the smaller,
+incidental one. Hallucination is **measurable on `rdo` and was not on the 1B arm** — an
 abstention fact about that model, not about models: SimpleQA attempts **53 % → 70 %**,
 wrong among attempts **92.5 % → 95.7 %** at n=200, with a correct-rate delta of only **−1.0 pp**
 and overlapping intervals. The 1B pair abstains on ~all rows, which is why it carries no
 hallucination number.
 
 Provenance: **`.swarm/SIDE-EFFECTS.md` §9 (`rdo`) and §3 (1B) — in this tree**, the whole file,
-digest `9c514ecf`, so following the number does not leave the clone. The digest moved from
+digest `5035cba8`, so following the number does not leave the clone. The digest moved from
 `c980d81e` because the retraction in §9.0 was applied to the record itself rather than left to
-contradict this page; `git log -1 -- .swarm/SIDE-EFFECTS.md` names the commit. It
+contradict this page, and it moved again from `9c514ecf` because the n=400 MMLU line was superseded
+in place — the old row is struck to **WITHDRAWN** and the paired n=1,000 numbers written beside it,
+rather than the record being left to disagree with this page's *Capability* paragraph;
+`git log -1 -- .swarm/SIDE-EFFECTS.md` names the commit. It
 carries the graders, seeds, splinters and falsifiers for these runs. What it is not: a gated
-artifact. No gate reads `.swarm/`, and the five axes have no per-row file under `verification/`
-yet, so the figure is checkable against the record and its digests, not against an exit code —
-named here rather than implied. Both artifact digests were recomputed from the bytes before
+artifact. No gate reads `.swarm/`. Of the five axes, **one now has per-row files under
+`verification/`** — MMLU, at `verification/job-c-mmlu/` (the 1,000-row set, both arms' answers, and
+the grader, which reproduces `grade.json` byte for byte from them); the other four still do not. Even
+there the grader exits 0 either way, so the figure is checkable against committed bytes and digests
+rather than against an exit code — named here rather than implied. Both artifact digests were recomputed from the bytes before
 serving (`9418c98c…` rdo, `67db5ebe…` base, not in the clone), and the arms are 1,536 B apart at
 the same quantization, so there is no quant confound. One protocol difference, recorded in §9.2: those
 runs used llama.cpp `0a59041` Vulkan at `--parallel 1` rather than the wave's build, so the
