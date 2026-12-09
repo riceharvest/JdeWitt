@@ -109,6 +109,45 @@ CRT=$(find "$P/lcpp" -name 'libcudart.so.12*' -printf '%h\n' 2>/dev/null | head 
 [ -n "${CRT:-}" ] && export LD_LIBRARY_PATH="$CRT:$LD_LIBRARY_PATH"
 echo "binary=$SERVER" >> "$O/argv.txt"; echo "build=$LC" >> "$O/argv.txt"
 
+# ---- 1b. a python that can import what the fit needs, BEFORE the 99 GB of downloads ----
+# Measured on this image: /usr/bin/python3 has NO pip ("No module named pip") and NO venv module.
+# So: use the image's python if the stack is already there, else bootstrap uv (a static binary that
+# needs neither), else apt, else ensurepip into the user site. Any failure is named, not substituted.
+pick_python() {
+  if python3 -c "import torch, numpy, gguf, transformers" 2>/dev/null; then command -v python3; return 0; fi
+  if [ ! -x "$HOME/.local/bin/uv" ]; then
+    say "bootstrapping uv (no pip, no venv module in this image)"
+    curl -LsSf --max-time 300 https://astral.sh/uv/install.sh | sh >> "$O/pip.log" 2>&1 || say "uv installer failed"
+  fi
+  if [ -x "$HOME/.local/bin/uv" ]; then
+    export PATH="$HOME/.local/bin:$PATH"
+    [ -x /tmp/jdvenv/bin/python ] || uv venv /tmp/jdvenv >> "$O/pip.log" 2>&1 || say "uv venv failed"
+    if [ -x /tmp/jdvenv/bin/python ]; then
+      uv pip install --python /tmp/jdvenv/bin/python torch numpy gguf transformers >> "$O/pip.log" 2>&1 || say "uv pip install failed"
+      if /tmp/jdvenv/bin/python -c "import torch, numpy, gguf, transformers" 2>/dev/null; then
+        command -v /tmp/jdvenv/bin/python; return 0
+      fi
+    fi
+  fi
+  say "uv path gave no usable python; trying apt python3-pip + python3-venv"
+  sudo -n apt-get install -y -q python3-pip python3-venv >> "$O/pip.log" 2>&1 || say "apt install failed"
+  if python3 -m venv /tmp/jdvenv2 2>/dev/null; then
+    /tmp/jdvenv2/bin/pip -q install torch numpy gguf transformers >> "$O/pip.log" 2>&1 || true
+    if /tmp/jdvenv2/bin/python -c "import torch, numpy, gguf, transformers" 2>/dev/null; then
+      command -v /tmp/jdvenv2/bin/python; return 0
+    fi
+  fi
+  python3 -m ensurepip --user >> "$O/pip.log" 2>&1 || true
+  python3 -m pip install --user --break-system-packages -q torch numpy gguf transformers >> "$O/pip.log" 2>&1 || true
+  if python3 -c "import torch, numpy, gguf, transformers" 2>/dev/null; then command -v python3; return 0; fi
+  return 1
+}
+PYBIN=$(pick_python) || { say "NO USABLE PYTHON AFTER uv, apt AND ensurepip; see pip.log"; exit 14; }
+echo "python=$PYBIN" >> "$O/argv.txt"
+"$PYBIN" -c "import torch,sys; print('torch',torch.__version__,'cuda',torch.cuda.is_available()); sys.exit(0 if torch.cuda.is_available() else 1)" \
+  || { say "TORCH SEES NO CUDA"; exit 14; }
+say "python deps ok: $PYBIN"
+
 # ---- 2. the base GGUF, by digest ----
 BASE=$MODEL_DIR/$GGUF_FILE
 if [ ! -f "$BASE" ] || [ "$(stat -c%s "$BASE" 2>/dev/null)" != "$GGUF_BYTES" ]; then
@@ -125,40 +164,33 @@ echo "base_gguf=$BASE" >> "$O/argv.txt"; echo "base_gguf_sha256_verified=$got" >
 say "base GGUF verified: Q8_0, 34.8 GB"
 
 # ---- 3. the HF checkpoint the axis is fitted through ----
-export HF_HOME=$MODEL_DIR/hf
-python3 - "$HF_REPO" "$HF_REV" "$MODEL_DIR" <<'PY' || { say "HF DOWNLOAD OR IMPORT FAILED"; exit 13; }
-import sys, subprocess
-repo, rev, d = sys.argv[1:4]
-try:
-    from huggingface_hub import snapshot_download
-except ImportError:
-    subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "huggingface_hub"])
-    from huggingface_hub import snapshot_download
-p = snapshot_download(repo_id=repo, revision=rev, local_dir=d + "/hf-ckpt",
-                      allow_patterns=["*.safetensors","*.json","*.txt","*.model"])
-print("snapshot at", p)
-PY
 CKPT=$MODEL_DIR/hf-ckpt
-du -sh "$CKPT" 2>/dev/null | tee -a "$O/gpu.txt"
+mkdir -p "$CKPT"
+say "fetching $HF_REPO @ $HF_REV with curl (stdlib only: the box's python is externally managed and pip refuses)"
+python3 - "$HF_REPO" "$HF_REV" "$CKPT" <<'PY' || { say "HF DOWNLOAD FAILED"; exit 13; }
+import json,os,sys,urllib.request,subprocess
+repo,rev,dest=sys.argv[1:4]
+url=f"https://huggingface.co/api/models/{repo}?blobs=true&revision={rev}"
+with urllib.request.urlopen(url,timeout=60) as f: d=json.load(f)
+want=[s["rfilename"] for s in d["siblings"]
+      if s["rfilename"].endswith((".safetensors",".json",".txt",".model"))
+      and not s["rfilename"].startswith(("original/","onnx/"))]
+print(f"{len(want)} files to fetch",flush=True)
+for i,name in enumerate(want,1):
+    out=os.path.join(dest,name)
+    os.makedirs(os.path.dirname(out) or dest,exist_ok=True)
+    if os.path.exists(out) and os.path.getsize(out)>0:
+        print(f"[{i}/{len(want)}] {name} present",flush=True); continue
+    subprocess.check_call(["curl","-fL","--retry","3","--retry-delay","5","--max-time","3600",
+                           "-o",out,f"https://huggingface.co/{repo}/resolve/{rev}/{name}"])
+    print(f"[{i}/{len(want)}] {name} {os.path.getsize(out)} B",flush=True)
+print("all files present")
+PY
+du -sh "$CKPT" | tee -a "$O/gpu.txt"
 echo "hf_ckpt=$CKPT" >> "$O/argv.txt"
 say "HF checkpoint present"
 
-# python deps for the fit (torch/transformers/bitsandbytes); the image may already have them
-python3 - <<'PY' || exit 14
-import importlib, subprocess, sys
-need=[]
-for m in ("torch","transformers","numpy","gguf"):
-    try: importlib.import_module(m)
-    except ImportError: need.append(m)
-if need:
-    print("installing", need, flush=True)
-    subprocess.check_call([sys.executable,"-m","pip","install","-q",*need])
-try:
-    import torch; print("torch", torch.__version__, "cuda", torch.cuda.is_available(), flush=True)
-except Exception as e:
-    print("torch unusable:", e); sys.exit(3)
-PY
-say "python deps ok"
+# (python bootstrap lives above the downloads: a missing pip must cost 3 min, not 18)
 
 # ---- 4. fit the axis, THE SAME RECIPE ----
 AXIS=$O/axis.pt
@@ -168,14 +200,14 @@ fit_run() {  # <extra args...>
     --steps "$STEPS" --lr 0.02 --beta 0.5 --seed 0 --out "$AXIS" --report "$O/fit-report.json" "$@"
 }
 export PYTHONPATH=$P${PYTHONPATH:+:$PYTHONPATH}
-PYBIN=$(command -v python3)
 say "fit start: layers $LAYERS kinds $KINDS steps $STEPS scale $SCALE"
 FIT_T0=$(date +%s)
-fit_run --load-4bit > "$O/fit.log" 2>&1
+fit_run > "$O/fit.log" 2>&1
 fit_rc=$?
 if [ $fit_rc -ne 0 ]; then
-  say "4-bit fit failed (rc=$fit_rc); retrying in bf16. tail: $(tail -c 300 "$O/fit.log" | tr '\n' ' ')"
-  fit_run > "$O/fit.log" 2>&1; fit_rc=$?
+  say "bf16 fit failed (rc=$fit_rc); retrying with --load-4bit. tail: $(tail -c 300 "$O/fit.log" | tr '\n' ' ')"
+  "$PYBIN" -m pip -q install bitsandbytes >> "$O/fit.log" 2>&1 || say "bitsandbytes install failed"
+  fit_run --load-4bit > "$O/fit.log" 2>&1; fit_rc=$?
 fi
 FIT_S=$(( $(date +%s) - FIT_T0 ))
 [ $fit_rc -eq 0 ] || { say "FIT FAILED rc=$fit_rc: $(tail -c 500 "$O/fit.log" | tr '\n' ' ')"; exit 15; }

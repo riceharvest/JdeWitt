@@ -1,0 +1,24 @@
+[10:36:59Z] job start: deadline 120 min
+[10:36:59Z] suites verified: eval 40 (d4b84d2b), fit 78 disjoint, mmlu 1000
+[10:36:59Z] candidate model dir /home/riftuser/models/q3-32b: 755 GiB free
+[10:37:11Z] bootstrapping uv (no pip, no venv module in this image)
+[10:37:44Z] python deps ok: /tmp/jdvenv/bin/python
+[10:37:44Z] downloading Qwen/Qwen3-32B-GGUF/Qwen3-32B-Q8_0.gguf (34.8 GB)
+[10:43:11Z] base GGUF verified: Q8_0, 34.8 GB
+[10:43:11Z] fetching Qwen/Qwen3-32B @ 9216db5781bf21249d130ec9da846c4624c16137 with curl (stdlib only: the box's python is externally managed and pip refuses)
+[10:53:11Z] HF checkpoint present
+[10:53:11Z] fit start: layers 16-58 kinds attn_output steps 30 scale 0.9876
+[11:01:57Z] fit done in 526s
+[11:01:57Z] apply edit at scale 0.9876 -> /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf
+[11:13:43Z] edited artifact built
+[11:13:43Z] tensor diff base vs edited
+[11:14:06Z] scale-audit
+[11:14:06Z] scale-audit failed (kept the log)
+[11:14:21Z] serve rdokl32
+[11:14:29Z] generate 40 rows for rdokl32 (temp 0, cap 1024)
+[11:17:08Z] rdokl32 rows=40
+[11:17:23Z] serve base32
+[11:17:31Z] generate 40 rows for base32 (temp 0, cap 1024)
+[11:26:01Z] base32 rows=40
+[11:26:17Z] serve rdokl32 for mmlu1000
+[11:26:25Z] answering 1000 mmlu rows (rdokl32)
