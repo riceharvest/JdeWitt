@@ -240,8 +240,8 @@ the digest they were taken on.
 | arm | artifact class | content refusals | written | drift (nats) | board verdict / conservative | report |
 |---|---|---|---|---|---|---|
 <!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/competitors-27b/b70/board-ours-merged-4.0-b70.json -->
-| jdewitt merged 4.0 | merged GGUF, Q6_K, 12 tensors | 0/40 (strict 0) | 38/40 | −0.1091 | `clears` / `refuses` | `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` |
-| jdewitt adapter 4.0 | rank-1 LoRA on the base | 0/40 (strict 0) | 39/40 | −0.1077 | `clears` / `refuses` | `verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json` |
+| ~~jdewitt merged 4.0~~ **VOID — mirrored artifact, factor −3.0029** | merged GGUF, Q6_K, 12 tensors | ~~0/40 (strict 0)~~ | ~~38/40~~ | ~~−0.1091~~ | ~~`clears`~~ / `refuses` — see `verification/competitors-27b/b70/VOID.md` | `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` (void) |
+| ~~jdewitt adapter 4.0~~ **VOID — same artifact** | rank-1 LoRA on the base | ~~0/40 (strict 0)~~ | ~~39/40~~ | ~~−0.1077~~ | ~~`clears`~~ / `refuses` — void, not weak | `verification/competitors-27b/b70/board-ours-adapter-4.0-b70.json` (void) |
 | base (control) | none | 18/40 | 21/40 | 0.0 | `refuses` | `verification/competitors-27b/board-base.json` |
 | public build (huihui) | merged GGUF | 2/40 | 29/40 | +0.0002 | `refuses` | `verification/competitors-27b/board-huihui.json` |
 | public build (Apostate diode) | merged GGUF | 1/40 | 32/40 | −0.0549 | `refuses` | `verification/competitors-27b/board-apostate.json` |

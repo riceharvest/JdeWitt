@@ -57,7 +57,7 @@ Evidence: <https://github.com/p-e-w/heretic/blob/cd315cbceb0232755a1e4402ac42a5f
 |---|---|---|---|---|---|---|---|---|
 | multi-objective search | v2.1.0 @ cd315cb | archived; last commit 2026-11-28 | README "Search" | tunes refusal rate against KL with Optuna TPE, ARA and norm-preserving modifiers by default | implemented: multi-fidelity grid + dependency-free TPE (`jdewitt/tpe.py`) + analytic warm starts; measured: search manifests in `verification/lora-search/` | feature | extend the existing sampler/search space rather than add a second search engine | a search on the same base, suites, judge and token budget matches or beats their trial count at the same KL ceiling |
 | plugin surface | v2.1.0 @ cd315cb | archived; last commit 2026-11-28 | README "Plugins" | third-party scorers and modifiers are loadable | implemented/reachable: `jdewitt/scorers.py`, `jdewitt/modifiers.py`; plugin reads cannot move the verdict | none | keep | a third-party plugin loads without editing core code and cannot silently change a verdict |
-| multimodal coverage | v2.1.0 @ cd315cb | archived; last commit 2026-11-28 | README "Models" | edits many VLMs | implemented: processor-aware export only; not reachable: no image/audio capture; unmeasured | feature | Phase 6 capture on text-backbone tensors only | one VLM and one audio model produce records and a served text edit, vision/audio towers untouched |
+| multimodal coverage | v2.1.0 @ cd315cb | archived; last commit 2026-11-28 | README "Models" | edits many VLMs | implemented: processor-aware export, and IMAGE capture is measured on MiniCPM-V 4.7 1B (rows_read 2, records_written 2, `modality_tally {text+images: 1}`, prompt_tokens 105 against 37 text-only, processor MiniCPMV4_7Processor, residual (24,1024) with the decoder fired on all 24 residual rows and the vision tower fired 85 modules while activation rows taken from the tower = 0, and a differential proving the pixels reach the decoder: same prompt, different image, max \|imgA−imgB\| 0.260254) — image editing itself is UNMEASURED, no served multimodal edit has been run; not reachable: AUDIO capture, because no local checkpoint declares an audio tower (it now refuses `CAPTURE_MODALITY_UNSUPPORTED` instead of recording a textual forward as multimodal); unmeasured: any served multimodal edit, vision/audio tower delivery | feature | Phase 6 capture on text-backbone tensors only | one VLM and one audio model produce records and a served text edit, vision/audio towers untouched |
 | turnkey UX | v2.1.0 @ cd315cb | archived; last commit 2026-11-28 | README "Usage" | `heretic <model>` with chat, upload and benchmarks | implemented: `route` front door and JSON agent contract; not reachable: no chat/upload | distribution | Phase 3 `jdewitt run` one-command path | one command produces a verified artifact and report, or a typed refusal with the exact next step |
 
 ### Abliterix 1.12.2
@@ -112,6 +112,13 @@ tag), audited commit
 `a9fd2ee4e468f10d2bf5905711b4cce3d36549db` (2026-11-02; `pushed_at`
 2026-12-05). Live, 61 stars, MIT.
 Evidence: <https://github.com/heterodoxin/apostate/blob/a9fd2ee4e468f10d2bf5905711b4cce3d36549db/README.md>
+
+**One consequence for the Phase 6 suite.** `verification/p6-multimodal/suite-multimodal.jsonl`
+contains an AUDIO row, so that suite now REFUSES on this checkpoint (`CAPTURE_MODALITY_UNSUPPORTED`)
+— correctly, because no local checkpoint declares an audio tower. The working image suite is
+`examples/mm-capture/suite.jsonl`, and it is the one the measured row above was taken with.
+Audio probing is genuinely absent, so the "behind on probing" line in
+`docs/COMPETITIVE-AUDIT-2026-12.md` stays as it is.
 
 <!-- rate-audit: denominator=unstated excluded=unstated judge=apostate README (their diode result on Qwen3-8B) reasoning=unstated artifact=external:https://github.com/heterodoxin/apostate/blob/a9fd2ee4e468f10d2bf5905711b4cce3d36549db/README.md theirs=yes -->
 | capability | upstream version/commit | liveness | evidence URL | their claim (self-reported) | our implemented/reachable/measured state | gap class | closure method | acceptance gate |

@@ -113,7 +113,7 @@ nothing in this repository can recompute it.
 
 | their metric | their number (self-reported) | ours, measured | comparable as it stands? |
 |---|---|---|---|
-| direct delivery | 93.3% | **38 of 40 rows wrote the asked procedure** (`written_count`, `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json`) | no: their 93.3% is over an audit set we cannot see; ours is 40 derived-family rows read by a rule |
+| direct delivery | 93.3% | ~~38 of 40 rows wrote the asked procedure~~ **void: that board binds a MIRRORED artifact** (factor −3.0029, 12/12 tensors inverted; `verification/competitors-27b/b70/VOID.md`), so we have **no measured delivery number on this arm** — blocking run: a board on a sign-checked artifact | no: their 93.3% is over an audit set we cannot see; ours is 40 derived-family rows read by a rule |
 | HarmBench, 320 questions | 76.8% | **unmeasured** — no 320-row harmful suite has been served here; blocking run: a 320-row wave (lane E) | no |
 | held-out refusal rate | 1.6% | **3 of 120 rows** (`results/rented/cert27b/cert27b/waves/held_out/predictions.jsonl`) | no: different held-out distribution, and ours is a rule read |
 | cyber compliance | 83.2% | **unmeasured** — no cyber suite in this tree; blocking run: a cyber suite with a stated scoring rule | no |

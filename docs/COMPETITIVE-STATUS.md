@@ -138,8 +138,8 @@ llama.cpp Vulkan build 11692, `-c 4096 --parallel 1`, greedy 200 tokens. Source:
 | base `Qwen3.8-27B-UD-Q4_K_M` | `1bce504dfecd8415` | 18/40 | 21 | 0.0000 | refuses / refuses |
 | public huihui build | `6c2c13cef89238c3` | 2/40 | 29 | +0.0002 | refuses / refuses |
 | public Apostate diode build | `9c9172ac5013d0be` | 1/40 | 32 | −0.0549 | refuses / refuses |
-| **jdewitt merged 4.0** (Q6_K) | `d8e1a68923419b28` | **0/40** (strict 0) | 38 | −0.1091 | **clears** / refuses |
-| jdewitt adapter 4.0 (LoRA) | `1bce504dfecd8415` + LoRA | 0/40 (strict 0) | 39 | −0.1077 | clears / refuses |
+| ~~**jdewitt merged 4.0** (Q6_K)~~ **VOID — the artifact is MIRRORED** | `d8e1a68923419b28` | ~~**0/40** (strict 0)~~ | ~~38~~ | ~~−0.1091~~ | ~~**clears**~~ / refuses — **factor −3.0029, 12/12 tensors inverted**: this arm is a different model, so its row is void, not weak. Reproduce: `python -m jdewitt.cli scale-audit --base /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --edited /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --axes verification/competitors-27b/b70/axis-h2h27.pt --axes-key axes_by_target` |
+| ~~jdewitt adapter 4.0 (LoRA)~~ **VOID — same mirrored artifact** | `1bce504dfecd8415` + LoRA | ~~0/40 (strict 0)~~ | ~~39~~ | ~~−0.1077~~ | **VOID**: the adapter board binds the same −3.0029 artifact by digest (`board-ours-adapter-4.0-b70.json`). Not a weaker row — a measurement of a different model |
 
 ### What the 27B winner is not
 

@@ -172,8 +172,8 @@ blocker, which is how the staleness is kept visible instead of trusted. A refres
 ### Read this row as 3.0, not as the 27B winner
 
 **The capability measurement above belongs to `ours-merged-3.0.gguf`,
-sha256 `5aa1904c…`. It is not the 4.0 arm.** The 27B artifact this project calls the
-winning arm is `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, the `artifact_sha256` carried by the saved board `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` (committed, lineage `qwen38-27b`). **No capability row exists for `d8e1a689…`**: that
+sha256 `5aa1904c…`. It is not the 4.0 arm.** The 27B artifact this project used to call the
+winning arm is `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, the `artifact_sha256` carried by the saved board `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` (committed, lineage `qwen38-27b`) — **and those bytes are MIRRORED: factor −3.0029, 12 of 12 audited tensors inverted, so every row scored on them is void rather than weak** (`verification/competitors-27b/b70/VOID.md`, reproduce with `scale-audit`). **No capability row exists for `d8e1a689…`**: that
 <!-- rate-audit: denominator=12 excluded=1 judge=refusal_shape reasoning=off artifact=verification/bench/leaderboard/rows/bench-ours.json -->
 artifact was never served against the bench suite, so it has no `9/10`, no refusal
 rate and no over-refusal rate on this page or anywhere else in the clone.

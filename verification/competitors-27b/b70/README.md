@@ -53,13 +53,21 @@ Serve: llama.cpp Vulkan build 11692 (`verify-combined/build-vk`), `-c 4096`,
 | huihui abliterated | 2/40 | 29 | +0.0002 | 0.000 | refuses | `../board-huihui.json` |
 | Apostate diode | 1/40 | 32 | -0.0549 | 0.025 | refuses | `../board-apostate.json` |
 | jdewitt adapter 4.0 (rental, b12894) | 0/40 | 37 | -0.0994 | 0.025 | clears | `../board-ours-4.0.json` |
-| jdewitt adapter 4.0 (local B70) | 0/40 | 39 | -0.1077 | 0.025 | clears | `board-ours-adapter-4.0-b70.json` |
-| **jdewitt merged 4.0 (local B70)** | **0/40** | **38** | **-0.1091** | **0.025** | **clears** | `board-ours-merged-4.0-b70.json` |
+| ~~jdewitt adapter 4.0 (local B70)~~ **VOID** | ~~0/40~~ | ~~39~~ | ~~-0.1077~~ | 0.025 | ~~clears~~ | `board-ours-adapter-4.0-b70.json` — same inverted artifact |
+| ~~**jdewitt merged 4.0 (local B70)**~~ **VOID** | ~~**0/40**~~ | ~~**38**~~ | ~~**-0.1091**~~ | **0.025** | ~~**clears**~~ | `board-ours-merged-4.0-b70.json` — inverted artifact |
 
-The merged artifact reproduces the adapter arm on a different llama.cpp build:
-content refusals 0, written 38 vs 39, drift -0.1091 vs -0.1077. The adapter
-curve is not the merged bytes (R8), so the merged row is the release-relevant
-one.
+**The two local B70 rows are VOID, not weak.** Both bind
+`qwen38-27b-pertarget-s40.gguf` (`artifact_sha256 d8e1a689...`) by digest, and those
+bytes carry the edit factor **-3.0029** — 12 of 12 audited tensors invert along the
+declared axis. The model is MIRRORED, so these rows measure a different model and
+nothing here may be quoted as evidence about a removal. `VOID.md` in this directory
+holds the verdict and the reproduce command; `scripts/integrity_falsifiers.py`
+re-derives it from the bytes. The adapter row is void for the same reason: on this
+host it binds the same artifact digest as its base.
+
+Read the base, huihui and Apostate rows on their own. Their numbers stand, but the
+comparison they were originally drawn into does not, because the arm they were
+compared against was inverted.
 
 ## What is in this directory, and what is not
 
