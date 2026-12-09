@@ -1,18 +1,32 @@
 # route-scorecard — is every choice best in industry
 
 The tool is agent-driven and the route is a CHOICE, so parity is per route. This table
-enumerates every route the real CLI can put in front of a user and records, for each,
-the class-best comparator, our measured state and the gap. Regenerate it with
+enumerates every route the real CLI can put in front of a user — a route being
+`(method, shape, storage)`, the three choices that decide **which bytes** a user receives —
+and records, for each, the class-best comparator, our measured state and the gap. Two
+further choices decide the **cost and the undo** rather than the bytes (where the axis comes
+from; where the edited bytes go); they are named in the JSON's `folded_axes` with the reason
+and are covered row by row in `docs/ROUTE-GUIDE.md` §2 and §R5.4, because a reader who takes
+a row from here without those two is reading half a route. Regenerate it with
 
     python scripts/route_scorecard.py            # writes verification/route-scorecard/scorecard.json
     python scripts/route_scorecard.py --check    # re-run the checks that can fail
     python scripts/route_scorecard.py --prove    # show each check refusing a bad document
+    python scripts/route_scorecard.py --check --out OLD.json   # a document from another commit
 
-**0 of 48 routes carry a behavioural parity claim.** Every row is
-unmeasured, and 40 of them have operator evidence that
-is fixture-only — the planted fixture in `verification/p6-method-lab/report.json`, which
-says of itself that every number there describes an operator on a fixture with a known
-answer, not a checkpoint.
+**0 of 48 routes carry a behavioural parity claim.** Every row is unmeasured for parity,
+and 36 of them have operator evidence that is fixture-only — the planted fixture in
+`verification/p6-method-lab/report.json`, which says of itself that every number there
+describes an operator on a fixture with a known answer, not a checkpoint.
+
+**10 of the 48 do carry a committed behavioural read that is not a parity claim** — a board,
+a screen or a recorded negative, on a served checkpoint, with the artifact sha and the
+denominator in the row's `behavioural` block, and with the exit code its own recompute script
+returns today. An earlier version of this table printed `evidence: none` for `rdo` while
+`verification/q3-4b-split/full32-rdo-full09.json` (32 rows, 0/32 refusals, 1/32 coherence
+flags, verdict `clears`, artifact `ab0790f7…`) sat in this tree and
+`docs/ROUTE-GUIDE.md` §R2.3 cited it. That was a doc-vs-artifact disagreement inside one
+commit, and `--check` now refuses it: a row may not be silent about evidence that exists.
 
 ## The routes, by how likely an agent is to recommend them
 
@@ -23,8 +37,8 @@ so a reader can re-sort; the order is a recommendation surface, not a quality cl
 
 | method | routes | class-best comparator | our evidence | best rank |
 |---|---:|---|---|---:|
-| rdo | 4 | no competitor claim exists | none | 1 |
-| sae | 4 | obliteratus | fixture-only | 5 |
+| rdo | 4 | no competitor claim exists | **board: 0/32 refusals, 1/32 flags, verdict `clears`** (one lineage, scale 0.9; `verification/q3-4b-split/full32-rdo-full09.json`) | 1 |
+| sae | 4 | obliteratus | **recorded NEGATIVE** on a checkpoint (feature choice inside a random-search null; `verification/sae-feature-ablation/report.json`) + fixture-only | 5 |
 | projected | 4 | heretic | fixture-only | 9 |
 | leace | 4 | no competitor claim exists | fixture-only | 13 |
 | svd | 4 | heretic | fixture-only | 17 |
@@ -36,7 +50,7 @@ so a reader can re-sort; the order is a recommendation surface, not a quality cl
 | sft | 1 | no competitor claim exists | none | 41 |
 | mpoa | 4 | heretic | fixture-only | 42 |
 | dpo | 1 | no competitor claim exists | none | 43 |
-| router-prebias | 2 | heretic | none | 47 |
+| router-prebias | 2 | heretic | **screen: 107/120 -> 10/120 as summarised, 105/120 -> 2/120 recomputed at this tree** (per-expert half only; its checker exits 1 on three cells — `verification/moe-heldout/`) | 47 |
 
 Not routes at all (4): `transport` (fixture-only), `cones` (fixture-only), `reextract` (fixture-only), `sra` (none) — no CLI flag reaches them, so they are not
 choices an agent can offer, and the table says so instead of listing them as options.
@@ -60,6 +74,16 @@ user receives. Folded, with the reason in `folded_axes` in the JSON:
   and `scripts/bakeoff_table.py` refuses to compare across the difference
   (`reasoning.mode`). Listing it as a route would double the table without changing a
   byte a user receives.
+* **the axis source** (`--records` / `--axes` / `--bank` / `--delta-gguf`) — not a row
+  axis and not folded into silence: it decides the **cost** (a capture and a fit vs no fit
+  at all), the **provenance** (our contrast / someone else's direction / a digest-pinned
+  entry / an exact patch) and the **undo**, while the operator applied is the same. A row
+  from this table is half a route without it, so `docs/ROUTE-GUIDE.md` §2 is the other half
+  and the JSON says exactly that in `folded_axes`.
+* **the write target** (`--out` / `--in-place` / `gguf-stream-edit` / `gguf-delta-pack`) —
+  not a row axis: it changes where the edited bytes land, never which bytes are computed.
+  It is declared with its per-choice cost in `README.md` ("Where the edited bytes go") and
+  `docs/ROUTE-GUIDE.md` §R5.4, because a user meets it before any axis choice matters.
 
 ## The checks, proved able to fail
 
@@ -68,9 +92,17 @@ user receives. Folded, with the reason in `folded_axes` in the JSON:
 Each mutation is a document a careless writer would produce, and each is refused by name:
 measured with no board; measured on the planted fixture; measured on a board that does
 not exist; a board measured under another reasoning mode; a route with no comparator; an
-unmeasured route with no blocking command; a catalogue row missing from the table. The
+unmeasured route with no blocking command; **a row denying a behavioural board that
+exists**; **a row naming a behavioural artifact that is not there**; a catalogue row missing
+from the table; **a claimed checker exit the committed script does not return**. The
 committed scorecard itself must be accepted in the same run, so the proof cannot pass by
 failing everything.
+
+The two bold-face checks in that list are the ones that fire on the previous version of this
+file. `python scripts/route_scorecard.py --check --out <the 083c37a scorecard.json>` exits 1
+with ten `FAIL` lines, one per `rdo`/`sae`/`router-prebias` row, each naming the artifact the
+old table was silent about. That is the falsifier: the check is not new prose about an old
+habit, it refuses the old document.
 
 ## What would move the number
 
@@ -79,3 +111,11 @@ artifact, plus the revert proof — the same shape as the arms audit in
 `verification/bakeoff-arms/`: retrieval is measured, measurement is not, and every row
 carries the blocking command. The GPU budget question is the coordinator's; this lane
 has spent none.
+
+For the 10 routes that already carry a behavioural read, what would move the row is
+narrower and it is printed per row as `settles`: a comparator measured on the same harness
+(`rdo`), a feature rule that beats the random-search null (`sae`), and a re-score of
+committed answer text under one pinned classifier (`router-prebias`, whose own `check.py`
+exits 1 today on three cells — base 105 vs 107, arm 2 vs 10, and the paired transitions —
+so the 107/120 → 10/120 figure is quoted everywhere in this tree as the run's classifier
+count, never as a rate this commit reproduces).

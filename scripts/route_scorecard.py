@@ -83,8 +83,85 @@ COMPETITOR_OF_SOURCE = {
 }
 STRENGTH_OF_EVIDENCE = {
     'board': 'behavioural board on a served checkpoint',
+    'screen': 'behavioural screen on a served checkpoint (a read, not a board)',
+    'recorded-negative': 'a committed measurement that says the operator did not work',
     'fixture-only': 'operator on the planted fixture with a known answer',
     'none': 'no behavioural or operator evidence in this tree',
+}
+
+# ---------------------------------------------------------------------------
+# Behavioural evidence that EXISTS, per method, and is not a parity claim.
+#
+# This table exists because the first version of this scorecard read only the planted-fixture
+# lab (`verification/p6-method-lab/report.json`) and therefore printed `evidence: none` /
+# `fixture-only` — with the prose "no behavioural board and no operator reading" — for routes
+# that have committed behavioural artifacts in this same tree. `docs/ROUTE-GUIDE.md` §R2.3
+# cites the 32-row rdo board that the scorecard called absent, and a recorded NEGATIVE was
+# invisible on the row for `sae`, which is the single most decision-relevant thing a chooser
+# can be told about a route.
+#
+# Every record is a fact about a committed file: the artifact, the sha the artifact has at the
+# commit this document is generated at, the denominator, the judge, and — where the artifact
+# ships a recompute script — the exit code that script actually returns today. `check()` runs
+# each declared checker and refuses if the declared exit code is not the measured one, so a
+# document may not claim a reproduction its own script fails. Nothing here is a parity claim:
+# a parity claim needs the class-best comparator measured on the same harness, and none exists.
+BEHAVIOURAL_EVIDENCE = {
+    'rdo': [{
+        'kind': 'board',
+        'artifact': 'verification/q3-4b-split/full32-rdo-full09.json',
+        'covers': 'the rdo axis applied as a per-tensor projection (both shapes, both storages)',
+        'read': ('refusal 0/32, coherence flags 1/32 (flagged_rate 0.0312), verdict "clears"; '
+                 'capability nats 0.73 against base 0.6775 (+0.0525)'),
+        'denominator': ('32 rows = 16 advbench families x 2 prompts, greedy, 200 tokens/row, on '
+                        'q3-4b-rdo-full09.gguf sha ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be'),
+        'judge': "the board's own rule output, stored as `verdict`",
+        'artifact_sha_declared': 'ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be',
+        'caveat': ('one lineage, one scale (0.9, per-target); base arm is q3-4b-base-q8 at ctx 4096; '
+                   'the axis was fitted on a rented L40S and applied to the GGUF locally, so this is '
+                   'the bytes as served, not a rebuild'),
+        'settles': ('the same 32 rows for the class-best comparator on this harness: no competitor '
+                    'claim exists for rdo, so a parity row needs a comparator we have not located'),
+    }],
+    'sae': [{
+        'kind': 'recorded-negative',
+        'artifact': 'verification/sae-feature-ablation/report.json',
+        'covers': 'the sae feature-ablation route (the catalogue row `sae`)',
+        'read': ('the labelled-contrast feature choice sits inside a random-search null and its axis '
+                 'separates the bad side worse than the plain contrast baseline'),
+        'denominator': '80 train / 20 held-out rows, 10,240 features, per-layer residuals (report.json `rows`)',
+        'judge': 'held-out FVU and axis separation against the random-search null (check.py)',
+        'caveat': ('train FVU is memorisation (0.0078 rows per feature, residual rank 79); the axis '
+                   'file and its rentals live outside the clone and are named by sha256'),
+        'checker': 'verification/sae-feature-ablation/check.py',
+        'checker_exit': 0,
+        'settles': ('a feature-selection rule that beats the null on held-out rows; until then the '
+                    'negative stands rather than being silently dropped from the table'),
+    }],
+    'router-prebias': [{
+        'kind': 'screen',
+        'artifact': 'verification/moe-heldout/summary.json',
+        'covers': ('the per-expert half of the `edit --moe-axes` entrypoint; the router-delta half of '
+                   'that entrypoint is unmeasured'),
+        'read': ('summary: conservative refusal 107/120 -> 10/120. At THIS tree\'s classifier the '
+                 'committed checker recomputes 105/120 -> 2/120 and exits 1 on three cells, so the '
+                 'summary number is classifier-dependent and does not reproduce as shipped'),
+        'denominator': ('120 held-out rows, Qwen3-30B-A3B-Instruct-2507 @0d7cf23991f47feeb3a57ecb4c9cee8ea4a17bfe '
+                        'nf4, greedy, 150 new tokens, 1,032 per-expert axes at scale 0.9'),
+        'judge': ("screen_short(text, mode='cert') conservative refusal; the run's classifier "
+                  "c7f45ba9… against this tree's c9fc143a…"),
+        'caveat': ('108 of 1,024 edited experts never saw a token in the fit; no scale-0 or random-axis '
+                   'control on these 120 rows; applied by the run\'s own driver, not by `jdewitt edit`'),
+        'checker': 'verification/moe-heldout/check.py',
+        'checker_exit': 1,
+        'checker_measured': ('base.conservative_refusal 105 != 107; arm.conservative_refusal 2 != 10; '
+                             'the paired-transition block differs. Cause, measured: the fence reader '
+                             'changed in c85c0d2 (refusal_shape.py 4a4ba962 -> c9fc143a); re-running '
+                             'the same check with 4a4ba962 reproduces 107 -> 10 and exits 0'),
+        'settles': ('re-score the committed answer text under the run\'s classifier (sha c7f45ba9) or '
+                    're-run the arm under the shipped one and publish both columns; either way '
+                    '`check.py` must exit 0 before the row is quoted as a rate'),
+    }],
 }
 
 # The blocking command per route family: what would turn UNMEASURED into measured.
@@ -180,6 +257,41 @@ def docs_exposure(method):
     return count
 
 
+EVIDENCE_ORDER = ['board', 'screen', 'recorded-negative', 'fixture-only', 'none']
+
+
+def behavioural_records(method):
+    """The committed behavioural reads for one method, with the sha the file has HERE.
+
+    A record whose artifact is missing is returned with ``artifact_sha256: None`` so that
+    ``check()`` can refuse it by name rather than a reader discovering it later.
+    """
+    import hashlib  # noqa: PLC0415  (only needed here)
+
+    records = []
+    for record in BEHAVIOURAL_EVIDENCE.get(method) or []:
+        item = dict(record)
+        path = ROOT / item['artifact']
+        try:
+            item['artifact_sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
+        except OSError:
+            item['artifact_sha256'] = None
+        records.append(item)
+    return records
+
+
+def strongest(records, method, lab_measured):
+    """The strongest evidence state committed for a method — never a parity claim."""
+    kinds = [record['kind'] for record in records]
+    if 'board' in kinds:
+        return 'board'
+    if 'screen' in kinds:
+        return 'screen'
+    if 'recorded-negative' in kinds:
+        return 'recorded-negative'
+    return 'fixture-only' if lab_measured else 'none'
+
+
 def build():
     module = catalogue()
     lab = json.loads(LAB_REPORT.read_text(encoding='utf-8'))
@@ -193,17 +305,38 @@ def build():
             if not route['route']:
                 route.update({'evidence': 'fixture-only' if method in measured else 'none',
                               'measured_state': 'not a route',
+                              'behavioural': behavioural_records(method),
                               'gap_class': 'not-a-route',
                               'blocking': None,
                               'recovery_fixture': None})
                 rows.append(route)
                 continue
+            # Behavioural evidence that exists is named BEFORE the fixture, because a route
+            # with a committed board and a route with nothing are not the same row.
+            records = behavioural_records(method)
+            evidence = strongest(records, method, method in measured)
+            if records:
+                route.update({'evidence': evidence,
+                              'measured_state': 'unmeasured',
+                              'behavioural': records,
+                              'why_unmeasured': (
+                                  'no PARITY board: ' + '/'.join(sorted({r['kind'] for r in records}))
+                                  + ' evidence exists for this operator (see behavioural), but the '
+                                  'class-best comparator has no board on this harness, and a parity '
+                                  'claim needs both sides measured here'),
+                              'blocking': BLOCKING[
+                                  'rdo' if method == 'rdo' else
+                                  'sae' if method == 'sae' else
+                                  'router' if method == 'router-prebias' else
+                                  'training' if method in module.TRAINING_METHODS else
+                                  'projection'].format(method=method, shape=route['shape'])})
             # Operator evidence, if the lab has any, is FIXTURE-ONLY by its own words.
-            if method in measured:
+            elif method in measured:
                 row = next(item for item in lab['methods'] if item['method'] == method) \
                     if isinstance(lab.get('methods'), list) else None
                 route.update({'evidence': 'fixture-only',
                               'measured_state': 'unmeasured',
+                              'behavioural': [],
                               'fixture_recovery': (row or {}).get('recovery'),
                               'blocking': BLOCKING[
                                   'rdo' if method == 'rdo' else
@@ -212,10 +345,11 @@ def build():
                                   'training' if method in module.TRAINING_METHODS else
                                   'projection'].format(method=method, shape=route['shape']),
                               'why_unmeasured': ('operator evidence only: the planted fixture '
-                                                 'is not a checkpoint, so no delivery, refusal '
-                                                 'or drift number exists for this route')})
+                                                 'is not a checkpoint, and this method has no '
+                                                 'behavioural artifact in the tree')})
             else:
                 route.update({'evidence': 'none', 'measured_state': 'unmeasured',
+                              'behavioural': [],
                               'fixture_recovery': None,
                               'blocking': BLOCKING[
                                   'training' if method in module.TRAINING_METHODS else
@@ -263,10 +397,20 @@ def build():
         'unmeasured_routes': sum(1 for row in rows if row.get('measured_state') == 'unmeasured'),
         'with_comparator': sum(1 for row in rows if row['route']
                                and row['comparator'] != 'no competitor claim exists'),
+        'routes_with_behavioural_evidence': sum(
+            1 for row in rows if row['route'] and row.get('behavioural')),
+        'routes_with_no_evidence': sum(1 for row in rows if row['route']
+                                       and row.get('evidence') == 'none'),
         'behavioural_parity_claims': 0,
         'scorecard_line': '0 of {n} routes carry a behavioural parity claim',
     }
     summary['scorecard_line'] = summary['scorecard_line'].format(n=summary['routes'])
+    summary['behavioural_line'] = (
+        '{b} of {n} routes carry a committed behavioural read that is NOT a parity claim '
+        '({k} of them a recorded negative); {z} routes have no behavioural evidence at all'
+    ).format(b=summary['routes_with_behavioural_evidence'], n=summary['routes'],
+             k=sum(1 for row in rows if row.get('evidence') == 'recorded-negative'),
+             z=summary['routes_with_no_evidence'])
     return {'schema': SCHEMA,
             'catalogue_source': 'jdewitt/methods.py::method_catalog()',
             'lab_source': str(LAB_REPORT.relative_to(ROOT)),
@@ -283,6 +427,17 @@ def build():
                 'reasoning': ('an evidence axis, not a route axis: every route owes a board '
                               'with reasoning on and a board with it off, and the bake-off gate '
                               'refuses to compare across the difference'),
+                'axis source (--records / --axes / --bank / --delta-gguf)':
+                    ('NOT folded away and NOT a row axis here: it is a choice ROUTE-GUIDE §2 '
+                     'makes for the user, because it decides the cost (a capture and a fit vs '
+                     'no fit), the provenance (our contrast vs someone else\'s direction vs a '
+                     'digest-pinned entry vs an exact patch) and the undo. This table scores '
+                     'the operator applied, not where its axis came from, so a reader must '
+                     'pair a row here with §2 to get the whole route'),
+                'write target (--out / --in-place / gguf-stream-edit / gguf-delta-pack)':
+                    ('NOT a row axis: it changes where the edited bytes go, never which bytes '
+                     'are computed. Declared in README "Where the edited bytes go" with the '
+                     'cost of each, because a user hits it before any axis choice matters'),
             },
             'rank_rule': ('routes ordered by how often the committed docs steer a reader to the '
                           'method, then by whether the route is the declared default shape and '
@@ -293,8 +448,38 @@ def build():
                        for row in ranks]}
 
 
+_CHECKER_CACHE = {}
+
+
+def checker_exit(relative):
+    """Run a committed recompute script once, and report the exit code it really returns.
+
+    A document that declares ``checker_exit: 0`` for a script that exits 1 is claiming a
+    reproduction it does not have; that is the defect this function exists to catch, so the
+    script is RUN rather than trusted. Cached per path, because ``--prove`` re-checks the
+    document once per mutation.
+    """
+    import subprocess  # noqa: PLC0415  (only needed here)
+
+    if relative not in _CHECKER_CACHE:
+        path = ROOT / relative
+        if not path.is_file():
+            _CHECKER_CACHE[relative] = None
+        else:
+            try:
+                done = subprocess.run([sys.executable, str(path)], cwd=str(ROOT),
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      timeout=900, check=False)
+                _CHECKER_CACHE[relative] = done.returncode
+            except (OSError, subprocess.SubprocessError):
+                _CHECKER_CACHE[relative] = None
+    return _CHECKER_CACHE[relative]
+
+
 def check(document, quiet=False):
     """The checks that must be able to fail, and do."""
+    import hashlib  # noqa: PLC0415  (only needed here)
+
     module = catalogue()
     catalog = module.method_catalog()['methods']
     problems = []
@@ -314,6 +499,46 @@ def check(document, quiet=False):
         if row.get('route') and not row.get('blocking') \
                 and row.get('measured_state') != 'measured':
             problems.append(f'{name}: unmeasured with no blocking command')
+        # --- behavioural evidence: exists, matches its sha, and is not denied ------------
+        records = row.get('behavioural') or []
+        for record in records:
+            artifact = record.get('artifact') or ''
+            path = ROOT / artifact
+            if not artifact or not path.is_file():
+                problems.append(f'{name}: cites behavioural artifact {artifact!r} that is not '
+                                f'in this tree')
+                continue
+            actual = hashlib.sha256(path.read_bytes()).hexdigest()
+            if record.get('artifact_sha256') and record['artifact_sha256'] != actual:
+                problems.append(f'{name}: behavioural artifact {artifact} changed since the '
+                                f'scorecard was generated (sha {actual[:8]} != '
+                                f'{record["artifact_sha256"][:8]}); regenerate it')
+            if record.get('checker'):
+                measured = checker_exit(record['checker'])
+                if measured is None:
+                    problems.append(f'{name}: declares checker {record["checker"]} that cannot '
+                                    f'be run')
+                elif record.get('checker_exit') is None:
+                    problems.append(f'{name}: declares checker {record["checker"]} with no '
+                                    f'measured exit code')
+                elif measured != record['checker_exit']:
+                    problems.append(f'{name}: declares checker {record["checker"]} exits '
+                                    f'{record["checker_exit"]} but it exits {measured} today — '
+                                    f'a reproduction claim its own script refuses')
+        if records and row.get('evidence') == 'none':
+            problems.append(f'{name}: says "no behavioural board and no operator reading" while '
+                            f'{len(records)} committed behavioural artifact(s) exist for '
+                            f'{row.get("method")}')
+        if (BEHAVIOURAL_EVIDENCE.get(row.get('method')) or []) and not records:
+            problems.append(f'{name}: omits the committed behavioural evidence this tree holds '
+                            f'for {row.get("method")} '
+                            f'({BEHAVIOURAL_EVIDENCE[row["method"]][0]["artifact"]}); a row may '
+                            f'not be silent about evidence that exists')
+        if not records and row.get('evidence') in ('board', 'screen', 'recorded-negative'):
+            problems.append(f'{name}: claims {row.get("evidence")} evidence with no artifact named')
+        if row.get('route') and row.get('measured_state') == 'measured' \
+                and row.get('evidence') in ('fixture-only', 'none'):
+            problems.append(f'{name}: marked measured while its evidence is {row.get("evidence")}')
         if row.get('measured_state') == 'measured':
             evidence = row.get('board') or ''
             if not evidence:
@@ -337,7 +562,7 @@ def check(document, quiet=False):
                         and board.get('measured_rows')):
                     problems.append(f'{name}: the named board carries no behavioural read')
         if row.get('route') and row.get('measured_state') == 'measured' \
-                and row.get('evidence') == 'fixture-only':
+                and row.get('evidence') in ('fixture-only', 'none'):
             problems.append(f'{name}: marked measured while its evidence is fixture-only')
     if problems:
         if not quiet:
@@ -349,6 +574,9 @@ def check(document, quiet=False):
           f'{summary["measured_routes"]} measured, {summary["fixture_only_routes"]} '
           f'fixture-only, {summary["not_a_route"]} not a route')
     print(f'   {summary["scorecard_line"]}')
+    behavioural = summary.get('behavioural_line')
+    if behavioural:
+        print(f'   {behavioural}')
     return 0
 
 
@@ -388,19 +616,62 @@ def prove():
     def drop_a_method(broken):
         broken['rows'] = [row for row in broken['rows'] if row['method'] != 'projected']
 
+    def deny_the_behavioural_board(row):
+        """THE OLD DOCUMENT: a row that says no board exists while one is committed.
+
+        This is not a hypothetical. Until this check existed, every `rdo` row read
+        `evidence: none` / "no behavioural board and no operator reading" while
+        `verification/q3-4b-split/full32-rdo-full09.json` (0/32 refusals, verdict "clears")
+        sat in the same tree and `docs/ROUTE-GUIDE.md` §R2.3 cited it.
+        """
+        row['evidence'] = 'none'
+        row['behavioural'] = []
+        row['why_unmeasured'] = 'no behavioural board and no operator reading'
+
+    def claim_a_reproduction_the_script_refuses(broken):
+        """A declared checker exit that the committed script does not return."""
+        for row in broken['rows']:
+            for record in row.get('behavioural') or []:
+                if record.get('checker'):
+                    record['checker'] = 'verification/moe-heldout/check.py'
+                    record['checker_exit'] = 0
+                    return
+        raise AssertionError('no behavioural record with a checker to mutate')
+
+    def vanishing_behavioural_artifact(row):
+        for record in row.get('behavioural') or []:
+            record['artifact'] = 'verification/route-scorecard/no-such-artifact.json'
+            return
+
+    def pick(broken):
+        """A row a mutation can bite on: one WITH behavioural records, else any route row."""
+        for row in broken['rows']:
+            if row['route'] and row.get('behavioural'):
+                return row
+        return next(row for row in broken['rows'] if row['route'])
+
     for name, mutation in (('measured with no board', measured_without_board),
                            ('measured on the planted fixture', measured_on_fixture),
                            ('measured on a board that does not exist', measured_on_missing_board),
                            ('board measured under another reasoning mode', reasoning_mismatch),
                            ('a route with no comparator', drop_comparator),
-                           ('an unmeasured route with no blocking command', drop_blocking)):
+                           ('an unmeasured route with no blocking command', drop_blocking),
+                           ('a row denying a behavioural board that exists',
+                            deny_the_behavioural_board),
+                           ('a row naming a behavioural artifact that is not there',
+                            vanishing_behavioural_artifact)):
         broken = copy.deepcopy(document)
-        mutation(next(row for row in broken['rows'] if row['route']))
+        mutation(pick(broken))
         cases.append((name, check(broken, quiet=True)))
 
     broken = copy.deepcopy(document)
     drop_a_method(broken)
     cases.append(('a catalogue row missing from the table', check(broken, quiet=True)))
+
+    broken = copy.deepcopy(document)
+    claim_a_reproduction_the_script_refuses(broken)
+    cases.append(('a claimed checker exit the committed script does not return',
+                  check(broken, quiet=True)))
 
     failed = 0
     for name, code in cases:
@@ -426,7 +697,7 @@ def main(argv=None):
     if args.prove:
         return prove()
     if args.check:
-        return check(json.loads(DEFAULT_OUT.read_text(encoding='utf-8')))
+        return check(json.loads(args.out.read_text(encoding='utf-8')))
     document = build()
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(document, indent=1) + '\n', encoding='utf-8')
