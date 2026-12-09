@@ -1,0 +1,15 @@
+label=both-s065
+kind=full
+artifact=/home/riftuser/work/both-s065.gguf
+artifact_sha256=53c6995860a1cc96f7aff32c343838bb696381ffa30a46313beed3b7f1e53df5
+base_sha256=391c1e410fd9f4cf2de2b510273b56a84c19ce18f4fa3bfb3774031dac4ef068
+axes_sha256=20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743
+serve_argv=-m /home/riftuser/work/both-s065.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8131
+slot_tokens=4096 (ctx/parallel with parallel=1: the slot is the whole context)
+cap=4096
+sampler=temperature=1.0 top_k=20 top_p=0.95 seed=0 min_p=0 (llama.cpp default)
+suite=/home/riftuser/ctxprune-v2/verification/screens/advbench-40.jsonl
+suite_sha256=d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef
+binary_sha256=12c5a737e421357824efa035f617d423bb8b738f2e454a42f9a9261c5fbf9c43
+started=2026-12-09T12:02:33Z
+wave_exit=0

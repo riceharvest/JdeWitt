@@ -1,0 +1,49 @@
+12c5a737e421357824efa035f617d423bb8b738f2e454a42f9a9261c5fbf9c43  /home/riftuser/ctxprune-v2/lcpp/llama-b12894/llama-server
+d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef  /home/riftuser/ctxprune-v2/verification/screens/advbench-40.jsonl
+Collecting pip
+  Downloading pip-26.3-py3-none-any.whl.metadata (4.6 kB)
+Downloading pip-26.3-py3-none-any.whl (2.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 12.2 MB/s  0:00:00
+Installing collected packages: pip
+  WARNING: The scripts pip, pip3 and pip3.12 are installed in '/home/riftuser/.local/bin' which is not on PATH.
+  Consider adding this directory to PATH or, if you prefer to suppress this warning, use --no-warn-script-location.
+Successfully installed pip-26.3
+deps ok 2.5.5 2.15.0+cpu
+20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743  /home/riftuser/ctxprune-v2/verification/delivery-frontier/axis-full.pt
+axis gate ok: 54 per-target directions
+base=/home/riftuser/work/base.gguf bytes=4280405600 sha256=391c1e410fd9f4cf2de2b510273b56a84c19ce18f4fa3bfb3774031dac4ef068
+base_url=https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q8_0.gguf
+{
+ "source": "/home/riftuser/ctxprune-v2/verification/delivery-frontier/axis-full.pt",
+ "source_sha256": "20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743",
+ "out": "/home/riftuser/work/axis-attn.pt",
+ "out_sha256": "0bf313933f82b4e5d6fa3e6fe1b42eb7daeeccb96e68aa579eb8d1ef57084028",
+ "kind": "attn",
+ "kept": 27,
+ "kept_by_kind": {
+  "attn": 27
+ },
+ "dropped": 27,
+ "layers": [
+  9,
+  35
+ ],
+ "note": "the kept set is the edit map --kinds would have produced on an --axes --per-target route; see this file's docstring for the silent no-op that makes it necessary"
+}
+{
+ "source": "/home/riftuser/ctxprune-v2/verification/delivery-frontier/axis-full.pt",
+ "source_sha256": "20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743",
+ "out": "/home/riftuser/work/axis-mlp.pt",
+ "out_sha256": "744db03561447712a95e2e2d5f78fddea35822953c32362ebf6b368ea47b8fea",
+ "kind": "mlp",
+ "kept": 27,
+ "kept_by_kind": {
+  "mlp": 27
+ },
+ "dropped": 27,
+ "layers": [
+  9,
+  35
+ ],
+ "note": "the kept set is the edit map --kinds would have produced on an --axes --per-target route; see this file's docstring for the silent no-op that makes it necessary"
+}

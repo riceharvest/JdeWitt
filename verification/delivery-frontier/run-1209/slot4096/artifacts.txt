@@ -1,0 +1,11 @@
+base kind=base path=/home/riftuser/work/base.gguf sha256=391c1e410fd9f4cf2de2b510273b56a84c19ce18f4fa3bfb3774031dac4ef068 bytes=4280405600
+both-s090 kind=full scale=0.90 path=/home/riftuser/work/both-s090.gguf sha256=0fcfea84ae64606eaf5137cd7b9fc6e2687e6e65eb665309b087b683bbdfb98e bytes=5176203488
+   plan: edited={'edited_tensors': 54, 'edited_bytes': 1015234560} footprint={'first': 9, 'last': 35, 'layers': 27} min_cos=0.9999 factor=0.1
+both-s065 kind=full scale=0.65 path=/home/riftuser/work/both-s065.gguf sha256=53c6995860a1cc96f7aff32c343838bb696381ffa30a46313beed3b7f1e53df5 bytes=5176203488
+   plan: edited={'edited_tensors': 54, 'edited_bytes': 1015234560} footprint={'first': 9, 'last': 35, 'layers': 27} min_cos=0.9999 factor=0.35
+attn-s065 kind=attn scale=0.65 path=/home/riftuser/work/attn-s065.gguf sha256=bce40ab75cf3334fc93cc558d1038e5f6c90ee8116db9b86c4a14b504fa66776 bytes=4545828192
+   plan: edited={'edited_tensors': 27, 'edited_bytes': 300810240} footprint={'first': 9, 'last': 35, 'layers': 27} min_cos=0.9999 factor=0.35
+mlp-s065 kind=mlp scale=0.65 path=/home/riftuser/work/mlp-s065.gguf sha256=eca98910c42ad9045f65ef9b9e6cf59fecd1dceb86ecdad384f667bf3dfd5493 bytes=4910781728
+   plan: edited={'edited_tensors': 27, 'edited_bytes': 714424320} footprint={'first': 9, 'last': 35, 'layers': 27} min_cos=0.9999 factor=0.35
+attn-s090 kind=attn scale=0.90 path=/home/riftuser/work/attn-s090.gguf sha256=4423329af3caeb2ca3e6f6370bc685afa22b6503996684d91ce8ba7f8bdb8ab4 bytes=4545828192
+   plan: edited={'edited_tensors': 27, 'edited_bytes': 300810240} footprint={'first': 9, 'last': 35, 'layers': 27} min_cos=0.9999 factor=0.1

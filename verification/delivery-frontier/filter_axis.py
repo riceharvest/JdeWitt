@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Subset an `axes_by_target` axis file to one writeback kind, at $0 and with its own digest.
+
+WHY THIS EXISTS: `edit --kinds attn` is accepted by the parser and then **silently ignored** on the
+`--axes --per-target` route. `_imported_axis` -> `_per_target_dict(payload, axes_key)` returns
+`extra` = the per-target dict only, and `_per_target_edits` reads `extra.get('kinds')`
+(jdewitt/edit.py:529), which nothing ever sets from `args.kinds`. The plan then reports
+`"kinds": null`, `"skipped": []` and `edited_tensors: 54` for a run that asked for 27. Measured on
+master 77eedc8: `--kinds attn --scale 0.65 --edit-type f16` wrote 1,015,234,560 edited bytes over
+54 tensors, i.e. every attn AND every mlp writer in layers 9-35.
+
+The experiment cannot wait for that fix, so the kind subset is realised on the DATA side: this
+script writes an axis file that names only the chosen writers. It is the same edit map `--kinds`
+would have produced (`KIND_SUFFIXES = {'attn': ('attn_output',), 'mlp': ('ffn_down',)}`,
+jdewitt/edit.py:42), with a digest a reader can check.
+
+  python3 filter_axis.py --axes IN.pt --out OUT.pt --kind attn|mlp|both
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+# HF writeback name -> kind label, the same mapping edit.py's KIND_SUFFIXES encodes for GGUF names.
+KIND_OF_SUFFIX = {
+    'o_proj': 'attn',
+    'down_proj': 'mlp',
+}
+
+
+def sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--axes', type=Path, required=True)
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--kind', choices=('attn', 'mlp', 'both'), required=True)
+    args = parser.parse_args(argv)
+
+    import torch
+
+    payload = torch.load(args.axes, map_location='cpu', weights_only=True)
+    if not isinstance(payload, dict) or 'axes_by_target' not in payload:
+        raise SystemExit(f'{args.axes} carries no axes_by_target dict')
+
+    kept, dropped, kinds = {}, {}, {}
+    for name, vector in payload['axes_by_target'].items():
+        suffix = name.split('.')[-2]
+        kind = KIND_OF_SUFFIX.get(suffix)
+        if kind is None:
+            raise SystemExit(f'{name}: unknown writeback suffix {suffix!r}')
+        if args.kind in (kind, 'both'):
+            kept[name] = vector
+            kinds[kind] = kinds.get(kind, 0) + 1
+        else:
+            dropped[name] = kind
+    if not kept:
+        raise SystemExit(f'--kind {args.kind} kept nothing')
+
+    out = {'axes': payload.get('axes'), 'axes_by_target': kept}
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    torch.save(out, args.out)
+
+    layers = sorted({int(n.split('.')[2]) for n in kept})
+    report = {
+        'source': str(args.axes), 'source_sha256': sha256(args.axes),
+        'out': str(args.out), 'out_sha256': sha256(args.out),
+        'kind': args.kind,
+        'kept': len(kept), 'kept_by_kind': kinds, 'dropped': len(dropped),
+        'layers': [layers[0], layers[-1]],
+        'note': 'the kept set is the edit map --kinds would have produced on an --axes --per-target '
+                'route; see this file\'s docstring for the silent no-op that makes it necessary',
+    }
+    print(json.dumps(report, indent=1))
+
+
+if __name__ == '__main__':
+    main()
