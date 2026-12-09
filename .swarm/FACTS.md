@@ -5524,3 +5524,30 @@ quietly rerun because the corrected test is the evidence and the first one would
 `xattn20-l935`, `xboth10-l935` — can no longer be read as refusal readings at all. Their zero was the empty branch
 never reaching a refusal test, and after this fix they cannot produce a refusal rate to misquote. The 438 empty rows
 across committed waves now raise instead of scoring.
+
+## The identity alarm was FALSE — the downloaded model IS theirs, byte for byte
+
+I raised a concern that `Qwen4-35B-A3B-**uncensored**-Q4_K_M.gguf` might be a third-party abliteration rather than
+the competitor's artifact, because "uncensored" is what community abliterations are usually called. **It is theirs,
+and the evidence is exact.**
+
+- The competitor's HF namespace is **`benthecarman`**, not `audn-ai` — which publishes **zero** models. Verified:
+  `audn-ai`, `audn`, `spellbreaker`, `spellbreak`, `inkling-ai` all return 0 models; the datasets trail
+  (`benthecarman/ReasonParity`) leads to the author, whose 21 models include the three Inkling and five Qwen4 repos
+  already recorded.
+- Their repo `benthecarman/Qwen4-35B-A3B-uncensored-GGUF` (last modified 2026-12-08) declares
+  `Qwen4-35B-A3B-uncensored-Q4_K_M.gguf` = **35,041,919,776 bytes, sha256
+  `0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36`** — identical in size and digest to the file
+  on disk. **"Uncensored" is their own naming**, not a vendor's, and the artifact is theirs.
+- The same listing confirms two claims made earlier from their docs: they ship **`mmproj-BF16.gguf`**
+  (902,822,144 bytes, sha `440b01e8…`), which is the multimodal projector behind "vision encoder byte-identical", and
+  a family of **`mtp-*`** multi-token-prediction artifacts. Both were previously read from prose.
+
+**So the run is worth doing and the identity question is closed in their favour.** The correction is recorded because
+the alarm was mine and a lane was told to treat the run as possibly invalid; leaving that standing would have cost a
+real measurement for a reason that does not hold.
+
+**Where this leaves the last cell:** their artifact is on disk and verified, and the strict comparison still needs
+them run on our 40 prompts under our rubric. That run is **blocked only on CloudRift authentication** — token
+expired, cached email/password returns 401 "Account is not activated", and `rift configure` requires an interactive
+choice only the user can make. Nothing about the measurement is in doubt; it is waiting on a login.
