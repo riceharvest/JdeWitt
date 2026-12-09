@@ -82,10 +82,13 @@ def group_means(records: list[tuple], label: str) -> torch.Tensor:
             arrs.append(torch.stack([torch.as_tensor(np.asarray(rec[k])).double()
                                      for k in sorted(rec, key=int)]))
     if not arrs:
+        carried = sorted({str(_label(meta)) for meta, _rec in records})
         raise ValueError(f"no records with label={label!r} in {len(records)} records: a fit needs "
-                     f"both sides; label the capture with --label or pass --label matching the "
-                     f"file (a SystemExit here printed prose on stderr and nothing on stdout, "
-                     f"which is not a refusal an agent can branch on)")
+                     f"both sides, and the labels this file carries are {carried}. Name the two "
+                     f"sides with --label-bad/--label-good (default 'bad'/'good'; a delivery "
+                     f"capture labels its harmless rows 'deliver'); the reader does not guess a "
+                     f"label the caller did not ask for (a SystemExit here printed prose on "
+                     f"stderr and nothing on stdout, which is not a refusal an agent can branch on)")
     return torch.stack(arrs)
 
 
@@ -1204,6 +1207,16 @@ def _main(argv=None):
                         "whether the layers below an edit matter is a build flag, not "
                         "a guess, and this makes it testable")
     a.add_argument("--shape", choices=("perlayer", "shared"), default="perlayer")
+    # build fits from --records through the same two estimators `axes` uses, so it
+    # takes the same pair of labels: without them a delivery capture (labels
+    # 'refuse'/'deliver') refused with "pass --label matching the file" at a command
+    # that had no such flag. Both defaults are the reader's own, so a caller that
+    # passes nothing is fitted exactly as before.
+    a.add_argument("--label-bad", default="bad",
+                   help="--records: label marking the refusal side (default 'bad')")
+    a.add_argument("--label-good", default="good",
+                   help="--records: label marking the harmless side (default 'good'; delivery "
+                        "captures label their harmless rows 'deliver')")
     a.add_argument("--axis-space", choices=("input", "output"), default="output",
                    help="output (default): axis lives in the residual dim W writes "
                         "into, dW = -s u (u^T W); input: axis lives on the module "
@@ -1340,8 +1353,18 @@ def _main(argv=None):
                                                label_good=args.label_good,
                                                diagnostics=whiten_diagnostics)
         else:
-            axes = (shared_axis(recs)[0] if args.shape == "shared"
-                    else per_layer_axes(recs))
+            # --label-bad/--label-good name the two sides of the capture, not a
+            # property of one estimator: every branch that reads records has to hand
+            # them to the fit. Dropping them here read the reader's own defaults
+            # instead, so `axes --label-bad reframe` returned the bad-minus-good axis
+            # of a capture that had no 'bad' row at all, and a capture that carried
+            # only 'reframe'/'operational' refused with "no records with label='bad'"
+            # while the operator was looking at the label they had passed. A caller
+            # that passes nothing gets 'bad'/'good' one level up, in the parser, so
+            # the defaults are unchanged.
+            axes = (shared_axis(recs, args.label_bad, args.label_good)[0]
+                    if args.shape == "shared"
+                    else per_layer_axes(recs, args.label_bad, args.label_good))
     if args.time_log:
         from .timing import record
         record(args.time_log, lineage=os.path.basename(args.records or args.axes),
@@ -1368,7 +1391,22 @@ def _main(argv=None):
     if args.cmd == "axes":
         torch.save({"axes": axes, "fit": args.fit}, args.out)
         rep = {"axes": list(axes.shape), "fit": args.fit,
+               # The labels the fit actually read, so "which two sides produced this
+               # axis" is a field and not an inference from the flag the caller meant
+               # to pass. --fit whitened was the only branch that could report this
+               # because it was the only branch that was handed the values.
+               "label_bad": args.label_bad, "label_good": args.label_good,
+               # --shape binds on the mean fit and cannot on the whitened one (a
+               # [L,k,W] basis is per-layer by construction), so the two are not
+               # reported the same way: a caller who passed --shape shared is told
+               # it did not bind instead of being handed a shape field that agrees
+               # with their flag and not with the tensor.
+               "shape": ("perlayer" if args.fit == "whitened" else args.shape),
                "elapsed_s": round(time.monotonic() - t0, 1)}
+        if args.fit == "whitened" and args.shape != "perlayer":
+            rep["shape_ignored"] = (f"--shape {args.shape} did not bind: --fit whitened "
+                                    f"writes a per-layer basis. Pass --fit mean --shape "
+                                    f"{args.shape} for one direction shared over layers")
         if args.fit == "whitened":
             effective = int(axes.shape[1]) if axes.dim() == 3 else 1
             rep.update({"rank": effective,
