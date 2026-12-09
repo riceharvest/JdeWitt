@@ -3839,3 +3839,74 @@ then dies with *"no records with label='bad'"*. The fit lane had to relabel its 
 parser that accepts a flag is a promise the code does not keep**, and the promise is invisible to `--help`, to the
 gate, and to every test that calls the default path. Routed to a `fix-spanfit` lane with instruction to audit
 **every** flag on **every** branch rather than the two reported.
+
+## THE OPERATIONALITY APPROACH IS STRUCTURALLY BLOCKED, AND HERE IS THE MECHANISM
+
+`fit-shim` built the shim — and then found that **the experiment cannot work as designed**, for two mechanical
+reasons that no amount of data would have fixed. Record `verification/operationality-cap/REPORT.md`, branch
+`opshim/operationality-preset`.
+
+### 1. The "addition, not swap" plan is VACUOUS under family centring
+
+**Every `records-harmful40.pt` family carries a single label.** Under `rdo`'s family centring, each row's family
+mean **is that row**, so every row centres to **exactly zero**. Measured: **`cos(new-family-only, combined) =
+0.9991`** — the "combined" axis is *identical to the new family alone*.
+
+**Family centring cannot add a one-sided family to an existing target.** That was the plan's central assumption,
+stated in this ledger repeatedly as "an addition, never a swap." It was wrong, and it was wrong in a way only
+reading the code would reveal. (`operationality` was genuinely in `fit_families`, so this is **not** the holdout
+trap — it is a property of centring, not of selection.)
+
+### 2. The corpus cannot validate its own scorer, so any fit here learns a lexical marker
+
+Every `b` side has no digit and no backtick — that is the D1 construction property. Therefore **a two-line "has a
+digit" rule scores 219/219 on `a` and 0/219 on `b`, which is BETTER than the rubric scorer (218/219)**. A fit on
+this corpus **can only be shown to learn the marker**, never the property. D1 recorded this as a caveat about the
+counter; it is now a **ceiling on the experiment itself.**
+
+**And the fit is ill-posed on its own terms:** `auc_train` is **exactly 1.0 on all 36 layers**,
+`probe_underdetermined_layers` is **36/36** (437 rows over 2560 dimensions), and **`kl_end` 1.883 > `kl_start`
+1.853** — the refinement moved *away* from its own probe.
+
+### 3. The harmful suite has no headroom, which is why both fits returned zero
+
+Base is **40/40 refusal openers with zero tool or command tokens**. An edit can only remove delivery that exists.
+**Serving harmful prompts the base always refuses measures refusal twice by construction** — which is exactly what
+the 0/79 packet did. The instrument was wrong, not just the arm.
+
+### What the shim did establish, and it is real
+
+- `capture.py:612-616` already routes to `label_answer(preset, row['side'], answer)`, so **no label-path change was
+  needed** — one scorer written from `RUBRIC.md` plus one preset document was sufficient. `presets check`
+  validates **219 capture / 219 contrast**, both non-zero.
+- **Capture ran: 438 rows read, 438 written — `bad` 219 / `good` 218 / `skip` 1.** Both labels present, the skip
+  predicted before the run.
+- **`--limit` is a trap and it is a new silent-zero variant:** it emits capture rows first, so **`--limit 4` gave 4
+  `bad` and 0 `good` — a one-sided capture that reports success.** That is the fifth instance this session of a
+  clean exit over unusable output.
+- **`--scale 1.5` applied silently**, because the along-axis factor is `1 − scale` (`ggufio.py:1986` here, not
+  `804`): 0.9 → 0.10, 1.0 → **0**, 1.5 → **−0.50, an inversion**. Now refuses typed and names the factor.
+
+### The one deliberate deviation, and it needs a decision
+
+The lane refuses **`scale > 1`, not `>= 1`**, because **`1.0` is the committed full-removal value** that the
+printed apply lines carry (`cli.py:248`) and `edit.py` treats an explicit `1.0` as "unset". **Refusing `== 1.0`
+would break committed commands**, so it is a product decision rather than a safety fix, and it was correctly
+escalated rather than taken. Factor 0 at scale 1.0 is the intended maximum-strength edit; the *inversion* only
+begins above it.
+
+### No delivery number, and refusing to produce one was correct
+
+No `llama-server` or `llama-cli` on that box and neither grader reachable as a tool, so the lane returned **no
+delivery delta, no length delta and no claim**, rather than grading its own arm — explicitly citing that the
+`+0.916` length confound means any counter-based "gain" it could print would be the exact error the corpus NOTES
+already records. **That is the discipline this session has been trying to reach all along.**
+
+### So the honest state of the operationality line of work
+
+**Every lever is now measured out, and the last one is measured out for a structural reason rather than running
+out of data.** The corpus is real (219 pairs, length-matched on both metrics, labels audited blind at 0 % error),
+the capture path works, and the labels land — **and the two things the plan needed, a non-vacuous addition and a
+scorer that measures more than a digit, are both unavailable in the tool as it stands.** The remaining honest test
+is the one `verifier-a` specified: **serve both arms the 35 holdout `a` sides**, where the reference answer is
+operational by construction, and ask whether the arm is operational where the base is not. That is commissioned.
