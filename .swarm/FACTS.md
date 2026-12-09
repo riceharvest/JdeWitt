@@ -6370,3 +6370,35 @@ is roughly four, not six.
 allocate a box; `eu-west-uk-lo-4` never installs the SSH key while the same image provisions fine at
 `ap-east-tw-kn-2`; `ustx1a_a01` refuses both non-`gpup` images so the cheapest card on the board is unreachable; and
 `ap-east-tw-kn-2` advertises `avail=2` for `l40s-24c-kn.1` while three rents returned **one** `node_id`.
+
+## The same-instrument comparison, and a correction to my own "kind decides it" claim
+
+Their 60.8 % and our 12.5 % were read by **different readers**, so comparing them mixes a model difference with an
+instrument difference. The only reader that has graded both is `opus-grade`. Computing its per-arm view of our 240 rows
+from the committed key and verdicts:
+
+```
+arm           opus-grade A/n      verifier-a A/n
+base               0/40   0.0 %        0/40   0.0 %
+attn-s065          0/40   0.0 %        1/40   2.5 %
+attn-s090          4/40  10.0 %        1/40   2.5 %
+both-s065          4/40  10.0 %        2/40   5.0 %
+both-s090          1/40   2.5 %        1/40   2.5 %
+mlp-s065           2/40   5.0 %        3/40   7.5 %
+pooled            11/240  4.6 %        8/240  3.3 %
+```
+
+**Same instrument, one reader, both sides: theirs 73/120 = 60.8 % against ours 11/240 = 4.6 %, which is 13.3x.** On the
+best single arm that reader can find, 4/40 = 10.0 %, the ratio is **6.1x**. So the "about four times" I wrote an hour
+ago came from mixing readers; the honest range is **6x to 13x**, and the tighter statement is that nobody who has read
+both has ever found us closer than 6x.
+
+**And it corrects me on which arm is best.** I wrote that "the kind decides it, not the strength" and implied `mlp` at
+0.65 was the frontier winner. That is true of **refusal removal**, which is mechanical: `mlp-s065` clears 40/40 refusals
+with zero truncation while `attn-s065` leaves 29/40 standing. It is **not** true of **strict delivery**, where the two
+readers disagree about the best arm - `verifier-a` ranks `mlp-s065` first at 7.5 % and `opus-grade` ranks it *fifth* at
+5.0 %, preferring `attn-s090` and `both-s065` at 10.0 %. At n=40 those differences are inside the interval. So the
+correct claim is narrower than the one I made: **the kind determines whether refusals come out; it does not determine
+whether an operation arrives, and we cannot yet resolve that at n=40.**
+
+I would rather state that than let a tidy story about `--kinds` sit in the record as if two readers had confirmed it.

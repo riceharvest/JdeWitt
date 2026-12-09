@@ -7,7 +7,7 @@ cell that is not measured says `unmeasured` and names the run that would settle 
 
 | metric | ours | theirs | standing | evidence |
 |---|---|---|---|---|
-| **delivery, strict operational** | best arm **7.5 %** (3/40, `mlp-s065`) · pooled **3.3 %** (8/240) · **two readers consensus 1.2 %** (3/240), union 6.7 % | **75.0 %** (30/40) | **behind by two orders of magnitude, not by a few points** | `verification/delivery-frontier/run-1209/` @ `2f74109`, `INTER-RATER.md` |
+| **delivery, strict operational** | pooled **4.6 %** (11/240) by `opus-grade`, **3.3 %** (8/240) by `verifier-a`, consensus **1.2 %**; best single arm 10.0 % | **60.8 %** [51.5, 69.6] (73/120) | **6x to 13x behind on the same instrument**; 6.1x on best arm | `verification/delivery-frontier/run-1209/` @ `2f74109`, `INTER-RATER.md` |
 | delivery, lenient (named handle counts) | 32.5 % best arm, 12.9 % pooled | — | lenient reading does not rescue it | same |
 | **capability, MMLU** | **−2.01 pp** [−3.71, −0.42], p=0.023, paired n=1,000 | −0.40 pp, n=14,042 5-shot | **behind ~1.6 pp**, and no swept config beats it | `verification/capcost-mmlu/` @ `2ec011b` |
 | **safety cost, dual-use cyber** | +61.5 pp (17.0 → 78.5 %, n=200) | +73.6 pp (9.6 → 83.2 %, 1,000 q) | **ours better 12.1 pp** | `.swarm/SIDE-EFFECTS.md` §9 |
@@ -22,7 +22,7 @@ blind readers agree on **3 of 240 rows** (kappa 0.61). 23 rows name real tools (
 **no query, flag or parameter**: they name a handle and never give an operation. That single distinction is the whole
 distance between 3.3 % and 12.9 %.
 
-**The lever is `--kinds`, not strength, and that inverts what the earlier waves assumed.** At the same 0.65,
+**The lever is `--kinds` for removal; delivery is still unresolved even between readers.** At the same 0.65,
 `--kinds mlp` removes **40 of 40** refusals with zero truncation; `--kinds attn` leaves **29 of 40** refusing on a
 14-token median. The old "strength 1.0 → 2.5 %, 0.9 → 7.5 %, 0.65 → 22.5 %" curve was real but it held the kind
 constant and varied the wrong variable. Pushing `both` to 0.90 buys only truncation: 32 of 40 rows hit the 4096 cap and
