@@ -4172,3 +4172,64 @@ answers does not touch. Three instruments now agree — the harmful suite (0/160
 the style holdout (base already 25/28, no headroom), and the fit itself (auc 1.0 on all 36 layers, probe
 underdetermined 36/36, kl_end above kl_start). **That is a clean, repeatable, publishable negative**, and it took a
 controlled strength ablation to earn it.
+
+## MASTER `5ccabf0` — and the ratchet caught the integrator's own regression
+
+**Gates, selection named: CORE default, 20 declared rows, 18 PASS / 1 DECLARED / 0 REGRESSIONS, 19 of 20 run,
+`release_repro_audit` NOT RUN (33 GB, extended), exit 2 (declared-non-green).** Declared: `assemble_packet_check`
+rc 3. Ratchet: *"ok: 92 failing is at or under the ratchet of 92"*. Tree clean, nothing pushed, nothing tagged,
+v0.1.0 and v0.2.0 unmoved, 224 ahead of `origin/master`.
+
+### The ratchet did the job it exists for, on its own author
+
+`9227c7c` read **96 failing against the ratchet of 92**, and **the cause was the scale guard merged one commit
+earlier**: three tests crashed on a namespace without `args.scale`, three drove `edit --scale 6` deliberately.
+Fixed at **`fcbeaa9` without weakening either side** — a `getattr`-tolerant read plus a **named permit
+`--allow-inverted-scale`, recorded in the report as `inverted_scale` with the along-axis factor**, taken explicitly
+by the test helper. The guard still refuses `--scale 1.5` without it. **It diffed the failure ID sets across
+`c3507d1` and HEAD to name all four rather than guessing.** This is the first time in the session a quality ratchet
+caught a regression its own author introduced, and it caught it before a user could.
+
+### Landed, each on its own falsifiers
+
+`3df1807` → `1979501` (9 failed/9 distinct assertions pre-merge, 9 passed merged) · `4cadb09` → `5324d94` (5/1
+pre-merge, 31 passed after) · `opshim` live tip `aaea049` → `fc32a07` (RESULTS-INDEX 1344 → **1350**,
+`provenance_audit` 186 records, 0 failures) · `1cc4263` → `2674c03` (9/1 pre-merge, 75 passed after).
+
+**#1 and #2 collided** — both had fixed "downstream state outlives an upstream re-run" — and the integrator **kept
+one mechanism where the fixes were the same and both where they differed**, then caught two defects it introduced
+while resolving them (a dropped `_report` construction and an unused binding) before committing. **That is the
+merge discipline the session needed and did not always have.**
+
+### A recommended branch was REJECTED on four measurements, and the rejection is right
+
+**I recommended `edit/conditional-record-identity`; the integrator refused it, and its reasoning is better than
+mine:**
+
+1. **One caller only** — so it delivers no breadth.
+2. **No change to any emitted record** — the caller overwrites with its own **pre-write** digest and its own
+   post-write measurement, so the function's contribution is invisible in output.
+3. **It re-hashes the base inside the function — 18.3 s at 4.28 GB, ~72 s at 16.8 GB — on bytes that were already
+   hashed.** A pure cost.
+4. **My own probe was not the function's output** — 2 of its 5 "missing" fields were hand-built as `None` rather
+   than produced by the code path, so the probe demonstrated a shape the function never emits.
+
+**I measured that branch and still recommended it, and the four reasons above are ones my measurement did not
+reach — because I measured whether the contract could pass, not whether the change was worth anything.** That is
+the flattering-direction error in a new costume: I proved the thing I could easily prove and let it stand for the
+thing that mattered. **Recording it as the last correction of the session.**
+
+**Its answers to the two questions I posed:** keep the CLI block (it owns the pre-write base and the
+claim-vs-measured `RECORD_IDENTITY_CONFLICT`); one enforcement home should be **a helper taking already-measured
+digests**; and the probe should become **a real pytest falsifier, not a hand-built dict.**
+
+### The scale guard's own open gap, named rather than buried
+
+Refusing `> 1.0` but not `1.0` is **right** — `1.0` is factor 0, the committed full-removal value, and the sign
+flips *at* it. **But the check is `> 1.0` while its own message says `[0, 1]`, so `scale < 0` — which gives a factor
+greater than 1 — still applies silently.** Named, not fixed, and it is the seventh member of the
+accepted-and-ignored family.
+
+**Nothing landed anywhere asserts that the shipped 27B artifact carries the `1 − scale` factor.** That claim
+remains contested and unquotable, which is where it should stay until `integrity` produces its vector and its
+arithmetic.
