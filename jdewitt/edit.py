@@ -1587,7 +1587,7 @@ def conditional_edit(args, artifact, spec_path):
     spec = ConditionalSpec.from_dict(json.loads(Path(spec_path).read_text()))
     destination = _out_path(args, artifact['path'])
     result = export_and_verify(artifact['path'], destination, spec)
-    return {
+    report = {
         'schema': SCHEMA,
         'command': 'edit',
         'mode': 'apply',
@@ -1603,3 +1603,14 @@ def conditional_edit(args, artifact, spec_path):
                   'there is no storage type to choose',
                   'byte-exact revert is snapshotted bytes, not a quantiser round trip'],
     }
+    # The record contract (``require_record_identity``) applies to this operator too: an
+    # apply record that cannot name the base digest and the bytes it wrote is not
+    # evidence. ``artifact`` is the caller's own ``_artifact_view`` dict, so filling
+    # ``base_sha256`` here reaches the record the CLI publishes; the two output fields are
+    # also stated locally so this function is contract-complete on its own.
+    _attach_output_identity(report, result)
+    # ``runtime_block`` is the same block ``plan_edit`` publishes, so this record names the
+    # interpreter and BLAS the bytes came from instead of assuming the default one.
+    report['runtime'] = runtime_block()
+    require_record_identity(report)
+    return report
