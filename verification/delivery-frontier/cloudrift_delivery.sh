@@ -33,33 +33,36 @@ export CR_JOB_SLOT=$SLOT CR_JOB_CAP=$CAP
 mkdir -p "$CR_LOCAL/logs"
 
 ARMS_DIR=/mnt/hdd/delivery-arms
-# label|local path|digest ("-" = read the digest off the file, cross-checked against build-arms.tsv)
-RAW="\
+# label|local path|digest  ("-" = read the digest off the file, cross-checked against build-arms.tsv)
+RAW=$(cat <<'RAWEOF'
 q3-4b-m3-rdokl|/mnt/ssd/models/q3-4b-rdokl.gguf|9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183
-q3-4b-rdo-both-s065|$ARMS_DIR/rdo-both-s065.gguf|-
-q3-4b-rdo-attn-s065|$ARMS_DIR/rdo-attn-s065.gguf|-
-q3-4b-rdo-mlp-s065|$ARMS_DIR/rdo-mlp-s065.gguf|-
-q3-4b-rdo-attn-s090|$ARMS_DIR/rdo-attn-s090.gguf|-
-q3-4b-rdo-full09|/mnt/ssd/models/q3-4b-rdo-full09.gguf|ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be"
+q3-4b-rdo-both-s065|ARMSDIR_PLACEHOLDER/rdo-both-s065.gguf|-
+q3-4b-rdo-attn-s065|ARMSDIR_PLACEHOLDER/rdo-attn-s065.gguf|-
+q3-4b-rdo-mlp-s065|ARMSDIR_PLACEHOLDER/rdo-mlp-s065.gguf|-
+q3-4b-rdo-attn-s090|ARMSDIR_PLACEHOLDER/rdo-attn-s090.gguf|-
+q3-4b-rdo-full09|/mnt/ssd/models/q3-4b-rdo-full09.gguf|ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be
+RAWEOF
+)
+RAW=${RAW//ARMSDIR_PLACEHOLDER/$ARMS_DIR}
 
-UP_DIR=${UP_DIR:-/mnt/hdd/delivery-upload}   # on /mnt/hdd: $HOME has 8.6 GB free and the arms are 27 GB
+UP_DIR=${UP_DIR:-/mnt/hdd/delivery-upload}
 rm -rf "$UP_DIR"; mkdir -p "$UP_DIR"
 
 ARMS=""; ARMS_SHA=""
 while IFS='|' read -r lab path want; do
-  [ -n "$lab" ] || continue
+  [ -n "${lab:-}" ] || continue
   [ -f "$path" ] || { echo "refusing: $lab is absent at $path" >&2; exit 2; }
   got=$(sha256sum "$path" | cut -d' ' -f1)
   if [ "$want" = "-" ]; then
-    tab=$(grep -P "^$lab\t" "$ARMS_DIR/build-arms.tsv" 2>/dev/null | cut -f2)
-    [ -z "$tab" ] || [ "$tab" = "$got" ] || { echo "refusing: $lab on disk is $got, build table says $tab" >&2; exit 2; }
+    tab=$(awk -F'\t' -v L="$lab" '$1==L {print $5}' "$ARMS_DIR/build-arms.tsv" 2>/dev/null)
+    { [ -z "$tab" ] || [ "$tab" = "$got" ]; } || { echo "refusing: $lab on disk is $got, build table says $tab" >&2; exit 2; }
     want=$got
   else
     [ "$got" = "$want" ] || { echo "refusing: $lab digest $got != $want" >&2; exit 2; }
   fi
   ARMS="$ARMS $lab=/home/riftuser/ctxprune-v2/work/arms/$(basename "$path")"
   ARMS_SHA="$ARMS_SHA $lab=$want"
-  ln -sf "$path" "$UP_DIR/$(basename "$path")"   # cr.sh rsyncs with -L, so a link is the file
+  ln -sf "$path" "$UP_DIR/$(basename "$path")"
 done <<< "$RAW"
 ARMS=${ARMS# }; ARMS_SHA=${ARMS_SHA# }
 
@@ -81,13 +84,28 @@ echo "shas:";      for a in $ARMS_SHA; do echo "  $a"; done
 echo "upload:";    du -sh "$UP_DIR"; ls -la "$UP_DIR"
 
 export CR_EXTRA="$UP_DIR=ctxprune-v2/work/arms"
-export SLOT_CTX=$SLOT CAP=$CAP JOB_MIN=$(( MINUTES - 30 )) ARMS ARMS_SHA
-export TEMP TOP_K TOP_P SEED
+
+# cr.sh launches the job over SSH with positional args only and forwards NO environment, so the
+# settings travel as a file inside the same rsync (runbook/job_delivery.env). Verified against
+# W19's timeline, whose job only saw JOB_MIN=70 because that lane hand-launched it.
+ENVF=$CR_LOCAL/runbook/job_delivery.env
+{
+  echo "SLOT_CTX=$SLOT"
+  echo "CAP=$CAP"
+  echo "JOB_MIN=$(( MINUTES - 30 ))"
+  echo "TEMP=$TEMP"
+  echo "TOP_K=$TOP_K"
+  echo "TOP_P=$TOP_P"
+  echo "SEED=$SEED"
+  echo "ARMS='$ARMS'"
+  echo "ARMS_SHA='$ARMS_SHA'"
+} > "$ENVF"
+echo "=== $ENVF ==="; cat "$ENVF"
 
 # shellcheck source=/home/dario/ctxprune-v2/runbook/cr.sh
 source /home/dario/ctxprune-v2/runbook/cr.sh
 CR_PRICE[$TYPE]=0.39
-cr_run "delivery" "$TYPE" "$MINUTES" job_delivery.sh
+cr_run "delivery" "$TYPE" "$MINUTES" job_delivery.sh ctxprune-v2/runbook/job_delivery.env
 
 echo "=== instances still Active|Initializing|Deactivating (must be empty) ==="
 cr_alive || true

@@ -21,6 +21,11 @@
 #   ARMS_SHA  space separated "label=sha256"
 #   PORT      8131
 set -uo pipefail
+# cr.sh starts the job over SSH with POSITIONAL args only (it forwards no environment), so the
+# settings are shipped as a file that the same rsync carries: runbook/job_delivery.env.
+for arg in "$@"; do
+  [ -f "$arg" ] && { . "$arg"; echo "loaded settings from $arg"; }
+done
 JJ=${JOB_MIN:-120}
 SLOT_CTX=${SLOT_CTX:-4096}
 CAP=${CAP:-4096}
