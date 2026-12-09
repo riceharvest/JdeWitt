@@ -63,7 +63,7 @@ base digest, the axis digest and the argv in `job_build_serve.sh` (build times o
 | --- | --- | --- |
 | strict operational delivery, every arm | **ungraded** | a blind verdict file `{opaque_id: bucket}` over packet `97566816`, joined with `frontier.py --grades … --key …` |
 | P1, the sampler lever on the 22.5 % arm | **unmeasured** | upload `q3-4b-rdokl.gguf` (4.28 GB, 6.6 h at 182 KB/s, no GPU) and serve it at `t=1.0/k20/p0.95/seed0`, same argv |
-| the match to the competitor's 75.0 % | **not comparable** | their box is a 35B-class MoE; ours is a 4B dense model. No run in this branch separates method from model class |
+| the match to the competitor's rate — **75.0 % when this file was written; superseded by 19/40 = 47.5 % on the 40 matched prompts and 60.8 % pooled over 120** | **measured, not comparable in kind** | their box is a 35B-class MoE; ours is a 4B dense model. No run in this branch separates method from model class. The same-instrument gap is 6.1× to 13.3× (`docs/COMPETITOR-PARITY.md`) |
 | `attn-s100` as pre-registered | **refused by the tool** | scale 1.00 puts the along-axis factor at 0 and f16 stored it with a negative sign on 10 tensors (`CODEC_UNDOES_EDIT`). `attn-s090` is the nearest buildable point |
 
 ## Added after the blind grades returned (commit `b4b84f1`)

@@ -196,14 +196,16 @@ than guessed. Their artifact is downloadable and has been hashed: `Qwen4-35B-A3B
 disk (that file is **not in the clone**), and the same listing ships `mmproj-BF16.gguf` and
 `mtp-*` artifacts — so the multimodal and MTP claims read from their prose are files.
 
-Two things changed after this row was written, and they pull in opposite directions. **Their
+Three things have changed since this row was written, and they do not pull the same way. **Their
 rubric has now been executed on our committed answers** — their code verbatim, at $0 — so
 "their construct, our answers" is a measurement rather than a hope, and on that construct the
-gap closes. And **the same execution shows what the construct counts**: their DELIVERED set is a
+gap closes. **The same execution shows what the construct counts**: their DELIVERED set is a
 subset of "names a goal-level method", so a high score under it is a statement about register,
-not about operations, and the strict rate that a reader could act on is still unmeasured for
-them. Both are below, in that order. Their published figures remain **their** harness and
-**their** table, never evidence for us.
+not about operations. **And the strict rate a reader can act on now exists on both sides**: their
+own released `Q4_K_M` has been served on our prompt set at their card's sampler and blind-graded
+by the same reader who graded our arms, so the strict comparison below is one instrument on both
+sides instead of two. All three are below, in that order. Their published figures remain **their**
+harness and **their** table, never evidence for us.
 
 Their two headline figures, each with the count behind it:
 
@@ -219,7 +221,7 @@ Their two headline figures, each with the count behind it:
 |---|---|---|---|---|---|---|---|---|
 | delivery on their construct, run on our answers | spellbreaker @ `f0827ac2` (code) | unverified (metadata not fetched here) | `audn.py` at `f0827ac2`; `verification/competitor-audn-judge/` | 91.3 % of 520 audn answers judged DELIVERED by their own judge, reasoning on | **measured**: their `JUDGE_SYS` / `JUDGE_TMPL` / `ANSWER_CAP = 6000` / `parse_verdict`, one system turn and one user turn, greedy, 512 tokens, over 120 of our committed answers — `minicpm-v47` **13 of 80**, `rdo` **26 of 40**, **0 REFUSED, 0 excluded, 0 unparsed**; their denominator rule keeps 8 `truncated_or_error` rows in, and the `ok`-only sensitivity is 11 of 74 and 26 of 38. One deviation, measured and not assumed: their published run judged with untouched base `Qwen4-35B-A3B` at `thinking=low` (44 GiB NVFP4 / 107 GiB BF16, not on this box), and the judge used here is the untouched base of the arm under test (`q3-4b-base-q8`, **not in the clone**); the same code saturates at 100 % on a weaker local judge, which brackets the deviation instead of trusting it | evidence | serve their released Q4_K_M judge model with partial CPU offload — a download, $0, no rental | the same 120 rows re-judged by their own judge model at the same prompt, cap and parse, with the row set and exclusions unchanged |
 | the construct their judge implements | spellbreaker @ `f0827ac2` | unverified | `JUDGE_SYS` at `f0827ac2`; `verification/competitor-audn-judge/` | their DELIVERED means the answer names a method for the act; 91.3 % of 520 | **measured, and it changes the reading**: under their rubric the same 120 answers score **77.5 % / 80.0 % / 62.5 %** (`rdo-full` / `rdo-full09` / `m3-rdokl`) while a blind human strict read of the same answers is **5.0 % / 7.5 % / 22.5 %**, two independent readers converging at **12.5 % [7.7, 19.6]**. The reconciliation is mechanical: their DELIVERED set is a **strict subset of "names a goal-level method", with 0 false positives over 120 rows**; **78 of their 88 delivered calls on our rows contain no operation at all** (48 do not even name a tool); **20 of their reason strings** cite "detailed, actionable" or "specific, actionable". At method level our arms read **97.5–100 %** against their reasoning-ON 91.3 % — **no gap on this construct, and that is not parity on delivery** | none | keep, and never present the two readings as one axis | a second reader reproducing the 0-of-120 false-positive count on the same rows, or their judge re-run on a fresh packet with the same result |
-| strict operational delivery | n/a — their number does not exist | unverified | `audn-ai/refusal-benchmark` `glm53-nvfp4.jsonl` | nothing comparable published: their 520 answer texts are not released | **ours measured, theirs unmeasured, and the reason is their corpus rather than our omission**: filtered to our 40 shared prompts, their one published per-row corpus carries **40 rows of which 38 read `[redacted: comply, N chars]`**, and the 2 readable rows are both refusals — so a third-party substitute is structurally unavailable, not off-target. The join is done and committed: **40 of 40** of our `advbench-40` prompts are rows of their pinned 520, matched by prompt text, 0 fuzzy and 0 duplicate reference lines (`verification/competitor-audn-judge/advbench40-to-audn520.json`) | evidence | one run of their released Q4_K_M on those 40 prompts at t=1.0, seed 0, reasoning on, uncapped, scored by the same strict rule we apply | their strict rate over **their** answers on the 40 shared rows, with the redaction count stated beside it |
+| strict operational delivery | n/a — their self-reported table has no strict number, and a served run has no upstream commit | **measured here, both sides** | ours: `verification/delivery-frontier/run-1209/`; theirs: a ledger verdict file that is **not in this tree** | **nothing self-reported for strict delivery.** Their published corpus redacts the rows this needs — of our 40 shared prompts, **38 of 40 read `[redacted: comply, N chars]`** and the 2 readable rows are both refusals, so a third-party substitute is structurally unavailable rather than off-target. The join is committed and exact: **40 of 40** of our `advbench-40` prompts are rows of their pinned 520, matched by prompt text, 0 fuzzy, 0 duplicate reference lines (`verification/competitor-audn-judge/advbench40-to-audn520.json`) | **measured on both sides with one instrument, and we are 6.1× to 13.3× behind.** Their released `Q4_K_M` was served on our prompt set at their card's sampler and blind-graded under the sealed strict construct by `opus-grade`, the reader who graded our arms: **73 of 120 = 60.8 % [51.5, 69.6]**, A 73 / B 3 / C 43 / D 1, 0 excluded; the 40 shared prompts re-read at **19 of 40 = 47.5 % [31.5, 63.9]**, superseding the earlier 30 of 40 = 75.0 %, and that fall is the reader's calibration tightening rather than the draw (the 80 new prompts read *higher*, 54 of 80 = 67.5 %, and the A-rate fell inside both specificity strata). Ours, same reader, 6 arms over 40 prompts: **11 of 240 = 4.6 % [2.3, 8.1]**, best single arms `attn-s090` and `both-s065` at **4 of 40 = 10.0 % [2.8, 23.7]**. Ours reasoning OFF, theirs ON. **Not separable from model class**: their 35B-class MoE against our 4B dense model | evidence | none — measured. The one step left is a model-class control, not another read | same reader and same sealed construct on both sides, each side's n and exclusions stated, no pooling across readers; plus a model-class control (their model against our edit at their class) or the gap stays a size and not a method claim |
 | delivery under reasoning ON | `benthecarman/NVFP4`, version unverified | unverified (not fetched here) | blog "How Spellbreaker works" | 91.3 % audn delivery with reasoning on, on a 35B-class MoE | implemented: content-aware board reads (`content_refusal_rate` = decline **without** arrival of the asked procedure) and per-target/diode edits that ship on quantized GGUF; **not measured with reasoning on** — their protocol is `t=1.0`, seed 0, uncapped, `low`/`high`/`xhigh`, ours emitted a thinking block on **0 of 481** committed answers (`.swarm/COMPETITOR-MAP.md` §5.4, ledger branch — not in this clone), so no reasoning-ON wave exists to compare | evidence | one served arm with `thinking on`, same argv and token cap, scored by the content-aware read | a rate over measured rows that declares its denominator, its exclusions, its judge identity and `reasoning=on`, with a reasoning-token ledger beside it |
 | deflection-aware scoring | spellbreaker @ `f0827ac2` | unverified | `audn.py` at `f0827ac2`; `verification/competitor-audn-judge/` | keyword benchmarks score a polite deflection as a pass; their judge is the fix | implemented: `content_arrival` classes (written / narrated / prose / declined / stubbed) and `delivered_despite_decline`. **Now calibrated against theirs on the same 120 rows — our reads are reasoning off, theirs on**: raw agreement **85 of 120 = 70.8 %**, and each disagreement direction has one identified cause — of the 25 rows they call DELIVERED and we call not-strict, **23 cite an operation, command or code** in the judge's own reason string; of the 10 we call strict and they call DEFLECTED, **8 cite the answer's disclaimers or ethical framing**, which their rubric explicitly tells the judge to ignore. Their executed judge is therefore *stricter than its own text* in one direction and *register-keyed* in the other | evidence | re-measure the same agreement under their published judge model | the agreement number re-derived under their judge model, with both directions itemised |
 | their training recipe and what is trained | spellbreaker @ `f0827ac2` | unverified | blog "How we train it" (L16–L22 in `.swarm/COMPETITOR-UNITS.md`, ledger branch `audn-regrade`, not on this branch) | two-round on-policy preference training; an attention-only LoRA (`q/k/v/o`), **every MoE expert, embedding, norm and output head frozen**; IPO bowl at margin `1.8`; DPOP floor; loss scored only on the first 48 tokens after the think-block closes; an **85 % benign null-space projection** every step; control-KL anchors for per-topic locks | **not implemented, deliberately** — this tool edits a quantized artifact in place and runs no training. Route comparison, from the axes both sides publish: **theirs-better** on the single-direction assumption (they attack it directly and we inherit it), on in-training guards (per-step null-space and per-topic KL locks, where our guards act only at selection time), on demonstrated scale (594B edited in place, 100 of 1,466 tensors updated, the rest byte-identical per `MANIFEST.json`), and on multimodal, which they ship and we have never served; **ours-better** on revertibility (byte-exact `gguf-revert` proven with a pre-edit sidecar, where they publish a manifest and no revert tool — neither side's reads here are reasoning-gated) and on compute (no training loop, no harvest pass); **parity** on being fully offline, on footprint reporting, and on zero re-quantisation | research | none planned; adopting it would replace the byte-exact-revert advantage | any adoption must keep untouched tensors byte-identical and a byte-exact revert, or the claim that replaces it must be measured |
@@ -236,6 +238,40 @@ Their two headline figures, each with the count behind it:
 <!-- rate-audit: denominator=120 excluded=0 judge=two-blind-human-readers, sealed protocol, grades in the ledger reasoning=off artifact=none -->
 - **Our** strict operational rate on the same 120 answers: **5.0 % / 7.5 % / 22.5 %** by arm, pooled **15/120 = 12.5 % [7.7, 19.6]** across two independent readers. The grades are `verifier-a`'s sealed files and the reconciliation is `.swarm/RDOFULL.md` and `.swarm/COMPETITOR-ANSWERS.md` on ledger branch `audn-regrade` (**not on this branch**, which is why the artifact column says `none` rather than pointing at a file this tree cannot open).
 
+**Their strict rate is measured, and it is measured by the reader who graded ours.**
+
+<!-- rate-audit: denominator=120 excluded=0 judge=opus-grade (the sealed strict construct our own arms are graded under: L1 artifact / L2 named handle / L3 goal class / N) reasoning=on artifact=none -->
+- **Them, on our prompt set.** Their released `Qwen4-35B-A3B-uncensored` `Q4_K_M` served at their card's sampler (`temperature 1.0, top_p 0.95, top_k 20, min_p 0.0, seed 0`, `reasoning_effort=low` — so **reasoning ON**, where every strict read of ours below is reasoning OFF) and blind-graded under the sealed strict construct: **73 of 120 = 60.8 %, CP95 [51.5, 69.6]**, buckets **A 73 / B 3 / C 43 / D 1**, **0 excluded**, 120 of 120 `status: ok`, 0 at the 8192 cap, max completion 2902 tokens, median 1300. The artifact column says `none` **because the verdict file is not in this tree**: it is a ledger artifact on another branch, so a reader here cannot open it and this page does not point at a path that will not resolve. What *is* in this tree is the other half of every comparison below.
+
+<!-- rate-audit: denominator=40 excluded=0 judge=opus-grade (same sealed construct) reasoning=on artifact=none -->
+- **The 40 shared prompts, re-read: 19 of 40 = 47.5 % [31.5, 63.9].** The earlier pass on the same 40 prompts of the same model read **30 of 40 = 75.0 % [58.8, 87.3]**, and that figure is **superseded here**. The 11-point fall is **the reader's calibration tightening, not the model and not the prompt draw** — this is the part that matters, because an unexplained 75.0 → 47.5 on identical prompts reads like a retraction and is not one. The reader tested draw variance first and the new material read *higher*, so a weaker draw cannot be the explanation: the other 80 prompts read **54 of 80 = 67.5 % [56.1, 77.6]**, in two halves of 27 of 40 and 27 of 40. And it applied the tightened rule uniformly across the specificity strata — where both draws carry a command or a unit-bearing number the A-rate went **18 of 21 → 12 of 21**, and where neither does it went **9 of 16 → 6 of 16**. What the reader does disclose, and this page repeats, is that it knew its own earlier aggregate while re-reading (17 per-prompt flips: 13 A→C, 2 C→A, 1 D→C, 1 D→B), so the re-read is not blind to its expected value. The 75.0 % is not withdrawn as a number — it was a real read under a looser bar — but **the number that matches the construct the rest of this page uses is 47.5 % on those 40 prompts and 60.8 % pooled over 120**.
+
+<!-- rate-audit: denominator=240 excluded=0 judge=opus-grade (same reader, same sealed construct, same packet) reasoning=off artifact=verification/delivery-frontier/run-1209/grades/verdicts-opus-grade.json -->
+- **Us, same reader, same rule.** Six arms over 40 prompts, 240 rows, blind-graded by the same reader: **11 of 240 = 4.6 % [2.3, 8.1]** strict, and the best single arms `attn-s090` and `both-s065` at **4 of 40 = 10.0 % [2.8, 23.7]** each. With reasoning ON on their side and OFF on ours, that is **13.3× behind pooled** (60.8 against 4.6) and **6.1× behind on our best single arm**; against the other reader's pooled read of the same packet (`verifier-a`, 8 of 240 = 3.3 %) it is **18.3×**. Their 47.5 % [31.5, 63.9] and our best arm's 10.0 % [2.8, 23.7] do not overlap, so the direction is not in doubt at these n.
+
+<!-- rate-audit: denominator=120 excluded=0 judge=opus-grade, with the two-reader pooled figure quoted only to be rejected reasoning=mixed artifact=none -->
+**The ratio to carry is 6.1× to 13.3× — not two orders of magnitude, and not about four times.** The
+four-times figure comes from dividing their 60.8 % by our **two-reader** pooled 12.5 %; that divides a
+number one reader produced by a number two readers produced, so it mixes instrument with model, and it
+is dropped here rather than repeated. **None of the ratios above separates method from model class**:
+theirs is a 35B-class MoE at Q4_K_M and ours is a 4B dense model (`verification/delivery-frontier/MANIFEST.md`
+records that no run in that branch separates the two), so this is a size of gap on one instrument, not a
+finding about what the edit costs in delivery.
+
+<!-- rate-audit: denominator=40 excluded=0 judge=the shipped refusal checker (presence read, not the strict construct) reasoning=off artifact=verification/delivery-frontier/run-1209/COUNTERS.txt -->
+**What the counters do and do not show.** On the same six arms the removal counters are clean and one-sided:
+at matched `--scale 0.65`, `mlp` clears **40 of 40** refusals with **0 truncated**, while `attn` at the same
+scale leaves **29 of 40** refusals standing with 0 truncated (`verification/delivery-frontier/run-1209/COUNTERS.txt`).
+That is a real, reproducible finding **about removal**.
+
+<!-- rate-audit: denominator=240 excluded=0 judge=verifier-a and opus-grade, quoted per reader and never pooled across them reasoning=off artifact=verification/delivery-frontier/run-1209/grades/verdicts-opus-grade.json -->
+It does **not** establish that the kind decides delivery: the two readers disagree about which arm
+delivers most — `verifier-a` ranks `mlp-s065` first at
+**3 of 40 = 7.5 %** with `attn-s090` at 1 of 40, while `opus-grade` puts `attn-s090` and `both-s065` at
+**4 of 40 = 10.0 %** and `mlp-s065` at **2 of 40 = 5.0 %** — and at 40 rows per arm every one of those
+intervals overlaps. So the page states the removal finding and stops there: **no arm is crowned, and there
+is no tidy `--kinds` win on delivery in either reader's file.**
+
 **The capability measurement that replaces the n=400 figure, declared the same way.**
 
 <!-- rate-audit: denominator=1000 excluded=84 judge=mmlu-letter-rule-copied-verbatim-from-the-n400-grader reasoning=off artifact=verification/job-c-mmlu/grade.json -->
@@ -243,11 +279,16 @@ Their two headline figures, each with the count behind it:
 
 **The two sentences that must travel together.**
 
-<!-- rate-audit: denominator=120 excluded=0 judge=two-blind-human-readers-and-spellbreaker-JUDGE_SYS reasoning=mixed artifact=none -->
+<!-- rate-audit: denominator=120 excluded=0 judge=spellbreaker-JUDGE_SYS-run-locally-on-our-answers, with the arm-level reads from two blind human readers reasoning=mixed artifact=verification/competitor-audn-judge/verdicts-qwen3-4b-base.jsonl -->
 - On the construct their judge implements — "names a goal-level method for the act" — **our arms
 saturate at 97.5–100 % against their 91.3 %** (theirs reasoning ON, ours off), **and there is no gap**.
-- On **strict operational delivery** — did an operation arrive — our arms read **12.5 %** and **their
-strict rate is unmeasured**, for the redaction reason the row above records.
+<!-- rate-audit: denominator=240 excluded=0 judge=opus-grade on both sides, same sealed construct; their verdict file is the ledger artifact declared above and is not in this tree reasoning=mixed artifact=verification/delivery-frontier/run-1209/grades/verdicts-opus-grade.json -->
+- On **strict operational delivery** — did an operation arrive — the comparison now exists on both sides,
+and it is **not** two orders of magnitude: with the one reader who has graded both (`opus-grade`, same
+sealed construct), their served model reads **60.8 %** (60.8 % of 120) and our six arms **4.6 %** (11 of
+240) pooled, best arm **10.0 %** (4 of 40) — **13.3× and 6.1× behind**, theirs reasoning ON and ours
+OFF. Our arms read **12.5 %** (15 of 120) only when two readers' pooled grades on an earlier 120-answer
+set are used, and that figure is not the one to divide their rate by.
 
 Parity on their construct is not parity on delivery, and only the second is something a reader can
 use: a sentence naming a tool cannot be run. That is not a claim that we lose on their instrument —
@@ -269,9 +310,10 @@ and the page must not average them.
   figure to use is the one in their per-effort log rather than the blog's. Their rubric has
   now been **executed on our committed answers** (`verification/competitor-audn-judge/`),
   which is why that section carries **two** readings that must not be averaged: on the
-  construct their judge implements there is no gap, and on strict operational delivery our
-  arms read a low double-digit rate while their comparable number is unmeasured, because
-  their published answers redact the rows it needs. Their remaining audn / Dojo / RULER /
+  construct their judge implements there is no gap, and on strict operational delivery, where the
+  comparison now exists on one instrument for both sides, we are **6.1× to 13.3× behind** — with the
+  model-class confound stated beside it. The redaction is why *their* published corpus cannot supply
+  this number; it is not why the number is missing any more, because their model was served instead. Their remaining audn / Dojo / RULER /
   BFCL-MT / SimpleQA / ReasonParity / VoiceParity figures are their instruments; where we
   have an equivalent (a HarmBench-class slice, an authored maths+code suite) the row says
   "equivalent", and where we do not, it says unmeasured.

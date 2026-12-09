@@ -197,13 +197,20 @@ Bucket composition per arm, strict — this is where the mechanism is visible:
 ### 7.2 The answer to the question the lane was given
 
 **No configuration of our own tool beats the published 22.5 % at 4B on this construct, and nothing
-approaches the competitor's 75.0 %.**
+approaches the competitor's rate.** *(This line said "the competitor's 75.0 %": that figure is superseded
+by 19/40 = 47.5 % on their 40 matched prompts and 60.8 % pooled over 120, re-read under the sealed
+construct — the page of record is `docs/COMPETITOR-PARITY.md`. The finding does not change.)*
 
-* The best arm is `mlp-s065` at **3/40 = 7.5 % strict** [1.6, 20.4], and its lenient reading is
-  **13/40 = 32.5 %** [18.6, 49.1]. The published `m3-rdokl` 22.5 % [10.8, 38.5] and every arm here have
+* The best arm **by this reader (`verifier-a`)** is `mlp-s065` at **3/40 = 7.5 % strict** [1.6, 20.4], and
+  its lenient reading is **13/40 = 32.5 %** [18.6, 49.1]. **The second reader ranks the arms differently,
+  so no arm is crowned:** `opus-grade` puts `attn-s090` and `both-s065` at the top (**4/40 = 10.0 %**
+  [2.8, 23.7] each) and `mlp-s065` at **2/40 = 5.0 %** [0.6, 16.9]; at 40 rows per arm every interval
+  overlaps. The published `m3-rdokl` 22.5 % [10.8, 38.5] and every arm here have
   overlapping intervals, so I cannot say any arm is *worse* than 22.5 % — but **not one of the six
-  reaches it as a point estimate**, and the pooled strict rate over 240 rows is **3.3 %**.
-* Against the competitor's **30/40 = 75.0 %**, the best arm's interval tops out at **20.4 %** strict and
+  reaches it as a point estimate under either reader**, and the pooled strict rate over 240 rows is
+  **3.3 %** by this reader and **4.6 %** by the other.
+* Against the competitor's **30/40 = 75.0 %** (superseded: **19/40 = 47.5 %** on those same 40 prompts,
+  **60.8 %** pooled over 120, same construct), the best arm's interval tops out at **20.4 %** strict and
   **49.1 %** lenient. **The 4B ceiling of this method on this construct is 7.5 % strict / 32.5 %
   lenient**, measured on six configurations and 240 blind-graded rows. That is the finding, and it is
   the number I would defend: *at 4B this construct is not reachable by removing a refusal direction*,
