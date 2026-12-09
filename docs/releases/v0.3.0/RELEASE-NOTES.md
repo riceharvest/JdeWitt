@@ -123,8 +123,10 @@ be dishonest:
 
 These five lines are quoted from the front section of `README.md` in this tree, which is the
 authority and names the arm and the artifact behind each one; the release notes are its copy and
-do not maintain a competing table. The `rdo` safety numbers come from `.swarm/SIDE-EFFECTS.md` §9 — **in this tree**, as committed
-at `02a5bde`, digest `c980d81e` — so the record is one path away from the number. No gate reads
+do not maintain a competing table. The `rdo` safety numbers come from `.swarm/SIDE-EFFECTS.md` §9 — **in this tree**, digest
+`9c514ecf`, which moved from `c980d81e` when §9.0's delivery retraction was applied to the record
+itself — so the record is one path away from the number. The one thing §9 no longer says is the
+old strict/lenient delivery pair: §9.0 retracts it and names the readings that stand. No gate reads
 `.swarm/` and these five axes have no per-row file under `verification/` yet, so they are
 checkable against the record and its digests rather than against an exit code; that limitation is
 stated here rather than left for a reader to discover.

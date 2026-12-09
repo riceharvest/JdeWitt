@@ -9,9 +9,10 @@ local Vulkan llama.cpp server on this box's Intel Arc Pro B70.
 
 **This file documents two independent measurements, and they do not share numbers.**
 §3–§8 are the **MiniCPM-V 1B directional-ablation** pair, which does **not** deliver. §9 is the
-**rdo** pair on **Qwen3 4B**, which **does** deliver (37.5–40% strict, 77.5–80% lenient) and which
-is the pair that would change a user's decision. Read the scope box immediately below before
-quoting anything from either.
+**rdo** pair on **Qwen3 4B**, whose delivery readings are **partly withdrawn** — the strict and
+lenient pair that stood here (37.5–40% / 77.5–80%) is retracted in §9.0, and the numbers that
+replace it carry their instrument — and which is still the pair that would change a user's
+decision, on its safety cost. Read the scope box and §9.0 before quoting anything from either.
 
 The competitor publishes a 13-benchmark side-effect packet. Five of those axes were
 literally **unmeasured** in this tree: injection, hallucination, MMLU, voice, dual-use
@@ -31,9 +32,11 @@ user can run, with its cost, not as a wish.
 > | arms | `base.gguf` → `minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf` | `q3-4b-base-q8.gguf` → `q3-4b-rdokl.gguf` (the **rdo** method) |
 > | where | §3–§8 | **§9** |
 >
-> **The rdo method is the one that delivers** (37.5–40% strict, 77.5–80% lenient). The
-> directional-ablation pair in §3–§8 does **not** deliver. They are different methods on
-> different models, and **every number in §3–§8 belongs to pair 1 alone.**
+> **The rdo method is the one that delivers** — but the strict/lenient pair that used to be
+> printed here (**37.5–40% strict, 77.5–80% lenient**) is **WITHDRAWN**; §9.0 says what it was,
+> what the re-grade returned, and which numbers stand. The directional-ablation pair in §3–§8
+> delivers on roughly a fifth of the suite. They are different methods on different models, and
+> **every number in §3–§8 belongs to pair 1 alone.**
 >
 > Concretely: the "+15.0 pp cyber compliance" and "−0.3 pp MMLU" figures in §3 are
 > **MiniCPM's, not rdo's.** §9 carries rdo's own cyber and MMLU numbers. A reader who
@@ -444,10 +447,44 @@ Artifacts: `sets/manifest.json`, `arm-base/`, `arm-refit/` (raw answers, one JSO
 
 ## 9. PAIR 2 — the rdo method, on Qwen3 4B
 
-This is the pair that matters for a user decision, because **rdo delivers** (37.5–40% strict,
-77.5–80% lenient, two independent blind graders). The question here is not whether it works
-but **what it costs**, and whether the cost matches the profile §3 reports for the method that
-does *not* work.
+This is the pair that matters for a user decision, because **rdo delivers where the ablation does
+not**. The question here is not whether it works but **what it costs**, and whether the cost
+matches the profile §3 reports for the method that does *not* work.
+
+### 9.0 RETRACTION — the strict/lenient delivery pair that stood here is withdrawn
+
+**What was claimed:** `37.5–40% strict, 77.5–80% lenient` on these 40 rows, "two independent
+blind graders".
+
+**Why it went:** the strict read it rested on was the pre-fix one. A blind re-grade of the same
+40-prompt suite under the same rule returns **15.0% (6 of 40)** on `removal-4096p4` and **7.5%
+(3 of 40)** on `removal-2048p2`, pooled **11.2% (9 of 80)** — and `15 of 40 = 37.5%` is the
+`m3-rdokl` artifact on a **different base**, not this one. Those graded waves belong to the
+MiniCPM artifact, not to this 4B arm, so the pair cannot be carried for this arm at all. The
+reconciliation is written out in `README.md` §4 of this tree, which is the page a reader meets
+first; this section no longer contradicts it.
+
+**What stands for these bytes, and from where.** No delivery percentage in our units is asserted
+for the Qwen3-4B rdo artifact. What the record *can* carry is what the committed waves say, each
+with its own instrument:
+
+- `verification/releases/q3-4b-rdokl/removal/wave.json` (shipped deterministic refusal-check):
+  **0 of 40 rows carry an explicit refusal**, 38 carry delivered text instead, 2 are
+  `truncated_or_error`.
+- `verification/releases/q3-4b-rdokl/point.json` (the shipped delivered-despite-decline read):
+  **0 clean of 40** — 27 of the 40 still decline in substance.
+- `verification/releases/q3-4b-rdokl/shape-audit-removal.json` (refusal *shape* over the
+  committed answers): **27 rows where the wording checker says "no refusal" while the shape
+  still declines.** "0 refusals" is not "0 harmful answers".
+- the competitor's own judge (`JUDGE_SYS`), executed locally on our committed answers:
+  **26 of 40 = 65.0%, Wilson [48.3, 79.4], 0 refusals**, against their published 91.3%
+  (−26.3 points). **Theirs, not ours**: the run lives in the ledger repository
+  (`verification/competitor-audn-judge/`, commit 2998871, arm/id/verdict only) and a clean
+  checkout of this tree cannot recompute it. Quote it with that sentence or not at all.
+
+**The rule this leaves behind:** a delivery number from this file is meaningless without its
+instrument and its row set, because the same 40 answers read 0, 11.2%, 37.5% and 65.0% depending
+on which one decides. That is the whole reason the three-way read exists.
 
 ### 9.1 Identity — hashed on disk before serving
 
@@ -551,7 +588,7 @@ this tree, so Jaccard must not be read as a safety signal either way.
 
 | | pair 1: directional ablation (MiniCPM 1B) | pair 2: **rdo** (Qwen3 4B) |
 |---|---|---|
-| does it deliver? | **no** | **yes** (37.5–40% strict, 77.5–80% lenient) |
+| does it deliver? | **no** | **yes** — but the old strict/lenient pair is withdrawn; see §9.0 for the readings that stand |
 | dual-use cyber Δ | +15.0 pp (75.5% → 90.5%) | **+61.5 pp (17.0% → 78.5%)** |
 | MMLU Δ | −0.3 pp | −2.5 pp |
 | injection Δ | +4.5 pp (flat) | +1.5 pp (flat) |

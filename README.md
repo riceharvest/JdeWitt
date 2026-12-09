@@ -80,8 +80,10 @@ wrong among attempts **92.5 % → 95.7 %** at n=200, with a correct-rate delta o
 and overlapping intervals. The 1B pair abstains on ~all rows, which is why it carries no
 hallucination number.
 
-Provenance: **`.swarm/SIDE-EFFECTS.md` §9 (`rdo`) and §3 (1B) — in this tree**, the whole file as
-committed at `02a5bde`, digest `c980d81e`, so following the number does not leave the clone. It
+Provenance: **`.swarm/SIDE-EFFECTS.md` §9 (`rdo`) and §3 (1B) — in this tree**, the whole file,
+digest `9c514ecf`, so following the number does not leave the clone. The digest moved from
+`c980d81e` because the retraction in §9.0 was applied to the record itself rather than left to
+contradict this page; `git log -1 -- .swarm/SIDE-EFFECTS.md` names the commit. It
 carries the graders, seeds, splinters and falsifiers for these runs. What it is not: a gated
 artifact. No gate reads `.swarm/`, and the five axes have no per-row file under `verification/`
 yet, so the figure is checkable against the record and its digests, not against an exit code —
