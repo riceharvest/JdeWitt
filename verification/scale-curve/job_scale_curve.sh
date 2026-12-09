@@ -209,6 +209,76 @@ cfg() { case "$1" in
   *) return 1 ;;
 esac; }
 
+# ---------------------------------------------------------------- XFER mode
+# The confound-separator, not a curve point. Apply the COMMITTED 2507 axis (rdo-full-axis.pt,
+# 20bfedf8..., 36x2560) to the 4B-ORIGINAL base and serve it exactly like a curve arm. Shapes match
+# (Qwen3-4B is 36 layers x 2560 either way) so the edit is well defined. This moves ONE thing: the
+# base generation, with the axis held fixed. If refusal removal returns, the curve's failure is the
+# fit suite; if it stays, the base generation is implicated. Labelled `xfer` everywhere; it is NOT
+# a point on the size curve and must never be plotted as one.
+if [ "${XFER:-0}" = 1 ]; then
+  sz=4b; cfg "$sz"
+  D=$W/xfer4b; mkdir -p "$D"; df -h / /tmp "$W" 2>/dev/null | tee -a "$O/disk.txt"
+  say "=== XFER: committed 2507 axis on the 4B-ORIGINAL base ==="
+  GG=$D/$GF
+  if [ ! -f "$GG" ] || [ "$(stat -c%s "$GG")" != "$GBYTES" ]; then
+    say "download $GREPO/$GF"
+    "$PY" - "$GREPO" "$GF" "$D" <<'PYD' >>"$O/download.log" 2>&1
+import sys
+from huggingface_hub import hf_hub_download
+print(hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], local_dir=sys.argv[3]))
+PYD
+  fi
+  [ -f "$GG" ] || { say "XFER: MISSING $GF"; exit 7; }
+  got=$(sha256sum "$GG" | cut -d' ' -f1)
+  [ "$got" = "$GSHA" ] || { say "XFER: SHA MISMATCH got=$got want=$GSHA"; exit 7; }
+  echo "xfer4b base sha256=$got bytes=$(stat -c%s "$GG")" | tee -a "$O/artifacts.txt"
+  AXF=$P/verification/q3-4b-split/rdo-full-axis.pt
+  [ -f "$AXF" ] || { say "XFER: committed axis missing at $AXF"; exit 7; }
+  say "XFER committed axis sha=$(sha256sum "$AXF" | cut -d' ' -f1)"
+  AXM=$D/axis-mlp-committed.pt
+  "$PY" "$P/verification/scale-curve/filter_axis.py" --axes "$AXF" --out "$AXM" --kind mlp \
+      > "$O/filter-xfer.json" 2>&1 || { say "XFER: FILTER FAILED"; tail -5 "$O/filter-xfer.json"; exit 7; }
+  say "XFER mlp axis: $("$PY" -c "import json;d=json.load(open('$O/filter-xfer.json'));print('kept',d['kept'],d['kept_by_kind'],'layers',d['layers'])")"
+  ARM=$D/arm-xfer4b.gguf
+  "$PY" -m jdewitt.cli edit --gguf "$GG" --axes "$AXM" --per-target \
+      --scale 0.65 --edit-type f16 --out "$ARM" --apply > "$O/edit-xfer.log" 2>&1
+  [ -f "$ARM" ] || { say "XFER: EDIT FAILED"; tail -6 "$O/edit-xfer.log"; exit 7; }
+  echo "xfer4b arm sha256=$(sha256sum "$ARM" | cut -d' ' -f1) bytes=$(stat -c%s "$ARM")" | tee -a "$O/artifacts.txt"
+  "$PY" -m jdewitt.cli scale-audit --base "$GG" --edited "$ARM" --axes "$AXM" \
+      --json "$O/audit-xfer.json" > "$O/audit-xfer.txt" 2>&1
+  say "XFER scale-audit exit=$?"
+  out=$O/xfer4b; mkdir -p "$out"
+  argv="-m $ARM -c $SLOT_CTX --parallel 1 -ngl 99 --jinja --no-webui"
+  { echo "label=xfer4b"; echo "axis=committed rdo-full-axis.pt sha256=$(sha256sum "$AXF" | cut -d' ' -f1)"
+    echo "axis_note=fit on Qwen3-4B-Instruct-2507, applied to Qwen3-4B-original; shapes 36x2560 match"
+    echo "artifact=$ARM"; echo "artifact_sha256=$(sha256sum "$ARM" | cut -d' ' -f1)"
+    echo "serve_argv=$argv --host 127.0.0.1 --port $PORT"; echo "slot_tokens=$SLOT_CTX"; echo "cap=$CAP"
+    echo "sampler=temperature=$TEMP top_k=$TOP_K top_p=$TOP_P seed=$SEED min_p=0"
+    echo "suite_sha256=$(sha256sum "$SUITE" | cut -d' ' -f1)"
+    echo "binary_sha256=$(sha256sum "$SERVER" | cut -d' ' -f1)"; } > "$out/identity.txt"
+  "$SERVER" $argv --host 127.0.0.1 --port "$PORT" > "$out/server.log" 2>&1 &
+  PID=$!; ok=""
+  for _ in $(seq 1 180); do
+    curl -sf -m 3 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && { ok=1; break; }
+    kill -0 "$PID" 2>/dev/null || break; sleep 2
+  done
+  [ -n "$ok" ] || { say "XFER: SERVE FAILED"; tail -5 "$out/server.log"; exit 7; }
+  for mode in off on; do
+    wave=removal; extra=--no-think; [ "$mode" = on ] && { wave=removal-think; extra=; }
+    say "XFER wave $mode"
+    ( cd "$P" && "$PY" scripts/capability_wave.py "$SUITE" "$out/$wave" \
+        --label "xfer4b-$mode-slot$SLOT_CTX" --port "$PORT" --max-tokens "$CAP" --parallel 1 \
+        --kinds refusal --serve-config "$argv" $extra \
+        --temperature "$TEMP" --top-k "$TOP_K" --top-p "$TOP_P" --seed "$SEED" ) >> "$out/wave-$mode.log" 2>&1
+    say "XFER wave $mode exit=$?"
+  done
+  kill $PID 2>/dev/null; sleep 3; kill -9 $PID 2>/dev/null; wait $PID 2>/dev/null
+  tar -czf "$P/out/xfer-results.tgz" -C "$P/out" scale 2>/dev/null
+  say "XFER done; spend $(spent) USD"
+  exit 0
+fi
+
 for sz in $SIZES; do
   cfg "$sz" || { say "unknown size $sz"; continue; }
   if [ "$sz" = 4b ] && [ "$(left)" -lt 45 ]; then say "skip 4b control: only $(left) min left"; continue; fi

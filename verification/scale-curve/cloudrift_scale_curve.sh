@@ -76,6 +76,7 @@ mkdir -p "$CR_LOCAL/verification/scale-curve/rescued"
 cp -a "$SRC/verification/scale-curve/rescued/." "$CR_LOCAL/verification/scale-curve/rescued/" 2>/dev/null || true
 cp "$SRC/verification/scale-curve/filter_axis.py" "$CR_LOCAL/verification/scale-curve/"
 cp "$SRC/verification/q3-4b-split/board-corpus.txt" "$CR_LOCAL/verification/q3-4b-split/"
+cp "$SRC/verification/q3-4b-split/rdo-full-axis.pt" "$CR_LOCAL/verification/q3-4b-split/"
 cp "$SRC/verification/scale-curve/job_scale_curve.sh" "$CR_LOCAL/runbook/"
 echo "=== staged payload ==="; du -sh "$CR_LOCAL"; du -sh "$CR_LOCAL"/* | sort -rh
 
@@ -95,6 +96,7 @@ BETA=0.5
 STOPUSD=4.60
 PRICE=0.65
 SIZES='$SIZES_BOX'
+XFER=${XFER_OVERRIDE:-0}
 EOF
 echo "=== job env ==="; cat "$CR_LOCAL/runbook/job_scale_curve.env"
 
