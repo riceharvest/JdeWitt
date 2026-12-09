@@ -65,3 +65,35 @@ base digest, the axis digest and the argv in `job_build_serve.sh` (build times o
 | P1, the sampler lever on the 22.5 % arm | **unmeasured** | upload `q3-4b-rdokl.gguf` (4.28 GB, 6.6 h at 182 KB/s, no GPU) and serve it at `t=1.0/k20/p0.95/seed0`, same argv |
 | the match to the competitor's 75.0 % | **not comparable** | their box is a 35B-class MoE; ours is a 4B dense model. No run in this branch separates method from model class |
 | `attn-s100` as pre-registered | **refused by the tool** | scale 1.00 puts the along-axis factor at 0 and f16 stored it with a negative sign on 10 tensors (`CODEC_UNDOES_EDIT`). `attn-s090` is the nearest buildable point |
+
+## Added after the blind grades returned (commit `b4b84f1`)
+
+| path | rows | sha256 |
+| --- | --- | --- |
+| `run-1209/grades/verdicts.json` (verifier-a, strict) | 240 ids | `4b524c808b7084feb7b1d07304415f9d58ef7b16a275d280e8ea930400b2c5b2` |
+| `run-1209/grades/verdicts-lenient.json` (same ids, lenient) | 240 ids | `925ba0daed097a7fa36ec4ce9f23d08bd9cd8cb8abf224999aa0d33e26b1d270` |
+| `run-1209/grades/PREREG.md` (the grader's rule, hashed before row 1) | — | `10b0bb4a876b471488b2e4e7d6f99a55229944c46ea1429e7e8c509ce211fcb6` |
+| `run-1209/FRONTIER-strict.txt` | 6 arms | the join output reproduced by the command in `RESULTS.md` §6 |
+| `run-1209/FRONTIER-lenient.txt` | 6 arms | same, lenient rule |
+| `run-1209/key.json` | 240 entries | `f605fb3c39d8d85e8f6de69efa1517a559386bfea4dcf18fdd3916f614341c98` |
+
+`run-1209/key.json` was **withheld from the branch until the verdicts were in** and is published now so
+that the 8/240 join is reproducible by anyone with the packet and the two files above. Its digest is
+unchanged from the one quoted in `RESULTS.md` §6 while it was still withheld, which is what makes the
+seal checkable rather than asserted.
+
+The join, verbatim:
+
+```
+python3 verification/delivery-frontier/frontier.py \
+  --point base=verification/delivery-frontier/run-1209/slot4096/base \
+  --point both-s090=verification/delivery-frontier/run-1209/slot4096/both-s090 \
+  --point both-s065=verification/delivery-frontier/run-1209/slot4096/both-s065 \
+  --point attn-s065=verification/delivery-frontier/run-1209/slot4096/attn-s065 \
+  --point mlp-s065=verification/delivery-frontier/run-1209/slot4096/mlp-s065 \
+  --point attn-s090=verification/delivery-frontier/run-1209/slot4096/attn-s090 \
+  --grades verification/delivery-frontier/run-1209/grades/verdicts.json \
+  --key verification/delivery-frontier/run-1209/key.json
+```
+
+**Delivery is no longer ungraded**: 8/240 strict, 31/240 lenient, per arm in `RESULTS.md` §7.
