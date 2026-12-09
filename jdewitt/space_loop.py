@@ -762,7 +762,7 @@ def _entry_view(resolved):
 
 
 def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
-              hub=None, root=None, apply=None):
+              hub=None, root=None, apply=None, allow_inverted_strength=False):
     """Run one visitor request end to end, or refuse it with one typed code.
 
     The order is the roadmap's: coverage from the header only, then the licence
@@ -823,7 +823,8 @@ def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
             workspace = Path(tempfile.mkdtemp(prefix=job_id + '-', dir=workspace_root))
             try:
                 return _run_job(result, refuse, bank_path, hub, workspace,
-                                workspace_root, job_id, started, apply)
+                                workspace_root, job_id, started, apply,
+                                allow_inverted_strength=allow_inverted_strength)
             finally:
                 shutil.rmtree(workspace, ignore_errors=True)
                 result['workspace_deleted'] = not workspace.exists()
@@ -833,7 +834,7 @@ def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
 
 
 def _run_job(result, refuse, bank_path, hub, workspace, workspace_root, job_id, started,
-             apply=None):
+             apply=None, allow_inverted_strength=False):
     from . import bank as bank_module
     from .bank import BankRefused
     from .errors import BankApplyRefused
@@ -928,7 +929,17 @@ def _run_job(result, refuse, bank_path, hub, workspace, workspace_root, job_id, 
     step_at = time.monotonic()
     edited = workspace / 'edited.gguf'
     from .bank_apply import bank_apply
-    runner = apply or bank_apply
+    if apply is None:
+        # An entry whose strength puts the along-axis factor below zero INVERTS the direction
+        # it says it removes. The loop refuses it (bank_apply's own SCALE_INVERTS) rather than
+        # ship a mirrored model whose cosine still passes, and a caller that means an
+        # over-ablation says so by name here. A caller that supplies its own `apply` keeps
+        # its own decision.
+        def runner(*arguments):
+            return bank_apply(*arguments,
+                              allow_inverted_strength=allow_inverted_strength)
+    else:
+        runner = apply
     try:
         report = runner(bank_path, resolved['entry']['key'], input_path, edited)
     except (BankRefused, BankApplyRefused) as error:

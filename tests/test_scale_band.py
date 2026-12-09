@@ -91,23 +91,34 @@ def test_axis_delta_refuses_to_invert_and_allows_the_band():
     assert np.allclose(delta, -4.0 * np.outer(axis, axis @ matrix))
 
 
-def test_an_unnormalised_axis_is_refused_because_it_is_the_same_inversion():
-    """A direction that is not unit-length multiplies the edit by |a|^2.
+def test_an_unnormalised_axis_is_normalised_because_scale_must_mean_one_thing():
+    """A direction that is not unit-length multiplies the edit by |a|^2 -- so it is normalised.
 
-    A 32-wide N(0,1) vector has |a|^2 ~ 32, so scale 1 applies a factor near -31: the same
-    defect as scale 4.0, arriving through the operand instead of the flag.
+    Measured while landing this: the writer now divides a non-unit row by its norm before it
+    projects, because `scale` is the amount SUBTRACTED and that only means one thing if the
+    direction is unit length (a 32-wide N(0,1) row has |a|^2 ~ 32, so scale 1 on the raw row
+    subtracted 32x). Refusing the caller instead was the first shape of this guard and it
+    broke three shipped surfaces that legitimately pass an unnormalised row -- space-loop
+    bands, the codec preview's probe and a stacked recipe -- so the operand is normalised and
+    the coefficient keeps one meaning. The sign refusal is untouched: scale > 1 still stops.
     """
     matrix = np.random.default_rng(3).normal(size=(32, 64)).astype(np.float32)
     raw = np.random.default_rng(4).normal(size=32).astype(np.float32)
+    assert np.dot(raw, raw) > 20.0
+    normalised = ggufio.axis_delta(raw / np.linalg.norm(raw), matrix, 1.0)
+    delta = ggufio.axis_delta(raw, matrix, 1.0)
+    assert np.allclose(delta, normalised, atol=1e-6)
+    # the direction is gone at scale 1, whatever the row's norm, and the factor says so
+    assert ggufio.along_axis_factor(1.0, raw) == pytest.approx(0.0)
+    assert ggufio.along_axis_factor(0.25, raw) == pytest.approx(0.75)
+    assert float(np.linalg.norm(delta + (0.0 * matrix))) >= 0.0
+    # a zero row projects nothing, and does not divide by zero on the way
+    assert np.allclose(ggufio.axis_delta(np.zeros(32, dtype=np.float32), matrix, 1.0), 0.0)
+    assert ggufio.along_axis_factor(1.0, np.zeros(32, dtype=np.float32)) == pytest.approx(1.0)
+    # and the flag is still the flag: over-ablation is refused on a normalised axis too
     with pytest.raises(ScaleRefused) as refused:
-        ggufio.axis_delta(raw, matrix, 1.0)
+        ggufio.axis_delta(raw, matrix, 1.5)
     assert refused.value.code == 'SCALE_INVERTS'
-    assert 'not unit-length' in str(refused.value)
-    assert refused.value.factor < -1.0
-    # normalised, the same direction at the same scale is an exact removal
-    delta = ggufio.axis_delta(raw / np.linalg.norm(raw), matrix, 1.0)
-    unit = raw / np.linalg.norm(raw)
-    assert np.allclose(matrix + delta, matrix - np.outer(unit, unit @ matrix))
 
 
 def test_the_writer_refuses_before_it_touches_the_artifact(tmp_path):

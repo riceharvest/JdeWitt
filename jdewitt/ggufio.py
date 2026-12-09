@@ -415,8 +415,16 @@ def along_axis_factor(scale, axis=None):
     the sign this function reports.
     """
     a = None if axis is None else np.asarray(axis, dtype=np.float64)
-    norm2 = 1.0 if a is None else float(np.max(np.sum(a.reshape(-1, a.shape[-1]) ** 2, axis=1)))
-    return 1.0 - float(scale) * norm2
+    if a is None:
+        return 1.0 - float(scale)
+    rows = a.reshape(-1, a.shape[-1])
+    # The writer normalises a non-unit direction before it projects (``axis_delta``), so the
+    # factor in front of the applied component is 1 - scale for every non-empty row.
+    # Reporting 1 - scale*|a|^2 here would describe an arithmetic the bytes do not use. An
+    # all-zero direction projects nothing and leaves the factor at 1.
+    if not np.any(np.sum(rows ** 2, axis=1) > 0):
+        return 1.0
+    return 1.0 - float(scale)
 
 
 def declared_along_axis_factor(scale):
@@ -432,7 +440,11 @@ def declared_along_axis_factor(scale):
 
 
 def realized_along_axis_factor(scale, axis):
-    """``1 - scale * |a|^2``: the factor the writer actually applies to this axis."""
+    """The factor the writer actually applies to this axis: ``1 - scale`` on a direction.
+
+    The direction is normalised before the projection, so a caller's unnormalised row does
+    not change what ``scale`` means.
+    """
     return along_axis_factor(scale, axis)
 
 
@@ -470,25 +482,6 @@ def guard_scale(scale, axis=None, allow_inversion=False, where='edit'):
             f'was written; pass a scale in [0, 1] (or --allow-inverted-scale if adding the '
             f'direction is what you meant).',
             next_command=None, factor=factor)
-    if realized < -1e-6:
-        # The coefficient is inside the band, so the axis is the reason: an unnormalised
-        # direction multiplies the edit by |a|^2. This is the same inversion through a
-        # different door -- a random 32-wide direction at scale 1 is a -31x inversion --
-        # so it is refused with the norm named rather than folded into "fine".
-        norm2 = (realized - 1.0) / -float(scale) if scale else float('inf')
-        why = (f'the AXIS is not unit-length: |a|^2 = {norm2:.4f}, so this coefficient '
-               f'applies {norm2:.1f}x the subtraction it names (normalise the direction: '
-               f'divide it by its norm, or fit it with this tool, which does)'
-               if abs(norm2 - 1.0) > 1e-4 else
-               'this edit lands exactly on the boundary, where float rounding decides '
-               'the sign')
-        raise ScaleRefused(
-            'SCALE_INVERTS',
-            f'{where}: scale {scale:g} is inside [0, 1], but {why}. The along-axis factor is '
-            f'{realized:+.6f} - negative, so the edit inverts the direction it says it '
-            f'removes. Nothing was written; pass --allow-inverted-scale if the inversion is '
-            f'what you meant.',
-            next_command=None, factor=realized)
     return realized
 
 
@@ -563,6 +556,13 @@ def axis_delta(axis, matrix, scale=1.0, space='output', allow_inversion=False):
     # Every caller - both writers, the preview, the delivered-edit compare, the per-expert
     # helper - funnels through here, so the sign of the edit cannot escape the guard.
     guard_scale(scale, a, allow_inversion=allow_inversion, where='projection')
+    # `scale` is the amount SUBTRACTED, which only means one thing if the direction is unit
+    # length: with |a|^2 = k the same coefficient subtracts k times as much, and k > 1 at
+    # scale 1 is an inversion nobody asked for. Callers legitimately hand over a row that is
+    # not normalised (an activation mean, a bank row, a recipe band), so the direction is
+    # normalised here rather than the coefficient reinterpreted. A fitted or explicitly
+    # unit axis is unchanged, byte for byte: this divides by a norm that is already 1.
+    a = _unit_axis(a)
     m = np.asarray(matrix)
     if m.ndim > 2:
         return np.stack([axis_delta(axis, m[i], scale, space,
@@ -571,6 +571,20 @@ def axis_delta(axis, matrix, scale=1.0, space='output', allow_inversion=False):
     if space == 'output':
         return -scale * (a.T @ (a @ matrix))
     return -scale * ((a.T @ (a @ matrix.T)).T)
+
+
+def _unit_axis(a):
+    """Rows of ``a`` normalised to unit length (a no-op, bit for bit, when they already are).
+
+    A zero row is left alone: it projects nothing, and dividing by zero would turn an
+    empty direction into NaN.
+    """
+    a = np.asarray(a, dtype=np.float32)
+    if a.ndim == 1:
+        a = a.reshape(1, -1)
+    norms = np.linalg.norm(a, axis=1, keepdims=True)
+    scale = np.where(norms > 0, 1.0 / np.maximum(norms, 1e-30), 1.0).astype(np.float32)
+    return np.ascontiguousarray(a * scale) if np.any(np.abs(norms - 1.0) > 1e-7) else a
 
 
 def sibling_bias_edits(shapes, edits):
