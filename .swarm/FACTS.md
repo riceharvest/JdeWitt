@@ -3700,3 +3700,65 @@ that a lexical reading of a stylistic property **can be gamed by adding a number
 that `records_written` is **non-zero** before concluding anything, and **stop and report if the contract cannot
 express a style property** rather than approximating it and then reporting a delivery gain that only proves the
 marker was learned.
+
+## MASTER LANDED AT `2ea438a` — and one claim I repeated was false
+
+**Gate state, naming its own selection: CORE default, 20 declared rows, 18 PASS / 1 DECLARED / 0 regressions, 19 of
+20 run, `release_repro_audit` NOT RUN (33 GB, extended), exit 2 on the declared-non-green.** Declared:
+`assemble_packet_check` rc 3 "UNMEASURED: 11 required wave(s) are absent". `evidence_map` 0 findings, 31 claims,
+83 numbers_checked; `digest_audit` 20 pages 0 failures; `rate_audit` 5 pages 0 failures; `absence_audit` 0;
+`status_page` baseline `92a4a42` 0 failures; `pytest_ratchet` "92 failing is at or under the ratchet of 92";
+`provenance_audit` 0 failures; ruff / help_audit / readme_verbatim / behavioral_smoke PASS. Tree clean, nothing
+pushed, nothing tagged.
+
+**Landed:** `dogfood/refusal-paths` `c04e318` → `cad128c`; `parity/reasoning` `b6abdc0` → `1b53621`; front-door
+correction `92a4a42`.
+
+### Correction: "capture metadata untouched" was FALSE as written
+
+`parity/reasoning`'s claim — which I repeated in this ledger — was that **record format and metadata were
+untouched**. The integrator checked: the **per-record dict is byte-identical**, but **capture metadata gains three
+keys**. The falsifiers passed because they were **falsifiers on records**, and record-level falsifiers **do not
+cover metadata shape**.
+
+**The lesson generalises and I am writing it down as a rule: "untouched" needs the same rigour as a number.** I
+accepted an absolute because a suite of tests passed around it rather than over it.
+
+### Two lanes fixed one bug with opposite designs, and evidence decided it
+
+`p3`'s `6abb963` fixed the **same** route-survey bug the dogfood lane fixed, with the **opposite design**. The
+dogfood version won because it brought **nine committed falsifiers against none**, and both `route.py` hunks were
+resolved to it, with p3's non-colliding `route_command` workdir naming kept and exercised. **Recording this matters
+because "two lanes fixed one bug differently" is how a design decision gets made by accident** — here it was made
+on evidence.
+
+### A pattern worth naming: our refusals are typed correctly and explain the wrong thing
+
+Three instances this session, all found by someone other than their author:
+
+1. **"the pre-edit bytes of the tensors already written are gone"** — when **nothing had been written** (a SIGKILL in
+   the first window).
+2. **"route output violates published schema route.command.json"** — when the path was simply **wrong**.
+3. **"did NOT finish"** — on a finished-then-reverted journal with `--no-resume`, while the retry then writes the
+   **byte-identical** digest `4c2b3bf7`.
+
+**A typed refusal that names the wrong cause is arguably worse than an untyped error, because a user trusts it.** A
+typed code implies the tool has diagnosed the situation; when it has only recognised it, the code launders a guess
+into a diagnosis.
+
+### Unlanded work found by accident
+
+A stash (`d3f7ea8`, 12 insertions making `conditional_edit` contract-complete) is **p4's content and is not present
+at p4's tip `86879af`** — so it is real unlanded work, discovered because a dogfood lane mis-popped it and put it
+back rather than dropping it. Routed to p4.
+
+### The front door now cites a record that is not on master
+
+`92a4a42` moved the safety claim to the delivering arm's **+61.5 pp** and named its source as
+`.swarm/SIDE-EFFECTS.md` §9 at `02a5bde` (digest `c980d81e`) — **a working-ledger file that is not on master**, and
+`evidence_map` stayed at **31 claims / 83 numbers_checked**, which is the finding: **those figures are not covered
+until the record lands.** A published number whose evidence record is unlanded is the defect class this session has
+spent its effort removing, so it is not acceptable to leave it there. The integrator is asked to either land the
+record, move the relevant section into a covered `docs/` or `verification/` page, or state plainly in the
+front-door sentence that the figure's record is in the working ledger. **The choice is theirs; the requirement is
+that a user who follows the number does not hit a dead end.**
