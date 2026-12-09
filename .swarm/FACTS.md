@@ -4567,3 +4567,51 @@ files importing `capture`/`data` **reproduce identically pre-fix** (they need a 
 
 **This is the first parity clause the session has closed by execution rather than by reading code**, and it took a
 lane with the only working torch on the box to do it.
+
+## THE VOIDS ARE LANDED, AND THE GATE CAUGHT FOUR REAL CONSEQUENCES OF THEM
+
+Master **`6e94df6`**, tree clean, nothing pushed (`origin/master` `7fb91a9`, ahead 252), nothing tagged — **v0.1.0
+`54b8f4b` and v0.2.0 `0732bee` unchanged since the session opened.**
+
+**Gate, scope named: CORE (default), 20 declared rows, 19 run, NOT RUN `release_repro_audit` (33 GB, extended),
+18 PASS / 1 DECLARED / 0 REGRESSIONS, exit 2.** Declared: `assemble_packet_check` rc 3, 11 waves absent →
+unmeasured. `pytest_ratchet` **92 failing, exactly at the ratchet, collected not shrunk.**
+
+### `e4c9476` — the voids, marked wherever the number was quoted
+
+Both 27B boards are **VOID** at `README.md:377`, `COMPETITIVE-STATUS.md:141-2`, `MODEL-ZOO.md:243-4`,
+`BENCHMARK-RESULTS.md:174`, `PUBLICATION.md:116` and `verification/competitors-27b/b70/README.md`, with a new
+`VOID.md` carrying **the factor (−3.0029, 12/12 tensors), the reproduce command, `repro-t11` (−3.0024, a second
+inverted artifact), the 4B bank entry `f15s15-l935` (strength 1.5 → factor −0.5, now refused by `space-loop`), and
+what stands** (minicpm 0.027–0.27, rdo 0.10). The multimodal row records image capture **measured**, image editing
+**UNMEASURED**, audio **not reachable**.
+
+**One judgement worth noting:** the rate audit read the decoder's `24/24` as an **undeclared rate**. It is a *firing
+count*, so it was rewritten as a count **with every digit unchanged** rather than exempted. **Avoiding a false
+signal without changing a single number is the right way to satisfy an audit** — the alternative, waiving the row,
+would have taught the audit to accept an ambiguous form.
+
+### `ffc6631` — four reds the gate found, and three were the check being right
+
+The integrator's own framing, and it holds: **none was waived in the direction of silence.**
+
+1. **`help_audit`**: `edit` read `args.allow_inverted_strength`, **a dest only `bank-apply` defined** — so
+   `edit --bank` could refuse an over-ablating entry and had **no override at all**. The parser now declares it,
+   `_apply_bank` accepts either spelling, and `tests/test_edit_bank_inverted_strength.py` (3 passed) pins both
+   spellings, the default refusal, **and the dest's existence**.
+2. **`behavioral_smoke`**: the route-loop test **passed on a fixture whose entry is strength 1.5** — **it only ever
+   passed while the sign was invisible.** The happy path moved to the loop fixture and the inverted entry is now
+   asserted as its own case: `gate ok:false`, `SCALE_INVERTS` named, **artifact bytes unchanged**.
+3. **`validate_notebook`**: `start_job` gained the keyword; the pinned signature was updated **deliberately, not
+   loosened**.
+4. **`gate_registry`**: `scale_audit.py` needs `--base/--edited`, so it is waived **with the covering gate named**
+   (`pytest_ratchet` via `tests/test_scale_band.py`, which measures the factor from two files and fails an
+   inversion). **A waiver that names its covering gate is a different object from a waiver.**
+
+**#2 is the most valuable thing in this merge.** A test that passes only because the defect it exercises is
+invisible is worse than no test — it is a certificate. It was found because the sign became visible, not because
+anyone looked for it.
+
+**Fingerprints still verify:** `scale_band` 12 passed (fingerprint inside the artifact), `emit_chain` 5,
+`label-flag` 10, the new bank test 3. The published 0.2.0 artifact and both tags are untouched, no release record
+was modified this round, no `dist/` was built.
