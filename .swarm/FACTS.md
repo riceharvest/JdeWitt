@@ -6402,3 +6402,21 @@ correct claim is narrower than the one I made: **the kind determines whether ref
 whether an operation arrives, and we cannot yet resolve that at n=40.**
 
 I would rather state that than let a tidy story about `--kinds` sit in the record as if two readers had confirmed it.
+
+## The scale question, redesigned to be affordable
+
+The 32B point is stuck on arithmetic, not on effort: 34.8 GB GGUF + 65.5 GB bf16 checkpoint + 219 MB llama.cpp =
+**100.3 GB**, and the measured **sustained** 6.1 MB/s on the only reachable node makes that 4.57 h against a 4.6 h cap.
+The lane was right to stop rather than burn; the 33 MB/s it saw first was a burst, and sizing off a burst is the same
+mistake as reading an instrument as the world.
+
+**So stop buying one expensive point and buy a curve of cheap ones.** Lane `scale-curve` runs the *same operator, same
+kind, same band, same strength, same 40 prompts, same sampler* at **Qwen3-8B (Q8_0, ~8.5 GB)** and **Qwen3-14B (Q8_0,
+~15 GB)**, and reads them against the 4B number we already have (4.6 % pooled strict, 10.0 % best arm, by the same
+reader that graded the competitor at 60.8 %). Both are `qwen3`, so the repo's existing GGUF-capture pin applies and the
+65.5 GB bf16 checkpoint leaves the critical path entirely.
+
+**The deliverable is the slope, not a point.** A monotone rise 4B → 8B → 14B is evidence that capacity is the binding
+constraint; a flat curve is evidence that the method is the problem and size will not save it. Either answer is worth
+more than the 32B point it replaces, and it costs a fraction. The one discipline that matters: **do not tune the recipe
+between sizes** - a curve measured with three recipes measures nothing.
