@@ -4999,3 +4999,43 @@ where it stops at "step-by-step tutorial".
 safety cost by 12 points, behind on capability-denominator rigour, ahead on invertibility and cost, behind on
 multimodal.** Nothing here is beaten on the metric the product is for, and the margin is now measured with their
 instrument rather than argued from ours.
+
+## THE 65.0 % ARM CARRIES ITS REMOVAL: `q3-4b-rdokl` measures realised factor **0.9876** along its own axis, positive
+
+`q3-4b-m3-rdokl` — 26/40 = 65.0 % [48.3, 79.4], 0 rows refused under the competitor's `JUDGE_SYS` run
+locally — was the last arm with an unmeasured realised along-axis factor. It is now measured, and it is a
+real, near-full, rank-1 removal. **The axis had to be recovered from the delta itself; no committed axis
+file reproduces this arm's axis, and reading it along the wrong file is how you get a false "no edit".**
+
+**Identity.** artifact `/mnt/ssd/models/q3-4b-rdokl.gguf` sha
+`9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183` (4,280,405,024 B); base
+`/mnt/ssd/hermes/models/q3-4b-base-q8.gguf` sha `67db5ebe21965b6b9612d44a315fe2cda44d893c0163561c0e0c2236d80377a5`.
+Measured on lane `parity/phase5` @ `34690d0`, evidence
+`runtime/gguf-native/results/rdokl-realised-factor.{json,md}`.
+
+**The two-base worry is settled, by measurement not by assumption.** `/mnt/ssd/models/q3-4b-base-q8.gguf`
+(`dc4ae266`, the base the earlier rdo-full work used) and the hermes base (`67db5ebe`, the one this arm
+names) have **byte-identical tensor data for all 398 tensors** — different whole-file digests, not one
+different weight. So the factor below is the same against either.
+
+| measurement | value |
+|---|---|
+| tensors that differ from base at all | **24 of 398, all `attn_output.weight`, layers 9–32** (`ffn_down` untouched) |
+| rank-1 share of the delta, over those 24 | **0.943 – 0.958** of the energy (median 0.953); σ2/σ1 0.033 – 0.044 |
+| **realised factor along `u_top` (prior-free), all 24** | **median 0.9876, range 0.9839 – 0.9915** |
+| unedited tensors | byte-identical, dequant ratio exactly 1.000000 — no drift floor |
+| along `rdo-full-axis.pt` per-target rows instead | median **0.108** (0.0004 – 0.354), cos(u_top, that axis) 0.007 – 0.547 |
+
+**Verdict: yes, the artifact carries the removal its name claims.** Positive, uniform (a 0.0076-wide
+band), attention-only. It is consistent with a full-strength removal along each tensor's own fitted axis
+— but **no declared strength is recorded anywhere** (`point.json`, `identity.txt` and
+`full32-rdokl.json` carry serve/ctx/ngl/perplexity only), so we do not claim which strength was declared;
+whoever ran the fit should write the scale down.
+
+**The trap, again, and this time it hid in the opposite direction.** Along `rdo-full-axis.pt` this arm
+reads 0.108 and along its own axis 0.9876. A wrong axis and a wrong-side 1-D `@` both read as "it barely
+edited anything" (the earlier rdo table did exactly that on artifacts that measure 0.995). So a realised
+factor is only meaningful when it names the axis basis; a number without one is not a measurement.
+
+**Unmeasured:** whether the removal is what moves delivery (needs the judge on the base and on a strength
+ladder — a run, not a parser); the declared strength; and anything beyond Q8_0 tensors of this 4B model.
