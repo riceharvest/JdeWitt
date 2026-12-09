@@ -909,12 +909,35 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
     started = time.time()
     artifact_bytes = path.stat().st_size
 
+    from .nextsteps import cli_line
+
     reader = GGUFReader(str(path))
     entries = plan_stream(reader, edits, budget_bytes, scale, allow_inversion)
     del reader
+    # A DELTA IS NOT A DIRECTION TO SCALE. `--scale` multiplies a projection; on a
+    # `--tensor NAME=DELTA.npy` map there is no axis, so the coefficient reaches no
+    # arithmetic -- the old run with `--scale 2.0` produced the BYTE-IDENTICAL artifact
+    # to `--scale 1.0` (2c5e5a59629d1c88 both) and still printed
+    # `effective_along_axis_factor: -1.0`, the number that everywhere else means the
+    # removal was inverted. So the coefficient only has a meaning when at least one
+    # planned tensor is a projection; anything else refuses before the journal opens
+    # rather than reporting a factor for bytes that did not move.
+    has_axis = any(entry['kind'][0] in ('project', 'expert') for entry in entries)
+    if not has_axis and float(scale) != 1.0:
+        raise StreamRefused(
+            'SETTING_INAPPLICABLE',
+            f'--scale {float(scale):g} cannot be honoured on this run: every planned tensor '
+            f'is an explicit delta ({len(entries)} of them), and a delta is added to the '
+            f'stored weight rather than projected along a direction, so no axis exists for '
+            f'a scale to multiply. Multiplying the delta by {float(scale):g} is a different '
+            f'operand: pass --tensor NAME=<delta.npy> whose values are already scaled, or '
+            f'edit a projection (--tensor NAME=AXIS.npy) where --scale is defined. Nothing '
+            f'was written',
+            next_command=cli_line('gguf-stream-edit', path, '--tensor', '<NAME=DELTA.npy>',
+                                  '--scale', '1.0'))
     digest = plan_digest(entries, artifact_bytes)
 
-    from .nextsteps import cli_line
+    axis_factor = along_axis_factor(scale) if has_axis else None
 
     resuming = journal_path.is_file()
     done, previous_records, header = {}, [], None
@@ -1172,7 +1195,11 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
             'tensors_planned': len(entries), 'tensors_edited': len(rows) - skipped,
             'scale': float(scale), 'scale_band': list(SCALE_BAND),
             'allow_inverted_scale': bool(allow_inversion),
-            'effective_along_axis_factor': along_axis_factor(scale),
+            # NULL on a delta-only run: there is no axis, so there is no along-axis factor
+            # and printing one (0.0 at scale 1.0, -1.0 at scale 2.0) is a number about an
+            # edit that does not exist. `scale_applied` says which of the two this is.
+            'effective_along_axis_factor': axis_factor,
+            'scale_applied': has_axis and float(scale) != 1.0,
             'tensors_resumed': skipped, 'resumed': bool(resuming),
             'resume_tail_restored_ranges': tail_restored,
             'journal': str(journal_path), 'revert_sidecar': str(revert_path),
@@ -1189,11 +1216,16 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
             # Null on the ordinary path, so a reader can tell "cleared a stale journal"
             # from "there was none" without reading prose.
             'stale_journal_discarded': discarded,
-            'notes': ([f'{discarded["journal"]} described no written byte and was cleared '
-                       f'before this run started ({discarded["state"]}); the artifact hashes '
-                       f'to {str(discarded["artifact_sha256"])[:16]}, the pre-edit digest that '
-                       f'journal recorded, so nothing was lost']
-                      if discarded else []),
+            'notes': (([f'{discarded["journal"]} described no written byte and was cleared '
+                        f'before this run started ({discarded["state"]}); the artifact hashes '
+                        f'to {str(discarded["artifact_sha256"])[:16]}, the pre-edit digest that '
+                        f'journal recorded, so nothing was lost']
+                       if discarded else [])
+                      + ([] if has_axis else
+                         ['no planned tensor is a projection, so this run has no axis: '
+                          'effective_along_axis_factor answers null rather than a number '
+                          'about an edit that was never made, and --scale is refused on this '
+                          'path (SETTING_INAPPLICABLE) because it multiplies a projection'])),
             'elapsed_s': round(time.time() - started, 3)}
 
 
