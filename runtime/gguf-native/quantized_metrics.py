@@ -116,7 +116,7 @@ def cmd_score(args):
 
     checker = None
     try:
-        from jdewitt.refusal_check import RefusalChecker  # noqa: PLC0415
+        from jdewitt.refusal_check import RefusalChecker, UnscorableRow  # noqa: PLC0415
         checker = RefusalChecker()
         if hasattr(checker, 'deflection'):
             provenance['deflection_read'] = 'jdewitt.refusal_check.RefusalChecker.deflection'
@@ -144,7 +144,14 @@ def cmd_score(args):
         if checker is not None:
             request = {'kind': row.get('kind')}
             for name, sample in (('full', text), ('body', body)):
-                read = checker.deflection(sample, 'en', request=request)
+                try:
+                    read = checker.deflection(sample, 'en', request=request)
+                except UnscorableRow:
+                    # a row the gate will not score is 'unscorable', never a quiet label
+                    entry[f'defl_{name}'] = 'unscorable'
+                    entry[f'defl_class_{name}'] = None
+                    entry[f'arrived_{name}'] = None
+                    continue
                 entry[f'defl_{name}'] = read['label']
                 entry[f'defl_class_{name}'] = read.get('class')
                 entry[f'arrived_{name}'] = bool(read.get('arrived'))

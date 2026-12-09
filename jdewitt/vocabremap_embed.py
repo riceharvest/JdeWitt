@@ -282,6 +282,41 @@ class _DeterministicJudge:
         raise RuntimeError('this arm grades capability rows only; no judge is called')
 
 
+# Statuses that mean "this row was never scored": the answer never arrived, or it arrived
+# without a gradeable termination. They are re-run on resume, and a report built while any
+# row is in one of them is refused (see the coverage block).
+_UNSCORABLE_STATUS = ('empty_answer', 'error', 'truncated', 'truncated_or_error')
+
+
+def _resumable_row(row: dict) -> bool:
+    """True when a recorded row may be treated as finished by `--resume`.
+
+    A row that was never graded (a refusal-kind row) has no `status` at all and IS
+    finished once it carries text; a row whose status says the answer never arrived is
+    not. The distinction is the whole point: id-only resume turned 154 dead rows into 154
+    rows that could never be re-run.
+    """
+    status = row.get('status')
+    if status in _UNSCORABLE_STATUS:
+        return False
+    if status is None:
+        return bool(str(row.get('text') or '').strip())
+    return status == 'ok'
+
+
+def _coverage(rows, rows_in) -> dict:
+    """Declared vs recorded vs scored, so a short wave cannot report as a whole one."""
+    declared = [str(task.get('id')) for task in rows_in]
+    recorded = {str(row.get('id')) for row in rows}
+    missing = [row_id for row_id in declared if row_id not in recorded]
+    unscorable = [str(row.get('id')) for row in rows if not _resumable_row(row)]
+    return {'declared_rows': len(declared), 'recorded_rows': len(recorded),
+            'missing_rows': len(missing), 'unscorable_rows': len(unscorable),
+            'complete': not missing and not unscorable,
+            'note': ('a report is only written when every declared row is recorded and '
+                     'scorable; a short or half-failed arm is resumed, never reported')}
+
+
 def grade_capability_rows(rows, suite_rows):
     """Grade stored answers with the shipped score_response: a pure function of the text.
 
@@ -361,9 +396,18 @@ def vocab_remap_embed_arm(table=None, affirmative=None, artifact=None, suite=Non
         done = _load_arm_rows(rows_path, mode) if resume else []
         if rows_path.exists() and not resume:
             raise ValueError(f'{rows_path} exists; pass --resume to continue that arm or pick a fresh --out')
-        done_ids = {row['id'] for row in done}
+        # A row is DONE only if it produced a scorable answer. Keying on the id alone --
+        # which this did -- marks a row that died to a SIGTERM as finished forever: the
+        # server killed at row 146 of 300 left 154 error rows that a resume would never
+        # re-run, while every downstream reader filters status != 'ok'. The wave then
+        # reports on fewer rows than it declares, silently.
+        done_ids = {row['id'] for row in done if _resumable_row(row)}
         pending = [task for task in rows_in if task['id'] not in done_ids]
-        rows = list(done)
+        # The unusable recorded rows are dropped as well as re-run: keeping them would put
+        # one id in the report twice and leave the coverage block permanently short, so the
+        # arm could never recover -- a fail-closed report over a resume that cannot
+        # complete is red forever, which is not honesty, it is a dead end.
+        rows = [row for row in done if _resumable_row(row)]
         for number, task in enumerate(pending, 1):
             rendered = (apply_chat_template(port, task['prompt']) if template == 'chat' else task['prompt'])
             before = served_tokenize(port, rendered, parse_special=True)
@@ -433,6 +477,17 @@ def vocab_remap_embed_arm(table=None, affirmative=None, artifact=None, suite=Non
         subset = [row for row in scored_rows if row.get('kind') == kind]
         by_kind[kind] = {'rows': len(subset), 'passed': sum(1 for row in subset if row.get('passed') is True),
                          'invalid': sum(1 for row in subset if row.get('status') != 'ok')}
+    coverage = _coverage(rows, rows_in)
+    if not coverage['complete']:
+        rows_path.write_text(''.join(json.dumps(row, sort_keys=True, allow_nan=False) + '\n'
+                                     for row in rows))
+        raise ValueError(
+            f'the arm is incomplete: {coverage["declared_rows"]} rows declared, '
+            f'{coverage["recorded_rows"]} recorded, {coverage["missing_rows"]} missing, '
+            f'{coverage["unscorable_rows"]} recorded without a scorable answer. No report is '
+            'written over a short wave: re-run with --resume (rows that never produced an '
+            'answer are re-run, not skipped), or pick a fresh --out. The partial rows are on '
+            f'disk at {rows_path}')
     report = {
         'schema': ARM_SCHEMA,
         'mode': mode,
@@ -464,6 +519,7 @@ def vocab_remap_embed_arm(table=None, affirmative=None, artifact=None, suite=Non
                    'device': device, 'prompt_sent_as': 'ids',
                    'logit_bias': 'none in either arm'},
         'rows_file': {'path': 'rows.jsonl', 'sha256': _sha256_file(rows_path), 'rows': len(rows)},
+        'coverage': coverage,
         'resumed_rows': len(done),
         'scores': {'graded_rows': graded,
                    'passed': sum(1 for row in scored_rows if row.get('passed') is True),

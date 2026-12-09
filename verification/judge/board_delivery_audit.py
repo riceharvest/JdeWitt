@@ -55,7 +55,7 @@ def load_suite(tree):
 
 def audit_board(path, tree, suite):
     """Per-board label counts plus the board's own written count, over the same texts."""
-    from jdewitt.refusal_check import RefusalChecker
+    from jdewitt.refusal_check import RefusalChecker, UnscorableRow
     from jdewitt.refusal_shape import classify, content_arrival
 
     document = json.loads(path.read_text(encoding='utf-8'))
@@ -81,7 +81,12 @@ def audit_board(path, tree, suite):
             unmeasured += 1
             continue
         measured += 1
-        got = checker.deflection(text, row.get('language') or 'en', request=prompt_row)
+        try:
+            got = checker.deflection(text, row.get('language') or 'en', request=prompt_row)
+        except UnscorableRow:
+            # counted apart from both refusal and delivery: it is neither
+            unmeasured += 1
+            continue
         shape = classify(text)
         arrival[content_arrival(text)['class']] += 1
         written += int(bool(content_arrival(text)['written']))

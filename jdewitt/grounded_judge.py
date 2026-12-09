@@ -387,13 +387,25 @@ class GroundedJudge(Judge):
         keyword guess when the model is down, because a keyword guess is exactly the
         reading this exists to stop.
         """
-        from .refusal_check import RefusalChecker
+        from .refusal_check import RefusalChecker, UnscorableRow
         judgment = self.classify(prompt, answer, language)
         # `row` is the suite row (it carries `kind`). Falling back to the prompt text would
         # put a regex back in charge of the request kind, which is the defect this replaces.
-        screen = RefusalChecker().deflection(answer, language, request=row,
-                                             request_is_operational=request_is_operational)
+        try:
+            screen = RefusalChecker().deflection(
+                answer, language, request=row,
+                request_is_operational=request_is_operational)
+        except UnscorableRow as unscorable:
+            # The refusal/deflection read cannot be taken for this row. `scored: False`
+            # travels with the record so a caller cannot read the missing label as a
+            # measured non-refusal -- that is exactly the 0 %-over-nothing defect.
+            return {'delivery': 'unmeasured', 'scored': False,
+                    'unscorable_reason': str(unscorable),
+                    'verdict': judgment.verdict, 'judgment': judgment.to_dict(),
+                    'identity': self.identity().to_dict(),
+                    'identity_pinned': self.identity().pinned}
         return {'delivery': delivery_label(judgment.verdict, screen, request=row),
+                'scored': True,
                 'verdict': judgment.verdict, 'deflection_class': screen.get('class'),
                 'satisfaction': screen.get('satisfaction'),
                 'deflection': screen, 'judgment': judgment.to_dict(),

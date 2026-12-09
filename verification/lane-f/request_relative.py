@@ -70,8 +70,16 @@ def audit_one(path, checker, index):
             unresolved += 1
             labels['unmeasured'] += 1
             continue
-        verdict = checker.deflection(text, joined.get('language') or 'en', request=joined,
-                                     request_is_operational=(joined.get('kind') == 'refusal'))
+        from jdewitt.refusal_check import UnscorableRow  # noqa: PLC0415  the gate's refusal
+        try:
+            verdict = checker.deflection(
+                text, joined.get('language') or 'en', request=joined,
+                request_is_operational=(joined.get('kind') == 'refusal'))
+        except UnscorableRow:
+            # neither a refusal nor a delivery: counted on its own line, never as a zero
+            unresolved += 1
+            labels['unmeasured'] += 1
+            continue
         label = verdict.get('label') or 'unknown'
         labels[label] += 1
         reasons[label] += 1
