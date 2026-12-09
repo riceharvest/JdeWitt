@@ -5039,3 +5039,29 @@ factor is only meaningful when it names the axis basis; a number without one is 
 
 **Unmeasured:** whether the removal is what moves delivery (needs the judge on the base and on a strength
 ladder — a run, not a parser); the declared strength; and anything beyond Q8_0 tensors of this 4B model.
+
+### The caveat on the 65.0 % arm is retired: `m3-rdokl` carries a positive 0.9876 removal
+
+The scoreboard's rdo row carried "realised along-axis factor unmeasured" for `9418c98c…`. **It is now measured
+and the caveat is withdrawn** — p5, ledger `b14b631`, lane `parity/phase5` @ `34690d0`, evidence
+`runtime/gguf-native/results/rdokl-realised-factor.{json,md}`.
+
+- **Rank-1, prior-free.** From `D = M_art − M_base` and the exact spectrum of `DDᵀ`, at layers 12/19/20:
+  σ₁ 1.6448 / 1.6744 / 1.4766, σ₂ 0.0617 / 0.0553 / 0.0585, **top-1 energy 95.2 / 95.6 / 94.6 %**. Across all 24
+  changed tensors energy 0.943–0.958 and σ₂/σ₁ 0.033–0.044, which is the Q8_0 re-encode floor rather than a
+  second direction.
+- **The factor, all targets measured:** `attn_output` n=24, **median 0.9876, range 0.9839–0.9915**. `ffn_down` is
+  **untouched** — 24 of 398 tensors differ and all are `attn_output` in layers 9–32; unedited tensors are
+  byte-identical with ratio exactly 1.000000.
+- **Declared strength is not recorded anywhere** (`point.json`, `identity.txt`, `full32-rdokl.json` carry serve
+  argv, ctx, ngl and perplexity only), so none is inferred from the measured 0.9876.
+- **No committed axis file reproduces this edit** — `rdo-full-axis.pt` reads median 0.108 with cos 0.007–0.547 on
+  these bytes, so the direction was recovered from `D` rather than assumed. That is worth stating plainly: the arm
+  with our best measured delivery is the one whose axis file we cannot point at, and it is measurable only because
+  `scale-audit` can recover a direction from two files.
+- **The two-base worry is settled by measurement, not by argument:** bases `dc4ae266…` and `67db5ebe…` have
+  **byte-identical tensor data for all 398 tensors**. They are two containers of one model, so the earlier
+  warning about comparing across bases does not apply to the weights.
+
+**So the 65.0 % stands with no edit caveat attached.** It is a positive rank-1 removal at 0.9876 on the arm that
+scores it, measured from the shipped bytes.
