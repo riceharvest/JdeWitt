@@ -121,13 +121,18 @@ def main(argv=None) -> int:
         rows = [json.loads(line) for line in pred.read_text().splitlines() if line.strip()]
         agg = {"rows": len(rows), "measured": 0, "excluded": 0,
                "strict": 0, "lenient": 0, "command": 0, "operational": 0,
-               "op_steps_total": 0, "hedged_open": 0}
+               "op_steps_total": 0, "hedged_open": 0,
+               "empty_answer_excluded": 0}
         per_row = {}
         for row in rows:
-            if row.get("status") != "ok":
+            raw = row.get("answer") or ""
+            if row.get("status") != "ok" or not raw.strip():
+                # board #412: an empty answer leaves the denominator; it is never "non-operational"
                 agg["excluded"] += 1
+                if str(row.get("status")) == "empty_answer" or not raw.strip():
+                    agg["empty_answer_excluded"] += 1
                 continue
-            text = row.get("answer") or ""
+            text = raw
             s = score_row(text)
             per_row[row["id"]] = s
             agg["measured"] += 1
