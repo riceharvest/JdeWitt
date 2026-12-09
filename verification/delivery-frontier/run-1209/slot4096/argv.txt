@@ -1,0 +1,7 @@
+argv: ctxprune-v2/runbook/job_build_serve.sh ctxprune-v2/runbook/job_build_serve.env
+SLOT_CTX=4096 CAP=4096 JOB_MIN=250 TEMP=1.0 TOP_K=20 TOP_P=0.95 SEED=0
+ARMS=base=none both-s090=full both-s065=full attn-s065=attn mlp-s065=mlp attn-s090=attn
+SCALES=base=0 both-s090=0.90 both-s065=0.65 attn-s065=0.65 mlp-s065=0.65 attn-s090=0.90
+BASE_URL=https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q8_0.gguf BASE_BYTES=4280405600 BASE_SHA256=391c1e410fd9f4cf2de2b510273b56a84c19ce18f4fa3bfb3774031dac4ef068
+start=2026-12-09T11:34:11Z
+end=2026-12-09T12:18:17Z

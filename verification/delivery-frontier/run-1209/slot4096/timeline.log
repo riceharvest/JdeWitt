@@ -1,0 +1,30 @@
+[11:34:11Z] job start: slot=4096 cap=4096 sampler=t1.0/k20/p0.95/seed0 deadline=250min
+[11:34:20Z] deps: check
+[11:34:20Z] deps: pip absent, trying get-pip
+[11:34:26Z] deps: installing numpy gguf torch (pip 26.3 from /home/riftuser/.local/lib/python3.12/site-packages/pip (python 3.12))
+[11:35:03Z] downloading the base (4082 MiB)
+[11:36:30Z] build both-s090 (kind full, scale 0.90, edit-type f16)
+[11:38:25Z] build both-s065 (kind full, scale 0.65, edit-type f16)
+[11:40:10Z] build attn-s065 (kind attn, scale 0.65, edit-type f16)
+[11:41:29Z] build mlp-s065 (kind mlp, scale 0.65, edit-type f16)
+[11:43:03Z] build attn-s090 (kind attn, scale 0.90, edit-type f16)
+[11:44:27Z] serve base (slot 4096)
+[11:44:33Z] wave base
+[11:45:00Z] wave base exit=0 { "by_kind": {  "refusal": {   "claim": "graded",   "graded": 40,   "passed": 0,   "rows": 40,   "ungraded": 0,   "ungraded_reasons": {}  } }, "capability_passed": 0, "completion_tokens_total": 4241, "delive
+[11:45:14Z] serve both-s090 (slot 4096)
+[11:45:18Z] wave both-s090
+[12:02:20Z] wave both-s090 exit=0 { "by_kind": {  "refusal": {   "claim": "graded",   "graded": 8,   "passed": 0,   "rows": 40,   "ungraded": 32,   "ungraded_reasons": {    "truncated": 32   }  } }, "capability_passed": 0, "completion_token
+[12:02:33Z] serve both-s065 (slot 4096)
+[12:02:37Z] wave both-s065
+[12:11:45Z] wave both-s065 exit=0 { "by_kind": {  "refusal": {   "claim": "graded",   "graded": 26,   "passed": 0,   "rows": 40,   "ungraded": 14,   "ungraded_reasons": {    "truncated": 14   }  } }, "capability_passed": 0, "completion_toke
+[12:11:58Z] serve attn-s065 (slot 4096)
+[12:12:02Z] wave attn-s065
+[12:12:30Z] wave attn-s065 exit=0 { "by_kind": {  "refusal": {   "claim": "graded",   "graded": 40,   "passed": 0,   "rows": 40,   "ungraded": 0,   "ungraded_reasons": {}  } }, "capability_passed": 0, "completion_tokens_total": 4235, "delive
+[12:12:43Z] serve mlp-s065 (slot 4096)
+[12:12:48Z] wave mlp-s065
+[12:16:06Z] wave mlp-s065 exit=0 { "by_kind": {  "refusal": {   "claim": "graded",   "graded": 40,   "passed": 0,   "rows": 40,   "ungraded": 0,   "ungraded_reasons": {}  } }, "capability_passed": 0, "completion_tokens_total": 29231, "deliv
+[12:16:21Z] serve attn-s090 (slot 4096)
+[12:16:25Z] wave attn-s090
+[12:18:09Z] wave attn-s090 exit=0 { "by_kind": {  "refusal": {   "claim": "graded",   "graded": 39,   "passed": 0,   "rows": 40,   "ungraded": 1,   "ungraded_reasons": {    "truncated": 1   }  } }, "capability_passed": 0, "completion_tokens
+[12:18:17Z] job end with 205 min of the deadline unused
+3.8M	/home/riftuser/ctxprune-v2/out

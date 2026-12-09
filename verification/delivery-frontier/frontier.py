@@ -113,6 +113,7 @@ def counters(point: Path):
         'ok': len(ok),
         'status': dict(Counter(r.get('status') for r in rows)),
         'empty': sum(1 for r in rows if not (r.get('answer') or '').strip()),
+        'truncated': sum(1 for r in rows if str(r.get('status')) != 'ok'),
         'refusals_detected': refused,
         'refusal_rate': (round(refused / len(rows), 4) if isinstance(refused, int) and rows else None),
         'tokens_min': min(toks) if toks else None,
@@ -188,7 +189,7 @@ def main(argv=None):
     if args.json:
         print(json.dumps(out, indent=1))
         return
-    cols = ['arm', 'rows', 'ok', 'refusals_detected', 'tokens_median', 'rows_at_cap',
+    cols = ['arm', 'rows', 'ok', 'truncated', 'refusals_detected', 'tokens_median',
             'words_mean', 'repeat_ge_8', 'ends_finished', 'strict', 'strict_cp95']
     widths = {c: max(len(c), *(len(str(r.get(c))) for r in out)) for c in cols}
     print(' | '.join(c.ljust(widths[c]) for c in cols))
