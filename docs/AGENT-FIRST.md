@@ -230,3 +230,22 @@ suite, judge and artifact, so a citation without a number cannot be typed in.
 requirement is honesty about the choice, not its removal. `decision.note` says the
 same thing in the report itself, so a client that reads only `recommended` cannot
 mistake a default for a finding.
+
+## 6. A typed refusal is trusted, which is why its code must name the right subject
+
+The reason a typed refusal is worth having is that a client acts on the code. That is also
+what makes a refusal whose code names the wrong subject worse than an untyped error: it
+sends the reader to fix the wrong object, with the authority of a diagnosis.
+
+`BUNDLE_REFUSED` raised because the interpreter's `torch` would not import is the fourth
+in this tree. The other three: a revert reporting "the pre-edit bytes are gone" when
+nothing had been written; a schema violation reported as "route output violates published
+schema" when the argument was a path that did not exist; and `--no-resume` reporting that
+the job "did NOT finish" for a job that finished and was then reverted. Each was accurate
+about the field it read and wrong about the thing it named.
+
+So the rule, and it is a review rule rather than a style note: the code a refusal carries
+must be the subject of the measurement that raised it, not the layer that happened to
+notice. A refusal that cannot name its subject honestly should name that it does not know
+— an admitted unknown is a diagnosis a reader can work with, and a confident wrong one is
+not.

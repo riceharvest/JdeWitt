@@ -138,6 +138,21 @@ remember them.
 - **measured:** the entry's own record — which is a measurement of the bytes it was
   taken on, never of your artifact.
 - **not measured:** behaviour on your artifact.
+- **proven end to end (2026-12-09, master `4e64e8c`):** `--strength-scale` is not only
+  recorded. Driving the committed bank-apply fixture through the whole loop —
+  `route --gguf fixture-2layer-q8_0.gguf --bank verification/space/fixtures/bank-apply
+  --entry applyfixture/f00l01-q8 --strength-scale 0.5` — gives survey ok, plan ok, `gate`
+  rc 0 with `min_cos` 0.9946 and `candidates/q8_0.gguf` written, then `apply` writing
+  36,128 B (`f28f3250…`) from a 35,424 B base, with `settings.strength_scale: 0.5` in
+  every state block. The scale reaches the writer and the artifact changes; the earlier
+  "unit-level only" reading was a limit of the verifier's harness, not of this tree.
+- **the trap in reading this:** a verifier running that same loop from an interpreter
+  whose `torch` will not import gets `BUNDLE_REFUSED` and can conclude the fixture is
+  broken. It is not — the refusing detail names *that interpreter's* torch build, and the
+  same fixture installs and runs under an interpreter that can read a torch payload. If
+  you see `BUNDLE_REFUSED` on R2.5, check the interpreter before the bundle; the code
+  names the bundle while the measurement found the interpreter (see `docs/AGENT-FIRST.md`
+  §6).
 
 ### R2.6 Apply an explicit delta — `jdewitt route plan --delta-gguf <patch.gguf>`
 - **for:** shipping or replaying a byte-exact edit between two artifacts.
