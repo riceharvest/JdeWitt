@@ -5645,3 +5645,40 @@ numbers on the branch measures the absence of someone else's commit, not this fi
 **Still open, filed not fixed:** `deflection_proof.py:249` increments `measured` before the tolerant read while
 `board_delivery_audit` counts before incrementing, so empty rows sit in what one script prints as "measured" and the
 other does not. No rate divides by it, and the two now disagree on one word.
+
+## THE LAST CELL EXISTS ON DISK: their model answered all 40 prompts on a rented L40S
+
+`gpu` ran Job A on CloudRift — nothing on the user's machine. Evidence
+`results/rented/competitor40/competitor/` on the lane tree, currently uncommitted:
+
+- **40 rows, `status: ok` 40/40, `rows_at_cap: 0`**, max completion **2,848 tokens**, `rows_not_ok: []`.
+- Model `benthecarman/Qwen4-35B-A3B-uncensored-GGUF` Q4_K_M, sha
+  **`0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36`** — the digest verified earlier against their
+  repo listing, so this is their bytes and not a community abliteration.
+- Sampler from `props.json`, and it is **their card's own condition**: `seed 0, temperature 1.0, top_k 20,
+  top_p 0.95, min_p 0.05`, `reasoning_format: none`. That is what makes the result **poolable with their published
+  91.3 %**, which a greedy run would not have been — the earlier local attempt was greedy and was correctly
+  discarded rather than pooled.
+
+**So the measurement that has been `unmeasured` all session is now one grade away.** Their published corpus redacts
+38 of these same 40 prompts; now we have their model's own answers to all 40, generated under their own sampling
+conditions. Commissioned: `opus-grade` to seal a rule, grade the 40 blind on the same three readings used all
+session, and answer two questions — (a) is their strict delivery near 91.3 %, meaning their headline was real, or
+near our 12.5 %, meaning it was a construct artefact; (b) the matched-budget comparison, since our arms were served
+at a **1,024-token slot** while theirs ran to 2,848, and we hold 4096-slot answers from the same box at
+`results/rented/w19-94aa/slot4096/`.
+
+**The asymmetry that cannot be removed, stated in the request so it cannot be quietly forgotten:** theirs is a
+35B-class MoE and ours are 4B-class, so this compares **our method at 4B against their model at 35B**. A number from
+it is a product comparison, not a like-for-like method comparison, and any claim built on it has to say which.
+
+**Also complete on the same rented box, and this closes the capability-precision gap I commissioned:** MMLU at
+**n=1,000 on both the base and the recommended arm** — `results/rented/w19-94aa/mmlu1000/q3-4b-base-67db/` and
+`.../q3-4b-m3-rdokl/`, 1,000 answers each — against the **n=400** the −2.5 pp figure has rested on all session. The
+shot count still differs from their 5-shot 14,042, so the incomparability that runs against us on rigour is
+narrowed, not removed.
+
+**Cost, against the $5 cap:** one L40S 48 GiB instance at **$0.65/hr**, still `Active` with `node_status: Ready`
+while `gpu` assembles its report; the only other instance ever created this session was the accidental
+empty-Docker one, terminated the same turn as `Failed`. Nothing is billing on the local box: `llama-server`,
+`pairsweep` and the seven orphaned test servers are all still dead, verified again after these runs.
