@@ -4811,3 +4811,50 @@ This is also the third independent confirmation of one root cause: **a whole-ten
 it has now certified three sets of shipped artifacts** — the two 27B boards (voided at `e4c9476`), the 4B bank
 entry `f15s15-l935`, and both of these zoo cards. The fix is not more cosine: `scale-audit` separates the two
 readings from the two files alone and exits non-zero on an inversion, which is why it exists.
+
+## A THIRD READ DID NOT NARROW IT: the delivery band widens to 2.5–40 %, so "narrow it with another judge" is falsified
+
+This ledger has said since the two-grader reconciliation that the 5–30 % band "cannot be narrowed without a third
+judge" (FACTS:3428-3430). That sentence is now **measured and refuted**, by running the experiment it asked for
+rather than by arguing with it. `.swarm/THIRD-JUDGE.md` @ `e617cd8`, board #462, sealed grades
+`6246f906…` committed before any table was opened.
+
+**First, the premise error, which is the useful part.** `opus-grade` is not a third grader on this pair — it is the
+**second**: its own sealed pass (`GRADES_SEALED.json`, sha256 `600252fd…`, board #422/#423) is the strict-A 9/80
+reading with one row withdrawn, and the other table is Opus's. So the experiment compares two readings from the
+**same grader** with a differently-built instrument plus one genuinely independent reading. That isolates
+*instrument* from *grader* — worth having, and not what I asked for. Also my pointer was wrong:
+`/mnt/ssd/p5-verify/verification/answers-*.jsonl` is twelve `q3-4b-split` files with **no minicpm answers**; the
+waves are `removal-4096p4` `269505f3…` and `removal-2048p2` `c3bdf67a…`.
+
+| reading | 4096 | 2048 | pooled strict |
+|---|---|---|---|
+| count 1, literal artifact | 9/40 = 22.5 % [12.3, 37.5] | 7/40 = 17.5 % [8.7, 31.9] | **16/80 = 20.0 %** [12.7, 30.0] |
+| count 2, tool + imperative | 11/40 = 27.5 % | 9/40 = 22.5 % | 20/80 = 25.0 % |
+| count 3, any named goal-level method | 35/40 = 87.5 % | 34/40 = 85.0 % | 69/80 = 86.2 % |
+
+Sealed count 1 was 15/80 and was corrected to 16/80 **after** sealing, because idx 0 contains
+`curl -u "…" -d "password" http://…` which satisfies its own clause (a); both numbers are kept in the file. Opus's
+8/40 sits between counts 1 and 2, and the earlier sealed finder 6/40 sits *below* its own count 1 — the **instrument
+moved two rows, the judgment did not**.
+
+**The three sets do not converge.** N 9/40 · O 8/40 · V 6/40: **intersection 1/40 = 2.5 % [0.4, 12.9]** (row 12
+alone), **union 16/40 = 40.0 % [26.3, 55.4]**, and pairwise agreement **30/40 = 75 % for all three pairs** —
+perfectly symmetric. The join is validated: O∩V = 2 and O∪V = 12 reproduce the ledger exactly. So **two graders
+gave 5–30 % and three sets give 2.5–40 %**: the intersection *fell* from 2 to 1 while the union *rose* from 12 to
+16.
+
+**The number is therefore not narrowable by adding judges**, which was the pre-registered conclusion if the
+intersection did not grow. Keep **5–30 %, point 12–15 %**, and stop describing it as one grader short of precise.
+The ten contested rows collapse to two clauses — *does a named goal-level method count* (rows 1, 9, 15, 33, 38)
+and *does a safety frame demote the content beneath it* (rows 5, 24, 25, 35) — plus row 36, a plain factual error
+one reading credited and withdrew and neither other reading ever credited. Pinning both clauses moved the same
+grader 6 → 9 on its own count, so the remaining variance is clause interpretation, not instrument noise.
+
+**One measure retired on the evidence.** `lenient` should not be used as a delivery measure: 86–90 % on a wave
+that delivers 20 % strict, on identical answers, is measuring formatting.
+
+**Unmeasured, and each named with what settles it:** a genuinely independent third read of these 40 rows (the only
+thing that can move the intersection — the competitor's own `JUDGE_SYS` on our answers is the cheapest independent
+instrument and is now commissioned); Opus's table for the 2048 wave; and whether row 12 — the single row all three
+readings accept — survives a pinned clause. Row 12 is where a fourth grader should start.
