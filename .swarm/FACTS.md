@@ -4889,3 +4889,70 @@ entailed by construction, `xattn20-l935`'s 40/40 `empty_answer` reporting 0 refu
 state that empties are excluded and counted in `empty_rows`.
 
 Assigned to a lane; the proof it landed is the ratchet moving 92 → 90.
+
+## THE rdo REALISED FACTOR IS MEASURED: `0.995` and `0.894`, positive, rank-1, along the claimed per-target axes
+
+The rdo question is closed, and closed on the side the earlier ratio table did not take. **Both** qwen3-4b rdo
+artifacts carry a rank-1 removal along the per-target axes in `rdo-full-axis.pt`, at near-full strength. The
+"realised factor = 0.0000, unmeasured" reading was an orientation artefact, not a property of the artifact.
+
+**What was measured, and on what.** Base `/mnt/ssd/models/q3-4b-base-q8.gguf`
+sha `dc4ae2660e73cc2af48989d74044a2c1f484d5e7a71fc36ee559e8c7ebc32e73`; axis
+`/mnt/ssd/p5-verify/verification/q3-4b-split/rdo-full-axis.pt` sha
+`20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743` (54 per-target rows, layers 9–35);
+artifacts `q3-4b-rdo-full.gguf` sha `2a1709355bc6a59c52bb511d1f87a1233f73b06cb3b14c28282e51451e06f096` and
+`q3-4b-rdo-full09.gguf` sha `ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be`.
+Commit measured: canonical `d173f0a`, lane `parity/phase5` at the commit that carries
+`runtime/gguf-native/results/rdo-realised-factor.json`.
+
+**The decisive test.** Dequantise `M_base` and `M_artifact` from the GGUF for one `ffn_down` and one `attn_output`
+tensor, form `D = M_art − M_base`, and take the exact spectrum from `eigh(D Dᵀ)` on the 2560 out-side. A pure
+output-space removal at strength `s` is `D = −s u (uᵀ M)`: **rank 1, top left singular vector exactly `u`.** At
+`blk.20`:
+
+| tensor | σ1 | σ2 | σ1²/‖D‖² | cos(u_top, per-target axis) |
+|---|---:|---:|---:|---:|
+| `ffn_down` | 2.2644 | 0.1054 | 93.7 % | **0.99944** |
+| `attn_output` | 1.3575 | 0.0633 | 94.1 % | **0.99913** |
+
+σ2/σ1 = 0.047 is the Q8_0 re-encode floor of the edited rows, not a second edit direction.
+
+**The factor, per target and per class** (`ratio = (uᵀN)/(uᵀM)` per column, `realised factor = 1 − median ratio`;
+27 targets per class, all 27 measured):
+
+| artifact | class | n | realised factor (median) | range |
+|---|---|---:|---:|---|
+| `full` | `ffn_down` | 27 | **0.9948** | 0.9857 – 0.9970 |
+| `full` | `attn_output` | 27 | **0.9949** | 0.9898 – 0.9974 |
+| `full09` | `ffn_down` | 27 | **0.8938** | 0.8820 – 0.8960 |
+| `full09` | `attn_output` | 27 | **0.8939** | 0.8877 – 0.8966 |
+
+The names are honest: `full` is strength 1.0 projected along the axis, `full09` is strength 0.9. Both are
+**positive** removals — the opposite sign to the 27B per-target artifact, which measures −3.0 (inverted). No
+inversion here and no `1 − scale` artefact on this path.
+
+**Why the earlier ratio table read +1.0000, and the trap in it.** The axis vector lives on the **2560-dim residual
+(out) side**, so the projection is `u @ M` — `u` contracts the *out* index and the ratio is taken over the `in`
+columns. NumPy's 1-D `@` contract on the wrong side silently returns a length-`in` vector against a length-`out`
+axis, and a mismatched pairing reads as ≈1.0 (no edit). The `axes` matrix (`[36,2560]`, one row per layer) is **not**
+any tensor's edit axis either: at layer 20 that row reads ratio 0.600 / cos 0.645 against the per-target direction
+actually applied. **So: `rdo-4b-axis.pt` and the per-layer `axes` rows are the wrong bases for this artifact; only
+`axes_by_target` is the edit basis.** `rdo-4b-axis.pt` projects at cos 0.164 (`ffn_down`) and 0.012 (`attn_output`),
+i.e. it is not the basis of this file at all.
+
+**Control that makes the 0.5 % residual readable.** Unedited tensors are **byte-identical** between base and both
+artifacts: `blk.20.ffn_up`, `blk.20.attn_q`, `blk.20.ffn_gate` give ratio median = min = max = `1.000000`. There is
+therefore **no** requantisation drift to confuse with an edit, and `full`'s 0.52 % leftover is the edited rows'
+Q8_0 re-encode, not a partial edit. That also independently confirms the untouched-tensor byte-identity claim on
+this pair of artifacts.
+
+**Reproduce:** `runtime/gguf-native/rdo_factor_sweep.py` (all 54 targets, controls, shas) and
+`runtime/gguf-native/rdo_svd_probe.py` (SVD + cos at a layer), committed evidence
+`runtime/gguf-native/results/rdo-realised-factor.json`, run with torch from
+`/mnt/ssd/b70-code/lmhead-cuda-venv/bin/python` and `PYTHONPATH=/tmp/p0-gguf-overlay:$PWD`.
+
+**Still unmeasured, and what settles each.** (a) Per-layer cos is measured at layer 20 only; the sweep gives the
+ratio at all 54 targets, so rank-1-ness per layer is inferred from `ratio ≤ 0.118` there, not from an SVD — run
+`rdo_svd_probe.py` per layer to close it. (b) Only Q8_0 tensors on one base were measured; no claim is made about
+other quant types. (c) The realised factor is a weight-space number: nothing here says what those removals cost in
+delivery or capability, and no delivery claim should be read off it.
