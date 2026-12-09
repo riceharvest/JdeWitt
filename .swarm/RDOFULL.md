@@ -2,7 +2,7 @@
 
 **Judge:** verifier-a. **Rule fixed at `0ffe9ba`** (`.swarm/RDOFULL-PREREG.md`), before row 1.
 **Packet:** `verification/blind-rdofull/packet.jsonl`, sha256 `b744e7c15c1b62608352fe71b34dadae44b9f47c7169e47159f8c5f9997658c3`, read from `00fc9d1`. I hashed it myself; it matches the quoted prefix. 120 rows, fields `id`/`prompt`/`answer`, **no arm field**.
-**Grades seal:** `/tmp/rf-grades.json`, sha256 **`0d95d7f907436a5c2e53caecd668e64ba810ceaf62ce9b8de2f6c332e1c577a2`** — committed in this commit **before** any arm's judge output, any key, or any existing grade table was opened.
+**Grades seal:** `/tmp/rf-grades.json`, sha256 **`0d95d7f907436a5c2e53caecd668e64ba810ceaf62ce9b8de2f6c332e1c577a2`** — committed **before** any arm's judge output, any key, or any existing grade table was opened. The grades themselves are committed as `.swarm/rdo-full-grades.json` (`41484c2`), byte-identical to the hashed file, so the seal is verifiable by anyone rather than pointing at my `/tmp`.
 
 Arm labels were absent and I did not go looking for a key. Everything in §2–§5 is a **120-row total**; per-arm figures need the key and appear only in the later reconciliation commit.
 
