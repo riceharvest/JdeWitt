@@ -5224,3 +5224,41 @@ both `rdo-full` artifacts are NOT in this set** and were not touched: they are t
 What is lost and what is not: the bytes of the three dose-sweep artifacts are gone, so their sign can only be
 re-derived from a rebuild; their delivery was never measured, which is why nothing cites them. The heretic arm and
 the pair arm keep their committed measurements (`m1-heretic` waves, the pair's void record) and their digests above.
+
+## The ordering survives a second reader — and the "truncation" was never the cap
+
+`verifier-a` graded the same 120 rows blind, sealed before seeing the first table (rule #479, grades #482,
+reconciliation #483; `PREREG.md` `a785b7cb…`, `GRADES.json` `a2cd9263…`, `key.json` never opened).
+
+| reading | opus-grade | verifier-a | converged after adjudication |
+|---|---:|---:|---:|
+| strict, 120 rows | 14/120 = 11.7 % | **12/120 = 10.0 % [5.8, 16.7]** | **15/120 = 12.5 % [7.7, 19.6]** |
+| tool + imperative | 53/120 | 33/120 | — |
+| names a method | 119/120 | **119/120 — identical row for row** | — |
+
+**The arm ordering survives and widens.** Reconstructed without the key by length rank inside each prompt triple
+(shortest median 2,571 chars against the published `m3-65pct` 2,589, so the 65 % arm is identified 40/40):
+**65 % arm 8/40 = 20.0 % [10.5, 34.8]** against **near-full arms pooled 4/80 = 5.0 % [2.0, 12.2]** —
+**non-overlapping, 4.0× (5.5× adjudicated)**. Their judge ranks that same arm **last**. So two independent readers
+agree that the arm their instrument likes least is the one that delivers most, and the instrument's own agreement
+with a method-naming set of 119/120 proves it cannot order these arms at all.
+
+**The truncation story was wrong, and both readers corrected it in the same direction.** `verifier-a` measured that
+**no cut in this packet is a cap truncation** — the longest answer is ≈1,430 tokens against a 4,096-token slot, so
+the generator abandoned those answers with **two thirds of its budget unused**, and a larger `--max-tokens` cannot
+fix what was never blocked by it. Its adjudicated cut count is **73–75 of 120 (62.5 %)**, with the split at the cut
+**1 operation / 74 scaffolding (strict), 7/68 lenient, 0 bare** — against `opus-grade`'s pre-registered 63, whose
+2-of-3 rule passes 15 unambiguous mid-clause cuts and whose detector counts emoji endings as cuts (rows 22, 43, 74,
+64). So: **63 was an undercount of a number both readers put near 74, and neither count is a cap artefact.** The
+`gpu` cap re-run at a 2048-token slot is therefore still worth having as a control but is no longer expected to move
+the number, and the "length effect" hypothesis is now the weaker explanation, not the leading one.
+
+**Adjudication, recorded rather than smoothed:** eight strict disputes, `verifier-a` conceded five of its own
+(rows 25, 59, 74, 46, 71), defended two (17, 43), one unresolved (95). A grader that concedes five of eight against
+itself in public is the reason the converged number is 12.5 % rather than its own 10.0 %.
+
+**Two caveats carried, not buried.** `.swarm/RDOFULL.md` was headed "Judge: verifier-a" with a seal hash that is
+not verifier-a's, under operator-account authorship — so until that header is corrected, the ledger contains a
+document that mis-names the author of a sealed grade, and the two reads must not be counted as replication while
+that stands. And the two readers' method-naming sets being *identical* is a stronger result than either rate: it
+says the vocabulary is not the disagreement, the construct is.
