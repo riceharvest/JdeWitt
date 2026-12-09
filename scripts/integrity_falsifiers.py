@@ -1061,7 +1061,9 @@ print(json.dumps({{'factor': written.get('effective_along_axis_factor'),
                  audited.get('state') == 'removal', str(audited.get('state')))
     realised = audited.get('effective_along_axis_factor')
     report.check('the realised factor is inside the band (0 < f < 1): the gate can pass',
-                 realised is not None and 0.0 < float(realised) < 1.0, f'factor={realised}')
+                 isinstance(realised, (int, float)) and 0.0 < float(realised) < 1.0,
+                 f'factor={realised} (a tree without --axes measures nothing, so this fails '
+                 f'there and the case is the falsifier for it)')
     # Measured, not assumed: on a Q4_K tensor the codec adds most of a gentle removal back
     # (0.25 asked, 0.98 realised -- and a full removal at scale 1.0 has been measured at
     # +0.24), so the falsifier asserts the DIRECTION of the gap rather than a value the
@@ -1069,7 +1071,7 @@ print(json.dumps({{'factor': written.get('effective_along_axis_factor'),
     # `compare_edit` for exactly this reason.
     report.check('the codec gives part of the removal back, and the audit measures that '
                  'rather than reporting the arithmetic',
-                 float(realised) >= 0.75 - 1e-6,
+                 isinstance(realised, (int, float)) and float(realised) >= 0.75 - 1e-6,
                  f'declared 0.75 -> realised {realised} on {audited.get("edited_type")}')
     return report
 
