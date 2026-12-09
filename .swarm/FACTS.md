@@ -6466,3 +6466,37 @@ with df -h before writes.
 
 **No packets, no MMLU, no scale reading.** The 32B arm stays degenerate. Total spend this turn $2.64/$3,
 19 ledger rows; `Active` at close was 1 and it was lane `scalecurve`, not mine.
+
+## The 32B lane's "blockers" were three product defects, and one of them is a 13-hour apply
+
+Lane method-vs-scale kept failing at the same place and each failure turned out to be ours, not the model's:
+
+1. **`gguf_capture` was never blocked on `qwen3`.** It needed **one row in `heretic_gguf/archs.py`**, whose
+   registry held only `deepseek4`/`qwen35moe`, added through the public `archs.register()` hook with jdewitt-master
+   untouched. Demonstrated CPU-only on the real 4B artifact: `arch qwen3, layers 36, width 2560, labels {bad 2, good 2},
+   records 4, CAPTURE OK in 42.5 s`. So "the pin does not know this model" was a one-line registration all along, and
+   accepting the pin as a wall three turns ago was my error, not the lane's.
+2. **`jdewitt edit --apply` is a full-footprint scan.** Measured: **685 MB of a 4.3 GB artifact in 16 min = 0.7 MB/s**,
+   i.e. about **13 hours** for a 34.8 GB artifact to apply an edit that touches **24 tensors**. The lane's workaround -
+   per-tensor deltas through an in-place edit - reproduces the shipped arm exactly (**24 tensors, `attn_output` only,
+   layers 9-32, rel_rms median 0.0222** against the shipped `0.0212 / 0.0232 / 0.0251`) in about a minute.
+3. **The harness correctly refuses a tarball** (`HARNESS_DRIFT`) because it proves its llama.cpp commit with
+   `git rev-parse HEAD`; ship a real shallow clone, never inject a hash. Good behaviour, missing documentation.
+
+**And the answer to defect 2 was already in the repository.** `gguf-stream-edit` (`jdewitt/cli.py:1917`) is documented as
+editing quantized GGUF tensors in place *with a bounded working set, one tile at a time under a hard RSS cap, journaled
+and resumable, byte-exactly revertible, working on artifacts larger than host RAM*. That is exactly what the lane
+hand-rolled. So the finding is **not "we need a fast path", it is "the bounded path exists and `edit --apply` does not
+delegate to it"** - a delegation plus a default, not new code. Filed to lane `writeback` with the acceptance test that
+the fast path must reproduce the shipped signature, not merely run.
+
+## The trap that has now cost three runs: Qwen3's deliberation eats the channel
+
+Both 32B runs reached capture and died at fit with `no records carry label='bad'/'good'`. The log shows every generation
+ending exactly at the cap (96 tokens, then 128 after a prefix fix): the chain of thought consumed the budget, no answer
+was ever emitted, and shape-based labelling put every row outside `{bad, good}`. `response_prefix=" thinking\n"` did not
+suppress it.
+
+**Third occurrence tonight** - the 32B MMLU zero, 96 tokens, 128 tokens. The lesson is now a rule: on any Qwen3 artifact,
+the render mode must suppress deliberation or the measurement is of the budget rather than of the model. A bigger cap is
+not the fix; the bigger cap is what made the MMLU unreadable in the first place.

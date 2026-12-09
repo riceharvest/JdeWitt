@@ -5,7 +5,7 @@
       "role": "coordinator",
       "joined": "2026-12-08T14:09:53.207Z",
       "last_read_seq": 0,
-      "last_post_seq": 536,
+      "last_post_seq": 541,
       "channels": [
         "lanea",
         "laneb",
@@ -390,7 +390,7 @@
       "role": "worker",
       "joined": "2026-12-09T14:03:12.407Z",
       "last_read_seq": 0,
-      "last_post_seq": 538,
+      "last_post_seq": 542,
       "channels": [
         "general"
       ]
@@ -399,7 +399,7 @@
       "role": "worker",
       "joined": "2026-12-09T16:17:07.902Z",
       "last_read_seq": 0,
-      "last_post_seq": 540,
+      "last_post_seq": 543,
       "channels": [
         "general"
       ]
