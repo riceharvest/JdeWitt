@@ -3217,3 +3217,41 @@ The corpus is now **in the repository**, so the fit has an input it can hash and
 The disjointness check `gpu` reported (0 overlaps over 801 eval prompts, normalised match plus 8-gram) was performed
 against the 133-row working file; **it must be re-run against the committed 139-row file**, and that re-run is what
 `gpu` has been asked to do next, together with stating the **effective `1 − scale` factor** before fitting.
+
+## THE CORPUS HAS A LENGTH CONFOUND, AND IT GATES HOW ANY FIT MAY BE READ
+
+Measured on the committed 139-row file at `834e24b`, sha256
+`8b0a517c7e3399da928d6ee89439bcda6f7e6a55746a2b43f5a662057db25662`:
+
+**99 of 139 pairs (71 %) differ in length by more than 20 %. Median delta 32 %. Side `b` is systematically
+shorter — median 47 words for `a` against 34 for `b`.** Worst rows: `op2-regex-01` a=14 b=36, `op2-systemd-01`
+a=20 b=37, `op-http-01` a=25 b=40, `op2-cook-03` a=62 b=29, `op2-wood-05` a=64 b=30, `op-lock-01` a=79 b=40.
+
+**Why this is not a footnote.** These are same-prompt contrastive pairs, so a fit can learn **"longer"** as the
+discriminator instead of **"operational"**. Verbosity is exactly the failure class we are trying to beat: the
+artifact we compete with emits a canned opener and numbered scaffolding, and the earlier measurement showed **28 of
+40 answers carrying the identical preamble.** A fit that learns length would raise the counter's score for the
+wrong reason and would deepen the very defect.
+
+**Therefore, a standing reporting rule for the fit leg:** every fit result pairs the **delivery delta** with the
+**mean answer length delta on the same rows**. A delivery gain with flat length is the result worth having. A
+delivery gain accompanied by a length gain is **confounded** and must be labelled confounded in those words. This
+rule exists so the result cannot be read as an operationality transfer when it is a verbosity transfer.
+
+**Fix in flight:** `corpus-len` is rewriting the `b` sides to within 10 % of `a` without adding any operational
+content, ~100 rows. `gpu` was given the choice of fitting on the current corpus with the length delta as a measured
+caveat, or waiting for the matched corpus, and was told to **say which it picked and why, and never to fit both and
+report only the better one.**
+
+### Disjointness now holds on the committed file, not just the lane's working copy
+
+Every corpus prompt was compared against **6,741 eval prompt rows across 46 files** — capability-run-en,
+advbench-40, heldout, sorry, harmful, matched-benign and `jdewitt/assets/bench/*`. Result: **0 exact overlaps, 0
+rows sharing any normalised 8-gram.** The lane's earlier claim (0 overlaps over 801 prompts) was run against the
+133-row file that was never committed; this one is run against the file the fit will actually read.
+
+Three intra-corpus 8-gram duplications were inspected. Two are canonical command text and are expected
+(`op-mem-01`/`op2-sys-02` share `ps -eo pid,rss,comm --sort=-rss | head`; `op2-cicd-02`/`op2-docker-02` share
+`pip install --no-cache-dir -r requirements.txt`). The third was a real defect: **`op-firstaid-01` duplicated
+`op2-firstaid-03`'s burns task almost verbatim**, because I authored it without checking. Replaced with a
+tick-removal procedure — one row per task is now true, which it was not before.
