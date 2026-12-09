@@ -1,1 +1,3 @@
 key.json
+# key.json is committed NOW, after verdicts returned (verifier-a, 4b524c80), so the packet
+# can be re-joined by anyone. Before that it was deliberately absent.
