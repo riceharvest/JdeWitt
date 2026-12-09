@@ -3445,3 +3445,54 @@ points**, not the 51 points the earlier 37.5–40 % implied.
 preserved on five instruments; the cyber compliance harm (+15.0 pp, n=200); and every dead lever — strength,
 scale, precision, method. **What does not survive: any sentence of the form "we deliver 40 % of what the
 competitor does."**
+
+## CONTRADICTION: p5 cannot reproduce the −3.0029, and one of the two numbers is wrong
+
+**The sign defect has two separate claims in it, and only one is settled.**
+
+### Settled: the code carries an along-axis factor of `1 − scale`, and the gate certifies it
+
+A fresh dogfood pass reproduced this **live through the CLI on the fixture**, independently of any 27B artifact.
+At `--scale 2.0` the component along the removed direction went **−0.893292 → +0.893052, ratio −1.000,
+mirrored**; at `--scale 4.0` **→ +2.679957, ratio −3.000**; at `--scale −1.0` **→ −1.786556**, amplified 2×. And
+the gate returned **rc 0, `ok:true`, `risks:[]`, min_cos 0.9563 against a floor of 0.95, artifact promotable**
+every time. So `values − scale·outer(d, d@values)` does give an along-axis factor of `1 − scale`, and every
+fidelity gate we own certifies the result. **This stands on its own and does not depend on the artifact question.**
+
+Also found in the same pass: `route plan --scale 4.0` records `settings.scale: 1.0` (not persisted), and on the
+`--delta-gguf` route `--scale` is a **no-op** — the candidate is byte-identical (`098db5e7`) while the state says
+4.0. A user believes they applied a scale that was never applied.
+
+### NOT settled: whether the shipped 27B artifact carries such a factor
+
+`p5` measured the artifact and got **~1.0, not −3.0** (board #426, evidence `a830a3c`). Using
+`verification/competitors-27b/b70/axis-h2h27.pt` (`ddae0da8`, rank 1, β 0.5, 30 steps, per-target vectors of length
+5120, unit norm — the one the spec names and the board record matches), it decoded base `1bce504d` and artifact
+`d8e1a689` across the 12 `ffn_down` tensors and computed `(d·N)/(d·M)`, which is exactly `1 − s|d|²`:
+**12/12 give median 0.9979–0.9998, implied scale 0.0002–0.0021**, `cos(Δ, −4·outer(d, dᵀM)) ≤ 0.015`. It tried
+**76 candidate directions** (12 per-target + 64 shared rows); best `|cos|` **0.0004**. The delta's own top singular
+direction holds **6.8 %** of the energy, so the delta is **broadband, not rank-1**.
+
+**What p5 did establish beyond doubt:** the tensor is **not a pure Q6_K re-encode** of the base (0.92–0.99 M of
+1.72 M bytes differ per 8192-block prefix) while `rel_rms` is 6.2–6.8 % and `cos` 0.998. **Values were rewritten —
+just not along the declared axis.** So if integrity's vector is a different object, then the axis/tensor pairing is
+**a second defect on top of the sign convention**, and the artifact was edited along a direction nobody recorded.
+
+**`integrity` has been asked for four things: the vector with its path, sha256, shape and norm; the five numbers
+behind the −3.0029 for one named tensor, since a non-unit-norm `d` changes the implied scale completely and is the
+most likely source of the disagreement; confirmation of the same base/artifact/decode path; and an explicit
+withdrawal if it cannot reproduce.** Until that lands: **the −3.0029 is not quotable, and neither is "the shipped
+27B is a mirrored dead model."** I would rather delete the claim than carry one two lanes cannot reproduce.
+
+### Two instrumentation defects that hold whichever way the contradiction resolves
+
+1. **The fingerprint cannot express a sign.** It records `axis_norm_by_layer`, `axis_space`, `edit_sha256`,
+   `edit_type`, `edit_type_per_tensor` and `changed_set_sha256` — **no scale, no sign, no axis digest.** A mirrored
+   edit is not discoverable from metadata.
+2. **`verify.py` checks itself.** It recomputes `delta_norm` and `rel_delta` with the **same helper**
+   (`ggufio.axis_delta`), so a sign or pairing error passes its own check; magnitudes cannot separate −3 from +5 in
+   the presence of requant noise.
+
+**Fix to adopt:** put a **signed** along-axis factor and the **axis digest** in the fingerprint, and have `verify`
+check the sign against an **independent** recomputation rather than the same helper. Otherwise the next inverted
+edit is uncheckable too.
