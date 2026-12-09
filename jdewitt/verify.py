@@ -431,6 +431,51 @@ def _claim_binding(claim, pristine, edited):
     return problems
 
 
+# The along-axis factor a removal can have: 0 removed, 1 untouched. Outside it the edit is
+# an inversion (negative) or an amplification (>1), and cos/drift cannot tell -- they are
+# functions of |factor|. This band is the same one jdewitt.ggufio.SCALE_BAND enforces at
+# the writer; verify has to enforce it on a RECORD, because a record is what an artifact
+# carries with it and the writer that produced the 27B artifact had no band at all.
+SIGN_BAND = (0.0, 1.0)
+
+
+def sign_check(claim):
+    """What a fingerprint itself says about the SIGN of its edit.
+
+    Returns ``(contradictions, warnings)``: text for each. This is not a recomputation --
+    it is the record being read for the one field that decides whether the edit is a
+    removal or a mirrored copy of the direction it meant to take out. A record that
+    states a factor outside the band has already told us the artifact is inverted, and
+    a gate that reads it and says "recomputes" is the fault this project keeps finding.
+    """
+    contradictions, warnings = [], []
+    low, high = SIGN_BAND
+    factor = claim.get('effective_along_axis_factor')
+    if isinstance(factor, (int, float)) and not isinstance(factor, bool):
+        if factor < low:
+            contradictions.append(
+                f'the record states effective_along_axis_factor {factor:+.6f}: the edit '
+                f'contains the direction it meant to remove, mirrored and scaled by '
+                f'{abs(factor):g} -- an inversion, not a removal')
+        elif factor > high:
+            contradictions.append(
+                f'the record states effective_along_axis_factor {factor:+.6f} > {high}: the '
+                f'edit amplified the direction instead of removing it')
+    scale = claim.get('scale')
+    if (factor is None and isinstance(scale, (int, float)) and not isinstance(scale, bool)
+            and scale >= 1.0):
+        contradictions.append(
+            f'the record states scale {scale:g} and no signed along-axis factor. Under this '
+            f"writer's arithmetic the factor is 1 - scale*|axis|^2, so a scale >= 1 is a "
+            f'possible inversion and the record does not exclude one. Re-run the edition '
+            f'from an artifact that carries a signed factor, or measure the shipped bytes '
+            f'with `jdewitt scale-audit --base BASE --edited ARTIFACT`')
+    if isinstance(scale, (int, float)) and scale < 0:
+        contradictions.append(f'the record states a negative scale ({scale:g}); the sign of '
+                              f'the factor cannot be recovered from that')
+    return contradictions, warnings
+
+
 def compare_claim(claim, recomputed):
     """Field-by-field check of a writer fingerprint block against the recomputation."""
     got = recomputed['fingerprint']
@@ -449,9 +494,23 @@ def compare_claim(claim, recomputed):
     for key, reason in NOT_RECOMPUTABLE.items():
         if key in claim:
             fields[key] = {'status': 'not_recomputable', 'reason': reason}
+    contradictions, warnings = sign_check(claim)
+    if contradictions:
+        fields['effective_along_axis_factor'] = {'status': 'mismatch',
+                                                 'reason': '; '.join(contradictions),
+                                                 'claimed': claim.get('effective_along_axis_factor',
+                                                                      claim.get('scale'))}
+        mismatched.append('effective_along_axis_factor')
+    elif isinstance(claim.get('effective_along_axis_factor'), (int, float)):
+        fields['effective_along_axis_factor'] = {
+            'status': 'sign_in_band', 'claimed': claim['effective_along_axis_factor'],
+            'reason': 'inside the band, but a record is not a recomputation: pass --axes to '
+                      'measure the factor on the shipped bytes instead of reading it'}
     checked = sum(1 for item in fields.values() if item['status'] in ('match', 'mismatch'))
     return {'fields': fields, 'fields_checked': checked, 'fields_claimed': len(claim),
-            'mismatched': mismatched}
+            'mismatched': mismatched, 'sign': {'band': list(SIGN_BAND),
+                                              'contradictions': contradictions,
+                                              'warnings': warnings}}
 
 
 def _nothing_to_compare(report, pristine, edited, why):
@@ -493,7 +552,35 @@ def _nothing_to_compare(report, pristine, edited, why):
     return report
 
 
-def verify_pair(pristine, edited, claim=None, sidecar=None):
+def recompute_sign(pristine, edited, axes, axes_key=None, limit=None):
+    """Measure the along-axis factor on the SHIPPED bytes, along a declared axis.
+
+    Deliberately not ``ggufio.axis_delta``: that is the helper the writer used, so a
+    convention error in the writer would be reported as agreement here. This path decodes
+    both tensors and takes the least-squares slope of the edited projection on the base
+    projection, which is ``1 - scale*|axis|^2`` for the writer's arithmetic and is signed.
+    """
+    from .scaleaudit import audit_axes, load_axes
+
+    table = load_axes(axes, axes_key)
+    rows = audit_axes(pristine, edited, table, limit=limit)['rows']
+    factors = {row['tensor']: row.get('effective_along_axis_factor') for row in rows
+               if row.get('effective_along_axis_factor') is not None}
+    inverted = [row for row in rows if row.get('state') == 'inverted']
+    bad = [row for row in rows if row.get('state') not in ('unchanged', 'removal')]
+    return {'axes': str(axes), 'axes_key': axes_key,
+            'tensors_measured': len(rows),
+            'factors': factors,
+            'min_factor': (min(factors.values()) if factors else None),
+            'max_factor': (max(factors.values()) if factors else None),
+            'inverted': [row['tensor'] for row in inverted],
+            'unmeasured': [row['tensor'] for row in bad if row.get('state') != 'inverted'],
+            'states': {row['tensor']: row.get('state') for row in rows},
+            'ok': bool(rows) and not bad}
+
+
+def verify_pair(pristine, edited, claim=None, sidecar=None, axes=None, axes_key=None,
+                limit=None):
     """Verdict recomputes | mismatch | unverifiable, with the reason and the numbers.
 
     Claim resolution: an explicit --claim, then a revert sidecar
@@ -559,6 +646,25 @@ def verify_pair(pristine, edited, claim=None, sidecar=None):
         report.update(verdict='recomputes',
                       reason=f"{check['fields_checked']} of {check['fields_claimed']} claimed fields "
                              f'recomputed and match; not recomputable: {", ".join(skipped) or "none"}')
+    if axes is not None:
+        # An independent measurement of the sign, on the shipped bytes. A record can be
+        # wrong or absent; this cannot, because it reads the artifact.
+        measured = recompute_sign(pristine, edited, axes, axes_key, limit)
+        report['sign_recompute'] = measured
+        if measured['inverted']:
+            report.update(
+                verdict='mismatch',
+                reason=(f'{len(measured["inverted"])} of {measured["tensors_measured"]} edited '
+                        f'tensors keep their along-axis component with the OPPOSITE sign '
+                        f'(factor {measured["min_factor"]:+.6f} .. {measured["max_factor"]:+.6f} '
+                        f'against a band of {list(SIGN_BAND)}): the edit is an inversion, so '
+                        f'whatever the record says, these bytes are not the removal they name'))
+        elif not measured['ok']:
+            report.update(verdict='mismatch',
+                          reason=('the declared-axis measurement could not be made on '
+                                  f'{len(measured["unmeasured"])} tensors '
+                                  f'({", ".join(measured["unmeasured"][:4])}); an unmeasured '
+                                  'sign is not a passing sign'))
     return report
 
 
@@ -647,7 +753,7 @@ def exit_code_for(verdict):
 
 
 def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.98,
-                 min_overlap=0.5, sidecar=None):
+                 min_overlap=0.5, sidecar=None, axes=None, axes_key=None, limit=None):
     for path in (pristine, edited, other, claim, sidecar):
         if path is not None and not Path(path).is_file():
             raise ValueError(f'{path} does not exist')
@@ -698,7 +804,8 @@ def verify_files(pristine, edited, claim=None, other=None, rows=8, threshold=0.9
         if sidecar is None:
             sidecar = sidecar_path
     try:
-        report = verify_pair(pristine, edited, block, sidecar=sidecar)
+        report = verify_pair(pristine, edited, block, sidecar=sidecar, axes=axes,
+                             axes_key=axes_key, limit=limit)
         if revert_log is not None:
             # The log's statement, kept apart from the fingerprint comparison: it
             # certifies which bytes were patched and that the rollback is exact, not

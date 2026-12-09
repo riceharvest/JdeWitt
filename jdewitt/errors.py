@@ -431,6 +431,9 @@ EXPLAINER = {
     'SCALE_INVERTS': {
         'meaning': 'The requested projection coefficient makes the along-axis factor negative, so the edit INVERTS the direction instead of removing it: at scale 4.0 (unit axis) the component is multiplied by -3.0, not "removed harder". Every cosine and drift gate still passes, because they depend on the factor\'s magnitude, not its sign. Nothing was written.',
         'agent_action': 'Pass a scale in [0, 1]: 1.0 removes the direction (factor 0), 0.9 removes 90% of it, 0.0 is a no-op. If you really want an over-ablation experiment, pass --allow-inverted-scale, and read effective_along_axis_factor in the document rather than cos: it is the only number that carries the sign.'},
+    'CODEC_UNDOES_EDIT': {
+        'meaning': 'The shipped bytes carry the OPPOSITE sign along the axis from the one asked for: the along-axis factor measured on the file is negative while the requested factor was not. This is not a fidelity loss, it is an inversion, and a cosine cannot see it because cos depends on the factor magnitude. It is raised after the read-back of a written candidate (the ladder measures the factor on the very bytes it is about to keep), so nothing inverted is left at the output path.',
+        'agent_action': 'Do not retry the same edit type. Report the tensor and the measured factor; if the writer produced it, that is a writer or codec fault to fix, not a knob to turn. `jdewitt scale-audit --base BASE --edited OUT --axes AXIS.pt` reproduces the measurement from the two files alone.'},
     'SCALE_AMPLIFIES': {
         'meaning': 'The requested projection coefficient is negative, so the along-axis factor is above 1: the edit ADDS the direction with its original sign instead of removing it. Nothing was written.',
         'agent_action': 'Pass a scale in [0, 1] for a removal, or --allow-inverted-scale if adding the direction is what you meant.'},
@@ -1202,6 +1205,11 @@ class ScaleRefused(ValueError):
     factor's MAGNITUDE, not its sign, which is how a 27B artifact at scale 4.0 shipped
     with factor -3.0, cos 0.998 and tone soup. SCALE_AMPLIFIES: the factor is above 1,
     so the direction is added rather than removed.
+
+    CODEC_UNDOES_EDIT is the same failure measured on the SHIPPED bytes rather than on the
+    requested arithmetic: the factor read back from the written candidate is negative while
+    the requested one was not, so the artifact would ship inverted. The ladder raises it
+    before the candidate is moved into place.
 
     Nothing is written for either. ``effective_along_axis_factor`` is in the message, and
     ``allow_inversion`` (``--allow-inverted-scale``) is the explicit opt-in for an

@@ -461,12 +461,36 @@ def run_ladder(out, ladder, floor, write, measure, refuse=None, strict=True):
             raise
         rows = delivered.get('tensors') or []
         min_cos = delivered.get('min_cos')
+        # The SIGN as the shipped bytes carry it, next to the cosine the floor reads. A
+        # codec can only destroy an edit, but a destroyed edit is not a neutral outcome: on
+        # a Q4_K tensor the removal can come back at +0.24 (measured), and a candidate whose
+        # measured factor is NEGATIVE is an inverted artifact however it was asked for.
+        factors = [row.get('realised_along_axis_factor') for row in rows
+                   if row.get('realised_along_axis_factor') is not None]
         attempts.append({'edit_type': kind, 'min_cos': min_cos,
                          'mean_cos': delivered.get('mean_cos'),
                          'tensors': len(rows),
+                         'min_realised_along_axis_factor': (min(factors) if factors else None),
+                         'max_realised_along_axis_factor': (max(factors) if factors else None),
                          'below_floor': [row.get('name') for row in rows
                                          if float(row.get('cos') if row.get('cos') is not None else 0.0)
                                          < float(floor)]})
+        inverted = [row.get('name') for row in rows
+                    if (row.get('realised_along_axis_factor') or 0.0) < 0.0
+                    and (row.get('declared_along_axis_factor') if
+                         row.get('declared_along_axis_factor') is not None else 1.0) >= 0.0]
+        if inverted:
+            # Nothing was asked for here, so the artifact would ship inverted. Report it on
+            # the attempt and refuse on this candidate rather than pick the next type: the
+            # refusal is about the edit, not about the storage type's fidelity.
+            attempts[-1]['inverted'] = inverted
+            candidate.unlink(missing_ok=True)
+            raise (refuse or EditRefused)(
+                'CODEC_UNDOES_EDIT',
+                f'{kind} stores this edit INVERTED on {len(inverted)} tensors '
+                f'({", ".join(inverted[:4])}): the along-axis factor measured on the shipped '
+                f'bytes is negative while the requested factor was not, and cos cannot see '
+                f'the sign. Nothing was left at {out}.')
         if min_cos is not None and float(min_cos) >= float(floor):
             candidate.replace(out)
             return {'mode': 'ladder', 'floor': float(floor), 'chosen': kind,
@@ -531,6 +555,15 @@ def write_with_floor(src, out, edits, *, ladder=DEFAULT_LADDER, floor=0.95, scal
     selection = run_ladder(out, ladder, floor, write, measure)
     report = dict(selection['write'])
     report['edit_type'] = selection['chosen']
+    # The coefficient and its SIGN belong at the top of the document the user reads, not
+    # only inside the per-tensor rows: the 27B apply report said `scale: 4.0` and nothing
+    # about the factor, so nothing in it could be told apart from a removal.
+    report['scale'] = float(scale)
+    report['scale_band'] = [0.0, 1.0]
+    report['allow_inverted_scale'] = bool(allow_inversion)
+    # The factor comes from the shipped candidate's own report (rewrite_with_edits computes
+    # it from the axes it actually applied), so this gate never re-derives it from arguments
+    # and can never disagree with the bytes.
     report['delivered_edit'] = selection['delivered']
     report['gate'] = {key: selection[key] for key in
                       ('mode', 'floor', 'chosen', 'floor_met', 'attempts')}

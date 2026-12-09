@@ -1211,6 +1211,28 @@ def preview_edit(path, edits, names=None, limit=None, scale=1.0, windows=None, b
                      'A low cos here means the codec, not the axis, decides what ships')}
 
 
+def _realised_factor(base, final, axis, scale=1.0):
+    """(realised, declared) along-axis factor for one shipped tensor, or None.
+
+    ``base``/``final`` are the dequantized source and shipped values, ``axis`` the vector
+    the writer projected on. The realised factor is the least-squares slope of the edited
+    projection on the base projection -- the same estimator ``scaleaudit`` uses, so the gate
+    and the audit cannot disagree -- and the declared one is the arithmetic the writer was
+    asked for (``1 - scale|a|^2``, the scale taken from the caller's own coefficient).
+    """
+    vector = np.asarray(axis, dtype=np.float64).ravel()
+    if vector.size == base.shape[-1]:
+        p, q = base.astype(np.float64) @ vector, final.astype(np.float64) @ vector
+    elif vector.size == base.shape[0]:
+        p, q = vector @ base.astype(np.float64), vector @ final.astype(np.float64)
+    else:
+        return None
+    denominator = float(np.dot(p, p))
+    if denominator <= 0:
+        return None
+    return float(np.dot(q, p) / denominator), float(1.0 - float(scale) * float(np.dot(vector, vector)))
+
+
 def compare_edit(source, edited, edits, names=None, limit=None, renormalize=False, scale=1.0,
                  rows=None, modes=None, rounding=None, allow_inversion=False):
     """What did the SHIPPED file keep of the intended edit?
@@ -1337,6 +1359,19 @@ def compare_edit(source, edited, edits, names=None, limit=None, renormalize=Fals
                   'source_type': source_type, 'edited_type': edited_type,
                   'norm_ratio': round(realized_norm / (intended_norm + 1e-12), 4),
                   'snr': round(intended_norm / (noise_norm + 1e-12), 3)}
+        # THE FACTOR, MEASURED ON THE SHIPPED BYTES. `scale` is arithmetic: the along-axis
+        # factor it implies is 1 - scale|a|^2 whether or not the codec kept the change. On
+        # a Q4_K tensor a 0.25-scale removal has been measured to land at +0.98 (the
+        # requantization adds the removed component back) and a full removal (scale 1.0) at
+        # +0.24, so a document that reports only the declared factor describes an edit the
+        # artifact does not carry. This is the same number, measured instead of promised.
+        if isinstance(edit, tuple) and base.ndim == 2:
+            factor_row = _realised_factor(base, final, edit[0], scale)
+            if factor_row is not None:
+                realised, declared = factor_row
+                report['declared_along_axis_factor'] = round(declared, 6)
+                report['realised_along_axis_factor'] = round(realised, 6)
+                report['factor_lost_to_codec'] = round(realised - declared, 6)
         if expert_mask is not None:
             report['expert_scoped'] = True
             report['experts'] = sorted(int(e) for e in projection_experts)

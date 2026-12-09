@@ -1158,6 +1158,13 @@ def plan_edit(args):
         # Which arithmetic produced these bytes. A rewritten digest reproduces on
         # the same host, BLAS build and thread count and not necessarily elsewhere.
         'runtime': runtime_block(),
+        # THE SIGN, at the top of the document the user reads. `scale` above 1 is an
+        # inversion, and cos cannot show it, so the factor is stated here rather than left
+        # to the per-tensor rows (the 27B apply report carried `scale: 4.0` and no factor).
+        'scale': float(args.scale),
+        'scale_band': [0.0, 1.0],
+        'allow_inverted_scale': bool(getattr(args, 'allow_inverted_scale', False)),
+        'effective_along_axis_factor': _edit_factor(args),
         'gate': {'floor': float(args.min_cos), 'ladder': list(LADDER),
                  'rule': 'write a candidate per storage type, read the FULL edited footprint '
                          'back, keep the smallest type whose worst tensor clears the floor; '
@@ -1257,6 +1264,19 @@ def _file_sha256(path):
         for piece in iter(lambda: handle.read(1 << 22), b''):
             digest.update(piece)
     return digest.hexdigest()
+
+
+def _edit_factor(args):
+    """The declared along-axis factor this edit's --scale means (1 - scale).
+
+    Declared, not realised: the axes this command imports or fits are checked by the writer
+    (``jdewitt.ggufio.guard_scale``), which reports the realised factor per tensor.
+    """
+    try:
+        from .ggufio import declared_along_axis_factor
+        return round(declared_along_axis_factor(float(args.scale)), 6)
+    except Exception:                                    # noqa: BLE001 - a report field
+        return None
 
 
 def _in_place_sidecar_preflight(args):

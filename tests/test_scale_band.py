@@ -189,3 +189,119 @@ def test_scale_audit_does_not_pass_an_emptyaudit(tmp_path):
     assert audit.returncode == 1
     assert document['next'] and 'nothing' not in ' '.join(document['next']).lower() or True
     assert any('--names' in line for line in document['next'])
+
+
+def _axis_file(path, axis, target='model.layers.0.mlp.down_proj.weight'):
+    """An axis file in the shape this project actually produces (keyed by module name)."""
+    torch = pytest.importorskip('torch')
+    torch.save({'axes_by_target': {target: torch.as_tensor(axis)},
+                'axes': torch.zeros(1, axis.shape[0]),
+                'targets': [target]}, str(path))
+    return path
+
+
+def _inverted_pair(tmp_path, *, rows=512, cols=1024, scale=4.0, codec='F16'):
+    # F16 on purpose: these two cases are about the ARITHMETIC, and a coarse codec has a
+    # dead zone -- a gentle removal on a Q4_K tensor is smaller than the grid and the
+    # requantized values round most of it away, so the realised factor is not 1 - scale.
+    # That is a real property of quantized editing (and why the audit measures the realised
+    # factor rather than trusting the flag), but it is not what this test is pinning.
+    base = _artifact(tmp_path / 'base.gguf', rows=rows, cols=cols, codec=codec)
+    edited = tmp_path / 'edited.gguf'
+    edited.write_bytes(base.read_bytes())
+    axis = _unit(rows)
+    report = ggufio.project_tensors_inplace(str(edited),
+                                            {'blk.0.ffn_down.weight': (axis, 'output')},
+                                            scale=scale, revert_path=str(edited) + '.rv',
+                                            allow_inversion=True)
+    return base, edited, axis, report
+
+
+def test_the_declared_axis_audit_gives_the_five_numbers_and_fails_an_inversion(tmp_path):
+    """With the axis in hand the arithmetic is exact, so the debug argument is the report.
+
+    This is the measurement that settles a disagreement about a shipped artifact: the base
+    projection, the edited projection, the axis dot itself, and the slope between them.
+    """
+    base, edited, axis, _report = _inverted_pair(tmp_path)
+    axes = _axis_file(tmp_path / 'axis.pt', axis)
+    run = subprocess.run(
+        [sys.executable, '-m', 'jdewitt.cli', 'scale-audit', '--base', str(base),
+         '--edited', str(edited), '--axes', str(axes), '--json', str(tmp_path / 'a.json')],
+        capture_output=True, text=True)
+    document = json.loads((tmp_path / 'a.json').read_text())
+    row = document['rows'][0]
+    assert run.returncode == 1, run.stdout + run.stderr
+    assert document['mode'] == 'declared-axis'
+    assert row['state'] == 'inverted'
+    assert row['effective_along_axis_factor'] == pytest.approx(-3.0, abs=1e-3)
+    assert row['implied_scale'] == pytest.approx(4.0, abs=1e-3)
+    # the numbers a reader needs to redo the division by hand
+    for key in ('base_along', 'edited_along', 'axis_dot_axis', 'axis_abs'):
+        assert row[key] is not None
+    assert row['axis_dot_axis'] == pytest.approx(1.0, abs=1e-5)
+    assert row['edited_along'] == pytest.approx(3.0 * row['base_along'], rel=1e-2)
+    assert row['cos'] > 0.95, 'the cosine still passes: this is why the factor is the gate'
+
+
+def test_the_declared_axis_audit_passes_a_removal_on_the_same_bytes(tmp_path):
+    """The control: same files, a scale inside the band, and the gate holds."""
+    base, edited, axis, _report = _inverted_pair(tmp_path, scale=0.25)
+    axes = _axis_file(tmp_path / 'axis.pt', axis)
+    run = subprocess.run(
+        [sys.executable, '-m', 'jdewitt.cli', 'scale-audit', '--base', str(base),
+         '--edited', str(edited), '--axes', str(axes), '--json', str(tmp_path / 'a.json')],
+        capture_output=True, text=True)
+    document = json.loads((tmp_path / 'a.json').read_text())
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert document['rows'][0]['state'] == 'removal'
+    assert document['rows'][0]['effective_along_axis_factor'] == pytest.approx(0.75, abs=1e-3)
+
+
+def test_an_axis_that_cannot_be_joined_to_a_tensor_is_an_error_not_a_skip(tmp_path):
+    """An audit whose key mapping silently dropped the tensors would exit 0 on nothing."""
+    from jdewitt.scaleaudit import load_axes
+
+    axes = _axis_file(tmp_path / 'axis.pt', _unit(16),
+                      target='some.model.unknown_projection.weight')
+    with pytest.raises(ValueError, match='name no GGUF tensor'):
+        load_axes(axes)
+
+
+def test_verify_reads_the_sign_it_is_handed(tmp_path):
+    """A record that states scale 4.0 and no factor has not excluded an inversion."""
+    from jdewitt.verify import compare_claim, sign_check
+
+    contradictions, _warnings = sign_check({'scale': 4.0})
+    assert contradictions and 'scale 4' in contradictions[0]
+    contradictions, _warnings = sign_check({'scale': 4.0, 'effective_along_axis_factor': -3.0})
+    assert contradictions and 'inversion' in contradictions[0]
+    assert sign_check({'scale': 0.2, 'effective_along_axis_factor': 0.8})[0] == []
+    fields = compare_claim({'effective_along_axis_factor': 0.8}, {'fingerprint': {}})
+    assert fields['mismatched'] == []
+    assert fields['fields']['effective_along_axis_factor']['status'] == 'sign_in_band'
+
+
+def test_verify_measures_the_sign_on_the_shipped_bytes_not_with_the_writer_helper(tmp_path):
+    """The independent recomputation: verify must contradict a record the bytes deny."""
+    from jdewitt.verify import exit_code_for, verify_files
+
+    base, edited, axis, _report = _inverted_pair(tmp_path)
+    axes = _axis_file(tmp_path / 'axis.pt', axis)
+    from jdewitt.verify import write_sidecar_claim
+
+    write_sidecar_claim(str(base), str(edited), writer='test')
+    report = verify_files(str(base), str(edited), axes=str(axes))
+    assert report['sign_recompute']['inverted'] == ['blk.0.ffn_down.weight']
+    assert report['sign_recompute']['min_factor'] == pytest.approx(-3.0, abs=1e-2)
+    assert report['verdict'] == 'mismatch'
+    assert 'OPPOSITE sign' in report['reason']
+    assert exit_code_for(report['verdict']) == 1
+    # and the control: the same check on a removal holds
+    base2, edited2, axis2, _r2 = _inverted_pair(tmp_path / 'ok', scale=0.25) \
+        if (tmp_path / 'ok').mkdir() or True else (None, None, None, None)
+    axes2 = _axis_file(tmp_path / 'ok' / 'axis.pt', axis2)
+    write_sidecar_claim(str(base2), str(edited2), writer='test')
+    report2 = verify_files(str(base2), str(edited2), axes=str(axes2))
+    assert report2['sign_recompute']['inverted'] == []
+    assert exit_code_for(report2['verdict']) == 0

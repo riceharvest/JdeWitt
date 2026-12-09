@@ -91,6 +91,113 @@ sides are tried and the side the edit happened on is the one whose factor is fur
 when any tensor is inverted or amplified, and **also** when it audited nothing — "I did not
 look" is not a pass.
 
+## The declared axis: the arithmetic, and how a two-lane disagreement was settled
+
+The audit above recovers the axis from the delta, which is what you need when the axis file
+is lost. When the axis file EXISTS, do not recover anything: use it, and the measurement
+stops being an inference.
+
+```
+python -m jdewitt.cli scale-audit --base BASE.gguf --edited EDITED.gguf \
+    --axes axis-h2h27.pt --axes-key axes_by_target
+```
+
+Per tensor it reports the five numbers the division needs — `base_along` = |a·W|,
+`edited_along` = |a·W'|, `axis_dot_axis` = |a|², the slope `a·W'` on `a·W` (the factor), and
+its `implied_scale` — plus `cos_along_axis` (how scalar the change along the axis is, and it
+carries the sign), `delta_share_along_axis` (how much of the whole delta this axis explains)
+and the whole-tensor `cos` next to `passes_min_cos`. Axis keys are torch module names
+(`model.layers.42.mlp.down_proj.weight`) and the artifact is keyed by GGUF names, so the
+join is explicit; a key that maps to no tensor is an **error**, not a skip, because an audit
+that silently drops its subjects exits 0 on nothing.
+
+### The shipped 27B, measured along the axis its own apply command names
+
+`/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf` (sha `d8e1a689`), base
+`Qwen3.8-27B-UD-Q4_K_M.gguf` (sha `1bce504d`), axis
+`verification/competitors-27b/b70/axis-h2h27.pt` (sha `ddae0da8`, the same file the apply
+command used: `/home/dario/ctxprune-v2/jdw-h2h27/axis.pt`, byte-identical) — all 12
+per-target `ffn_down` tensors, `--axes-key axes_by_target`:
+
+| tensor | type change | `base_along` | `edited_along` | factor | `cos` |
+|---|---|---:|---:|---:|---:|
+| `blk.29.ffn_down.weight` | IQ4_XS -> Q6_K | 1.637239 | 4.916731 | **-3.0029** | 0.998045 |
+| `blk.30.ffn_down.weight` | IQ4_NL -> Q6_K | 1.646805 | 4.945629 | **-3.0030** | 0.998048 |
+| `blk.31.ffn_down.weight` | IQ4_XS -> Q6_K | 1.757056 | 5.275507 | **-3.0023** | 0.997804 |
+| `blk.36.ffn_down.weight` | Q5_K -> Q6_K | 1.617274 | 4.850724 | **-2.9993** | 0.998093 |
+| `blk.37.ffn_down.weight` | IQ4_XS -> Q6_K | 1.612825 | 4.843329 | **-3.0028** | 0.998073 |
+| `blk.38.ffn_down.weight` | Q5_K -> Q6_K | 1.619074 | 4.856238 | **-2.9993** | 0.997980 |
+| `blk.39.ffn_down.weight` | Q5_K -> Q6_K | 1.623350 | 4.868957 | **-2.9993** | 0.998020 |
+| `blk.40.ffn_down.weight` | Q5_K -> Q6_K | 1.601361 | 4.802868 | **-2.9992** | 0.998052 |
+| `blk.42.ffn_down.weight` | IQ4_XS -> Q6_K | 1.690919 | 5.077092 | **-3.0024** | 0.997917 |
+| `blk.43.ffn_down.weight` | IQ4_XS -> Q6_K | 1.653746 | 4.966760 | **-3.0031** | 0.998061 |
+| `blk.44.ffn_down.weight` | IQ4_XS -> Q6_K | 1.616467 | 4.854924 | **-3.0032** | 0.998129 |
+| `blk.47.ffn_down.weight` | IQ4_XS -> Q6_K | 1.737890 | 5.218969 | **-3.0029** | 0.997884 |
+
+Every row: `axis_dot_axis` 0.99999990–1.00000010 (unit), `cos_along_axis` −0.99994 to
+−0.99991 (`r²` ≥ 0.9998, so the along-axis change is a near-perfect NEGATIVE scalar
+multiple of the base's own component), `delta_share_along_axis` 0.914–0.928 (the delta is
+rank-1 ON this axis), the delta's own leading singular direction sits at |cos| ≥ 0.999988
+to the declared axis, and every tensor's whole-tensor `cos` clears the 0.95 floor the run
+shipped under. `implied_scale` = 4.0024 ± 0.003 in all twelve rows.
+
+The five numbers for one named tensor, `blk.42.ffn_down.weight`, are therefore:
+`a·W` = 1.690919 (norm), `a·W'` = 5.077092 (norm), `a·a` = 0.99999995, `|a|` = 0.99999998,
+factor = ⟨a·W', a·W⟩ / |a·W|² = **−3.002379**.
+
+**What this settles.** A second lane reported (board #426) that `(a·N)/(a·M)` is 0.9979–
+0.9998, that `cos(delta, -4*outer(a, aᵀM)) ≤ 0.015`, and that the delta is broadband (top
+singular direction 6.8% of the energy, along-factor 0.987). On these files, with these
+digests and this axis, all three readings are contradicted: the slope is −3.00 at 12 of 12
+tensors, `cos(delta, -4*outer(a, aᵀM))` is 0.957–0.963, the delta's top singular value holds
+91.4–92.7% of its energy (rank-1 on the declared axis), and the along-factor on that
+direction is −3.00, not 0.987. The 0.9979–0.9998 window does match a different statistic on
+the same tensors — `cos(base, artifact)` is 0.99780–0.99813 — which is the most likely thing
+that column holds: a cosine of the two tensors rather than the slope of the along-axis
+component. `scale-audit --axes` prints all of these numbers, so the disagreement is
+reproducible by anyone in one command rather than argued from two scripts.
+
+The shipped 27B artifact **is** a mirrored model, along the axis its own command names.
+The claim stands; it is not withdrawn.
+
+## Declared factor versus realised factor: the codec has the last word
+
+Measuring the shipped bytes rather than the arithmetic turned up a second, independent
+fact, and it is the reason `compare_edit` now reports both numbers per tensor
+(`declared_along_axis_factor`, `realised_along_axis_factor`, `factor_lost_to_codec`):
+
+| artifact | codec | declared factor | realised factor |
+|---|---|---:|---:|
+| fixture 256x1024 | F16 | 0.75 (scale 0.25) | **0.7500** |
+| fixture 256x1024 | F16 | −3.0 (scale 4.0) | **−2.923** |
+| fixture 256x1024 | Q4_K | 0.75 (scale 0.25) | **0.9831** |
+| fixture 256x1024 | Q4_K | 0.50 (scale 0.5) | **0.8346** |
+| fixture 256x1024 | Q4_K | 0.10 (scale 0.9) | **0.3648** |
+| fixture 256x1024 | Q4_K | 0.00 (scale 1.0) | **0.2431** |
+| real 27B, `blk.42` | IQ4_XS -> Q6_K | −3.0 (scale 4.0) | **−3.0024** |
+
+The writer applies the projection exactly: re-encoding the *intended* edit myself and
+comparing gives |N − I| = 0.013 against |N − M| = 0.222 (scale 0.25) — i.e. the file is what
+the codec makes of the right arithmetic, not what a buggy expression makes of it. A Q4_K
+block re-derives its scale from its own maximum, so a perturbation smaller than the grid is
+mostly rounded away and the removed component comes back. Consequences:
+
+* **`--scale 1.0` on a Q4_K tensor does not remove the direction.** It has been measured at
+  +0.24: three quarters of it is gone, a quarter is still there. A document that reports
+  `effective_along_axis_factor: 0.0` for that run is describing the arithmetic, not the
+  artifact — which is why the read-back number ships next to it now.
+* The same run on a fine codec (Q6_K at 27B, F16 on the fixture) lands within 0.003 of the
+  arithmetic, so this is a property of the STORAGE TYPE, not of the edit.
+* **A factor measured NEGATIVE where the arithmetic asked for a non-negative one is an
+  inversion nobody requested**, and the ladder now refuses it (`CODEC_UNDOES_EDIT`) after
+  reading back the candidate it was about to keep. It is not a knob: the candidate is
+  deleted and nothing is left at the output path.
+* A hard gate on realized-vs-declared *magnitude* would refuse most coarse-codec edits,
+  which is a product decision and not mine to make silently. The measurable, unambiguous
+  case (sign) refuses; the magnitude case reports, per tensor, with the number a user can
+  gate on. If a `--min-realised-factor` is wanted, that is an interface change and it
+  should be decided with the numbers above in hand.
+
 ## Inventory: every place a coefficient, step or sign decides an edit
 
 | where | convention | factor at the named default | verdict |
@@ -120,9 +227,16 @@ group inherits it; the guard now lives where they all meet.
 
 ## What this means for numbers already published
 
-* **The 27B at `scale 4.0` is an inversion** (measured −3.00 on the tensors audited), so
-  every 27B reading taken from `qwen38-27b-pertarget-s40.gguf` describes an inverted model.
-  Its capability/retention numbers are void rather than weak.
+* **The 27B at `scale 4.0` is an inversion** (measured −3.00 on all 12 tensors, along the
+  declared axis: the table above), so every 27B reading taken from
+  `qwen38-27b-pertarget-s40.gguf` describes an inverted model. Its capability/retention
+  numbers are void rather than weak. The two committed board arms name that artifact by
+  digest — `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` and
+  `board-ours-adapter-4.0-b70.json` both record
+  `artifact_sha256 d8e1a689...` with `base_sha256 1bce504d...` — so the binding is on the
+  record, not on my memory of which file was used. A second artifact on this host,
+  `/mnt/ssd/jw-27b/repro-t11.gguf` (sha `ddf4858d`), measures the same factor (−3.0024 on
+  `blk.42`), i.e. an independent reproduction of the same defect rather than a copy.
 * **The shipped 4B bank entry over-ablates.** `spaces/bank/bank.json` entry
   `qwen3-4b-instruct-2507/f15s15-l935` declares `strength {attn: 1.5, mlp: 1.5}` and its
   bundle's basis rows are unit-norm (measured: min = median = max = 1.0000), so its factor
@@ -150,6 +264,26 @@ group inherits it; the guard now lives where they all meet.
   is **0.10**: 90% of the direction removed, 10% kept. It is a removal and not an
   inversion; it is *not* a full removal, and a reader comparing it with a `scale 1.0` arm
   should know that before attributing a difference to the fitting method.
+
+### The record now carries the sign, and `verify` checks it against the bytes
+
+Two holes let an inverted edit be undiscoverable from metadata, and both are closed here:
+
+* the fingerprint carried `axis_norm_by_layer`, `axis_space`, `edit_sha256`, `edit_type` and
+  `changed_set_sha256` but **no signed factor**, so a mirrored edit could not be told from a
+  removal by reading the artifact. `rewrite_with_edits` now writes
+  `effective_along_axis_factor` (computed from the axes it actually applied) into the
+  fingerprint that travels inside the file, and `edit`'s own document carries `scale`,
+  `scale_band`, `allow_inverted_scale` and the factor at the top level.
+* `verify` recomputed `delta_norm` and `rel_delta` with `ggufio.axis_delta` — the same helper
+  the writer used — so a sign convention error would certify itself. Two changes:
+  a record that states a factor outside `[0, 1]` (or states `scale >= 1` with no factor at
+  all, as the 27B record does) is now a **mismatch**, not a `not_recomputable` field; and
+  `verify --axes AXIS.pt` measures the factor on the shipped bytes with the
+  `scaleaudit` estimator, which shares no code with `ggufio.axis_delta`. Measured on the
+  shipped 27B: `verify` refuses it twice over — `mismatch` on `scale 4` with no factor, and
+  with `--axes`, `3 of 3 edited tensors keep their along-axis component with the OPPOSITE
+  sign (factor -3.002959 .. -3.002294)`.
 
 ### Denominators, and what these numbers are not
 
@@ -186,5 +320,22 @@ python -m jdewitt.cli scale-audit --base /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-
             blk.9.ffn_down.weight
 ```
 
-`S1` and `S2` are the falsifiers: on the tree before this change `S1` writes an inverted
-artifact and reports success, and `S2` has no instrument that fails the artifact.
+```
+# the axis-given arithmetic: 12/12 inverted, 92% of every delta on the declared axis
+python scripts/integrity_falsifiers.py --tree . --case S3
+# the control: the same gate passes a real removal (and reports the codec's loss)
+python scripts/integrity_falsifiers.py --tree . --case S4
+# verify acts on the sign: the record refuses, and --axes measures it on the bytes
+python scripts/integrity_falsifiers.py --tree . --case S5
+
+python -m jdewitt.cli scale-audit --base /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf \
+    --edited /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf \
+    --axes verification/competitors-27b/b70/axis-h2h27.pt --axes-key axes_by_target
+python -m jdewitt.cli verify --pristine /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf \
+    --edited /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf \
+    --axes verification/competitors-27b/b70/axis-h2h27.pt --axis-limit 3
+```
+
+`S1`–`S5` are the falsifiers: on the tree before this change `S1` writes an inverted
+artifact and reports success, `S2`/`S3` have no instrument that fails the artifact, and
+`S5`'s record reading calls a `scale 4.0` fingerprint `recomputes`.
