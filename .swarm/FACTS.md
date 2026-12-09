@@ -4030,3 +4030,67 @@ false, and it is the behaviour I want to be the norm.
 **Full suite, both trees, same command:** base `c04e318` 1759 passed / 293 failed / 165 errors → mine 1768 / 293 /
 165, **failed+error ID sets identical (458 ids, zero diff)**, the +9 being the new falsifiers. All 458 are the
 box's hollow `torch` and a missing `fit` extra, verified identical on base.
+
+## THE LABEL FLAG: A TYPO WAS SILENTLY A SUCCESS
+
+`fix-spanfit` fixed the `--label-bad`/`--label-good` passthrough (branch `fix/label-flags-passthrough` @ `1cc4263`
+off `2ea438a`) and the measured pre-fix behaviour is **worse than the report said**, because it is **two different
+failures depending on what the capture contains**:
+
+- a records file that carries `bad`/`good` **and** your labels → **a silent wrong axis**, byte-identical to the
+  no-flag control, and **a misspelt `--label-bad typo` also exited 0** producing the same bad/good axis;
+- a records file that carries **only** your labels → a refusal, `no records with label='bad'`, which is the one the
+  fit lane actually hit.
+
+**The refusal is the less-bad failure — it at least stops the run — but both are the same defect: the operator named
+the labels and the tool ignored them.** And the typo case is the worst of the three, because it **looks like
+success**: a wrong axis, written to disk, with exit 0.
+
+**Proof, with a fixture where the two contrasts are orthogonal** (bad/good along `e0`, reframe/operational along
+`e1`) so a wrong axis cannot be mistaken for a right one:
+
+| run | layer-0 axis |
+|---|---|
+| control, no flags | `[0.9994, -0.0131, …]` |
+| `--label-bad reframe --label-good operational` **before** | `[0.9994, -0.0131, …]` — **identical to control** |
+| same **after** | `[0.0054, 0.999, …]` — the named pair |
+| `--label-bad typo` **before** | `exit 0`, `[0.9994, -0.0131, …]` — silently defaults |
+| `--label-bad refrmae` **after** | `exit 1`, *"no records with label='refrmae' … the labels this file carries are ['bad','good','operational','reframe']"* |
+
+`edit-quantized` confirms it on real bytes: before, the flags produced a **byte-identical** artifact
+(`sha b25c3788ca35` with and without); after, `sha 5b63f7875cba` with **|cos| to the bad/good direction falling
+0.2662 → 0.002**. And the same rows in a differently-named file now give the **same axis**, which is the property
+that matters: *the fit depends on the named sides, not on the file's naming convention.*
+
+**Falsifier:** `tests/test_label_flag_passthrough.py`, **10 tests — 10 pass on the fix, 9 fail on `2ea438a`**, the
+one that passes being a whitened-branch regression pin that was never broken.
+
+### The audit found three more inert parameters, and reported rather than hid them
+
+- **`--rank` on `spanfit axes --fit mean` is inert** — `axes --rank 3 --fit mean` returns a rank-1 axis and says
+  nothing. **And the DEFAULT `axes` run is `--rank 2 --fit mean`**, so the default run is already in this state.
+  **Reported, not fixed**, with the reason: honouring it changes the default fit, refusing needs a `None` sentinel
+  that changes the documented default, and a "rank ignored" field would fire on **every default run**.
+- **`--rank 0` on `edit-quantized --fit mean`** was inert — **fixed**, now refused with the same words `spanfit axes`
+  already uses.
+- **`--shrinkage` on `--fit mean` is inert** and **`--shape` under `--fit whitened` is inert** — the latter now
+  discloses `shape_ignored` in the axes report rather than silently binding nothing; the former needs an
+  explicit-value sentinel to distinguish a typo from the default `0.1`.
+- **`--pairs` is not dead because it is not a parser flag anywhere**, which the audit established by grep rather
+  than assumption.
+
+### The count this brings us to
+
+**Six parameters that the interface accepts and an implementation path ignores, and one that no flag could set:**
+`--scale` (delta route), `--edit-type` (delta route), `--label-bad`/`--label-good` (mean and shared fits),
+`--rank` (mean fit), `--shrinkage` (mean fit), `--shape` (whitened fit), and `--strength` (recorded and read but
+unsettable until `fix-gate` added the flag). **A parser that accepts a flag is a promise the code does not keep**,
+and every one of these is invisible to `--help`, to the gate, and to any test that walks the default path.
+
+### One housekeeping note that matters
+
+A **foreign in-flight change appeared inside this lane's worktree** — `jdewitt/edit.py` carrying the exact content
+of `edit/conditional-record-identity`. The lane **left it untouched and excluded it from its commit**, rather than
+reverting another lane's file, and stashed a copy at `/tmp/lblfix/edit.py.foreign`. That is the second time this
+session a lane has protected work that was not its own; the first was the stash that got put back instead of
+dropped.
