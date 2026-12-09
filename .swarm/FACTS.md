@@ -6113,3 +6113,36 @@ one `ggufgeom.writeback_kinds()`. **Also fixed: `--kinds` was parsed and then ig
 in, nothing in the tree measures inclusion either way, and excluding stays available via `--layers`. The alternative
 was dropping a name the rule selects on a hunch. Either is defensible; silently taking it was not, and that is what
 `5b0a2e8` did.
+
+## The artifact states its own topology, and our edit path reads it and ignores it
+
+Two header keys on their file, read directly with `open_reader` (39 `qwen4exp.*` keys total, these two the only
+hyper-connection ones):
+
+```
+qwen4exp.hyper_connection.count    = 4
+qwen4exp.hyper_connection.low_rank = 256
+```
+
+So the residual is not four independent streams. It is a **4-wide bundle mixed through a rank-256 map** at hidden
+width 2048. That is not a detail: our method removes a direction by projecting the residual writes, and "the residual
+stream" is the object that projection is defined on. `jdewitt/hf.py:450` already reads this for the HF capture path and
+asserts the width, and `docs/upstream-and-architectures.md:15` calls the adapter *"experimental, not a quality
+guarantee"* and names the method **stream averaging**. **The GGUF edit path has no concept of it at all.**
+
+**What that means today, concretely.** On a `qwen4exp` GGUF, `jdewitt edit` returns a well-formed edit, an honest
+123-target footprint, an honest `unclassified` from the registry - and **no statement anywhere that this artifact's
+residual stream is hyper-connected and that the removal claim is the weaker stream-averaging one.** The registry
+refusal covers "we have not verified this block shape". It does not cover "the semantics of this operation are weaker
+on this class", and the second is the one a reader could be misled by.
+
+**This is also the last honest obstacle to a same-base parity run.** `Qwen/Qwen4-35B-A3B` is public, so in principle we
+could apply our method to their exact base at their exact scale. But it would be stream-averaging against their
+two-round LoRA+IPO+DPOP with a topology change carried alongside it - not a like-for-like test of the method. Until
+hyper-connections are handled rather than averaged, "we are behind on delivery at 4B vs their 35B" is the only
+comparison we can make honestly, and every doc says so.
+
+**Delegated:** lane `writeback`, third round - make the topology attribute travel with the edit, loudly, without
+hard-refusing (we can still make a well-defined tensor edit; refusing would be claiming we cannot). Also: state
+whether the file is a text backbone with no mmproj, because "we edited the model" and "we edited the text backbone of a
+multimodal model" are different claims.
