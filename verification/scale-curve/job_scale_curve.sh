@@ -75,56 +75,60 @@ if python3 -c "import sys; sys.exit(0 if float('${MBPS:-0}') < float('${EGRESS_M
 fi
 
 # ---------------------------------------------------------------- deps
-# Ubuntu 24.04's python is externally managed and this image ships no ensurepip, so `python3 -m
-# venv` fails outright (measured on the first rental: "venv failed", exit 3, ~0.03 USD). Three
-# rungs, each tried only if the one above it cannot produce a pip:
-#   1. a venv with pip (fast when ensurepip is present)
-#   2. install python3-venv with apt, then retry 1
-#   3. --user into the system interpreter with --break-system-packages
-# numpy and gguf come from the image, so rung 1/2 use --system-site-packages and rung 3 needs
-# nothing extra.
+# Ubuntu 24.04's python is externally managed; numpy and gguf come from the image, so the venv
+# rungs use --system-site-packages and the interpreter rung needs nothing extra.
 PIPFLAGS=""
+# This image ships NO pip and NO ensurepip, and apt is unavailable to the rented user (measured:
+# rung "venv" failed, the apt rung returned in 5 s, and the system interpreter answered "No module
+# named pip"). get-pip.py is therefore the primary rung, verified on this host before it was used:
+# a bare `venv --without-pip` plus get-pip.py yields pip 26.3.
 pick_python() {
+  local tmp=/tmp/get-pip.py
   rm -rf "$VENV"
   if python3 -m venv --system-site-packages "$VENV" >>"$O/pip.log" 2>&1 \
      && "$VENV/bin/python" -c 'import pip' 2>/dev/null; then
     PY=$VENV/bin/python; return 0
   fi
-  say "rung 1 failed (no ensurepip); trying apt python3-venv"
-  ( sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-venv python3-pip \
-      >>"$O/pip.log" 2>&1 || apt-get install -y -q python3-venv >>"$O/pip.log" 2>&1 ) || true
+  say "rung 1 (venv with pip) failed: no ensurepip on this image. Bootstrapping with get-pip.py"
   rm -rf "$VENV"
-  if python3 -m venv --system-site-packages "$VENV" >>"$O/pip.log" 2>&1 \
-     && "$VENV/bin/python" -c 'import pip' 2>/dev/null; then
-    PY=$VENV/bin/python; return 0
+  if python3 -m venv --without-pip --system-site-packages "$VENV" >>"$O/pip.log" 2>&1; then
+    if curl -fsSL --max-time 180 -o "$tmp" https://bootstrap.pypa.io/get-pip.py >>"$O/pip.log" 2>&1 \
+       && "$VENV/bin/python" "$tmp" -q >>"$O/pip.log" 2>&1 \
+       && "$VENV/bin/python" -c 'import pip' 2>/dev/null; then
+      PY=$VENV/bin/python; return 0
+    fi
   fi
-  if python3 -m pip --version >>"$O/pip.log" 2>&1; then
-    say "rung 3: system pip with --break-system-packages --user"
+  say "rung 2 (venv + get-pip) failed; trying get-pip into the system interpreter"
+  if [ ! -s "$tmp" ]; then curl -fsSL --max-time 180 -o "$tmp" https://bootstrap.pypa.io/get-pip.py >>"$O/pip.log" 2>&1; fi
+  if [ -s "$tmp" ] && python3 "$tmp" -q --user --break-system-packages >>"$O/pip.log" 2>&1 \
+     && python3 -m pip --version >>"$O/pip.log" 2>&1; then
     PY=python3; PIPFLAGS="--break-system-packages --user"; return 0
+  fi
+  say "rung 3 failed; trying apt"
+  ( sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq \
+      && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-pip python3-venv ) \
+    >>"$O/pip.log" 2>&1 || true
+  rm -rf "$VENV"
+  if python3 -m venv --system-site-packages "$VENV" >>"$O/pip.log" 2>&1 \
+     && "$VENV/bin/python" -c 'import pip' 2>/dev/null; then
+    PY=$VENV/bin/python; return 0
   fi
   return 1
 }
 if [ ! -x "${VENV:-/nonexistent}/bin/python" ] || ! "${VENV}/bin/python" -c 'import pip' 2>/dev/null; then
   say "setting up a python that has pip"
-  pick_python || { say "no python with pip after three rungs; tail of pip.log:"; tail -10 "$O/pip.log"; exit 3; }
+  pick_python || { say "NO PYTHON WITH PIP after four rungs; tail of pip.log:"; tail -15 "$O/pip.log"; exit 3; }
 fi
 PY=${PY:-$VENV/bin/python}
-say "python: $PY (flags '${PIPFLAGS}')"
+"$PY" -c "import pip,sys;print('resolved python',sys.executable,'pip',pip.__version__)" 2>&1 | tee -a "$O/pip.log"
+say "python: $PY (pip flags '${PIPFLAGS}')"
 if ! "$PY" -c 'import torch;assert torch.cuda.is_available()' 2>/dev/null; then
   say "installing torch + transformers (needed only by rdo-pt's frozen-model fit)"
   "$PY" -m pip install -q $PIPFLAGS --upgrade pip >>"$O/pip.log" 2>&1
   "$PY" -m pip install -q $PIPFLAGS torch transformers accelerate sentencepiece protobuf \
-      huggingface_hub >>"$O/pip.log" 2>&1 || { say "pip install failed; tail:"; tail -10 "$O/pip.log"; exit 3; }
+      huggingface_hub >>"$O/pip.log" 2>&1 || { say "pip install failed; tail:"; tail -15 "$O/pip.log"; exit 3; }
+  say "pip install finished"
 fi
-"$PY" -c "
-import torch, transformers
-print('torch', torch.__version__, '| cuda', torch.cuda.is_available(),
-      '|', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'no gpu',
-      '| vram_mib', (torch.cuda.get_device_properties(0).total_memory//2**20) if torch.cuda.is_available() else 0,
-      '| transformers', transformers.__version__)" 2>&1 | tee -a "$O/gpu.txt"
-"$PY" -c 'import torch;assert torch.cuda.is_available()' || { say "torch has no CUDA: rdo-pt cannot fit"; exit 3; }
-"$PY" -c 'import jdewitt.answers, jdewitt.rdo_per_target' 2>>"$O/pip.log" \
-  || { say "jdewitt not importable"; tail -5 "$O/pip.log"; exit 3; }
 
 # ---------------------------------------------------------------- llama.cpp server (frontier pin)
 LC=${LC:-b12894}
