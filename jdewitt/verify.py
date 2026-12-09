@@ -641,10 +641,11 @@ def verify_pair(pristine, edited, claim=None, sidecar=None, axes=None, axes_key=
         # carried the whole argument ("scale 4 with no signed factor is a possible
         # inversion") and it was being dropped on the floor.
         why = ', '.join(check['mismatched'])
-        detail = [fields[str(key)]['reason']
-                  for key in check['mismatched']
-                  if isinstance(fields := (check.get('fields') or {}).get(str(key)), dict)
-                  and fields.get('reason')]
+        detail = []
+        for key in check['mismatched']:
+            entry = (check.get('fields') or {}).get(str(key))
+            if isinstance(entry, dict) and entry.get('reason'):
+                detail.append(entry['reason'])
         report.update(verdict='mismatch',
                       reason='fields differ: ' + why + (': ' + '; '.join(detail) if detail else ''))
     elif check['fields_checked'] == 0:

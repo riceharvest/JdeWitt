@@ -291,6 +291,23 @@ def test_verify_reads_the_sign_it_is_handed(tmp_path):
     fields = compare_claim({'effective_along_axis_factor': 0.8}, {'fingerprint': {}})
     assert fields['mismatched'] == []
     assert fields['fields']['effective_along_axis_factor']['status'] == 'sign_in_band'
+    # The verdict has to carry the words, not only the field name: a mismatch reason that
+    # says `fields differ: effective_along_axis_factor` names a key, and the sentence that
+    # explains it (a scale >= 1 with no signed factor is a possible inversion) was being
+    # dropped. Measured: this raised KeyError before the reason builder was made explicit.
+    from jdewitt.verify import verify_files
+
+    work = tmp_path / 'sign'
+    work.mkdir()
+    base = _artifact(work / 'b.gguf', rows=64, cols=256)
+    edited = work / 'e.gguf'
+    edited.write_bytes(base.read_bytes())
+    claim = work / 'claim.json'
+    claim.write_text(json.dumps({'fingerprint': {'edited': 1, 'untouched': 2, 'layers': [0],
+                                                 'edit_type': 'q4_k', 'scale': 4.0}}))
+    report = verify_files(str(base), str(edited), str(claim))
+    assert report['verdict'] == 'mismatch'
+    assert 'signed along-axis factor' in report['reason']
 
 
 def test_verify_measures_the_sign_on_the_shipped_bytes_not_with_the_writer_helper(tmp_path):
