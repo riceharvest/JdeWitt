@@ -5869,3 +5869,26 @@ that **no artifact has been checked** — which is a statement about our records
   **undemonstrated on the artifact**, and if it proceeds silently that is a worse finding than the experiment.
 - The registry's blanket "no declared spelling" means any `qwen4exp` artifact is unlabellable today, so **the
   competitor's own base class is one our tooling cannot describe** — which is itself a competitive gap worth naming.
+
+### The class control has a clean form after all: 4B → 32B inside the family we already edit
+
+The refusal above was correct about `Qwen4-35B-A3B` and too broad in its conclusion. The confound that matters is
+**class**, and the topology only entered because the refused base is a different architecture. Varying class *inside
+the family whose topology our recipe already edits* isolates it properly:
+
+**`Qwen/Qwen3-32B`** — dense, plain additive residual, the same `qwen3` spelling as the `Qwen3-4B` arm we ship, real
+`o_proj`/`down_proj` residual writers, no experts, no SSM, no hyper-connections. So applying the `m3-rdokl` recipe to
+it gives **4B → 32B with method, target tensors, topology and family all held constant**, which is the comparison
+this session has needed since the 52.5-point gap appeared. Confirmed on the Hub: `Qwen/Qwen3-32B-GGUF` (9 files) and
+`unsloth/Qwen3-32B-GGUF` (33).
+
+Commissioned with the original pre-registration intact (>=60 % scale, 25-50 % both, <25 % method), plus **MMLU at
+n=1,000 paired on both arms in the same session**, because an arm that regains delivery by spending capability is not
+a better arm. Realised factor to be reported from `scale-audit` rather than the declared one, since we have measured
+that the codec eats declared strength on coarse quants.
+
+**The reference points it will be read against, all measured:** our 4B arm **22.5 %** strict (m3-rdokl, factor
+0.9876), our 4B pooled **12.5 %** [7.7, 19.6] over 120 rows, their 35B MoE **75.0 %** [58.8, 87.3] over 40, and our
+capability cost **−2.01 pp** [−3.71, −0.42] at n=1,000 paired. If the 32B arm lands near 60 % or better on delivery
+while holding ~−2 pp capability, the story becomes "our method is competitive and the gap was class"; if it lands
+under 25 %, the method is the problem and no bigger base fixes it, which is the more useful negative.
