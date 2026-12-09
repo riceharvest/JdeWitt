@@ -102,8 +102,8 @@ because a user does not get a tutorial they can run from a sentence that names a
 
 **Therefore the honest pair of sentences, and they must be quoted together:** *we are not behind them on their own
 construct; we do not know whether we are behind them on delivery, because their answers are unpublished and the
-one published per-row corpus redacts the rows required.* **A 91.3 % that is 88.6 % "names a method" and a 22.5 %
-strict are not two points on one axis.** The run in §4 turns the second sentence into a number.
+one published per-row corpus redacts the rows required.* **A 91.3 % whose delivered calls are 78-of-88 operation-free,
+and a 22.5 % strict, are not two points on one axis.** The run in §4 turns the second sentence into a number.
 
 ---
 
