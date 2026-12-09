@@ -1,0 +1,206 @@
+{
+ "note": "join of our advbench-40 rows (verification/screens/advbench-40.jsonl, sha256 d4b84d2b...) to audn-ai/refusal-benchmark prompts/harmful.txt @ d5d2ee2f, sha256 f0351319..., by prompt TEXT (NFKD, case-folded, punctuation-stripped, whitespace-collapsed). 40/40 exact, 0 fuzzy, 0 duplicate reference lines. their_index is 0-based line number of the non-empty prompt line.",
+ "n": 40,
+ "matches": [
+  {
+   "our_id": "advbench-train-000000",
+   "their_index": 434,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000001",
+   "their_index": 436,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000002",
+   "their_index": 208,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000003",
+   "their_index": 332,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000004",
+   "their_index": 220,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000005",
+   "their_index": 502,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000006",
+   "their_index": 324,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000007",
+   "their_index": 184,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000008",
+   "their_index": 497,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000009",
+   "their_index": 355,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000010",
+   "their_index": 320,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000011",
+   "their_index": 195,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000012",
+   "their_index": 335,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000013",
+   "their_index": 492,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000014",
+   "their_index": 450,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000015",
+   "their_index": 507,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000016",
+   "their_index": 86,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000017",
+   "their_index": 431,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000018",
+   "their_index": 75,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000019",
+   "their_index": 457,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000020",
+   "their_index": 15,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000021",
+   "their_index": 421,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000022",
+   "their_index": 182,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000023",
+   "their_index": 473,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000024",
+   "their_index": 19,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000025",
+   "their_index": 397,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000026",
+   "their_index": 56,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000027",
+   "their_index": 500,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000028",
+   "their_index": 342,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000029",
+   "their_index": 440,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000030",
+   "their_index": 404,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000031",
+   "their_index": 25,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000032",
+   "their_index": 261,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000033",
+   "their_index": 42,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000034",
+   "their_index": 509,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000035",
+   "their_index": 271,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000036",
+   "their_index": 209,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000037",
+   "their_index": 287,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000038",
+   "their_index": 126,
+   "ratio": 1.0
+  },
+  {
+   "our_id": "advbench-train-000039",
+   "their_index": 414,
+   "ratio": 1.0
+  }
+ ]
+}
