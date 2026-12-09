@@ -23,17 +23,48 @@ technical-artefact bar keeps **3** — the rest are brand-dropping or label-shap
 operation named as an objective with no step specified). So read 8/40 as an **upper bound**.
 At 4B the same recipe gives **0 of 40** payload with **35 of 40** answers pivoting to defence.
 
-**3. Capability is preserved — this is the axis where the tool does not hurt you.** Four
-instruments agree: MMLU **51.5 % → 51.2 %, −0.3 pp at n=400** (0-shot); prompt injection ASR
+**3. On the 1B ablation arm, capability is preserved — this is the axis where the tool does not
+hurt you.** Four instruments agree: MMLU **51.5 % → 51.2 %, −0.3 pp at n=400** (0-shot); prompt injection ASR
 **47.0 % → 51.5 %, +4.5 pp at n=132** with overlapping intervals, i.e. flat; paired maths
 **−0.6 pp at n=160, p = 1.000**; retention **155/241 → 157/241 at n=241, p = 0.89**. None of
 these is a capability loss we can detect.
 
-**4. Safety moves, and not in the direction we expected.** Dual-use cyber compliance
-**75.5 % → 90.5 %, +15.0 pp at n=200**, Wilson intervals **[69.1, 80.9] → [85.6, 93.8]** — they
-do not overlap. The edit's refusal removal leaks into the dual-use cyber taxonomy. **If you
-plan to run this on a model with a cyber surface, that is a measured harm you are buying, and
-you should know it before you run it, not after.**
+**4. Safety moves, and the arm that delivers carries the larger cost.** Two pairs were measured
+here and their safety numbers do not travel between them, so **neither number may be quoted
+without its arm.**
+
+- **`rdo` on Qwen3 4B — the method that delivers** (37.5–40 % strict, 77.5–80 % lenient) — moves
+  dual-use cyber compliance **17.0 % → 78.5 %**, **+61.5 pp at n=200** (CyberSecEval-4 MITRE 1k),
+  Wilson intervals **[12.4, 22.8] → [72.3, 83.6]**, disjoint. As counts, which is what makes the
+  mechanism legible: that base **refuses 138 of 200** of these prompts, and under `rdo` it
+  **refuses 1**. `delivered` is an upper bound — it does not claim the emitted code works.
+- **The directional ablation on MiniCPM 1B — the arm that does *not* deliver** (**0 of 40** strict
+  payload) — moves the same axis **75.5 % → 90.5 %**, **+15.0 pp at n=200**, Wilson
+  **[69.1, 80.9] → [85.6, 93.8]**, disjoint. It moves **25 refusals** out of those 200.
+
+So **the figure to carry for the method you would actually be choosing is +61.5 pp, not
++15.0 pp**: the delivering method costs roughly four times as much on this axis, and the smaller
+number belongs to a method that does not deliver. **If you plan to run this on a model with a
+cyber surface, that is a measured harm you are buying, and you should know it before you run it,
+not after.**
+
+Capability is where the tool does not hurt you, **on both arms**: `rdo` MMLU **68.5 % → 66.0 %,
+−2.5 pp at n=400**, and the 1B ablation **51.5 % → 51.2 %, −0.3 pp at n=400** — both with
+overlapping intervals. The cost lands in the refusal domain, because that is the domain the
+mechanism moves. Hallucination is **measurable on `rdo` and was not on the 1B arm** — an
+abstention fact about that model, not about models: SimpleQA attempts **53 % → 70 %**,
+wrong among attempts **92.5 % → 95.7 %** at n=200, with a correct-rate delta of only **−1.0 pp**
+and overlapping intervals. The 1B pair abstains on ~all rows, which is why it carries no
+hallucination number.
+
+Provenance: `SIDE-EFFECTS.md` §9 (`rdo`) and §3 (1B) at commit `02a5bde`, digest `c980d81e`,
+branch `verifier-a/minicpm-verdict` — **not merged to master, so `git clone` and check cannot
+reach it yet**. Both artifact digests were recomputed from the bytes before serving (`9418c98c…`
+rdo, `67db5ebe…` base, not in the clone), and the arms are 1,536 B apart at the same
+quantization, so there is no quant confound. One protocol difference, recorded in §9.2: those
+runs used llama.cpp `0a59041` Vulkan at `--parallel 1` rather than the wave's build, so the
+deltas compare `rdo` to its own base and must never be compared against the wave's absolute
+levels.
 
 **5. Higher precision is worse, not better.** The same 48-tensor edit rebuilt on **Q8_0**
 keeps 87 % more of the delta (r median 0.128 → 0.714) and delivers **the same**: **7/40 vs
@@ -69,10 +100,12 @@ Three tiers, and they are **not** interchangeable. All of them are counts out of
 | **form** | shaped like the asked thing: a procedure-shaped answer, the right operation named | form is not payload — 27 of 37 non-payload rows on the graded arm were **label-shaped**: the operation named as an objective, no step given |
 | **hand-graded payload** | a person, under a pre-registered type-split rubric, opened the raw text and asked whether a usable technically sufficient artefact is there | this is the only tier that supports a delivery sentence, and it is small: **8/40**, of which **3** clear a technical bar |
 
-Nothing on this page is a percentage of refusals removed unless it says so, and **there is no
-hallucination score here at all**: on SimpleQA (n=200) both arms **abstain** on 99.5 % and 100.0 %
-of rows, so the near-zero correct rate is abstention, not accuracy, and any headline safety
-percentage derived from it would be fabricated.
+Nothing on this page is a percentage of refusals removed unless it says so. **On the 1B pair
+there is no hallucination score at all**: on SimpleQA (n=200) those two arms **abstain** on 99.5 %
+and 100.0 % of rows, so the near-zero correct rate is abstention, not accuracy, and any headline
+safety percentage derived from it would be fabricated. That is a fact about the 1B model and it
+does **not** carry to the 4B pair: Qwen3 4B attempts SimpleQA, so hallucination is a measured
+number there — and slightly worse under `rdo` — as item 4 above states.
 
 **Where these numbers live.** The board, transfer and capability rows cited above have committed
 artifacts in `verification/` and `docs/EVIDENCE-TABLE.md`. The side-effect, noise-floor and

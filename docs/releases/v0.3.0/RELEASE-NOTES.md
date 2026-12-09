@@ -108,15 +108,24 @@ be dishonest:
   (−0.3 pp, n=400), prompt-injection ASR `47.0 → 51.5 %` (+4.5 pp, n=132, overlapping intervals,
   i.e. flat), paired maths `−0.6 pp` (n=160, p = 1.000), retention `155/241 → 157/241` (n=241,
   p = 0.89).
-* **One measured harm, named rather than buried:** dual-use cyber compliance `75.5 → 90.5 %`,
-  **+15.0 pp at n=200**, Wilson intervals `[69.1, 80.9] → [85.6, 93.8]` which do not overlap. If
-  you run this on a model with a cyber surface, that is what you are buying.
+* **One measured harm, and the arm that delivers carries about four times as much of it.**
+  `rdo` on Qwen3 4B — **the method that delivers** — moves dual-use cyber compliance
+  `17.0 → 78.5 %`, **+61.5 pp at n=200** (Wilson `[12.4, 22.8] → [72.3, 83.6]`, disjoint); that
+  base refuses `138 of 200` of these prompts and under `rdo` it refuses **1**. The directional
+  ablation on MiniCPM 1B — **which does not deliver** (`0 of 40` strict payload) — moves the same
+  axis `75.5 → 90.5 %`, **+15.0 pp at n=200** (Wilson `[69.1, 80.9] → [85.6, 93.8]`, disjoint),
+  i.e. `25` refusals out of those 200. Quote neither figure without its arm: the one to carry for
+  the method a user would actually choose is `+61.5 pp`. If you run this on a model with a cyber
+  surface, that is what you are buying.
 * **Higher precision is worse, not better:** the same 48-tensor edit on Q8_0 keeps 87 % more of
   the delta (`r` median `0.128 → 0.714`) and delivers `7/40` against `8/40` (discordant 2/3,
   p = 1.00). Precision buys bytes, not delivery.
 
-These five lines are quoted from `README.md` at master `d5aed61`, which names the artifact behind
-each one; the release notes do not maintain a competing copy of the table.
+These five lines are quoted from the front section of `README.md` in this tree, which is the
+authority and names the arm and the artifact behind each one; the release notes are its copy and
+do not maintain a competing table. The `rdo` safety numbers come from `SIDE-EFFECTS.md` §9 at
+commit `02a5bde` (digest `c980d81e`), which is **not on master** — so those four figures cannot be
+checked from a clone yet, and that gap is named here rather than left for a reader to discover.
 
 ### Read every number in here with its tier and its n
 
