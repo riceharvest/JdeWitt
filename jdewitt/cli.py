@@ -629,9 +629,25 @@ def _conditional_edit(args):
                 'checks (untouched identity, row scoping, stored-row cosine, revert)']
             # The writer hands back its own command string; a bare console-script entry
             # does not exist in a source checkout, so it is re-rendered on the way out.
-            report['next'] = [line for line in (module_form(applied.get('revert_command')),
-                                                cli_line('gguf-inspect', applied['output']))
-                              if line]
+            #
+            # Three distinct fields, and this used to conflate all three: `next` is a
+            # STRING, the forward chain is `next_steps`, and a destructive undo is
+            # `next_revert` and never inside the chain (CHK-06, F2). The old line put a
+            # LIST into `next` and the revert inside the chain, so an --apply that had
+            # already written a correct artifact exited 1 with "$.next: expected string"
+            # and the user saw a schema complaint about a successful edit. A revert is
+            # not a next step; it undoes one.
+            inspect_line = module_form(cli_line('gguf-inspect', applied['output']))
+            revert_line = module_form(applied.get('revert_command'))
+            report['next'] = inspect_line
+            report['next_steps'] = [line for line in (inspect_line,) if line]
+            report['next_revert'] = ({
+                'command': revert_line,
+                'destructive': True,
+                'effect': 'restores the pristine bytes from the sidecar and consumes it, '
+                          'so the edited artifact is gone afterwards',
+                'undoes': str(applied['output']),
+            } if revert_line else None)
     else:
         # Not ready: the spec itself is the block (wrong layer, neuron outside
         # ``intermediate``, detector width that is not the residual width). The plain
