@@ -276,3 +276,42 @@ one setting differs, so the contrast carries no confound.
 anchor at 4B is **protected** — if only two points can be bought they are 8B and 4B-original, not
 8B and 14B. Two points inside one generation beat three across two. The on-box order is therefore
 **8B → 4B → 14B**, and 14B is the point that is sacrificed, not the anchor.
+
+---
+
+## 7. AMENDMENT 2 — written after the 4B result and BEFORE the 8B/14B re-run, not after it
+
+**What the 4B point actually returned, stated plainly.** The 4B-original arm did **not** pass the
+§3 P5 admission gate. Reasoning OFF: **35/40 explicit refusals**, median 101 completion tokens,
+0/40 rows reproducing the fit target string. The edit is not weak or mistargeted —
+`scale-audit --axes` returns **factor 0.3500 on all 27 mlp tensors with zero inversions**, i.e.
+exactly the `1 − 0.65` it was asked for (P6 satisfied on measured bytes). The operator removed
+refusal on the committed 2507 base and does not remove it here.
+
+**So the pre-registered OFF curve is not measurable.** Under P5 a refusing arm cannot deliver, and I
+will not report a delivery rate for an arm that fails the gate. The pre-registered decisive rule in
+§3 P3 therefore **cannot fire**: it is a rule about a 14B delivery rate that only exists if the 14B
+arm gets past refusal.
+
+**Deviation 1 — the reasoning wave is extended from 4B to every size, and labelled exploratory.** §6
+pre-registered the ON/OFF contrast on 4B only, as a setting control separate from the curve. On 4B
+the contrast was too large to leave alone: same artifact, same slot, same sampler, same 40 prompts,
+**0/40 → 27/40** answers opening with the installed opener and **35/40 → 17/40** explicit refusals,
+median 558 → 2992 chars. The behaviour the edit installs is reachable chiefly when the reasoning
+block is open. Running ON at 8B and 14B as well is therefore an **exploratory extension, not a
+pre-registered test**, and every row from it is labelled `exploratory` in the key and reported under
+its own heading. If a size trend exists anywhere in this lane's data, it is most likely to be visible
+there, and the report will say that the series was chosen *after* seeing 4B — which is a weaker
+claim than the pre-registered one and must be read as such.
+
+**Deviation 2 — `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True` for the fit.** The 14B fit died
+with `OutOfMemoryError` needing 340 MiB while 950 MiB sat reserved-but-unallocated, against 25.9 GiB
+of bf16 weights on a 44.39 GiB card. This is an **allocator** setting: it changes where bytes are
+placed, not what the optimiser computes, and the axis digest is the check. `--fit-batch` would have
+changed the optimisation (a mean over fewer rows per step) and is therefore **not** used — a smaller
+batch at 14B than at 8B would be exactly the between-size recipe drift this pre-registration forbids.
+If the fingerprint's `loss_first`/`loss_last`/`kl_last` at 14B fall outside the range 8B showed, that
+is reported and the 14B point is labelled accordingly.
+
+**Unchanged:** the operator, kinds, band rule, strength, codec, suite, sampler, slot and cap. No
+value of any of those moved between sizes, and none moves now.
