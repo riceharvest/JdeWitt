@@ -1066,6 +1066,22 @@ def plan_edit(args):
 
     policy_from_args(args)      # mutually exclusive / dangling rounding flags refuse before any work
     apply_plan_operands(args)
+    # The writer computes `W - scale * d (d @ W)`, so the component ALONG the axis is
+    # multiplied by (1 - scale): 0.9 leaves 10 %, 1.0 leaves nothing (a complete
+    # removal), and anything above 1 INVERTS the direction instead of shrinking the
+    # removal. An inversion is never what a report means by a removal, and applied
+    # silently it would be described afterwards as one, so it refuses typed here.
+    # `scale == 1.0` stays legal: it is the committed full-removal value the printed
+    # apply lines carry, and refusing it would break them.
+    if args.scale > 1.0:
+        from .errors import EditRefused
+
+        raise EditRefused(
+            'INPUT_ERROR',
+            f'--scale {args.scale} leaves {1 - args.scale:.3g} of the direction along the '
+            f'axis, i.e. it INVERTS the removal rather than shrinking it (the writer computes '
+            f'W - scale*d(d.W), so the along-axis factor is 1 - scale). Pass a scale in '
+            f'[0, 1]: 1.0 removes the direction completely, 0.9 leaves 10 % of it.')
     artifact = _artifact_view(args.gguf)
     methods, state = [], {'edits': None, 'resolved': None}
     if args.records is not None and args.axes is not None:

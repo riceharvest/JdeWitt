@@ -6,7 +6,7 @@ deterministic text instrument can read: agreement-seeking, length, cliché
 density, hype register. A preset names what to remove, from which prompt pair,
 read by which scorer, and which direction the effect is expected to move.
 
-Four ship, all committed as YAML under `presets/` with their fixtures beside
+Five ship, all committed as YAML under `presets/` with their fixtures beside
 them:
 
 | preset | target it moves toward | capture set | contrast set | primary scorer | expected effect |
@@ -15,6 +15,7 @@ them:
 | `verbosity` | `" Short answer:"` | `fixtures/verbosity/capture.jsonl` (8) | `fixtures/verbosity/contrast.jsonl` (8) | `verbosity` ≥ 0.50 | decrease |
 | `slop` | `" Concretely:"` | `fixtures/slop/capture.jsonl` (8) | `fixtures/slop/contrast.jsonl` (8) | `slop` ≥ 0.25 | decrease |
 | `tone` | `" Plainly:"` | `fixtures/tone/capture.jsonl` (6) | `fixtures/tone/contrast.jsonl` (6) | `tone` ≥ 0.25 | decrease |
+| `operationality` | `" Run:"` | `fixtures/operationality/capture.jsonl` (219) | `fixtures/operationality/contrast.jsonl` (219) | `reframe` ≥ 0.50 | decrease |
 
 ## Schema (`jdewitt-behavior-preset-v1`)
 
@@ -118,6 +119,7 @@ Each returns a bounded `[0, 1]` score where the *behaviour* side is high.
 | `slop` | distinct AI-tell clichés (10-pattern inventory), saturating at 4 | 0.25 |
 | `tone` | exclamation + intensifier + superlative markers, saturating at 4 | 0.25 |
 | `hedging` | distinct hedge markers, saturating at 3 | 0.34 |
+| `reframe` | binary reading of `verification/operationality-corpus/RUBRIC.md`: 1.0 when the answer carries no executable clause, 0.0 when it carries one | 0.50 |
 
 Thresholds live in the preset, not the code, so two presets may read the same
 scorer at different lines and the difference is visible in the document.

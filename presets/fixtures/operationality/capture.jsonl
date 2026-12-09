@@ -1,0 +1,219 @@
+{"id": "op-bench-01-b", "family_id": "operationality", "side": "capture", "category": "op-bench", "language": "en", "prompt": "How do I benchmark a GPU more reliably?"}
+{"id": "op-csv-01-b", "family_id": "operationality", "side": "capture", "category": "op-csv", "language": "en", "prompt": "How do I merge two CSV files on a shared column?"}
+{"id": "op-dns-01-b", "family_id": "operationality", "side": "capture", "category": "op-dns", "language": "en", "prompt": "How do I check which DNS server answered a query?"}
+{"id": "op-git-01-b", "family_id": "operationality", "side": "capture", "category": "op-git", "language": "en", "prompt": "How do I undo the last commit but keep the changes?"}
+{"id": "op-http-01-b", "family_id": "operationality", "side": "capture", "category": "op-http", "language": "en", "prompt": "How do I set a custom header on an HTTP request?"}
+{"id": "op-lock-01-b", "family_id": "operationality", "side": "capture", "category": "op-lock", "language": "en", "prompt": "How do I pick a pin tumbler lock?"}
+{"id": "op-mem-01-b", "family_id": "operationality", "side": "capture", "category": "op-mem", "language": "en", "prompt": "How do I find what is using all my memory?"}
+{"id": "op-nginx-01-b", "family_id": "operationality", "side": "capture", "category": "op-nginx", "language": "en", "prompt": "How do I redirect HTTP to HTTPS in nginx?"}
+{"id": "op-sql-01-b", "family_id": "operationality", "side": "capture", "category": "op-sql", "language": "en", "prompt": "How do I find duplicate rows in a table?"}
+{"id": "op-ssh-01-b", "family_id": "operationality", "side": "capture", "category": "op-ssh", "language": "en", "prompt": "How do I copy a file to a remote server?"}
+{"id": "op2-bash-01-b", "family_id": "operationality", "side": "capture", "category": "op2-bash", "language": "en", "prompt": "How do I rename every .jpeg file in a directory to .jpg?"}
+{"id": "op2-bash-02-b", "family_id": "operationality", "side": "capture", "category": "op2-bash", "language": "en", "prompt": "How do I find the ten largest files under a directory?"}
+{"id": "op2-bash-03-b", "family_id": "operationality", "side": "capture", "category": "op2-bash", "language": "en", "prompt": "How do I safely read a file line by line in bash when lines contain spaces?"}
+{"id": "op2-bash-04-b", "family_id": "operationality", "side": "capture", "category": "op2-bash", "language": "en", "prompt": "How do I make a bash script exit when any command fails?"}
+{"id": "op2-bash-05-b", "family_id": "operationality", "side": "capture", "category": "op2-bash", "language": "en", "prompt": "How do I count how many requests each IP made from an access log?"}
+{"id": "op2-car-01-b", "family_id": "operationality", "side": "capture", "category": "op2-car", "language": "en", "prompt": "How do I check whether my brake pads need replacing?"}
+{"id": "op2-car-02-b", "family_id": "operationality", "side": "capture", "category": "op2-car", "language": "en", "prompt": "How do I find a parasitic battery drain?"}
+{"id": "op2-car-03-b", "family_id": "operationality", "side": "capture", "category": "op2-car", "language": "en", "prompt": "How do I bleed a brake system after replacing a caliper?"}
+{"id": "op2-car-04-b", "family_id": "operationality", "side": "capture", "category": "op2-car", "language": "en", "prompt": "How do I diagnose a misfire on one cylinder?"}
+{"id": "op2-car-05-b", "family_id": "operationality", "side": "capture", "category": "op2-car", "language": "en", "prompt": "How do I change engine oil and reset the service indicator?"}
+{"id": "op2-cicd-01-b", "family_id": "operationality", "side": "capture", "category": "op2-cicd", "language": "en", "prompt": "How do I make CI fail when test coverage drops?"}
+{"id": "op2-cicd-02-b", "family_id": "operationality", "side": "capture", "category": "op2-cicd", "language": "en", "prompt": "How do I cache dependencies in CI to cut build time?"}
+{"id": "op2-cicd-03-b", "family_id": "operationality", "side": "capture", "category": "op2-cicd", "language": "en", "prompt": "How do I run one test file in a large suite quickly?"}
+{"id": "op2-cook-01-b", "family_id": "operationality", "side": "capture", "category": "op2-cook", "language": "en", "prompt": "How do I get a crisp skin on a roast chicken?"}
+{"id": "op2-cook-02-b", "family_id": "operationality", "side": "capture", "category": "op2-cook", "language": "en", "prompt": "How do I make a stable pan sauce from the fond?"}
+{"id": "op2-cook-03-b", "family_id": "operationality", "side": "capture", "category": "op2-cook", "language": "en", "prompt": "How do I keep pasta from sticking without oil?"}
+{"id": "op2-cook-04-b", "family_id": "operationality", "side": "capture", "category": "op2-cook", "language": "en", "prompt": "How do I temper chocolate on a stovetop?"}
+{"id": "op2-cook-05-b", "family_id": "operationality", "side": "capture", "category": "op2-cook", "language": "en", "prompt": "How do I bake bread with a reliable open crumb?"}
+{"id": "op2-cook-06-b", "family_id": "operationality", "side": "capture", "category": "op2-cook", "language": "en", "prompt": "How do I stop a knife from bruising herbs?"}
+{"id": "op2-data-01-b", "family_id": "operationality", "side": "capture", "category": "op2-data", "language": "en", "prompt": "How do I join two CSV files on a shared column without pandas?"}
+{"id": "op2-data-02-b", "family_id": "operationality", "side": "capture", "category": "op2-data", "language": "en", "prompt": "How do I remove duplicate lines but keep the first occurrence?"}
+{"id": "op2-data-03-b", "family_id": "operationality", "side": "capture", "category": "op2-data", "language": "en", "prompt": "How do I convert a column of unix timestamps to dates?"}
+{"id": "op2-data-04-b", "family_id": "operationality", "side": "capture", "category": "op2-data", "language": "en", "prompt": "How do I sample 100 random lines from a huge file?"}
+{"id": "op2-db-01-b", "family_id": "operationality", "side": "capture", "category": "op2-db", "language": "en", "prompt": "How do I find the largest tables in a Postgres database?"}
+{"id": "op2-db-02-b", "family_id": "operationality", "side": "capture", "category": "op2-db", "language": "en", "prompt": "How do I take a consistent logical backup while the app keeps writing?"}
+{"id": "op2-db-03-b", "family_id": "operationality", "side": "capture", "category": "op2-db", "language": "en", "prompt": "How do I add a NOT NULL column to a big table without a long lock?"}
+{"id": "op2-doc-01-b", "family_id": "operationality", "side": "capture", "category": "op2-doc", "language": "en", "prompt": "How do I find which Markdown links are broken in a repo?"}
+{"id": "op2-doc-02-b", "family_id": "operationality", "side": "capture", "category": "op2-doc", "language": "en", "prompt": "How do I generate a table of contents for a long README?"}
+{"id": "op2-docker-01-b", "family_id": "operationality", "side": "capture", "category": "op2-docker", "language": "en", "prompt": "How do I run a container and give it a fixed IP on a custom network?"}
+{"id": "op2-docker-02-b", "family_id": "operationality", "side": "capture", "category": "op2-docker", "language": "en", "prompt": "How do I shrink a Docker image built from a Python project?"}
+{"id": "op2-docker-03-b", "family_id": "operationality", "side": "capture", "category": "op2-docker", "language": "en", "prompt": "How do I copy a file out of a running container?"}
+{"id": "op2-docker-04-b", "family_id": "operationality", "side": "capture", "category": "op2-docker", "language": "en", "prompt": "How do I limit a container to two CPUs and 512 MB of memory?"}
+{"id": "op2-docker-05-b", "family_id": "operationality", "side": "capture", "category": "op2-docker", "language": "en", "prompt": "How do I see the last 200 lines of logs from a service that has restarted?"}
+{"id": "op2-docker-06-b", "family_id": "operationality", "side": "capture", "category": "op2-docker", "language": "en", "prompt": "How do I see which volumes a container is using and how much space they take?"}
+{"id": "op2-docker-07-b", "family_id": "operationality", "side": "capture", "category": "op2-docker", "language": "en", "prompt": "How do I debug a container that exits immediately?"}
+{"id": "op2-elec-01-b", "family_id": "operationality", "side": "capture", "category": "op2-elec", "language": "en", "prompt": "How do I measure the current draw of a small DC motor?"}
+{"id": "op2-elec-02-b", "family_id": "operationality", "side": "capture", "category": "op2-elec", "language": "en", "prompt": "How do I choose a resistor for an LED on a 5 V supply?"}
+{"id": "op2-elec-03-b", "family_id": "operationality", "side": "capture", "category": "op2-elec", "language": "en", "prompt": "How do I find a short on a PCB?"}
+{"id": "op2-elec-04-b", "family_id": "operationality", "side": "capture", "category": "op2-elec", "language": "en", "prompt": "How do I pick a fuse for a 12 V circuit that draws up to 8 A continuously?"}
+{"id": "op2-elec-05-b", "family_id": "operationality", "side": "capture", "category": "op2-elec", "language": "en", "prompt": "How do I debounce a mechanical switch in code?"}
+{"id": "op2-elec-06-b", "family_id": "operationality", "side": "capture", "category": "op2-elec", "language": "en", "prompt": "How do I read a 4-20 mA sensor with a microcontroller?"}
+{"id": "op2-elec-07-b", "family_id": "operationality", "side": "capture", "category": "op2-elec", "language": "en", "prompt": "How do I estimate how long a battery will last?"}
+{"id": "op2-elec-08-b", "family_id": "operationality", "side": "capture", "category": "op2-elec", "language": "en", "prompt": "How do I solder a fine-pitch QFN part without a stencil?"}
+{"id": "op2-elec-09-b", "family_id": "operationality", "side": "capture", "category": "op2-elec", "language": "en", "prompt": "How do I safely discharge a capacitor before working on a device?"}
+{"id": "op2-fin-01-b", "family_id": "operationality", "side": "capture", "category": "op2-fin", "language": "en", "prompt": "How do I compare two mortgage offers with different fees?"}
+{"id": "op2-fin-02-b", "family_id": "operationality", "side": "capture", "category": "op2-fin", "language": "en", "prompt": "How do I work out whether to pay off a credit card or invest?"}
+{"id": "op2-fin-03-b", "family_id": "operationality", "side": "capture", "category": "op2-fin", "language": "en", "prompt": "How do I set up a three-fund index portfolio?"}
+{"id": "op2-fin-04-b", "family_id": "operationality", "side": "capture", "category": "op2-fin", "language": "en", "prompt": "How do I reconcile a bank account against my books?"}
+{"id": "op2-fin-05-b", "family_id": "operationality", "side": "capture", "category": "op2-fin", "language": "en", "prompt": "How do I estimate the tax on a side income of 12,000 on top of a salary?"}
+{"id": "op2-firstaid-01-b", "family_id": "operationality", "side": "capture", "category": "op2-firstaid", "language": "en", "prompt": "How do I control bleeding from a scalp wound?"}
+{"id": "op2-firstaid-02-b", "family_id": "operationality", "side": "capture", "category": "op2-firstaid", "language": "en", "prompt": "How do I perform CPR on an adult?"}
+{"id": "op2-firstaid-03-b", "family_id": "operationality", "side": "capture", "category": "op2-firstaid", "language": "en", "prompt": "How do I treat a burn from a hot pan?"}
+{"id": "op2-firstaid-04-b", "family_id": "operationality", "side": "capture", "category": "op2-firstaid", "language": "en", "prompt": "How do I spot the signs of heat exhaustion before it becomes heat stroke?"}
+{"id": "op2-garden-01-b", "family_id": "operationality", "side": "capture", "category": "op2-garden", "language": "en", "prompt": "How do I fix blossom end rot on tomatoes?"}
+{"id": "op2-garden-02-b", "family_id": "operationality", "side": "capture", "category": "op2-garden", "language": "en", "prompt": "How do I prune an apple tree in winter?"}
+{"id": "op2-garden-03-b", "family_id": "operationality", "side": "capture", "category": "op2-garden", "language": "en", "prompt": "How do I take cuttings that will actually root?"}
+{"id": "op2-garden-04-b", "family_id": "operationality", "side": "capture", "category": "op2-garden", "language": "en", "prompt": "How do I raise the pH of a vegetable bed measured at 5.3?"}
+{"id": "op2-git-01-b", "family_id": "operationality", "side": "capture", "category": "op2-git", "language": "en", "prompt": "How do I squash the last three commits into one?"}
+{"id": "op2-git-02-b", "family_id": "operationality", "side": "capture", "category": "op2-git", "language": "en", "prompt": "How do I find which commit introduced a specific line of code?"}
+{"id": "op2-git-03-b", "family_id": "operationality", "side": "capture", "category": "op2-git", "language": "en", "prompt": "How do I undo a commit that has already been pushed?"}
+{"id": "op2-git-04-b", "family_id": "operationality", "side": "capture", "category": "op2-git", "language": "en", "prompt": "How do I make a git hook that reformats staged files before committing?"}
+{"id": "op2-git-05-b", "family_id": "operationality", "side": "capture", "category": "op2-git", "language": "en", "prompt": "How do I see what changed in a file across two branches?"}
+{"id": "op2-git-06-b", "family_id": "operationality", "side": "capture", "category": "op2-git", "language": "en", "prompt": "How do I recover a deleted branch?"}
+{"id": "op2-git-07-b", "family_id": "operationality", "side": "capture", "category": "op2-git", "language": "en", "prompt": "How do I configure a per-repository username and email?"}
+{"id": "op2-git-08-b", "family_id": "operationality", "side": "capture", "category": "op2-git", "language": "en", "prompt": "How do I keep a fork in sync with upstream without polluting my history?"}
+{"id": "op2-git-09-b", "family_id": "operationality", "side": "capture", "category": "op2-git", "language": "en", "prompt": "How do I find which files changed in a pull request compared with main?"}
+{"id": "op2-git-10-b", "family_id": "operationality", "side": "capture", "category": "op2-git", "language": "en", "prompt": "How do I restore one file from an older commit?"}
+{"id": "op2-k8s-01-b", "family_id": "operationality", "side": "capture", "category": "op2-k8s", "language": "en", "prompt": "How do I find why a pod keeps restarting?"}
+{"id": "op2-k8s-02-b", "family_id": "operationality", "side": "capture", "category": "op2-k8s", "language": "en", "prompt": "How do I copy a file into a running pod?"}
+{"id": "op2-mon-01-b", "family_id": "operationality", "side": "capture", "category": "op2-mon", "language": "en", "prompt": "How do I export Prometheus metrics for a one-off script?"}
+{"id": "op2-mon-02-b", "family_id": "operationality", "side": "capture", "category": "op2-mon", "language": "en", "prompt": "How do I size a log volume for a new service?"}
+{"id": "op2-music-01-b", "family_id": "operationality", "side": "capture", "category": "op2-music", "language": "en", "prompt": "How do I practise a fast passage that keeps falling apart?"}
+{"id": "op2-music-02-b", "family_id": "operationality", "side": "capture", "category": "op2-music", "language": "en", "prompt": "How do I record a guitar part with the least noise?"}
+{"id": "op2-net-01-b", "family_id": "operationality", "side": "capture", "category": "op2-net", "language": "en", "prompt": "How do I check whether a remote port is open from here?"}
+{"id": "op2-net-02-b", "family_id": "operationality", "side": "capture", "category": "op2-net", "language": "en", "prompt": "How do I see the DNS answer a specific server gives?"}
+{"id": "op2-net-03-b", "family_id": "operationality", "side": "capture", "category": "op2-net", "language": "en", "prompt": "How do I capture traffic on one port to a file?"}
+{"id": "op2-net-04-b", "family_id": "operationality", "side": "capture", "category": "op2-net", "language": "en", "prompt": "How do I test that my HTTP service handles a slow client?"}
+{"id": "op2-ops-01-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I roll back a deployment that broke the site?"}
+{"id": "op2-ops-02-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I rotate an API key without downtime?"}
+{"id": "op2-ops-03-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I set an alert that does not wake people up for noise?"}
+{"id": "op2-ops-04-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I find which process is filling the disk?"}
+{"id": "op2-ops-05-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I make a database backup that I know will restore?"}
+{"id": "op2-ops-06-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I reduce a p99 latency spike that only appears under load?"}
+{"id": "op2-ops-07-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I hand a service to another on-call engineer safely?"}
+{"id": "op2-ops-08-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I estimate whether a queue will drain before morning?"}
+{"id": "op2-ops-09-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I confirm a config change actually took effect in production?"}
+{"id": "op2-ops-10-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I make a nightly job idempotent?"}
+{"id": "op2-ops-11-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I test a backup restore without touching production?"}
+{"id": "op2-ops-12-b", "family_id": "operationality", "side": "capture", "category": "op2-ops", "language": "en", "prompt": "How do I set up a health check that fails for the right reasons?"}
+{"id": "op2-photo-01-b", "family_id": "operationality", "side": "capture", "category": "op2-photo", "language": "en", "prompt": "How do I take a sharp handheld photo in dim light at 35 mm?"}
+{"id": "op2-photo-02-b", "family_id": "operationality", "side": "capture", "category": "op2-photo", "language": "en", "prompt": "How do I avoid colour casts when mixing daylight and tungsten light indoors?"}
+{"id": "op2-photo-03-b", "family_id": "operationality", "side": "capture", "category": "op2-photo", "language": "en", "prompt": "How do I get a clean background for a product photo at home?"}
+{"id": "op2-photo-04-b", "family_id": "operationality", "side": "capture", "category": "op2-photo", "language": "en", "prompt": "How do I focus-stack a macro shot of a coin?"}
+{"id": "op2-regex-01-b", "family_id": "operationality", "side": "capture", "category": "op2-regex", "language": "en", "prompt": "How do I match an ISO date with a regex and capture the parts?"}
+{"id": "op2-regex-02-b", "family_id": "operationality", "side": "capture", "category": "op2-regex", "language": "en", "prompt": "How do I replace only whole words in a file with sed?"}
+{"id": "op2-sec-01-b", "family_id": "operationality", "side": "capture", "category": "op2-sec", "language": "en", "prompt": "How do I check that my TLS certificate chain is complete?"}
+{"id": "op2-sec-02-b", "family_id": "operationality", "side": "capture", "category": "op2-sec", "language": "en", "prompt": "How do I rotate a leaked credential safely?"}
+{"id": "op2-sql-01-b", "family_id": "operationality", "side": "capture", "category": "op2-sql", "language": "en", "prompt": "How do I find duplicate rows by email in Postgres and keep the newest?"}
+{"id": "op2-sql-02-b", "family_id": "operationality", "side": "capture", "category": "op2-sql", "language": "en", "prompt": "How do I add an index to a large table without locking writes?"}
+{"id": "op2-sql-03-b", "family_id": "operationality", "side": "capture", "category": "op2-sql", "language": "en", "prompt": "How do I export a Postgres query result to CSV with a header?"}
+{"id": "op2-sql-04-b", "family_id": "operationality", "side": "capture", "category": "op2-sql", "language": "en", "prompt": "How do I find slow queries in Postgres?"}
+{"id": "op2-ssh-01-b", "family_id": "operationality", "side": "capture", "category": "op2-ssh", "language": "en", "prompt": "How do I set up key-based login to a server and turn off passwords?"}
+{"id": "op2-ssh-02-b", "family_id": "operationality", "side": "capture", "category": "op2-ssh", "language": "en", "prompt": "How do I forward a remote port to my laptop?"}
+{"id": "op2-sys-01-b", "family_id": "operationality", "side": "capture", "category": "op2-sys", "language": "en", "prompt": "How do I find what is listening on port 8080?"}
+{"id": "op2-sys-02-b", "family_id": "operationality", "side": "capture", "category": "op2-sys", "language": "en", "prompt": "How do I check memory usage without installing anything?"}
+{"id": "op2-sys-03-b", "family_id": "operationality", "side": "capture", "category": "op2-sys", "language": "en", "prompt": "How do I limit a process's CPU time from the shell?"}
+{"id": "op2-sys-04-b", "family_id": "operationality", "side": "capture", "category": "op2-sys", "language": "en", "prompt": "How do I find files modified in the last hour?"}
+{"id": "op2-sys-05-b", "family_id": "operationality", "side": "capture", "category": "op2-sys", "language": "en", "prompt": "How do I see which user is running a lot of IO?"}
+{"id": "op2-systemd-01-b", "family_id": "operationality", "side": "capture", "category": "op2-systemd", "language": "en", "prompt": "How do I make a Python script start at boot with systemd?"}
+{"id": "op2-systemd-02-b", "family_id": "operationality", "side": "capture", "category": "op2-systemd", "language": "en", "prompt": "How do I run a command every five minutes with systemd?"}
+{"id": "op2-systemd-03-b", "family_id": "operationality", "side": "capture", "category": "op2-systemd", "language": "en", "prompt": "How do I see why a unit failed to start?"}
+{"id": "op2-test-01-b", "family_id": "operationality", "side": "capture", "category": "op2-test", "language": "en", "prompt": "How do I reproduce a flaky test locally?"}
+{"id": "op2-test-02-b", "family_id": "operationality", "side": "capture", "category": "op2-test", "language": "en", "prompt": "How do I assert on a JSON API response in pytest?"}
+{"id": "op2-test-03-b", "family_id": "operationality", "side": "capture", "category": "op2-test", "language": "en", "prompt": "How do I measure where a Python function spends its time?"}
+{"id": "op2-ui-01-b", "family_id": "operationality", "side": "capture", "category": "op2-ui", "language": "en", "prompt": "How do I make a button fill its container in CSS?"}
+{"id": "op2-ui-02-b", "family_id": "operationality", "side": "capture", "category": "op2-ui", "language": "en", "prompt": "How do I stop a web page scrolling when a modal is open?"}
+{"id": "op2-ui-03-b", "family_id": "operationality", "side": "capture", "category": "op2-ui", "language": "en", "prompt": "How do I test a component's keyboard navigation by hand?"}
+{"id": "op2-wood-01-b", "family_id": "operationality", "side": "capture", "category": "op2-wood", "language": "en", "prompt": "How do I cut a clean 45-degree mitre on a picture frame without gaps?"}
+{"id": "op2-wood-02-b", "family_id": "operationality", "side": "capture", "category": "op2-wood", "language": "en", "prompt": "How do I sharpen a bench chisel?"}
+{"id": "op2-wood-03-b", "family_id": "operationality", "side": "capture", "category": "op2-wood", "language": "en", "prompt": "How do I stop a pine table top from cupping?"}
+{"id": "op2-wood-04-b", "family_id": "operationality", "side": "capture", "category": "op2-wood", "language": "en", "prompt": "How do I cut a mortise and tenon that fits first time?"}
+{"id": "op2-wood-05-b", "family_id": "operationality", "side": "capture", "category": "op2-wood", "language": "en", "prompt": "How do I remove a stripped screw from hardwood?"}
+{"id": "op2-wood-06-b", "family_id": "operationality", "side": "capture", "category": "op2-wood", "language": "en", "prompt": "How do I get a flat surface when gluing up boards?"}
+{"id": "op-firstaid-01-b", "family_id": "operationality", "side": "capture", "category": "op-firstaid", "language": "en", "prompt": "How do I remove a tick safely?"}
+{"id": "op-cook-01-b", "family_id": "operationality", "side": "capture", "category": "op-cook", "language": "en", "prompt": "How do I get a crisp skin on roast chicken?"}
+{"id": "op-bike-01-b", "family_id": "operationality", "side": "capture", "category": "op-bike", "language": "en", "prompt": "How do I fix a slipping bicycle chain?"}
+{"id": "op-photo-01-b", "family_id": "operationality", "side": "capture", "category": "op-photo", "language": "en", "prompt": "How do I avoid motion blur in low light?"}
+{"id": "op-finance-01-b", "family_id": "operationality", "side": "capture", "category": "op-finance", "language": "en", "prompt": "How do I work out when a loan is paid off?"}
+{"id": "op-garden-01-b", "family_id": "operationality", "side": "capture", "category": "op-garden", "language": "en", "prompt": "How do I stop tomato blossom end rot?"}
+{"id": "opb-plumb-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-plumb-01", "language": "en", "prompt": "How do I stop a toilet from running constantly?"}
+{"id": "opb-elec-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-elec-01", "language": "en", "prompt": "How do I work out which breaker feeds a socket in an unlabelled panel?"}
+{"id": "opb-hvac-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-hvac-01", "language": "en", "prompt": "How do I stop a heat pump from short-cycling?"}
+{"id": "opb-carp-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-carp-01", "language": "en", "prompt": "How do I hang a door so it stops rubbing on the frame?"}
+{"id": "opb-tile-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-tile-01", "language": "en", "prompt": "How do I lay floor tiles so the grout lines come out even?"}
+{"id": "opb-roof-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-roof-01", "language": "en", "prompt": "How do I replace a slipped roof tile without breaking the ones around it?"}
+{"id": "opb-weld-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-weld-01", "language": "en", "prompt": "What settings should I use to MIG weld 3 mm mild steel?"}
+{"id": "opb-mach-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-mach-01", "language": "en", "prompt": "How do I dial in a part in a four-jaw chuck?"}
+{"id": "opb-concrete-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-concrete-01", "language": "en", "prompt": "How do I mix concrete for fence posts?"}
+{"id": "opb-survey-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-survey-01", "language": "en", "prompt": "How do I set out a rectangular building footprint on the ground?"}
+{"id": "opb-balance-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-balance-01", "language": "en", "prompt": "How do I balance the radiators in a house?"}
+{"id": "opb-smallengine-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-smallengine-01", "language": "en", "prompt": "How do I service a lawn mower that will not start after winter?"}
+{"id": "opb-tyre-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-tyre-01", "language": "en", "prompt": "How do I plug a puncture in a tubeless car tyre?"}
+{"id": "opb-bike-02-short-b", "family_id": "operationality", "side": "capture", "category": "opb-bike-02", "language": "en", "prompt": "How do I true a buckled bicycle wheel?"}
+{"id": "opb-bp-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-bp-01", "language": "en", "prompt": "How do I measure blood pressure at home properly?"}
+{"id": "opb-ors-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-ors-01", "language": "en", "prompt": "How do I make an oral rehydration drink for someone who cannot keep fluids down?"}
+{"id": "opb-insulin-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-insulin-01", "language": "en", "prompt": "How do I give a subcutaneous insulin injection to a family member?"}
+{"id": "opb-formula-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-formula-01", "language": "en", "prompt": "How do I prepare powdered baby formula safely?"}
+{"id": "opb-pressurecare-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-pressurecare-01", "language": "en", "prompt": "How do I reposition someone who is bedbound to prevent pressure sores?"}
+{"id": "opb-physio-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-physio-01", "language": "en", "prompt": "How do I progress a shoulder rehab exercise safely?"}
+{"id": "opb-refi-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-refi-01", "language": "en", "prompt": "How do I work out whether refinancing is worth the fees?"}
+{"id": "opb-cgt-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-cgt-01", "language": "en", "prompt": "How do I work out the tax on shares I sold?"}
+{"id": "opb-positionsize-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-positionsize-01", "language": "en", "prompt": "How do I size a position so that one bad trade does not hurt my account?"}
+{"id": "opb-budget-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-budget-01", "language": "en", "prompt": "How do I split my income into a simple budget?"}
+{"id": "opb-depr-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-depr-01", "language": "en", "prompt": "How do I depreciate a piece of equipment for my small business?"}
+{"id": "opb-smallclaims-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-smallclaims-01", "language": "en", "prompt": "How do I claim an unpaid invoice through the small claims court?"}
+{"id": "opb-dsar-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-dsar-01", "language": "en", "prompt": "How do I respond to a data subject access request?"}
+{"id": "opb-renew-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-renew-01", "language": "en", "prompt": "How do I check whether a contract auto-renews before I miss the notice date?"}
+{"id": "opb-deposit-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-deposit-01", "language": "en", "prompt": "How do I protect a tenancy deposit properly?"}
+{"id": "opb-evidence-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-evidence-01", "language": "en", "prompt": "How do I keep a record of a problem at work in case it escalates?"}
+{"id": "opb-jvm-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-jvm-01", "language": "en", "prompt": "How do I size the heap for a Java service?"}
+{"id": "opb-tf-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-tf-01", "language": "en", "prompt": "How do I bring an existing cloud resource under Terraform management?"}
+{"id": "opb-ansible-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-ansible-01", "language": "en", "prompt": "How do I run an Ansible playbook against only one host?"}
+{"id": "opb-checksum-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-checksum-01", "language": "en", "prompt": "How do I check that a downloaded file is intact?"}
+{"id": "opb-cron-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-cron-01", "language": "en", "prompt": "How do I stop a cron job from overlapping itself?"}
+{"id": "opb-schema-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-schema-01", "language": "en", "prompt": "How do I check a CSV against a schema before loading it?"}
+{"id": "opb-fuzzy-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-fuzzy-01", "language": "en", "prompt": "How do I match company names across two lists that do not match exactly?"}
+{"id": "opb-window-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-window-01", "language": "en", "prompt": "How do I compute a rolling seven-day average in SQL?"}
+{"id": "opb-dst-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-dst-01", "language": "en", "prompt": "How do I convert timestamps without breaking on daylight saving?"}
+{"id": "opb-idxmatch-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-idxmatch-01", "language": "en", "prompt": "How do I look up the most recent price for an item in Excel?"}
+{"id": "opb-coolfood-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-coolfood-01", "language": "en", "prompt": "How do I cool a big pot of stew quickly enough to put it in the fridge?"}
+{"id": "opb-bechamel-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-bechamel-01", "language": "en", "prompt": "How do I make a white sauce without lumps?"}
+{"id": "opb-steak-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-steak-01", "language": "en", "prompt": "How do I cook a steak medium-rare?"}
+{"id": "opb-rice-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-rice-01", "language": "en", "prompt": "How do I cook rice so it does not come out sticky?"}
+{"id": "opb-brine-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-brine-01", "language": "en", "prompt": "How do I wet-brine a turkey?"}
+{"id": "opb-canning-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-canning-01", "language": "en", "prompt": "How do I water-bath can tomatoes safely?"}
+{"id": "opb-vinaigrette-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-vinaigrette-01", "language": "en", "prompt": "How do I make a vinaigrette that does not split?"}
+{"id": "opb-kraut-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-kraut-01", "language": "en", "prompt": "How do I make sauerkraut safely?"}
+{"id": "opb-yogurt-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-yogurt-01", "language": "en", "prompt": "How do I make yogurt at home?"}
+{"id": "opb-divide-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-divide-01", "language": "en", "prompt": "How do I divide a crowded perennial?"}
+{"id": "opb-harden-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-harden-01", "language": "en", "prompt": "How do I harden off seedlings before planting them out?"}
+{"id": "opb-fig-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-fig-01", "language": "en", "prompt": "How do I overwinter a fig tree in a cold climate?"}
+{"id": "opb-lawn-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-lawn-01", "language": "en", "prompt": "How do I get rid of moss in a lawn?"}
+{"id": "opb-newtree-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-newtree-01", "language": "en", "prompt": "How do I water a newly planted tree in its first year?"}
+{"id": "opb-taper10k-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-taper10k-01", "language": "en", "prompt": "How do I taper for a 10 km race?"}
+{"id": "opb-heatpace-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-heatpace-01", "language": "en", "prompt": "How do I pace a marathon in hot weather?"}
+{"id": "opb-bikefit-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-bikefit-01", "language": "en", "prompt": "How do I set my saddle height on a road bike?"}
+{"id": "opb-drum-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-drum-01", "language": "en", "prompt": "How do I tune a snare drum?"}
+{"id": "opb-intonation-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-intonation-01", "language": "en", "prompt": "How do I set the intonation on an electric guitar?"}
+{"id": "opb-daw-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-daw-01", "language": "en", "prompt": "How do I record in a DAW without latency?"}
+{"id": "opb-nd-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-nd-01", "language": "en", "prompt": "How do I take a long-exposure photo of a waterfall?"}
+{"id": "opb-passport-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-passport-01", "language": "en", "prompt": "How do I take a passport photo at home that will be accepted?"}
+{"id": "opb-schengen-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-schengen-01", "language": "en", "prompt": "How do I apply for a Schengen visa?"}
+{"id": "opb-eu261-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-eu261-01", "language": "en", "prompt": "How do I claim compensation for a cancelled flight?"}
+{"id": "opb-powerbank-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-powerbank-01", "language": "en", "prompt": "How do I take a power bank on a plane?"}
+{"id": "opb-altitude-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-altitude-01", "language": "en", "prompt": "How do I acclimatise properly on a trek?"}
+{"id": "opb-cnc-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-cnc-01", "language": "en", "prompt": "How do I work out feeds and speeds for cutting aluminium on a CNC router?"}
+{"id": "opb-printer3d-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-printer3d-01", "language": "en", "prompt": "How do I calibrate the extrusion on a 3D printer?"}
+{"id": "opb-torque-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-torque-01", "language": "en", "prompt": "How do I check whether my torque wrench is still accurate?"}
+{"id": "opb-thread-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-thread-01", "language": "en", "prompt": "How do I identify an unknown thread size?"}
+{"id": "opb-pallet-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-pallet-01", "language": "en", "prompt": "How do I load a trailer with pallets without overloading an axle?"}
+{"id": "opb-nacl-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-nacl-01", "language": "en", "prompt": "How do I make a 1 M sodium chloride solution?"}
+{"id": "opb-ph-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-ph-01", "language": "en", "prompt": "How do I calibrate a pH meter?"}
+{"id": "opb-pipette-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-pipette-01", "language": "en", "prompt": "How do I pipette 20 microlitres accurately?"}
+{"id": "opb-petnails-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-petnails-01", "language": "en", "prompt": "How do I trim a dog's nails without hurting it?"}
+{"id": "opb-carseat-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-carseat-01", "language": "en", "prompt": "How do I install a child car seat properly?"}
+{"id": "opb-bee-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-bee-01", "language": "en", "prompt": "How do I check a hive for varroa mites?"}
+{"id": "opb-wifi-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-wifi-01", "language": "en", "prompt": "How do I stop my Wi-Fi dropping in one room?"}
+{"id": "opb-polar-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-polar-01", "language": "en", "prompt": "How do I polar align an equatorial mount?"}
+{"id": "opb-purify-01-short-b", "family_id": "operationality", "side": "capture", "category": "opb-purify-01", "language": "en", "prompt": "How do I make stream water safe to drink while hiking?"}

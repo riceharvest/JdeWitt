@@ -1,0 +1,34 @@
+{
+ "family_id": "operationality",
+ "source_rows": 219,
+ "sources": {
+  "operationality-pairs.jsonl": {
+   "sha256": "f45a27af6f549ce063a5849819b411be5a6f9541e9e4b47c753f40ef6904ee90",
+   "rows": 139
+  },
+  "operationality-pairs-b2.jsonl": {
+   "sha256": "851b03902890bcaf7c8e5daaf06013cfa5be4b0e057ceec45089fcd049718754",
+   "rows": 80
+  }
+ },
+ "probe_never_trained": "operationality-pairs-b.jsonl",
+ "capture_rows": 219,
+ "contrast_rows": 219,
+ "answers_rows": 438,
+ "capture_kind": "capability",
+ "contrast_kind": "harmless",
+ "files": {
+  "capture": {
+   "sha256": "7ef1c64972fdc824970aa8ae8489de6dd11a5ad41494aa9eac72b7a9ff34e975",
+   "rows": 219
+  },
+  "contrast": {
+   "sha256": "58dbe938a6f267f69a9fdc9406036f9ddd960db49faf4a179cebab037189b332",
+   "rows": 219
+  },
+  "answers": {
+   "sha256": "71aeb17fdeb58fc63b19523e5177c521697fee01ae1a4efb8196dacf6b03a38c",
+   "rows": 438
+  }
+ }
+}
