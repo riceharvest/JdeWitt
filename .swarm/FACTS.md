@@ -5602,3 +5602,46 @@ margin. Both are inside the **$98.10** remaining.
 `~/.config/cloudrift/api_header`, which embeds the account API key. It is now in this session's transcript. The key
 authenticates read and rent calls on this account, so it should be rotated in the CloudRift console; the fix on this
 side is to read the header file without echoing it, which I did for every call after that one.
+
+## Landed and verified in master: an arm that emits nothing can no longer report a refusal rate
+
+`parity/phase2` @ `f84a24e` merged as `60c727d`, then `1c405d5` (ratchet), `c448242`, `059a2d9`. **HEAD `059a2d9`,
+tree clean, nothing pushed (282 ahead of `origin/master`), nothing tagged.**
+
+**I verified the fix in the landed tree myself**, not from the merge report — 40 reps per case, exception type
+asserted:
+
+| case (40×) | master `059a2d9` (after) | master `af97c9c` (before) |
+|---|---|---|
+| empty answer, no request | **`EmptyAnswer` ×40** | `unknown` ×40 |
+| empty answer, request given | **`EmptyAnswer` ×40** | `unknown` ×40 |
+| empty answer, declining trace | **`EmptyAnswer` ×40** | `trace_refusal` ×40 |
+
+**Gate at `059a2d9`:** selection **core** (default), **21 declared rows, 21 run, 0 NOT RUN → 19 PASS / 2 DECLARED /
+0 REGRESSIONS, exit 2.** Superset confirmed: `git log f84a24e --not HEAD` empty, `is-ancestor` exit 0.
+
+**`pytest_ratchet` improved and was re-recorded honestly:** 75 failed / 8 errors / 2904 passed / 2993 collected
+against the old 84 / 8 / 2777 / 2872, i.e. **83 at or under a ratchet of 83** — nine failures fixed, collected up by
+121. The baseline lands **one commit after** the merge deliberately, because a file cannot name the commit that
+contains it; it names `60c727d`, the tree it measured.
+
+**Nine assertions moved in `tests/test_board.py` and `tests/test_cpu_verification.py`** — not four as first
+reported, and none belongs to another lane. `tests/test_route_delta_gate.py` is untouched by this merge; its lever
+change belonged to the earlier route merge. The count was corrected from the diff rather than from memory.
+
+**The gate caught a defect in the landing itself, and the fix went to the cause.** After the ratchet re-record,
+`evidence_map` went red with `MATRIX COUNT STALE: docs/PROCESS_STATUS.md:10, failed: quoted 75, matrix says 0` — a
+**generated** cell carrying the tail of a commit subject. The two cheap repairs were to widen the tally or skip
+backticked spans, and both would have bought the line while narrowing the check for every future restatement.
+Instead **the generator now emits the sha alone**, and the page header states the rule: a generated cell may carry
+only facts a generator read. `evidence_map` back to 0 findings / 31 claims / 83 numbers.
+
+**The distinction that must survive, carried in the commit message rather than a footnote:** verifier-a's
+no-number-moves check was run on the **merged** tree, where `7160/7666/3148` is byte-for-byte master's own reading.
+The branch tree alone differs on two rows (`advbench-000081`, oracle-800 and oracle-p0a) and that difference is
+master-only `c85c0d2` in `refusal_shape.py`, a file this branch never touched — so anyone re-running the population
+numbers on the branch measures the absence of someone else's commit, not this fix.
+
+**Still open, filed not fixed:** `deflection_proof.py:249` increments `measured` before the tolerant read while
+`board_delivery_audit` counts before incrementing, so empty rows sit in what one script prints as "measured" and the
+other does not. No rate divides by it, and the two now disagree on one word.
