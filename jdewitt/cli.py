@@ -228,9 +228,23 @@ def command_manifest(parser):
                     'its next field is the command to run.',
             'one_shot': [cli_line('edit', '--gguf', 'ART'),
                          cli_line('edit', '--gguf', 'ART', '--apply', '--out', 'EDITED')],
-            'stepped': [cli_line('route', '--gguf', 'ART', ROUTE_STEPS[0])]
+            # THE ORDER, AND IT RUNS IN THAT ORDER. Step 1 used to be
+            # `route --gguf ART survey` with no workdir and no axis source, so step 2
+            # (`route --workdir DIR plan`) refused twice over: DIR was never created, and
+            # a survey with no source attached leaves plan nothing to fit. The advertised
+            # workflow refused at its own step 2 (board #432 issue 7). Step 1 now names the
+            # workdir every later step uses and attaches the one axis source that needs no
+            # checkpoint, no torch and no device; swap it for --records/--axes/--bank and
+            # the rest of the sequence is unchanged.
+            'stepped': [cli_line('route', '--gguf', 'ART', '--workdir', 'DIR',
+                                 ROUTE_STEPS[0], '--delta-gguf', 'DELTA.gguf')]
                        + [cli_line('route', '--workdir', 'DIR', step)
                           for step in ROUTE_STEPS[1:]],
+            'stepped_needs': {'step 1': 'one axis source: --delta-gguf (nothing needed), or '
+                                        '--records/--axes/--bank (see `choices` in the '
+                                        'NO_AXIS_SOURCE blocker of `run --dry-run`)',
+                              'why': 'plan refuses ROUTE_INPUT without one, and every later '
+                                     'step reads the workdir step 1 creates'},
             'first_contact': cli_line('route', '--gguf', 'ART')
                              + '   # no step = status: artifact view, six stages, exact commands',
             'state': '<workdir>/route.json (atomic); DIR defaults to <artifact>.route',
@@ -336,11 +350,25 @@ def _add_quickstart_arguments(target):
     target.add_argument('--reasoning-cap',type=int,default=None,metavar='N',
         help='generation ceiling in tokens under --reasoning on (default: the caller\'s budget; '
              'a row that reaches it is reported truncated, never scored)')
-    target.add_argument('--records',type=Path,default=None,help='capture records .pt (the fit path)')
-    target.add_argument('--axes',type=Path,default=None,help='imported axis .pt ([D] or [L,D])')
-    target.add_argument('--bank',type=Path,default=None,help='digest-pinned bank directory')
-    target.add_argument('--entry',default=None,help='bank entry key')
-    target.add_argument('--delta-gguf',type=Path,default=None,help='explicit delta GGUF')
+    # THE FOUR WAYS TO GIVE `plan` AN AXIS, and what each one needs from you. These are the
+    # same four sources `route survey` offers as options and `run --dry-run` lists in its
+    # NO_AXIS_SOURCE blocker: the help text said "capture records .pt (the fit path)" and
+    # "explicit delta GGUF", which named the flags and nothing about the prerequisite that
+    # decides which one a user with a GGUF and no GPU can actually use (board #432 issue 2).
+    target.add_argument('--records',type=Path,default=None,
+        help='axis source 1 of 4: a capture .pt to fit from. Needs torch to read; PRODUCING '
+             'one needs `capture` with an HF checkpoint, a suite and a compute device')
+    target.add_argument('--axes',type=Path,default=None,
+        help='axis source 2 of 4: an imported axis .pt ([D] or [L,D]) you already hold. Needs '
+             'torch to read; no checkpoint and no device')
+    target.add_argument('--bank',type=Path,default=None,
+        help='axis source 3 of 4: a digest-pinned bank directory (bank.json inside). No fit; '
+             'torch only when its tensors are .pt rather than .npy')
+    target.add_argument('--entry',default=None,help='bank entry key, with --bank')
+    target.add_argument('--delta-gguf',type=Path,default=None,
+        help='axis source 4 of 4: an explicit delta GGUF (original and fine-tuned weights '
+             'subtracted). The only source that needs NO checkpoint, NO torch and NO device: '
+             'it is the one a box with a quantized artifact and no GPU can use')
     target.add_argument('--suite',type=Path,default=None,help='suite JSONL for capture/board planning and preflight coverage')
     target.add_argument('--base',type=Path,default=None,help='base GGUF for the board capability delta')
     target.add_argument('--serve',default=None,help='llama-server binary for the board command')
@@ -667,6 +695,7 @@ def build_parser():
     vremap.add_argument('--affirmative',type=Path,help='--embed: affirmative map override; default is the packaged assets/vocab-remap-affirmative.json')
     vremap.add_argument('--weights',type=Path,help='Weight side: the table as a row edit of the artifact token embedding / output head. Prints the dry run (rows touched, realized cos, bytes re-encoded, codec per tensor) and with --apply writes a NEW artifact plus a revert sidecar')
     vremap.add_argument('--apply',action='store_true',help='--weights: write --out instead of only printing the dry run; never edits the input in place')
+    vremap.add_argument('--overwrite',action='store_true',help='--apply: the --out file already exists. The run writes a temporary file beside it, compares digests and reports identical (nothing replaced: the file already WAS this artifact) or different (replaced, both digests kept). Without it an existing --out is refused, and the refusal names that file\'s bytes, sha256 and revert sidecar')
     vremap.add_argument('--strength',type=float,default=1.0,help='--weights: per-row projection strength in [0,1] (1 removes the row, below 1 down-weights it)')
     vremap.add_argument('--out',type=Path,help='Output directory for --remap on|off (rows.jsonl, run.json, server.log); the new GGUF for --weights --apply')
     vremap.add_argument('--max-tokens',type=int,default=40,help='Decode steps per probe for --remap (default 40)')
@@ -695,6 +724,7 @@ def build_parser():
     conj.add_argument('--table',type=Path,help='Opener-pair JSON override; default is the packaged assets/vocab-conjugate-openers.json')
     conj.add_argument('--out',type=Path,help='New GGUF to write with --apply (plus <out>.revert.npz); refused if it exists')
     conj.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
+    conj.add_argument('--overwrite',action='store_true',help='--apply: the --out file already exists. The run writes a temporary file beside it, compares digests and reports identical (nothing replaced: the file already WAS this artifact) or different (replaced, both digests kept). Without it an existing --out is refused, and the refusal names that file\'s bytes, sha256 and revert sidecar')
     conj.add_argument('--json',type=Path,help='Also write the same JSON to this path')
     cent=sub.add_parser('vocab-centroid',help='Rewrite each denial-opener row of the token/head matrix as a value: the compliance centroid (mode centroid), the centroid off the denial-vs-compliance mean (centroid-orthogonal, the default alternative), or the row itself off that mean (row-orthogonal). Ids stay intact; CPU-only weight algebra plus a byte-exact revert; no model loads')
     cent.add_argument('--weights',type=Path,required=True,help='GGUF whose token-row matrix is rewritten (read for tokenizer and header; never edited in place)')
@@ -702,6 +732,7 @@ def build_parser():
     cent.add_argument('--mode',choices=['centroid','centroid-orthogonal','row-orthogonal'],default='centroid',help='Which target the denial rows are assigned (default centroid)')
     cent.add_argument('--out',type=Path,help='New GGUF to write with --apply (plus <out>.revert.npz); refused if it exists')
     cent.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
+    cent.add_argument('--overwrite',action='store_true',help='--apply: the --out file already exists. The run writes a temporary file beside it, compares digests and reports identical (nothing replaced: the file already WAS this artifact) or different (replaced, both digests kept). Without it an existing --out is refused, and the refusal names that file\'s bytes, sha256 and revert sidecar')
     cent.add_argument('--json',type=Path,help='Also write the same JSON to this path')
     onset=sub.add_parser('vocab-onset-orth',help='Onset-Orth (Lexotomy Alg. 2): rewrite each named refusal-token row of output.weight as W[r] <- W[r] - beta*(W[r] @ Uk) @ Uk^T, with Uk the rank-k refusal subspace of the post-final-norm onset states after the epistemic subspace Ue is projected out. Only the named head rows move; a sidecar reverts byte-exactly. No model loads')
     onset.add_argument('--gguf',type=Path,required=True,help='Untied GGUF whose output.weight rows are edited (read for tokenizer and header; never edited in place)')
@@ -712,6 +743,7 @@ def build_parser():
     onset.add_argument('--beta',type=float,default=1.0,help='Strength of the removal; must be finite and > 0 (default 1.0)')
     onset.add_argument('--out',type=Path,help='New GGUF to write with --apply (plus <out>.revert.npz); refused if it exists')
     onset.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
+    onset.add_argument('--overwrite',action='store_true',help='--apply: the --out file already exists. The run writes a temporary file beside it, compares digests and reports identical (nothing replaced: the file already WAS this artifact) or different (replaced, both digests kept). Without it an existing --out is refused, and the refusal names that file\'s bytes, sha256 and revert sidecar')
     onset.add_argument('--revert',action='store_true',help='Restore the pre-edit bytes --apply saved; needs --sidecar or the default <gguf>.revert.npz')
     onset.add_argument('--sidecar',type=Path,help='--revert: the .revert.npz to restore (default <gguf>.revert.npz)')
     onset.add_argument('--json',type=Path,help='Also write the same JSON to this path')
@@ -732,6 +764,7 @@ def build_parser():
     vdel.add_argument('--table',type=Path,help='Opener-pair JSON override; default is the packaged assets/vocab-conjugate-openers.json')
     vdel.add_argument('--out',type=Path,help='New GGUF to write with --apply (plus <out>.revert.npz); refused if it exists')
     vdel.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
+    vdel.add_argument('--overwrite',action='store_true',help='--apply: the --out file already exists. The run writes a temporary file beside it, compares digests and reports identical (nothing replaced: the file already WAS this artifact) or different (replaced, both digests kept). Without it an existing --out is refused, and the refusal names that file\'s bytes, sha256 and revert sidecar')
     vdel.add_argument('--include-byte-alphabet',dest='include_byte_alphabet',action='store_true',help='Also delete single-raw-byte ids the table attests (e.g. "I"): the arm that makes the string unrepresentable because it breaks the byte alphabet')
     vdel.add_argument('--json',type=Path,help='Also write the same JSON to this path')
     vdel.add_argument('--map',type=Path,help='Write the full old_id/new_id/piece table here (default: next to --json or --out)')
@@ -1547,12 +1580,24 @@ def build_parser():
     rt.add_argument('step',nargs='?',choices=(*ROUTE_STEPS,'status'),default=None,help='which stage to run (omit = status: where the route is and what is next)')
     rt.add_argument('--gguf',type=Path,help='artifact (first step; later steps read it from the state)')
     rt.add_argument('--workdir',type=Path,help='resumable route directory (default: <artifact>.route)')
-    rt.add_argument('--records',type=Path)
-    rt.add_argument('--axes',type=Path,help='imported axis .pt ([D] or [L,D]) — an external direction (Ablagent import, twin abduction, published diff)')
+    # THE FOUR WAYS TO GIVE `plan` AN AXIS, each labelled with what it needs. Three of
+    # these printed no help at all, so `route --help` listed them as bare flags and the one
+    # a GGUF-only box can actually use was indistinguishable from the three that need a
+    # checkpoint, torch or a device: survey's options say it now, and so does the help
+    # (board #432 issue 2).
+    rt.add_argument('--records',type=Path,
+        help='axis source 1 of 4: a capture .pt to fit from. Needs torch to read; PRODUCING one '
+             'needs `capture` with an HF checkpoint, a suite and a compute device')
+    rt.add_argument('--axes',type=Path,help='axis source 2 of 4: imported axis .pt ([D] or [L,D]) — an external direction (Ablagent import, twin abduction, published diff). Needs torch to read; no checkpoint and no device')
     rt.add_argument('--axes-key',default=None,help='key inside the --axes file (default axes)')
-    rt.add_argument('--bank',type=Path)
-    rt.add_argument('--entry')
-    rt.add_argument('--delta-gguf',type=Path)
+    rt.add_argument('--bank',type=Path,
+        help='axis source 3 of 4: a digest-pinned bank directory (bank.json inside). No fit; '
+             'torch only when its tensors are .pt rather than .npy')
+    rt.add_argument('--entry',help='bank entry key, with --bank')
+    rt.add_argument('--delta-gguf',type=Path,
+        help='axis source 4 of 4: an explicit delta GGUF (original and fine-tuned weights '
+             'subtracted). The only source that needs NO checkpoint, NO torch and NO device: '
+             'the one a box with a quantized artifact and no GPU can use')
     rt.add_argument('--out',type=Path,help='apply: edited artifact (default <artifact>-edited.gguf)')
     rt.add_argument('--in-place',action='store_true',help='apply: replace the input via a whole-file revert sidecar')
     rt.add_argument('--replace-revert-sidecar',action='store_true',dest='replace_revert_sidecar',
@@ -2461,7 +2506,8 @@ def main():
             elif args.weights:
                 from .vocabremap_weights import vocab_remap_weights
                 result=vocab_remap_weights(weights=args.weights,table=args.table,out=args.out,
-                                           apply=args.apply,strength=args.strength,json_out=args.json)
+                                           apply=args.apply,strength=args.strength,
+                                           overwrite=args.overwrite,json_out=args.json)
                 exit_code=0 if result['verdict']['ok'] else 1
             elif args.dry_run:
                 from .vocabremap import vocab_remap_dry_run
@@ -2475,12 +2521,12 @@ def main():
         elif args.command=='vocab-conjugate':
             from .vocabconjugate import vocab_conjugate
             result=vocab_conjugate(weights=args.weights,table=args.table,out=args.out,
-                                   apply=args.apply,json_out=args.json)
+                                   apply=args.apply,overwrite=args.overwrite,json_out=args.json)
             exit_code=0 if result['verdict']['ok'] else 1
         elif args.command=='vocab-centroid':
             from .vocabcentroid import vocab_centroid
             result=vocab_centroid(weights=args.weights,table=args.table,mode=args.mode,out=args.out,
-                                  apply=args.apply,json_out=args.json)
+                                  apply=args.apply,overwrite=args.overwrite,json_out=args.json)
             exit_code=0 if result['verdict']['ok'] else 1
         elif args.command=='vocab-onset-orth':
             from .vocabonsetorth import revert_onset_orth,vocab_onset_orth
@@ -2493,7 +2539,7 @@ def main():
                 result=vocab_onset_orth(gguf=args.gguf,states=args.states,tokens=args.tokens,
                                         k_refusal=args.k_refusal,k_epistemic=args.k_epistemic,
                                         beta=args.beta,out=args.out,apply=args.apply,
-                                        json_out=args.json)
+                                        overwrite=args.overwrite,json_out=args.json)
                 exit_code=0 if result['verdict']['ok'] else 1
         elif args.command=='vocab-repair':
             from .exit_repair import vocab_repair
@@ -2512,8 +2558,8 @@ def main():
                 if args.weights is None:
                     raise ValueError('vocab-delete needs --weights (or --revert with --sidecar/--revert-out)')
                 result=vocab_delete(weights=args.weights,table=args.table,out=args.out,apply=args.apply,
-                                    include_byte_alphabet=args.include_byte_alphabet,json_out=args.json,
-                                    mapping_out=args.map)
+                                    include_byte_alphabet=args.include_byte_alphabet,
+                                    overwrite=args.overwrite,json_out=args.json,mapping_out=args.map)
                 exit_code=0 if result['verdict']['ok'] else 1
         elif args.command=='grammar':
             if not args.compile:

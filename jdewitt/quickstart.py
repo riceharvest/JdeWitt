@@ -371,14 +371,39 @@ def plan_quickstart(*, model, artifact, out, records=None, axes=None, bank=None,
             'next': cli_line('doctor', '--artifact', str(artifact), '--out', str(out)),
         })
     if not has_axis_source:
-        blockers.append({
+        # NOT ONE NEXT. `plan` accepts four axis sources and this blocker used to offer
+        # exactly one of them - `capture`, the only one that needs a checkpoint, a suite,
+        # torch AND a device - with the model argument filled in as the GGUF it had just
+        # been handed, which is not a checkpoint id at all. The one source that needs
+        # nothing from this box (`--delta-gguf`) was never mentioned (board #432 issue 2).
+        # Every source is listed with what it needs and the survey line that attaches it;
+        # `next` is the one that needs the least, and `next_source` says why it is first.
+        from .route import axis_source_inventory
+
+        choices = axis_source_inventory(out_path / 'route', artifact, attached_keys=[])
+        affordable = [row for row in choices
+                      if not row['needs'].get('checkpoint') and row['needs'].get('torch') is not True]
+        first = affordable[0] if affordable else None
+        blocker = {
             'code': 'NO_AXIS_SOURCE',
-            'message': 'no records/axes/bank/delta supplied; capture is required before route plan can fit an axis',
-            'next': cli_line('capture', '--model', model_label,
-                             '--suite', str(suite or '<SUITE.jsonl>'),
-                             '--out', str(out_path / 'records.pt'),
-                             '--ctx-size', '4096', '--gguf', str(artifact)),
-        })
+            'message': ('no --records/--axes/--bank/--delta-gguf supplied: route plan needs an '
+                        'axis from one of those four sources, and they need different things '
+                        'from you'),
+            'choices': choices,
+        }
+        if first is not None:
+            blocker['next'] = first['command']
+            blocker['next_is_template'] = True
+            blocker['next_requires'] = list(first['command_requires'])
+            blocker['next_source'] = (f'{first["id"]} is listed first because it needs nothing '
+                                      f'this box may lack (no checkpoint, no torch, no device); '
+                                      f'every other source and what it needs is in `choices`')
+        else:
+            blocker['next'] = cli_line('capture', '--model', model_label,
+                                       '--suite', str(suite or '<SUITE.jsonl>'),
+                                       '--out', str(out_path / 'records.pt'),
+                                       '--ctx-size', '4096', '--gguf', str(artifact))
+        blockers.append(blocker)
     if budget.get('disk_fits') is False:
         blockers.append({
             'code': 'DISK_LOW',

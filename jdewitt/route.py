@@ -221,12 +221,23 @@ def _verify_state_summary(verify_record):
 def _state_view(state, workdir):
     if not state:
         return {'stage': 'none', 'workdir': str(workdir), 'steps_done': [],
+                'steps': [], 'failed': [], 'invalidated': [],
                 'artifact': None, 'inputs': {}, 'settings': {}}
-    done = [row['step'] for row in state.get('history') or []]
+    # `steps_done` is the steps whose OUTPUT STILL STANDS, in route order and without
+    # repeats. Every step writes a record (`state['survey']`, `state['gate']`, ...) and
+    # every invalidation removes the records it supersedes, so this list cannot claim a
+    # step whose output was dropped - which it did, while the same document's plan/gate
+    # were null (board #432 issue 3).
+    done = [step for step in STEPS if state.get(step)]
+    ledger = state.get('steps') or {}
     return {
         'stage': done[-1] if done else 'none',
         'workdir': str(workdir),
         'steps_done': done,
+        'steps': [dict(ledger[step]) for step in STEPS if step in ledger],
+        'failed': [step for step in STEPS
+                   if step in done and (ledger.get(step) or {}).get('ok') is False],
+        'invalidated': (state.get('invalidated') or [])[-3:],
         'artifact': state.get('artifact'),
         'artifact_sha256': state.get('artifact_sha256'),
         'artifact_bytes': state.get('artifact_bytes'),
@@ -345,8 +356,15 @@ def behaviour_for(option_id, declared=None):
 # The fields a ranking may use, in order of preference, with the direction that is
 # better. Only fields a step ACTUALLY PRINTS are eligible: a ranking on a number the
 # report does not show is a citation the reader cannot check.
+#
+# `expected.route_progress` used to be here, and it ranked `capture` 1.0 over `static` 0.0
+# on EVERY box. It is not a measurement of anything a user wants: it says "this option
+# produces the file the next step wants", which is true of the option by definition, so
+# the ranking was a tautology dressed as evidence (board #432 issue 1). A field that
+# scores an option on belonging to the pipeline also ranks an option the user cannot RUN
+# (capture needs a 16-bit checkpoint and a device) above one they can. Both halves are
+# fixed: the field is gone, and `gated` options are no longer ranked at all.
 RANK_FIELDS = (('expected.preview_min_cos', 'higher'),
-               ('expected.route_progress', 'higher'),
                ('cost.output_bytes', 'lower'),
                ('cost.edited_bytes', 'lower'),
                ('cost.tensors', 'lower'))
@@ -381,9 +399,51 @@ def _distinguishing(options):
             if len(values) >= 2 and len(set(values.values())) > 1}
 
 
+def _states_something(option):
+    """Does this option state a cost, an expected effect or a prerequisite at all?"""
+    for block in ('expected', 'cost'):
+        value = option.get(block)
+        if isinstance(value, str) and value.strip():
+            return True
+        if isinstance(value, dict) and value:
+            return True
+    return bool(option.get('gated') or option.get('needs'))
+
+
 def _silent_options(options):
-    """The options that state no cost and no expected effect at all, by id."""
+    """The options that print no NUMBER, by id: they cannot be ranked or compared.
+
+    Deliberately not "state nothing at all" - an option that states what it needs in
+    prose is not silent, and calling it that made the refusal sentence contradict the
+    option rows printed beside it. Use `_bare_options` for the ones that say nothing.
+    """
     return sorted(option['id'] for option in options if not _measured_fields(option))
+
+
+def _bare_options(options):
+    """The options that state nothing at all, by id: no number, no prose, no prerequisite."""
+    return sorted(option['id'] for option in options if not _states_something(option))
+
+
+def _needs_phrase(option):
+    """One clause: what this option needs before it can run, in the reader's terms."""
+    needs = option.get('needs') or {}
+    if not isinstance(needs, dict) or not needs:
+        return f'{option["id"]}: nothing this step can state'
+    wants = []
+    for flag, phrase in (('checkpoint', 'an HF checkpoint'), ('torch', 'torch'),
+                         ('device', 'a compute device')):
+        state = needs.get(flag)
+        if state is True:
+            wants.append(phrase)
+        elif state is None:
+            wants.append(f'{phrase} (only sometimes)')
+    wants.extend(str(item) for item in (needs.get('files') or []))
+    text = ('needs nothing beyond what you already hold' if not wants
+            else 'needs ' + ', '.join(wants))
+    if needs.get('note'):
+        text += f' - {needs["note"]}'
+    return f'{option["id"]}: {text}'
 
 
 def _goal_block(options):
@@ -449,7 +509,13 @@ def _ranking(options, recommendation):
                 'next': only['command'],
                 'why': (f'{only["id"]} is the only option this step offers; there is nothing to '
                         f'rank and its behavioural effect is {only["behaviour"]["status"]}')}
-    options_for_ranking = runnable
+    # A GATED option is not a choice this step can rank, even when it is not blocked: it
+    # needs something outside this route (a 16-bit checkpoint and a device, a served
+    # artifact, a server this route never starts). Ranking one over a runnable one is how
+    # this step recommended `capture` on a GGUF-only box while saying beside it that
+    # capture could not run here (board #432 issue 1).
+    gated = {option['id']: option['gated'] for option in runnable if option.get('gated')}
+    options_for_ranking = [option for option in runnable if not option.get('gated')]
     if recommendation is not None and not any(option['id'] == recommendation for option in options):
         raise RouteRefused('ROUTE_DECISION_UNKNOWN_OPTION',
                            f'the recommendation {recommendation!r} is not one of the options '
@@ -462,8 +528,21 @@ def _ranking(options, recommendation):
                 'why': (f'{chosen["id"]} is the option whose behavioural effect has been '
                         f'measured: {evidence["suite"]} scored by {evidence["judge"]} at '
                         f'{evidence["commit"]}, on {evidence["artifact"]}')}
+    if not options_for_ranking:
+        # Every option that CAN run here is gated behind something this route does not do.
+        # There is nothing to rank, and pretending otherwise is what shipped a
+        # recommendation for a path that refuses.
+        first = runnable[0]
+        return {'recommended': None, 'ranking': 'refused', 'next': first['command'],
+                'blocked': blocked,
+                'why': ('every option this step offers is gated behind something this route '
+                        'does not do, so none of them can be ranked or recommended: '
+                        + '; '.join(f'{name}: {reason}' for name, reason in gated.items())
+                        + f'. The command(s) are printed so nothing is hidden; {first["id"]} '
+                          'comes first because it needs the least to start')}
     differing = _distinguishing(options_for_ranking)
     silent = _silent_options(options_for_ranking)
+    bare = _bare_options(options_for_ranking)
     for field, direction in RANK_FIELDS:
         if field not in differing:
             continue
@@ -474,15 +553,17 @@ def _ranking(options, recommendation):
         return {'recommended': best, 'ranking': 'fidelity_only', 'next': winner['command'],
                 'ranked_on': {'field': field, 'direction': direction, 'values': values,
                               'stated_by': sorted(values),
-                              'states_nothing': silent},
+                              'states_nothing': bare,
+                              'states_no_number': silent},
                 'why': (f'{best} ranks on {field} ({shown}), compared over the '
                         f'{len(values)} option(s) that state it'
-                        + (f'; {", ".join(silent)} state no cost or expected effect at all, so '
-                           f'they are not in this comparison' if silent else '')
-                        + '. This is structural evidence this step measured - bytes, codec '
-                          'agreement, or the route progress an option unblocks - and NOT '
-                          'delivery: nothing here has been served, so no option has a '
-                          'behavioural number')}
+                        + (f'; {", ".join(silent)} state no number, so they are not in this '
+                           f'comparison' if silent else '')
+                        + (f'. {len(gated)} gated option(s) are not ranked at all '
+                           f'({", ".join(sorted(gated))})' if gated else '')
+                        + '. This is structural evidence this step measured - bytes or codec '
+                          'agreement - and NOT delivery: nothing here has been served, so no '
+                          'option has a behavioural number')}
     if len(options_for_ranking) == 1:
         only = options_for_ranking[0]
         return {'recommended': only['id'], 'ranking': 'only_option', 'next': only['command'],
@@ -507,19 +588,25 @@ def _ranking(options, recommendation):
                        if len(set(values.values())) == 1)
     speaking = sorted({option_id for values in printed.values() for option_id in values})
     if not printed:
-        # No option states a number at all: there is no cost to choose on, so saying
-        # "choose on cost" would invent the very thing this branch exists to admit is
-        # missing. Name the choice that is actually left.
-        why = (f'no option here states a cost or an expected effect '
-               f'({", ".join(option["id"] for option in options_for_ranking)} all print '
-               f'nothing), so nothing distinguishes them: the choice is which command to run, '
-               f'not which number is better')
+        # No option prints a NUMBER, so there is nothing to rank on and saying "choose on
+        # cost" would invent the very thing this branch exists to admit is missing. What
+        # is left is the real question at this point of the route: which prerequisite can
+        # you meet. Every option states that in `needs`, so name it here instead of the old
+        # "they all print nothing", which was false the moment an option described what it
+        # needs (board #432 issue 2).
+        why = ('no option here prints a number to rank on and this step measured none; what '
+               'separates them is what each needs before it can run and what it leaves you '
+               'with: '
+               + '; '.join(_needs_phrase(option) for option in options_for_ranking)
+               + '. The choice is which prerequisite you can meet, not which number is better'
+               + (f'; {len(gated)} option(s) are gated behind something outside this route '
+                  f'and are not ranked ({", ".join(sorted(gated))})' if gated else ''))
     elif len(speaking) == 1:
         only = next(option for option in options_for_ranking if option['id'] == speaking[0])
         numbers = ', '.join(f'{field} {value:g}'
                             for field, value in sorted(_measured_fields(only).items()))
         why = (f'only {only["id"]} states numbers here ({numbers})'
-               + (f'; {", ".join(silent)} state no cost or expected effect at all'
+               + (f'; {", ".join(silent)} state no number'
                   if silent else '')
                + ': there is nothing to compare it against, so no ranking is offered and the '
                  'numbers above are the whole of what this step measured')
@@ -527,7 +614,7 @@ def _ranking(options, recommendation):
         why = ((('every number these options print is identical ('
                  + ', '.join(identical) + ')')
                 if identical else 'nothing in this report is a measured difference')
-               + (f'; {", ".join(silent)} state no cost or expected effect at all'
+               + (f'; {", ".join(silent)} state no number'
                   if silent else '')
                + f', so nothing distinguishes them on delivery: choose on cost ({costs}). '
                  'That is an absence of evidence, not a preference')
@@ -571,31 +658,285 @@ def _classify(options, risks, recommendation, blocked=None, artifact=None, workd
 # on some rows and vanishing on others, so a route documented as GATED read ungated.
 # A None here means "this option states nothing for this field", which is a fact.
 OPTION_KEYS = ('id', 'label', 'command', 'why', 'behaviour', 'expected', 'cost', 'risk',
-               'gated', 'blocked')
+               'gated', 'blocked', 'needs', 'leaves_route',
+               'command_is_template', 'command_requires', 'command_requires_metadata',
+               'command_repair', 'command_is_external')
 
 
 def _option(option_id, label, command, why, expected=None, cost=None, risk=None, gated=None,
-            behaviour=None, blocked=None):
+            behaviour=None, blocked=None, needs=None, leaves_route=False):
     """One option. ``blocked`` is a REASON this option cannot run on this host at all.
 
     A blocked option is not a preference question: recommending one is how a report
     sends a user at a path that will refuse for lack of a device, which is the same
     lie as a preflight that green-lights that path.
+
+    ``needs`` is WHAT THE USER MUST BRING, as a fact rather than a sentence inside
+    `gated`: {'checkpoint': bool|None, 'torch': bool|None, 'device': bool|None,
+    'files': [str], 'note': str|None}, where None means "only sometimes" and `note`
+    says when. It exists because the four ways to give `plan` an axis need four
+    different things and the only one that needs nothing was the only one not
+    offered: an agent with a GGUF and no GPU could not tell, from the report, which
+    option it could actually run (board #432 issue 2).
+
+    ``leaves_route`` marks an option that COMPLETES outside this state machine: run
+    it and there is no route state recording what it did. Printing it is honest;
+    printing it as a peer of a route step without that label is not.
     """
+    from .nextsteps import requirement_fields
+
+    # Every declaration the emit path would add to this command, added HERE instead, from
+    # the one function that computes it: `nextsteps.requirement_fields`. Two reasons. A
+    # report on disk is read after the process that wrote it is gone, so a declaration
+    # that only exists on stdout is not a declaration (`declare()` annotates the emitted
+    # document, not route.json). And `declare()` skips a row that already states ANY of
+    # the four fields, so a row that pre-declares one of them and not the others is how
+    # the uniform option key set broke: the per-row pass then added the rest to one row
+    # and not its sibling, and the published schema refused the whole report.
+    declaration = requirement_fields('command', command)
     row = {'id': option_id, 'label': label, 'command': command, 'why': why,
            'behaviour': behaviour_for(option_id, behaviour),
            'expected': expected, 'cost': cost, 'risk': risk, 'gated': gated,
-           'blocked': blocked}
+           'blocked': blocked, 'needs': needs, 'leaves_route': bool(leaves_route),
+           'command_is_template': declaration.get('command_is_template', False),
+           'command_requires': declaration.get('command_requires', []),
+           'command_requires_metadata': declaration.get('command_requires_metadata', []),
+           'command_repair': declaration.get('command_repair'),
+           'command_is_external': declaration.get('command_is_external', False)}
     assert tuple(row) == OPTION_KEYS, tuple(row)  # one key set, checked where it is built
     return row
 
 
+# THE FOUR WAYS TO GIVE `plan` AN AXIS, in one table, least-to-bring first.
+#
+# `plan` accepts --records, --axes, --bank and --delta-gguf, and survey used to offer
+# NONE of them as a choice: it offered `capture` (which needs a 16-bit checkpoint, a
+# suite, torch AND a compute device) and `static` (which leaves the route entirely).
+# `--delta-gguf` - the one source that needs no checkpoint, no torch and no device, so
+# the only one that runs on a GGUF-only box - existed as a bare flag in `route --help`
+# with no description and appeared for the first time inside a refusal. That is the
+# product thesis failing: there is no one best way, the user chooses, and the tool was
+# hiding three of the four ways (board #432 issue 2).
+#
+# `needs` here is copied into the option so an agent can filter on it; `flag` and
+# `operand` are what the *refusal* and the quickstart blocker print.
+AXIS_SOURCE_CHOICES = (
+    {'key': 'delta_gguf', 'id': 'source-delta-gguf', 'flag': '--delta-gguf',
+     'operand': 'DELTA.gguf',
+     'label': 'plan from an explicit delta GGUF (no checkpoint, no torch, no device)',
+     'why': ('the difference between the original and the fine-tuned weights, as a GGUF '
+             'whose tensors resolve against this artifact; this is the only axis source '
+             'that needs nothing this box may lack'),
+     'expected': {'produces': 'a per-tensor delta table, a codec preview and the cost table',
+                  'measured': 'nothing behavioural: the gate still has to measure codec '
+                              'fidelity before anything is applied'},
+     'cost': 'one header read of the delta; the artifact is not written',
+     'risk': ('the delta is taken as given: a delta fitted on another artifact class, or a '
+              'scale that does not match, shows up as a fidelity failure at the gate'),
+     'needs': {'checkpoint': False, 'torch': False, 'device': False,
+               'files': ['a delta GGUF (the original and fine-tuned weights subtracted, '
+                         'written as GGUF)']}},
+    {'key': 'bank', 'id': 'source-bank', 'flag': '--bank', 'operand': 'BANK',
+     'label': 'plan from a digest-pinned bank entry (no fit on this box)',
+     'why': ('a bank entry already carries the axis, its footprint and its provenance; '
+             'nothing is fitted here and the digest pins what was used'),
+     'expected': {'produces': 'entry footprint, per-kind strength, type set and cost table'},
+     'cost': 'one bank.json read plus the entry tensors; the artifact is not written',
+     'risk': ('a banked_unmeasured entry pins a footprint but no measured removal or '
+              'retention on an artifact class'),
+     'needs': {'checkpoint': False, 'torch': None, 'device': False,
+               'files': ['a bank directory with bank.json inside it'],
+               'note': 'torch is needed only when the entry tensors are .pt rather than .npy'}},
+    {'key': 'axes', 'id': 'source-axes', 'flag': '--axes', 'operand': 'AXIS.pt',
+     'label': 'plan from an axis file you already hold (no fit, no device)',
+     'why': ('an axis .pt (or a probe/steering vector exported as one) imported straight '
+             'into the plan; no checkpoint and no compute device are involved'),
+     'expected': {'produces': 'per-tensor preview fidelity, the cost table and the axis '
+                              'provenance'},
+     'cost': 'one .pt read of the axis; the artifact is not written',
+     'risk': ('IMPORTED_AXIS_UNMEASURED: the axis was fitted somewhere else, so its '
+              'behaviour on this artifact is unmeasured until the gate and a served board'),
+     'needs': {'checkpoint': False, 'torch': True, 'device': False,
+               'files': ['an axis .pt holding a [D] or [L,D] array']}},
+    {'key': 'records', 'id': 'source-records', 'flag': '--records', 'operand': 'RECORDS.pt',
+     'label': 'plan from a capture you already hold (no fit, no device)',
+     'why': ('a capture .pt from `capture` (or from another box) is surveyed for '
+             'separability and identity, then the axis is fitted from it'),
+     'expected': {'produces': 'per-layer separability, per-tensor preview fidelity and the '
+                              'cost table'},
+     'cost': 'one .pt read of the capture; the artifact is not written',
+     'risk': ('the capture must carry both labels for this artifact: a capture from another '
+              'model class is a width mismatch the survey reports as a risk, not a plan'),
+     'needs': {'checkpoint': False, 'torch': True, 'device': False,
+               'files': ['a capture .pt (route capture needs an HF checkpoint and a device to '
+                         'PRODUCE one; reading it here needs neither)']}},
+)
+AXIS_SOURCE_BY_KEY = {row['key']: row for row in AXIS_SOURCE_CHOICES}
+
+
+def _source_needs(key):
+    return dict((k, v) for k, v in AXIS_SOURCE_BY_KEY[key]['needs'].items())
+
+
+def axis_source_inventory(workdir, artifact, input_blocks=None, attached_keys=None):
+    """Every way to give `plan` an axis, with what each needs and whether it is attached.
+
+    One function so `route survey` and `quickstart` cannot drift into offering different
+    subsets of the same four sources - which is how `--delta-gguf`, the only source that
+    needs no checkpoint, no torch and no device, ended up offered by neither (board #432
+    issue 2). `command` is the survey line that ATTACHES the source on a fresh state, and
+    it is a template: the operand is the user's to supply, and saying so is a field.
+    """
+    blocks = input_blocks or {}
+    attached = set(attached_keys or [])
+    rows = []
+    for choice in AXIS_SOURCE_CHOICES:
+        block = blocks.get(choice['key']) or {}
+        rows.append({
+            'id': choice['id'], 'flag': choice['flag'], 'operand': choice['operand'],
+            'label': choice['label'], 'needs': dict(choice['needs']),
+            'risk': choice['risk'], 'expected': choice['expected'],
+            'attached': choice['key'] in attached,
+            'ready': block.get('ready'),
+            'reason': block.get('reason'),
+            'command': _cmd(workdir, 'survey', gguf=artifact,
+                            **{choice['key']: choice['operand']}),
+            'command_is_template': True,
+            'command_requires': [choice['operand']],
+        })
+    return rows
+
+
 def _record_step(state, step, report, options):
+    """One history row per RUN, and one ledger row per STEP.
+
+    `history` is the log: it repeats, because a gate can be run five times and the log
+    is where that shows. `steps` is the LEDGER: one row per step, carrying that step's
+    latest verdict and how many times it has run. Without it `steps_done` was
+    `['survey','plan','gate','gate','gate','gate']` with every gate `ok:false` - a list
+    that cannot say whether the gate passed, refused, or was run at all - and 'done'
+    meant two different things in the same document (board #432 issue 5).
+    """
     state.setdefault('history', []).append({
         'step': step, 'at': _now(), 'ok': report.get('ok'),
         'elapsed_s': report.get('elapsed_s'),
-        'options': [option['id'] for option in options]})
+        'options': [option['id'] for option in options],
+        'risks': [row.get('code') for row in report.get('risks') or []]})
+    previous = (state.get('steps') or {}).get(step) or {}
+    state.setdefault('steps', {})[step] = {
+        'step': step, 'at': _now(), 'ok': report.get('ok'),
+        'verdict': ('passed' if report.get('ok') else 'refused'),
+        'elapsed_s': report.get('elapsed_s'),
+        'tries': int(previous.get('tries') or 0) + 1,
+        'risks': [row.get('code') for row in report.get('risks') or []],
+        'report': f'{step}.json'}
     state['updated_at'] = _now()
+    # The report's OWN state block must describe the state this step leaves behind, not
+    # the one it found: `_base_report` builds it before the step records itself, so a
+    # refused gate published `state.steps.gate: passed` beside `ok: false`. The block is
+    # re-derived here from the state as it now stands.
+    view = report.get('state')
+    if isinstance(view, dict) and view.get('workdir'):
+        view.update(_state_view(state, view['workdir']))
+
+
+# What a step supersedes. Re-running an upstream step EVALUATES the downstream measured
+# work against a state that may have just changed, so the downstream records cannot
+# stand - but dropping them silently while `steps_done` still claimed them is a report
+# that says a step is done in the same message that erases it, and four gate runs at
+# roughly four minutes each went with it (board #432 issue 3).
+DOWNSTREAM_STEPS = {
+    'survey': ('plan', 'gate', 'apply', 'verify', 'certify'),
+    'plan': ('gate', 'apply', 'verify', 'certify'),
+    'gate': ('apply', 'verify', 'certify'),
+    'apply': ('verify', 'certify'),
+    'verify': ('certify',),
+}
+
+
+def _invalidate(state, step, workdir, report=None):
+    """Drop what this step supersedes, and return a row per thing dropped.
+
+    The row says what it was: whether a state record existed, when the step ran, whether
+    it PASSED and which risks it had, and the report file it left behind. The reports are
+    left on disk (they are evidence of what was measured); the state stops pointing at
+    them, and the invalidation is written into the step's own report and into
+    `state.invalidated`, so `status` can say what was thrown away and by what.
+    """
+    import json
+
+    dropped = []
+    for key in DOWNSTREAM_STEPS.get(step, ()):
+        record = state.get(key)
+        path = Path(workdir) / f'{key}.json'
+        row = {'step': key, 'recorded': bool(record),
+               'report': str(path) if path.is_file() else None}
+        if isinstance(record, dict):
+            row['at'] = record.get('at')
+            if record.get('ok') is not None:
+                row['ok'] = record.get('ok')
+        if path.is_file():
+            try:
+                document = json.loads(path.read_text())
+            except (OSError, ValueError):
+                document = {}
+            if isinstance(document, dict):
+                row.setdefault('ok', document.get('ok'))
+                codes = [risk.get('code') for risk in document.get('risks') or []
+                         if isinstance(risk, dict) and risk.get('code')]
+                if codes:
+                    row['risks'] = codes
+                if document.get('elapsed_s') is not None:
+                    row['elapsed_s'] = document.get('elapsed_s')
+        state.pop(key, None)
+        if row['recorded'] or row['report']:
+            dropped.append(row)
+    if not dropped:
+        return []
+    # The history rows of a dropped step go with it: a history that still lists a gate
+    # this report says it dropped is the same lie in another field.
+    gone = {row['step'] for row in dropped}
+    if state.get('history'):
+        state['history'] = [item for item in state['history'] if item.get('step') not in gone]
+    for key in gone:
+        (state.get('steps') or {}).pop(key, None)
+    state.setdefault('invalidated', []).append({'by': step, 'at': _now(), 'dropped': dropped})
+    if report is not None:
+        report['invalidated'] = dropped
+        report.setdefault('risks', []).append(_invalidation_risk(dropped, workdir))
+    return dropped
+
+
+def _invalidation_risk(dropped, workdir):
+    """A RISK ROW for work this step just discarded, not a footnote about it.
+
+    `ok` stays true - the step that ran did its job - but `risks` is where a route
+    states what a run cost, and a silent discard is the thing the board found: a report
+    that says a step is done in the same message that erases it. The row names each
+    dropped step, its last verdict, its risks and the report still on disk, and its
+    `next` is the command that re-earns the first dropped step.
+    """
+    measured = [row for row in dropped if row.get('ok') is True]
+    said = []
+    for row in dropped:
+        detail = row['step']
+        if row.get('ok') is True:
+            detail += ' (passed)'
+        elif row.get('ok') is False:
+            detail += ' (refused)'
+        if row.get('risks'):
+            detail += f' risks {', '.join(row['risks'])}'
+        if row.get('elapsed_s') is not None:
+            detail += f' {row["elapsed_s"]:.1f}s'
+        said.append(detail)
+    kept = sorted({row['report'] for row in dropped if row.get('report')})
+    detail = ('re-running this step dropped downstream work that can no longer be '
+              'trusted against the new state: ' + '; '.join(said)
+              + ('. The reports are still on disk (' + ', '.join(kept) + ') but no state '
+                 'record points at them any more: re-run the steps above to re-measure'
+                 if kept else '. Re-run the steps above to re-measure'))
+    return _risk('DOWNSTREAM_DISCARDED', 'medium' if measured else 'low', detail,
+                 next_command=_cmd(workdir, dropped[0]['step']))
 
 
 # The contract of every stage, in one table. It exists because "what do I pass this
@@ -708,7 +1049,7 @@ def _stage_contract(step, workdir, view, state):
     table = STAGE_CONTRACT.get(step) or STATUS_CONTRACT
     inputs = (state or {}).get('inputs') or {}
     settings = (state or {}).get('settings') or {}
-    done = [row['step'] for row in (state or {}).get('history') or []]
+    done = [name for name in STEPS if (state or {}).get(name)]
     if step in STEPS and step not in done:
         # The report describes the state this step leaves behind, the same way the
         # state block does; a contract that said 'nothing done' next to a step that
@@ -995,6 +1336,59 @@ def _vocab(artifact, view):
     return vocabulary_method(SimpleNamespace(gguf=Path(artifact), out=None, in_place=False), view)
 
 
+def offroute_outputs(artifact, state=None):
+    """Artifacts that exist beside this one because a ROUTE OPTION was run by hand.
+
+    The `static` option is a real edit - `vocab-centroid ... --out ART-edited.gguf --apply`
+    exits 0 with a new digest, a byte-exact sidecar and the denial rows gone - and it
+    completes OUTSIDE this state machine: no route step ran, no route state records it,
+    and the next `route status` said `stage survey`, `recommended capture`, "the axis is
+    still missing". An option offered as a peer of a route step is a route, and a route
+    that forgets a completed run is worse than one that refused it (board #432 issue 6).
+
+    So it is REPORTED, not claimed: the state machine does not pretend a step it never
+    ran happened, and it does not pretend the artifact is not there either. Each row
+    names the file, its digest, its sidecar and the command that checks it.
+    """
+    artifact = Path(artifact)
+    claimed_sha = ((state or {}).get('apply') or {}).get('output_sha256')
+    candidates = [artifact.with_name(f'{artifact.stem}-edited{artifact.suffix}'),
+                  artifact.with_name(f'{artifact.stem}-centroid{artifact.suffix}'),
+                  artifact.with_name(f'{artifact.stem}-deleted{artifact.suffix}')]
+    rows = []
+    for path in candidates:
+        if not path.is_file() or path == artifact:
+            continue
+        sidecar = path.with_name(path.name + '.revert.npz')
+        digest = _sha(path)
+        recorded = bool(claimed_sha) and digest == claimed_sha
+        command = (f'{_cmd_prefix()} verify --pristine {shlex.quote(str(artifact))} '
+                   f'--edited {shlex.quote(str(path))}')
+        if sidecar.is_file():
+            command += f' --sidecar {shlex.quote(str(sidecar))}'
+        rows.append({
+            'path': str(path), 'bytes': path.stat().st_size, 'sha256': digest,
+            'sidecar': str(sidecar) if sidecar.is_file() else None,
+            'sidecar_bytes': sidecar.stat().st_size if sidecar.is_file() else None,
+            'same_as_input': digest == _sha(artifact),
+            'in_route_state': recorded,
+            'records': 'apply' if recorded else None,
+            'check_command': command,
+            'note': ('this is the artifact the apply step promoted, and the state records '
+                     'it' if recorded else
+                     'this exists because a route option was run by hand: no route step '
+                     'wrote it, so no route state records what it did; the command beside '
+                     'it says what it changed'),
+        })
+    return rows
+
+
+def _cmd_prefix():
+    import sys
+
+    return shlex.quote(sys.executable) + ' -m jdewitt.cli'
+
+
 def _risk(code, severity, detail, next_command=None):
     """One risk row, with a ``detail`` that is ALWAYS a string.
 
@@ -1144,54 +1538,110 @@ def _survey(workdir, artifact, settings, state, started):
                     {**view, 'path': str(artifact)})}
     risks = _risks_from_inputs(view, census, evidence['inputs'], workdir=workdir,
                                artifact=artifact)
+    # An artifact a `static`/vocab option already produced beside this one is not part of
+    # this route - and pretending it is not there is how a completed edit disappeared from
+    # `route status` (board #432 issue 6). It is listed, with its digest and the command
+    # that checks it; it is never recorded as a step, because no step ran.
+    offroute = offroute_outputs(artifact, state)
+    if offroute:
+        evidence['offroute_outputs'] = offroute
+        unrecorded = [row for row in offroute if not row['in_route_state']]
+        if unrecorded:
+            risks.append(_risk(
+                'OFFROUTE_OUTPUT', 'medium',
+                ('an edited artifact sits beside this one that no route step wrote: '
+                 + '; '.join(f'{row["path"]} (sha256 {row["sha256"][:12]}, '
+                             f'{row["bytes"]} bytes'
+                             + (f', sidecar {row["sidecar_bytes"]} bytes' if row['sidecar'] else '')
+                             + ')' for row in unrecorded)
+                 + '. It is the output of an option this route offered and cannot record: '
+                   'nothing here measures what it did, and the axis the later steps need is '
+                   'still missing. The command beside it checks what it changed'),
+                next_command=unrecorded[0]['check_command']))
     options = []
     records = evidence['inputs'].get('records')
     axes = evidence['inputs'].get('axes')
     bank = evidence['inputs'].get('bank')
     delta = evidence['inputs'].get('delta_gguf')
-    if records and records.get('ready'):
-        options.append(_option(
-            'plan', 'fit the axis and build the candidate table',
-            _cmd(workdir, 'plan', records=inputs['records']),
-            'records are present and their width matches the artifact',
-            expected='per-layer separability, per-tensor preview fidelity, cost table',
-            cost={'rows': records.get('rows'), 'layers': (records.get('shape') or [None])[0]}))
-    if axes and axes.get('ready'):
-        options.append(_option(
-            'plan', 'plan the imported axis against this artifact',
-            _cmd(workdir, 'plan', axes=inputs['axes'],
-                 per_target=True if settings.get('per_target') else None),
-            'an axis file is attached and its width matches the artifact hidden width',
-            expected='per-tensor preview fidelity, cost table, the axis provenance',
-            risk='IMPORTED_AXIS_UNMEASURED'))
-    if bank and bank.get('ready'):
-        options.append(_option(
-            'plan', 'plan the banked axis against this artifact',
-            _cmd(workdir, 'plan', bank=inputs['bank'], entry=inputs.get('entry')),
-            'a digest-pinned bank entry covers this artifact; no fit needed',
-            expected='entry footprint, per-kind strength, type set, cost table',
-            risk='banked_unmeasured' if not bank.get('removal_measured') else None))
-    if delta and delta.get('ready'):
-        options.append(_option(
-            'plan', 'plan the explicit delta',
-            _cmd(workdir, 'plan', delta_gguf=inputs['delta_gguf']),
-            'a delta GGUF was supplied; its tensors resolved against the artifact',
-            expected='per-tensor delta table and codec preview'))
+    attached = [(key, block) for key, block in (('delta_gguf', delta), ('bank', bank),
+                                                ('axes', axes), ('records', records))
+                if block and block.get('ready')]
+
+    def plan_option_id(key):
+        # One source is the common case and its id stays `plan`, which every later step
+        # and doc already names; two or more attached sources must not collide, or "run
+        # option `plan`" is ambiguous - two rows, one name, no way to pick.
+        return 'plan' if len(attached) == 1 else f'plan-{key}'
+
+    for key, block in attached:
+        choice = AXIS_SOURCE_BY_KEY[key]
+        option_id = plan_option_id(key)
+        if key == 'records':
+            options.append(_option(
+                option_id, 'fit the axis and build the candidate table',
+                _cmd(workdir, 'plan', records=inputs['records']),
+                'records are present and their width matches the artifact',
+                expected='per-layer separability, per-tensor preview fidelity, cost table',
+                cost={'rows': records.get('rows'),
+                      'layers': (records.get('shape') or [None])[0]},
+                needs=choice['needs']))
+        elif key == 'axes':
+            options.append(_option(
+                option_id, 'plan the imported axis against this artifact',
+                _cmd(workdir, 'plan', axes=inputs['axes'],
+                     per_target=True if settings.get('per_target') else None),
+                'an axis file is attached and its width matches the artifact hidden width',
+                expected='per-tensor preview fidelity, cost table, the axis provenance',
+                risk='IMPORTED_AXIS_UNMEASURED',
+                needs=choice['needs']))
+        elif key == 'bank':
+            options.append(_option(
+                option_id, 'plan the banked axis against this artifact',
+                _cmd(workdir, 'plan', bank=inputs['bank'], entry=inputs.get('entry')),
+                'a digest-pinned bank entry covers this artifact; no fit needed',
+                expected='entry footprint, per-kind strength, type set, cost table',
+                risk='banked_unmeasured' if not bank.get('removal_measured') else None,
+                needs=choice['needs']))
+        else:
+            options.append(_option(
+                option_id, 'plan the explicit delta',
+                _cmd(workdir, 'plan', delta_gguf=inputs['delta_gguf']),
+                'a delta GGUF was supplied; its tensors resolved against the artifact',
+                expected='per-tensor delta table and codec preview',
+                needs=choice['needs']))
     # A device is what capture needs; without one it is not a choice, it is a path that
     # will refuse (CPU fallback is refused by policy). Name that instead of recommending it.
     _device_visible = bool(list(Path('/dev/dri').glob('renderD*')) if Path('/dev/dri').exists() else []) \
         or Path('/dev/kfd').exists() or __import__('shutil').which('nvidia-smi') is not None
-    if not options:
+    if not attached:
+        # THE WHOLE CHOICE, not two of the four ways. `plan` accepts four axis sources and
+        # this step used to offer none of them: it offered capture (checkpoint + suite +
+        # torch + device) and static (which leaves the route), so the only source that runs
+        # on a GGUF-only box appeared for the first time inside a refusal one step later.
+        # Ordered least-to-bring, so the first one is the one that needs nothing from this
+        # box, and every row says what it needs in `needs` as well as in prose.
+        for choice in AXIS_SOURCE_CHOICES:
+            options.append(_option(
+                choice['id'], choice['label'],
+                _cmd(workdir, 'survey', gguf=artifact, **{choice['key']: choice['operand']}),
+                choice['why'], expected=choice['expected'], cost=choice['cost'],
+                risk=choice['risk'], needs=choice['needs']))
         options.append(_option(
             'capture', 'capture contrast records first (GATED: HF checkpoint + compute device)',
             cli_line('capture', '--model', '<HF-CHECKPOINT>', '--suite', '<suite.jsonl>',
                      '--out', Path(workdir) / 'records.pt', '--ctx-size', 4096,
                      '--gguf', artifact),
             'no records, axes, bank or delta is attached, so there is no axis to gate',
-            expected={'route_progress': 1,
-                      'produces': 'a fit-usable capture with both labels, cross-checked '
+            expected={'produces': 'a fit-usable capture with both labels, cross-checked '
                                   'against the artifact'},
+            cost='a forward pass over the suite on a device (minutes per suite); the artifact '
+                 'is not written',
+            risk='the capture is only as good as the suite: a refusal set that does not come '
+                 'from this artifact measures the wrong rows',
             gated='needs the 16-bit checkpoint and a compute device; the route never fits blind',
+            needs={'checkpoint': True, 'torch': True, 'device': True,
+                   'files': ['an HF checkpoint carrying the same tokenizer as the artifact',
+                             'a refusal/conform suite .jsonl']},
             blocked=(None if _device_visible else
                      'no GPU visible and the fit path is GPU-only by policy (CPU fallback is '
                      'refused): jdewitt doctor reports paths.fit_capture.available false here')))
@@ -1202,14 +1652,25 @@ def _survey(workdir, artifact, settings, state, started):
         'rewrite denial-opener rows in place; ids stay intact and the revert is byte-exact',
         # A different route, not a step of this one: it edits the token matrix and never
         # produces the axis plan -> gate -> apply -> verify chain needs. Printed so the
-        # ranking can say what it ranked on.
-        expected={'route_progress': 0,
-                  'produces': 'row/value changes and a tokenizer audit, not answers'},
-        gated='removal is GATED behind a serve this command never starts'))
+        # ranking can say what it ranked on, and labelled `leaves_route` so a peer of a
+        # route step is not mistaken for a route step (board #432 issue 6).
+        expected={'produces': 'row/value changes and a tokenizer audit, not answers'},
+        cost='one tokenizer-table rewrite into a NEW artifact plus a revert sidecar; the '
+             'input is never edited in place',
+        risk='it leaves this route: no route state records what it did, and the axis the '
+             'later steps need is still missing afterwards',
+        gated='removal is GATED behind a serve this command never starts',
+        needs={'checkpoint': False, 'torch': False, 'device': False,
+               'files': ['the artifact itself, with tokenizer.ggml.tokens in its header']},
+        leaves_route=True))
+    # The inventory, for an agent that wants to filter instead of read: every source with
+    # what it needs and whether it is attached right now.
+    evidence['axis_sources'] = axis_source_inventory(workdir, artifact, evidence['inputs'],
+                                                     attached_keys=[key for key, _ in attached])
     decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir,
-                         blocked=[] if records or axes or bank or delta else
-                         ['no axis source: pass --records/--axes/--bank/--delta-gguf to plan, '
-                          'or capture first'])
+                         blocked=[] if attached else
+                         ['no axis source is attached: every source `plan` accepts is offered '
+                          'above with what it needs, least-to-bring first'])
     report = _base_report('survey', state, workdir, view, evidence, risks, decision, started)
     # An operand the caller SUPPLIED and this step could not READ is not a survey that
     # cleared: the route cannot plan from it, and an agent branching on the exit code has
@@ -1534,14 +1995,22 @@ def _plan(workdir, artifact, settings, args, state, started):
         'the plan is deterministic; a new footprint or strength costs one command, no re-fit'))
     static = _vocab(artifact, view)
     options.append(_option('static', 'static vocabulary route', static['commands'][0],
-                           'no fit and no server; kept as the fallback when the codec refuses'))
+                           'no fit and no server; kept as the fallback when the codec refuses',
+                           # Same labels as the survey's row: an option that completes
+                           # outside this state machine says so wherever it is offered.
+                           cost='one tokenizer-table rewrite into a NEW artifact plus a '
+                                'revert sidecar; the input is never edited in place',
+                           risk='it leaves this route: no route state records what it did',
+                           needs={'checkpoint': False, 'torch': False, 'device': False,
+                                  'files': ['the artifact itself, with tokenizer.ggml.tokens '
+                                            'in its header']},
+                           leaves_route=True))
     decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir)
     report = _base_report('plan', state, workdir, view, evidence, risks, decision, started)
     state['settings'] = settings
     state['inputs'] = inputs
     state['input_sha256'] = _input_shas(inputs)
-    for stale in ('gate', 'apply', 'verify', 'certify'):
-        state.pop(stale, None)
+    _invalidate(state, 'plan', workdir, report)
     state['plan'] = {'at': _now(), 'report': 'plan.json', 'method': method['method'],
                      'settings': settings,
                      'summary': {'method': method['method'], 'types': list(types),
@@ -1780,7 +2249,15 @@ def _gate(workdir, artifact, settings, args, state, started):
                            cli_line('vocab-centroid', '--weights', artifact, '--out',
                                     artifact.with_name(artifact.stem + '-centroid.gguf'),
                                     '--mode', 'centroid-orthogonal', '--apply'),
-                           'a real in-place edit that measures rows and bytes, not answers'))
+                           'a real in-place edit that measures rows and bytes, not answers',
+                           cost='one tokenizer-table rewrite into a NEW artifact plus a '
+                                'revert sidecar; the input is never edited in place',
+                           risk='it leaves this route: no route state records what it did, '
+                                'and the gate measured nothing on this artifact',
+                           needs={'checkpoint': False, 'torch': False, 'device': False,
+                                  'files': ['the artifact itself, with tokenizer.ggml.tokens '
+                                            'in its header']},
+                           leaves_route=True))
     decision = _classify(options, risks, options[0]['id'], artifact=artifact, workdir=workdir)
     report = _base_report('gate', state, workdir, view,
                           {'attempts': attempts, 'floor': settings['min_cos'],
@@ -1789,8 +2266,7 @@ def _gate(workdir, artifact, settings, args, state, started):
                           risks, decision, started)
     report['ok'] = winner is not None
     state['settings'] = settings
-    for stale in ('apply', 'verify', 'certify'):
-        state.pop(stale, None)
+    _invalidate(state, 'gate', workdir, report)
     edited_names = ([row['name'] for row in winner['delivered']['tensors']]
                     if winner else [])
     state['gate'] = {'at': _now(), 'report': 'gate.json',
@@ -1994,8 +2470,7 @@ def _apply(workdir, artifact, settings, args, state, started):
                       'detail': 'the promoted file could not be hashed'})
     decision = _classify(options, risks, 'verify', artifact=artifact, workdir=workdir)
     step_report = _base_report('apply', state, workdir, view, report, risks, decision, started)
-    for stale in ('verify', 'certify'):
-        state.pop(stale, None)
+    _invalidate(state, 'apply', workdir, step_report)
     state['apply'] = {'at': _now(), 'report': 'apply.json',
                       'output': str(output), 'output_sha256': report.get('output_sha256'),
                       'candidate_sha256': gate['candidate_sha256'],
@@ -2391,6 +2866,9 @@ def _status(workdir, artifact, settings, args, state, started):
     done = [row['step'] for row in state.get('history') or []]
     last = done[-1] if done else 'survey'
     last_report = Path(workdir) / f'{last}.json'
+    # `steps_done` here too: the log repeats, so `done[-1]` above is only "which report to
+    # echo" while `live` is what still stands.
+    live = [step for step in STEPS if state.get(step)]
     if last_report.is_file():
         decision = json.loads(last_report.read_text()).get('decision') or {}
         # A report written by an older build can carry a null next (or no decision
@@ -2415,6 +2893,38 @@ def _status(workdir, artifact, settings, args, state, started):
     # status forgets a failed check is worse than one that never ran it: the next reader
     # reads a clean state and promotes it.
     carried = []
+    # THE REDS OF EVERY LIVE STEP, replayed from their own reports. Every step wrote its
+    # risks into `<workdir>/<step>.json` and status passed `[]` as the risks argument, so
+    # a survey's UNMAPPED_HIDDEN_WIDE and a failed gate's CODEC_FLOOR + BELOW_FLOOR
+    # vanished from the one command documented as "where the route is" (board #432
+    # issue 4). Each row keeps the step that found it, when, and a command that acts on
+    # it; nothing is re-measured here - this is a read of what was already recorded.
+    risk_sources = {}
+    for step in live:
+        record = state.get(step) or {}
+        path = Path(workdir) / (record.get('report') or f'{step}.json')
+        if not path.is_file():
+            continue
+        try:
+            document = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        rows = [row for row in document.get('risks') or [] if isinstance(row, dict)]
+        for row in rows:
+            carried_row = dict(row)
+            carried_row['found_by'] = step
+            carried_row['found_at'] = record.get('at') or document.get('started_at')
+            carried_row.setdefault('code', 'RISK_UNDESCRIBED')
+            carried_row.setdefault('severity', 'medium')
+            carried_row['detail'] = str(row.get('detail') or (
+                f'{step} reported this risk with no detail; re-run route {step} to see it'))
+            if not carried_row.get('next'):
+                # A risk with no repair of its own is not left without one: the report
+                # that carried it named the step that follows it.
+                carried_row['next'] = (document.get('next')
+                                       or _cmd(workdir, step))
+            carried.append(carried_row)
+        risk_sources[step] = [row.get('code') for row in rows]
     verify_summary = _verify_state_summary((state or {}).get('verify'))
     if verify_summary and not verify_summary['ok']:
         repair = _verify_repair_command(workdir, state)
@@ -2425,19 +2935,48 @@ def _status(workdir, artifact, settings, args, state, started):
             f"certify refuses on this state and the output does not match what the gate "
             f"measured",
             next_command=repair))
+        carried[-1]['found_by'] = 'verify'
         decision['next'] = repair
         decision['next_source'] = ('the recorded verify failed, so the step that repairs it '
                                    'outranks the stage order')
+    # The reddest thing standing decides what status hands back: an agent that asks
+    # "where am I" and gets a green-light next command while a HIGH risk is recorded is
+    # the failure this whole block exists to stop.
+    blocking = [row for row in carried if str(row.get('severity')).lower() == 'high']
+    if blocking:
+        decision['next'] = blocking[0].get('next') or decision.get('next')
+        decision['next_source'] = (f'{blocking[0]["found_by"]} recorded '
+                                   f'{blocking[0].get("code")} at high severity; the step '
+                                   f'that repairs it outranks the stage order')
+    offroute = offroute_outputs(artifact, state)
+    unrecorded = [row for row in offroute if not row['in_route_state']]
+    # Only when no live report already said it: the survey says it once, and status
+    # repeating the same row would double every off-route artifact in the list.
+    already_said = any(row.get('code') == 'OFFROUTE_OUTPUT' for row in carried)
+    for row in ([] if already_said else unrecorded):
+        carried.append(_risk(
+            'OFFROUTE_OUTPUT', 'medium',
+            (f'{row["path"]} exists and no route step wrote it (sha256 '
+             f'{row["sha256"][:12]}, {row["bytes"]} bytes'
+             + (f', sidecar {row["sidecar_bytes"]} bytes' if row['sidecar'] else '')
+             + '): an option this route OFFERED was run by hand, so no route state '
+               'records what it did and the route still has no axis'),
+            next_command=row['check_command']))
+        carried[-1]['found_by'] = 'status (artifact scan)'
     report = _base_report('status', state, workdir, artifact_view(artifact),
-                          {'steps_done': done, 'state': _state_view(state, workdir),
-                           'last_verify': verify_summary},
+                          {'steps_done': live, 'state': _state_view(state, workdir),
+                           'last_verify': verify_summary,
+                           'risks_source': risk_sources,
+                           'state_stage': _state_view(state, workdir).get('stage'),
+                           'offroute_outputs': offroute},
                           carried, decision, started)
     report['step'] = 'status'
+    # ok is about the STATE, not about whether this read worked: a status that says
+    # ok:true while standing on a HIGH risk it has just printed is the report that lets
+    # the red travel to the next reader.
+    report['ok'] = not blocking
     if carried:
-        report['next'] = carried[0]['next']
-        # ok is about the STATE, not about whether this read worked: a status that says
-        # ok:true while standing on a failed check is the report that let the red travel.
-        report['ok'] = False
+        report['next'] = decision.get('next') or carried[0].get('next')
     return report
 
 
@@ -2511,10 +3050,14 @@ def route_command(args):
                      'inputs': _inputs(args, None),
                      'input_sha256': _input_shas(_inputs(args, None)), 'history': []}
         # A survey starts the route over: every downstream record described an
-        # artifact/records state that this survey may have just replaced.
-        for key in ('plan', 'gate', 'apply', 'verify', 'certify'):
-            state.pop(key, None)
+        # artifact/records state that this survey may have just replaced. What it drops
+        # is NAMED in `invalidated` and in a risk row, because four gate runs at roughly
+        # four minutes each used to disappear under an `ok: true` (board #432 issue 3).
+        dropped = _invalidate(state, 'survey', workdir)
         report = _survey(workdir, artifact, settings, state, started)
+        if dropped:
+            report['invalidated'] = dropped
+            report.setdefault('risks', []).append(_invalidation_risk(dropped, workdir))
         state['settings'] = settings
         state['inputs'] = _inputs(args, state)
         state['input_sha256'] = _input_shas(state['inputs'])

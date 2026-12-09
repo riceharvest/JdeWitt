@@ -40,7 +40,10 @@ BOARD_PATH_FLAGS = ('--artifact', '--records', '--base', '--adapter', '--draft',
 # forgot to print it", and an agent cannot tell the two apart (F10 - `expected`,
 # `cost`, `risk` and `gated` used to come and go, so a GATED route read ungated).
 ROUTE_OPTION_KEYS = ('id', 'label', 'command', 'why', 'behaviour', 'expected', 'cost', 'risk',
-                     'gated', 'blocked')
+                     'gated', 'blocked', 'needs', 'leaves_route',
+                     'command_is_template', 'command_requires',
+                     'command_requires_metadata', 'command_repair',
+                     'command_is_external')
 # What each step's `evidence` block must carry. JSON Schema cannot key a shape on the
 # value of a sibling field, so this table is checked beside the schema (see
 # route_problems). An evidence block that loses `checks` is a verify report that no
@@ -176,7 +179,31 @@ ROUTE_DECISION_SCHEMA = {
                                   'cost': ROUTE_ANY_OF_STRING_OBJECT,
                                   'risk': ROUTE_ANY_OF_STRING_OBJECT,
                                   'gated': {'type': 'string', 'nullable': True},
-                                  'blocked': {'type': 'string', 'nullable': True}},
+                                  'blocked': {'type': 'string', 'nullable': True},
+                                  # What the user must bring for this option, as a fact
+                                  # rather than a sentence: null on a field means "only
+                                  # sometimes" and `note` says when. An agent with a GGUF
+                                  # and no GPU can filter on it instead of parsing prose.
+                                  'needs': {'type': 'object', 'nullable': True,
+                                            'properties': {
+                                                'checkpoint': {'type': 'boolean',
+                                                               'nullable': True},
+                                                'torch': {'type': 'boolean', 'nullable': True},
+                                                'device': {'type': 'boolean', 'nullable': True},
+                                                'files': {'type': 'array',
+                                                          'items': {'type': 'string'}},
+                                                'note': {'type': 'string', 'nullable': True}},
+                                            'additionalProperties': True},
+                                  # True when the option COMPLETES outside the route state
+                                  # machine: nothing in route state records what it did.
+                                  'leaves_route': {'type': 'boolean'},
+                                  'command_is_template': {'type': 'boolean'},
+                                  'command_requires': {'type': 'array',
+                                                       'items': {'type': 'string'}},
+                                  'command_requires_metadata': {'type': 'array',
+                                                                'items': {'type': 'string'}},
+                                  'command_repair': {'type': 'string', 'nullable': True},
+                                  'command_is_external': {'type': 'boolean'}},
                               'additionalProperties': True}},
     },
     'additionalProperties': True,

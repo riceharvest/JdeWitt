@@ -239,7 +239,7 @@ def _next_commands(gguf, out_path, states, tokens):
 
 
 def vocab_onset_orth(gguf, states, tokens, k_refusal, k_epistemic, beta, out=None,
-                     apply=False, json_out=None):
+                     apply=False, json_out=None, overwrite=False):
     """Fit Uk from the states, edit the target `output.weight` rows; never in place."""
     gguf = Path(gguf)
     out_path = None if out is None else Path(out)
@@ -251,9 +251,10 @@ def vocab_onset_orth(gguf, states, tokens, k_refusal, k_epistemic, beta, out=Non
     if out_path is not None and out_path.resolve() == gguf.resolve():
         raise OnsetOrthRefused(INPUT, f'--out {out_path} is the input artifact; the edit writes '
                                       f'a new file')
-    if apply and out_path is not None and out_path.exists():
-        raise OnsetOrthRefused(INPUT, f'{out_path} already exists; the apply writes a new '
-                                      f'artifact and refuses to clobber one')
+    if apply and out_path is not None and out_path.exists() and not overwrite:
+        from .outguard import refuse_existing_out
+
+        refuse_existing_out(out_path, gguf, 'vocab-onset-orth')
 
     discovery = discover_vocab_tensors(gguf)
     check_untied(discovery['tied'])
@@ -373,11 +374,14 @@ def vocab_onset_orth(gguf, states, tokens, k_refusal, k_epistemic, beta, out=Non
             Path(json_out).write_text(json.dumps(report, indent=2, allow_nan=False) + '\n')
         return report
 
+    from . import outguard
     from .ggufio import compare_edit, edit_tensors
 
     started = time.monotonic()
     assert out_path is not None and sidecar_path is not None  # validated above
-    written = edit_tensors(str(gguf), str(out_path), deltas={head['name']: delta})
+    write_path = outguard.prepare(out_path, overwrite)
+    written = edit_tensors(str(gguf), str(write_path), deltas={head['name']: delta})
+    landed = outguard.land(write_path, out_path, overwrite)
     runs = _diff_runs(gguf, out_path, [(head['offset'], head['bytes'])])
     sidecar = _write_revert_sidecar(gguf, out_path, sidecar_path, runs, schema=REVERT_SCHEMA)
     shipped = compare_edit(str(gguf), str(out_path), {head['name']: delta},
@@ -395,6 +399,13 @@ def vocab_onset_orth(gguf, states, tokens, k_refusal, k_epistemic, beta, out=Non
         'out': {'path': _portable_path(out_path), 'bytes': out_path.stat().st_size,
                 'sha256': _sha256_file(out_path)},
         'writer': written,
+        # Did anything get replaced, and with the same bytes? `--overwrite`
+        # answers that instead of guessing: identical means the file that was
+        # there already WAS this artifact (nothing replaced), and a replacement
+        # keeps the previous digest beside the new one.
+        'out_replacement': {'identical': landed['identical'],
+                            'replaced': landed['replaced'],
+                            'previous': landed['previous']},
         'differing_ranges_inside_edited_tensor': len(runs),
         'bytes_changed': {'differing_ranges': len(runs),
                           'differing_bytes': int(sum(end - start for start, end in runs)),

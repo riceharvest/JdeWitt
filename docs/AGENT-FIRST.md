@@ -82,13 +82,22 @@ re-encoded tensor can still make the output larger than the input, which the tab
 a bank entry that is not measured, a footprint that may cost maths — use the route,
 where each stage is its own command and its own JSON:
 
-    jdewitt route --gguf ART --records R.pt survey   # census, inputs, separability, options
+    jdewitt route --gguf ART --workdir DIR --delta-gguf DELTA.gguf survey
+                                                     # census, inputs, separability, the choice
     jdewitt route --workdir DIR plan                 # per-tensor/per-type preview, cost, risks
     jdewitt route --workdir DIR gate                 # trial write + FULL-footprint read-back
     jdewitt route --workdir DIR apply --out OUT      # promote the gated candidate
     jdewitt route --workdir DIR verify               # fingerprint + untouched identity
     jdewitt route --workdir DIR certify              # packet: measured vs unmeasured
 
+- the first step names `DIR` and attaches ONE axis source, because `plan` has nothing to
+  fit without one: `--delta-gguf` (needs no checkpoint, no torch and no device),
+  `--records` (a capture you already hold), `--axes` (an imported direction) or `--bank`
+  (a digest-pinned entry). `survey`'s `decision.options` lists all four with a `needs`
+  block saying what each one wants from you, and `run --dry-run` repeats them in the
+  `NO_AXIS_SOURCE` blocker's `choices`; none of them is recommended, because none of them
+  is better than another - the ranking only ranks what a step MEASURED, and a `gated`
+  option is never ranked at all.
 - state: `DIR/route.json`, updated atomically; every step refuses a stale artifact,
   records or candidate (`ROUTE_STALE`) instead of re-deriving it. `route` with no
   step is `status`: where the route is and what is next. A status standing on a
@@ -99,8 +108,12 @@ where each stage is its own command and its own JSON:
   every layer's separability table, and the byte cost per storage type; `gate`
   carries every attempted type's full read-back rows and the untouched-byte
   verification.
-- decision: each step prints `options`, each a command with expected effect, cost
-  and risk; `next` is the recommended one. Every option is a command, so a branch
+- decision: each step prints `options`, each a command with expected effect, cost,
+  risk and `needs`; `next` is the ranked option when the step has a measurement to
+  rank on and otherwise the first RUNNABLE one, with `next_source` saying which it is
+  and why. `recommended` is null whenever nothing distinguishes the options, and a
+  `gated` option is never ranked: an option that needs something this tool cannot
+  supply is offered, labelled, and not chosen for you. Every option is a command, so a branch
   is one invocation, not a script, and the command uses the interpreter that
   produced the report (`sys.executable`), so replaying it does not hit a system
   Python without this package.
