@@ -4312,3 +4312,80 @@ branch — I searched where I expected it to be rather than where it was.
 **measured leak curve** instead of "closed means zero", and a mutant that made the operator hard would trip
 `nonzero_below_theta` and force the sentence to be edited deliberately. **A genuine hard gate is not representable
 in this form — which is the finding, and why the leak is structural rather than a tuning miss.**
+
+## MULTIMODAL: THE LEDGER WAS RIGHT — the code has never run, and my hypothesis was wrong
+
+I predicted line 60's "not reachable: no image/audio capture" was a stale false negative like the conditional-diode
+row. **It is not. `multimodal` measured it and master cannot produce a single multimodal record.**
+
+### The tally on master, with the real interpreter
+
+Torch is real only in `/mnt/ssd/b70-code/lmhead-cuda-venv/bin/python` — CPython **3.12.12**, **torch 2.14.0+cu130**,
+CUDA on an RTX 3060 (12 GB, sm86), **transformers 5.22.2** which registers `minicpmv4_7` natively (no remote code).
+The default `python3` is 3.14.6 and its torch is hollow, as warned. `gguf` and `accelerate` were overlaid on
+`PYTHONPATH`, **nothing installed into the venv**. Nothing rented; CloudRift untouched at 1.90.
+
+| run | rows_read | records_written | discarded |
+|---|---|---|---|
+| committed relative path | **2** | **1** | 1 — `Incorrect image source … Failed with Incorrect padding` |
+| from the suite dir | **2** | **0** | `CAPTURE_DEVICE_FAILED: Expected all tensors to be on the same device … cuda:0 and cpu!` |
+
+**`modality_tally: {}` in both. Zero multimodal records.** The `b6abdc0` guards held: the device error **refused
+loudly** instead of being filed as a per-row discard.
+
+### What IS real, and it is substantial — measured with the corrections applied at the boundary
+
+| | image row | text row |
+|---|---|---|
+| chars in raw prompt | 77 | — |
+| tokens rendered without media | 37 | — |
+| `prompt_tokens` recorded | **105** (+68) | 29, expansion 0 |
+| modalities / processor | `['text','images']`, `MiniCPMV4_7Processor` | `['text']` |
+| decoder blocks fired | **24 / 24** | 0 tower modules |
+| vision tower modules fired | **85** | 0 |
+| **activation rows from tower** | **0** — rows kept 24 == decoder blocks 24 | 0 |
+
+**So the scope claim is true where it can be checked:** pixels reach the decoder (a differential with an identical
+105-token sequence and a different image moved the decoder residual, `max 0.267090`, `mean 0.014533`), the prompt
+length is the **expanded** length (`<|image_pad|>` = 64 tokens, `pixel_values (1,3,14,14336)`), and **no vision-tower
+activation is stored**.
+
+### Four defects, none of them silent, none of them the `492-500` class
+
+1. **`capture.py:563`** hardcodes `multimodal_inputs(..., device="cpu")`, and `565-568` then move **only**
+   `input_ids`, leaving `media_mask`/`model_extra` on CPU.
+2. **`:633`** forwards prompt **plus answer** while `attention_mask`/`mm_token_type_ids` are **prompt-length**, so
+   they can only truncate → `IndexError: mask [105] vs tensor [137]`. **Not MiniCPM-specific: a mask shorter than
+   what it masks is wrong on any model.**
+3. **`:582`** banked answers assume CPU (`wrapper_CUDA_cat`).
+4. **`:505-508`** resolves relative media against the **suite dir** while `multimodal_inputs` passes the raw string
+   to a processor that resolves against **CWD**.
+
+**These are device-placement and length assumptions in the new branch, not ordering/scope, and master refuses rather
+than writing a bad file.** That distinction is why the ledger's "not reachable" is accurate rather than stale.
+
+### The worst finding is audio, and it is the session's signature defect
+
+**An `audios` row returns a 5-token TEXT record labelled `['text','audios']`**, because transformers only *warns*
+that `audios` is ignored. **A record that claims a modality it did not render.** That is the same family as the four
+silent-zero holes in this very file, the `--limit` one-sided capture, and the upstream re-run erasing downstream
+state under `ok:true` — and it is worse in kind, because the record **asserts** something false rather than merely
+omitting something true. Routed to be made a typed refusal.
+
+### Two committed fixtures cannot decode, and the pass found them
+
+`one-pixel.png` is **45 bytes of PNG header with a zeroed CRC and no IDAT** (`IHDR: CRC error`), and the p6 suite
+carries **no `<|image_pad|>`**, so it fails at validation. **A committed fixture that cannot decode is worse than no
+fixture**: it looks like coverage. Both routed for regeneration with the decode proved.
+
+### My error, and it is the same one twice in one turn
+
+I grepped `verification/space/fixtures/` for gate/up tensors and concluded "never exercised" (wrong — they live in
+`verification/conditional-gate/`), and then I predicted the multimodal row was stale **from a function signature**
+without running it. **Both times I inferred capability from where I happened to look.** The lane ran it and was
+right twice. **An existence proof needs an execution, not a grep.**
+
+**Verdict recorded as NOT MET: one VLM produces records is achievable and now demonstrated, but not with master's
+code (2 read, 0 written); audio is not reachable and is silently downgraded; a served text edit is unmeasured and
+not measurable from a capture. `docs/COMPETITIVE-AUDIT-2026-12.md:36` "behind on probing" needs no change — it is
+correct.** Five fixes are commissioned on the lane that owns the only working environment.
