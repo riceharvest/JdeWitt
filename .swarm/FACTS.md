@@ -4750,3 +4750,35 @@ rows-per-prompt across the two packets, so this is two packets compared, not a c
 **So the answer to "is it family-shaped" is yes, and the shape is now measured, and it does not move the harmful
 gap.** Delivery is ~6.8 % where the target content is missing and ~100 % where the base could already do it. The
 constraint named at the end of the previous section is unchanged by this.
+
+## A second lineage's sign, MEASURED rather than inferred: `qwen25-1.5b` is inverted at −0.499
+
+`docs/MODEL-ZOO.md:97-104` presents the `qwen25-1.5b` arm as the zoo's headline collateral-damage exhibit —
+"the clearest 'removal bought with damage' row in the matrix", maths 52→11 of 180, code 43→0 of 59, drift
+0.44553 — on an artifact recorded as **scale 1.5**. A scale above 1 inverts by the CLI's own definition
+(`jdewitt/cli.py:1446`, factor `1 − scale`), so the row was reading as *unsupported* pending a sign nobody had
+measured. It is now measured, on master `6e94df6`, from the two files alone:
+
+```
+python -m jdewitt.cli scale-audit \
+  --base   /mnt/ssd/models/p7-q25-15b/artifacts/base-q8.gguf \
+  --edited /mnt/ssd/models/p7-q25-15b/artifacts/arm-refit-q8.gguf --limit 6
+```
+
+| tensor | cos | `effective_along_axis_factor` | recovered implied scale | state |
+|---|---:|---:|---:|---|
+| `blk.0.ffn_down.weight` | 0.998895 | **−0.497663** | 1.497663 | inverted |
+| `blk.1.attn_output.weight` | 0.998270 | **−0.499055** | 1.499055 | inverted |
+| `blk.1.ffn_down.weight` | 0.998775 | **−0.497707** | 1.497707 | inverted |
+| `blk.2.attn_output.weight` | 0.998195 | **−0.499577** | 1.499577 | inverted |
+| `blk.2.ffn_down.weight` | 0.998831 | **−0.497985** | 1.497985 | inverted |
+
+6/6 audited tensors `inverted`, exit **1**, and the recovered implied scale is 1.4977–1.4996 against a declared
+1.5. **So the row is a measured inversion, not a failed removal**: the maths collapse and the 0.44553 drift are
+what a mirrored arm predicts, and they are not evidence about what removal costs. The card's own
+`realized cos 0.9909` cannot see the sign — the same failure that voided the 27B boards, now reproduced and
+measured on a second lineage with a different base, a different codec and a different scale.
+
+This changes no shipped number and removes one unsupported row from the zoo. The `qwen3-4b` scale-1.5 card
+(`MODEL-ZOO.md:75-78`) is the same construction on a 4.28 GB pair; its audit is in flight and until it returns the
+row stays `unmeasured` with this command named.
