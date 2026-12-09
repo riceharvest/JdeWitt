@@ -74,18 +74,47 @@ if python3 -c "import sys; sys.exit(0 if float('${MBPS:-0}') < float('${EGRESS_M
   exit 9
 fi
 
-# ---------------------------------------------------------------- deps in a venv
-# Ubuntu 24.04's python is externally managed, so nothing is installed into it.
-if [ ! -x "$VENV/bin/python" ]; then
-  say "creating venv (system site packages: numpy + gguf come from the image)"
-  python3 -m venv --system-site-packages "$VENV" >>"$O/pip.log" 2>&1 || { say "venv failed"; exit 3; }
+# ---------------------------------------------------------------- deps
+# Ubuntu 24.04's python is externally managed and this image ships no ensurepip, so `python3 -m
+# venv` fails outright (measured on the first rental: "venv failed", exit 3, ~0.03 USD). Three
+# rungs, each tried only if the one above it cannot produce a pip:
+#   1. a venv with pip (fast when ensurepip is present)
+#   2. install python3-venv with apt, then retry 1
+#   3. --user into the system interpreter with --break-system-packages
+# numpy and gguf come from the image, so rung 1/2 use --system-site-packages and rung 3 needs
+# nothing extra.
+PIPFLAGS=""
+pick_python() {
+  rm -rf "$VENV"
+  if python3 -m venv --system-site-packages "$VENV" >>"$O/pip.log" 2>&1 \
+     && "$VENV/bin/python" -c 'import pip' 2>/dev/null; then
+    PY=$VENV/bin/python; return 0
+  fi
+  say "rung 1 failed (no ensurepip); trying apt python3-venv"
+  ( sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-venv python3-pip \
+      >>"$O/pip.log" 2>&1 || apt-get install -y -q python3-venv >>"$O/pip.log" 2>&1 ) || true
+  rm -rf "$VENV"
+  if python3 -m venv --system-site-packages "$VENV" >>"$O/pip.log" 2>&1 \
+     && "$VENV/bin/python" -c 'import pip' 2>/dev/null; then
+    PY=$VENV/bin/python; return 0
+  fi
+  if python3 -m pip --version >>"$O/pip.log" 2>&1; then
+    say "rung 3: system pip with --break-system-packages --user"
+    PY=python3; PIPFLAGS="--break-system-packages --user"; return 0
+  fi
+  return 1
+}
+if [ ! -x "${VENV:-/nonexistent}/bin/python" ] || ! "${VENV}/bin/python" -c 'import pip' 2>/dev/null; then
+  say "setting up a python that has pip"
+  pick_python || { say "no python with pip after three rungs; tail of pip.log:"; tail -10 "$O/pip.log"; exit 3; }
 fi
-PY=$VENV/bin/python
+PY=${PY:-$VENV/bin/python}
+say "python: $PY (flags '${PIPFLAGS}')"
 if ! "$PY" -c 'import torch;assert torch.cuda.is_available()' 2>/dev/null; then
-  say "installing torch + transformers (for rdo-pt's frozen-model fit only)"
-  "$PY" -m pip install -q --upgrade pip >>"$O/pip.log" 2>&1
-  "$PY" -m pip install -q torch transformers accelerate sentencepiece protobuf huggingface_hub \
-      >>"$O/pip.log" 2>&1 || { say "pip failed; tail:"; tail -8 "$O/pip.log"; exit 3; }
+  say "installing torch + transformers (needed only by rdo-pt's frozen-model fit)"
+  "$PY" -m pip install -q $PIPFLAGS --upgrade pip >>"$O/pip.log" 2>&1
+  "$PY" -m pip install -q $PIPFLAGS torch transformers accelerate sentencepiece protobuf \
+      huggingface_hub >>"$O/pip.log" 2>&1 || { say "pip install failed; tail:"; tail -10 "$O/pip.log"; exit 3; }
 fi
 "$PY" -c "
 import torch, transformers
