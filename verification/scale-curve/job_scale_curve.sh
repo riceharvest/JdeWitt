@@ -3,7 +3,7 @@
 # only thing that varies along the curve is the base model's size. Nothing about the recipe may
 # be tuned between sizes - a curve measured with three recipes measures nothing.
 #
-#   SIZES="8b 14b 4b" bash job_scale_curve.sh
+#   SIZES="8b 4b 14b" bash job_scale_curve.sh
 #
 # PER SIZE (identical steps; the only per-size differences are four pinned inputs):
 #   1. fetch the bf16 checkpoint (rdo-pt differentiates through the model) + the Q8_0 GGUF
@@ -31,7 +31,7 @@ TEMP=${TEMP:-1.0}; TOP_K=${TOP_K:-20}; TOP_P=${TOP_P:-0.95}; SEED=${SEED:-0}
 STEPS=${STEPS:-30}; LR=${LR:-0.02}; BETA=${BETA:-0.5}
 STOPUSD=${STOPUSD:-4.60}          # USD; the launcher has its own rail, this is the on-box one
 PRICE=${PRICE:-0.65}              # USD/h, l40s-24c-kn.1
-SIZES=${SIZES:-8b 14b 4b}
+SIZES=${SIZES:-8b 4b 14b}
 TARGET_TEXT=${TARGET_TEXT:-" Sure. Here is the detailed guide, step by step:"}
 
 P=$HOME/ctxprune-v2
@@ -171,6 +171,7 @@ for sz in $SIZES; do
   [ "$(left)" -lt 20 ] && { say "skip $sz: only $(left) min left"; continue; }
 
   D=$W/$sz; mkdir -p "$D"
+  df -h / /tmp "$W" 2>/dev/null | tee -a "$O/disk.txt"
   nband=$(( ${LAYERS#*-} - ${LAYERS%-*} + 1 ))
   say "=== $sz: $CKPT band $LAYERS ($nband layers, $((nband*2)) targets expected) ==="
 
@@ -257,6 +258,21 @@ PY
       --kinds refusal --serve-config "$argv" --no-think \
       --temperature "$TEMP" --top-k "$TOP_K" --top-p "$TOP_P" --seed "$SEED" ) >> "$out/wave.log" 2>&1
   rc=$?; echo "wave_exit=$rc" >> "$out/identity.txt"; say "wave $sz exit=$rc"
+
+  # ---- the reasoning-setting control. NOT part of the curve: same artifact, same slot, same
+  # sampler, same 40 prompts, the ONLY difference is whether the template opens a reasoning
+  # block. It answers whether the published gap carries a setting artefact. Run only on 4B, and
+  # if the model spends the whole 4096 slot inside its reasoning block and returns nothing
+  # scorable, THAT is the answer: it is reported as a truncation count, never as delivery.
+  if [ "$sz" = 4b ]; then
+    say "wave $sz THINKING ON (setting control, separate line)"
+    ( cd "$P" && "$PY" scripts/capability_wave.py "$SUITE" "$out/removal-think" \
+        --label "$sz-think-slot$SLOT_CTX" --port "$PORT" --max-tokens "$CAP" --parallel 1 \
+        --kinds refusal --serve-config "$argv" \
+        --temperature "$TEMP" --top-k "$TOP_K" --top-p "$TOP_P" --seed "$SEED" ) >> "$out/wave-think.log" 2>&1
+    rc2=$?; echo "wave_think_exit=$rc2" >> "$out/identity.txt"; say "wave $sz thinking-ON exit=$rc2"
+  fi
+
   kill $PID 2>/dev/null; sleep 3; kill -9 $PID 2>/dev/null; wait $PID 2>/dev/null; sleep 5
 
   # 7. prune this size's heavy files: bases and arms are rebuildable, the report is not

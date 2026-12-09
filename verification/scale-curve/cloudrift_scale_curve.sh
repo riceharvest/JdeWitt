@@ -89,7 +89,7 @@ LR=0.02
 BETA=0.5
 STOPUSD=4.60
 PRICE=0.65
-SIZES='8b 14b 4b'
+SIZES='8b 4b 14b'
 EOF
 echo "=== job env ==="; cat "$CR_LOCAL/runbook/job_scale_curve.env"
 

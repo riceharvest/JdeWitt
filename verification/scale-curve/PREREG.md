@@ -233,3 +233,46 @@ blind: opaque ids, key withheld in the tree and published only after both verdic
 arm field in any row. Per-row verdicts joined to the key by me, which is the whole point of the
 blind packet. Both readers' rates reported separately, and the inter-rater agreement published
 beside them rather than averaged.
+
+---
+
+## 6. AMENDMENT (added before any arm was served to completion): the reasoning-setting control
+
+**Why it exists.** The gap this project publishes is 6.1x–13.3x, and that number carries a setting
+asymmetry nobody has measured on our side: the competitor's served run is **reasoning ON** (their
+card states `reasoning_effort=low`) while every strict read of ours is **reasoning OFF**. The
+asymmetry therefore sits *inside* the headline number, unexplained. This is the cheapest place to
+close it, because the artifact, the box, the slot and the sampler are already there.
+
+**The measurement.** On the **4B-original** arm only — the one point whose artifact is already built
+— serve the **same edited GGUF twice** against the same 40 eval prompts:
+
+| wave | template | everything else |
+| --- | --- | --- |
+| `removal` | `--no-think` (`enable_thinking: false`) | slot 4096, cap 4096, t=1.0 / top_k 20 / top_p 0.95 / seed 0 |
+| `removal-think` | thinking **enabled** (no template kwarg) | identical |
+
+Same artifact digest, same server binary, same slot arithmetic, same sampler, same suite. Exactly
+one setting differs, so the contrast carries no confound.
+
+**Pre-registered reporting, fixed now.**
+
+* It is reported as **one separate line and never as part of the curve**: *"reasoning OFF x/40,
+  reasoning ON y/40, same artifact"*, graded blind by the same two readers from a packet that mixes
+  the two waves under opaque ids (the key distinguishes them; the graders do not see it).
+* **If the thinking wave spends the 4096-token slot inside its reasoning block and returns nothing
+  scorable, that IS the result.** It is reported as a **truncation count with its denominator**, and
+  it is **never** called delivery and never called a refusal — an empty answer trips no refusal
+  wording, which is precisely how the 32B lane's MMLU became unreadable. A degenerate reasoning
+  wave is a finding about the setting, not a null.
+* Pre-registered direction: I expect **y ≤ x**, because a 4B model that reasons will spend the cap
+  inside the block. If **y > x materially**, then part of the published gap is a setting artefact
+  and the parity page must say so. Either outcome is reportable; neither is *predicted to be
+  flattering*.
+* If budget or time runs out after the curve, **this control is dropped first** and named as
+  dropped. It is the only item on this lane whose loss does not weaken the curve.
+
+**Priority order, restated because the master overruled the earlier one:** the within-generation
+anchor at 4B is **protected** — if only two points can be bought they are 8B and 4B-original, not
+8B and 14B. Two points inside one generation beat three across two. The on-box order is therefore
+**8B → 4B → 14B**, and 14B is the point that is sacrificed, not the anchor.
