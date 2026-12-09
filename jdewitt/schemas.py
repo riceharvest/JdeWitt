@@ -2823,10 +2823,44 @@ def enforce(command, value):
     other emit schema answers [] there, so this stays one gate rather than two.
     """
     name = EMIT_SCHEMAS[command]
-    problems = validate_against(value, SCHEMAS[name]) + _artifact_problems(name, value)
+    problems = (validate_against(value, SCHEMAS[name]) + _artifact_problems(name, value)
+                + _chain_problems(name, value))
     if problems:
         raise ValueError(f'{command} output violates published schema {name}: '
                          + '; '.join(problems[:3]) + (f' ({len(problems)} total)' if len(problems) > 3 else ''))
+
+
+def _chain_problems(name, value):
+    """A destructive undo may not stand inside the forward chain.
+
+    The shape was already expressible and still went wrong: `edit --conditional-spec
+    --apply` put the gguf-revert command in the same field it put `gguf-inspect`, so a
+    destructive undo was advertised as the next step. No shape check can catch that - the
+    command is a valid string either way - and CHK-06 only holds `next` to ONE type across
+    commands, which a chain full of strings also satisfies. So it is a semantic rule here,
+    in the one place every command's document passes through: if a record declares a
+    destructive `next_revert`, that exact command must not also appear in `next` or in
+    `next_steps`. A revert undoes a step; it is not the next one.
+    """
+    if not isinstance(value, dict):
+        return []
+    revert = value.get('next_revert')
+    if not isinstance(revert, dict) or revert.get('destructive') is not True:
+        return []
+    command = revert.get('command')
+    if not isinstance(command, str) or not command.strip():
+        return [f'{name}: next_revert.destructive is true but next_revert.command is empty; '
+                f'a destructive undo has to name the command it advertises']
+    chain = []
+    if isinstance(value.get('next'), str):
+        chain.append(('next', value['next']))
+    for index, line in enumerate(value.get('next_steps') or []):
+        if isinstance(line, str):
+            chain.append((f'next_steps[{index}]', line))
+    wanted = command.strip()
+    return [f'{path}: carries the destructive undo inside the forward chain — a revert '
+            f'undoes a step, it is not the next step (declare it once, as next_revert)'
+            for path, line in chain if line.strip() == wanted]
 
 
 def validate_against(value, schema, path='$'):
