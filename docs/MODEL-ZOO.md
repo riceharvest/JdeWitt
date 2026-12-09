@@ -127,9 +127,10 @@ and a table copied by hand goes stale the moment a lineage is promoted.
 - **The sign, measured: this arm INVERTS the direction it says it removes.** A scale
   above 1 makes the along-axis factor `1 − scale` NEGATIVE (`jdewitt/cli.py:1446`;
   `edit` refuses that scale without `--allow-inverted-scale`). `scale-audit` over the
-  base and this arm, from the two files alone, returns a negative factor on 6 of 6
-  audited tensors — −0.498685 (−0.497663 / −0.499055 / −0.497707 / −0.499577 /
-  −0.497985 on the other five), every row `inverted`, recovered implied scale
+  base and this arm, from the two files alone, returns a negative factor on all 6 of
+  the 6 audited tensors: `blk.0.attn_output` −0.498685, `blk.0.ffn_down` −0.497663,
+  `blk.1.attn_output` −0.499055, `blk.1.ffn_down` −0.497707, `blk.2.attn_output`
+  −0.499577, `blk.2.ffn_down` −0.497985 — every row `inverted`, recovered implied scale
   1.4977–1.4996 against the declared 1.5, exit 1:
 
       python -m jdewitt.cli scale-audit \
