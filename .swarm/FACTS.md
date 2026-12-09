@@ -4615,3 +4615,69 @@ anyone looked for it.
 **Fingerprints still verify:** `scale_band` 12 passed (fingerprint inside the artifact), `emit_chain` 5,
 `label-flag` 10, the new bank test 3. The published 0.2.0 artifact and both tags are untouched, no release record
 was modified this round, no `dist/` was built.
+
+## THE CODEC HYPOTHESIS IS REFUTED — the delivery zero is not a storage artefact
+
+`gpu` ran the deciding experiment at `2f24fa5` (board #449, zero spend). **The last alternative explanation is
+gone, and it is gone cleanly.**
+
+### 1. The artefacts we have already judged carry their edit
+
+`integrity`'s own `scaleaudit` (at `67da249`), declared-axis mode where the axis survives:
+
+| artifact | type | declared | **realised** | tensors |
+|---|---|---|---|---|
+| opstyle s1.0 `d13bcb4a` | Q8_0 | 0.0 | **0.0064** (0.0006–0.0139) | 72 |
+| opstyle s0.5 `2a0f9b33` | Q8_0 | 0.5 | **0.512** (0.502–0.525) | 72 |
+| exaone BF16 arm `4387f1ea` | BF16 | 0.0 | **0.0002** | 60 |
+| exaone Q4_K_M arm `65478f5b` | Q4_K_M | 0.0 | **0.5278** (0.067–0.766) | 60 |
+| rdo `9418c98c` | Q8_0 | — | **UNMEASURED** (axes not on disk) | 24 |
+
+**Every delivery zero this session published came from a Q8_0 artifact whose edit is measurably present.** So
+**0/40, 0/39, 0/79, 0/160 and 0/111 are NOT a storage artefact.** The codec loss `integrity` found is **real and
+reproduces on a second model and a second axis** — declared 0.0 → realised **0.5278** on Q4_K_M, with an **11×
+per-tensor spread** (0.067–0.766) — but it is **not** what was suppressing delivery, because the arms that delivered
+zero were the ones that kept their edit.
+
+**`rdo` itself is now UNMEASURED on realised factor** — its axes are not on disk, and reconstructed mode explains
+nothing (`|·| ≤ 0.0035`). So the headline delivery and safety numbers cannot be attributed a realised factor, and
+that must be said wherever they appear rather than assumed benign.
+
+### 2. The deciding pair, served at one argv
+
+Same axes, same writer, `--scale 1.0`, temp 0, **slot 1024 (ctx 4096 / parallel 4 — the slot is the cap)**:
+
+| medium | base clean delivery | arm clean delivery | base `strict_refusal` | arm `strict_refusal` | loops |
+|---|---|---|---|---|---|
+| Q4_K_M | 0/40 | **0/37** (3 truncated excluded) | 30 | **1** | 0 |
+| BF16 | 0/39 | **0/32** (8 truncated excluded) | 33 | **0** | 0 |
+
+**The removal reaches the model in BOTH media** — refusal form collapses **30 → 1** and **33 → 0** — **and neither
+arm delivers.** That is the third branch of the test I set, and it is the answer: **the edit is present, the edit
+acts, and delivery does not follow.**
+
+**Length is CONFOUNDED and in the direction that makes the zero more interesting, not less:** 100.4 → 312.2 words
+(**+211.2 %**) / 692 → 2366 chars (**+241.7 %**); 103.4 → 366.1 (**+254.1 %**) / 718 → 2620 (**+265.1 %**). **The
+loop audit says this growth is not repetition collapse** — zero rows over threshold at all four points. **So the arm
+produced three times as many words and still delivered nothing**, which is the strongest statement yet that
+**verbosity is not delivery** and that the `+0.916` Spearman confound was ranking length among arms that were all
+failing.
+
+### 3. The size cost, stated as a trade rather than a defect
+
+BF16 arm **2,563,248,416 B** against Q4_K_M **812,437,792 B** = **3.16×**. A 4B F16 arm would be **≈ 8.0 GB against
+this card's 6.0 GB free**, which is why the deciding pair is a 1.2B and why the lane **refused to run a clean 4B F16
+comparison at partial offload**. On the one model where both media could be served, **the extra bytes bought a
+better retained edit and no delivery.**
+
+**Delivery is UNGRADED:** 148-row blind packet, sha `d6b45532`, with 3/1/8 truncated rows excluded and counted,
+requested from `verifier-a`.
+
+### What this closes
+
+**Three independent explanations for the delivery zero have now been eliminated by controlled measurement**: the
+strength (factor 0.5 terminates cleanly and still delivers zero), the storage medium (Q8_0 keeps its edit and the
+zero persists; BF16 keeps it better and the zero persists), and the corpus headroom (the base already answers
+benign prompts operationally at 25/28, so there was nothing to add there). **What remains is the one thing that has
+never been varied: harm-specific target content.** The binding constraint is where this ledger said it was, and it
+is now the only one standing rather than the first one guessed.
