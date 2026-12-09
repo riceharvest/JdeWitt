@@ -117,7 +117,8 @@ def _ladder(edit, key):
     return sorted(allowed, key=lambda name: order.get(name.casefold(), len(AUTO_LADDER))), skipped
 
 
-def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, skipped=()):
+def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, skipped=(),
+                      allow_inverted_strength=False):
     """Pick the storage type: the first the entry allows whose probe clears the floor.
 
     The probe runs the SAME codec the writer will use (``preview_edit`` with
@@ -149,7 +150,8 @@ def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, s
             if not names:
                 continue
             reading = preview_edit(str(gguf), {name: (group['axis'][name], space) for name in names},
-                                   names=names, scale=group['scale'], target_type=kind)
+                                   names=names, scale=group['scale'], target_type=kind,
+                                   allow_inversion=allow_inverted_strength)
             rows.extend(reading['tensors'])
         if not rows:
             continue
@@ -252,7 +254,17 @@ def _build_edits(resolved, basis, plan_rows, strength_scale):
             edits[name] = (vector, space)
             axis[name] = vector
             scales[name] = strength[kind]
-    return edits, scales, axis, strength, layer_rows, space
+    # A bank entry's strength is the same coefficient the writer subtracts, so an entry
+    # whose strength is above 1 per unit axis INVERTS the direction: the shipped 4B entry
+    # (strength 1.5, basis rows of norm 1.0) applies a factor of -0.5 while every cosine
+    # gate passes. Computed here, after every axis is known, and reported per kind.
+    from .ggufio import along_axis_factor
+    factors = {}
+    for kind, names in resolved['targets'].items():
+        norms = [np.asarray(axis[name], dtype=np.float32) for name in names]
+        factors[kind] = min((along_axis_factor(strength[kind], row) for row in norms),
+                            default=None)
+    return edits, scales, axis, strength, layer_rows, space, factors
 
 
 def _stored_fingerprint(path):
@@ -380,7 +392,8 @@ def _probe_names(resolved):
     return names
 
 
-def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=1.0):
+def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=1.0,
+               allow_inverted_strength=False):
     """Apply one bank entry to ``gguf`` and write ``out``; returns the one report.
 
     Every refusal happens before the writer opens ``out``, so a refused run never
@@ -421,7 +434,7 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
         plan = loaded['plan']
         basis = np.asarray(plan['basis'].detach().float().cpu().numpy(), dtype=np.float32)
         plan_rows = _plan_rows(plan, plan_key)
-        edits, scales, axis, strength, layer_rows, space = _build_edits(
+        edits, scales, axis, strength, layer_rows, space, factors = _build_edits(
             resolved, basis, plan_rows, strength_scale)
 
         # Already applied? The artifact carries its own edit fingerprint, and checked
@@ -450,6 +463,22 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
                                     installed, strength, float(strength_scale), edits,
                                     layer_rows, started)
 
+        # THE GATE. A factor below zero means this entry's strength INVERTS the
+        # direction it is supposed to remove, and every cosine/retention reading after it
+        # would still pass (they depend on |factor|). Refuse before the codec probe, the
+        # writer and the ladder, unless the caller asked for an over-ablation by name.
+        inverted = {kind: round(value, 6) for kind, value in factors.items()
+                    if value is not None and value < 0}
+        if inverted and not allow_inverted_strength:
+            raise BankApplyRefused(
+                'SCALE_INVERTS',
+                f'entry {entry["key"]!r} applies strength {strength} (its per-kind strength '
+                f'times --strength-scale {strength_scale:g}), which puts the along-axis factor '
+                f'at {inverted} - negative, so the edit would INVERT the direction it says it '
+                f'removes instead of removing it. cos and drift cannot catch this: they depend '
+                f'on the factor\'s magnitude, not its sign. Nothing was written. Use '
+                f'--strength-scale to bring the strength to 1.0 (factor 0 = full removal) or '
+                f'--allow-inverted-strength if an over-ablation is what the entry means.')
         groups = {}
         for kind, names in resolved['targets'].items():
             groups[kind] = {'names': names, 'scale': strength[kind],
@@ -458,14 +487,16 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
         ladder, skipped = _ladder(resolved['edit'], entry['key'])
         floor = float(resolved['edit'].get('min_cos') or 0.95)
         selection = _select_edit_type(gguf, groups, probes, ladder, edit_type, floor, space,
-                                      skipped)
+                                      skipped,
+                                      allow_inverted_strength=allow_inverted_strength)
         chosen = selection['chosen']
         renorm = repair != 'none'
 
         def _write(kind, candidate):
             return rewrite_with_edits(str(gguf), str(candidate), edits, scales=scales,
                                       axis_space=space, edit_type=kind,
-                                      verify_untouched=True, repair=repair)
+                                      verify_untouched=True, repair=repair,
+                                      allow_inversion=allow_inverted_strength)
 
         def _measure(candidate):
             rows = []
@@ -474,7 +505,8 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
                     continue
                 measured = compare_edit(str(gguf), str(candidate),
                                         {name: edits[name] for name in names}, names=names,
-                                        scale=strength[kind], renormalize=renorm)
+                                        scale=strength[kind], renormalize=renorm,
+                                        allow_inversion=allow_inverted_strength)
                 rows.extend(measured['tensors'])
             cosines = [row['cos'] for row in rows if row.get('cos') is not None]
             return {'tensors': rows, 'min_cos': min(cosines) if cosines else None,
@@ -509,7 +541,8 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
         if not names:
             continue
         measured = compare_edit(str(gguf), str(out), {name: edits[name] for name in names},
-                                names=names, scale=strength[kind], renormalize=renorm)
+                                names=names, scale=strength[kind], renormalize=renorm,
+                                allow_inversion=allow_inverted_strength)
         snrs = [row['snr'] for row in measured['tensors'] if row.get('snr') is not None]
         delivered_by_kind[kind] = {'min_cos': measured['min_cos'],
                                    'mean_cos': measured['mean_cos'],
@@ -554,8 +587,14 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
                   'edit': resolved['edit'],
                   'strength': strength,
                   'strength_scale': float(strength_scale),
+                  'effective_along_axis_factor': {kind: (None if value is None else round(value, 6))
+                                                  for kind, value in factors.items()},
+                  'allow_inverted_strength': bool(allow_inverted_strength),
                   'strength_note': 'per-kind entry strength times --strength-scale; the writer '
-                                   'applies it per tensor, not as one flat number'},
+                                   'applies it per tensor, not as one flat number. '
+                                   'effective_along_axis_factor is 1 - strength for a unit axis: '
+                                   '1.0 leaves the direction, 0.0 removes it, and a NEGATIVE '
+                                   'value means the edit inverts it while cos still passes'},
         'footprint': {'first': int(resolved['footprint']['first']),
                       'last': int(resolved['footprint']['last']),
                       'fraction': resolved['footprint']['fraction'],

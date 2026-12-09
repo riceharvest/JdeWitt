@@ -128,7 +128,7 @@ def axis_fingerprint(edits, names=None):
 def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='output',
                        edit_type='q6_k', renormalize=False, verify_untouched=True,
                        repair='none', norm_clamp=(0.9, 1.1), claims=None, modes=None,
-                       rounding=None):
+                       rounding=None, allow_inversion=False):
     """Write `out`: the user's artifact, with the edited tensors re-encoded.
 
     ``edits`` maps a tensor name to ``(axis, space)`` (a fitted direction) or to an
@@ -169,6 +169,13 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
 
     src, out = Path(src), Path(out)
     per_tensor_scale = {} if scales is None else {str(k): float(v) for k, v in scales.items()}
+    # The sign of the edit, computed from the same axes and coefficients the writer uses.
+    # A record that carries `scale: 4.0` alone cannot be told from a removal; this can.
+    from .ggufio import along_axis_factor
+    _factors = [along_axis_factor(per_tensor_scale.get(str(name), scale), axis)
+                for name, edit in edits.items()
+                if isinstance(edit, tuple) and (axis := edit[0]) is not None]
+    factor_for_fingerprint = round(min(_factors), 6) if _factors else None
     if not src.is_file():
         raise ValueError(f'{src} does not exist')
     if src.resolve() == out.resolve():
@@ -239,9 +246,11 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
                     from .projections import project_with_modes
 
                     delta, mode_info = project_with_modes(
-                        matrix, axis, per_tensor_scale.get(name, scale), space, modes, name=name)
+                        matrix, axis, per_tensor_scale.get(name, scale), space, modes,
+                        name=name, allow_inversion=allow_inversion)
                 else:
-                    delta = axis_delta(axis, matrix, per_tensor_scale.get(name, scale), space)
+                    delta = axis_delta(axis, matrix, per_tensor_scale.get(name, scale), space,
+                                       allow_inversion=allow_inversion)
                     if modes is not None and not modes.is_default():
                         mode_info = {'plain_projection': 'a 1-D tensor (a bias) has one axis, '
                                                          'so the subspace modes do not apply'}
@@ -330,6 +339,10 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     fingerprint = {**axis_fingerprint(edits, matrices),
                    'edited': len(matrices), 'untouched': len(header['tensors']) - len(payloads),
                    'scale': scale, 'axis_space': axis_space,
+                   # THE SIGN. The 27B shipped at scale 4.0 with factor -3.0 and its own
+                   # record said only "scale: 4.0", so nothing in the artifact could be
+                   # told apart from a removal.
+                   'effective_along_axis_factor': factor_for_fingerprint,
                    'edit_type': 'preserve' if preserve else target_name,
                    'edit_type_per_tensor': {row['name']: row['to_dtype'] for row in edited_rows},
                    'repair': repair_block}
@@ -356,6 +369,7 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     report = {
         'source': str(src), 'output': str(out), 'edit_type': target_name,
         'scale': scale, 'axis_space': axis_space, 'renormalize': bool(renormalize),
+        'effective_along_axis_factor': factor_for_fingerprint,
         'tensors': len(header['tensors']), 'tensors_edited': len(matrices), 'repair': repair,
         'edited': edited_rows,
         'bytes_in': src.stat().st_size, 'bytes_out': out.stat().st_size,
@@ -478,7 +492,8 @@ def run_ladder(out, ladder, floor, write, measure, refuse=None, strict=True):
 
 def write_with_floor(src, out, edits, *, ladder=DEFAULT_LADDER, floor=0.95, scale=1.0,
                      axis_space='output', renormalize=False, verify_untouched=True,
-                     repair='none', claims=None, records=None, modes=None, rounding=None):
+                     repair='none', claims=None, records=None, modes=None, rounding=None,
+                     allow_inversion=False):
     """The one write gate: a candidate per storage type, judged on the shipped tensors.
 
     The sampled preview only ranks; this is the verdict. Each candidate is written
@@ -503,12 +518,14 @@ def write_with_floor(src, out, edits, *, ladder=DEFAULT_LADDER, floor=0.95, scal
     def write(kind, candidate):
         state['report'] = rewrite_with_edits(
             src, candidate, edits, scale=scale, axis_space=axis_space, edit_type=kind,
+            allow_inversion=allow_inversion,
             renormalize=renormalize, repair=repair, verify_untouched=verify_untouched,
             claims=claims, modes=modes, rounding=rounding)
         return state['report']
 
     def measure(candidate):
         return compare_edit(str(src), str(candidate), edits, names=names, scale=scale,
+                            allow_inversion=allow_inversion,
                             renormalize=renormalize or repair != 'none', modes=modes)
 
     selection = run_ladder(out, ladder, floor, write, measure)

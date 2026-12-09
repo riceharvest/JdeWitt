@@ -61,8 +61,9 @@ from pathlib import Path
 import numpy as np
 
 from .errors import StreamRefused
-from .ggufio import (REVERT_LOG_END, REVERT_LOG_ENTRY, REVERT_LOG_MAGIC, _plan,
-                     _sha256, reader_logical_shapes, sibling_bias_edits)
+from .ggufio import (REVERT_LOG_END, REVERT_LOG_ENTRY, REVERT_LOG_MAGIC, SCALE_BAND,
+                     _plan, _sha256, along_axis_factor, guard_edits,
+                     reader_logical_shapes, sibling_bias_edits)
 
 STREAM_SCHEMA = 'jdewitt-stream-apply-v1'
 STREAM_VERSION = 1
@@ -547,7 +548,7 @@ def tensor_sha256(source, offset, length, chunk=1 << 20):
 
 # ------------------------------------------------------------- the edit itself
 
-def apply_kind(values, kind, name, scale=1.0, renormalize=False):
+def apply_kind(values, kind, name, scale=1.0, renormalize=False, allow_inversion=False):
     """Delta or projection applied to a decoded block, matching ``_patch_inplace``.
 
     Deliberately the same expressions as ``ggufio._patch_inplace`` — including the
@@ -556,9 +557,13 @@ def apply_kind(values, kind, name, scale=1.0, renormalize=False):
     ``tests/test_stream_apply.py`` pins the parity by comparing this path's bytes to
     the in-place writer's on one fixture rather than trusting the copy.
     """
-    from .ggufio import axis_delta
+    from .ggufio import axis_delta, guard_scale
 
     mode, payload, space = kind
+    # The same band the batch writers enforce, checked before a block is touched: a
+    # streamed write at scale 4.0 is the same inversion as a batch write at 4.0.
+    if mode != 'delta':
+        guard_scale(scale, payload, allow_inversion=allow_inversion, where=f'stream {name}')
     if mode == 'delta':
         return values + payload.reshape(-1)[:values.size].reshape(values.shape)
     if values.ndim == 1:
@@ -567,7 +572,8 @@ def apply_kind(values, kind, name, scale=1.0, renormalize=False):
                              f'vector tensor; a bias needs a single axis')
         edited = values - scale * payload * (payload @ values)
     elif values.ndim > 2:
-        edited = values + axis_delta(payload, values, scale, space)
+        edited = values + axis_delta(payload, values, scale, space,
+                                     allow_inversion=allow_inversion)
     elif space == 'output':
         edited = (values - scale * np.outer(payload, payload @ values)
                   if payload.ndim == 1 else
@@ -606,7 +612,8 @@ def _after_tile(name, tile_index, tiles):
 
 # --------------------------------------------------------------------- planning
 
-def plan_stream(reader, edits, budget_bytes=DEFAULT_BUDGET_BYTES):
+def plan_stream(reader, edits, budget_bytes=DEFAULT_BUDGET_BYTES, scale=1.0,
+                allow_inversion=False):
     """Validate every operand and every tile BEFORE the first byte moves.
 
     Returns one entry per planned tensor with its tile layout, or raises
@@ -621,6 +628,10 @@ def plan_stream(reader, edits, budget_bytes=DEFAULT_BUDGET_BYTES):
     # is the fixed term plus the largest tile's per-element cost.
     per_element_budget = max(MIN_BUDGET_BYTES // 8, int(budget_bytes) - FIXED_WORK_BYTES)
     entries, refused = [], []
+    # Same guard as the batch writers, at plan time: the streamed path must refuse a
+    # coefficient that inverts before the journal is even opened, or a 27 GB run writes
+    # an inverted model one tile at a time and reports cos for it.
+    guard_edits(edits, scale, allow_inversion=allow_inversion, where='gguf-stream-edit')
     for plan in _plan(reader, edits):
         (name, _tensor, dtype, bs, els, n, quantize, dequantize, offset,
          n_bytes, shape, kind) = plan
@@ -866,7 +877,7 @@ def _stale_journal_note(journal_path, state, artifact_sha256, observed):
 
 def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=None,
                  journal_path=None, resume=True, scale=1.0, renormalize=False,
-                 measure_allocations=False):
+                 measure_allocations=False, allow_inversion=False):
     """Apply ``edits`` to ``path`` in place, one tensor at a time, under a hard cap.
 
     ``edits`` is the map ``ggufio.edit_tensors_inplace`` takes — ``{name: float32
@@ -899,7 +910,7 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
     artifact_bytes = path.stat().st_size
 
     reader = GGUFReader(str(path))
-    entries = plan_stream(reader, edits, budget_bytes)
+    entries = plan_stream(reader, edits, budget_bytes, scale, allow_inversion)
     del reader
     digest = plan_digest(entries, artifact_bytes)
 
@@ -1159,6 +1170,9 @@ def stream_apply(path, edits, budget_bytes=DEFAULT_BUDGET_BYTES, revert_path=Non
             'in_place': True, 'bytes_unchanged': True, 'artifact_bytes': artifact_bytes,
             'original_sha256': pristine, 'patched_sha256': patched_sha256,
             'tensors_planned': len(entries), 'tensors_edited': len(rows) - skipped,
+            'scale': float(scale), 'scale_band': list(SCALE_BAND),
+            'allow_inverted_scale': bool(allow_inversion),
+            'effective_along_axis_factor': along_axis_factor(scale),
             'tensors_resumed': skipped, 'resumed': bool(resuming),
             'resume_tail_restored_ranges': tail_restored,
             'journal': str(journal_path), 'revert_sidecar': str(revert_path),

@@ -428,6 +428,12 @@ EXPLAINER = {
     'WORKDIR_LOCKED': {
         'meaning': 'Another process holds the route workdir lock, so this mutating step refused instead of racing it. Two concurrent gates used to collide on the same candidate path and each report a CODEC_FLOOR verdict for a measurement that never happened; the lock makes the second one wait and then either run its own step or refuse here with the holder named.',
         'agent_action': 'Wait for the named pid to finish and re-run, or pass a larger --lock-timeout to wait longer. Do not delete the lock file: the lock is advisory and is released by the holder, so deleting the file does not free it.'},
+    'SCALE_INVERTS': {
+        'meaning': 'The requested projection coefficient makes the along-axis factor negative, so the edit INVERTS the direction instead of removing it: at scale 4.0 (unit axis) the component is multiplied by -3.0, not "removed harder". Every cosine and drift gate still passes, because they depend on the factor\'s magnitude, not its sign. Nothing was written.',
+        'agent_action': 'Pass a scale in [0, 1]: 1.0 removes the direction (factor 0), 0.9 removes 90% of it, 0.0 is a no-op. If you really want an over-ablation experiment, pass --allow-inverted-scale, and read effective_along_axis_factor in the document rather than cos: it is the only number that carries the sign.'},
+    'SCALE_AMPLIFIES': {
+        'meaning': 'The requested projection coefficient is negative, so the along-axis factor is above 1: the edit ADDS the direction with its original sign instead of removing it. Nothing was written.',
+        'agent_action': 'Pass a scale in [0, 1] for a removal, or --allow-inverted-scale if adding the direction is what you meant.'},
     'EDIT_TYPE_NOT_ALLOWED': {
         'meaning': 'The requested --edit-type is outside the types the bank entry measured for this artifact class.',
         'agent_action': 'Pass auto (the ladder intersects the entry\'s types) or one of the entry\'s edit.types; do not widen the entry to the type you want.'},
@@ -1179,6 +1185,32 @@ class StreamRefused(ValueError):
     def __init__(self, code, message, next_command=None):
         self.code = code
         self.next = next_command
+        super().__init__(f'{code}: {message}')
+
+
+class ScaleRefused(ValueError):
+    """A projection coefficient outside the band the arithmetic actually supports.
+
+    The writers compute ``W' = W - scale * a (a . W)``, so the component along ``a`` is
+    multiplied by ``1 - scale * |a|^2`` -- the EFFECTIVE ALONG-AXIS FACTOR. ``scale`` is
+    therefore the amount SUBTRACTED, not a strength: 1.0 removes the direction (factor 0),
+    anything above 1.0 keeps the direction and amplifies it with the OPPOSITE sign, and a
+    negative scale amplifies it with the original sign.
+
+    SCALE_INVERTS: the factor is negative, so the edit does the opposite of a removal
+    while every cosine and drift reading still passes -- they are functions of the
+    factor's MAGNITUDE, not its sign, which is how a 27B artifact at scale 4.0 shipped
+    with factor -3.0, cos 0.998 and tone soup. SCALE_AMPLIFIES: the factor is above 1,
+    so the direction is added rather than removed.
+
+    Nothing is written for either. ``effective_along_axis_factor`` is in the message, and
+    ``allow_inversion`` (``--allow-inverted-scale``) is the explicit opt-in for an
+    over-ablation experiment, which then also records the factor in the document.
+    """
+    def __init__(self, code, message, next_command=None, factor=None):
+        self.code = code
+        self.next = next_command
+        self.factor = factor
         super().__init__(f'{code}: {message}')
 
 

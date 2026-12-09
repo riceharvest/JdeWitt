@@ -684,6 +684,7 @@ def _finish_axes_plan(args, artifact, edits, edited_bytes, method, *, source_fla
         for kind in ladder:
             reading = preview_edit(str(args.gguf), {name: edits[name] for name in probes},
                                    names=probes, scale=args.scale,
+                                   allow_inversion=bool(getattr(args, 'allow_inverted_scale', False)),
                                    renormalize=getattr(args, 'renormalize', False) or args.repair != 'none',
                                    target_type=kind, rounding=rounding)
             rows = reading.get('tensors') or []
@@ -1308,6 +1309,8 @@ def _apply_moe(args, state):
                                      replace_revert_sidecar=bool(
                                          getattr(args, 'replace_revert_sidecar', False)),
                                      scale=float(args.scale),
+                                     allow_inversion=bool(
+                                         getattr(args, 'allow_inverted_scale', False)),
                                      renormalize=bool(getattr(args, 'renormalize', False)
                                                       or args.repair != 'none'),
                                      min_cos=float(args.min_cos))
@@ -1334,7 +1337,9 @@ def _apply_fitted(args, state):
                               floor=float(args.min_cos), scale=args.scale,
                               axis_space=args.axis_space, repair=args.repair,
                               records=str(args.records), modes=modes,
-                              rounding=policy_from_args(args))
+                              rounding=policy_from_args(args),
+                              allow_inversion=bool(
+                                  getattr(args, 'allow_inverted_scale', False)))
     if modes is not None and not modes.is_default():
         report['projection_modes'] = modes.to_json()
     if getattr(args, 'roundtrip_check', False):
@@ -1371,7 +1376,9 @@ def _apply_bank(args, state):
         raise ValueError('the bank method resolved no entry key; pass --entry')
     target = Path(str(args.gguf) + '.edit-tmp') if args.in_place else Path(args.out)
     report = bank_apply(args.bank, entry, args.gguf, target,
-                        strength_scale=args.strength_scale)
+                        strength_scale=args.strength_scale,
+                        allow_inverted_strength=bool(
+                            getattr(args, 'allow_inverted_strength', False)))
     return (apply_in_place(Path(args.gguf), target, report,
                           replace_sidecar=bool(getattr(args, 'replace_revert_sidecar', False)))
             if args.in_place else report)
