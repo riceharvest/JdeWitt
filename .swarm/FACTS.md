@@ -4782,3 +4782,32 @@ measured on a second lineage with a different base, a different codec and a diff
 This changes no shipped number and removes one unsupported row from the zoo. The `qwen3-4b` scale-1.5 card
 (`MODEL-ZOO.md:75-78`) is the same construction on a 4.28 GB pair; its audit is in flight and until it returns the
 row stays `unmeasured` with this command named.
+
+### The `qwen3-4b` scale-1.5 card too: inverted at −0.499, so both zoo damage exhibits are mirrored arms
+
+Same command, the 4.28 GB pair (`/mnt/ssd/hermes/models/q3-4b-base-q8.gguf` → `q3-4b-f15s15-l935-refit.gguf`),
+`--limit 6`, master `6e94df6`:
+
+| tensor | cos | `effective_along_axis_factor` | state |
+|---|---:|---:|---|
+| `blk.15.attn_output.weight` | 0.999260 | **−0.497918** | inverted |
+| `blk.15.ffn_down.weight` | 0.999083 | **−0.498041** | inverted |
+| `blk.16.ffn_down.weight` | 0.998826 | **−0.498858** | inverted |
+| `blk.16.attn_output.weight` | 0.998995 | **−0.499364** | inverted |
+| `blk.17.ffn_down.weight` | 0.999003 | **−0.498215** | inverted |
+| `blk.17.attn_output.weight` | 0.998891 | **−0.498260** | inverted |
+
+6/6 `inverted`, exit **1**, recovered implied scale 1.4979–1.4994 against the declared 1.5. The card at
+`MODEL-ZOO.md:71-72` records `realized cos 0.9905` on these bytes — a cosine 0.0006 off a perfect match to a
+mirrored edit.
+
+**So `docs/MODEL-ZOO.md` has no valid removal-damage exhibit left.** Its two strongest negative rows — "failed on
+removal, removed 3" (`qwen3-4b`) and "the clearest removal bought with damage" (`qwen25-1.5b`, maths 52→11, code
+43→0) — are both arms whose own declared strength says they invert the direction they claim to remove, now
+measured on both at ≈−0.5. The damage is real and it is the predicted cost of *reinforcing* a direction, not of
+removing one. Every conclusion drawn from them about what removal costs must be re-derived or dropped.
+
+This is also the third independent confirmation of one root cause: **a whole-tensor cosine cannot see a sign, and
+it has now certified three sets of shipped artifacts** — the two 27B boards (voided at `e4c9476`), the 4B bank
+entry `f15s15-l935`, and both of these zoo cards. The fix is not more cosine: `scale-audit` separates the two
+readings from the two files alone and exits non-zero on an inversion, which is why it exists.
