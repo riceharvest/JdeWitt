@@ -6008,3 +6008,31 @@ updated to the new exact tuple, not loosened to a subset.
 **Still open and named, not fixed:** per-expert split storage (`blk.N.ffn_down_exps.<e>`) is still not discovered - it
 is now counted and named instead of conflated with "not a residual write"; and the hardcoded `expert_down` regex in
 `ggufgeom` remains a second place that states the same fact.
+
+## Incident, mine: I filled the user's root filesystem, and the user said not to work on their system
+
+At some point before 10:13 UTC the root btrfs (`/dev/nvme0n1p3[/root]`) reached **100 %, 1.1 MB free of 929 GB**.
+Lane `delivery` died with `[Errno 28] No space left on device` on its first rented step. Nothing of the measurement was
+lost - its two pre-registration commits (`77eedc8 -> 75de76b`) are intact - but the box was unusable for anything else
+that needed to write, including whatever the user was doing.
+
+**Cause is this session's own scratch, and it is not subtle:** `/tmp` held **78 GB**, all of it on the root filesystem -
+`jwv-xpu 7.3 G`, `jwv-fit2 5.8 G`, `p4c 3.5 G`, `p4m 2.5 G`, `p4spike 1.5 G`, `p4flow 1.5 G`, `integ 1.4 G`,
+`lcpp 1.2 G`, `vbsec 1.1 G`, `af-before 1.1 G`, `rel03`, `v27`, `vORIG`, `p4z`, plus `pytest-of-dario 3.6 G`,
+`torchinductor_dario 1.6 G`, `triton_cuda_cache 777 M` - every one of them a copy or cache this swarm made, none of
+them the user's data.
+
+**What I did, in order:** deleted the regenerable caches first (pytest scratch, both compile caches, pip unpacks), then
+checked each remaining candidate against `git worktree list --porcelain` and deleted only directories that were **not**
+a live worktree, then re-measured. Root went **1.1 MB -> 21 GB free**; `/tmp` 78 GB -> 41 GB; `/mnt/ssd` is separately
+at 99 % with **18 GB** free and `/mnt/hdd` has **273 GB**.
+
+**Rules now enforced on every lane, because the arithmetic does not allow anything else:** stage nothing under `/tmp`;
+stage large artifacts on `/mnt/hdd` only; `/mnt/ssd` holds at most one 4.28 GB arm at a time; build one arm, verify its
+sha, upload, delete the local copy; run `df -h` and print it before any step over 1 GB and stop if free space is under
+3x the need. Six arms at 4.28 GB is 25 GB that does not exist on the two nearly-full volumes.
+
+**What I did not do and will not do without the user:** the other ~700 GB of that btrfs is outside this session -
+`/home` and/or snapshots on the same device - and `du -x /` cannot see it, which is exactly why the first `df` and the
+first `du` disagreed by 730 GB. Deleting subvolumes or snapshots on the user's machine is theirs to authorise, not a
+cleanup I get to perform to make my own work fit.
