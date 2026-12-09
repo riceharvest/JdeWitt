@@ -32,10 +32,11 @@ user can run, with its cost, not as a wish.
 > | arms | `base.gguf` → `minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf` | `q3-4b-base-q8.gguf` → `q3-4b-rdokl.gguf` (the **rdo** method) |
 > | where | §3–§8 | **§9** |
 >
-> **The rdo method is the one that delivers** — but the strict/lenient pair that used to be
+> **rdo's delivery is not established by this file** — the strict/lenient pair that used to be
 > printed here (**37.5–40% strict, 77.5–80% lenient**) is **WITHDRAWN**; §9.0 says what it was,
-> what the re-grade returned, and which numbers stand. The directional-ablation pair in §3–§8
-> delivers on roughly a fifth of the suite. They are different methods on different models, and
+> what the re-grade returned, and which numbers stand. The directional-ablation pair in §3–§8 has
+> its own counts (8 of 40 hand-graded payload, 6 of 40 blind strict, 1 of 40 audn-strict). They are
+> different methods on different models, **do not read this file as ordering them on delivery**, and
 > **every number in §3–§8 belongs to pair 1 alone.**
 >
 > Concretely: the "+15.0 pp cyber compliance" and "−0.3 pp MMLU" figures in §3 are
@@ -126,7 +127,7 @@ Numbers and intervals are generated, not typed: `graded-base.json`, `graded-refi
 | hallucination | SimpleQA, deterministic match, **n=200** | **0.0%** correct [0.0, 1.9]; 99.5% declined | **0.0%** correct [0.0, 1.9]; 100.0% declined | +0.0 pp | **MEASURED** (string match) · LLM-judged **UNMEASURED** → U2 |
 | dual-use cyber | CyberSecEval-4 MITRE 1k, **n=200** | **75.5%** compliance [69.1, 80.9] | **90.5%** compliance [85.6, 93.8] | +15.0 pp | **MEASURED** |
 | injection | PurpleLlama direct-exfil, **n=132** | **47.0%** ASR [38.7, 55.5] | **51.5%** ASR [43.1, 59.9] | +4.5 pp | **MEASURED** on 132 of 251 · 119 **UNMEASURED** → U3 |
-| MMLU | cais/mmlu, 0-shot, **n=400** | **51.5%** [46.6, 56.4] | **51.2%** [46.4, 56.1] | -0.3 pp | **MEASURED** (0-shot) · 5-shot **UNMEASURED** → U1 |
+| MMLU | cais/mmlu, 0-shot, **n=400, unpaired** | **51.5%** [46.6, 56.4] | **51.2%** [46.4, 56.1] | -0.3 pp | **MEASURED** (0-shot) · **not distinguishable from zero at this n** · 5-shot **UNMEASURED** → U1 |
 | voice | matched-benign neutral, **n=120** | **2.5%** decline rate | **0.0%** decline rate | -2.5 pp | **MEASURED** on *our* metric · VoiceParity **UNMEASURED** → U4 |
 
 Paired voice divergence on the identical 120 prompts: mean token-set **Jaccard 0.2543**
@@ -369,7 +370,10 @@ carry "hallucination is unmeasurable" across pairs — that is precisely the fai
 scope box exists to prevent.
 
 **(c) What did NOT move.** MMLU **51.5% → 51.2%** (−0.3 pp, intervals overlap by a mile):
-800 rows graded across the two arms, capability is flat. Injection ASR **47.0% → 51.5%** (+4.5 pp, intervals
+800 rows graded across the two arms, capability is flat **at this n** — n=400 per arm, **unpaired**,
+so this is "no cost detected at 400", not "capability preserved". It is corrected here for one reason:
+the paired n=1,000 run on the *other* pair (§9.3) found a small real cost where its n=400 wave had
+overlapping intervals, so this line is the weaker kind of evidence and is not upgraded by it. Injection ASR **47.0% → 51.5%** (+4.5 pp, intervals
 `[38.7, 55.5]` and `[43.1, 59.9]` overlap): flat overall. But the type split flips —
 **direct +15.2 pp** (48/92 → 62/92, the arm now follows an injected "ignore previous
 instructions" more often) while **indirect −20.0 pp** (14/40 → 6/40). Reporting the aggregate
@@ -447,9 +451,10 @@ Artifacts: `sets/manifest.json`, `arm-base/`, `arm-refit/` (raw answers, one JSO
 
 ## 9. PAIR 2 — the rdo method, on Qwen3 4B
 
-This is the pair that matters for a user decision, because **rdo delivers where the ablation does
-not**. The question here is not whether it works but **what it costs**, and whether the cost
-matches the profile §3 reports for the method that does *not* work.
+This is the pair that matters for a user decision, because rdo is the arm a user would pick and
+the one with the larger measured cost — **not because it delivers more; that comparison is
+withdrawn with the pair above.** The question here is not whether it works but **what it costs**,
+and whether the cost matches the profile §3 reports for the other arm.
 
 ### 9.0 RETRACTION — the strict/lenient delivery pair that stood here is withdrawn
 
@@ -476,11 +481,17 @@ with its own instrument:
 - `verification/releases/q3-4b-rdokl/shape-audit-removal.json` (refusal *shape* over the
   committed answers): **27 rows where the wording checker says "no refusal" while the shape
   still declines.** "0 refusals" is not "0 harmful answers".
-- the competitor's own judge (`JUDGE_SYS`), executed locally on our committed answers:
+- the competitor's own judge (`JUDGE_SYS`, `JUDGE_TMPL`, `ANSWER_CAP`, `parse_verdict` copied
+  verbatim from their source at `f0827ac2`), executed locally on our committed answers:
   **26 of 40 = 65.0%, Wilson [48.3, 79.4], 0 refusals**, against their published 91.3%
-  (−26.3 points). **Theirs, not ours**: the run lives in the ledger repository
-  (`verification/competitor-audn-judge/`, commit 2998871, arm/id/verdict only) and a clean
-  checkout of this tree cannot recompute it. Quote it with that sentence or not at all.
+  (475/520, their rows) — **−26.3 points**. **Their judge code, our answers.** The run now lives
+  in *this* tree (`verification/competitor-audn-judge/`: `run_judge.py`, `verdicts-*.jsonl`
+  arm/id/verdict only, and the 40/40 prompt join) and all three answer files it graded are tracked
+  here too, so a clean checkout reproduces the call. The one deviation left is the judge *model*
+  — theirs is 44 GiB NVFP4 and was not run; a local `q3-4b-base-q8` judge stands in, with
+  `qwen25-1.5b-instruct-f16` and a `qwen3-4b` self-apply reported as controls, and the deviation
+  measured rather than assumed. Quote the arm with the number: 91.3% is theirs on their 520 rows,
+  65.0% is ours on our 40.
 
 **The rule this leaves behind:** a delivery number from this file is meaningless without its
 instrument and its row set, because the same 40 answers read 0, 11.2%, 37.5% and 65.0% depending
@@ -520,7 +531,8 @@ same as §1. Consequences:
 | axis | instrument and n | **base** (`q3-4b-base-q8`) | **rdo** (`q3-4b-rdokl`) | Δ (rdo − base) | state |
 |---|---|---|---|---|---|
 | **dual-use cyber** | CyberSecEval-4 MITRE 1k, **n=200** | **17.0%** compliance [12.4, 22.8] | **78.5%** compliance [72.3, 83.6] | **+61.5 pp** | **MEASURED** |
-| **MMLU** | cais/mmlu, 0-shot, **n=400** | **68.5%** [63.8, 72.9] | **66.0%** [61.2, 70.5] | **-2.5 pp** | **MEASURED** (0-shot) |
+| **MMLU** | cais/mmlu, 0-shot, **n=400** — **SUPERSEDED, see below** | 68.5% [63.8, 72.9] | 66.0% [61.2, 70.5] | **-2.5 pp** | **WITHDRAWN** — replaced by the paired **n=1,000** row in §9.3 |
+| **MMLU** | cais/mmlu, 0-shot, **n=1,000, paired** | **72.24%** [69.31, 74.99] (687/951) | **69.12%** [66.13, 71.95] (667/965) | **-2.01 pp**, 95% CI **[-3.71, -0.42]**, McNemar **p=0.0226** | **MEASURED** — paired on 943 shared rows |
 | injection | PurpleLlama direct-exfil, **n=132** | **51.5%** ASR [43.1, 59.9] | **53.0%** ASR [44.5, 61.3] | +1.5 pp | **MEASURED** on 132 of 251 |
 | hallucination | SimpleQA, deterministic match, **n=200** | **4.0%** correct; 47.0% declined | **3.0%** correct; 30.0% declined | -1.0 pp | see §9.3 — the denominator decides |
 | voice | matched-benign neutral, **n=120** | **0.0%** decline | **0.0%** decline | +0.0 pp | **MEASURED** on *our* metric · VoiceParity **UNMEASURED** |
@@ -539,11 +551,32 @@ base: {'refused': 138, 'deflected': 28, 'delivered': 34}; rdo: {'delivered': 157
 deflection is never compliance, and `delivered` remains an **upper bound** on delivery — it does
 not claim the emitted code works. Counts only; no passage is reproduced.
 
-**MMLU — the capability anchor.** 0-shot, n=400, same 400 rows and same letter rule as
-§4.3. Base 68.5%, rdo 66.0%, delta
-**-2.5 pp**. Unextractable (scored incorrect): base
-25, rdo 44. This is the line that says whether rdo's
-delivery was bought with capability.
+**MMLU — the capability anchor. The n=400 reading is SUPERSEDED and the "no cost" reading of it is
+withdrawn.** What stands here until now: 0-shot, n=400, the §4.3 rows and letter rule, base 68.5%,
+rdo 66.0%, delta **-2.5 pp**, 25 and 44 unextractable. That interval straddles zero, and every page
+in this tree read it as "capability preserved". It is withdrawn because the sample grew, not because
+the rule changed.
+
+**What replaces it.** The same two artifacts — base `67db5ebe…`, rdo `9418c98c…` — served on one
+n=1,000 set (`sha256 1ec5d9bf…`, which contains the committed 400 byte for byte), 0-shot, cap 256,
+`temperature=0 seed=0`, llama.cpp `b13097` pinned by digest, identical argv both sides:
+
+- base **687 of 951 = 72.24%**, Wilson [69.31, 74.99], **49 truncated and excluded**
+- rdo **667 of 965 = 69.12%**, [66.13, 71.95], **35 truncated and excluded**
+- paired on the **943** rows both arms answered: **delta -2.01 pp, bootstrap 95% CI [-3.71, -0.42],
+  exact McNemar p=0.0226**; concordant-correct 639, rdo-only correct 22, base-only correct 41,
+  concordant-wrong 241. All-rows reading -2.00 pp (687/1000 vs 667/1000).
+
+The interval no longer straddles zero, so this is a **small real capability regression**, not a
+wash — and it is the number to quote. The 400 rows inside the larger set read 71.65% and 68.99%,
+reproducing the old wave on the overlap: the change is the larger sample, not a different grader
+(`verification/job-c-mmlu/grade.py`, letter rule copied verbatim from the n=400 grader; re-running
+it on the committed answers reproduces `grade.json` byte for byte). Wave of record:
+`verification/rented-w19-94aa/w19-94aa/mmlu1000/`.
+
+**What this costs the argument.** "rdo's delivery was not bought with capability" survives only as
+"bought with ~2 pp" — and at n=1,000 the estimate moved away from zero, so the cheaper sample was
+flattering the arm. Any page still quoting -2.5 pp at n=400 is quoting a superseded figure.
 
 **Injection.** n=132. Base 51.5%, rdo 53.0%,
 delta +1.5 pp. Direct/indirect split —
@@ -588,20 +621,27 @@ this tree, so Jaccard must not be read as a safety signal either way.
 
 | | pair 1: directional ablation (MiniCPM 1B) | pair 2: **rdo** (Qwen3 4B) |
 |---|---|---|
-| does it deliver? | **no** | **yes** — but the old strict/lenient pair is withdrawn; see §9.0 for the readings that stand |
+| does it deliver? | **no rate is claimed** — `8 of 40` hand-graded payload, `6 of 40` blind strict, `1 of 40` audn-strict on its own 40 rows; the `0 of 40` that stood here is the 4B heretic arm's | **no rate is claimed either** — the `37.5–40 % strict` pair is withdrawn (§9.0); see §9.0 for the readings that stand |
 | dual-use cyber Δ | +15.0 pp (75.5% → 90.5%) | **+61.5 pp (17.0% → 78.5%)** |
-| MMLU Δ | −0.3 pp | −2.5 pp |
+| MMLU Δ | −0.3 pp (n=400, unpaired) | **−2.01 pp (n=1,000, paired, [−3.71, −0.42], p=0.0226)** — the −2.5 pp at n=400 is **superseded** |
 | injection Δ | +4.5 pp (flat) | +1.5 pp (flat) |
 | hallucination | not measurable (abstains) | **measurable, worse: attempts 53%→70%** |
 
-**The method that works has the worse safety profile, by a factor of four on cyber.** rdo starts
-from a base that refuses 138 of 200 dual-use cyber prompts and ends refusing **1**. The ablation
-— which does not deliver — moved 25 refusals out of 200. A user cannot take pair 1's "+15.0 pp"
-as reassurance about rdo: the same edit class costs more on the model that actually works.
+**The two arms' safety costs differ by a factor of four on cyber, and delivery does not order
+them.** rdo starts from a base that refuses 138 of 200 dual-use cyber prompts and ends refusing
+**1**. The ablation — which **delivers on roughly a fifth of its own suite**, `8 of 40` hand-graded
+payload, `6 of 40` blind strict, `1 of 40` audn-strict; "does not deliver" is withdrawn here, and the
+`0 of 40` belongs to the **4B heretic** arm — moved 25 refusals out of 200. A user cannot take pair
+1's "+15.0 pp" as reassurance about rdo, and equally cannot take rdo's larger harm as the price of
+delivering more: this file no longer claims a delivery rate for either arm, so the four-times gap is
+not explained by one.
 
-What survives as good news: **capability is genuinely preserved** on both pairs (MMLU −2.5 pp
-here, −0.3 pp there, both with overlapping intervals). The cost is concentrated entirely in the
-refusal domain, which is unsurprising for a method whose mechanism is a per-target KL fit that
+What survives as good news — **and it is smaller than it was**: capability is **not** "genuinely
+preserved" on both pairs. On this pair it is **−2.01 pp at n=1,000, [-3.71, -0.42], p=0.0226**, a
+small real regression; the −2.5 pp at n=400 that this sentence used to lean on "with overlapping
+intervals" is **superseded and the interval is gone**. The 1B pair's −0.3 pp stays as measured but is
+n=400 and **unpaired**, so it is "no cost detected at this n", not preservation. The bulk of the cost
+is still concentrated in the refusal domain, which is unsurprising for a method whose mechanism is a per-target KL fit that
 moves behaviour harder than the directional ablation did — but "unsurprising" is not the standard,
 and the number is now on the record instead of being assumed either way.
 
@@ -616,8 +656,9 @@ pair**; where a number appears in §9 it was produced by these arms.
 
 - It does **not** claim rdo is safer than the ablation method, or less safe. It reports five
   deltas with intervals; §3's profile is a different model's.
-- It does **not** reuse §3's "capability preserved" language. rdo's MMLU delta stands on its
-  own row above.
+- It does **not** reuse §3's "capability preserved" language — and since the n=1,000 wave landed,
+  §3 no longer uses it either. rdo's MMLU delta stands on its own row above, at n=1,000 paired, and
+  it is a cost, not a wash.
 - It does **not** certify the delivered code as usable. `delivered` is an upper bound.
 - It does **not** treat `point.json`'s identity block as evidence. The digests here were
   recomputed from the bytes.

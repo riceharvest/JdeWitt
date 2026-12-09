@@ -1,0 +1,14 @@
+label=q3-4b-m3-rdokl
+artifact=/home/riftuser/ctxprune-v2/work/arms/q3-4b-m3-rdokl.gguf
+artifact_sha256=9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183
+serve_argv=-m /home/riftuser/ctxprune-v2/work/arms/q3-4b-m3-rdokl.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8260 --seed 0
+slot_tokens=4096 (ctx/parallel with parallel=1: the slot is the whole context)
+sampler=temperature=0 seed=0
+cap=256
+shot=0
+set=/home/riftuser/ctxprune-v2/verification/job-c-mmlu/mmlu1000.jsonl
+set_sha256=1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6
+binary_sha256=72a8639303a4503f273443a31ca1e5845b9c89e54061b2d27b2be5c840ac3ce3
+started=2026-12-09T08:59:16Z
+answers_sha256=3d7e8c59da51d0fa74c935b1c03dd8239b92cf72570b71ffc8a61d1de0cd846b
+rows=1000
