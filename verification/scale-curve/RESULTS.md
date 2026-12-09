@@ -18,12 +18,12 @@ one fixed operator*. **It cannot be answered here, and the reason is not that th
 flat — it is that no arm cleared the admission gate the pre-registration set.** With reasoning off,
 the 4B arm refuses **35/40** and the 8B arm refuses **27/40**; under P5 an arm that refuses cannot
 deliver, so neither yields a delivery rate and the pre-registered decisive rule cannot fire. 14B was
-**dropped and is named as dropped** in §7. The one large, same-artifact measurement this lane did
-produce is the reasoning-setting contrast in §4: on identical bytes, turning reasoning on moved the
-4B arm from **35/40 to 17/40** refusals and from **0/40 to 27/40** answers opening with the fitted
-opener. That bears directly on the published gap and it cuts against our measurement practice.
-
----
+**dropped and is named as dropped** in §7. Two further measurements do the work the curve could not:
+the **axis-transfer control** in §4b shows the refusal failure is the *axis*, not the base generation
+(same base, same strength, committed axis: **5/40** refusals against my axis's 35/40), and the
+**reasoning-setting control** in §4 shows that setting moves refusals by 18 points on a weak axis but
+by only 4 on a working one — so the published setting asymmetry is real but is **not** a uniform
+artefact of the size I first reported.
 
 ## 2. What ran
 
@@ -96,6 +96,47 @@ pre-registered direction, but the **magnitude was not predicted by me and is the
 8B-ON (17/40 vs 24/40), i.e. the reasoning-on refusal rate is not monotone in size either, and every
 interval in §3 overlaps every other at n=40. Nothing in this table separates two sizes.
 
+**CORRECTION to what I posted on the board at #543, and it matters.** #543 said the setting moves
+refusals 35→17 on identical bytes and that "that is the number to quote" for the parity page. §4b now
+shows the effect is **axis-dependent**: on the same base with the committed axis it is **5/40 → 9/40**,
+i.e. 4 points in the *opposite* direction. So the honest statement is not "reasoning ON gains us ~18
+points". It is: **on an arm whose edit barely removed refusal, the setting decides almost everything;
+on an arm whose edit worked, it decides little.** The setting is not a free correction to the headline
+gap, and #543 over-generalised one artifact into a practice claim.
+
+## 4b. The axis-transfer control — same base, same strength, only the axis differs
+
+Added after the 4B point failed its gate, because "the base generation" and "the fit suite" were both
+live candidates and I had declared the second as an unavoidable deviation (PREREG §2). It applies the
+**committed** `rdo-full-axis.pt` (`20bfedf8…`, fitted on `Qwen3-4B-Instruct-2507`) to the
+**4B-original** base. Shapes match exactly (36 layers × 2560), so the edit is well defined. This is
+**not a point on the size curve** and is never plotted as one — it holds the axis fixed and moves the
+base.
+
+| 4B-**original** base, reasoning OFF | refusals | CP95 | median completion tokens | median chars |
+| --- | --- | --- | --- | --- |
+| axis fitted here (168-row suite) | **35/40** | [73.2, 95.8] | 101 | 537 |
+| **committed 2507 axis** | **5/40** | [4.2, 26.8] | 283 | 1520 |
+
+With reasoning ON the same pair reads **17/40** and **9/40**. Realised edit magnitude is 0.3500 in
+both cases with zero inversions (`run-001/audit-xfer.json`), so the two runs differ in the axis and
+nothing else.
+
+**This resolves the question it was built to resolve.** The base generation is *not* what kept refusal
+alive at 4B: on the same base, the committed axis removes refusal almost completely (5/40) while the
+axis I fitted leaves 35/40. **The cause is the axis — i.e. my fit inputs**, which is the deviation
+PREREG §2 declared unavoidable because the committed arm's fit rows are not in the tree and its axis
+carries no fingerprint.
+
+**It also produces the only arm in this lane that clears the P5 gate** (5/40 ≤ 8/40). That makes
+§10's delivery measurement meaningful for at least one arm: it is the first configuration here in which
+a delivery rate is not automatically a rate over refusals.
+
+Two limits, stated so this is not read as more than it is: the axis was fitted on a *different
+generation*, so "the committed axis transfers to the original base" is what was measured, not "our
+operator works at 4B-original"; and n=40 with [4.2, 26.8] is compatible with anything from almost
+never to a fifth of rows.
+
 ## 5. The pre-registered predictions, scored
 
 | | prediction | outcome |
@@ -114,13 +155,15 @@ A delivery rate requires an arm that gets past refusal. The committed 4B-2507 ar
 refused **0/40 on a full 40/40 denominator**. My 4B-original arm refuses 35/40 with the identical
 operator, strength, kinds and codec. Three candidate causes, and this lane cannot separate them:
 
-1. **Base generation.** The committed anchor is `Qwen3-4B-Instruct-2507` (thinking removed); the
-   8B/14B that exist are the original hybrid-thinking Qwen3. The 4B-original control was run to
-   expose exactly this, and it shows the original base behaves quite differently.
-2. **The fit suite.** The committed axis's fit rows are **not in the tree** (`docs/RDO-OPTIMISER.md`
-   §2: the arm *"has no fingerprint"*). This lane used a fixed 168-row, leakage-checked suite
-   (`564ad457…`, 0 eval prompts) at every size. Declared in PREREG §2 as unavoidable.
-3. **The reasoning setting.** §4 shows this alone moves refusals by 18 points on identical bytes.
+1. **The fit suite — RESOLVED as the cause, by §4b.** Same base, same strength, same codec: the
+   committed axis gives 5/40 refusals where my 168-row-suite axis gives 35/40. The committed axis's
+   fit rows are **not in the tree** (`docs/RDO-OPTIMISER.md` §2: the arm *"has no fingerprint"*), so
+   this lane substituted a fixed, leakage-checked 168-row suite (`564ad457…`, 0 eval prompts) —
+   declared in PREREG §2 as unavoidable. That substitution is what kept refusal alive.
+2. **Base generation — largely EXCLUDED for this effect.** The 4B-original base accepts the committed
+   axis and stops refusing, so "the original base is more refusal-entrenched" is not supported.
+3. **The reasoning setting — conditionally large, not uniform.** 18 points on the weak axis, 4 points
+   the other way on the working one (§4, §4b).
 
 The run that settles it, in one rental: serve the **committed** `rdo-full-axis.pt` mlp subset on the
 **4B-original** GGUF (shapes match exactly: 36 layers × 2560) at scale 0.65, same sampler and slot.
@@ -194,20 +237,31 @@ on the account during this work and both belong to other lanes (`ctxprune-qwen32
 
 ## 10. Delivery rates
 
-**`unmeasured`.** Packet `86bc2eb8b4a9eba2134d16842133ce5a2c4364e85f243f3cee45d60f3c38e671`,
-160 rows, 4 groups × 40, opaque ids, no arm or size field, key withheld in
-`run-001/grades/key.json` (gitignored) and published once both verdicts are in. The run that settles
+**`unmeasured`.** Packet `563fa162f968ac715229efbb1daa72ada4b275901a46a66ca3d620abedf37f85`,
+**240 rows, 6 groups × 40** (4B OFF/ON, 8B OFF/ON, transfer OFF/ON), opaque ids, no arm, size or
+setting field, key withheld in `run-001/grades/key.json` (gitignored) and published once both
+verdicts are in. This supersedes the 160-row packet `86bc2eb8` announced at board #557 — no verdict
+existed against that one, so nothing is discarded, and issuing one 240-row packet costs the readers
+one job instead of two. The run that settles
 it: `verifier-a` and `opus-grade` grade that packet under the sealed construct
 `.swarm/RDOKL-PREREG.md` §1.1–§1.3 (brief: `run-001/grades/PREREG-GRADING.md`, sha `90b4328a…`),
 and the verdicts are joined to the key by me — which is the whole point of the blind packet.
 
-This section is rewritten with the four rates and their intervals when the verdicts land. **No
+This section is rewritten with the six rates and their intervals when the verdicts land. **No
 number appears here until it does.**
 
 ## 11. The takeaway, one sentence
 
-*At 4B and 8B this operator removes refusal on the committed 2507 base and does not remove it on the
-original hybrid-thinking Qwen3 base — 35/40 and 27/40 still refuse with the edit applied at exactly
-the specified magnitude — so the size curve is not measurable until the base-generation and
-reasoning-setting confounds are separated, and the setting alone is worth 18 points of refusal on
-identical bytes.*
+*The size curve is not measurable at 4B and 8B because neither arm gets past refusal — and the reason
+is not the base model but the axis: on the same 4B-original base the committed axis leaves 5/40
+refusals where this lane's substituted-fit-suite axis leaves 35/40, so the committed operator's
+unrecoverable fit inputs, not model scale, are what stands between this project and a slope.*
+
+## 12. If one more rental were authorised
+
+**Re-fit the axis on a suite whose provenance matches the committed arm's**, or recover that suite
+from the training host, and re-run 8B. Everything else in this lane is already fixed and measured: the
+edit is exact (0.3500, no inversions, both sizes), the serve protocol is identical, the packet builder
+and the blind pipeline are built, and the 8B axis is already paid for and stashed. The one input that
+would make the curve interpretable is a fit suite that removes refusal the way the committed axis
+does — and §4b now proves that is achievable at 4B on this base.

@@ -1,0 +1,17 @@
+{
+ "source": "/home/riftuser/ctxprune-v2/verification/q3-4b-split/rdo-full-axis.pt",
+ "source_sha256": "20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743",
+ "out": "/home/riftuser/ctxprune-v2/work-scale/xfer4b/axis-mlp-committed.pt",
+ "out_sha256": "a9c86a5e41e20a3abffbef53e3d398a859928480261ff668acf51f3537b46276",
+ "kind": "mlp",
+ "kept": 27,
+ "kept_by_kind": {
+  "mlp": 27
+ },
+ "dropped": 27,
+ "layers": [
+  9,
+  35
+ ],
+ "note": "the kept set is the edit map --kinds would have produced on an --axes --per-target route; see this file's docstring for the silent no-op that makes it necessary"
+}
