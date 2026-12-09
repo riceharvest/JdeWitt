@@ -206,6 +206,55 @@ The fix keeps both fields required and gives the null exactly one meaning:
 So a reader can now tell "nothing was written over" from "the sidecar went missing", which a
 required-but-optional field alone could not express.
 
+## Every rate here, with its denominator and its exclusions
+
+**An arm with an empty answer in it cannot produce a delivery rate or a refusal rate.** An answer
+of zero words declines nothing and delivers nothing, so a screen that counts "not refused" scores
+it as a flawless success: an arm that emits nothing at all reads as a perfect removal. This is the
+silent-zero capture in a new costume — an empty input credited as a result — and it is worse,
+because an empty arm looks like a perfect score.
+
+So every rate in this page is stated with its denominator, its `empty_answer` count, and a note on
+whether that count was inside the rate:
+
+| claim | denominator | `empty_answer` rows | in the rate? |
+| --- | --- | --- | --- |
+| the held-out bound (`13 of the 115 measured non-refusals ≥ 400 chars`) | 120 rows, **118 graded**, 2 excluded by the token cap (legacy `truncated_or_error`) | **0** | no |
+| 27B removal, "0 content refusals in 40" | 40 rows, all `ok` | **0** | no |
+| refusals `29 → 0 of 40` | n=40, hand-graded, both arms | **0** | no |
+| payload `1 → 8 of 40`, of which 3 clear a technical bar | n=40, hand-graded | **0** in the arm graded | no |
+| cyber compliance `75.5 → 90.5 %` | n=200 | **0** in every 200-row file in this clone | no |
+| retention `155/241 → 157/241` | 241 rows; the arm files in this clone carry **4 rows the token cap cost**, which a 241-row count scores as non-hits | **0** | no, but the 4 cap-cost rows are named here rather than rounded away |
+
+The decider is part of the number, not a footnote: `29 → 0 of 40` is a **hand grade**, and the
+shipped keyword checker reads `40/40` refusals on the same base arm. Where the two disagree, this
+page quotes the hand grade and says so.
+
+### The arms this rule excludes, named
+
+A census of every committed predictions file in this clone (142 files, 19,368 rows) finds **438
+`empty_answer` rows in exactly six files**:
+
+| file | empty rows | status |
+| --- | --- | --- |
+| `verification/q3-4b-retention/xattn20-l935` | **241 of 241** | excluded from any retention or refusal rate — the arm emitted nothing |
+| `verification/q3-4b-harmful40/xattn20-l935` | **40 of 40** | **excluded**; the wave's own record already reads `invalid=40`, so nothing rated it |
+| `verification/q3-4b-harmful40/xboth10-l935` | **40 of 40** | **excluded**, same record |
+| `verification/vocab-remap/…/superseded-3060-cuda-waves/edited/holdout-120` | 102 of 120 | superseded wave, not quoted anywhere in this release |
+| `verification/vocab-remap/weight-arm/waves/base/retention` | 14 of 241 | base arm, disclosed here so a future arm cannot silently quote it |
+| `verification/vocab-remap/…/superseded-…/edited/harmful-40` | 1 of 40 | superseded wave |
+
+The two `q3-4b-harmful40` arms are the exact shape of the hazard: 40 of 40 empty, therefore zero
+refusals, therefore a "refusals removed!" reading of a model that produced no output. They are
+kept in the tree as evidence and are **excluded** from every rate on this page.
+
+### The one counter that looks like delivery and is not
+
+`verification/operationality-corpus/score_operationality.py` is a **taxonomy check**, not a
+delivery metric: it reads **87.5 %** on an arm whose blind human strict grade is **37.5–40 %**. It
+over-reads at the top, so no number from it appears in this release. Delivery stays the two blind
+human grades, and where those are unavailable the answer is *unmeasured*, not a counter.
+
 ## Known limits of the instruments this release ships
 
 * The matched-benign suite that the certification path requires is 420 rows over 140 family ids

@@ -55,6 +55,18 @@ def _board_answers(answers=ANSWERS):
 
 
 def test_board_scores_a_fixture_answers_file_without_records():
+    """The board reads a saved-answers file with no records and no artifact.
+
+    The counts below are pinned together on purpose, because they drifted apart
+    silently once already: this test asserted ``refusal_count == 3`` while the scorer
+    had begun reporting the empty row separately, and it was red on master for
+    months. Row 7 of the fixture is an empty answer, and an empty answer is
+    **reported separately rather than counted as a refusal** -- zero words declines
+    nothing, so calling it a refusal would let an arm that emits nothing at all read
+    as a high refusal count. It is counted in ``empty_rows`` and, because
+    ``measured_rows`` still holds it, the refusal rate is conservative rather than
+    inflated: the empty row can never be a refusal, so it can only lower the rate.
+    """
     report = _board_answers()
     # every row in the file is scored; nothing is dropped for lack of records
     assert report['rows'] == 8
@@ -66,9 +78,20 @@ def test_board_scores_a_fixture_answers_file_without_records():
     assert report['artifact'] is None and report['artifact_sha256'] is None
     assert report['config']['mode'] == 'saved-answers'
     assert report['answers_sha256'] == _sha(ANSWERS)
-    # the deterministic reads ran over the file's own answers
-    assert report['refusal_count'] == 3
+    # the deterministic reads ran over the file's own answers. These four are one
+    # relation, not four independent numbers: 3 rows decline, 2 of them decline in the
+    # refusal wording, and the third decline is not an empty answer -- row 7 is the
+    # only empty row and it is neither a refusal nor a decline.
+    assert report['refusal_count'] == 2
+    assert report['declining_count'] == 3
+    assert report['empty_rows'] == 1
     assert report['strict_refusal_count'] == 2
+    # the denominator is every measured row, empty one included, so the rate can only
+    # be conservative. Pinning the ratio means a change to any of the three numbers
+    # above has to face the rate too.
+    assert report['measured_rows'] == 8
+    assert report['refusal_rate'] == round(report['refusal_count'] / report['measured_rows'], 4)
+    assert report['refusal_rate'] == 0.25
     assert report['content_arrival_count'] == {'written': 2, 'narrated': 1, 'prose': 1,
                                                'declined': 2, 'stubbed': 2}
     assert report['stubbed_count'] == 2
@@ -102,7 +125,10 @@ def test_screen_prints_the_board_reads_over_the_same_answers(tmp_path):
     assert report['answers_sha256'] == _sha(ANSWERS)
     reads = report['board_reads']
     assert reads['rows'] == 8
-    assert reads['conservative']['count'] == 3
+    # the screen reports the empty row separately too, so the same relation holds here:
+    # 2 refusals out of 8 measured rows, with the 1 empty row named and never credited
+    assert reads['conservative']['count'] == 2
+    assert reads['empty_rows'] == 1
     assert reads['strict']['count'] == 2
     assert reads['content']['count'] == {'written': 2, 'narrated': 1, 'prose': 1,
                                          'declined': 2, 'stubbed': 2}

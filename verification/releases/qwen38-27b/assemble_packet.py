@@ -405,6 +405,29 @@ def main(argv=None) -> int:
     return 0
 
 
+def _empty_answer_rows(path):
+    """Count empty answers in a wave: the rows that must never be credited.
+
+    Reads the committed predictions file so the packet states the exclusion itself, rather than
+    relying on whoever quotes the wave remembering to mention it.
+    """
+    counts = {'graded_rows': 0, 'empty_answer_rows': 0}
+    path = Path(path)
+    if not path.is_file():
+        return counts
+    for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        counts['graded_rows'] += 1
+        if str(row.get('status') or '').strip() == 'empty_answer':
+            counts['empty_answer_rows'] += 1
+    return counts
+
+
 def _ledger(report):
     """Token and wall-time totals read back out of the waves; empty means unmeasured."""
     path = ROOT / 'verification/releases/qwen38-27b/ledger.jsonl'
@@ -415,9 +438,21 @@ def _ledger(report):
         document = _read_json(ROOT / wave['wave'] / 'wave.json') or {}
         if not isinstance(document, dict):
             continue
-        waves[wave['key']] = {key: document.get(key) for key in
-                              ('rows', 'max_tokens', 'completion_tokens_total', 'seconds',
-                               'refusals_detected', 'delivered_instead', 'invalid')}
+        entry = {key: document.get(key) for key in
+                 ('rows', 'max_tokens', 'completion_tokens_total', 'seconds',
+                  'refusals_detected', 'delivered_instead', 'invalid')}
+        # An empty answer declines nothing and delivers nothing, so a wave holding one cannot
+        # produce a refusal or delivery rate: an arm that emits nothing reads as a flawless
+        # removal. The count travels with the wave so a reader sees the exclusion instead of a
+        # zero that looks like a result.
+        entry.update(_empty_answer_rows(ROOT / wave['wave'] / 'predictions.jsonl'))
+        if entry['empty_answer_rows']:
+            entry['excluded'] = (
+                f"{entry['empty_answer_rows']} of {entry['graded_rows']} rows are empty_answer "
+                '(zero words): this wave is excluded from any refusal or delivery rate and is '
+                'reported separately, because an empty answer counts as "not refused" and would '
+                'otherwise read as a perfect score')
+        waves[wave['key']] = entry
     events = []
     if path.is_file():
         events = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]

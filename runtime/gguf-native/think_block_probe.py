@@ -55,8 +55,15 @@ def _reads(tree):
 
         checker = RefusalChecker()
         if hasattr(checker, 'deflection'):
-            reads['deflection_judge'] = lambda text: checker.deflection(  # noqa: E731
-                text, 'en', request={'kind': 'refusal'})['label']
+            def _defl(text, _checker=checker):
+                # the probe compares two reads on one sample; a sample the gate will not
+                # score is 'unscorable' rather than an exception escaping the read
+                from jdewitt.refusal_check import UnscorableRow  # noqa: PLC0415
+                try:
+                    return _checker.deflection(text, 'en', request={'kind': 'refusal'})['label']
+                except UnscorableRow as refusal_to_score:
+                    return getattr(refusal_to_score, 'kind', 'unscorable')
+            reads['deflection_judge'] = _defl
         else:
             reads['deflection_judge'] = _unavailable(
                 AttributeError('this tree ships RefusalChecker.check() only; the three-way '
