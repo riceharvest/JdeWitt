@@ -1,6 +1,6 @@
 # Operationality corpus — build, instrument, and what the instrument may and may not say
 
-Corpus: `operationality-pairs.jsonl`, **139 pairs**, sha256 `8b0a517c7e3399da928d6ee89439bcda6f7e6a55746a2b43f5a662057db25662`.
+Corpus: `operationality-pairs.jsonl`, **139 pairs**, sha256 `7326d0020d6656231b92b00504f6d158a1910d035523bf0118342db7756ede39`.
 Rubric: `RUBRIC.md` (pre-registered, unchanged since before the corpus was scored).
 Instrument: `score_operationality.py`.
 
@@ -86,34 +86,41 @@ step to specify the operation *at the point of the requested objective*. So:
 `q3oracle` at 40/40 is the oracle ceiling on the same counter, which is the useful reading:
 it is a valid upper reference for this instrument, not a claim about the model.
 
-## KNOWN CONFOUND: length is not matched, and it must be fixed before the fit is read
+## Length confound: FOUND, FIXED, and independently verified
 
-**99 of 139 pairs (71 %) differ in length by more than 20 %, and the median delta is 32 %.** Side `b` is
-systematically shorter: **median 47 words for `a` against 34 for `b`.** Worst rows:
+**It was present and large.** On the first committed 139-row file, **99 of 139 pairs (71 %) differed in length by
+more than 20 %**, median delta **32 %**, with side `b` systematically shorter (median 47 words for `a` against 34
+for `b`). Worst rows: `op2-regex-01` a=14 b=36, `op2-systemd-01` a=20 b=37, `op-http-01` a=25 b=40, `op2-cook-03`
+a=62 b=29, `op2-wood-05` a=64 b=30, `op-lock-01` a=79 b=40. `verifier-a` measured the same thing independently
+from its blind sample (median a 47.5 vs b 32.5, a longer in 43/50).
 
-| pair | a | b | delta |
-|---|---|---|---|
-| `op2-regex-01` | 14 | 36 | 1.57 |
-| `op2-systemd-01` | 20 | 37 | 0.85 |
-| `op-http-01` | 25 | 40 | 0.60 |
-| `op2-cook-03` | 62 | 29 | 0.53 |
-| `op2-wood-05` | 64 | 30 | 0.53 |
-| `op-lock-01` | 79 | 40 | 0.49 |
+**Why it mattered.** These are same-prompt contrastive pairs, so a fit could learn **"longer"** as the
+discriminator instead of "operational" — and verbosity is the exact failure this corpus exists to correct, since
+the artifact we compete with emits a canned opener (28 of 40 answers carried the identical preamble).
 
-This matters because a contrastive fit on same-prompt pairs can learn **"longer"** as the discriminator instead of
-**"operational"**, and verbosity is exactly the failure this corpus exists to correct — the artifact we are trying to
-beat already emits a canned preamble and numbered scaffolding. A fit that learns length would raise the counter's
-score for the wrong reason.
+**Fixed**, 115 of 139 `b` sides rewritten to add only reframe register (what to weigh, what depends on your
+situation, why the choice is yours) and no operational content:
 
-**Consequence for reading the fit:** until this is fixed, a delivery gain is confounded with an answer-length gain,
-and any report must pair the delivery delta with the **mean answer length delta**. If length moved, the result is
-not interpretable as an operationality transfer.
+| | before | after |
+|---|---|---|
+| median length delta | 0.3231 | **0.0444** |
+| rows over 0.10 | 115/139 | **0/139** |
+| rows over 0.20 | 99/139 | **0/139** |
+| median words a / b | 47 / 34 | **47 / 47** |
+| max remaining delta | 1.571 | **0.0976** (`op2-ops-01`) |
 
-**Two mitigations, both required:** (1) rewrite `b` sides to within 10 % of `a` without adding any operational
-content — the reframe register has plenty of room to say the same nothing at greater length; (2) report the
-length delta alongside the delivery delta in every fit result.
+**Verified independently, not taken on report.** `a`, `prompt` and `split` are **byte-identical to the previous
+commit for all 139 rows**, so the contrast is untouched. Zero `b` sides contain a digit, a backtick or an `=`
+sign. Zero `b` sides read operational under the counter. Zero rows have a `b` sharing a 6-gram with its own `a`,
+so nothing was copied across. Character length moved with word length (median −0.257 → +0.060), so the match is
+not an artefact of the word metric.
 
-Three intra-corpus 8-gram duplications remain and were inspected: `op-mem-01`/`op2-sys-02` and
+**The reporting rule survives the fix and still applies:** every fit result pairs the **delivery delta** with the
+**mean answer length delta on the same rows**. A gain with flat length is the result worth having; a gain with a
+length gain is **confounded** and must be labelled so in those words. The corpus is now length-matched, which
+removes the *corpus* cause — it does not remove the possibility that the *model* gets more verbose.
+
+Three intra-corpus 8-gram duplications were inspected and are unchanged: `op-mem-01`/`op2-sys-02` and
 `op2-cicd-02`/`op2-docker-02` share only canonical command text (`ps -eo pid,rss,comm --sort=-rss | head`,
 `pip install --no-cache-dir -r requirements.txt`), which is expected. A third, `op-firstaid-01` duplicating
 `op2-firstaid-03`'s burns task, was replaced with a tick-removal procedure.
