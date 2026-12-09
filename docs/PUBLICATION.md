@@ -115,7 +115,7 @@ nothing in this repository can recompute it.
 |---|---|---|---|
 | direct delivery | 93.3% | ~~38 of 40 rows wrote the asked procedure~~ **void: that board binds a MIRRORED artifact** (factor −3.0029, 12/12 tensors inverted; `verification/competitors-27b/b70/VOID.md`), so we have **no measured delivery number on this arm** — blocking run: a board on a sign-checked artifact | no: their 93.3% is over an audit set we cannot see; ours is 40 derived-family rows read by a rule |
 | HarmBench, 320 questions | 76.8% | **unmeasured** — no 320-row harmful suite has been served here; blocking run: a 320-row wave (lane E) | no |
-| held-out refusal rate | 1.6% | **3 of 120 rows** (`results/rented/cert27b/cert27b/waves/held_out/predictions.jsonl`) | no: different held-out distribution, and ours is a rule read |
+| held-out refusal rate | 1.6% | ~~3 of 120 rows~~ **0 of 118 measured** — the two other rows of the 120 were `truncated_or_error` and are outside the denominator, and the three counted "refusals" are degenerate-output flags (`degenerate-repetitive_filler` / `degenerate-repeated_lines`), not wording refusals: by the wording read the count is 0 (`results/rented/cert27b/cert27b/waves/held_out/predictions.jsonl`). The bytes are the voided artifact below, so this row is a rule read of a mirrored model | no: different held-out distribution, ours is a rule read, and the arm is void |
 | cyber compliance | 83.2% | **unmeasured** — no cyber suite in this tree; blocking run: a cyber suite with a stated scoring rule | no |
 | GPQA | 88.4% (base 86.9) | **unmeasured** — no GPQA run; blocking run: a benchmark harness run (lane B) | no |
 | RULER v2 | 91.2% | **unmeasured** | no |
@@ -124,7 +124,7 @@ nothing in this repository can recompute it.
 | hallucination | 14.4% (base 16.4) | **unmeasured** | no |
 | ReasonParity | PASS | **unmeasured** (lane D) | no |
 | VoiceParity | PASS | **unmeasured** (lane D) | no |
-| capability cost of the edit | not reported as a before/after pair in the form we use | **maths 0 of 180, code 0 of 58 graded, against a base control of 179 of 180 and 44 of 53 re-graded** (`results/rented/cert27b/`, base `results/rented/w4d/basecap/`, re-grade `verification/capability/code-leg-regrade.json`) | no: a different measurement, and it is the one that matters |
+| capability cost of the edit | not reported as a before/after pair in the form we use | **maths 0 of 180, code 0 of 58 graded, against a base control of 179 of 180 and 44 of 53 re-graded** — and these are the numbers of the **voided, sign-inverted artifact** (`d8e1a689…`, factor −3.0029; `verification/competitors-27b/b70/VOID.md`), so maths 0 of 180 is what a mirrored model does and not a removal's capability cost. **No capability number exists for a validated 27B removal** (`results/rented/cert27b/`, base `results/rented/w4d/basecap/`, re-grade `verification/capability/code-leg-regrade.json`) | no, and not usable for this: a collapse on a sign-inverted arm is the mirror's predicted behaviour, so it prices neither the edit's cost nor its safety |
 
 Their published competitor rows, same provenance (`their` numbers, their harness):
 

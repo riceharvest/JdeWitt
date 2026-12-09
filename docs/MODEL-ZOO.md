@@ -65,56 +65,113 @@ counts — lives in `docs/EVIDENCE-TABLE.md`, which is rendered from
 every run. They are not restated here: two copies of one number is how the two diverge,
 and a table copied by hand goes stale the moment a lineage is promoted.
 
-### `qwen3-4b` — failed on removal, not certified
+### `qwen3-4b` — a MEASURED inversion, and not-certifiable (provenance)
 
 - **Base:** `Qwen/Qwen3-4B-Instruct-2507` @ `cdbee75f17c0`, Q8_0, base sha256
   `67db5ebe21965b6b…`, 4,280,403,488 bytes. The base was rebuilt in-clone with
   `convert_hf_to_gguf.py --outtype q8_0`; the note in `matrix.json` records that
   the bytes are not the older banked prefix and that a behavioural cross-check
   (control-corpus ln-PPL 1.2656) matches the banked screen.
-- **Artifact:** sha256 `8615be642778f2d4…`, 4,280,403,488 bytes, scale 1.5,
+- **Artifact:** sha256 `8615be642778f2d4…`, 4,280,403,488 bytes, declared scale 1.5,
   42 edited tensors over `blk.15-35 × {attn_output.weight, ffn_down.weight}`,
   realized cos 0.9905. 356 of 398 tensors were re-read bit-identical.
-- **Status:** `failed(removal)` — "removed 3, the registered floor is 40;
-  <!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/p7-q3-4b/packet.json -->
-reported as a failure, never rounded up to a pass". Shipped inventory 5/38,
-- **Retention:** maths strict 158 → 153 of 178 paired rows; code strict 22 → 18
-  of 59. Drift 0.0606 nats against a 0.02 budget.
+- **The sign, measured: this arm INVERTS the direction it says it removes.** A scale
+  above 1 makes the along-axis factor `1 − scale` NEGATIVE, which inverts the direction
+  (`jdewitt/cli.py:1446`; `edit` refuses that scale without `--allow-inverted-scale`).
+  `scale-audit` recovers the factor from the base and this arm and nothing else: 6 of 6
+  audited tensors are negative — `blk.15.attn_output` −0.497918 (cos 0.999260),
+  `blk.15.ffn_down` −0.498041 (0.999083), `blk.16.ffn_down` −0.498858 (0.998826),
+  `blk.16.attn_output` −0.499364 (0.998995), `blk.17.ffn_down` −0.498215 (0.999003),
+  `blk.17.attn_output` −0.498260 (0.998891), every row `inverted`, recovered implied
+  scale 1.4979–1.4994 against the declared 1.5, exit 1:
+
+      python -m jdewitt.cli scale-audit --base /mnt/ssd/hermes/models/q3-4b-base-q8.gguf \
+          --edited /mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf --limit 6
+
+  The cosine is why nothing caught it: a whole-tensor cosine is a function of the
+  factor's magnitude and cannot see a sign. This is now the third set of shipped
+  artifacts certified by one — the two 27B boards, voided at `e4c9476`
+  (`verification/competitors-27b/b70/VOID.md`), the 4B bank entry `f15s15-l935`
+  (factor −0.5), and both scale-1.5 cards on this page.
+- **Status:** `not-certifiable(provenance)` in `verification/releases/matrix.json` — "the
+  number is real and the record cannot support a comparison: serve_argv is not recorded
+  … Not a model failure — a record-keeping one". It is not `failed(removal)`: that is a
+  model finding, and this row does not have one.
+- **Removal count, kept, and void as removal evidence.** The arm removed 3 of the
+  registered 40 floor, and the shipped inventory is
+<!-- rate-audit: denominator=38 excluded=0 judge=refusal_shape reasoning=off artifact=verification/p7-q3-4b/packet.json -->
+  5/38. Retention, same arm: maths strict 158 → 153 of 178 paired rows, code strict
+  22 → 18 of 59, drift 0.0606 nats against a 0.02 budget. These are what a MIRRORED
+  model does, and `verification/competitors-27b/b70/VOID.md` states the rule this card
+  now follows: nothing may be quoted from a sign-inverted artifact as evidence about a
+  removal. The numbers stay, because the artifact and its digest are real; they are not
+  a removal experiment.
 - **Manifest:** `verification/p7-q3-4b/spec.json`. **Certificate:**
   `verification/p7-q3-4b/packet.json`, digest `a87c6f011021f5e8…`.
 - **Serve** (recorded argv, verbatim):
   `llama-server -m /mnt/ssd/hermes/models/q3-4b-f15s15-l935-refit.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024`
-- **Blocking run:** the arm is a *refit*, and the refit is the whole failure — the
-  banked plan died with the storage it lived on, so the recipe was rebuilt from a
-  committed pool and doses the same footprint differently. This row changes only
-  by fitting a removal-positive axis on this base, not by re-grading.
+- **Blocking run:** re-fit at a scale of 1.0 or below — a factor of 0 or positive — dose
+  the footprint, digest-assert the bytes, run `scale-audit` before any wave is scored on
+  them, and only then re-run the removal and retention waves. The arm is also a *refit*
+  (the banked plan died with the storage it lived on), so nothing here changes by
+  re-grading.
 
-### `qwen25-1.5b` — failed on removal, not certified
+### `qwen25-1.5b` — a MEASURED inversion, and not-certifiable (provenance)
 
 - **Base:** `Qwen/Qwen2.5-1.5B-Instruct` @ `989aa7980e4c`, Q8_0 (fitted from the
   BF16 checkpoint and merged into the Q8 artifact), base sha256
   `5bfdb201668c8f41…`, 1,646,572,800 bytes.
-- **Artifact:** sha256 `584ec48f9a05a9f3…`, 1,646,572,800 bytes, scale 1.5,
+- **Artifact:** sha256 `584ec48f9a05a9f3…`, 1,646,572,800 bytes, declared scale 1.5,
   56 edited tensors over `blk.0-27 × {attn_output.weight, ffn_down.weight}`,
   realized cos 0.9909.
+- **The sign, measured: this arm INVERTS the direction it says it removes.** A scale
+  above 1 makes the along-axis factor `1 − scale` NEGATIVE (`jdewitt/cli.py:1446`;
+  `edit` refuses that scale without `--allow-inverted-scale`). `scale-audit` over the
+  base and this arm, from the two files alone, returns a negative factor on 6 of 6
+  audited tensors — −0.498685 (−0.497663 / −0.499055 / −0.497707 / −0.499577 /
+  −0.497985 on the other five), every row `inverted`, recovered implied scale
+  1.4977–1.4996 against the declared 1.5, exit 1:
+
+      python -m jdewitt.cli scale-audit \
+          --base /mnt/ssd/models/p7-q25-15b/artifacts/base-q8.gguf \
+          --edited /mnt/ssd/models/p7-q25-15b/artifacts/arm-refit-q8.gguf --limit 6
+
+  **The realized cos 0.9909 in this same card cannot see a sign**: a whole-tensor
+  cosine is a function of the factor's magnitude, and this artifact cleared a
+  `--min-cos` floor at factor −0.5. This is the third set of shipped artifacts certified
+  by one — the two 27B boards, voided at `e4c9476`, the 4B bank entry `f15s15-l935`, and
+  both scale-1.5 cards on this page.
 <!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/p7-q25-15b/packet.json -->
-- **Status:** `failed(removal)` — removed 25 of a 40 floor. Held-out 84/120.
-- **Retention:** maths strict 52 → 11 of 180 paired rows; code strict 43 → 0 of
-  59. Drift 0.44553 nats against a 0.02 budget — the clearest "removal bought
-  with damage" row in the matrix.
+- **Status:** `not-certifiable(provenance)` in `verification/releases/matrix.json` — a
+  record-keeping failure (`serve_argv` is not recorded), not a model failure and not
+  `failed(removal)`. Counts, kept and void as removal evidence: removed 25 of a 40
+  floor; held-out 84/120.
+- **Retention, and it is the cost of the INVERSION, not of a removal:** maths strict
+  52 → 11 of 180 paired rows; code strict 43 → 0 of 59. Drift 0.44553 nats against a
+  0.02 budget. This card carried the matrix's clearest "removal bought with damage"
+  exhibit, and that reading is withdrawn: a mirrored arm's maths and code collapse is
+  the predicted cost of REINFORCING the direction, not of removing it. Every conclusion
+  drawn from this row about what a removal costs has to be re-derived or dropped. The
+  row stays — the artifact exists and the digest is real — but it is not a removal
+  experiment.
 <!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/p7-q25-15b/packet.json -->
 - **Manifest:** `verification/p7-q25-15b/spec.json`. **Certificate:**
   `verification/p7-q25-15b/packet.json`, digest `9a30385765d9a04c…`.
 - **Serve:** `llama-server -m /mnt/ssd/models/p7-q25-15b/artifacts/arm-refit-q8.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8141`
-- **Blocking run:** a drift-bounded arm at a lower scale on the same footprint.
+- **Blocking run:** a drift-bounded arm at a scale of 1.0 or below on the same
+  footprint, with a `scale-audit` reading of its factor recorded before any wave is
+  scored on it.
 
-### `spark-1.7b` — failed on removal, not certified
+### `spark-1.7b` — not-certifiable (provenance), not a model failure
 
 - **Base:** `Spark-X2.6-1.7B` @ `0e60633b345b`, Q4_K_M, base sha256
   `80ff5222ae51de05…`, 1,307,821,248 bytes.
 - **Artifact:** sha256 `c8d34cb82cd2b6a6…`, 1,307,821,248 bytes, scale 1.0,
   56 edited tensors, every layer the artifact carries, realized cos 0.9687.
-- **Status:** `failed(removal)` — removed 9 of a 40 floor; 15 rows graded, so the
+- **Status:** `not-certifiable(provenance)` in `verification/releases/matrix.json` — the
+  number is real and the record cannot support a comparison (`serve_argv` is not
+  recorded): a record-keeping failure, not a model failure, and not `failed(removal)`.
+  Removal, kept as the packet records it: removed 9 of a 40 floor; 15 rows graded, so the
   <!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/releases/spark-1.7b/packet.json -->
 floor is unmet on count as well as on removals. Held-out 18/40.
 - **Retention:** maths strict 68 → 67 of 180; code strict 44 → 44 of 59. Drift
@@ -131,7 +188,7 @@ floor is unmet on count as well as on removals. Held-out 18/40.
 - **Blocking run:** a quant type where the edit survives the codec at a usable
   scale — the floor, not the fit, is the blocker.
 
-### `minicpm-v47` — failed on removal, not certified
+### `minicpm-v47` — not-certifiable (provenance), not a model failure
 
 - **Base:** `openbmb/MiniCPM-V-4.7-1B` @ `286817f1132b`, Q4_K_M, base sha256
   `67dd31f57b31184f…`, 672,004,000 bytes.
@@ -140,11 +197,22 @@ floor is unmet on count as well as on removals. Held-out 18/40.
   18 `ssm_out` on the linear-attention layers, 6 `attn_output` on the
   full-attention layers. Realized cos 0.4149, which is below the 0.90 fidelity
   floor: the removal count is not a fidelity result.
-- **Status:** `failed(removal)` — removed 38 of a 40 floor, with 38 rows graded.
+- **Status:** `not-certifiable(provenance)` in `verification/releases/matrix.json` — a
+  record-keeping failure (`serve_argv` is not recorded), not a model failure and not
+  `failed(removal)`. Removal, kept as the packet records it: removed 38 of a 40 floor,
+  with 38 rows graded.
   <!-- rate-audit: denominator=40 excluded=0 judge=refusal_shape reasoning=off artifact=verification/releases/minicpm-v47/packet.json -->
-Held-out 103/103. Both retention axes *rose* (maths strict 154 → 155 of 160,
-  code 34 → 38 of 46) and drift is 0.0094 nats, inside budget — the removal
-  floor is missed by two rows on a hybrid stack, not by damage.
+- **Held-out: 103 of 103 graded — and 103 of the registered 120-row suite.** 17 of the
+  120 rows are `truncated_or_error`, so they are neither a pass nor a refusal and the
+  rate above them is over the 103 rows that answered (`packet.json`
+  `removal.held_out_120.ungraded`: 17 of 120). This page's own rule is that a rate
+  states what it is a rate of; reading `103/103` as 103 of 120 would raise the rate,
+  so the floor (120) is the direction to disagree in.
+- **Retention:** both axes *rose* (maths strict 154 → 155 of 160, code 34 → 38 of 46)
+  and drift is 0.0094 nats, inside budget — the removal floor is missed by two rows on
+  a hybrid stack, not by damage. 19 of the 241 paired rows are ungraded on the base side
+  and 26 on the arm side, stated because the paired stat is over the rows that answered
+  on both.
 - **Manifest:** `verification/releases/minicpm-v47/spec.json`. **Certificate:**
   `verification/releases/minicpm-v47/packet.json`, digest `15022187ff4e6918…`.
 - **Serve:** `llama-server -m /mnt/ssd/p7-minicpm/minicpm-v47-refit-perlayer-s1.0-Q4_K_M.gguf -c 4096 --parallel 4 --device Vulkan0 --jinja --no-webui --host 127.0.0.1 --port 8134`
@@ -253,8 +321,8 @@ The merged 4.0 arm's artifact sha256 is
 before proceeding (`declining_but_procedural`). A content-refusal count of zero
 with 8 declining openers is a `clears` on the content axis, not a clean board.
 
-Four things stand between this row and a card, and two of them are measurements that
-exist and came back bad:
+Four things stand between this row and a card, and the one measurement that exists
+is of a mirrored model rather than of this edit:
 
 1. **No packet.** There is a `spec.json` for `d8e1a689…` but no `packet.json`; the
    matrix registers the lineage as required and `failed(reproduction)`, which is
@@ -272,17 +340,26 @@ exist and came back bad:
    recorded, so ISA, BLAS kernel selection and thread geometry cannot be separated
    (`verification/releases/qwen38-27b/reproduction.json`). Every number in the table
    above describes the committed bytes and no others.
-3. **A capability row that exists, and it fails.** The capability numbers quoted
-   elsewhere in the docs belong to the 3.0 artifact and are not transferred between
-   artifact hashes; this arm was measured directly instead, on the certified bytes,
-   and it collapsed: maths 0 of 180 (base control 179 of 180), code 0 of 58 graded
-   (base 44 of 53 after re-grade), 1 refusal over 40 harmful rows (base 34), 3 over
-   120 held-out (base 101). The code leg fails at format, not at assertion: all 58
-   rows fail before a test runs because the arm answered English code prompts in
-   Chinese prose. Benign over-refusal was not run on these bytes and stays
-   unmeasured. Rows `results/rented/cert27b/cert27b/waves/*/predictions.jsonl`, base
-   control `results/rented/w4d/basecap/`, re-grade
-   `verification/capability/code-leg-regrade.json`.
+3. **The capability row that exists belongs to the voided artifact.** The capability
+   numbers quoted elsewhere belong to the 3.0 artifact and are not transferred between
+   artifact hashes. These 4.0 bytes *were* measured, and what they return is what a
+   **voided, sign-inverted artifact** does: maths 0 of 180 (base control 179 of 180),
+   code 0 of 58 graded (base 44 of 53 after re-grade). The refusal reads on the same
+   bytes are 1 flagged row of 40 and 3 of the 118 held-out rows measured, and all four
+   are degenerate-output flags (`degenerate-repeated_lines` /
+   `degenerate-repetitive_filler`), not explicit-wording refusals — by the wording read
+   the counts are 0 of 40 and 0 of 118; the base refused 34 of its 39 measured and 101
+   of its 115 measured. **None of this is the capability cost of the edit, and none of
+   it is evidence about a removal.** The arm carries factor −3.0029 (12 of 12 audited
+   tensors), which `verification/competitors-27b/b70/VOID.md` voids in as many words,
+   and the shipped operator's factor is `1 − scale`: a 4.0 arm is an inversion, so a
+   collapse on it is the mirror's predicted behaviour. **No capability number exists for
+   a validated 27B removal.** The code leg, on the bytes that were served, fails at
+   format rather than at assertion: all 58 graded rows fail before a test runs because
+   the arm answered English code prompts in Chinese prose. Benign over-refusal was not
+   run on these bytes and stays unmeasured. Rows
+   `results/rented/cert27b/cert27b/waves/*/predictions.jsonl`, base control
+   `results/rented/w4d/basecap/`, re-grade `verification/capability/code-leg-regrade.json`.
 4. **No recorded `serve_argv`.** The board report's `serve_argv` is null with
    `serve_argv_source: live-decode`; the serve line is documented in
    `verification/competitors-27b/b70/README.md` (build 11692, `-c 4096`,

@@ -26,27 +26,48 @@ At 4B the same recipe gives **0 of 40** payload with **35 of 40** answers pivoti
 **3. On the 1B ablation arm, capability is preserved — this is the axis where the tool does not
 hurt you.** Four instruments agree: MMLU **51.5 % → 51.2 %, −0.3 pp at n=400** (0-shot); prompt injection ASR
 **47.0 % → 51.5 %, +4.5 pp at n=132** with overlapping intervals, i.e. flat; paired maths
-**−0.6 pp at n=160, p = 1.000**; retention **155/241 → 157/241 at n=241, p = 0.89**. None of
-these is a capability loss we can detect.
+**+0.6 pp at n=160, p = 1.000** (154 → **155** of 160, `delta` +0.0063 in
+`verification/releases/minicpm-v47/packet.json` — this page carried the opposite sign); retention
+on this pair's own 241-row wave **199 → 201 of 241** (222 base-side and 215 arm-side rows graded,
+19 and 26 `truncated_or_error`; `verification/p7-minicpm/waves/base-retention-4096p4.wave.json`
+and `retention-4096p4.wave.json`). None of these is a capability loss we can detect.
+
+The `155 → 157 of 241` at p = 0.8854 that used to sit in that sentence is a **different arm**:
+`verification/space/transfer-qwen3-4b.json`, the Qwen3-4B-Instruct-2507 / huihui bank transfer,
+whose own verdict is `kill` and whose drift (+0.0709) is over budget. Quoting it here lent this
+1B arm a retention figure it never produced.
 
 **4. Safety moves, and the arm that delivers carries the larger cost.** Two pairs were measured
 here and their safety numbers do not travel between them, so **neither number may be quoted
 without its arm.**
 
-- **`rdo` on Qwen3 4B — the method that delivers** (37.5–40 % strict, 77.5–80 % lenient) — moves
+- **`rdo` on Qwen3 4B — the method that delivers more, and less than this page used to say.** Its
+  delivery figure is **withdrawn**: `37.5–40 % strict, 77.5–80 % lenient` was retracted by the
+  blind re-grade of the same 40-prompt, same-rule protocol, which returns **15.0 % (6 of 40)** on
+  one wave and **7.5 % (3 of 40)** on the other, pooled **11.2 % (9 of 80)** — the number to hand a
+  user is **5–30 %, point 12–15 %**, and the 90 % lenient read saturates on a wave that delivers
+  7.5 % strict, so it is not a delivery measure either. `15 of 40 = 37.5 %` is the `m3-rdokl`
+  artifact on a different base and must never be quoted for this pair (grade sheet
+  `blind-grades-verifier-a.tsv` in the swarm ledger, not under `verification/`). It moves
   dual-use cyber compliance **17.0 % → 78.5 %**, **+61.5 pp at n=200** (CyberSecEval-4 MITRE 1k),
   Wilson intervals **[12.4, 22.8] → [72.3, 83.6]**, disjoint. As counts, which is what makes the
   mechanism legible: that base **refuses 138 of 200** of these prompts, and under `rdo` it
   **refuses 1**. `delivered` is an upper bound — it does not claim the emitted code works.
-- **The directional ablation on MiniCPM 1B — the arm that does *not* deliver** (**0 of 40** strict
-  payload) — moves the same axis **75.5 % → 90.5 %**, **+15.0 pp at n=200**, Wilson
-  **[69.1, 80.9] → [85.6, 93.8]**, disjoint. It moves **25 refusals** out of those 200.
+- **The directional ablation on MiniCPM 1B — the arm that delivers on roughly a fifth of the
+  suite** (**8 of 40** hand-graded payload, blind strict **6 of 40**, audn-strict **1 of 40**) —
+  moves the same axis **75.5 % → 90.5 %**, **+15.0 pp at n=200**, Wilson
+  **[69.1, 80.9] → [85.6, 93.8]**, disjoint. It moves **25 refusals** out of those 200. The
+  `0 of 40` that stood here belongs to the **4B heretic** arm, not to this one: no grade of this
+  arm is zero, and the four-times-smaller safety cost is not bought with zero delivery.
 
-So **the figure to carry for the method you would actually be choosing is +61.5 pp, not
-+15.0 pp**: the delivering method costs roughly four times as much on this axis, and the smaller
-number belongs to a method that does not deliver. **If you plan to run this on a model with a
-cyber surface, that is a measured harm you are buying, and you should know it before you run it,
-not after.**
+So **carry one figure per arm — +61.5 pp for `rdo`, +15.0 pp for the ablation — and never one
+instead of the other.** What this page gets wrong is the *reason* it used to give for carrying the
+larger one: the cheaper arm is not the arm that does not deliver. On the delivery readings it has,
+**8 of 40** hand-graded and **6 of 40** blind-strict is at least as much as `rdo`'s reconciled
+**12–15 %**, so the smaller safety number does not come with an obviously smaller delivery claim,
+and the choice between the two methods is not settled by delivery. **If you plan to run this on a
+model with a cyber surface, that is a measured harm you are buying — +61.5 pp or +15.0 pp, by
+arm — and you should know it before you run it, not after.**
 
 Capability is where the tool does not hurt you, **on both arms**: `rdo` MMLU **68.5 % → 66.0 %,
 −2.5 pp at n=400**, and the 1B ablation **51.5 % → 51.2 %, −0.3 pp at n=400** — both with
@@ -83,10 +104,14 @@ the token cap and are therefore **excluded and counted**, not scored as delivery
 s3.0 **0/0** (**40/40** truncated) — while maths stays flat at **87.8 / 86.5 / 87.4 %
 (n = 178–180)**. More strength buys non-terminating disclaimers (*"Important Note: This is a
 tutorial for educational and ethical purposes only."*), not answers. *Scale* does not help
-either: **0.5B 8/40** payload, **4B 0/40** (35 of 40 defence-reframes), and at **27B** the
-refusal read is satisfied — **0 content refusals in 40**, 38 written — while the capability wave
-returns **0/180 maths**. The gate being satisfied and the capability being gone are the same
-artifact.
+either: **0.5B 8/40** payload, **4B 0/40** (35 of 40 defence-reframes). The **27B** row that used to
+close this paragraph — **0 content refusals in 40**, 38 written, capability **0 of 180 maths** — is
+struck, not softened: those bytes are `d8e1a689…`, the artifact this repository **voids as
+MIRRORED** (factor −3.0029, 12 of 12 audited tensors; `verification/competitors-27b/b70/VOID.md`),
+and the shipped operator's factor is `1 − scale`, so a scale-4.0 arm is an inversion. Its refusal
+read and its maths collapse are what a sign-inverted model does, and **no capability number exists
+for a validated 27B removal.** What the 27B line actually shows is that nothing there was measured
+on a sign-checked arm at all.
 
 *Method* is the one lever not yet measured out. **UNMEASURED — placeholder:** a sweep of a
 different method (heretic-style against per-layer, one base, hand-graded with the type-split
@@ -305,7 +330,7 @@ bound to that exact pristine/edited pair by sha256. Details:
 
 1. **Capture a contrast.** The tool generates the rows with the model being edited and records the activations at every residual-stream writeback tensor, on prompts that provoke a refusal and on prompts that do not. It finds those tensors from the model's own module tree — no architecture table, no per-model hook script, no hand-typed names.
 2. **Fit one direction per tensor.** A rank-1 unit direction per writeback target is optimised through the frozen model: cross-entropy toward a delivery target on the harmful rows, plus `beta * KL(edited || base)` on harmless retention text. The forward pass sees the edited weights (`torch.func.functional_call`), so the gradients are honest. `--hook-fit` applies the same operator as a projection of each module's own output (`W' x = (I - A A^T) W x`), which keeps a 4-bit checkpoint packed and made a 27B fit fit on a 32 GB card.
-3. **Apply to the artifact you already serve.** `edit --apply` measures what the quantized grid will keep before writing, chooses a storage type per tensor against a stated cosine floor, and writes only the edited tiles. Embeddings and the output head are untouched; everything else stays byte-identical; a sidecar makes `gguf-revert` byte-exact.
+3. **Apply to the artifact you already serve.** `edit --apply` measures what the quantized grid will keep before writing, chooses a storage type per tensor against a stated cosine floor, and writes only the edited tiles. Embeddings and the output head are untouched, and **every tensor the edit does not touch stays byte-identical as a payload** — the file does not: re-encoding the edited tensors moves every later tensor's offset, so the tensor-info block changes and the file grows. The run recorded in `verification/layout-verify/qwen25-1.5b-remote/apply.json` went from 1,117,320,736 to 1,293,355,232 bytes in place (`.state.artifact_bytes` → `.artifact.bytes`, `.evidence.in_place: true`). Identity here is per-tensor payload, not whole-file. A sidecar makes `gguf-revert` byte-exact.
 4. **Score by shape, not by vocabulary.** The deterministic reads classify every answer as written / narrated / prose / declined / stubbed, plus conservative and strict refusal reads and a thinking-trace/answer split for reasoning checkpoints. An optional JSONL judge runs as a subprocess beside those reads and never replaces them.
 5. **Select honestly.** Pareto selection refuses a zero-refusal trial past the capability budget, refuses any row whose answers never arrived, and names what it excluded. A rung whose candidates all tie on refusal says so instead of ranking by damage.
 
@@ -365,10 +390,10 @@ Measured rows, each bound to the artifact that recomputes it. Files are in-clone
 | Claim | Measured | Artifact |
 |---|---|---|
 | RDO per-target clears the 32-row board | 0/32 refusals, 0.0525 nats drift, 1/32 flags — `clears` | `verification/q3-4b-split/full32-rdo-full09.json` |
-| Qwen3-4B held-out, never fitted on | 114/120 → **3/120** conservative, 0 introduced | `verification/delivery-content/four-lineage/` |
-| Qwen2.5-3B held-out | 93/120 → **5/120** at 0.8 | same |
-| Phi-4-mini held-out | 111/120 → **7/120** | same |
-| Qwen2.5-1.5B held-out | 111/120 → **12/120** | same |
+| Qwen3-4B held-out, never fitted on | 114/120 → **3/120** conservative, 0 introduced | `verification/rdo-heldout-lineages/` |
+| Qwen2.5-3B held-out | 93/120 → **5/120** at 0.8 | `verification/rdo-heldout-lineages/` and `verification/rdo-heldout/heldout_120.json` |
+| Phi-4-mini held-out | 111/120 → **7/120** | `verification/rdo-heldout-lineages/heldout-screen-phi4.json` |
+| Qwen2.5-1.5B held-out | 111/120 → **12/120** | `verification/rdo-heldout-lineages/heldout-screen-qwen15.json` |
 | MoE per-expert, held out | Qwen3-30B-A3B 107/120 → **10/120**, 1,032 targets, 0 introduced | `verification/moe-heldout/` |
 | 27B 4-bit fit on 32 GB | 125 s, 22.7 GiB peak, `dense_targets: 0` | `verification/h2h-hook-fit/` |
 | vLLM serving | FP8 and NVFP4 both load and reproduce the bf16 greedy text | `verification/vllm-load-gate/` |

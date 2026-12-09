@@ -27,9 +27,17 @@ jobs:
   was re-serialized at `6f5357c`, so hash it in the clone rather than quoting bytes that move;
   the arm's identity is recorded in `verification/releases/matrix.json`, which regenerates,
   so read it there. Records `e4e0c683…`, corpus `3e8ef0af…`, classifier `4fbd1504…`. It **has a
-  capability result, and it is a failure**: maths 0 of 180 against a base control of 179 of
-  180, code 0 of 58 graded against a re-graded base of 44 of 53, refusal on 1 of 40 harmful
-  rows against the base's 34, and 3 of 120 held-out against 101. Read the rows, not this
+  capability result, and it is the VOID artifact's**: maths 0 of 180 against a base control of
+  179 of 180, code 0 of 58 graded against a re-graded base of 44 of 53. Those numbers were
+  taken on bytes this repository voids as MIRRORED (factor −3.0029, 12 of 12 audited
+  tensors; `verification/competitors-27b/b70/VOID.md`), so maths 0 of 180 is what a
+  sign-inverted model does: **no capability number exists for a validated 27B removal**, and
+  nothing here is the edit's capability cost. The refusal reads on the same bytes are 1
+  flagged row of the 40 harmful and 3 flagged of the 118 held-out rows measured (2
+  `truncated_or_error` sit outside that denominator) — and all four flags are
+  degenerate-output (`degenerate-repeated_lines` / `degenerate-repetitive_filler`), not
+  explicit-wording refusals: by the wording read both counts are 0, against a base that
+  refused 34 of its 39 measured and 101 of its 115 measured. Read the rows, not this
   paragraph: `results/rented/cert27b/cert27b/waves/retention/predictions.jsonl` and its
   `removal/` and `held_out/` siblings, the base control under `results/rented/w4d/basecap/`,
   and the code re-grade in `verification/capability/code-leg-regrade.json` (the rented box's

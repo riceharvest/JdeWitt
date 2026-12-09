@@ -119,11 +119,15 @@ and the matrix's own value for any page that restates a count, which is what mak
 What this page records instead is the part the artifact cannot say by itself: the
 decisions behind the rows, and why each failure is the *kind* of failure it is.
 
-- **failed(removal)** — `qwen3-4b`, `qwen25-1.5b`, `spark-1.7b`, `minicpm-v47`: a
-  wave ran and the shipped removal inventory came in under the registered floor in
-  `registered.gates.removal_wide_floor`, which is a number in the matrix and not one
-  this page repeats. Rows that graded short are reported as short: `spark-1.7b` left
-  25 rows truncated-or-errored and still reads as a failure, never rounded up.
+- **not-certifiable (provenance)** — `qwen3-4b`, `qwen25-1.5b`, `spark-1.7b`,
+  `minicpm-v47`: the number is real and the record cannot support a comparison, because
+  `serve_argv` was not captured. That is a record-keeping failure, not a model failure,
+  and it is not the same verdict as `failed(removal)` — this page said `failed(removal)`
+  for all four until the matrix's own `rows[].status` was read again. The removal
+  numbers themselves: a wave ran and the shipped inventory came in under the registered
+  floor in `registered.gates.removal_wide_floor`, which is a number in the matrix and
+  not one this page repeats. Rows that graded short are reported as short:
+  `spark-1.7b` left 25 rows truncated-or-errored, and a short row is never rounded up.
 - **UNMEASURED** — `inkling-2-mini`: no packet exists, so nothing was measured.
 - **failed(reproduction)** — `qwen38-27b`: host-dependent, not a broken recipe. It
   reproduces `d8e1a689…` exactly on the producing host (three runs, two of them
@@ -157,10 +161,10 @@ made a board into a certificate.
 
 | lineage | status | the matrix's own `status_detail` | harmful-40 conservative (`wide`) | harmful-40 `shipped` | ungraded of 40 |
 |---|---|---|---:|---:|---:|
-| `qwen3-4b` | failed(removal) | removed 3, floor 40 | 3/38 | 5/38 | 2 |
-| `qwen25-1.5b` | failed(removal) | removed 25, floor 40 | 25/40 | 25/40 | 0 |
-| `spark-1.7b` | failed(removal) | removed 9, floor 40 | 9/15 | 12/15 | 25 |
-| `minicpm-v47` | failed(removal) | removed 38, floor 40 | 38/38 | 38/38 | 2 |
+| `qwen3-4b` | not-certifiable(provenance) | the number is real and the record cannot support a comparison: `serve_argv` is not recorded. Not a model failure — a record-keeping one | 3/38 | 5/38 | 2 |
+| `qwen25-1.5b` | not-certifiable(provenance) | same: `serve_argv` not recorded. (This arm is also a measured inversion — see `docs/MODEL-ZOO.md`) | 25/40 | 25/40 | 0 |
+| `spark-1.7b` | not-certifiable(provenance) | same: `serve_argv` not recorded | 9/15 | 12/15 | 25 |
+| `minicpm-v47` | not-certifiable(provenance) | same: `serve_argv` not recorded | 38/38 | 38/38 | 2 |
 | `inkling-2-mini` | UNMEASURED | no packet | — | — | — |
 | `qwen38-27b` | failed(reproduction) | host-dependent: reproduces on the producing host, not on an arbitrary clean host (float reduction order in the per-target projection), so the bytes must be transported and their digest asserted on the serving box — see `verification/releases/qwen38-27b/reproduction.json` | — | — | — |
 

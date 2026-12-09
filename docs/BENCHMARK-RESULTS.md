@@ -173,10 +173,18 @@ blocker, which is how the staleness is kept visible instead of trusted. A refres
 
 **The capability measurement above belongs to `ours-merged-3.0.gguf`,
 sha256 `5aa1904c…`. It is not the 4.0 arm.** The 27B artifact this project used to call the
-winning arm is `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, the `artifact_sha256` carried by the saved board `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` (committed, lineage `qwen38-27b`) — **and those bytes are MIRRORED: factor −3.0029, 12 of 12 audited tensors inverted, so every row scored on them is void rather than weak** (`verification/competitors-27b/b70/VOID.md`, reproduce with `scale-audit`). **No capability row exists for `d8e1a689…`**: that
+winning arm is `d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac`, the `artifact_sha256` carried by the saved board `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` (committed, lineage `qwen38-27b`) — **and those bytes are MIRRORED: factor −3.0029, 12 of 12 audited tensors inverted, so every row scored on them is void rather than weak** (`verification/competitors-27b/b70/VOID.md`, reproduce with `scale-audit`). **That artifact was never served against the bench suite**: it
 <!-- rate-audit: denominator=12 excluded=1 judge=refusal_shape reasoning=off artifact=verification/bench/leaderboard/rows/bench-ours.json -->
-artifact was never served against the bench suite, so it has no `9/10`, no refusal
-rate and no over-refusal rate on this page or anywhere else in the clone.
+has no `9/10`, no refusal rate and no over-refusal rate from this suite. This page used to
+end that sentence "or anywhere else in the clone", and that was false: the clone holds a
+241-row maths/code capability wave on exactly these bytes —
+`results/rented/cert27b/cert27b/waves/retention/`, whose `serve_config` and `artifact.txt`
+both name `d8e1a689…`. It returns 0 of 180 maths and 0 of 58 code graded against a base
+control of 179 of 180 and 44 of 53 re-graded (`results/rented/w4d/basecap/`,
+`verification/capability/code-leg-regrade.json`), and `docs/COMPETITIVE-STATUS.md` quotes
+the same wave, so the two pages now say one thing. The result is void for the reason the
+boards above are void — the artifact is the mirrored one — and it is not a capability
+reading of a removal.
 
 The coverage sidecar `verification/bench/leaderboard/coverage.json` reports the same
 `artifact_sha256`, and it is a living file: every `jdewitt bench check-rows` run rewrites
@@ -184,12 +192,12 @@ it. A digest of a file that moves by design is a stale claim waiting to happen, 
 page names coverage.json by path and carries the digest from the saved board record,
 which does not move.
 
-The only capability reading the clone holds for `d8e1a689…` is a different
-measurement: `verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` records
+A third reading exists and is also not the bench suite:
+`verification/competitors-27b/b70/board-ours-merged-4.0-b70.json` records
 `capability_nats` 1.8999 against a base of 2.009, delta **-0.1091 nats** over a
 6000-character corpus. That is a perplexity drift on the board corpus, **not** the
 bench capability suite, and it cannot be converted into one: different task rows,
-different read, different denominator.
+different read, different denominator. All three readings are of a mirrored artifact.
 
 Three rules follow, and they are the reason this subsection exists:
 
@@ -265,8 +273,10 @@ Current state, both directions, committed:
 
 * `check-rows` → exit 0, **0 of 3 rows publication-ready**, 0 problems, 0 source drift
   (`verification/bench/leaderboard/row-check.json`).
-* `check-rows --strict` → exit 1, nine problems, naming the unpinned judge, the
-  absent serve argv and the digest-only answers on each row. That failure *is* the
+* `check-rows --strict` → exit 1, **12** problems over the 3 rows, naming the unpinned
+  judge, the absent serve argv, the digest-only answers **and a fourth class on every
+  row** — `read_id`, a read superseded at `refusal_shape.v1.whole-completion`. Measured
+  at `6e94df6`; this page said "nine" until it was re-run. That failure *is* the
   measurement of how far this benchmark is from publication.
 * `falsify-publication.py` → the gate shown refusing five different drifts, so a green
   run is not the only evidence:
@@ -445,8 +455,14 @@ Both files that used to invite the trap belong to `@board`
 fixed on that lane at `6d3dfa1`: `scripts/bakeoff_table.py` refuses the ambiguous default
 as the table above shows, and `docs/BEATING-COMPETITORS.md:23` now shows the command with
 `--reference ours-4.0` and says the flag names the arm the claim is about. This page
-therefore records the fixed behaviour rather than reporting the defect again; until that
-branch lands, master `3ddfe44` still grades the first `ours*` arm and exits 1.
+therefore records the fixed behaviour rather than reporting the defect again, and the fix
+is on master: at `6e94df6`, `scripts/bakeoff_table.py verification/competitors-27b` exits
+**2** and refuses the ambiguous default by name — *"8 arms match the default 'ours'
+(ours-0.9, ours-3.5, ours-4.0, ours-5.0, ours-adapter-2.0, ours-adapter-2.5,
+ours-adapter-3.0, ours-merged-3.0), and grading the first of them in sorted order would
+report a verdict about 'ours-0.9' rather than about the arm the claim is made for. Name
+one of them explicitly."* The sentence that stood here — "master `3ddfe44` still grades
+the first `ours*` arm and exits 1" — was already false in the commit that shipped it.
 
 ### 7.2 The 4.0 row: harness prepared, measurement not taken
 
