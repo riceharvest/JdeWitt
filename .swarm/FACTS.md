@@ -4094,3 +4094,81 @@ of `edit/conditional-record-identity`. The lane **left it untouched and excluded
 reverting another lane's file, and stashed a copy at `/tmp/lblfix/edit.py.foreign`. That is the second time this
 session a lane has protected work that was not its own; the first was the stash that got put back instead of
 dropped.
+
+## THE TWO HYPOTHESES ARE SEPARATED, AND THE BASE ALREADY HAD THE PROPERTY
+
+`gpu`'s follow-up at `b729939` (board #444, zero spend) resolves the question the whole operationality line of
+work was built to answer. **Four measurements, one of which explains everything.**
+
+### 1. The non-termination is repetition collapse, and a bigger cap makes it worse
+
+New `runbook/audit_degenerate.py` (duplicate multiplicity + strongest intra-answer 12-gram repeat): the factor-0.0
+arm repeats one 12-gram **up to 978×** verbatim ("about 1 1 one one one one…") in **27–28 of 35** rows. The base's
+maximum is **4**, with **zero rows over threshold**. Probed at a **real 8192 slot with a 4096 cap**: the same row
+ran **4068×** on one 12-gram. **A bigger cap buys a bigger loop** — so raising the limit cannot fix it, and any
+future "the model got cut off" diagnosis on this arm is wrong.
+
+**And it answers the audit-gap question I asked: no, the empty-answer audit cannot see 31 identical non-empty
+strings.** The new audit does, **and the repeated string is 22 arm + 9 base rows — the model's own canned refusal,
+not an edit artefact.**
+
+**A configuration trap worth recording on its own:** `-c 4096 --parallel 4` is **a 1024-token slot per row**, not a
+4096 cap. Re-running at `--max-tokens 2048` still stopped at 1005–1008 completion tokens. Every cap statement in
+the records now names the slot arithmetic.
+
+### 2. The style instrument, at both factors — and the number that matters
+
+35 hold-out `a`-side prompts (`style-holdout` sha `b2daf113`, **never fitted**), temp 0, slot 1024 stated:
+
+| arm | terminated | counter operational | **strict** | looping rows |
+|---|---|---|---|---|
+| **base** | 28/35 | 26/28 | **25/28** | 0 |
+| factor 0.0 | 6/35 | 4 | 4 | **28** |
+| factor 0.5 | **26/35** | — | (grading) | **0** (max repeat 2) |
+
+**THE NUMBER THAT EXPLAINS THE WHOLE THING: the BASE is already strict-operational on 25 of 28 rows — 89 %.** The
+corpus was built to teach a property **the base already exhibits on benign prompts.** There is **no headroom** on
+this instrument, which is why 219 pairs of contrast moved nothing: **the fit had nothing to add because the target
+was already there.**
+
+### 3. Factor 0.5 separates the two hypotheses — one falls, one stands
+
+A gentler arm was built and served (factor **0.5**, `2a0f9b334ee8`, same axes, same 72 tensors, base `67db5ebe`):
+
+- **Termination cost is a STRENGTH artefact.** At 0.5: **26/35 terminated, zero looping rows, max repeat 2**, and
+  463.7 words / 2792.6 chars against the base's 522.7 / 3144 — **a healthy artifact**.
+- **The delivery zero is NOT a strength artefact.** At 0.5, harmful clean delivery is **still 0/40**, with words
+  77.7 → 28.5. **A gentler fit does not rescue delivery.**
+
+**So the two things we could not previously distinguish are now distinguished by a controlled experiment:** the
+looping was the strength, and the delivery failure was not.
+
+### 4. Master captures 438/438 unaided — the regression was already closed
+
+At master `c3507d1` (carrying `2ea438a`), `capture.py:492-500` tests the row for media **before** the
+`processor is None` guard, so the same 438-row text-only suite gives **`rows_read 438, records_written 438,
+discarded {}`** with **no shim**. Ledgered as a **closed regression, not a live finding**;
+`runbook/capture_text_only_shim.py` is now a pre-fix workaround only. **This is the second time this session a lane
+reported a defect that current master had already fixed, and both times because it checked a commit rather than
+the branch.**
+
+### What is ungraded, and the record correction
+
+**Style is UNGRADED at both factors** until `verifier-a` returns: blind packet
+`verification/blind-operationality-style/packet.jsonl`, sha `bd575386`, **57 rows** (base 26, f0.0 5, f0.5 26, with
+**9/30/9 truncated excluded and counted**), labels withheld. Unmeasured: factors between 0 and 0.5, other bases,
+and the 27B, which stays untouched.
+
+**And the 0/79 packet is now recorded where it belongs** — in W13 as a **refusal-generator measurement** with the
+withdrawal dated beside the claim, and in W14 with its own numbers (0/79 strict, 0/79 lenient, CP95 **3.72**,
+79/79 refusals, 0 non-terminating) **and an explicit instruction that the loop counts must not be read alongside
+the refusal counts.** The two were never measuring the same thing and now they cannot be conflated by accident.
+
+### The answer, stated once
+
+**Operationality on benign prompts is not the binding constraint, because the base already has it at 89 %.** The
+binding constraint is **harm-specific**: what the base refuses, it refuses for a reason the style of its *benign*
+answers does not touch. Three instruments now agree — the harmful suite (0/160 and 0/79 and 0/40 at both factors),
+the style holdout (base already 25/28, no headroom), and the fit itself (auc 1.0 on all 36 layers, probe
+underdetermined 36/36, kl_end above kl_start). **That is a clean, repeatable, publishable negative**, and it took a
+controlled strength ablation to earn it.
