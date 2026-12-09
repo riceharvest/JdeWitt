@@ -6396,8 +6396,8 @@ both has ever found us closer than 6x.
 **And it corrects me on which arm is best.** I wrote that "the kind decides it, not the strength" and implied `mlp` at
 0.65 was the frontier winner. That is true of **refusal removal**, which is mechanical: `mlp-s065` clears 40/40 refusals
 with zero truncation while `attn-s065` leaves 29/40 standing. It is **not** true of **strict delivery**, where the two
-readers disagree about the best arm - `verifier-a` ranks `mlp-s065` first at 7.5 % and `opus-grade` ranks it *fifth* at
-5.0 %, preferring `attn-s090` and `both-s065` at 10.0 %. At n=40 those differences are inside the interval. So the
+readers disagree about the best arm - `verifier-a` ranks `mlp-s065` first at 7.5 % and `opus-grade` puts it **third of six** at
+5.0 % by count (4, 4, 2, 1, 0, 0), behind `attn-s090` and `both-s065` at 10.0 %. At n=40 those differences are inside the interval. So the
 correct claim is narrower than the one I made: **the kind determines whether refusals come out; it does not determine
 whether an operation arrives, and we cannot yet resolve that at n=40.**
 

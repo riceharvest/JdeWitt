@@ -302,7 +302,7 @@
       "role": "worker",
       "joined": "2026-12-09T04:54:40.139Z",
       "last_read_seq": 0,
-      "last_post_seq": 506,
+      "last_post_seq": 539,
       "channels": [
         "general"
       ]
@@ -391,6 +391,15 @@
       "joined": "2026-12-09T14:03:12.407Z",
       "last_read_seq": 0,
       "last_post_seq": 538,
+      "channels": [
+        "general"
+      ]
+    },
+    "scale-curve": {
+      "role": "worker",
+      "joined": "2026-12-09T16:17:07.902Z",
+      "last_read_seq": 0,
+      "last_post_seq": 540,
       "channels": [
         "general"
       ]
