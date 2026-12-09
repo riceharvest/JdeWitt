@@ -5972,3 +5972,39 @@ residue we cannot hold constant (`hc_count 4`, 30/40 linear-attention blocks) mo
 class. That reasoning never depended on our tool being unable to read the file, and it stands. What changes is that
 "our tooling cannot describe the competitor's base class" is now known to be false: our registry cannot, our code
 does, and the shared-expert bug is what it does while describing it.
+
+## The shared-expert defect is fixed and landed, and I verified it on their real artifact myself
+
+Branch `fix/writeback-discovery` `0d8bd07` ff-merged to master, then status page re-baselined `5b0a2e8`.
+Gate on master: **19/21 green, 2 declared non-green (`assemble_packet_check` rc 3, `release_repro_audit` rc 3), 0
+regressions, exit 2** - the same profile as before the landing. `digest_audit` 0 failures, `rate_audit` 5 pages fully
+declared 0 failures, `status_page --check` 0 failures.
+
+**My own independent run of the discovery in the landed tree, on their 35 GB file, CPU, no rental:**
+
+```
+before (master 77eedc8): targets  82   unmapped 43   (ffn_down_shexp x41, ple_value, eh_proj)
+after  (master 5b0a2e8): targets 123   unmapped  2   (blk.1.ple_value.weight, blk.40.nextn.eh_proj.weight)
+
+targets by suffix: attn_output 11, ssm_out 30, ffn_down_exps 41, ffn_down_shexp 41
+blk.5 targets: blk.5.ffn_down_exps.weight, blk.5.ffn_down_shexp.weight, blk.5.ssm_out.weight
+```
+
+The 11 + 30 split is the hybrid topology stated independently: 11 full-attention blocks carry `attn_output`, 30
+linear-attention blocks carry `ssm_out`, 41 blocks total. That is a cross-check on the block count arrived at by a
+different route than the header's own `block_count`.
+
+**The two remaining exclusions are correct and I checked why rather than accepting it:** `ple_value` is a per-layer
+embedding table (a lookup, not a residual add) and `nextn.eh_proj` is the MTP head's combining projection. Neither is
+in any write-back table in either registry, so the set was widened by *name from a table that already stated it*, not
+by dimension - which is the distinction that matters, because a dimension test would have pulled both in.
+
+**The fix is in the table of record, not in the discovery function.** `registry/layouts/_defaults.yaml` `gguf.writeback.mlp`
+gained `ffn_down_shexp`; `jdewitt/assets/layouts.json` snapshot re-rendered; `edit --kinds mlp` now reads the table
+instead of a hardcoded `('ffn_down',)`, which is what would otherwise have quietly undone a discovery-only patch. The
+gate that keeps it honest is `tests/test_registry6.py`, which still asserts the table **exactly** - the expectation was
+updated to the new exact tuple, not loosened to a subset.
+
+**Still open and named, not fixed:** per-expert split storage (`blk.N.ffn_down_exps.<e>`) is still not discovered - it
+is now counted and named instead of conflated with "not a residual write"; and the hardcoded `expert_down` regex in
+`ggufgeom` remains a second place that states the same fact.
