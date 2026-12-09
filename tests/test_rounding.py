@@ -414,8 +414,13 @@ def _edit_args(tmp_path, *extra):
     artifact = _write(tmp_path / 'edit.gguf', tensors, 'Q4_K')
     axis_file = tmp_path / 'axes.pt'
     torch.save({'axes': torch.from_numpy(np.stack([_axis(64, 1), _axis(64, 2)]))}, axis_file)
+    # `--allow-inverted-scale`: this module drives the CLI edit verb at scale 6 on purpose, to
+    # push quantized values off the codec grid, and 1 - scale = -5 INVERTS the direction. The
+    # guard refuses that by default; the tests need the over-scaled edit, so they take the
+    # permit and every byte-level assertion below is unchanged.
     return build_parser().parse_args(['edit', '--gguf', str(artifact), '--axes', str(axis_file),
-                                      '--scale', '6', '--min-cos', '0.0', *extra]), artifact
+                                      '--scale', '6', '--min-cos', '0.0',
+                                      '--allow-inverted-scale', *extra]), artifact
 
 
 def test_edit_plan_and_apply_carry_the_policy_and_the_default_stays_silent(tmp_path):

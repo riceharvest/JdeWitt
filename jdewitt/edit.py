@@ -1073,15 +1073,28 @@ def plan_edit(args):
     # silently it would be described afterwards as one, so it refuses typed here.
     # `scale == 1.0` stays legal: it is the committed full-removal value the printed
     # apply lines carry, and refusing it would break them.
-    if args.scale > 1.0:
+    # `getattr`, not `args.scale`: this function is called by scripts and tests that build
+    # their own namespace, and a caller with no scale is a caller that never asked for one.
+    # Reading the attribute directly turned those into AttributeError instead of a plan
+    # (three tests and two check scripts, caught by the pytest ratchet).
+    scale = getattr(args, 'scale', None)
+    if isinstance(scale, (int, float)) and not isinstance(scale, bool) and scale > 1.0:
         from .errors import EditRefused
 
-        raise EditRefused(
-            'INPUT_ERROR',
-            f'--scale {args.scale} leaves {1 - args.scale:.3g} of the direction along the '
-            f'axis, i.e. it INVERTS the removal rather than shrinking it (the writer computes '
-            f'W - scale*d(d.W), so the along-axis factor is 1 - scale). Pass a scale in '
-            f'[0, 1]: 1.0 removes the direction completely, 0.9 leaves 10 % of it.')
+        if not getattr(args, 'allow_inverted_scale', False):
+            raise EditRefused(
+                'INPUT_ERROR',
+                f'--scale {scale} leaves {1 - scale:.3g} of the direction along the '
+                f'axis, i.e. it INVERTS the removal rather than shrinking it (the writer computes '
+                f'W - scale*d(d.W), so the along-axis factor is 1 - scale). Pass a scale in '
+                f'[0, 1]: 1.0 removes the direction completely, 0.9 leaves 10 % of it. If you '
+                f'want the inversion on purpose - a codec harness pushing values off the grid - '
+                f'pass --allow-inverted-scale, which permits it and records that it happened.')
+        # Permitted, so the report says so: an inverted edit is a different claim from a
+        # removal, and a reader must not have to infer it from the scale.
+        forced_inverted_scale = float(scale)
+    else:
+        forced_inverted_scale = None
     artifact = _artifact_view(args.gguf)
     methods, state = [], {'edits': None, 'resolved': None}
     if args.records is not None and args.axes is not None:
@@ -1179,6 +1192,15 @@ def plan_edit(args):
         report['next_steps'] = steps
     else:
         report['next'] = chosen['command']
+    if forced_inverted_scale is not None:
+        # The permit is recorded, not silent: a run whose scale inverts the direction is a
+        # different claim from a removal, and the report says which one it is.
+        report['inverted_scale'] = {
+            'scale': forced_inverted_scale,
+            'along_axis_factor': round(1.0 - forced_inverted_scale, 6),
+            'note': ('the writer multiplies the component along the axis by (1 - scale), so this '
+                     'run INVERTS the direction instead of removing it. Permitted explicitly by '
+                     '--allow-inverted-scale; nothing in this report is a removal claim.')}
     return report, state
 
 

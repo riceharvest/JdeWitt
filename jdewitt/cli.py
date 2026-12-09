@@ -1424,6 +1424,12 @@ def build_parser():
     ed.add_argument('--shape',choices=('perlayer','shared'),default='perlayer')
     ed.add_argument('--rank',type=int,default=1)
     ed.add_argument('--scale',type=float,default=1.0)
+    ed.add_argument('--allow-inverted-scale',dest='allow_inverted_scale',action='store_true',
+        help='permit an edit whose --scale is above 1. The writer computes W - scale*d(d.W), so the '
+             'along-axis factor is 1 - scale: a scale above 1 INVERTS the direction instead of '
+             'removing it. Refused by default, because an applied inversion would afterwards be '
+             'described as a removal. This flag permits it for a codec harness and records the '
+             'inversion in the report as inverted_scale')
     ed.add_argument('--axis-space',choices=('output','input'),default='output')
     ed.add_argument('--layers',default=None,help="footprint 'a-b' (default: every discovered layer)")
     ed.add_argument('--edit-type',default='auto',help='auto: q6_k -> q8_0 -> f16, stepping on a FULL-footprint miss; or name one')
