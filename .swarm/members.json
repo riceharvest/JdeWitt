@@ -5,7 +5,7 @@
       "role": "coordinator",
       "joined": "2026-12-08T14:09:53.207Z",
       "last_read_seq": 0,
-      "last_post_seq": 541,
+      "last_post_seq": 544,
       "channels": [
         "lanea",
         "laneb",
@@ -53,7 +53,7 @@
       "role": "worker",
       "joined": "2026-12-08T17:43:05.138Z",
       "last_read_seq": 0,
-      "last_post_seq": 507,
+      "last_post_seq": 546,
       "channels": [
         "general"
       ]
@@ -345,7 +345,7 @@
       "role": "worker",
       "joined": "2026-12-09T10:35:06.333Z",
       "last_read_seq": 0,
-      "last_post_seq": 532,
+      "last_post_seq": 552,
       "channels": [
         "general"
       ]
@@ -372,7 +372,7 @@
       "role": "worker",
       "joined": "2026-12-09T12:29:22.371Z",
       "last_read_seq": 0,
-      "last_post_seq": 534,
+      "last_post_seq": 545,
       "channels": [
         "general"
       ]
@@ -400,6 +400,24 @@
       "joined": "2026-12-09T16:17:07.902Z",
       "last_read_seq": 0,
       "last_post_seq": 543,
+      "channels": [
+        "general"
+      ]
+    },
+    "fix-route-truth": {
+      "role": "worker",
+      "joined": "2026-12-09T20:09:15.516Z",
+      "last_read_seq": 0,
+      "last_post_seq": 547,
+      "channels": [
+        "general"
+      ]
+    },
+    "claim-audit": {
+      "role": "worker",
+      "joined": "2026-12-09T20:11:48.378Z",
+      "last_read_seq": 0,
+      "last_post_seq": 550,
       "channels": [
         "general"
       ]

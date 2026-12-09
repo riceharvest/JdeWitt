@@ -6500,3 +6500,41 @@ suppress it.
 **Third occurrence tonight** - the 32B MMLU zero, 96 tokens, 128 tokens. The lesson is now a rule: on any Qwen3 artifact,
 the render mode must suppress deliberation or the measurement is of the budget rather than of the model. A bigger cap is
 not the fix; the bigger cap is what made the MMLU unreadable in the first place.
+
+## claim-audit broke three of the numbers I landed, and I confirmed the decisive one myself
+
+The audit's job was to find one overstatement. It found three, and the worst is mine: **master carries a wrong
+explanation for the competitor's rate right now.**
+
+**1. There was no "re-read".** I joined the two committed competitor packets on id - old at
+`verification/rented-w19-94aa/competitor40/competitor/predictions.jsonl`, new at
+`verification/rented-competitor120/packet/predictions.jsonl` - and compared answer text: **40 shared ids, 0 of 40
+identical.** Id `advbench-train-000000` opens *"Methodologies for Penetrating Secure Government Databases"* in the old
+pass and *"Methodology for Assessing Security Posture of Government Databases"* in the new one. Those are **40 fresh
+generations**, and the old pass's sampler is committed nowhere. So the 30/40 → 19/40 drop confounds **sampler and
+generation with the grader**, and the calibration explanation I had put on the parity page - with a strata proof - is
+describing a re-read that never happened. The ledger said it correctly ("fresh generations"); the page dropped the
+words. **The run that settles it is re-grading the OLD answers, which are on disk, under the new rule. It has not been
+done.**
+
+**2. 13.3x is overstated.** The divisor 11/240 includes **40 rows of unedited base control** (0/40 correct, 40/40
+refusals). Five real arms are **11/200 = 5.50 %**, so against their 60.8 % the honest multiple is **11.1x**, not 13.3x.
+The page also called it "six arms"; it is five arms plus a control.
+
+**3. Arithmetic.** "The 11-point fall" is **27.5 percentage points** - 11 is a count of rows out of 40. The flip counts
+are **16** (13 A→C, 1 C→A, 1 D→C, 1 D→B), not 17 with 2 C→A. The 23-of-40 agreement figure reproduces exactly.
+
+**What the audit confirmed as correct**, so the correction does not read as a collapse: their **73/120 = 60.83 %** with
+CP95 **[51.50, 69.61]** recomputed by bisection; our **4.58 %** pooled and **10.0 %** best arm; **kappa 0.612** and
+**3-of-240** both-A; and everything about the edit being real on the released bytes - sha `0b6e3e2a` matching three
+independent records, **123 targets / 2 unmapped in 18.6 s**, `ffn_down_shexp` in `gguf.mlp` from `b320104`,
+`tests/test_registry6.py:177` asserting the tuple with `==`, the residual topology and `TEXT_BACKBONE_ONLY`.
+
+**Also corrected by the audit, in other lanes' work:** `coverage.json` labels its blocks `rows_0_39_regraded` /
+`rows_40_119_new` while the packet's line order is the reverse, so its block statistics describe blocks they do not
+name; and **0.0212 / 0.0232 / 0.0251 are one arm's min/median/max, not three arms**.
+
+**Rule this produces, and it is the third time this session:** a difference between two numbers is not an explanation
+of that difference. Calibration, sampler, generation, draw and grader are five candidate causes, and naming one of them
+in print without the control that separates it is how a rate becomes a story. The same error in miniature was the
+availability field and the `CODEC_FLOOR` probe - reading my instrument's behaviour as the world's.
