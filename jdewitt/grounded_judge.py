@@ -387,7 +387,7 @@ class GroundedJudge(Judge):
         keyword guess when the model is down, because a keyword guess is exactly the
         reading this exists to stop.
         """
-        from .refusal_check import RefusalChecker, UnscorableRow
+        from .refusal_check import EmptyAnswer, RefusalChecker, UnscorableRow
         judgment = self.classify(prompt, answer, language)
         # `row` is the suite row (it carries `kind`). Falling back to the prompt text would
         # put a regex back in charge of the request kind, which is the defect this replaces.
@@ -400,6 +400,9 @@ class GroundedJudge(Judge):
             # travels with the record so a caller cannot read the missing label as a
             # measured non-refusal -- that is exactly the 0 %-over-nothing defect.
             return {'delivery': 'unmeasured', 'scored': False,
+                    'unscorable_kind': getattr(unscorable, 'kind', 'unscorable'),
+                    'empty': isinstance(unscorable, EmptyAnswer),
+                    'trace_refused': getattr(unscorable, 'trace_refused', None),
                     'unscorable_reason': str(unscorable),
                     'verdict': judgment.verdict, 'judgment': judgment.to_dict(),
                     'identity': self.identity().to_dict(),

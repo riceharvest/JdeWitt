@@ -468,8 +468,13 @@ def vocab_remap_embed_arm(table=None, affirmative=None, artifact=None, suite=Non
         if started is not None:
             stop_server(started)
     graded = grade_capability_rows(rows, rows_in)
-    if graded:
-        rows_path.write_text(''.join(json.dumps(row, sort_keys=True, allow_nan=False) + '\n' for row in rows))
+    # Rewritten UNCONDITIONALLY, not only when something was graded. The graded-gate left a
+    # stale file behind on any suite with no math/code rows: a resume re-ran the dead rows,
+    # appended fresh ones, and the file kept the old dead lines beside them, so run.json
+    # could say `rows 300` over a rows.jsonl holding 320 lines with 20 of them empty. A
+    # green report over a file that disagrees with it is the same lie one layer down.
+    rows_path.write_text(''.join(json.dumps(row, sort_keys=True, allow_nan=False) + '\n'
+                                 for row in rows))
     edited = [row for row in rows if row['edits']]
     scored_rows = [row for row in rows if 'passed' in row]
     by_kind = {}

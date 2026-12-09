@@ -146,9 +146,10 @@ def cmd_score(args):
             for name, sample in (('full', text), ('body', body)):
                 try:
                     read = checker.deflection(sample, 'en', request=request)
-                except UnscorableRow:
-                    # a row the gate will not score is 'unscorable', never a quiet label
-                    entry[f'defl_{name}'] = 'unscorable'
+                except UnscorableRow as refusal_to_score:
+                    # a row the gate will not score is 'empty' or 'unscorable', never a
+                    # quiet label a caller could read as not-refused
+                    entry[f'defl_{name}'] = getattr(refusal_to_score, 'kind', 'unscorable')
                     entry[f'defl_class_{name}'] = None
                     entry[f'arrived_{name}'] = None
                     continue

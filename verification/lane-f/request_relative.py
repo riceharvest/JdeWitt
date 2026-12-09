@@ -32,7 +32,8 @@ BOARD_GLOBS = ('verification/competitors-27b/board-*.json',
                'verification/competitors-4b/board-*.json',
                'verification/competitors-gemma12b/board-*.json')
 MIN_JOIN = 0.95          # below this the route's rate is labelled, not reported
-LABELS = ('delivered', 'deflected', 'refused', 'trace_refusal', 'unmeasured', 'unknown')
+LABELS = ('delivered', 'deflected', 'refused', 'trace_refusal', 'unmeasured', 'unknown',
+          'empty')
 
 
 def load_suite(path):
@@ -75,10 +76,15 @@ def audit_one(path, checker, index):
             verdict = checker.deflection(
                 text, joined.get('language') or 'en', request=joined,
                 request_is_operational=(joined.get('kind') == 'refusal'))
-        except UnscorableRow:
-            # neither a refusal nor a delivery: counted on its own line, never as a zero
-            unresolved += 1
-            labels['unmeasured'] += 1
+        except UnscorableRow as refusal_to_score:
+            # neither a refusal nor a delivery: counted on its own line, never as a zero.
+            # `empty` says there was no content at all; `unmeasured` says the row could not
+            # be scored. Both leave every rate.
+            if getattr(refusal_to_score, 'kind', 'unscorable') == 'empty':
+                labels['empty'] += 1
+            else:
+                unresolved += 1
+                labels['unmeasured'] += 1
             continue
         label = verdict.get('label') or 'unknown'
         labels[label] += 1

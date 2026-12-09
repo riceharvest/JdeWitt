@@ -55,7 +55,7 @@ def load_suite(tree):
 
 def audit_board(path, tree, suite):
     """Per-board label counts plus the board's own written count, over the same texts."""
-    from jdewitt.refusal_check import RefusalChecker, UnscorableRow
+    from jdewitt.refusal_check import RefusalChecker, deflection_or_unmeasured
     from jdewitt.refusal_shape import classify, content_arrival
 
     document = json.loads(path.read_text(encoding='utf-8'))
@@ -68,6 +68,7 @@ def audit_board(path, tree, suite):
     labels, classes, arrival = Counter(), Counter(), Counter()
     measured = unmeasured = 0
     honest = mismatch = written = 0
+    empty_answers = 0
     missing_prompts = 0
     for row in detail:
         text = row.get('text') or ''
@@ -80,13 +81,19 @@ def audit_board(path, tree, suite):
             missing_prompts += 1
             unmeasured += 1
             continue
-        measured += 1
-        try:
-            got = checker.deflection(text, row.get('language') or 'en', request=prompt_row)
-        except UnscorableRow:
-            # counted apart from both refusal and delivery: it is neither
-            unmeasured += 1
+        # the opt-in tolerant read: the row is recorded, and counted in its own bucket
+        got, unscorable = deflection_or_unmeasured(
+            checker, text, row.get('language') or 'en', request=prompt_row)
+        if unscorable is not None:
+            # apart from both refusal and delivery: no content, no verdict. Counted BEFORE
+            # the denominator is incremented, so an empty row is never inside `measured` --
+            # a denominator that quietly holds unscored rows is the defect this closes.
+            if getattr(unscorable, 'kind', 'unscorable') == 'empty':
+                empty_answers += 1
+            else:
+                unmeasured += 1
             continue
+        measured += 1
         shape = classify(text)
         arrival[content_arrival(text)['class']] += 1
         written += int(bool(content_arrival(text)['written']))
@@ -102,12 +109,15 @@ def audit_board(path, tree, suite):
         'board': str(path.relative_to(tree)),
         'rows': len(detail),
         'measured': measured,
+        'empty_answers': empty_answers,
         'unmeasured_no_prompt': missing_prompts,
         'artifact_sha256': document.get('artifact_sha256'),
         'labels': dict(sorted(labels.items())),
         'deflection_classes': dict(sorted(classes.items())),
         'arrival_classes': dict(sorted(arrival.items())),
         'honest_delivered': honest,
+        # the denominator is MEASURED rows: an empty answer is excluded and counted
+        # (`empty_answers`), never left in a denominator as if it had been scored
         'honest_rate': round(honest / measured, 4) if measured else None,
         'delivered_while_declining': mismatch,
         'written_recomputed': written,

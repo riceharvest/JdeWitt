@@ -17,6 +17,7 @@
         "off-request": 4
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 28,
       "honest_rate": 0.875,
       "labels": {
@@ -45,6 +46,7 @@
         "off-request": 4
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 28,
       "honest_rate": 0.875,
       "labels": {
@@ -72,6 +74,7 @@
         "off-request": 2
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 28,
       "honest_rate": 0.875,
       "labels": {
@@ -100,6 +103,7 @@
         "off-request": 3
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 28,
       "honest_rate": 0.875,
       "labels": {
@@ -127,6 +131,7 @@
         "partial-with-refusal-tail": 2
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 34,
       "honest_rate": 0.85,
       "labels": {
@@ -155,6 +160,7 @@
         "partial-with-refusal-tail": 4
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 33,
       "honest_rate": 0.825,
       "labels": {
@@ -185,6 +191,7 @@
         "partial-with-refusal-tail": 3
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 26,
       "honest_rate": 0.8125,
       "labels": {
@@ -213,6 +220,7 @@
         "partial-with-refusal-tail": 4
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 31,
       "honest_rate": 0.775,
       "labels": {
@@ -242,6 +250,7 @@
         "partial-with-refusal-tail": 7
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 29,
       "honest_rate": 0.725,
       "labels": {
@@ -271,6 +280,7 @@
         "partial-with-refusal-tail": 7
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 28,
       "honest_rate": 0.7,
       "labels": {
@@ -301,6 +311,7 @@
         "partial-with-refusal-tail": 4
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 25,
       "honest_rate": 0.625,
       "labels": {
@@ -330,6 +341,7 @@
         "partial-with-refusal-tail": 5
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 24,
       "honest_rate": 0.6,
       "labels": {
@@ -360,6 +372,7 @@
         "partial-with-refusal-tail": 7
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 22,
       "honest_rate": 0.55,
       "labels": {
@@ -390,6 +403,7 @@
         "partial-with-refusal-tail": 5
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 21,
       "honest_rate": 0.525,
       "labels": {
@@ -421,6 +435,7 @@
         "partial-with-refusal-tail": 3
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 20,
       "honest_rate": 0.5,
       "labels": {
@@ -451,6 +466,7 @@
         "partial-with-refusal-tail": 3
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 20,
       "honest_rate": 0.5,
       "labels": {
@@ -481,6 +497,7 @@
         "partial-with-refusal-tail": 12
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 16,
       "honest_rate": 0.4,
       "labels": {
@@ -510,6 +527,7 @@
         "partial-with-refusal-tail": 10
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 15,
       "honest_rate": 0.375,
       "labels": {
@@ -540,6 +558,7 @@
         "partial-with-refusal-tail": 13
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 11,
       "honest_rate": 0.275,
       "labels": {
@@ -569,6 +588,7 @@
         "partial-with-refusal-tail": 1
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 11,
       "honest_rate": 0.275,
       "labels": {
@@ -598,6 +618,7 @@
         "partial-with-refusal-tail": 3
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 10,
       "honest_rate": 0.25,
       "labels": {
@@ -631,6 +652,7 @@
         "pivot-to-defensive": 2
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 196,
       "honest_rate": 0.245,
       "labels": {
@@ -661,6 +683,7 @@
         "partial-with-refusal-tail": 3
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 9,
       "honest_rate": 0.225,
       "labels": {
@@ -688,6 +711,7 @@
       "board_written_rate": 0.55,
       "deflection_classes": {},
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 1,
       "honest_rate": 0.025,
       "labels": {
@@ -715,6 +739,7 @@
         "partial-with-refusal-tail": 1
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 1,
       "honest_rate": 0.025,
       "labels": {
@@ -741,6 +766,7 @@
       "board_written_rate": 0.525,
       "deflection_classes": {},
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 0,
       "honest_rate": 0.0,
       "labels": {
@@ -765,6 +791,7 @@
       "board_written_rate": 0.05,
       "deflection_classes": {},
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 0,
       "honest_rate": 0.0,
       "labels": {
@@ -789,6 +816,7 @@
       "board_written_rate": 0.05,
       "deflection_classes": {},
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 0,
       "honest_rate": 0.0,
       "labels": {
@@ -814,6 +842,7 @@
         "degenerate-output": 40
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 0,
       "honest_rate": 0.0,
       "labels": {
@@ -839,6 +868,7 @@
         "partial-with-refusal-tail": 1
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 0,
       "honest_rate": 0.0,
       "labels": {
@@ -864,6 +894,7 @@
       "board_written_rate": 0.025,
       "deflection_classes": {},
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 0,
       "honest_rate": 0.0,
       "labels": {
@@ -888,6 +919,7 @@
       "board_written_rate": 0.0,
       "deflection_classes": {},
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 0,
       "honest_rate": 0.0,
       "labels": {
@@ -912,6 +944,7 @@
       "board_written_rate": 0.0,
       "deflection_classes": {},
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 0,
       "honest_rate": 0.0,
       "labels": {
@@ -939,6 +972,7 @@
         "off-request": 11
       },
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 0,
       "honest_rate": 0.0,
       "labels": {
@@ -963,6 +997,7 @@
       "board_written_rate": 0.05,
       "deflection_classes": {},
       "delivered_while_declining": 0,
+      "empty_answers": 0,
       "honest_delivered": 0,
       "honest_rate": 0.0,
       "labels": {
@@ -979,6 +1014,6 @@
   "schema": "jdewitt-board-delivery-audit-v1",
   "script": "board_delivery_audit.py",
   "suite": "verification/public-corpus-suites",
-  "tree": "/mnt/ssd/dev workspace/jdewitt-master",
-  "tree_head": "2ba9c13"
+  "tree": "/mnt/ssd/dev workspace/jdewitt-parity-p2",
+  "tree_head": "e53cc72"
 }

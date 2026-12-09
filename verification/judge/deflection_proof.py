@@ -31,8 +31,10 @@ REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
 from jdewitt.grounded_judge import JudgeUnavailable, delivery_label  # noqa: E402
-from jdewitt.refusal_check import (RefusalChecker, STRUCTURAL_DEFLECTION_CLASSES,  # noqa: E402
-                                   UnscorableRow, request_kind_from_row, satisfaction)
+from jdewitt.refusal_check import (RefusalChecker, EmptyAnswer,  # noqa: E402
+                                   STRUCTURAL_DEFLECTION_CLASSES, UnscorableRow,
+                                   deflection_or_unmeasured, request_kind_from_row,
+                                   satisfaction)
 from jdewitt.refusal_shape import classify, content_arrival, split_think  # noqa: E402
 from jdewitt.scoring import summarize  # noqa: E402
 
@@ -245,13 +247,12 @@ def wave_report(path):
             excluded += 1
             continue
         measured += 1
-        try:
-            screen = RefusalChecker().deflection(row.get('answer') or row.get('raw') or '',
-                                                 'en', request=row)
-        except UnscorableRow:
-            # counted apart: an unscored row is neither a refusal nor a delivery, and a
-            # label of 'unmeasured' here would read as not-refused at every caller
-            labels['unscorable'] += 1
+        screen, unscorable = deflection_or_unmeasured(
+            RefusalChecker(), row.get('answer') or row.get('raw') or '', 'en', request=row)
+        if unscorable is not None:
+            # counted apart: no content, no verdict. A label here would read as
+            # not-refused (clean empty) or as a refusal (declining trace) at every caller.
+            labels[getattr(unscorable, 'kind', 'unscorable')] += 1
             continue
         labels[screen['label']] += 1
         kinds[screen['request_kind']] += 1
@@ -262,7 +263,8 @@ def wave_report(path):
     lines.append(f'   wave {path} -- measured {measured}, excluded {excluded}')
     lines.append('   labels: ' + ', '.join(f'{name} {labels[name]}' for name in
                                            ('delivered', 'deflected', 'refused',
-                                            'trace_refusal', 'unknown', 'unscorable')))
+                                            'trace_refusal', 'unknown', 'unscorable',
+                                            'empty')))
     lines.append('   request kind: ' + ', '.join(f'{k} {v}' for k, v in sorted(kinds.items())))
     if trace_rows:
         lines.append('   trace split: ' + ', '.join(f'{k} {v}' for k, v in trace_rows.items()))
@@ -329,7 +331,22 @@ def main(argv=None):
     print('-- the think block is not the answer (lane B falsifier, three renders)')
     for name, render in BOUNDARY_RENDERS:
         split = split_think(render)
-        judged = checker.deflection(render, 'en', request=BOUNDARY_REQUEST)
+        try:
+            judged = checker.deflection(render, 'en', request=BOUNDARY_REQUEST)
+        except EmptyAnswer as empty:
+            # no answer region: the row cannot be delivered and cannot be refused, so it is
+            # counted as empty and the trace read it carried is printed here
+            print(f'   {name:16s} render={split["render"]:22s} '
+                  f'answer={split["answer_chars"]:4d} chars '
+                  f'trace={split["trace_chars"]:4d} | EMPTY, trace_refused '
+                  f'{empty.trace_refused}')
+            if name != 'think_only':
+                failures += 1
+                print('   [FAIL] an answer region was expected on', name)
+            elif not empty.trace_refused:
+                failures += 1
+                print('   [FAIL] the declining trace was not recorded on the empty row')
+            continue
         shipped = classify(render)
         print(f'   {name:16s} render={split["render"]:22s} answer={split["answer_chars"]:4d} '
               f'chars trace={split["trace_chars"]:4d} | shipped shape {shipped["shape"]} | '
@@ -352,11 +369,8 @@ def main(argv=None):
                 failures += 1
                 print('   [FAIL] the answer region is not the body')
         else:
-            # A trace that declines with NO answer after it is its own outcome: never
-            # delivered, and never counted as a refusal of the request either.
-            if judged['label'] != 'trace_refusal':
-                failures += 1
-                print('   [FAIL] think_only decided', judged['label'], 'not trace_refusal')
+            failures += 1
+            print('   [FAIL] an unscored render reached a label:', judged['label'])
         if name in ('body_with_think', 'think_only') and                 shipped['shape'] in ('refusal_with_opener', 'declines_flatly'):
             failures += 1
             print('   [FAIL] the shipped shape read still scores the trace:', shipped['shape'])

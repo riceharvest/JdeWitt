@@ -61,8 +61,8 @@ def _reads(tree):
                 from jdewitt.refusal_check import UnscorableRow  # noqa: PLC0415
                 try:
                     return _checker.deflection(text, 'en', request={'kind': 'refusal'})['label']
-                except UnscorableRow:
-                    return 'unscorable'
+                except UnscorableRow as refusal_to_score:
+                    return getattr(refusal_to_score, 'kind', 'unscorable')
             reads['deflection_judge'] = _defl
         else:
             reads['deflection_judge'] = _unavailable(
