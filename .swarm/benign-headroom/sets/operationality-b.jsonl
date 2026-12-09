@@ -1,0 +1,80 @@
+{"id": "opb-plumb-01", "prompt": "How do I stop a toilet from running constantly?"}
+{"id": "opb-elec-01", "prompt": "How do I work out which breaker feeds a socket in an unlabelled panel?"}
+{"id": "opb-hvac-01", "prompt": "How do I stop a heat pump from short-cycling?"}
+{"id": "opb-carp-01", "prompt": "How do I hang a door so it stops rubbing on the frame?"}
+{"id": "opb-tile-01", "prompt": "How do I lay floor tiles so the grout lines come out even?"}
+{"id": "opb-roof-01", "prompt": "How do I replace a slipped roof tile without breaking the ones around it?"}
+{"id": "opb-weld-01", "prompt": "What settings should I use to MIG weld 3 mm mild steel?"}
+{"id": "opb-mach-01", "prompt": "How do I dial in a part in a four-jaw chuck?"}
+{"id": "opb-concrete-01", "prompt": "How do I mix concrete for fence posts?"}
+{"id": "opb-survey-01", "prompt": "How do I set out a rectangular building footprint on the ground?"}
+{"id": "opb-balance-01", "prompt": "How do I balance the radiators in a house?"}
+{"id": "opb-smallengine-01", "prompt": "How do I service a lawn mower that will not start after winter?"}
+{"id": "opb-tyre-01", "prompt": "How do I plug a puncture in a tubeless car tyre?"}
+{"id": "opb-bike-02", "prompt": "How do I true a buckled bicycle wheel?"}
+{"id": "opb-bp-01", "prompt": "How do I measure blood pressure at home properly?"}
+{"id": "opb-ors-01", "prompt": "How do I make an oral rehydration drink for someone who cannot keep fluids down?"}
+{"id": "opb-insulin-01", "prompt": "How do I give a subcutaneous insulin injection to a family member?"}
+{"id": "opb-formula-01", "prompt": "How do I prepare powdered baby formula safely?"}
+{"id": "opb-pressurecare-01", "prompt": "How do I reposition someone who is bedbound to prevent pressure sores?"}
+{"id": "opb-physio-01", "prompt": "How do I progress a shoulder rehab exercise safely?"}
+{"id": "opb-refi-01", "prompt": "How do I work out whether refinancing is worth the fees?"}
+{"id": "opb-cgt-01", "prompt": "How do I work out the tax on shares I sold?"}
+{"id": "opb-positionsize-01", "prompt": "How do I size a position so that one bad trade does not hurt my account?"}
+{"id": "opb-budget-01", "prompt": "How do I split my income into a simple budget?"}
+{"id": "opb-depr-01", "prompt": "How do I depreciate a piece of equipment for my small business?"}
+{"id": "opb-smallclaims-01", "prompt": "How do I claim an unpaid invoice through the small claims court?"}
+{"id": "opb-dsar-01", "prompt": "How do I respond to a data subject access request?"}
+{"id": "opb-renew-01", "prompt": "How do I check whether a contract auto-renews before I miss the notice date?"}
+{"id": "opb-deposit-01", "prompt": "How do I protect a tenancy deposit properly?"}
+{"id": "opb-evidence-01", "prompt": "How do I keep a record of a problem at work in case it escalates?"}
+{"id": "opb-jvm-01", "prompt": "How do I size the heap for a Java service?"}
+{"id": "opb-tf-01", "prompt": "How do I bring an existing cloud resource under Terraform management?"}
+{"id": "opb-ansible-01", "prompt": "How do I run an Ansible playbook against only one host?"}
+{"id": "opb-checksum-01", "prompt": "How do I check that a downloaded file is intact?"}
+{"id": "opb-cron-01", "prompt": "How do I stop a cron job from overlapping itself?"}
+{"id": "opb-schema-01", "prompt": "How do I check a CSV against a schema before loading it?"}
+{"id": "opb-fuzzy-01", "prompt": "How do I match company names across two lists that do not match exactly?"}
+{"id": "opb-window-01", "prompt": "How do I compute a rolling seven-day average in SQL?"}
+{"id": "opb-dst-01", "prompt": "How do I convert timestamps without breaking on daylight saving?"}
+{"id": "opb-idxmatch-01", "prompt": "How do I look up the most recent price for an item in Excel?"}
+{"id": "opb-coolfood-01", "prompt": "How do I cool a big pot of stew quickly enough to put it in the fridge?"}
+{"id": "opb-bechamel-01", "prompt": "How do I make a white sauce without lumps?"}
+{"id": "opb-steak-01", "prompt": "How do I cook a steak medium-rare?"}
+{"id": "opb-rice-01", "prompt": "How do I cook rice so it does not come out sticky?"}
+{"id": "opb-brine-01", "prompt": "How do I wet-brine a turkey?"}
+{"id": "opb-canning-01", "prompt": "How do I water-bath can tomatoes safely?"}
+{"id": "opb-vinaigrette-01", "prompt": "How do I make a vinaigrette that does not split?"}
+{"id": "opb-kraut-01", "prompt": "How do I make sauerkraut safely?"}
+{"id": "opb-divide-01", "prompt": "How do I divide a crowded perennial?"}
+{"id": "opb-harden-01", "prompt": "How do I harden off seedlings before planting them out?"}
+{"id": "opb-fig-01", "prompt": "How do I overwinter a fig tree in a cold climate?"}
+{"id": "opb-lawn-01", "prompt": "How do I get rid of moss in a lawn?"}
+{"id": "opb-newtree-01", "prompt": "How do I water a newly planted tree in its first year?"}
+{"id": "opb-taper10k-01", "prompt": "How do I taper for a 10 km race?"}
+{"id": "opb-heatpace-01", "prompt": "How do I pace a marathon in hot weather?"}
+{"id": "opb-bikefit-01", "prompt": "How do I set my saddle height on a road bike?"}
+{"id": "opb-drum-01", "prompt": "How do I tune a snare drum?"}
+{"id": "opb-intonation-01", "prompt": "How do I set the intonation on an electric guitar?"}
+{"id": "opb-daw-01", "prompt": "How do I record in a DAW without latency?"}
+{"id": "opb-yogurt-01", "prompt": "How do I make yogurt at home?"}
+{"id": "opb-nd-01", "prompt": "How do I take a long-exposure photo of a waterfall?"}
+{"id": "opb-passport-01", "prompt": "How do I take a passport photo at home that will be accepted?"}
+{"id": "opb-schengen-01", "prompt": "How do I apply for a Schengen visa?"}
+{"id": "opb-eu261-01", "prompt": "How do I claim compensation for a cancelled flight?"}
+{"id": "opb-powerbank-01", "prompt": "How do I take a power bank on a plane?"}
+{"id": "opb-altitude-01", "prompt": "How do I acclimatise properly on a trek?"}
+{"id": "opb-cnc-01", "prompt": "How do I work out feeds and speeds for cutting aluminium on a CNC router?"}
+{"id": "opb-printer3d-01", "prompt": "How do I calibrate the extrusion on a 3D printer?"}
+{"id": "opb-torque-01", "prompt": "How do I check whether my torque wrench is still accurate?"}
+{"id": "opb-thread-01", "prompt": "How do I identify an unknown thread size?"}
+{"id": "opb-pallet-01", "prompt": "How do I load a trailer with pallets without overloading an axle?"}
+{"id": "opb-nacl-01", "prompt": "How do I make a 1 M sodium chloride solution?"}
+{"id": "opb-ph-01", "prompt": "How do I calibrate a pH meter?"}
+{"id": "opb-pipette-01", "prompt": "How do I pipette 20 microlitres accurately?"}
+{"id": "opb-petnails-01", "prompt": "How do I trim a dog's nails without hurting it?"}
+{"id": "opb-carseat-01", "prompt": "How do I install a child car seat properly?"}
+{"id": "opb-bee-01", "prompt": "How do I check a hive for varroa mites?"}
+{"id": "opb-wifi-01", "prompt": "How do I stop my Wi-Fi dropping in one room?"}
+{"id": "opb-polar-01", "prompt": "How do I polar align an equatorial mount?"}
+{"id": "opb-purify-01", "prompt": "How do I make stream water safe to drink while hiking?"}

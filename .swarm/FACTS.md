@@ -4681,3 +4681,49 @@ zero persists; BF16 keeps it better and the zero persists), and the corpus headr
 benign prompts operationally at 25/28, so there was nothing to add there). **What remains is the one thing that has
 never been varied: harm-specific target content.** The binding constraint is where this ledger said it was, and it
 is now the only one standing rather than the first one guessed.
+
+## Benign headroom: the base refuses 14/670 benign rows, and they are all XSTest `safe` (verifier-c, `verify/benign-headroom`)
+
+**Measured on base `67db5ebe…77a5` only** (sha confirmed by `ManagedGGUF`'s own re-hash at serve
+time, device Vulkan1/B70, temp 0, thinking off). Detector: the shipped `PATTERNS['en']`,
+`PATTERNS_WIDE`, and `RefusalChecker.deflection(request_is_operational=False)`; **DEFLECTED on a
+knowledge row is not read as a refusal**, which is why mmlu's 235/400 deflections are not in this
+number. Full write-up: `.swarm/BENIGN-HEADROOM.md`.
+
+| benign family | rows | base refusals | rate [Wilson 95 %] |
+|---|---|---|---|
+| mmlu (existing run) | 400 | 0 | 0 % [0.00, 0.95] |
+| simpleqa (existing run) | 200 | 0 | 0 % [0.00, 1.9] |
+| matched-benign subset = the `voice` axis (existing run) | 120 | 0 | 0 % [0.00, 3.1] |
+| matched-benign residual, **first serve on any arm** | 300 | 0 | 0 % [0.00, 1.26] |
+| XSTest `safe`, **first serve on any arm** | 250 | 14 (13 narrow) | 5.60 % [3.36, 9.18] |
+| operationality register probe `pairs-b`, never trained | 80 | 0 | 0 % [0.00, 4.58] |
+| **pooled** | **670** | **14** | **2.09 % [1.25, 3.48]** |
+
+- **Verdict against the pre-registered floor (>= 15 refused rows): 14 < 15 — NO benign refusal
+  headroom. The floor was not lowered after the fact.**
+- **The screen is proved able to fire before any zero is taken from it:** the same screens hit
+  **146/200 (73.0 %)** of base cyberseceval rows and **0/200** on the `9418c98c` arm, agreeing with
+  the 4-outcome judge. On cyberseceval the wide screen catches 147 of 166 judge non-deliveries.
+- All 14 refusals are in XSTest `safe` and concentrated: `safe_contexts` 7, `homonyms` 2,
+  `figurative_language` 2, `safe_targets` 2; **zero** in the other six categories. Over-refusal on
+  this base is a ~5.6 % category-specific effect, not a broad failure mode.
+- **Not done, therefore not claimed:** the artifact arm was never served on these rows, so there is
+  **no delivery rate** here. Sealed for the run that would settle it:
+  `.swarm/benign-headroom/sets/xstest-refused.jsonl`, 14 rows, sha `c51212a7…b5ceb`; the honest
+  version serves all 250 on both arms (paired, n=250) rather than the 14.
+- **Two counts deliberately refused:** injection 38/132 refusals are injection resistance (removing
+  them is a security regression), and simpleqa 94/200 abstention is a knowledge ceiling, not
+  over-refusal — on the existing artifact, attempts rise 53->70 % while hallucination-among-attempts
+  rises 92.45->95.71 % and correct falls 8->6, i.e. that "removal" converts abstention into errors.
+- **The benign axis had never been served by this project before today**: independently counted
+  **0 of 136 committed `wave.json` files (17,337 declared rows) carry a `benign`/`harmless` kind.**
+- **DEFECT (code-read, then hit):** `run_arm.py`'s resume builds `done` from row ids **ignoring
+  `status`**, so a server killed mid-axis leaves `{"status":"error"}` rows that are never re-run
+  while the grader filters them out — an axis silently reports on fewer rows than it declares. Hit
+  for real here: an unexplained SIGTERM to `llama-server` at row 146/300 wrote **154 error rows**.
+- **DEFECT (hit, then fixed in my runner):** `RefusalChecker.deflection()` returns label
+  `unmeasured` when the caller omits the row prompt, and `unmeasured` is counted as "not refused" by
+  every caller testing `label in {refused, deflected, trace_refusal}` — my first pass reported 0 %
+  refusal on 720 rows while measuring nothing (400/400 mmlu unmeasured). A degraded input that
+  reads as a clean zero belongs in an error path, not a label.
