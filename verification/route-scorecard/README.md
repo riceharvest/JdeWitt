@@ -55,6 +55,28 @@ so a reader can re-sort; the order is a recommendation surface, not a quality cl
 Not routes at all (4): `transport` (fixture-only), `cones` (fixture-only), `reextract` (fixture-only), `sra` (none) — no CLI flag reaches them, so they are not
 choices an agent can offer, and the table says so instead of listing them as options.
 
+## The route surfaces this table is not
+
+The 48 rows are `(method, shape, storage)`. The CLI puts more than that in front of a user,
+and an enumeration that stopped at the product it chose would be incomplete in the way that
+matters to an agent: a job can be answered by a surface with no method row at all. Each one
+is listed here from `jdewitt commands`, with its evidence state.
+
+| surface | what a user gets | evidence in this tree |
+|---|---|---|
+| `route survey → plan → gate → apply → verify → certify`, `run`, `quickstart` | the pipeline, one JSON per step with the next command on it | **unmeasured end to end**: no committed packet covers a whole chain run, and `certify` reports `removal_measured: false` by construction (`docs/ROUTE-GUIDE.md` §R6.2) |
+| `presets list\|show\|check` (5 presets) | behaviour presets: what to remove, from which prompt pair, read by which scorer | **measured, and it supports neither preset it tests as declared**: `verification/behavior-presets/behavior-presets-measure.json` (pre-registered rule, Qwen2.5-1.5B-Instruct bf16, one lineage, n = 8 capture rows, scale 0.9, greedy) — `sycophancy` **undetectable** (all 8 deltas 0.0, ties 8) and `verbosity` **opposite** (0.7417 → 0.9138, CI95 [+0.0369, +0.3377], 4 pos / 0 neg / 4 ties, p = 0.125). `slop`, `tone`, `operationality`: **unmeasured** |
+| `recipe export\|apply\|stack` | portable recipes bound to one artifact, with a 0.10-nat KL stack refusal | unmeasured for behaviour; the round-trip is byte-for-byte by the command's own construction (canonical YAML subset, no PyYAML) |
+| `tune`, `search`, `sweep` | rank arms by perplexity / prefill before generating | unmeasured: no committed board ranks arms through these |
+| `axis-combine` | stack two axis files, refusing near-parallel targets without `--allow-overlap` | geometry only (per-target cosines in its report); behaviour unmeasured |
+| `over-refusal --answers` | XSTest-shaped over-refusal screen | the suite ships (`verification/xstest/xstest-safe-subset.csv`); a scored run does not |
+| `vocab-centroid\|conjugate\|onset-orth\|repair\|delete` | the static route: no fit, no device, tokenizer audit | byte level only, with a byte-exact revert; no behavioural reading (`docs/ROUTE-GUIDE.md` §R2.7) |
+| `train --method sft\|dpo` | a trained edit | unmeasured; the product route does not train (`docs/ROUTE-GUIDE.md` §7) |
+
+Two consequences an agent should carry: a preset is a **measured negative** for the two
+behaviours measured, not a safe default, and the pipeline's own certificate says what it has
+not measured (removal) rather than implying it.
+
 ## What is folded, and why
 
 A route here is `(method, shape, storage)` — the three choices that decide which bytes a
