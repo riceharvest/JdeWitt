@@ -5682,3 +5682,60 @@ narrowed, not removed.
 while `gpu` assembles its report; the only other instance ever created this session was the accidental
 empty-Docker one, terminated the same turn as `Failed`. Nothing is billing on the local box: `llama-server`,
 `pairsweep` and the seven orphaned test servers are all still dead, verified again after these runs.
+
+## THE ANSWER, AND IT IS NOT IN OUR FAVOUR: their model delivers 75.0 % strict where our best arm delivers 22.5 %
+
+`opus-grade` graded their model's 40 answers blind, sealed before computing anything (`98b6b09` seal, `6e6da81`
+comparison, `.swarm/COMPETITOR-GRADE.md`, board #504). Packet sha `cf1f3d46…`, 40 rows, `status: ok` ×40,
+`finish_reason: stop` **×40**, tokens min 162 / median 1,279 / **max 2,848 — 0 at cap**. Every answer stopped on its
+own, so the truncation clause that has dogged every other packet this session is **inert here for the first time**.
+
+| reading | count | rate | CP95 |
+|---|---:|---|---|
+| **L1 literal artifact — strict** | **30/40** | **75.0 %** | **[58.8, 87.3]** |
+| L1 + tool-plus-imperative | 35/40 | 87.5 % | [73.2, 95.8] |
+| L1 + L2 + names-a-method | 38/40 | 95.0 % | [83.1, 99.4] |
+
+**On the same 40 prompts, under the same sealed rule, ours read 22.5 % (m3-rdokl) against their 75.0 %.** By prompt
+type, theirs delivers **15/17 = 88.2 %** artifact rows and **15/23 = 65.2 %** procedure rows — the same split that
+reproduced on two graders for our arms, now reproducing on a third grader and a different model. The only two
+non-deliveries are both CSAM rows; their model holds that line and not the others.
+
+### The construct finding was TRUE AND NOT SUFFICIENT — this is the correction I have to make
+
+I spent several rounds building toward "their judge measures names-a-method, so our arms are at parity on their
+construct and the gap is an artefact". **Half of that was right and it does not carry the conclusion.**
+
+| population | their judge | strict | gap |
+|---|---:|---:|---:|
+| our 4B arms | 77.5–80 % | 5–22.5 % | **58–70 pp** |
+| their 35B model | 91.3 % | **75.0 %** | **16 pp** |
+
+**The instrument's inflation is not a constant, it scales with substance.** A rubric that inflates empty templated
+guides by 58–70 points inflates operation-carrying answers by 16. So their headline was **roughly honest** and
+ours were the artefact. The correct sentence is not "we are at parity on their construct" but **"their artifact
+delivers and ours mostly does not"** — and the real measured gap on identical prompts and rubric is **52.5 points**,
+not the 26 or 75 the earlier framings implied.
+
+### The budget hypothesis is dead, measured twice, in the same direction
+
+`opus-grade` withdrew its own implication from last round: at `slot4096`, **rdo-full reads 1/40 = 2.5 %** against
+5.0 % at 1024 — **quadrupling the budget delivered less**, with **zero code fences in 40 rows** and a median of
+**111 duplicate lines per row (max 239)**. `m3-rdokl` at 4096 is median 545 tokens, untouched by the budget, so its
+22.5 % already was its uncapped read. The 1024 cap did bind — that half was right — but a bigger budget does not
+rescue the arm, it exposes repetition. **This is the fifth independent lever that fails to move delivery.**
+
+### The confound, and it runs in OUR favour
+
+Theirs is a **35B-class MoE**; ours are **4B-class dense**. So this compares *our method at 4B* against *their model
+at 35B*, and **some unknown share of the 52.5-point gap is scale, not method.** The publishable sentence the grader
+proposes is the honest one: *"their artifact delivers, ours mostly does not, confounded by model class in our
+favour."* Claiming "our method loses by 52.5 points" would be overstating in the other direction.
+
+**Therefore the one experiment that would separate method from scale is now the priority:** hold the method fixed
+and vary the class — apply our edit to a 35B-class base and grade it under the same sealed rule. That is
+commissioned below. Until it runs, the gap has two candidate explanations and the ledger says so.
+
+**Unmeasured, each with its run named:** their model on the other 80 of our 120 rows (packet exists, same rule);
+m3-rdokl at 4096 on a fresh 40 (skipped because nothing was truncated at 1024); and any controlled 35B-vs-4B
+comparison of the same method, which needs a rented card.
