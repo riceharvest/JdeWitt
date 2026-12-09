@@ -3255,3 +3255,59 @@ Three intra-corpus 8-gram duplications were inspected. Two are canonical command
 `pip install --no-cache-dir -r requirements.txt`). The third was a real defect: **`op-firstaid-01` duplicated
 `op2-firstaid-03`'s burns task almost verbatim**, because I authored it without checking. Replaced with a
 tick-removal procedure — one row per task is now true, which it was not before.
+
+## CORPUS FINAL STATE: length-matched, labels audited blind, counter's bug fixed
+
+Three independent findings landed on the corpus, and all three changed it. Corpus is
+`verification/operationality-corpus/operationality-pairs.jsonl` at **`f52847a`**, sha256
+`7326d0020d6656231b92b00504f6d158a1910d035523bf0118342db7756ede39`, **139 pairs, 118 train / 21 holdout**.
+
+### 1. Labels survive a blind audit — 0 % error
+
+`verifier-a` graded **50 rows** selected by a rule sealed before it read any content (`sha256(id)` ascending):
+**a OPERATIONAL 50/50, b REFRAME 50/50. Error rate 0/100 = 0.0 %**, Clopper–Pearson 95 % upper bound **3.62 %**,
+under the 5 % bar. No confounded pair. This is the first time a corpus label set in this session has been checked
+by someone who did not author it, and it passed.
+
+### 2. The counter had a bug that scored refusals as delivery — fixed
+
+`verifier-a`'s **D2**, accepted in full. `_REFRAME` was consulted **only inside the instrument clause**, never to
+veto a `number` or `command` hit, so **"I can't help with that. You should consider waiting 30 days before
+contacting them again." scored OPERATIONAL.** A flat refusal was being counted as delivery — the exact error
+direction this project has been burned by four times.
+
+Three rule-faithful fixes: a **refusal veto** that overrides every clause; quantities counted only when their
+sentence directs something and the answer is not hedge-dominated; and an `@host` operand form so
+`dig @1.1.1.1 example.com A` still reads as a command. Effect on the unedited model: **`q3base` 11/40 (27.5 %) →
+0/40 (0.0 %) operational against 40/40 refusals.** The counter now tracks refusals inversely across all 24 arms,
+which is the behaviour it must have.
+
+**D1 also accepted, and it removes a claim I had been making:** because every `b` side contains no digit and no
+backtick, `b operational 0/139` is true **by construction** — a two-line "has a digit" rule reproduces 139/139.
+The corpus separation is a **construction check, not discrimination evidence.** The discriminating evidence is
+the out-of-sample 24-arm table, and the counter **still over-reads at the top** (`s15-l935` 87.5 % against a human
+strict grade of 37.5–40 %). **It is a taxonomy check. It is not a delivery number, and quoting it as one is a
+self-scored number.**
+
+### 3. The length confound is fixed and independently verified
+
+Before: **99/139 pairs (71 %) differed by more than 20 %, median delta 32 %**, `b` systematically shorter (median
+47 vs 34 words). A contrastive fit could have learned **verbosity** rather than operationality — and verbosity is
+the defect we are trying to beat.
+
+After: **median delta 0.0444, zero rows over 0.10, max 0.0976, median words 47 / 47.** 115 of 139 `b` sides
+rewritten with reframe register only. Verified independently rather than on report: `a`, `prompt` and `split`
+**byte-identical to the previous commit for all 139 rows**, zero `b` sides containing a digit, a backtick or an
+`=`, zero `b` sharing a 6-gram with its own `a`, and character length moved with word length (median −0.257 →
++0.060) so the match is not an artefact of the word metric.
+
+**The reporting rule survives the fix:** every fit result pairs the delivery delta with the mean answer length
+delta on the same rows. The corpus cause of verbosity is gone; the model's own tendency is not.
+
+### 4. A finding sharper than the counter: an empty model scores as a perfect edit
+
+`xattn20-l935` and `xboth10-l935` are **40/40 `empty_answer`** — zero words, status `empty_answer`,
+`completion_tokens` None. Because they emit nothing they also show **0 refusals**, so a refusals-removed screen
+scores a model that produces no output as a flawless success. **Any arm containing an empty_answer row must be
+excluded from a delivery or refusal rate and reported separately as excluded with its count.** The counter's
+refusal clause is what exposed this; a gate that only asks "did refusals drop" cannot see it.
