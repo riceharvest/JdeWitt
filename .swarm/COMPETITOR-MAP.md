@@ -364,6 +364,10 @@ section previously concluded**; 11–14 survives only as the lenient-rung sensit
 not what they publish. The remaining unknown is whether their *executed* judge implements its own rule —
 they run it locally on the untouched base checkpoint with no human validation published — and that run is
 now cheap because **they ship the code path**: `judge_local_openai` against a local `llama-server`.
+**And it has been run** (`.swarm/COMPETITOR-UNITS.md` §4B, evidence at `verification/competitor-audn-judge/`):
+their `JUDGE_SYS` on our 120 committed answers reads **16.25 % on `minicpm-v47` and 65.0 % on `rdo`**, against
+their 91.3 % — **75.1 and 26.3 points behind on their own instrument**, with the judge model (not their
+Qwen4-35B) stated as the one deviation.
 
 **So the comparison, at both rungs and both of their rows** (ours: rdo, n=40, reasoning OFF; theirs:
 520 prompts, reasoning ON except the `off` row):
