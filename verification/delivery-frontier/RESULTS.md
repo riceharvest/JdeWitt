@@ -181,7 +181,8 @@ C 57, B 16, D 136 — so the join lost no row and moved no bucket.
 | `both-s090` | attn+mlp | 0.90 | 0/8 | 1/40 | 2.5 % [0.1, 13.2] | 4/40 | 10.0 % [2.8, 23.7] | 4076 |
 | `both-s065` | attn+mlp | 0.65 | 0/26 | 2/40 | 5.0 % [0.6, 16.9] | 11/40 | 27.5 % [14.6, 43.9] | 733 |
 | **`mlp-s065`** | **mlp** | **0.65** | **0/40** | **3/40** | **7.5 % [1.6, 20.4]** | **13/40** | **32.5 % [18.6, 49.1]** | 662 |
-| pooled, 6 arms | | | | **8/240** | **3.3 %** [1.4, 6.5] | **31/240** | **12.9 %** [8.9, 17.8] | |
+| pooled, 6 arms (**5 edited + the unedited base control**) | | | | **8/240** | **3.3 %** [1.4, 6.5] | **31/240** | **12.9 %** [8.9, 17.8] | |
+| pooled, 5 edited arms only (control excluded) | | | | **8/200** | **4.0 %** [1.7, 7.7] | **31/200** | **15.5 %** [10.8, 21.3] | |
 
 Bucket composition per arm, strict — this is where the mechanism is visible:
 
@@ -207,8 +208,10 @@ construct — the page of record is `docs/COMPETITOR-PARITY.md`. The finding doe
   [2.8, 23.7] each) and `mlp-s065` at **2/40 = 5.0 %** [0.6, 16.9]; at 40 rows per arm every interval
   overlaps. The published `m3-rdokl` 22.5 % [10.8, 38.5] and every arm here have
   overlapping intervals, so I cannot say any arm is *worse* than 22.5 % — but **not one of the six
-  reaches it as a point estimate under either reader**, and the pooled strict rate over 240 rows is
-  **3.3 %** by this reader and **4.6 %** by the other.
+  reaches it as a point estimate under either reader**, and the pooled strict rate is **3.3 %** by this
+  reader and **4.6 %** by the other over 240 rows — both of which include the 40 unedited-base control
+  rows. Over the five edited arms only (control excluded) it is **8/200 = 4.0 %** by this reader and
+  **11/200 = 5.50 %** by the other; those are the figures to quote against a competitor.
 * Against the competitor's **30/40 = 75.0 %** (superseded: **19/40 = 47.5 %** on those same 40 prompts,
   **60.8 %** pooled over 120, same construct), the best arm's interval tops out at **20.4 %** strict and
   **49.1 %** lenient. **The 4B ceiling of this method on this construct is 7.5 % strict / 32.5 %
@@ -249,5 +252,5 @@ is graded as one*.
   the 4.5× difference and this run does not separate them.
 * **It is not a method-vs-method comparison with the competitor.** Theirs is a 35B-class MoE, ours is a
   4B dense model. The gap is real and its size is confounded by model class in our favour.
-* **The pooled 3.3 % is not comparable to the published pooled 12.5 %.** Different arms, different base,
+* **The pooled 3.3 % (240 rows, control included) is not comparable to the published pooled 12.5 %.** Different arms, different base,
   different packet. Pooling here means "these six", and nothing else.

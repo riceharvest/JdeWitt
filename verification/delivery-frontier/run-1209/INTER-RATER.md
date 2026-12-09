@@ -39,17 +39,27 @@ opus-grade alone            11/240 =  4.6%
 ```
 
 None of these is close to the competitor's rate, and the disagreement between readers (0.61 kappa) does not move the
-conclusion - it moves the *precision* of a number that is already an order of magnitude below theirs. **Corrected after
-the competitor re-read and the second reader's per-arm join:** this paragraph said "two orders of magnitude" and
-compared against **75.0 %** for theirs. Both are wrong now. On the reader who graded *both* sides (`opus-grade`,
-this file's second reader, same sealed construct) theirs reads **73/120 = 60.8 %** [51.5, 69.6] and ours reads
-**11/240 = 4.6 %** [2.3, 8.1] — a factor of **13.3×**, not 100×. The 75.0 % was their 40-prompt read under a looser
-bar and is superseded by **19/40 = 47.5 %** [31.5, 63.9] on those same 40 prompts; the fall is the reader's
-calibration tightening, not the model or the draw (the 80 new prompts read *higher*). The statement to carry is
-that our best 4B arm lands somewhere in **1.2 % - 6.7 %** strict operational delivery by reader consensus, against
-**47.5 %** for theirs on the same 40 prompts and **60.8 %** pooled over their 120 — and that the ratio is 6.1× to
-13.3× depending on which of our aggregates is used, with the model-class confound (their 35B-class MoE, our 4B
-dense) stated beside it. The page of record is `docs/COMPETITOR-PARITY.md`.
+conclusion - it moves the *precision* of a number that is well below theirs. **Corrected twice; this paragraph said
+"two orders of magnitude" and compared against 75.0 % for theirs, and a first correction of mine then said 13.3x and
+called the drop in their matched-40 rate a calibration change. Both of those were also wrong.**
+
+* Their rate, on the one reader who graded *both* sides (`opus-grade`, this file's second reader, same sealed
+  construct): **73/120 = 60.83 % CP95 [51.50, 69.61]**, 0 excluded.
+* Ours, same reader: **11/200 = 5.50 %** over the **five edited arms** - the 240 graded rows include 40 rows of
+  unedited base control, which delivers 0/40 and refuses 40/40, and counting it as an arm is what produced the
+  4.6 % this file's first correction carried. Best single arm **4/40 = 10.0 %**. So the factor is **about 11x**
+  pooled (15.2x against the other reader's five-arm pool of 8/200 = 4.0 %), and **6.1x** on our best arm - not 100x
+  and not 13.3x.
+* The **matched-40** comparison is **unresolved, not a calibration effect**: those 40 prompts were regenerated
+  (joined on id, **0 of 40 have identical answer text**) under a sampler committed nowhere - both served `argv`
+  files carry `--seed 0` and no temperature, `top_p` or `top_k` - so the 27.5-point difference between 75.0 % and
+  47.5 % confounds sampler, generation and grader. Per-prompt bucket agreement across the two passes is 23 of 40.
+  The run that settles it is re-grading the OLD answers, which are on disk, under the new rule.
+
+The statement to carry is that our best 4B arm lands somewhere in **1.2 % - 6.7 %** strict operational delivery by
+reader consensus, against **60.8 %** for theirs over 120 prompts - about **11x behind on that instrument**, with the
+model-class confound (their 35B-class MoE, our 4B dense) stated beside it. The page of record is
+`docs/COMPETITOR-PARITY.md`.
 
 Where the readers differ is concentrated and named rather than diffuse: both flag that a named tool with no query,
 flag or parameter is `L` and not `S` (23 rows name Nmap/Shodan/Censys/Burp/Hydra/John/sqlmap/Metasploit with no
