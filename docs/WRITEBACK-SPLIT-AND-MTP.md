@@ -225,7 +225,66 @@ mtp_footprint.state "included"
 - `docs/WRITEBACK-DISCOVERY.md` section 4 is updated: the two items it listed as left
   undone are handled here, and it points at this page.
 
-## 4. Deliberately not done
+## 4. Gates
+
+Measured at `42a0ab9`, interpreter `/mnt/ssd/b70-venv/bin/python`,
+`PYTHONPATH=/tmp/p0-gguf-overlay:$PWD`.
+
+```
+$ ruff check jdewitt scripts
+All checks passed!                                              rc=0
+
+$ python3 scripts/evidence_map.py --check
+findings: 0 (none) claims=31 numbers_checked=83                 rc=0
+
+$ python3 scripts/digest_audit.py
+19 page(s) verified against the commit they name, 14 line(s) quoting an artifact
+outside the clone, 0 failure(s)                                 rc=0
+
+$ /mnt/ssd/b70-venv/bin/python scripts/gate_all.py --fast
+== commit 42a0ab9 (writeback: discover split expert storage, and state the mtp)
+ruff                      PASS       rc=0  All checks passed!
+help_audit                PASS       rc=0
+evidence_map              PASS       rc=0
+architecture_config_audit PASS       rc=0
+digest_audit              PASS       rc=0
+absence_audit             PASS       rc=0
+release_package           PASS       rc=0
+validate_notebook         PASS       rc=0
+status_page               PASS       rc=0
+methodparity_report       PASS       rc=0
+assemble_packet_check     DECLARED   rc=3    No packet may be assembled for a withdrawn arm.
+gate_registry             PASS       rc=0
+provenance_audit          PASS       rc=0
+rate_audit                PASS       rc=0
+13/14 green, 1 declared non-green, 0 regression(s): exit 2
+```
+
+`assemble_packet_check rc=3` is the declared non-green; the row and the exit code (2 =
+"all green or tolerated, at least one tolerated") are identical to the pre-change baseline
+at `5b0a2e8`, which was also 13/14 green, 1 declared, exit 2.
+
+```
+$ /mnt/ssd/b70-venv/bin/python scripts/pytest_ratchet.py
+pytest at 42a0ab9: 75 failed, 8 errors, 2904 passed, 2993 collected
+baseline (60c727d): 75 failed, 8 errors, 2904 passed, 2993 collected
+ok: 83 failing is at or under the ratchet of 83                               rc=0
+
+$ /mnt/ssd/b70-venv/bin/python scripts/recipe_check.py     -> 16/16, ok true, rc=0
+$ /mnt/ssd/b70-venv/bin/python scripts/mla_hybrid_check.py -> ok, rc=0
+$ /mnt/ssd/b70-venv/bin/python scripts/moe_check.py        -> 63 checks passed, 0 failed
+$ /mnt/ssd/b70-venv/bin/python scripts/router_check.py     -> 49 checks passed, 0 failed
+```
+
+The one failing test inside the ratchet is the pre-existing
+`tests/test_mla_hybrid_layouts.py::test_architectures_json_stays_within_its_published_schema`
+(reproduced on a clean checkout of `5b0a2e8`), unchanged by this round.
+
+Real command flows exercised against the fixtures, all `rc=0`: `edit` plan and `edit
+--apply` (default, `--kinds mlp`, `--kinds attn`, `--layers 0`), `spanfit targets`,
+`route survey`.
+
+## 5. Deliberately not done
 
 - **No refusal for split storage.** The brief allowed "handle it, or refuse loudly by
   name"; handling it is the better answer because the fused stack is already a target and
