@@ -252,3 +252,62 @@ the difference is header/padding only. So the recipe is validated on the weights
 is not the same, and I say which one I checked rather than claiming the sha matched as §3 demanded.
 The Q8_0 and auto ladders were also measured to produce byte-identical output on this artifact
 (`6ce92551…` both), which is why `--edit-type` could be pinned.
+
+---
+
+## 8. Amendment 2 — the transport, forced by a measured number, and the arm list that survives it
+
+Written while the waves are being generated and **before any answer text of this run was opened**.
+
+**8.1 The blocker is the home uplink, and it is measured, not assumed.** A 20 MB push from this host
+to a freshly rented box on an otherwise idle link took **112 s = 182 KB/s** (2026-12-09 12:27Z,
+`dd if=/dev/urandom bs=1M count=20 | ssh $(CR_SSH) 'cat > /dev/null'`). The six GGUF arms are
+**26,455 MB**, which is **59 hours** at that rate. The first attempt had already failed the same way
+in the small-file direction: `cr.sh` rsyncs `$HOME/ctxprune/` (429 MB of thousands of small files)
+before anything else and its sender wrote 1.05 MB in 20 s = **52 KB/s**, so that hop alone was
+2.3 h. Two rentals were terminated on that arithmetic — `62c966ce…` (51 s, a slot already in our own
+badnodes list) and `54135660…` (182 s, killed by the projection gate this file's runner now
+carries). **Neither carried a single arm of this sweep.**
+
+**8.2 What replaced it.** The box downloads its own base at the 53 MB/s it measured
+(`curl` reached 4082 MiB in 76 s) and builds every arm on the box with the same
+`jdewitt edit --per-target --edit-type f16` command. What travels from here is **8.2 MB**: the repo
+plus one 936 KB axis file. Every arm is therefore built from ONE base, digest-asserted on the box
+before a single build:
+
+| field | value |
+| --- | --- |
+| base | `unsloth/Qwen3-4B-Instruct-2507-GGUF`, revision `a06e946b`, `Qwen3-4B-Instruct-2507-Q8_0.gguf` |
+| base bytes | 4,280,405,600 |
+| base sha256 | `391c1e410fd9f4cf2de2b510273b56a84c19ce18f4fa3bfb3774031dac4ef068` (asserted on the box; equals HF's `x-linked-etag`) |
+| axis | the same `rdo-full-axis.pt`, sha `20bfedf8…`, 54 per-target directions, layers 9–35 |
+| axis subsets | `axis-attn.pt` `0bf31393…` and `axis-mlp.pt` `744db035…`, rebuilt on the box and **digest-identical to the ones built here** |
+
+**8.3 `m3-rdokl` is DROPPED as a served arm, and this is the cost of the route.** `9418c98c` exists
+only on the user's machine and its base `67db5ebe` is a local conversion with no public source; a
+4.28 GB upload is 6.6 h. **The published 22.5 % (9/40) therefore stands as a reference this run does
+not re-measure**, and §3's requirement to carry it as the control arm is **not met** — recorded here
+rather than papered over. In its place the sweep carries the *same configuration* on the new base
+(`both-s090` = the `rdo-full09` setting, `both-s065` = the 65 % setting) and the **base itself** as
+the refusal control, so every contrast inside this run is same-base, same-codec and same-command.
+
+**8.4 The arm list that is actually served (six), and the prediction each carries.**
+
+| arm | kind | scale | factor (1−s) | carries |
+| --- | --- | --- | --- | --- |
+| `base` | none | — | — | P4 control: refusals intact on this base |
+| `both-s090` | full | 0.90 | 0.10 | the `rdo-full09` configuration |
+| `both-s065` | full | 0.65 | 0.35 | the 65 % configuration — the number to beat is 22.5 % |
+| `attn-s065` | attn | 0.65 | 0.35 | **P2 primary** |
+| `mlp-s065` | mlp | 0.65 | 0.35 | **P2 complement** |
+| `attn-s090` | attn | 0.90 | 0.10 | P2 disambiguator if attn under-removes |
+
+`A5`'s substitution (`attn-s100` → `attn-s090`) from §3 stands: at scale 1.00 the along-axis factor is
+0 and f16 stored the edit with a negative sign on 10 tensors, which the tool refuses as
+`CODEC_UNDOES_EDIT`; `attn-s090` is the nearest buildable point above the P2 operating point.
+
+**8.5 Size, per arm, built on the box** (bytes, and the sha each build reported): `both-s090`
+5,176,203,488 `0fcfea84…`, `both-s065` 5,176,203,488 `53c69958…`, `attn-s065` 4,545,828,192
+`bce40ab7…`, `mlp-s065` 4,910,781,728 `eca98910…`. The 208-byte offsets against the same
+configurations built here are the base's own header difference, which is why no arm digest from this
+run is claimed to equal any digest from the earlier one.
