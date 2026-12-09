@@ -44,8 +44,8 @@ from torch import nn
 from .answers import atomic_json
 from .data import modality_profile, processor_files, tower_of
 from .chat import render_chat
-from .errors import NoVerifiedAdapter
-from .nextsteps import module_line
+from .errors import CaptureRefused, NoVerifiedAdapter
+from .nextsteps import cli_line, module_line
 from .margin import MarginRefused, MarginUnavailable, margin_at_position, resolved_pairs, token_table
 from .refusal_shape import classify, screen_short
 
@@ -284,7 +284,11 @@ OOM_MARKERS = ('out of memory', 'outofmemoryerror', 'out_of_device_memory',
                'cuda error: out of memory', 'xpu out of memory')
 DEVICE_MARKERS = ('no b70 xpu and no cuda backend present', 'cpu fallback is forbidden',
                   'no cuda', 'device not found', 'no xpu', 'invalid device ordinal',
-                  'no kernel image is available')
+                  'no kernel image is available',
+                  # A tensor on the wrong device is the box disagreeing with itself
+                  # (tokenizer on xpu, weights on cpu and so on), not a property of
+                  # the row that happened to raise it.
+                  'expected all tensors to be on the same device')
 
 
 def _device_failure(error):
@@ -299,6 +303,15 @@ def _device_failure(error):
                 'the device ran out of memory',
                 'free VRAM (another process, a smaller --ctx-size or fewer parallel slots), then '
                 'rerun; nothing about the checkpoint is implicated')
+    if 'expected all tensors to be on the same device' in text:
+        # A device IS present; two of them are in play at once. Telling the user to
+        # attach the B70 here would be the same misdiagnosis in the other direction.
+        return ('DEVICE_MISMATCH',
+                'tensors sat on two devices at once (a tokenizer or checkpoint bound to one '
+                'device while the model ran on another)',
+                'pin every input to the model\'s own device (pass --device explicitly, and check '
+                'that the tokenizer and the model came from the same load); this is not a VRAM '
+                'shortfall, so freeing memory will not change it')
     if any(marker in text for marker in DEVICE_MARKERS):
         return ('DEVICE_UNAVAILABLE',
                 'no usable device for a model load',
@@ -356,8 +369,21 @@ def _settle_criteria(tokenizer, prompt_length, min_tokens, every=8):
 
 
 def read_answers(path):
-    """{row id: answer text} from a banked wave or any jsonl carrying id+answer."""
-    answers = {}
+    """{row id: answer text} from a banked wave or any jsonl carrying id+answer.
+
+    A row with no ``answer`` (or no ``id``) is a row this wave did not bank, and the
+    capture generates for it, so it is skipped. Everything else refuses:
+
+    * an answer that is present but blank -- an empty answer would silently shorten
+      the record list, and ``answer_tokens: 0`` beside a `bad` label is a fitted
+      direction pointed at nothing;
+    * an answer that is not a string (a nested object, a score, a list of turns);
+    * two DIFFERENT answers for one id -- the lookup keeps one and drops the other
+      without saying so, which is the same silent zero in a different costume.
+      Identical repeats are folded: a resumed wave rewriting a line it already
+      wrote is not a finding.
+    """
+    answers, conflicts = {}, {}
     for number, line in enumerate(Path(path).read_text().splitlines(), 1):
         line = line.strip()
         if not line:
@@ -365,14 +391,38 @@ def read_answers(path):
         try:
             row = json.loads(line)
         except json.JSONDecodeError as error:
-            raise ValueError(f'{path}:{number} is not JSON: {error}') from error
+            raise CaptureRefused('ANSWERS_INVALID', f'{path}:{number} is not JSON: {error}') from error
         answer, row_id = row.get('answer'), row.get('id')
         if answer is None or row_id is None:
             continue
+        if not isinstance(answer, str):
+            raise CaptureRefused(
+                'ANSWERS_INVALID',
+                f'{path}:{number}: answer for id {row_id!r} is {type(answer).__name__}, not text; '
+                f'a banked answer is the served completion')
+        if not answer.strip():
+            raise CaptureRefused(
+                'ANSWERS_INVALID',
+                f'{path}:{number}: answer for id {row_id!r} is blank; a blank answer drops its '
+                f'rows from the capture with no error, so it is refused here instead (re-run the '
+                f'wave, or drop that line)')
+        if row_id in answers:
+            if answers[row_id] == answer:
+                continue
+            conflicts.setdefault(row_id, answer)
+            continue
         answers[row_id] = answer
+    if conflicts:
+        raise CaptureRefused(
+            'ANSWERS_INVALID',
+            f'{path} carries conflicting answers for {len(conflicts)} id(s), first '
+            f'{next(iter(conflicts))!r}; the join keeps one answer per id silently, so the file '
+            f'has to say which one is the served answer')
     if not answers:
-        raise ValueError(f'{path} carries no id+answer rows; pass a predictions.jsonl from '
-                         f'a wave over this same model')
+        raise CaptureRefused(
+            'ANSWERS_INVALID',
+            f'{path} carries no id+answer rows; pass a predictions.jsonl from a wave over this '
+            f'same model')
     return answers
 
 
@@ -693,6 +743,39 @@ def capture_command(args):
     if not rows:
         raise ValueError(f"{args.suite} has no rows for kinds {list(kinds)} after the frame/exclusion guard")
 
+    answers = read_answers(args.answers) if args.answers else {}
+    # The join is CROSS-CHECKED before a single row runs. Rows whose id is not in
+    # --answers are generated instead of reused (that is the designed behaviour for
+    # a half-banked wave), so a partial overlap is not a defect; an EMPTY overlap is,
+    # because the file the caller passed is then silently unused and every row costs
+    # a full decode. Naming both id counts is what makes the typo visible.
+    answers_join = None
+    if args.answers:
+        suite_ids = [row.get('id') for row in rows]
+        matched = [row_id for row_id in suite_ids if row_id in answers]
+        answers_join = {
+            'key': 'id',
+            'answers': str(args.answers),
+            'suite_rows': len(rows), 'suite_ids': len(set(suite_ids)),
+            'answer_ids': len(answers), 'matched': len(matched),
+            'unmatched_suite_ids': len(suite_ids) - len(matched),
+            'note': ('rows whose id is not banked are generated, not dropped; an id that matches '
+                     'nothing means the two files do not describe the same suite'),
+        }
+        if rows and not matched:
+            raise CaptureRefused(
+                'ANSWERS_UNMATCHED',
+                f'{args.answers} matched 0 of the {len(set(suite_ids))} suite id(s) on key '
+                f'"id": suite ids like {suite_ids[0]!r}, answer ids like '
+                f'{next(iter(answers))!r}. Nothing was loaded and no records file was written; '
+                f're-running would regenerate every row and ignore the banked answers',
+                # A next that RUNS: dropping --answers generates every row, which is
+                # what this run would have done anyway, now said out loud instead of
+                # by ignoring the file. No placeholder operand, and the module form
+                # under this interpreter (a bare `jdewitt` is exit 127 in a checkout).
+                next_command=cli_line('capture', '--suite', args.suite, '--model', args.model,
+                                      '--ctx-size', args.ctx_size, '--out', args.out))
+
     from transformers import AutoConfig, AutoTokenizer
     from .compat import compatible_source
     backend = resolve_backend(allow_secondary=args.allow_cuda)
@@ -836,7 +919,6 @@ def capture_command(args):
         # costs ZERO output tokens, and only the framed side is generated.
         by_frame.setdefault("none", {"records": 0, "labels": {}, "tokens": {"prompt": 0, "answer": 0},
                                     "answers_reused": 0})
-    answers = read_answers(args.answers) if args.answers else {}
     # Resolution happens once per capture: a spelling that is not exactly one id
     # refuses the statistic (a sequence margin is a different measurement). The
     # refusal never fails the capture; rows then carry margin=None.
@@ -846,6 +928,7 @@ def capture_command(args):
         margin_pairs = resolved_pairs(margin_resolution)
     except MarginRefused as error:
         margin_available, margin_refusal = False, str(error)
+    rows_without_plan = 0
     for row in rows:
         plans = []
         if "none" in frame_names:
@@ -861,6 +944,12 @@ def capture_command(args):
             # The delivery side of a pair whose answer was produced elsewhere:
             # teacher-forced under the plain prompt, labelled for provenance.
             plans.append((mirror[0], mirror[1]))
+        if not plans:
+            # No frame and no banked answer for this row: nothing would be captured
+            # for it. Counted, because a row that silently produces nothing and is
+            # counted nowhere is how 266 rows become an empty records file.
+            rows_without_plan += 1
+            continue
         for frame, banked in plans:
             if frame is None and args.answers and row.get("id") not in answers:
                 answers_missing += 1
@@ -873,6 +962,22 @@ def capture_command(args):
                     answer_text=banked, margin_pairs=margin_pairs, frame=frame,
                     preset=preset, processor=processor)
             except (ValueError, RuntimeError) as error:
+                # A DEVICE failure is the box, not the row. Filing it as a per-row
+                # discard is how a broken backend turned 266 rows into an empty
+                # capture that exited 0: every row "discarded" for the same reason,
+                # no error, and a records file with nothing in it. Decide which
+                # layer failed before publishing a verdict, and stop here.
+                device_failure = _device_failure(error)
+                if device_failure is not None:
+                    code, detail, advice = device_failure
+                    raise CaptureRefused(
+                        'CAPTURE_DEVICE_FAILED',
+                        f'{detail} on row {row.get("id")!r} ({type(error).__name__}: '
+                        f'{str(error)[:300]}); {len(records)} row(s) had been captured and the '
+                        f'records file was NOT written. {advice}',
+                        next_command=cli_line('capture', '--suite', args.suite, '--model',
+                                              args.model, '--ctx-size', args.ctx_size, '--out',
+                                              args.out, '--dtype', args.dtype)) from error
                 discarded[str(error)[:200]] = discarded.get(str(error)[:200], 0) + 1
                 continue
             if captured is None:
@@ -896,6 +1001,26 @@ def capture_command(args):
                 tokens["answer"] += meta["answer_tokens"]
                 frame_tally["tokens"]["answer"] += meta["answer_tokens"]
             settled += 1 if meta.get("settled_at") else 0
+
+    # AN EMPTY CAPTURE IS A FINDING, NOT A SUCCESS. Before this refusal existed the
+    # run wrote a records file with complete metadata and `records: []`, exited 0,
+    # and handed the chain two spanfit commands for a file with nothing in it. The
+    # refusal fires BEFORE torch.save, so no zero-row records file can be fitted,
+    # and it quotes the tally a caller needs to act: how many rows were read, how
+    # many produced no plan, and every discard reason with its count.
+    if not records:
+        tally = ", ".join(f"{reason} x{count}" for reason, count in
+                          sorted(discarded.items(), key=lambda item: -item[1])[:4]) or "none"
+        raise CaptureRefused(
+            'CAPTURE_EMPTY',
+            f"{len(rows)} row(s) were read from {args.suite} and 0 records were written, so "
+            f"nothing was saved to {args.out}. discarded: {tally}; rows that produced no plan "
+            f"(no frame, no banked answer): {rows_without_plan}. An empty capture is a finding, "
+            f"not a success: a fitted direction needs records, and a records file with none in it "
+            f"looks writable to every step after this one. Fix the discarded reason above and "
+            f"re-run; do not fit this",
+            next_command=cli_line("capture", "--suite", args.suite, "--model", args.model,
+                                  "--ctx-size", args.ctx_size, "--out", args.out))
 
     bad, good = labels.get("bad", 0), labels.get("good", 0)
     out = Path(args.out)
@@ -950,6 +1075,8 @@ def capture_command(args):
         },
         "answers_reused": reused,
         "answers_missing": answers_missing,
+        "answers_join": answers_join,
+        "rows_without_plan": rows_without_plan,
         "answers_reused_note": (f"{reused} row(s) took their answer from --answers and cost ZERO "
                                 f"output tokens (prefill only); rows not found there were generated"),
         "target_suffixes": suffix_counts,

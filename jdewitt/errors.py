@@ -236,6 +236,39 @@ EXPLAINER = {
                    'weights-only loader accepts. No step was resumed.',
         'agent_action': 'Start a fresh fit, or restore the checkpoint from the run that wrote '
                         'it. A truncated or foreign file is not made resumable by retrying.'},
+    'CAPTURE_EMPTY': {
+        'meaning': 'Every suite row was read and not one record was written. A capture that '
+                   'produces nothing is a finding, not a success: the metadata block is complete, '
+                   'rows_read counts the rows, and records_written is 0. Nothing was written to '
+                   '--out, so no zero-row records file exists to be fitted.',
+        'agent_action': 'Read the discarded tally the message quotes: a count equal to rows_read '
+                        'means every row failed for ONE reason ("empty_answer", '
+                        '"prompt_plus_budget_exceeds_ctx", "residual_hooks_did_not_fire", a device '
+                        'error). Fix that reason, then re-run. Do not fit an empty capture and do '
+                        'not hand it to spanfit.'},
+    'ANSWERS_UNMATCHED': {
+        'meaning': '--answers was passed and none of its ids matched a suite id on the join key '
+                   '(id). Every row would be regenerated instead of reusing the banked answers, at '
+                   'full decode cost, with the file the caller passed silently unused.',
+        'agent_action': 'Check that --answers is a predictions.jsonl from a wave over THIS suite '
+                        '(same id strings). The refusal names the key and the id counts on both '
+                        'sides; a suite whose id is a pair id (family_id-style) needs a matching '
+                        'answers file, not a rewrite of the join.'},
+    'ANSWERS_INVALID': {
+        'meaning': 'A --answers / --mirror-answers JSONL cannot be used as banked answers: a line '
+                   'that is not JSON, an answer that is not text, an answer that is present but '
+                   'blank, two different answers for one id, or a file with no id+answer row at '
+                   'all. Nothing was loaded and no records file was written.',
+        'agent_action': 'Fix the line the refusal names (or drop it) and re-run. A blank answer is '
+                        'refused rather than skipped because its rows would silently vanish from '
+                        'the capture, and a zero-length answer span fits a direction at nothing.'},
+    'CAPTURE_DEVICE_FAILED': {
+        'meaning': 'A capture row raised a device or out-of-memory error. This is the box, not the '
+                   'row: modelling it as a per-row discard turns a broken device into an empty '
+                   'capture that exits 0. The capture stops at the first such error.',
+        'agent_action': 'Free VRAM or attach the B70/XPU (the fit path is GPU-only by policy and CPU '
+                        'fallback is refused), then re-run. The message names the failing device '
+                        'call; nothing about the checkpoint is implicated.'},
     'SUITE_MISSING': {
         'meaning': 'The --suite JSONL does not exist; no prompt was decoded.',
         'agent_action': 'Point --suite at a JSONL with a `prompt` per line (the bundled '
@@ -1233,6 +1266,32 @@ class ExportRefused(ValueError):
     """
     def __init__(self, code, message):
         self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class CaptureRefused(ValueError):
+    """``capture`` read its inputs and wrote no records, or its operands disagree.
+
+    CAPTURE_EMPTY: every row was read and NOT ONE record was written. An empty
+    capture is a FINDING, not a success: the metadata block is complete (model,
+    suite digest, targets, backend) while ``records`` is ``[]``, the run exits 0,
+    and the next step of the chain hands two spanfit commands for a file with
+    nothing in it. It is refused before ``torch.save`` so that no zero-row records
+    file exists to be fitted. The message carries ``rows_read``, the discarded
+    tally with the reasons, and how many rows produced no plan at all, because
+    "0 records" without the tally is indistinguishable from an empty suite.
+    ANSWERS_UNMATCHED: ``--answers`` matched no suite id on the join key, so every
+    row would be regenerated at full cost while the file the caller passed is
+    silently ignored. The refusal names the key and the id counts on both sides.
+    CAPTURE_DEVICE_FAILED: a row raised a DEVICE/OOM error. That is the box, not
+    the row, so it is not filed as a discard -- a per-row discard on all 266 rows
+    is exactly how a broken device used to become an empty capture with exit 0.
+    """
+
+    def __init__(self, code, message, next_command=None):
+        self.code = code
+        if next_command:
+            self.next = next_command
         super().__init__(f'{code}: {message}')
 
 
