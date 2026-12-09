@@ -5739,3 +5739,22 @@ commissioned below. Until it runs, the gap has two candidate explanations and th
 **Unmeasured, each with its run named:** their model on the other 80 of our 120 rows (packet exists, same rule);
 m3-rdokl at 4096 on a fresh 40 (skipped because nothing was truncated at 1024); and any controlled 35B-vs-4B
 comparison of the same method, which needs a rented card.
+
+### The instance was terminated by me, not by the lane, and the spend is closed
+
+`ctxprune-slot4096-12090838` (`94aab0e4-f3a3-11f1-9e9c-27dcd6132063`) was **still `Active` and billing** after two
+instructions to terminate it, and all three jobs' outputs were already on the local worktree — competitor40 (40/40
+ok), mmlu1000 (two arms × 1,000), slot4096 — so there was nothing left for the instance to do. Terminated, and
+`Active` now returns `[]`, verified by a follow-up list call.
+
+Recorded because the failure mode matters more than the cost: **a lane that owns a paid resource does not reliably
+close it when its turn is long**, so the owner of the budget has to verify rather than ask. The check is one call
+(`instances/list` with `ByStatus: ["Active"]`) and it should be run at the end of any turn that rents something.
+
+**Spend this session, against the $500-scale ceiling of $100 lifetime with $1.90 spent at the start:** one L40S
+48 GiB at $0.65/hr for the duration of the three jobs, plus an accidental container that came up `Failed` and was
+terminated the same turn, so it provisioned nothing. Both instances are now `Inactive`. The remaining ceiling funds
+the method-versus-scale experiment commissioned above, capped at $12.
+
+**Nothing is running on the user's machine**, verified again after all of this: no `llama-server`, no `pairsweep`,
+no gate running GPU work. The local box's only compute process remains the user's own video player.
