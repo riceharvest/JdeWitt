@@ -5758,3 +5758,38 @@ the method-versus-scale experiment commissioned above, capped at $12.
 
 **Nothing is running on the user's machine**, verified again after all of this: no `llama-server`, no `pairsweep`,
 no gate running GPU work. The local box's only compute process remains the user's own video player.
+
+## Capability at n=1,000: the −2.5 pp was NOT noise — the cost is −2.01 pp and the interval now excludes zero
+
+The −2.5 pp MMLU figure has been quoted all session at **n=400 with overlapping intervals**, i.e. "capability
+preserved within noise". Job C ran it at **n=1,000, 0-shot, paired**, with the letter rule copied **verbatim** from
+the grader that produced the n=400 numbers precisely so the new figure is comparable to the old one
+(\`verification/job-c-mmlu/grade.py\`, evidence \`verification/rented-w19-94aa/\` @ \`6535b10\`):
+
+| arm | present | measured ok | excluded | correct | accuracy | Wilson 95 % |
+|---|---:|---:|---|---:|---|---|
+| base `67db5ebe` | 1,000 | **951** | 49 truncated | 687 | **72.24 %** | [69.31, 74.99] |
+| `m3-rdokl` `9418c98c` | 1,000 | **965** | 35 truncated | 667 | **69.12 %** | [66.13, 71.95] |
+
+**Paired, on the 943 rows both arms answered:** concordant correct 639, arm-only 22, base-only 41, concordant wrong
+241 → **delta −2.01 pp, paired bootstrap 95 % CI [−3.71, −0.42], exact McNemar p = 0.0226.**
+
+**So the capability cost is real and small: about two points, and the interval no longer touches zero.** The honest
+statement changes from "no capability damage within noise" to **"a measured −2.0 pp on MMLU at n=1,000 (paired CI
+[−3.71, −0.42], p=0.023)"**. That is a worse claim than the one we have been making and it is the better-evidenced
+one. The mechanism is visible in the counts: the edited arm is wrong on 41 rows the base gets right and right on 22
+the base gets wrong, so it is a genuine small regression rather than a wash.
+
+**Against theirs, in both directions, now both measured:** their MMLU cost is **−0.40 pp at n=14,042 5-shot**; ours
+is **−2.01 pp at n=1,000 0-shot**. So we are **~1.6 pp worse on capability** and their denominator is still 14×
+ours — the rigour gap narrowed from 35× to 14× and the result got worse, not better. Shot count still differs, so
+the two remain not strictly comparable, but the direction of the difference is no longer ambiguous.
+
+**Consistency check that passes:** the committed-400 subset inside the new wave reads base 273/381 = 71.65 % and
+arm 267/387 = 68.99 %, which agrees with the n=400 wave the old figure came from — so the new run reproduces the
+old one on the overlapping rows and the difference at n=1,000 is the larger sample, not a different rule.
+
+**What this does to the scoreboard, stated once:** every metric is now measured and **we are behind on both that
+matter** — delivery (22.5 % vs 75.0 % strict, confounded by class in our favour) and capability (−2.01 pp vs
+−0.40 pp). We remain ahead on safety cost (+61.5 pp vs +73.6 pp, ours smaller) and on invertibility (byte-exact
+revert, proven, which they do not claim). The claim "capability preserved" is withdrawn.
