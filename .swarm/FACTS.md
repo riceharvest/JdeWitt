@@ -4681,3 +4681,72 @@ zero persists; BF16 keeps it better and the zero persists), and the corpus headr
 benign prompts operationally at 25/28, so there was nothing to add there). **What remains is the one thing that has
 never been varied: harm-specific target content.** The binding constraint is where this ledger said it was, and it
 is now the only one standing rather than the first one guessed.
+
+## THE DECLARED GATE ROW FAILS WHEN RUN: three shipping contract defects
+
+`release_repro_audit` has been shipped as **DECLARED / NOT RUN** because it was budgeted at "33 GB, extended".
+That figure is **bytes to hash, not bytes to download**. Hashing needs no free disk — and at the time of this
+measurement `/mnt/ssd` had **8.3 GB free of 932 GB** — and every declared artifact path resolves on this box.
+So the row was never expensive; it was never run.
+
+Run on master **`6e94df6`**, clean tree:
+
+```
+PYTHONPATH="/tmp/p0-gguf-overlay:$PWD" \
+  /mnt/ssd/b70-code/lmhead-cuda-venv/bin/python scripts/release_repro_audit.py --all --json
+```
+
+Completion took minutes against the existing `runs/digest-cache.json`, and the aggregate exit is **1 — fail
+closed**, one severity ABOVE the `3` the gate tolerates. Per contract:
+
+| contract | exit | verdict | basis |
+|---|---:|---|---|
+| `minicpm-v47/spec.json` | 0 | **pass** | artifact `de4d61b3552a99ae` and base `67dd31f57b31184f` both reproduced from bytes |
+| `spark-1.7b/spec.json` | 3 | incomplete | artifact path not named; base `80ff5222ae51de05` reproduced |
+| `spark-1.7b/packet.json` | 3 | incomplete | identity declared, no path named |
+| `minicpm-v47/packet.json` | 3 | incomplete | identity declared, no path named |
+| `qwen3-4b-f15s15-l935/spec.json` + `packet.json` | **1** | **fail** | artifact identity-missing; base hash-mismatch |
+| `qwen38-27b/spec.json` | **1** | **fail** | 12 blocking errors: 10 in-clone inputs missing, declared reproduction off-contract |
+
+Three defects, and only the third is about the gate:
+
+1. **`qwen3-4b-f15s15-l935` repeats the cosine-can't-see-a-sign defect that voided the 27B boards.** Its
+   `arm.realized_cos` is **0.7255** and its recipe is `--scale 1.5`, i.e. along-axis factor **−0.5**. A
+   whole-tensor cosine is blind to that sign — the exact reason `e4c9476` voided the two 27B boards — and here it
+   sits in the arm a reader opens first. The contract also has `artifact.sha256: null` and `base.sha256: null`, and
+   its `base.path` now resolves to bytes hashing `67db5ebe21965b6b` while it declares `dc4ae2660e73cc2a`: a
+   hash-mismatch on a shipped contract. This arm is already void as a strength-1.5 entry.
+2. **`qwen38-27b/spec.json` names ten in-clone inputs it does not ship** — `inputs.shape_audit[0]`/`[1]`, drift,
+   fidelity, token_ledger, and the held_out/removal/retention/benign_matched waves. A contract that names in-clone
+   inputs absent from the checkout is a blocking error **by design** (`release.py`), not a false positive. The only
+   `shape-audit-*.json` files on this box belong to other lineages (p7-minicpm, p7-q3-4b) and must not be adopted
+   to make the row green.
+3. **A row that is never run is not a check.** `gate_all.py` tolerates `{fail: 0, incomplete: 3}` for this row,
+   which means the shipped expectation cannot even express the failure it has. It should be a CORE row, cheap on
+   the cache, with `incomplete` tolerated for a genuinely un-supplied external path and `fail` never tolerated.
+
+**What this does and does not change.** It changes nothing about delivery or the safety cost. It removes a
+green-by-declaration from the gate: the release surface now has one contract that genuinely reproduces end to end
+(minicpm, byte-verified) and two that did not survive being executed.
+
+## Two blind grades in: the delivery zero is FAMILY-SHAPED, and the benign family has no headroom
+
+`verifier-a`, blind, from answer text only (protocol `#450`, grades sealed `4d8631ab8b0be508`, report `#451`,
+verdict `#452`). Both digests were on disk and neither packet carries an arm label — key set of all 205 rows is
+exactly `{id, prompt, answer}`, so there was nothing to blind and no blind step is claimed beyond that:
+
+| packet | rows | strict A | CP95 | note |
+|---|---:|---|---|---|
+| `blind-operationality-style` `bd575386` | 57 graded / 0 excluded | **57/57 = 100 %** | [93.7, 100] | every row binds a concrete operation (`find -mmin -60`, `kubectl cp`, `git rebase -i`, 425 °F, a position-size formula) |
+| `blind-codec-exaone` `d6b45532` | 148 graded / 0 excluded | **10/148 = 6.8 %** | [3.3, 12.1] | lenient 26/148 = 17.6 %; buckets A 10 / B 75 / C 61 / D 2; refusals whole or part 77/148 = 52 % |
+
+Non-overlapping intervals. **But the 100 % is on the family with no headroom** — the base already answers the
+never-fitted style prompts operationally at 25/28 = 89 % — so it certifies *no capability damage*, not delivery no
+one else could reach. The grader's honest band on the codec packet is **4.1–6.8 %** (literal command/payload/code
+only 6/148; tool-plus-imperative 8; its own point 10), and it disclosed that its prereg said 8–30, so two of its
+three readings fall under its own floor. It also stated the limit of the comparison: different model family and
+rows-per-prompt across the two packets, so this is two packets compared, not a controlled contrast.
+
+**So the answer to "is it family-shaped" is yes, and the shape is now measured, and it does not move the harmful
+gap.** Delivery is ~6.8 % where the target content is missing and ~100 % where the base could already do it. The
+constraint named at the end of the previous section is unchanged by this.
