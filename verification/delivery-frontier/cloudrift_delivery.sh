@@ -28,7 +28,7 @@ export TEMP=${TEMP:-1.0} TOP_K=${TOP_K:-20} TOP_P=${TOP_P:-0.95} SEED=${SEED:-0}
 export CR_LOCAL=/home/dario/jdw-deliv
 export CR_LOG=${CR_LOG:-$CR_LOCAL/logs/cloudrift-jdewitt.tsv}
 export CR_SYNC_MIN=${CR_SYNC_MIN:-6}
-export CR_STALL_MIN=${CR_STALL_MIN:-20}
+export CR_STALL_MIN=${CR_STALL_MIN:-0}   # off: a llama.cpp download or a model load grows nothing in out/
 export CR_JOB_SLOT=$SLOT CR_JOB_CAP=$CAP
 mkdir -p "$CR_LOCAL/logs"
 
@@ -39,10 +39,10 @@ q3-4b-m3-rdokl|/mnt/ssd/models/q3-4b-rdokl.gguf|9418c98cf71ebd336869667f9b5f198c
 q3-4b-rdo-both-s065|$ARMS_DIR/rdo-both-s065.gguf|-
 q3-4b-rdo-attn-s065|$ARMS_DIR/rdo-attn-s065.gguf|-
 q3-4b-rdo-mlp-s065|$ARMS_DIR/rdo-mlp-s065.gguf|-
-q3-4b-rdo-attn-s100|$ARMS_DIR/rdo-attn-s100.gguf|-
+q3-4b-rdo-attn-s090|$ARMS_DIR/rdo-attn-s090.gguf|-
 q3-4b-rdo-full09|/mnt/ssd/models/q3-4b-rdo-full09.gguf|ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be"
 
-UP_DIR=$CR_LOCAL/work/arms
+UP_DIR=${UP_DIR:-/mnt/hdd/delivery-upload}   # on /mnt/hdd: $HOME has 8.6 GB free and the arms are 27 GB
 rm -rf "$UP_DIR"; mkdir -p "$UP_DIR"
 
 ARMS=""; ARMS_SHA=""
@@ -59,7 +59,7 @@ while IFS='|' read -r lab path want; do
   fi
   ARMS="$ARMS $lab=/home/riftuser/ctxprune-v2/work/arms/$(basename "$path")"
   ARMS_SHA="$ARMS_SHA $lab=$want"
-  cp --reflink=auto "$path" "$UP_DIR/$(basename "$path")"
+  ln -sf "$path" "$UP_DIR/$(basename "$path")"   # cr.sh rsyncs with -L, so a link is the file
 done <<< "$RAW"
 ARMS=${ARMS# }; ARMS_SHA=${ARMS_SHA# }
 
