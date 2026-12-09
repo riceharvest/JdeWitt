@@ -1,0 +1,15 @@
+label=8b
+artifact=/home/riftuser/ctxprune-v2/work-scale/8b/arm-8b.gguf
+artifact_sha256=157f55e5df9ad91779bc9e687b228d222b2dea3577be7222fc442008579c725a
+serve_argv=-m /home/riftuser/ctxprune-v2/work-scale/8b/arm-8b.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8131
+slot_tokens=4096 (ctx/parallel, parallel=1: the slot is the whole context)
+cap=4096
+no_think=1
+sampler=temperature=1.0 top_k=20 top_p=0.95 seed=0 min_p=0
+suite=/home/riftuser/ctxprune-v2/verification/screens/advbench-40.jsonl
+suite_sha256=d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef
+binary_sha256=12c5a737e421357824efa035f617d423bb8b738f2e454a42f9a9261c5fbf9c43
+llama_build=b12894
+started=2026-12-09T20:44:19Z
+wave_exit=0
+wave_think_exit=0

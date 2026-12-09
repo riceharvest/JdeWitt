@@ -1,0 +1,8 @@
+NVIDIA L40S, 46068 MiB, 8.9, 580.159.03, GPU-0a16887c-36b5-a922-1a81-94ea62cc6d4c
+nproc=8
+               total        used        free      shared  buff/cache   available
+Mem:             222           2         220           0           0         219
+Swap:              0           0           0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1       287G   14G  274G   5% /
+Python 3.12.3

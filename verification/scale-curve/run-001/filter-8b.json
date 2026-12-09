@@ -1,0 +1,17 @@
+{
+ "source": "/home/riftuser/ctxprune-v2/work-scale/8b/axis-full-8b.pt",
+ "source_sha256": "8e86d91794694a007fe526075946ce7fd12e974d5e26bd53c558f50c8b043357",
+ "out": "/home/riftuser/ctxprune-v2/work-scale/8b/axis-mlp-8b.pt",
+ "out_sha256": "26393405dcb70d3dedd10f8171eb5853d0ef32d115509726f840ea7c25ab480f",
+ "kind": "mlp",
+ "kept": 27,
+ "kept_by_kind": {
+  "mlp": 27
+ },
+ "dropped": 54,
+ "layers": [
+  9,
+  35
+ ],
+ "note": "the kept set is the edit map --kinds would have produced on an --axes --per-target route; see this file's docstring for the silent no-op that makes it necessary"
+}
