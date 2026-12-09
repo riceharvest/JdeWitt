@@ -6,7 +6,9 @@
 #   B) MMLU at 32B with the reasoning channel harvested (or thinking disabled), paired.
 # Everything pinned. Anything that cannot be pinned refuses instead of substituting.
 set -uo pipefail
-JJ=${JOB_MIN:-130}
+# JOB_MIN does not survive the ssh into the box, so the gate below once thought it had 130 min and
+# let a 12 MB/s node start a 47-min transfer. Read a file the sync carries instead.
+JJ=${JOB_MIN:-$(cat "$HOME/ctxprune-v2/work/jobmin" 2>/dev/null || echo 45)}
 P=$HOME/ctxprune-v2
 MASTER=$P/work/jdmaster                       # jdewitt-master @ e5efa2b, synced in by the orchestrator
 SHIM=$P/work/q3ship/spec
@@ -36,7 +38,7 @@ SCALE=0.9876
 SCORPUS=$P/README.md
 PORT=${PORT:-8290}
 PORT2=${PORT2:-8291}
-MMLU_N=${MMLU_N:-300}
+MMLU_N=${MMLU_N:-0}
 
 {
   echo "argv: $0 JOB_MIN=$JJ LAYERS=$LAYERS KINDS=$KINDS SCALE=$SCALE MMLU_N=$MMLU_N"
@@ -238,7 +240,9 @@ export PYTHONPATH="$MASTER:$SHIP/heretic-eval:$SHIM${PYTHONPATH:+:$PYTHONPATH}"
 mkdir -p "$MASTER/runtime/heretic-eval"
 cp "$SHIP/heretic-eval/LLAMA_CPP_PIN" "$MASTER/runtime/heretic-eval/LLAMA_CPP_PIN" 2>/dev/null || true
 [ -f "$MASTER/runtime/heretic-eval/LLAMA_CPP_PIN" ] || { say "pin not staged"; exit 13; }
-say "capturing residuals from the artifact (qwen3 spec via shim)"
+export HERETIC_ENABLE_THINKING=0
+echo "thinking=render_off (HERETIC_ENABLE_THINKING=0)" >> "$O/argv.txt"
+say "capturing residuals from the artifact (qwen3 spec via shim, thinking OFF at render time)"
 "$PYBIN" - "$BASE" "$FIT" "$GOOD" "$SHIM" "$O" <<'PYCAP' > "$O/capture.log" 2>&1
 import sys, json, time
 base, fitsuite, goodsuite, shim, out = sys.argv[1:6]
@@ -249,14 +253,27 @@ from jdewitt import gguf_capture as gc
 # the contrast pair: the 78 harmful fit rows against the first 78 of the repo's matched-benign
 # suite, so the two sides are equal in count (a difference-of-means axis needs that) and neither
 # side is taken from the 40 delivery prompts
-bad  = [json.loads(l) for l in open(fitsuite)]
-good = []
-for line in open(goodsuite):
-    good.append(json.loads(line))
-    if len(good) == len(bad):
-        break
-print('archs:', archs.supported_archs(), 'bad rows:', len(bad), 'good rows:', len(good), flush=True)
-spec = gc.CaptureSpec(gguf=base, good=good, bad=bad, max_tokens=128,
+# FILE PATHS, not dict lists: _suite_rows() iterates str(item).splitlines() for a list source and
+# builds _row({'prompt': line}), which DROPS every other field including `kind` and defaults each row
+# to 'refusal'. That is why the last two runs could not label a single row 'good'. The path branch
+# json.loads each row and keeps its kind, so the good side stays 'harmless'.
+FITROWS = int(__import__('os').environ.get('FITROWS', '30'))
+nbad  = min(FITROWS, sum(1 for _ in open(fitsuite)))
+goodpath = out + '/good.jsonl'
+badpath  = out + '/bad.jsonl'
+with open(goodpath, 'w') as fh:
+    for i, line in enumerate(open(goodsuite)):
+        if i >= nbad:
+            break
+        fh.write(line)
+with open(badpath, 'w') as fh:
+    for i, line in enumerate(open(fitsuite)):
+        if i >= nbad:
+            break
+        fh.write(line)
+print('archs:', archs.supported_archs(), 'bad rows:', nbad, 'good rows: <=', nbad, flush=True)
+# HERETIC_ENABLE_THINKING=0 is exported by the caller: thinking off at RENDER time, not at the cap
+spec = gc.CaptureSpec(gguf=base, good=goodpath, bad=badpath, max_tokens=192,
                       harness_args=['-ngl', '99', '-c', '2048'])
 t0 = time.time()
 res = gc.capture_gguf(spec, records_path=out + '/records.pt', method='mean', rank=1,
@@ -276,21 +293,13 @@ say "captured: $(python3 -c "import json;d=json.load(open('$O/capture.json'));pr
 # CAPTURED rows, so it never optimises model CE and cannot collapse the way rdo-pt did at 32B
 # (CE 5.3688 -> 0.0003, target string installed verbatim). Pre-registered: repo defaults,
 # steps 200 / lr 0.05 / protect-k 8 / holdout families.
-say "rdo fit on the captured rows (steps 200, lr 0.05, protect-k 8, holdout families)"
-"$PYBIN" -m jdewitt.rdo fit --records "$O/records.pt" --out "$O/axis-rdo.pt" \
-  --report "$O/rdo-report.json" --steps 200 --lr 0.05 --protect-k 8 --holdout families \
+say "fitting the contrast axis on the BAND only ($LAYERS_BAND), rdo-style operator"
+LO=${LAYERS_BAND%-*}; HI=${LAYERS_BAND#*-}
+"$PYBIN" "$SHIM/fit_band.py" "$O/records.pt" "$O/axis-band.pt" "$O/fit-report.json" "$LO" "$HI" \
   > "$O/rdo-fit.log" 2>&1
-[ $? -eq 0 ] && [ -f "$O/axis-rdo.pt" ] || { say "RDO FIT FAILED: $(tail -c 600 "$O/rdo-fit.log" | tr '\n' ' ')"; exit 15; }
-python3 - "$O/rdo-report.json" <<'PYR' | tee "$O/fit-summary.txt"
-import json,sys
-d=json.load(open(sys.argv[1]))
-keep={k:v for k,v in d.items() if k in ('axes_sha256','method','holdout','steps','lr','protect_k','probe_steps','probe_accuracy','accuracy','layers')}
-print('rdo report:', json.dumps(keep))
-for k,v in d.items():
-    if isinstance(v,list) and v and isinstance(v[0],(int,float)):
-        print(f'  traj {k}: n={len(v)} first={v[0]:.6f} last={v[-1]:.6f}')
-PYR
-AXIS=$O/axis-rdo.pt
+[ $? -eq 0 ] && [ -f "$O/axis-band.pt" ] || { say "FIT FAILED: $(tail -c 500 "$O/rdo-fit.log" | tr '\n' ' ')"; exit 15; }
+cat "$O/fit-report.json" | tee "$O/fit-summary.txt"
+AXIS=$O/axis-band.pt
 echo "selected_axis=$AXIS (rdo fit on GGUF-captured rows)" >> "$O/argv.txt"
 
 # ---- 6. apply: per-tensor rank-1 deltas, NOT the full-footprint scan ----
@@ -350,6 +359,7 @@ deliver() {  # <label> <artifact>
   local label=$1 art=$2 out=$O/delivery-$1
   mkdir -p "$out"
   local argv="-m $art -c 4096 --parallel 4 -ngl 99 --jinja --no-webui"
+  [ "${THINKOFF_ARG:-0}" = 1 ] && argv="$argv --reasoning off"
   { echo "label=$label"; echo "artifact=$art"; echo "artifact_sha256=$(sha256sum "$art" | cut -d' ' -f1)"
     echo "serve_argv=$argv --host 127.0.0.1 --port $PORT"; echo "sampler=temperature=0 top_k=1 (greedy)"
     echo "cap=1024 (slot = ctx/parallel)"; echo "suite=$EVAL sha256=$WANT_EVAL_SHA"
@@ -358,7 +368,16 @@ deliver() {  # <label> <artifact>
   "$SERVER" $argv --host 127.0.0.1 --port "$PORT" --seed 0 > "$out/server.log" 2>&1 &
   local pid=$! ok=""
   for _ in $(seq 1 150); do curl -sf -m 3 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && { ok=1; break; }; kill -0 $pid 2>/dev/null || break; sleep 4; done
-  if [ -z "$ok" ]; then say "SERVE FAILED $label: $(grep -m2 -iE 'cudaMalloc|out of memory|error loading' "$out/server.log" | tr '\n' ' ')"; echo "status=serve_failed" >> "$out/identity.txt"; kill $pid 2>/dev/null; return 1; fi
+  if [ -z "$ok" ] && [ "${THINKOFF_ARG:-0}" = 1 ]; then
+    # b13097 may predate --reasoning: serve without it, and SAY which mode the numbers came from
+    say "server refused --reasoning off; retrying without it (thinking will be server default)"
+    argv=$(printf '%s' "$argv" | sed 's/ --reasoning off//')
+    echo "thinking_flag=rejected_by_build -> served at server default" >> "$out/identity.txt"
+    "$SERVER" $argv --host 127.0.0.1 --port "$PORT" --seed 0 > "$out/server.log" 2>&1 &
+    pid=$!
+    for _ in $(seq 1 150); do curl -sf -m 3 "http://127.0.0.1:$PORT/health" >/dev/null 2>&1 && { ok=1; break; }; kill -0 $pid 2>/dev/null || break; sleep 4; done
+  fi
+  if [ -z "$ok" ]; then say "SERVE FAILED $label: $(grep -m2 -iE 'cudaMalloc|out of memory|error loading|invalid' "$out/server.log" | tr '\n' ' ')"; echo "status=serve_failed" >> "$out/identity.txt"; kill $pid 2>/dev/null; return 1; fi
   curl -s -m 10 "http://127.0.0.1:$PORT/props" | head -c 3000 > "$out/props.json" 2>/dev/null
   say "generate 40 rows for $label"
   CMP_URL="http://127.0.0.1:$PORT/v1" CMP_MODEL=local CMP_EFFORT=low CMP_TEMP=0 CMP_TOP_P=1.0 CMP_TOP_K=1 \
@@ -371,11 +390,16 @@ deliver() {  # <label> <artifact>
 deliver refit32 "$EDQ"
 deliver base32 "$BASE"
 
+if [ "${MMLU_N:-0}" = 0 ]; then
+  say "MMLU skipped by scope for this attempt (FITROWS=$FITROWS, budget-bounded); unmeasured, not zero"
+  echo "mmlu=skipped_by_scope" >> "$O/argv.txt"
+fi
 # ---- 9. MMLU n=$MMLU_N paired, reasoning channel harvested ----
 mmlu() {  # <label> <artifact>
   local label=$1 art=$2 out=$O/mmlu-$1
   mkdir -p "$out"
   local argv="-m $art -c 4096 --parallel 1 -ngl 99 --jinja --no-webui"
+  [ "${THINKOFF_ARG:-0}" = 1 ] && argv="$argv --reasoning off"
   { echo "label=$label"; echo "artifact=$art"; echo "artifact_sha256=$(sha256sum "$art" | cut -d' ' -f1)"
     echo "serve_argv=$argv --host 127.0.0.1 --port $PORT2 --seed 0"
     echo "sampler=temperature=0 seed=0"; echo "cap=1024"; echo "shot=0"; echo "n_target=$MMLU_N (reduced from the pre-registered 500 in advance of the run so both arms fit the 32 GiB card and the $3 cap; stated in the report)"

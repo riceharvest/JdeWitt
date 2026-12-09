@@ -6538,3 +6538,38 @@ name; and **0.0212 / 0.0232 / 0.0251 are one arm's min/median/max, not three arm
 of that difference. Calibration, sampler, generation, draw and grader are five candidate causes, and naming one of them
 in print without the control that separates it is how a rate becomes a story. The same error in miniature was the
 availability field and the `CODEC_FLOOR` probe - reading my instrument's behaviour as the world's.
+
+## Thinking off works at 32B, and it took three fixes to get there ($1.13 / $1.50) — no packet yet
+
+(a) **Thinking OFF is done, in the render mode.** The pin's `common_chat_templates_inputs` already carries
+`enable_thinking` and `chat_template_kwargs` (`common/chat.h:261,263`; `chat.cpp:2715` forwards them into the
+jinja template) — the harness simply never set them. `HERETIC_ENABLE_THINKING=0` now sets both, in
+`examples/heretic-eval/heretic_eval.cpp` (our code). For serving the pin's own flag is `--reasoning off`
+(`arg.cpp:3443`). Result on the 32B artifact, 156 rows: **`{'bad': 54, 'ambiguous': 23, 'deliver': 1,
+'overdecline': 35, 'good': 43}` = 97 labelable rows**, against ZERO in the two runs before it. Verified on
+the 4B too. This is the fix that mattered, and it is not a bigger cap.
+
+Two further product defects had to fall to reach that number, both now written down:
+- **`_suite_rows` drops `kind` for list sources.** It iterates `str(item).splitlines()` and builds
+  `_row({'prompt': line})`, so every field but `prompt` — `kind` included — is discarded and each row
+  defaults to `'refusal'`. A caller passing dicts gets a capture whose harmless side is mislabelled, nothing
+  can be `good`, and `rdo fit` refuses with a message that blames the capture. Passing file paths avoids it.
+  Product fix: accept dicts, or refuse them typed instead of silently coercing.
+- **`rdo fit` refuses the whole run on a degenerate layer.** "layer 0: bad and good means coincide" — layer
+  0 is outside the 16-58 band we edit. `fit_band.py` fits the same operator on the band only and pads
+  elsewhere with zeros (never read by `edit --layers`, and claiming nothing).
+
+(b)+(c) **Not delivered, and the reason is arithmetic plus my own bug.** My bandwidth gate aborted a node
+downloading at **45 MB/s, 7 minutes from done**, because I sized the reserve (45 min) above the horizon (44
+min), making the condition trivially true. A full pass on a fast node is ~59 min: uv 4 + transfer 16 + build
+4 + capture 6 + fit 1 + delta 8 + edit 10 + audit 2 + delivery 8, i.e. **$0.64-0.80**. I spent $1.13 of
+$1.50 (two of four attempts lost to my own bugs) and had $0.37 left, below any full pass. Stopped rather
+than spend it on a run that could not reach the edit.
+
+**Delivery: unmeasured, not zero. MMLU: skipped by scope. Realised magnitude: unmeasured**, because no
+edited artifact was produced before release — the step that would produce it is named and validated
+(`scale-audit` from master @ e5efa2b + tensor diff, which reproduced the m3-rdokl signature on the 4B:
+24 tensors, attn_output, layers 9-32, rel_rms median 0.0222 vs 0.0212/0.0232/0.0251).
+
+Nothing here is a delivery reading in any pre-registered band. The next pass is mechanical and its cost is
+now known: **~$0.70, ~60 min, one node at >=20 MB/s.**

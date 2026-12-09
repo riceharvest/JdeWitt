@@ -22,12 +22,10 @@ _QWEN3 = archs.ArchSpec(
     arch="qwen3",
     capture_node="l_out",
     capture_point="layer_output",
-    # Qwen3 is a THINKING model: with no prefix the 96-token budget went entirely into the CoT
-    # block, every row came back truncated, and no row could be labelled bad/good (the capture
-    # generated exactly 96 tokens on every prompt). This is the same CoT/channel trap that made the
-    # earlier 32B MMLU read as a measured zero, one layer down. " thinking</think>" opens and closes
-    # the think block, so the answer starts immediately -- the convention qwen35moe uses here.
-    response_prefix=" thinking</think>",
+    # Thinking is switched OFF at render time (HERETIC_ENABLE_THINKING=0 -> the harness sets
+    # inputs.enable_thinking=false and chat_template_kwargs["enable_thinking"]="false"), so no CoT-skip
+    # prefix is needed and the answer begins immediately.
+    response_prefix="",
     tensors={
         archs.COMPONENT_ATTN_OUT: "blk.{layer}.attn_output.weight",
         archs.COMPONENT_MLP_DOWN: "blk.{layer}.ffn_down.weight",
