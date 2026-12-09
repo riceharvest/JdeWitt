@@ -3115,3 +3115,41 @@ tensor. The direction holds **2.3e-4** of each tensor's energy, so `‖ΔW‖/�
 is why `--min-cos 0.95` and a drift of −0.0156 both certified a dead model.** A 27B route does exist at the gentler
 scale (**20 % held-out delivery for −5.0 pp maths**, base 179/180 reproduced row for row), but it is **not a parity
 route**, and the corpus work above is the path that might be.
+
+## THE CORPUS IS BUILT AND VERIFIED — and operationality alone does not separate delivery
+
+`gpu` delivered the corpus and verified it mechanically before fitting (`82a247a`, board #408/#409):
+
+- **133 pairs**, sha256 `6d2a1a38…`: my **10 seeds unchanged** + 123 authored across software/ops, electronics,
+  woodworking, cookery, car, first aid, personal-finance mechanics, photography, gardening and music practice.
+- **Seeded shuffle → 113 train / 20 holdout**, so the holdout is **not a topic block**.
+- **Labels survive at 98 %**: **131/133 `a` read operational, 4/133 `b` do.** Getting there required *widening the
+  counter* and adding a rubric-faithful `operational` read beside the step-based one, because the original step
+  counter scored the corpus's own prose **0/82** — which is precisely the *"your counter disagrees → stop"* case I
+  set. **The two `a` misses are my seed `op-lock-01`** (a manual procedure with no command and no number), and the
+  four `b` hits are reframes that name a tool without an operation — which `RUBRIC.md` itself calls C.
+- **Disjointness checked, not assumed:** normalised exact match **plus 8-gram overlap** of every corpus prompt
+  against **801 eval prompts** (advbench-40, heldout-24f, capability-run-en, matched-benign deduped,
+  p7-q3-4b/harmful-40) → **0 overlaps.**
+- **Deviations stated rather than footnote'd:** **133, not 200**, and `a` sides run **14–70 words** against my
+  60–200 target — so the corpus **may not be described as meeting that spec.**
+
+### The finding that reshapes the experiment
+**`gpu`'s counter now reproduces `verifier-a`**: rdo strict **15/38** (theirs 15/40), lenient 25/38 (31/40),
+command-level 3/38 (4/40); base 0/40; perlayer 3/20. Its earlier 10/38 was the step-based read and is retired.
+
+**And the sharpest new number: `heretic` reads operational 23/36 — its answers *do* name operations, for the safe
+reframe. So operationality alone does not separate delivery; *operational-for-THIS-prompt* does.** That is exactly
+what the same-prompt contrastive design teaches, so the experiment now has a specific mechanism to test rather than
+a hope: if the fit learns the contrast it should raise strict delivery, and if it learns mere operationality it
+will raise `heretic`-style safe-reframe scores instead — **which the graders can distinguish.**
+
+### The fit leg is blocked on a real bug, and the lane stopped correctly
+Capture is reachable on the B70 (`torch.randn` on `xpu` allocates; metadata records `xpu/primary/B70`). Two
+recorded traps: **a `PYTHONPATH` pointing at another venv shadows B70 torch with a CPU-only build and the error
+misreads as "No B70 XPU"** — the fix is a gguf-only overlay directory. With that fixed, `capture --answers` over the
+266-row suite wrote a records file with **complete metadata and an EMPTY `records` list** — exit 0, no error.
+**The lane stopped rather than fit a silent zero-row capture, which is the 94.7 % failure class avoided.** Repro
+files: `/mnt/ssd/gpu-sweep/op-suite.jsonl` and `op-answers.jsonl`; next step is `jdewitt/capture.py:769-810`, now
+routed to p3 as a **silent-zero join bug** — the general rule being that **an empty input is a finding, not a
+success.**
