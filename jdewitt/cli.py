@@ -1619,9 +1619,20 @@ def build_parser():
     rt.add_argument('--shape',choices=('perlayer','shared'),default=None)
     rt.add_argument('--rank',type=int,default=None)
     rt.add_argument('--scale',type=float,default=None)
+    rt.add_argument('--strength',type=float,default=None,
+        help='explicit-delta route only: multiplies every tensor in the delta before the write, '
+             'and it is the lever a floor miss there can honestly offer (it is recorded in the '
+             'state either way). The fitted-axis, imported-axis and banked-axis writers do not '
+             'read it - they read --scale and --strength-scale - so a route whose plan says '
+             'method explicit-delta gets a recovery on --strength and every other route gets '
+             'one on --scale')
     rt.add_argument('--axis-space',choices=('output','input'),default=None)
     rt.add_argument('--layers',default=None,help="footprint 'a-b'")
-    rt.add_argument('--edit-type',default=None,help='auto (ladder) or one storage type')
+    rt.add_argument('--edit-type',default=None,
+        help='auto (a ladder over storage types) or one storage type. On an explicit-delta route '
+             'the writer keeps each edited tensor in the type it already stores, so the run is '
+             'labelled preserve and a named type it cannot write is refused '
+             'EDIT_TYPE_INAPPLICABLE instead of labelling a file it did not write')
     rt.add_argument('--min-cos',type=float,default=None,help='realized-edit floor (default 0.95)')
     rt.add_argument('--repair',choices=('none','renorm','norms'),default=None)
     rt.add_argument('--keep',type=float,default=None,help='layer-separability keep line (default 0.5)')
