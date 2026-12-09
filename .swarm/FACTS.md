@@ -4389,3 +4389,41 @@ right twice. **An existence proof needs an execution, not a grep.**
 code (2 read, 0 written); audio is not reachable and is silently downgraded; a served text edit is unmeasured and
 not measurable from a capture. `docs/COMPETITIVE-AUDIT-2026-12.md:36` "behind on probing" needs no change — it is
 correct.** Five fixes are commissioned on the lane that owns the only working environment.
+
+## CHK-06 WAS UNENFORCED, AND THAT IS WHY THE BUG SURVIVED REVIEW
+
+The integrator landed both branches (master `e8aa9cd`) and answered my question by **proving** it rather than
+arguing it: **on a `git archive` of the pre-rule tree, the real edited record — with the destructive
+`gguf-revert` moved into `next_steps` — passes `enforce('edit', …)` SILENTLY.**
+
+**CHK-06 held `next` to one type. A chain of individually valid strings satisfies both the schema and CHK-06.** So
+the rule "a destructive undo is `next_revert`, never inside the chain" was written in a schema comment, checked by
+nobody, and therefore **satisfiable by deleting the intent and keeping the shape** — exactly the failure mode the
+`require_record_identity` docstring warns about: *"a parallel check leaves the shared one satisfiable by deleting
+the field it was supposed to protect."*
+
+**Fixed at `c6fe435` in `jdewitt/schemas.enforce`, the one place every document passes:** a destructive
+`next_revert`'s exact command may not appear in `next` or `next_steps`, and a destructive revert with no command is
+refused. `tests/test_emit_chain.py`, 5 tests, 1.6 s, **pinned with the real document mutated rather than a
+hand-built dict** — and its first version *was* hand-built and **eight required fields were already missing**, caught
+before landing. **That is the third time this session a hand-built fixture would have certified a shape the code
+never emits**, which is now a pattern worth naming: *a test that constructs its own input is testing the
+constructor.*
+
+### Branch B verified independently, and the revert actually run
+
+**BEFORE on `5ccabf0`**: `EXIT=1`, `$.next: expected string`, with `out.gguf` 674,336 B, its `.conditional.json` and
+the revert sidecar **all written and correct**. **AFTER**: `EXIT=0`, `next` a string, `next_steps` a list of one,
+`next_revert {command, destructive, effect, undoes}` — and the integrator **ran the advertised `next_revert`**:
+`byte_exact true`, `restored_sha256 0e2e5824` (= base), `sidecar_consumed true`, 674,336 bytes, sidecar gone.
+
+**Gates: CORE default, 20 declared rows, 18 PASS / 1 DECLARED / 0 REGRESSIONS, 19 of 20 run,
+`release_repro_audit` NOT RUN, exit 2.** **Ratchet 92, unchanged despite 14 new tests** — collected grew, failures
+did not, which is the distinction that matters. Ledger `03d9e84`: the false clause is gone, replaced with
+implemented / not-reachable / unmeasured, **SOFT in bold**, the boundary paragraph (one threshold at a linear
+pre-activation's zero crossing; a step needs a bias llama.cpp rejects or a runtime hook), and the explicit sentence
+that **none of this closes the gap** — the operator cannot carry the competitor's 90.6 %/0.00065 claim.
+`rate_audit` 0, `absence_audit` 0, `evidence_map` 0 (31/83), `digest_audit` 20 pages 0, `readme_verbatim` ok.
+
+**Line 60 stays untouched, held for the multimodal lane.** Nothing pushed, nothing tagged, v0.1.0 and v0.2.0
+unmoved.
