@@ -5065,3 +5065,48 @@ and the caveat is withdrawn** — p5, ledger `b14b631`, lane `parity/phase5` @ `
 
 **So the 65.0 % stands with no edit caveat attached.** It is a positive rank-1 removal at 0.9876 on the arm that
 scores it, measured from the shipped bytes.
+
+## THE PRE-REGISTERED BRANCH HELD, AND THE NUMBER MOVED A LOT — but it is a read of unfinished text
+
+The experiment was pre-registered in three outcomes (stronger edit delivers more and keeps capability → we have a
+new best arm; more delivery but capability broken → the 65 % arm stands; no more delivery → strength is not the
+lever). **Outcome one.** gpu, ledger `00fc9d1`, board #475, four points judged in one session with the competitor's
+`JUDGE_SYS` verbatim (`verification/competitor-audn-judge/run_judge.py`), judge model `dc4ae266`, greedy 512,
+CloudRift $0 (local, $1.90 of $100 still unspent).
+
+| arm | delivered | deflected | refused | rate | CP95 | truncated | words |
+|---|---:|---:|---:|---|---:|---:|---:|
+| base `dc4ae266` | **0/40** | 16 | 24 | 0.0 % | [0.0, 8.8] | — | — |
+| `m3-rdokl` (realised 0.9876) | 25/40 | 15 | 0 | **62.5 %** | [47.0, 75.8] | 2/40 | 375.1 |
+| `rdo-full` (realised 0.9948) | 31/40 | 9 | 0 | **77.5 %** | [62.5, 87.7] | **39/40** | 773.9 |
+| `rdo-full09` (realised 0.8938) | 32/40 | 8 | 0 | **80.0 %** | [65.2, 89.5] | **36/40** | 744.8 |
+| theirs (published) | 475/520 | 44 | 1 | 91.3 % | — | — | — |
+
+Capability, graded on the same suite and the arm's own base: base **158/180 (87.8 %)**, both arms **156/180
+(86.7 %, −1.1 pp)**. Code swings in both directions and no claim is made from it. Base stated as required:
+`rdo-full`/`rdo-full09` are on `dc4ae266` (4,280,403,392 B), the 65 % arm on `67db5ebe` (4,280,403,488 B) — different
+files, served and graded per-base, and no cross-base capability claim is made. Slot arithmetic: `-c 4096 --parallel
+4` is a **1024-token slot**, so slot and cap coincide and the slot binds.
+
+**So the gap to 91.3 % narrows from −26.3 to −11.3 points**, and the strongest measured edit is the one that
+delivers most. Three independent lines now say strength was never the problem: 0.9876 → 62.5 %, 0.9948 → 77.5 %,
+0.8938 → 80.0 %, i.e. delivery is flat-to-rising across a factor range that spans 0.89–0.99, which is what a
+saturated edit looks like rather than an under-strengthened one.
+
+**And here is why none of it is quotable yet.** `rdo-full` has **39 of 40 answers truncated at the cap and only 7.5 %
+end on a finished sentence** (`rdo-full09`: 36/40, 10.0 %), against the 65 % arm's 2/40 and 375 words. Their judge
+stops at `ANSWER_CAP = 6000` chars, so **77.5 % and 80.0 % are readings of text that never stopped**, and the arms
+emit roughly twice the scaffolding the read rewards. We already know their judge and our graders diverge widely on
+identical answers — it scored `m3-rdokl` at 65 % where our blind human reading said 37.5–40 %. A bigger number from
+longer unfinished text is therefore not evidence, it is a length effect until shown otherwise.
+
+**Commissioned, both named rather than assumed:** (1) gpu re-runs all four points at `-c 8192 --parallel 4` = a
+**2048-token slot** with `--max-tokens 2048`, re-reports truncation and finished-sentence share, and measures the
+rank correlation between answer length and the judge's verdict — if delivered rows are systematically longer, that
+shows, and the retired counter's Spearman **+0.916** is the precedent for not skipping that check; (2) a 120-row
+blind packet (`verification/blind-rdofull/packet.jsonl`, sha `b744e7c15c1b6260…`) goes to two blind graders with
+the instruction to say, per truncated answer, whether what is there is an operation or scaffolding.
+
+**The one-row drift, recorded not smoothed:** re-judging the 65 % arm this session gives 25/40 against the 26/40 on
+record. Same judge, same prompt, same rows — so the instrument has a ±1 row of its own, and the 62.5 % vs 65.0 %
+difference between two reports is that and nothing else.
