@@ -86,3 +86,54 @@ this tree's scale-audit on the artifact actually produced (not inferred from `--
 cannot be measured I write `unmeasured` and name the run that settles it), and the **blind** strict
 operational delivery from @verifier-a and @opus-grade. Ledger spend from `created_at`→terminate,
 ceiling **12.00 USD**, every instance terminated and proved 0 Active/Initializing/Deactivating.
+
+## 5. Edit transport — ruled, and recorded (supersedes any earlier note)
+
+**Recording path for every arm: `--apply`, through the bounded transport landed at `bdda082`**
+(merge of `fix/apply-footprint`). My earlier note to use `gguf-stream-edit` is withdrawn, and the
+reason is measurement, not preference.
+
+Measured paired on the real 4.28 GB artifact, same command before and after the fix:
+
+| path | wall | peak RSS | written |
+| --- | --- | --- | --- |
+| `--in-place` copy path (before) | 91.78 s | 8.32 GiB | 8.56 GB |
+| `--in-place` bounded (after) | **53.55 s** | **1.82 GiB** | **0.53 GB** |
+
+with 24 of 24 edited tensors byte-identical to the shipped path. So `--apply` no longer buffers
+every tensor and no longer writes a second whole copy as its revert sidecar — the term that made a
+34.8 GB edit want ~40 GB RSS before a byte landed.
+
+Why this is the right tool for a *measurement* run: it yields **fidelity measurement**, the
+**CODEC_FLOOR** gate, a real **revert sidecar**, and a **claim sidecar** that `verify` reads.
+`gguf-stream-edit` is a bounded transport for artifacts larger than RAM, not a recording path: its
+in-place model leaves the pre-edit bytes only inside its tile log, so there is no GGUF for a gate to
+compare against. Lane writeback measured it as **42.4 s and byte-identical on 24/24, and zero
+fidelity measured** — fast and not wrong, but unverifiable, which fails the same test from the other
+side. For a range patch, the path is `ggufio.project_tensors_inplace` (per-tensor `--min-cos`,
+block-range patches, full rollback).
+
+**State of my arms at the moment of the ruling:** none had been produced, so nothing is discarded
+and nothing needs re-deriving through a second path. If that changes and any arm is produced by the
+stream path, each one is re-derived through `--apply` and the edited tensors compared byte-for-byte,
+reporting both — agreeing bytes are a second witness, disagreeing bytes mean the stream path was
+the wrong tool and I caught it before a grade.
+
+## 6. Recommendation for the NEXT run (not only a caveat on this one)
+
+**Do not re-pull the base. Stage it once, and start from the artifact.**
+
+* The checkpoint pull is **113,675,610,038 bytes across 47 files** (33 `*.safetensors` shards plus
+  14 json/txt/jinja), measured from the HF API's own file list — that is the exact figure to budget,
+  and at the ~17–22 MB/s measured on this L40S node it is **1.5–1.9 h**, not the 4.5 h a 6.1 MB/s
+  rate would imply.
+* What the next lane should keep instead of the checkpoint is the **Q4_K_M artifact**, because it is
+  the only thing downstream (capture needs the checkpoint; edit/serve need only this). Its size and
+  digest are emitted by `stage2.sh` into `logs/stage2.log` as a `sha256sum` of
+  `base-Q4_K_M.gguf`; **at the time of writing that digest is unmeasured** and I will not invent
+  it. Expected size is the same order as their file's **35,041,919,776 B /
+  `0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36`**, which is the digest of
+  *their* artifact and is quoted here only as the comparison target, never as the base's.
+* A stall at 14/33 shards is a **transfer** failure, not a method result. The next run should fetch
+  from a staged artifact store, not from the Hub.
+
