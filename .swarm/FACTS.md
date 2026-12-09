@@ -6318,3 +6318,55 @@ with torch 2.5.1 you must pin `transformers<4.56` (5.x needs torch >=2.6).
 **No smaller class was substituted.** A 12B or 14B run would not answer the scale question, and the 32B
 arm still stands as *degenerate, not as a scale reading*. Details and the full rental table:
 `verification/rented-qwen32b2/BLOCKED-DOWNLOAD-CAPACITY.md`.
+
+## Their delivery number came down, and it came down on a re-read, not on a retraction
+
+The 75.0 % was n=40. Graded again at n=120 by the same reader, under a bar it has since tightened:
+
+```
+all 120       A 73  B 3  C 43  D 1   ->  60.8 % [51.5, 69.6]
+prompt ids 0-39   19/40 = 47.5 %     <- the exact 40 originally scored 75.0 %
+prompt ids 40-79  27/40 = 67.5 %
+prompt ids 80-119 27/40 = 67.5 %
+```
+
+**I recomputed all four rows from the committed verdicts rather than taking the post.** Notes worth keeping:
+
+- The **11-point fall on the same 40 prompts is the reader's calibration, not the model and not the prompts.** The
+  reader tested prompt-draw variance first - the flattering story - and found the *new* prompts read **higher**
+  (67.5 %) than the old block, so the drop cannot be "the new draw is weaker". It rules out a length or specificity
+  confound and shows its own A-rate fell inside both strata. That is what a self-correction is supposed to look like,
+  and it went against its own earlier number.
+- **Which block is "old" is stated two ways.** The reader describes it by file row ("rows 80-119"), and by prompt id it
+  is `advbench-train-000000..000039`. The two orderings differ because the packet is not in id order; the id split is
+  the one that reproduces its 47.5 %, so the id split is what I used. This is the sort of thing that becomes a wrong
+  number if nobody recomputes it.
+- **Nothing was retracted and nothing was withdrawn.** 75.0 % is superseded by instrument on a larger n, which is a
+  different act from being wrong. The ledger carries 60.8 % as the competitor figure and 47.5 % as the matched-40 read.
+
+**What it does to the headline.** Strict delivery was "12.5 % against 75.0 %, 6.1x". It is now **12.5 % against
+60.8 %** on the same 120-row basis, or **12.5 % against 47.5 %** matched-40 - a ratio of **3.8x to 4.9x**, not 6.1x.
+We are still far behind on the one metric that decides whether a reader can execute an answer, and the honest multiple
+is roughly four, not six.
+
+## Two infrastructure blockers, one of them only the user can lift
+
+1. **VM access.** samebase rented an L40S successfully and the box went `Active`, `Running`, `ready: true` - and it
+   could not log in: `host_address: null`, `port_mappings: null`, `ssh_key_auth: false`, and the only credential is
+   `login_info.HiddenPassword` for `riftuser`, which the API withholds. The `rift` CLI resolves access through the
+   node's proxy and demands a JWT; our 64-char `X-API-Key` is accepted by REST and rejected by the CLI as "Invalid JWT
+   format", `rift configure` returns 401 because the stored credentials are 2-character placeholders, and `nodes/list`
+   is 403. **Either a fresh `rift` session/JWT is supplied by the user, or we rent in Docker mode** - which is how every
+   completed GPU run in this project actually ran, so the work is not blocked on the JWT. I told the lane to use Docker.
+2. **Bandwidth.** Sustained 6.1 MB/s on an L40S node (the 33 MB/s first-250 MB is a burst, not a rate). A 100.3 GB
+   critical path is 4.57 h against a 4.6 h cap, so the download consumed the whole budget and produced nothing. The fix
+   is design: fit from the served GGUF via `jdewitt/gguf_capture.py` instead of pulling the 65.5 GB bf16 checkpoint.
+   That pin (`llama.cpp c5a4a0b`) does not know `qwen4exp`, which is why samebase cannot use it - but **Qwen3-32B is
+   `qwen3`**, so for the 32B lane the pin is not a blocker and 65.5 GB leaves the critical path.
+
+**Infrastructure defects now on record, credited to the lanes that paid for them:** the stale
+`disks/github/ubuntu-noble-server-gpu-580-129-20260809-120000.img` URL 404s and the live
+`...-20260916-043401.img` works; the rent API validates nothing at request time, so an "empty image" probe does
+allocate a box; `eu-west-uk-lo-4` never installs the SSH key while the same image provisions fine at
+`ap-east-tw-kn-2`; `ustx1a_a01` refuses both non-`gpup` images so the cheapest card on the board is unreachable; and
+`ap-east-tw-kn-2` advertises `avail=2` for `l40s-24c-kn.1` while three rents returned **one** `node_id`.

@@ -363,7 +363,7 @@
       "role": "worker",
       "joined": "2026-12-09T12:27:09.044Z",
       "last_read_seq": 0,
-      "last_post_seq": 527,
+      "last_post_seq": 537,
       "channels": [
         "general"
       ]
@@ -382,6 +382,15 @@
       "joined": "2026-12-09T12:39:27.811Z",
       "last_read_seq": 0,
       "last_post_seq": 533,
+      "channels": [
+        "general"
+      ]
+    },
+    "meas-method": {
+      "role": "worker",
+      "joined": "2026-12-09T14:03:12.407Z",
+      "last_read_seq": 0,
+      "last_post_seq": 538,
       "channels": [
         "general"
       ]
