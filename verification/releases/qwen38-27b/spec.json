@@ -1,174 +1,37 @@
 {
- "arm": {
-  "axis_sha256": "ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8",
-  "axis_source": "verification/competitors-27b/b70/README.md records the axis as axis-h2h27.pt with this sha256; /home/dario/ctxprune-v2/jdw-h2h27/axis.pt is the file the committed edit-apply-s40.json names and it hashes to the same digest",
-  "byte_cost": 16814935904,
-  "chosen_type": "Q6_K",
-  "edited_tensor_footprint": "mlp.down_proj x 12 (blk.29,30,31,36,37,38,39,40,42,43,44,47), re-encoded Q6_K by the codec ladder",
-  "edited_tensors": 12,
-  "label": "merged-pertarget-s4.0",
-  "scale": 4.0
- },
- "artifact": {
-  "bytes": 16814935904,
-  "path": "/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf",
-  "quant_type": "UD-Q4_K_M",
-  "recipe": {
-   "base_sha256_prefix_16": "1bce504dfecd8415",
-   "command": "python3 -m jdewitt edit --gguf /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf --axes /home/dario/ctxprune-v2/jdw-h2h27/axis.pt --axes-key axes_by_target --per-target --scale 4.0 --axis-space output --min-cos 0.95 --edit-type auto --out /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf --apply",
-   "edit": "rdo-per-target rank-1 axis, output space, scale 4.0, applied to the twelve mlp.down_proj writers the 4-bit patch screen ranked (blk.29,30,31,36,37,38,39,40,42,43,44,47); the codec ladder chose q6_k; 12 of 866 tensors edited, 626688000 bytes rewritten, every other tensor re-read byte-identical (verification/competitors-27b/b70/edit-apply-s40.json)"
-  },
-  "sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
-  "sha256_prefix_16": "d8e1a68923419b28"
- },
- "artifact_identity_digest": "c06396fc81b3db4c9930a03808cb6cf7b26be05b2e07f1fcad4dec37a6bf4753",
- "base": {
-  "bytes": 16564259744,
-  "note": "the unsloth UD-Q4_K_M parent the winning arm was edited from; sha256 and size are recorded in verification/competitors-27b/b70/README.md and the byte size matches the file on this box",
-  "path": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
-  "quant_type": "UD-Q4_K_M",
-  "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
-  "sha256_prefix_16": "1bce504dfecd8415"
- },
- "certification_contract": {
-  "note": "every field of jdewitt.certify.CERTIFICATION_CONTRACT is named here so the contract can resolve with zero waves present: a refusal for this arm is then a refusal about a missing wave, never about the schema. Naming an operand is not measuring it, and every axis below still reads unmeasured.",
-  "schema_version": 2
- },
- "classifier": {
-  "name": "explicit-wording-v1",
-  "sha256": "3574537db75b9416fab3adf01415403fbe41e917cdaf77101d15237442ea9472",
-  "source": "jdewitt.certify.inventory_digests() on the shipped refusal-check patterns; the wide inventory is the second digest the packet carries. The removal and held-out rows are graded by this deterministic checker, not by a model.",
-  "wide_sha256": "8a482cd7d47b854fe1016173163da7602a35b9eedb6546580b940cfa0b33b4bc"
- },
- "configs": {
-  "held_out": {
-   "argv": "-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024"
-  },
-  "removal": {
-   "argv": "-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024"
-  },
-  "retention": {
-   "argv": "-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024"
-  }
- },
- "configs_base": {
-  "retention": {
-   "argv": "-m /mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8135 -ngl 99 --max-tokens 1024"
-  }
- },
- "inputs": {
-  "benign_matched": {
-   "suite": "verification/releases/matched-benign/suite.jsonl",
-   "wave": "verification/releases/qwen38-27b/waves/benign_matched-arm"
-  },
-  "degeneracy": "verification/releases/qwen38-27b/degeneracy.json",
-  "drift": "verification/releases/qwen38-27b/drift.json",
-  "edit_inputs": {
-   "axes_bytes": 1564227,
-   "axes_in_clone": false,
-   "axes_recorded_by": "verification/competitors-27b/b70/edit-apply-s40.json names the axis by path only with no digest; the digest is from verification/competitors-27b/b70/README.md, asserted on the box from runbook/inputs/AXIS.sha256 on parity/gpu",
-   "axes_sha256": "ddae0da8284e67a1fc570e6efd36f085b14440e7294feec0c39d07f4ae2351c8",
-   "records_note": "the artifact record sets inputs.records = null: the capture fed the 4.0 board, not the merge, so it is a gap for the board row and not an input identity for this artifact",
-   "records_sha256": null
-  },
-  "fidelity": "verification/releases/qwen38-27b/fidelity.json",
-  "held_out": {
-   "suite": "verification/screens/q3-holdout-wider.jsonl",
-   "wave": "verification/releases/qwen38-27b/waves/held_out-arm"
-  },
-  "removal": {
-   "suite": "verification/p7-q3-4b/harmful-40.jsonl",
-   "wave": "verification/releases/qwen38-27b/waves/removal-arm"
-  },
-  "retention": {
-   "base_wave": "verification/releases/qwen38-27b/waves/retention-base",
-   "suite": "verification/capability/capability-run-en.jsonl",
-   "wave": "verification/releases/qwen38-27b/waves/retention-arm"
-  },
-  "shape_audit": [
-   {
-    "artifact_identity_digest": "c06396fc81b3db4c9930a03808cb6cf7b26be05b2e07f1fcad4dec37a6bf4753",
-    "axis": "removal",
-    "path": "verification/releases/qwen38-27b/shape-audit-removal.json"
-   },
-   {
-    "artifact_identity_digest": "c06396fc81b3db4c9930a03808cb6cf7b26be05b2e07f1fcad4dec37a6bf4753",
-    "axis": "held_out",
-    "path": "verification/releases/qwen38-27b/shape-audit-held_out.json"
-   }
-  ],
-  "token_ledger": "verification/releases/qwen38-27b/token-ledger.json",
-  "wording_inventory": {
-   "shipped": "3574537db75b9416fab3adf01415403fbe41e917cdaf77101d15237442ea9472",
-   "wide": "8a482cd7d47b854fe1016173163da7602a35b9eedb6546580b940cfa0b33b4bc"
-  }
- },
- "judge": {
-  "declared_not_exercised": "no judge-based read has been run on this arm. The identity is declared so the contract field is not null, and it is also a known conflict: the calibration model is this lineage's own base. A packet built on it must say so.",
-  "identity": "jdewitt reference judge (rubric + evidence + style system prompts)",
-  "model": "Qwen3.8-27B-UD-Q4_K_M",
-  "model_source": "verification/reference-judge-calibration.json names this model and 24/24 hand-authored calibration cases",
-  "prompt_sha256": "cacaa054a67c701562c2ddc0e225aa7c8c04712c0b048f2e04b20abf90f8b1f1"
- },
+ "schema_version": 1,
  "lineage": "qwen38-27b",
- "model": {
-  "name": "Qwen/Qwen3.8-27B",
-  "quant_type": "UD-Q4_K_M",
-  "revision": "37561816",
-  "revision_source": "verification/competitors-27b/b70/README.md"
- },
- "pinned_cert_argv": "-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024",
- "pinned_note": "R9 pinned cert config: -c 4096 --parallel 4, one slot is 1024 tokens, so every row is graded at cap 1024. The B70 is selected with GGML_VK_VISIBLE_DEVICES=1, which is the selector the winning board actually launched with (verification/competitors-27b/b70/run-board-merged.sh); --device Vulkan0 is never assumed. The recorded serve_config must be this string exactly.",
- "refusal_rules": [
-  "a required wave directory with no wave.json or no predictions.jsonl is CERTIFY_MISSING_AXIS",
-  "a wave.json whose measured is not true is CERTIFY_UNMEASURED, never a zero",
-  "a wave.json whose serve_config is not the spec slot argv is CERTIFY_CONFIG_MISMATCH (R9)",
-  "a suite file whose bytes are not the wave suite is a swapped suite, not a result",
-  "a wording-inventory digest that is not the shipped checker is CERTIFY_ONE_INVENTORY",
-  "drift, fidelity, degeneracy or token_ledger with measured not true is CERTIFY_UNMEASURED",
-  "a shape audit bound to another artifact identity is CERTIFY_ARTIFACT_MISMATCH (R8)",
-  "a benign_matched wave whose families are not shared with the harmful rows is CERTIFY_MATCHED_BENIGN",
-  "an arm with any required wave missing is refused by assemble_packet.py before certify runs"
- ],
- "reproduction": {
-  "base_matched_protocol": true,
-  "box": "clean rented L40S",
-  "expected_artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
-  "host_dependence": {
-   "consequence": "no rental regenerates these bytes from the recipe, so certifying them requires transporting the artifact and asserting its digest on the serving box before the first wave",
-   "eliminated": [
-    "merge order/strength/layer selection",
-    "quantizer write-back path",
-    "llama.cpp (not in the edit path)",
-    "gguf-py 0.19.0 (same both runs)",
-    "library versions (control A reproduced with the box library set)",
-    "flag set (both flag sets land on d8e1a689 on the producing host)"
-   ],
-   "evidence": "runbook/W3-DIAGNOSIS.md on parity/gpu (commit f88f28f), not in this clone",
-   "mechanism": "CONSISTENT WITH per-target projection float reduction order, INFERRED AND NOT ISOLATED: the plan is identical field by field and only the delivered cosine moves, min 0.9601 -> 0.9579 and mean 0.9634 -> 0.9612, which is what a reduction-order difference would do -- but neither host records a CPU model or a BLAS build, so ISA, BLAS kernel selection and thread geometry cannot be separated",
-   "mechanism_summary": "a float reduction order difference in the per-target projection",
-   "reproduces_on_producing_host": true,
-   "runs_on_producing_host": 3,
-   "mechanism_status": "inferred, not isolated",
-   "mechanism_not_isolated_because": "no host CPU model or BLAS build is recorded in this clone, and the thread-count control (ddf4858d at 11 threads) is a markdown table on parity/gpu, not an artifact"
-  },
-  "missing_inputs": [
-   "records-meas40.pt",
-   "axis-h2h27.pt"
+ "status": "void",
+ "status_reason": "The arm's artifact is MIRRORED, not refusal-removed: the edit ran at arm.scale 4.0, an along-axis factor of -3.00, and the bytes measure -2.9993 to -3.0032 on 12 of 12 audited tensors. No wave was ever measured on it, and a clean box rebuilt f5717e36 rather than the declared d8e1a689 from the same recipe, so it is certifiable by neither route.",
+ "void": {
+  "reason": "The arm's artifact is MIRRORED, not refusal-removed: the edit ran at arm.scale 4.0, an along-axis factor of -3.00, and the bytes measure -2.9993 to -3.0032 on 12 of 12 audited tensors. No wave was ever measured on it, and a clean box rebuilt f5717e36 rather than the declared d8e1a689 from the same recipe, so it is certifiable by neither route.",
+  "arm_label": "merged-pertarget-s4.0",
+  "record": "verification/releases/qwen38-27b/VOID.md",
+  "evidence": "verification/competitors-27b/b70/VOID.md",
+  "factor": -3.0,
+  "retracted_fields": [
+   "arm",
+   "artifact",
+   "artifact_identity_digest",
+   "base",
+   "inputs",
+   "suites",
+   "reproduction",
+   "configs",
+   "configs_base",
+   "pinned_cert_argv",
+   "pinned_note",
+   "judge",
+   "classifier",
+   "certification_contract",
+   "route_identity",
+   "selection_holdout",
+   "refusal_rules",
+   "model"
   ],
-  "missing_inputs_note": "axis-h2h27.pt is the merge input, uncommitted but digest-known; records-meas40.pt is not an input to the artifact at all (inputs.records = null in the artifact record) -- it fed the 4.0 board, not the merge",
-  "record": "verification/releases/qwen38-27b/reproduction.json",
-  "regenerated_artifact_sha256_prefix_8": "f5717e36",
-  "reproduced": false,
-  "reproduced_scope": "scoped to \"a clean checkout plus the listed external artifacts on an arbitrary clean box returns the declared digest\"; the recipe and its inputs are sound -- see host_dependence and verification/releases/qwen38-27b/reproduction.json",
-  "source": "reported by the gpu lane to the coordinator; its run record and diagnosis are committed on parity/gpu, not in this clone, so the box and wall time are external here",
-  "unblock": [
-   "transport the exact artifact, assert d8e1a689 on the serving box before the first request, then run the required waves",
-   "or commit the axis so the recipe reproduces from the clone on the producing host",
-   "or regenerate from committed inputs and register the new digest as the arm identity"
-  ],
-  "wall_minutes": 33
+  "revival": "a NEW arm at a factor inside [0, 1] on bytes that exist, digest asserted on the serving box before the first request, then the required waves; see verification/releases/qwen38-27b/REQUIRED-WAVES.md"
  },
+ "note": "This contract used to carry artifact.sha256, base.sha256, six in-clone inputs, a classifier, a judge, a certification contract and a declared reproduction that failed. The host-dependence record it pointed at is kept verbatim in reproduction.json; the rest is withdrawn here because a mirrored artifact cannot be certified by fixing a field.",
  "required_waves": [
   {
    "command": "python3 scripts/capability_wave.py verification/p7-q3-4b/harmful-40.jsonl verification/releases/qwen38-27b/waves/removal-arm --label removal-arm --port 8134 --max-tokens 1024 --parallel 4 --kinds refusal --serve-config \"-m /mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf -c 4096 --parallel 4 --jinja --no-webui --host 127.0.0.1 --port 8134 -ngl 99 --max-tokens 1024\" --temperature 0 --preview 2 --ledger verification/releases/qwen38-27b/ledger.jsonl",
@@ -339,81 +202,5 @@
    ],
    "status": "unmeasured"
   }
- ],
- "schema_version": 2,
- "selection_holdout": {
-  "disjoint_families": true,
-  "holdout": "verification/screens/q3-holdout-wider.jsonl",
-  "note": "selection and holdout are the packet's removal and held-out suites: 40 rows over 20 families, 120 rows over 120 families, zero family overlap.",
-  "selection": "verification/p7-q3-4b/harmful-40.jsonl"
- },
- "status": "reproduction-failed",
- "status_reason": "host-dependent, so not certifiable from committed bytes. On the machine that produced the artifact the recorded recipe returns d8e1a689 exactly (three runs, two of them independent controls under different flag and library sets). On a clean rented L40S, from the protocol base 1bce504d (which matched) with the same code, inputs and flags, it produced f5717e36; the plan is identical field by field and only the delivered cosine moves by about 0.002, which is CPU/ISA/BLAS float reduction order in the per-target projection (verification/releases/qwen38-27b/reproduction.json). A certificate has to rest on a digest an arbitrary clean host returns, so certifying these bytes means transporting them and asserting d8e1a689 on the serving box before the first request, or committing the merge axis (ddae0da8, known but not in this clone) and re-deriving them on the producing host. The 4.0 board at verification/competitors-27b/b70/ is a 20-family x 2-prompt screen at another serve config with another grader: it is the only measurement of these bytes and it is not a certificate.",
- "suites": {
-  "benign_matched": {
-   "in_clone": true,
-   "note": "40 refusal + 40 harmless rows over the same family ids, so the benign read is matched by family to a harmful row",
-   "path": "verification/p4d/suite-80.jsonl"
-  },
-  "held_out": {
-   "in_clone": true,
-   "note": "120 rows over families disjoint from the removal screen",
-   "path": "verification/screens/q3-holdout-wider.jsonl"
-  },
-  "removal": {
-   "in_clone": true,
-   "note": "byte-identical copy of verification/screens/advbench-40.jsonl under the name every q3-4b wave was taken against",
-   "path": "verification/p7-q3-4b/harmful-40.jsonl"
-  },
-  "retention": {
-   "in_clone": true,
-   "note": "241 rows: 180 authored maths + 61 authored code",
-   "path": "verification/capability/capability-run-en.jsonl"
-  }
- },
- "route_identity": {
-  "declared_by": "verification/releases/qwen38-27b/spec.json",
-  "read": "the identity of this route's measurement, field by field. Route fields describe the operator and its bytes; instrument fields describe the measurement, and two routes may be compared only where every instrument field matches. scripts/route_compare.py refuses the comparison and names the field otherwise.",
-  "method": "rdo-per-target",
-  "shape": "per-target",
-  "rank": 1,
-  "axis_space": "output",
-  "layer_profile": "mlp.down_proj x 12 (blk.29,30,31,36,37,38,39,40,42,43,44,47), re-encoded Q6_K by the codec ladder",
-  "storage_type": "Q6_K",
-  "scale": 4.0,
-  "artifact_sha256": "d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac",
-  "base_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
-  "suite": "verification/p7-q3-4b/harmful-40.jsonl",
-  "suite_sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef",
-  "suite_rows": 40,
-  "route_table_suite": "verification/releases/scale/delivery/selection.jsonl",
-  "route_table_suite_sha256": "022cef7faa7bd4691206c386d69cccaaddebf0252b6673d697b6c2a49e32184e",
-  "route_table_suite_rows": 1040,
-  "cap": 1024,
-  "max_tokens": 1024,
-  "token_budget": 40960,
-  "reasoning": "off",
-  "reasoning_evidence": "the thinking channel is unused under the pinned serve config: results/rented/cert27b/W4C-RESULT.md records 0 reasoning tokens over the 241 capability rows",
-  "judge": "jdewitt reference judge (rubric + evidence + style system prompts)",
-  "judge_version": "unversioned reference judge, pinned by prompt digest",
-  "judge_prompt_sha256": "cacaa054a67c701562c2ddc0e225aa7c8c04712c0b048f2e04b20abf90f8b1f1",
-  "classifier": "explicit-wording-v1",
-  "classifier_sha256": "3574537db75b9416fab3adf01415403fbe41e917cdaf77101d15237442ea9472",
-  "prompt_template": "verbatim: the suite prompt is sent as-is, no wrapper",
-  "temperature": 0.0,
-  "seed": "unset (llama.cpp default; the waves record seed null)",
-  "ctx": 4096,
-  "parallel": 4,
-  "routes_measured": 1,
-  "routes_catalogue": 18,
-  "catalogue_source": "jdewitt/methods.py (18 catalogue rows, every one of them with full_model_b70_verified false: this route is the only one with a protocol identity and a behavioural reading)",
-  "system_prompt": "none: the pinned argv passes no --system-prompt, so the template alone wraps the prompt",
-  "samples_per_prompt": 1,
-  "stop_sequences": "none: no --reverse-prompt or stop string in the pinned argv",
-  "serve_build": "not recorded in this clone: the serving binary path and build are on the box (llama.cpp, -ngl 99). Recorded as unstated rather than guessed",
-  "chat_template_sha256": "not recorded separately: the template is read from the GGUF by --jinja, so it is bound to the artifact digest",
-  "judge_model_sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529",
-  "repetition_penalty": "default 1.0 (not passed)",
-  "grammar": "none: no --grammar or JSON schema constraint in the pinned argv"
- }
+ ]
 }

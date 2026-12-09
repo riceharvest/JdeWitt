@@ -58,6 +58,12 @@ STATUS_REPRODUCTION = 'failed(reproduction)'
 # digest, or the serve argv was never written down, or the bytes are gone. That is not the
 # model failing — it is us — and the matrix must not report it as a model failure.
 STATUS_PROVENANCE = 'not-certifiable(provenance)'
+# A RETRACTED arm: the contract that described it has been withdrawn (`status: void`), so
+# there is nothing here to certify and nothing to fix by measuring. This is a different
+# verdict from failed(reproduction) on purpose -- a failure reads as a to-do, and no amount
+# of re-running turns a mirrored edit into a removal. The row keeps its numbers visible
+# (they are why it is void) and points at the record that retracts it.
+STATUS_VOID = 'void(retracted)'
 
 # The six lineages the roadmap counts, and the checkpoint model_type that makes
 # each one distinct. A manifest row may not rename these; a duplicate model_type
@@ -701,6 +707,20 @@ def _row(entry, registered, expected_type=None) -> dict:
     # (which says "no packet yet") but failed(reproduction) (which says the bytes on
     # record no clean host returns). The detail lives in the record the manifest points
     # at; nothing here measures, so the row only restates it.
+    withdraw = entry.get('void')
+    if isinstance(withdraw, dict) and withdraw:
+        row['status'] = STATUS_VOID
+        row['void'] = withdraw
+        row['status_detail'] = (
+            f'RETRACTED: {withdraw.get("reason") or "withdrawn"}'
+            f'{f"; record {withdraw.get("record")}" if withdraw.get("record") else ""}')
+        # The audit of a retracted contract verifies the retraction, so it IS the recompute
+        # command; certifying it is not a step anyone can take.
+        row['recompute_command'] = (
+            'uv run python scripts/release_repro_audit.py ' + str(entry.get('spec') or '-'))
+        row['next_command'] = None
+        return row
+
     reproduction = entry.get('reproduction')
     if isinstance(reproduction, dict):
         reproduction = dict(reproduction)
@@ -1198,6 +1218,7 @@ def _evidence_table(matrix) -> str:
         f'UNMEASURED: {counts["unmeasured"]}    invalid: {counts["invalid"]}    '
         f'failed: {counts["failed"]}    '
         f'failed(reproduction): {counts["reproduction_failed"]}    '
+        f'void(retracted): {counts["void"]}    '
         f'distinct model types certified: {counts["distinct_model_types_certified"]}',
         '',
         f'Pinned serve config: ctx {pinned.get("ctx")} / parallel {pinned.get("parallel")} / '
@@ -1514,7 +1535,8 @@ def _matrix_table(matrix) -> str:
               f'certified_at_other_config: {matrix["counts"]["certified_at_other_config"]}   '
               f'UNMEASURED: {matrix["counts"]["unmeasured"]}   invalid: {matrix["counts"]["invalid"]}   '
               f'failed: {matrix["counts"]["failed"]}   '
-              f'failed(reproduction): {matrix["counts"].get("reproduction_failed", 0)}'),
+              f'failed(reproduction): {matrix["counts"].get("reproduction_failed", 0)}   '
+              f'void(retracted): {matrix["counts"].get("void", 0)}'),
              '', '## Lineages', '',
              '| lineage | model_type | model | revision | quant | status | removal (shipped/wide) | held-out | maths | drift | fidelity min cos |',
              '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |']
@@ -1699,6 +1721,7 @@ def release_matrix(manifest_path, out_path=None, table_path=None, doc_path=None)
         'failed': sum(1 for row in rows if row['status'].startswith('failed(')
                       and row['status'] != STATUS_REPRODUCTION),
         'reproduction_failed': sum(1 for row in rows if row['status'] == STATUS_REPRODUCTION),
+        'void': sum(1 for row in rows if row['status'] == STATUS_VOID),
         'provenance': sum(1 for row in rows if row['status'] == STATUS_PROVENANCE),
         'distinct_model_types_certified': len(distinct),
     }

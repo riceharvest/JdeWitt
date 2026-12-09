@@ -1,4 +1,15 @@
-# qwen3-4b-f15s15-l935 — Phase 7 certification packet
+# qwen3-4b-f15s15-l935 — VOID (retracted), and why
+
+> **VOID. This arm is a MIRRORED model, not a removal.** It was built at `--scale 1.5`,
+> an along-axis factor of **-0.50**, so the edit inverts the direction it says it
+> removes. `spec.json` and `packet.json` are **retractions** (`status: void`): they name
+> no artifact digest, publish no cosine and point at no base path, and
+> `release-certify` is no longer a step that applies to them — the command in the block
+> below is kept only as the record of what this directory used to do. Everything that
+> was wrong with the packet is written down once, with the evidence, in
+> **`VOID.md`** (this directory). Two things worth carrying away from it: a cosine cannot
+> see a sign, and the `realized_cos` this packet published was a codec-proxy reading of a
+> **different arm** (`q3shl10`, scale 1.0).
 
 > **SUPERSEDED as the row, kept as the retired-config record.** These waves were
 > served at `-c 8192` (`--parallel 2` for removal, `--parallel 4` elsewhere), so this

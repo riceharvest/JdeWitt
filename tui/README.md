@@ -54,5 +54,8 @@ Driving it headless through a pty and dumping the state (`i` key with
 `q3-shared-axes.pt` at scale 1.0 and built it. The output is
 4,280,403,392 bytes with sha256
 `18a9e9ea043254da3a0774ef713e6e4464c64190cf7e42c9f12d91f6a2890f36`, identical to the
-CLI-produced `verification` artifact of the same operands. The UI path and the CLI
-path are the same edit.
+CLI-produced `verification` artifact of the same operands (`q3shl10`, scale 1.0 —
+`verification/q3-4b-retention/provenance.json`). The UI path and the CLI path are the
+same edit. Note which arm this is: scale 1.0. The scale-1.5 arm in
+`verification/releases/qwen3-4b-f15s15-l935/` is a **mirrored** edit and its contract is
+retracted; it is not the artifact this section is about.

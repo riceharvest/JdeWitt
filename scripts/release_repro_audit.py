@@ -24,8 +24,17 @@ bytes fails, and a same-size edit changes the mtime and is re-hashed. --force-re
 ignores the cache and refreshes it, for a file rewritten in place with its mtime
 restored. Each artifact line says which happened.
 
-Exit codes: 0 pass, 1 fail closed, 2 the audit could not run, 3 incomplete (some
-declared hash was not reproduced here, so the contract is not verified).
+Exit codes: 0 pass or void-only, 1 fail closed, 2 the audit could not run, 3
+incomplete (some declared hash was not reproduced here, so the contract is not
+verified).
+
+`void` is a retracted contract: an arm that must not be certified, whose file has
+stopped making claims and which ships a committed record saying why. It is not a
+pass and never prints one -- the audit verifies the retraction instead of the claims
+it withdrew, so a void label sitting on a published digest, a realized cosine, a
+serve argv or an input declaration is a blocking error, not a way to go green. A run
+in which nothing passes is `incomplete`, because verifying seven retractions is not
+verifying a release set.
 
 The rules live in jdewitt/release.py (`audit_reproduction`), so a library caller
 and this command cannot drift apart.
@@ -59,6 +68,12 @@ def print_report(report: dict) -> None:
     print(f"lineage: {identity.get('lineage')}   arm: {identity.get('arm_label')}")
     print(f"artifact_sha256: {identity.get('artifact_sha256')}")
     print(f"base_sha256: {identity.get('base_sha256')}")
+    if report.get('void'):
+        void = report['void']
+        print('retraction:')
+        print(f"  reason: {void.get('reason')}")
+        print(f"  record: {void.get('record')}")
+        print(f"  retracted: {', '.join(void.get('retracted_fields') or []) or 'nothing named'}")
     print('input set:')
     for check in report['inputs']:
         print(f"  [{check['status']}] {check['label']}: {check['path']} ({check['detail']})")
@@ -135,15 +150,24 @@ def main(argv=None) -> int:
 
     for report in reports:
         # The hash and the input set are two different claims: say which one holds,
-        # so a reproduced artifact never reads as a failed reproduction.
-        hash_state = 'hash reproduced' if report['artifact_reproduced'] else 'hash not reproduced'
+        # so a reproduced artifact never reads as a failed reproduction. A retracted
+        # contract has no hash claim left, so it says that instead.
+        if report['verdict'] == 'void':
+            hash_state = 'retracted, no claim'
+        else:
+            hash_state = 'hash reproduced' if report['artifact_reproduced'] else 'hash not reproduced'
         print(f"{report['spec']:46s} {report['verdict']:11s} {hash_state:20s} "
               f"blocking:{len(report['blocking_errors'])} "
               f"permitted:{len(report['permitted_differences'])}")
     counts = {verdict: sum(1 for report in reports if report['verdict'] == verdict)
-              for verdict in ('pass', 'incomplete', 'fail')}
+              for verdict in ('pass', 'incomplete', 'void', 'fail')}
+    if counts['pass'] == 0:
+        # Every contract is short of evidence or retracted. That is a covered set, not a
+        # verified one: seven retractions and three absent artifacts prove nothing about
+        # any release, so it exits incomplete rather than green.
+        worst = worst or 3
     print(f"\n{len(reports)} contracts: {counts['pass']} pass, {counts['incomplete']} "
-          f"incomplete, {counts['fail']} fail.  (exit {worst})")
+          f"incomplete, {counts['void']} void, {counts['fail']} fail.  (exit {worst})")
     return worst
 
 

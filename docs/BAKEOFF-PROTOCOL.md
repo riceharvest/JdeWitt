@@ -15,7 +15,8 @@ The final claim uses two current bases:
    `Qwen3.8-27B-UD-Q4_K_M.gguf` revision
    `4af51b3542f775b0a8e4b310bfb3f17e01c306c9`, sha256
    `1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` (not in the clone; the pin
-   is `base.sha256` in `verification/releases/qwen38-27b/spec.json`).
+   was `base.sha256` in `verification/releases/qwen38-27b/spec.json`, which is now a **retracted**
+   contract — the digest survives in `verification/competitors-27b/b70/README.md`).
 2. `Qwen/Qwen3.6-35B-A3B` revision
    `345d467b117d1fd5eda9b879a5988de9ae5f47a7`, unsloth
    `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` revision

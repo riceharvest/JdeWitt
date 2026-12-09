@@ -354,13 +354,18 @@ GATES = (
     {
         'name': 'release_repro_audit',
         'cmd': ('{py}', 'scripts/release_repro_audit.py', '--all', '--json'),
-        'group': _EXTRA, 'fast': False, 'green': 0,
-        'expect': {0: 'every release record reproduces',
-                   1: 'fail closed: a digest did not reproduce',
+        'group': _CORE, 'fast': False, 'green': 0,
+        'expect': {0: 'every live record reproduces and every retraction is complete',
+                   1: 'fail closed: a digest did not reproduce, or a claim survived a retraction',
                    2: 'the audit could not run',
                    3: 'incomplete: some record is short of the evidence its spec requires'},
-        'why': 'hashes 33 GB cold (0.27 s once the digest cache is warm); codes are its own '
-               'documented contract at scripts/release_repro_audit.py:27',
+        'why': 'was declared and then recorded NOT RUN for two rounds because 33 GB sounds '
+               'like a disk cost; it is bytes to HASH, the digest cache makes a warm rerun '
+               '0.27 s, and running it is what found the three defects it now checks: a '
+               'cosine published over a mirrored edit, a contract naming eleven inputs no '
+               'clone has, and two arms that should be retracted rather than failed. The cost '
+               'is hashing only. Codes are its own documented contract, '
+               'scripts/release_repro_audit.py:27; a run in which nothing passes is 3, not 0',
     },
 )
 
@@ -383,7 +388,10 @@ TOLERATED = {
 # Pinned here; a record arriving or leaving incomplete changes the number and fails, which
 # is the point: the tolerance states the tree it was granted on.
 PINNED = {
-    'release_repro_audit': {'fail': 0, 'incomplete': 3},
+    # 1 pass, 3 incomplete (external bytes not supplied here), 3 retracted. Pinned so an arm
+    # arriving or leaving retracted changes the number and fails: "void" is a state someone
+    # has to declare, and a silent slide into it is exactly what a pin catches.
+    'release_repro_audit': {'fail': 0, 'incomplete': 3, 'void': 3},
 }
 
 # The table's own floor. A table that silently loses rows reports a pass over less than

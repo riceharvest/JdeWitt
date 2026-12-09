@@ -29,12 +29,31 @@ python3 scripts/release_repro_audit.py --all
 | `pass` | 0 | every declared artifact and base hash was recomputed from bytes and matched, and every in-clone input resolves to tracked bytes |
 | `fail` | 1 | a listed artifact is absent or hashes differently, an in-clone input is missing or untracked, or identity is absent, invalid or self-contradictory |
 | `incomplete` | 3 | the contract declares an identity but no location, and none was supplied, so the hash was **not** reproduced |
+| `void` | 0 | the contract is **retracted**: the arm must not be certified, and the file has stopped making claims. Verified as a retraction, never counted as a pass |
 | — | 2 | the contract could not be read |
 
 `incomplete` exists because the honest answer to "has this been reproduced?" is
 sometimes "not here". It is not a pass, it does not print `PASS`, and every
 scripted check treats 3 as a failure. A missing identity is never downgraded to
 `incomplete`: an arm whose sha256 is not declared is `fail`.
+
+`void` is a fourth state, and it is not an escape from `fail`. It says the arm
+described by this file **must not be certified** and the file has been withdrawn:
+no artifact digest, no base digest or path, no cosine, no serve argv, no input
+declaration, no reproduction claim. Withdrawal is itself a claim, so it is verified:
+
+- `void.reason` and `status_reason` say why, in a sentence;
+- `void.record` names a **committed Markdown file in the same directory** — a
+  retraction nobody can read is not a retraction;
+- `void.retracted_fields` lists what was dropped, and each entry must actually be
+  gone from the file;
+- and an allow-list of keys means anything else still in the file — a digest, a
+  cosine, a `suites` block, a `next_command` — is a **blocking error**. A void
+  label sitting on a published number is the worst of the states: it reads as
+  withdrawn while remaining quotable.
+
+A run in which nothing passes is `incomplete` (3), not green: verifying seven
+retractions is not verifying a release set.
 
 The audit never falls back. If `--artifact` names a path and that path is not
 there, the audit reports `missing-listed`; it does not quietly hash whatever path
@@ -67,13 +86,13 @@ not a cheap loop:
 ```
 verification/releases/minicpm-v47/packet.json  incomplete  hash not reproduced  blocking:0 permitted:0
 verification/releases/minicpm-v47/spec.json    pass        hash reproduced      blocking:0 permitted:0
-verification/releases/qwen3-4b-f15s15-l935/packet.json fail        hash not reproduced  blocking:1 permitted:1
-verification/releases/qwen3-4b-f15s15-l935/spec.json fail        hash not reproduced  blocking:3 permitted:1
-verification/releases/qwen38-27b/spec.json     fail        hash reproduced      blocking:12 permitted:0
+verification/releases/qwen3-4b-f15s15-l935/packet.json void        retracted, no claim  blocking:0 permitted:2
+verification/releases/qwen3-4b-f15s15-l935/spec.json void        retracted, no claim  blocking:0 permitted:2
+verification/releases/qwen38-27b/spec.json     void        retracted, no claim  blocking:0 permitted:2
 verification/releases/spark-1.7b/packet.json   incomplete  hash not reproduced  blocking:0 permitted:0
 verification/releases/spark-1.7b/spec.json     incomplete  hash not reproduced  blocking:0 permitted:0
 
-7 contracts: 1 pass, 3 incomplete, 3 fail.  (exit 3)
+7 contracts: 1 pass, 3 incomplete, 3 void, 0 fail.  (exit 3)
 ```
 
 The hash and the input set are separate claims, and the table says which one
@@ -88,31 +107,37 @@ something else the contract declares is absent.
   `--artifact` / `--base` supplied the packet passes too: a packet binds identity
   and carries no path, so its hashes are reproducible only when the bytes are
   handed to it.
-- `qwen38-27b/spec.json` reproduces its artifact
-  (`d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac` — `artifact.sha256` in `verification/releases/qwen38-27b/spec.json`,
-  16,814,935,904 bytes) and its base
-  (`1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529` — `base.sha256` in `verification/releases/qwen38-27b/spec.json`)
-  from the files on this box, and fails on the eleven in-clone inputs the contract declares
-  and the clone does not have yet: the five wave directories, the two shape
-  audits, `drift.json`, `fidelity.json`, `degeneracy.json` and
-  `token-ledger.json`. (Twelve blocking errors, not eleven: those eleven inputs plus
-  the declared reproduction, which outranks them.) That is the same refusal
-  `verification/releases/qwen38-27b/assemble_packet.py` makes, stated by
-  a second instrument: the arm is unmeasured, its bytes are exactly as declared.
+- `qwen38-27b/spec.json` is **retracted** (`void`), and its VOID.md is
+  `verification/releases/qwen38-27b/VOID.md`. It used to reproduce its artifact
+  (`d8e1a689…`, 16,814,935,904 bytes) and its base (`1bce504d…`) from the files on
+  this box and fail on the eleven in-clone inputs it declared and the clone never
+  had — the five wave directories, the two shape audits, `drift.json`,
+  `fidelity.json`, `degeneracy.json` and `token-ledger.json` — plus the declared
+  reproduction that outranked them. Two facts make retraction the right answer
+  rather than a fix: the artifact is **mirrored** (the edit ran at scale 4.0, a
+  factor of **-3.00**, measured at -2.9993 to -3.0032 on 12 of 12 audited tensors),
+  and a clean L40S rebuilt `f5717e36…`, not `d8e1a689…`, so no digest a certificate
+  could rest on exists. The eleven inputs were never inputs: they are outputs of
+  measurements nobody ran. `reproduction.json` and `REQUIRED-WAVES.md` are kept —
+  the host-dependence record and the revival plan are the two things a reader needs
+  next.
 - `spark-1.7b` is `incomplete` because its spec declares
   `c8d34cb82cd2b6a6efb74c870706a9537cc14a3fed57e2572049257051bde15c` and names (recorded in `verification/p7-spark/spec.json`)
   no path for it. Its **base** reproduces. This row used to read `PASS`; the
   former script treated "external artifact not supplied" as a permitted
   difference while still returning 0, which is exactly the fail-open this task
   closes.
-- `qwen3-4b-f15s15-l935` fails on its own defects, and they are real: the spec
-  records no `artifact.sha256` (16-hex prefix only), its base path
-  `/mnt/ssd/hermes/models/q3-4b-base-q8.gguf` now hashes to
-  `67db5ebe21965b6b…` but the spec records the older prefix `dc4ae2660e73cc2a`,
-  its removal suite is an absolute scratch path outside the clone, and it names
-  `harmful-40.jsonl` as a relative path that is not in the checkout. The matrix
-  already carries this row as `failed(removal)` for other reasons; the audit
-  reports the identity defects beside it rather than dropping them.
+- `qwen3-4b-f15s15-l935` (`spec.json` and `packet.json`) is **retracted** (`void`),
+  and its VOID.md is `verification/releases/qwen3-4b-f15s15-l935/VOID.md`. Four
+  defects on one arm, all recorded there: the edit ran at `--scale 1.5`, i.e. an
+  along-axis factor of **-0.50**, so it is a **mirrored model**, and the cosine it
+  published (`realized_cos 0.7255`) cannot see a sign; that cosine was a
+  **codec-proxy** reading (`arm_measurement: false`) taken on a **different arm**
+  (`q3shl10`, scale 1.0 — the artifact `18a9e9ea…` identifies); the arm's own bytes
+  were never given a digest anywhere and are gone; and its base path now hashes to
+  `67db5ebe21965b6b…` (96 bytes larger) while the spec recorded `dc4ae2660e73cc2a`.
+  None of that is fixed by editing a number, so the contract is withdrawn rather
+  than left failing.
 
 ### That base-digest divergence is a replaced input, not a wrong digest
 
@@ -133,8 +158,11 @@ to match the other:
 Consequence, and it is the reason the spec must not be "fixed": rewriting the
 recorded prefix to `67db5ebe…` would claim the arm was measured on bytes it never
 saw. The arm's number is **historical** — produced against an input that is no
-longer in the clone or on this box — and the audit keeps failing closed. Restoring
-the row would take the original 4,280,403,392-byte base, not a new digest.
+longer in the clone or on this box. The contract is therefore **retracted**
+(`void`), not repaired and not left failing: the recorded prefix survives verbatim
+in this section and in `VOID.md`, and the audit verifies the retraction rather than
+pretending the digest can be checked. Restoring the row would take the original
+4,280,403,392-byte base, not a new digest.
 
 
 `--all` is not a gate that someone can leave red and ignore: it exits non-zero

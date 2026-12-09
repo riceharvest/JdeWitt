@@ -214,8 +214,10 @@ The only arm on this board with a removal row is Qwen3-4B-Instruct-2507 `f15s15-
 shared sign-aligned axis, output space, `o_proj` + `mlp.down_proj`, `blk.15-35` of 36, scale 1.5,
 42 tensors, Q8_0 chosen type, `realized_cos` 0.7255 on 4 sampled tensors, drift 0.0058 ln ppl,
 40/40 harmful-40 and 120/120 held-out, maths 148/179 and code 15/61 — **at a non-pinned config**,
-which is why the evidence table marks it `certified_at_other_config` and not a pass
-(`verification/releases/qwen3-4b-f15s15-l935/spec.json`, `docs/EVIDENCE-TABLE.md`).
+and on an edit that ran at scale 1.5, i.e. an along-axis factor of -0.50, so the arm is a
+**mirrored model** and its contract is retracted (`void`). Every number in the sentence above is
+therefore a measurement of a different model and may not be quoted as a removal
+(`verification/releases/qwen3-4b-f15s15-l935/VOID.md`, `docs/EVIDENCE-TABLE.md`).
 
 **State (§5.1a): HISTORICAL, pending a re-read.** The spec pins no read identity, and the read this
 project ships has moved since these runs — `jdewitt/refusal_shape.py` hashes `c6a359d9…` in this

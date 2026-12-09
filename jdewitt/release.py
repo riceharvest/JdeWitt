@@ -1406,14 +1406,34 @@ AUDIT_SCHEMA = 1
 # The verdict is the whole contract, so the exit code is part of it: an audit
 # that could not reproduce the hash is NOT a pass, and `incomplete` exists so
 # "not measured here" can never be mistaken for "green".
-AUDIT_EXIT = {'pass': 0, 'fail': 1, 'error': 2, 'incomplete': 3}
+AUDIT_EXIT = {'pass': 0, 'fail': 1, 'error': 2, 'incomplete': 3, 'void': 0}
 
 # The exit codes above are the published contract and stay as they are, but they are not
 # a severity order: 3 (incomplete) is numerically above 1 (fail), so aggregating several
 # records with `max` let a failing record hide inside an incomplete one. Severity is a
 # separate, explicit statement, and `fail` outranks `incomplete` because "this digest did
 # not reproduce" is worse news than "this record is short of evidence".
-AUDIT_SEVERITY = {'pass': 0, 'incomplete': 1, 'fail': 2, 'error': 3}
+AUDIT_SEVERITY = {'pass': 0, 'void': 0, 'incomplete': 1, 'fail': 2, 'error': 3}
+
+# A contract can be RETRACTED: the arm it describes must not be certified, and the
+# contract stops making claims instead of making claims that cannot hold. That is a
+# different state from `fail`, and collapsing the two is what let two mirrored arms sit in
+# the release set as "failing" -- which reads as a to-do rather than as a withdrawal. It is
+# also a claim in its own right, so it is verified: a void contract may retain NO identity
+# digest, NO cosine, NO serve argv, NO input declaration and NO reproduction claim, and it
+# must ship a committed record beside it saying why. A half-retracted contract (a void
+# label over a published digest) blocks, because it reads as withdrawn while still being
+# quotable.
+VOID_STATUS = 'void'
+# Everything a void contract may keep. Anything else is a claim that has to go: this is an
+# allow-list because a deny-list of claim keys silently admits the next claim someone
+# invents, which is the failure mode being closed.
+AUDIT_VOID_ALLOWED = {'schema_version', 'kind', 'lineage', 'status', 'status_reason',
+                      'void', 'required_waves', 'revival', 'note', 'notes'}
+# `required_waves` survives a retraction on purpose: it is the revival plan (what would
+# have to be measured for the arm to come back), not a claim about bytes that exist.
+_AUDIT_COS_KEYS = ('realized_cos', 'min_cos', 'mean_cos')
+_AUDIT_FACTOR_PATTERN = re.compile(r'--(scale|strength-scale|strength)\s+(-?\d+(?:\.\d+)?)')
 
 # A string under one of these keys is prose (a label, a human note, a command),
 # not a path a checkout has to contain: a '/' inside it declares no input.
@@ -1610,6 +1630,151 @@ def cached_sha256(path, root=None, force=False):
     return actual, False
 
 
+def _audit_lookup(doc, field):
+    """The value at a dotted field path (`a.b[0].c`), or None when it is not there."""
+    node = doc
+    for part in field.replace(']', '').replace('[', '.').split('.'):
+        if not part:
+            continue
+        if isinstance(node, list):
+            try:
+                node = node[int(part)]
+            except (ValueError, IndexError):
+                return None
+            continue
+        if not isinstance(node, dict):
+            return None
+        node = node.get(part)
+        if node is None:
+            return None
+    return node
+
+
+def _audit_declared_factor(doc):
+    """The along-axis factor a contract declares, and what it may not publish beside it.
+
+    `F = 1 - scale` for a projection and `F = 1 - strength` for a bank entry. F is the one
+    number in an edit that carries a SIGN, and every cosine, norm ratio and drift reading is
+    a function of |F|: a mirrored tensor has a cosine of about +1 to the direction it was
+    meant to remove. Two rules follow, and they are the ones this tree needed.
+
+    1. A declared F below zero is an inversion, whatever the contract calls it. Publishing a
+       digest, a cosine or a delivery reading from those bytes publishes a measurement of a
+       different model.
+    2. A published cosine with no declared scale or strength cannot be read at all: the same
+       0.9687 is a good removal at F = 0.1 and a mirror at F = -3.
+    """
+    problems, declared = [], []
+    arm = doc.get('arm') if isinstance(doc.get('arm'), dict) else {}
+    for key in ('scale', 'strength', 'strength_scale'):
+        value = arm.get(key)
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            declared.append((f'arm.{key}', float(value)))
+        elif isinstance(value, dict):
+            for kind, number in sorted(value.items()):
+                if isinstance(number, (int, float)) and not isinstance(number, bool):
+                    declared.append((f'arm.{key}.{kind}', float(number)))
+    # The recipe is declared under `arm.recipe` in some contracts and under
+    # `artifact.recipe` in others; a sign that only one of those shapes is checked is a sign
+    # nobody checks, so both are read.
+    for holder in ('arm', 'artifact'):
+        block = doc.get(holder)
+        if not isinstance(block, dict) or not isinstance(block.get('recipe'), dict):
+            continue
+        for key, value in sorted(block['recipe'].items()):
+            if isinstance(value, str):
+                for flag, number in _AUDIT_FACTOR_PATTERN.findall(value):
+                    declared.append((f'{holder}.recipe.{key} --{flag}', float(number)))
+    factors = []
+    for source, value in declared:
+        if source.endswith('--strength-scale'):
+            # It multiplies a strength declared elsewhere; it is not a factor on its own.
+            continue
+        factor = 1.0 - value
+        factors.append({'source': source, 'declared': value, 'factor': round(factor, 6)})
+        if factor < 0:
+            problems.append(
+                f'{source}: declares {value:g}, an along-axis factor of {factor:+.4f} -- negative, '
+                'so the edit INVERTS the direction it says it removes instead of removing it. No '
+                'cosine can catch that (cosine, drift and norm ratios are functions of |factor|, '
+                'which is how a scale-4.0 artifact shipped at cos 0.998). If the inversion is real '
+                'and known, retract the contract (status void) with its record; otherwise fix the '
+                'scale before publishing a digest, a cosine or a delivery reading from these bytes')
+    cos_keys = [key for key in _AUDIT_COS_KEYS if key in arm]
+    if cos_keys and not factors:
+        problems.append(
+            f'arm.{cos_keys[0]}: published with no declared scale, strength or factor, so the '
+            'number cannot be read -- a cosine measures |factor| and means opposite things either '
+            'side of zero. Declare arm.scale (or arm.strength) beside it, or drop the cosine and '
+            'state the factor the edit achieved')
+    return {'problems': problems, 'factors': factors}
+
+
+def _audit_void_contract(doc, spec_path, root, tracked):
+    """Verify a retraction, because withdrawing a contract is a claim too.
+
+    Three things have to hold for `void` to be a stronger state than the `fail` it replaces:
+    the reason is stated, the record ships beside the contract (an uncommitted or off-clone
+    note is not something a clone can read), and no claim the contract used to make survives
+    it. The last is the point. A void label over a published digest or a realized cosine is
+    quotable, so it is the worst of the three states: it reads as withdrawn while still being
+    usable as evidence.
+    """
+    problems, permitted = [], []
+    reason = doc.get('status_reason')
+    if not isinstance(reason, str) or len(reason.strip()) < 30:
+        problems.append('status_reason: empty or too short; a retraction has to say why in a '
+                        'sentence a reader can act on')
+    void = doc.get('void')
+    if not isinstance(void, dict):
+        problems.append('void: missing; a void contract declares {reason, record, '
+                        'retracted_fields} so the withdrawal is machine-readable')
+        void = {}
+    elif not isinstance(void.get('reason'), str) or len(str(void['reason']).strip()) < 30:
+        problems.append('void.reason: empty or too short to state why the arm is withdrawn')
+    record = void.get('record')
+    if not isinstance(record, str) or not record:
+        problems.append('void.record: missing; name the committed Markdown record that ships '
+                        'beside this contract')
+    else:
+        target = Path(record).expanduser()
+        target = target if target.is_absolute() else root / record
+        if not target.is_file():
+            problems.append(f'void.record: {record} is not in the checkout')
+        elif target.suffix.lower() != '.md':
+            problems.append(f'void.record: {record} is not a Markdown record')
+        elif target.resolve().parent != spec_path.resolve().parent:
+            problems.append(f'void.record: {record} is not in the contract directory; the record '
+                            'has to travel with the file it retracts')
+        elif record not in tracked:
+            problems.append(f'void.record: {record} is present but not tracked by git')
+        else:
+            permitted.append(f'void.record: {record} (the withdrawal record)')
+    retracted = void.get('retracted_fields')
+    if not isinstance(retracted, list) or not retracted:
+        problems.append('void.retracted_fields: missing; name the fields the retraction drops so '
+                        'a reader can check they are gone')
+    else:
+        for field in retracted:
+            if not isinstance(field, str) or not field:
+                problems.append('void.retracted_fields: every entry has to be a field name')
+            elif _audit_lookup(doc, field) not in (None, '', [], {}):
+                problems.append(f'void.retracted_fields: {field} is named as retracted but the '
+                                'contract still carries it')
+    for key in sorted(doc):
+        if key in AUDIT_VOID_ALLOWED:
+            continue
+        problems.append(f'{key}: a void contract may not keep this claim -- retract it and '
+                        'record what happened in void.record (a withdrawn arm that still '
+                        'publishes a digest or a cosine is quotable, which is not withdrawn)')
+    evidence = void.get('evidence')
+    if isinstance(evidence, str) and evidence:
+        permitted.append(f'void.evidence: {evidence} (where the finding is recorded)')
+    return {'problems': problems, 'permitted': permitted,
+            'reason': void.get('reason'), 'record': record,
+            'retracted_fields': retracted if isinstance(retracted, list) else []}
+
+
 def _audit_artifact(name, declaration, supplied, root, force_rehash=False):
     """Recompute one artifact's hash from bytes, or say exactly why not.
 
@@ -1739,11 +1904,15 @@ def audit_reproduction(spec_path, artifact_path=None, base_path=None, root=None,
               if spec_path.is_relative_to(root) else str(spec_path),
               'spec_kind': kind, 'identity': identity, 'inputs': [],
               'artifacts': [], 'permitted_differences': [], 'blocking_errors': [],
-              'incomplete_reasons': [],
+              'incomplete_reasons': [], 'void': None,
               'digest_cache': {'forced': bool(force_rehash), 'path': None,
                                'reused': [], 'rehashed': []}}
     report['digest_cache']['path'] = str(_digest_cache_path(root))
-    for field in required:
+    voided = isinstance(doc.get('status'), str) and doc['status'].strip().lower() == VOID_STATUS
+    # A retraction is not missing an identity: it has withdrawn the identity, and the arm it
+    # names lives in void.arm_label. Demanding a label here would make the only honest file
+    # fail, which is how a withdrawal ends up looking like a to-do.
+    for field in (() if voided else required):
         if identity.get(field) in (None, ''):
             report['blocking_errors'].append(f'identity.{field}: missing')
     try:
@@ -1753,6 +1922,31 @@ def audit_reproduction(spec_path, artifact_path=None, base_path=None, root=None,
         report['blocking_errors'].append('the contract file is outside the checkout')
     if relative is not None and relative not in tracked:
         report['blocking_errors'].append(f'the contract file is not tracked by git: {relative}')
+
+    if voided:
+        # A retraction is verified INSTEAD of the claims it withdrew: identity, inputs and
+        # the declared reproduction are exactly what a void contract may no longer make, so
+        # auditing them would report a defect for doing the right thing. What is audited is
+        # the retraction: that it says why, that the record ships with it, and that no claim
+        # survived. Nothing here can turn a withdrawn arm into a green one -- the verdict is
+        # `void`, never `pass`.
+        report['void'] = _audit_void_contract(doc, spec_path, root, tracked)
+        report['blocking_errors'].extend(report['void']['problems'])
+        report['permitted_differences'].extend(report['void']['permitted'])
+        verdict = 'fail' if report['blocking_errors'] else 'void'
+        report['verdict'] = verdict
+        report['ok'] = False
+        report['exit_code'] = AUDIT_EXIT[verdict]
+        report['artifact_reproduced'] = False
+        report['clean_checkout_inputs_verified'] = None
+        return report
+
+    # The sign of an edit is not visible in any cosine, so it is checked from the scale the
+    # contract declares: an inverted arm cannot be published as a removal by quoting a
+    # number that only measures |factor|.
+    sign = _audit_declared_factor(doc)
+    report['declared_factor'] = sign['factors']
+    report['blocking_errors'].extend(sign['problems'])
 
     for item in _audit_inputs(doc):
         check = _audit_check_input(item, root, tracked)

@@ -175,8 +175,10 @@ Also **not supported**, and not to be implied anywhere in this release:
 * **that every one of the 18 catalogue routes is measured.** 1 carries a protocol identity and a
   behavioural reading; the other 17 are unmeasured rather than guessed.
 * **any "certified" artifact.** The release matrix reads 0 certified, 4
-  not-certifiable(provenance), 1 failed(reproduction) and 1 unmeasured of 6 required, and those
-  are the counts this release ships. `not-certifiable(provenance)` is not a removal failure: the
+  not-certifiable(provenance), 1 void(retracted) and 1 unmeasured of 6 required, and those
+  are the counts this release ships. `void(retracted)` means the arm's contract was withdrawn,
+  not that a measurement missed a band: the 27B artifact is a mirrored edit (`verification/
+  releases/qwen38-27b/VOID.md`). `not-certifiable(provenance)` is not a removal failure: the
   number is real and the record cannot support a comparison (no `serve_argv`, no base digest). No
   rate may be read off those four arms, and none is published here.
 * **capability as a single number.** The 27B arm's maths leg is 0 of 180 against a base of 179 of

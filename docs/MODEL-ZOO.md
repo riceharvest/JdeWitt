@@ -222,8 +222,10 @@ Held-out 103/103. Both retention axes *rose* (maths strict 154 → 155 of 160,
   a different machine does not settle it — that measures reduction order, which is
   the thing already known to differ. A GPU lane, not a documentation one. The
   certify command follows only after an artifact with an identity a third party can
-  reproduce exists:
-  `jdewitt release-certify --spec verification/releases/qwen38-27b/spec.json --out verification/releases/qwen38-27b/packet.json`.
+  reproduce exists. It cannot follow from this arm at all: `spec.json` is **retracted**
+  (`void`) because those bytes are a mirrored edit at factor -3.00, so there is no
+  `release-certify` step to run — the next step is a new arm, not a packet
+  (`verification/releases/qwen38-27b/VOID.md`).
 
 ## Board wins that are not zoo rows
 
@@ -301,9 +303,12 @@ exist and came back bad:
   bundle for the same arm, and its own README says it is "**not** a
   certification". It ships a board report and a reproduction index, not a
   contract-complete packet, so it is not a row here.
-- **`verification/releases/qwen3-4b-f15s15-l935/packet.json`** is a recorded
-  packet with no artifact to point at: `artifact_sha256` is null, the served file
-  was deleted with the storage it lived on, and `pinned_cert_match` is false on
+- **`verification/releases/qwen3-4b-f15s15-l935/packet.json`** is **retracted**
+  (`void`): the bytes were deleted with the storage they lived on, no digest of that
+  arm was ever recorded (the digest in the old packet identifies the scale-1.0
+  `q3shl10` arm), and the edit ran at factor -0.50, so it is a mirrored model and no
+  cosine could have caught it. `verification/releases/qwen3-4b-f15s15-l935/VOID.md`.
+  The historical packet is worth reading only for that lesson. It recorded
   all three axes. It binds an edit-recipe identity digest instead of a path, so
   there is no digest to reproduce against — an honest packet that cannot be a
   card.

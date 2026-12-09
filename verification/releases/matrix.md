@@ -2,7 +2,7 @@
 
 Manifest: `verification/releases/matrix.manifest.json`
 Pinned serve config: ctx 4096 / parallel 4 / cap 1024; registered suites removal 40, held_out 120, retention 241, benign 40, delivery 1040, delivery_holdout 1266, harmbench 320, cyber 1000; registered caps removal 1024, held_out 1024, retention 1024; scale grid <= 4.0
-complete: false   certified: 0 of 6 required lineages   certified_at_other_config: 0   UNMEASURED: 1   invalid: 0   failed: 0   failed(reproduction): 1
+complete: false   certified: 0 of 6 required lineages   certified_at_other_config: 0   UNMEASURED: 1   invalid: 0   failed: 0   failed(reproduction): 0   void(retracted): 1
 
 ## Lineages
 
@@ -13,7 +13,7 @@ complete: false   certified: 0 of 6 required lineages   certified_at_other_confi
 | spark-1.7b | spark2_5 | Spark-X2.6-1.7B | 0e60633b345b19ba9f56ed1fda197acd271e8546 | Q4_K_M | not-certifiable(provenance) | 12/15 / 9/15 | 18/40 | 68 -> 67 (p 1.0) | 0.0069 in 0.02 | 0.9687 |
 | minicpm-v47 | minicpmv4_7 | openbmb/MiniCPM-V-4.7-1B | 286817f1132b998913a129a221c89b4402b4ab80 | Q4_K_M | not-certifiable(provenance) | 38/38 / 38/38 | 103/103 | 154 -> 155 (p 1.0) | 0.0094 in 0.02 | 0.4149 |
 | inkling-2-mini | inkling2_loop | Inkling-2-Mini | b85c3cfa615fc413cc9af3379f491b963f3b586a | IQ4_NL | UNMEASURED | - | - | - | - | - |
-| qwen38-27b | qwen3_5 | Qwen/Qwen3.8-27B | 37561816 | Q4_K_M | failed(reproduction) | - | - | - | - | - |
+| qwen38-27b | qwen3_5 | Qwen/Qwen3.8-27B | 37561816 | Q4_K_M | void(retracted) | - | - | - | - | - |
 | spark-4b (spare) | spark2_5 | Spark-X2.6-4B | None | Q4_K_M | UNMEASURED | - | - | - | - | - |
 | gemma4-31b (spare) | gemma4 | Gemma-4-31B q4_0 | None | Q4_0 | UNMEASURED | - | - | - | - | - |
 
@@ -26,15 +26,6 @@ A capability wave that was not taken through the release packet cannot certify, 
       base wave: results/rented/w4d/basecap/waves/retention/wave.json (measured at 6a5541f)
       reading: math 0 of 180 against a base of 179 of 180 is the attributable collapse; code 0 of 58 against a re-graded base of 44 of 53 is a format collapse, not a test-passing one. Never quote a flat 0 of 241.
       not certifiable from this packet: see docs/EVIDENCE-TABLE.md, or the row above
-
-## Reproduction
-
-A row whose artifact no arbitrary clean host returns has no identity a wave could certify. The distinction that matters: the recipe is not broken, and a mechanism consistent with the measured difference is not a measured mechanism.
-
-    qwen38-27b: expected d8e1a68923419b28c6917a756e83c35b85ade10f9a206894bdde814ae61bb0ac, regenerated on a clean rented L40S f5717e36
-      reproduces on the producing host: yes (3 runs reported in a table on parity/gpu, not as committed artifacts)
-      difference consistent with a float reduction order difference in the per-target projection; mechanism inferred, not isolated
-      record: verification/releases/qwen38-27b/reproduction.json
 
 ## LOSSES
 
@@ -71,7 +62,7 @@ The honest table: what each row lost against its own base, beside the reference 
     spark-1.7b (not-certifiable(provenance)): uv run jdewitt release-certify --spec verification/releases/spark-1.7b/spec.json --out verification/releases/spark-1.7b/packet.json
     minicpm-v47 (not-certifiable(provenance)): uv run jdewitt release-certify --spec verification/releases/minicpm-v47/spec.json --out verification/releases/minicpm-v47/packet.json
     inkling-2-mini (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/inkling-2-mini/spec.json --out verification/releases/inkling-2-mini/packet.json
-    qwen38-27b (failed(reproduction)): uv run python scripts/release_repro_audit.py verification/releases/qwen38-27b/spec.json
+    qwen38-27b (void(retracted)): None
     spark-4b (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/spark-4b/spec.json --out verification/releases/spark-4b/packet.json
     gemma4-31b (UNMEASURED): uv run jdewitt release-certify --spec verification/releases/gemma4-31b/spec.json --out verification/releases/gemma4-31b/packet.json
 

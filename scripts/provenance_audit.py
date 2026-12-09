@@ -184,7 +184,7 @@ def main(argv=None):
     if args.write_debt:
         return write_debt(selected)
     debt = {} if args.strict else load_debt()
-    failures = checked = allowed = recoverable = recorded = 0
+    failures = checked = allowed = recoverable = recorded = retracted = 0
     rows = []
     seen = set()
     status = {}
@@ -196,6 +196,30 @@ def main(argv=None):
         try:
             document = json.loads(path.read_text())
         except (OSError, ValueError):
+            continue
+        if (isinstance(document, dict)
+                and str(document.get('status', '')).strip().lower() == 'void'):
+            # A retracted report makes no serving claim, so there is no provenance to check:
+            # auditing it would report the withdrawal itself as a missing digest, which
+            # teaches people to leave a void record with its claims intact. What IS checked is
+            # that it points at a record that exists and is committed, so 'void' cannot be a
+            # way to switch this gate off without saying why in a file that ships.
+            void = document.get('void') if isinstance(document.get('void'), dict) else {}
+            pointer = void.get('record')
+            seen.add(shown)
+            if not isinstance(pointer, str) or not pointer:
+                failures += 1
+                print(f'{shown}: status void but void.record is not named - a retraction has to '
+                      f'say where its reason is recorded', file=sys.stderr)
+            elif not tracked(pointer):
+                failures += 1
+                print(f'{shown}: void.record {pointer} is not committed - an uncommitted record '
+                      f'is not a retraction anyone can read', file=sys.stderr)
+            else:
+                retracted += 1
+                if args.census or not args.quiet:
+                    print(f'retracted {shown}: {pointer} (status void; no provenance claim is '
+                          f'made, so none is checked)', file=sys.stderr)
             continue
         seen.add(shown)
         found = provenance.missing(document, provenance.kind_of(path))
@@ -269,6 +293,7 @@ def main(argv=None):
     print(f'{checked} record(s) checked, {failures} failure(s)'
           + (f', {allowed} carried in the debt register' if allowed else '')
           + (f', {recorded} declaring a gap in its own evidence_gaps' if recorded else '')
+          + (f', {retracted} retracted (status void, no provenance claim)' if retracted else '')
           + (f' ({recoverable} of the failures name a file that exists here, so the digest '
              f'can be computed today)' if recoverable else ''))
     return 1 if failures else 0

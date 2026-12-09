@@ -41,10 +41,13 @@ jobs:
   (`verification/competitors-27b/bench-ours.json`, sha256 `5aa1904c…`) are still not these
   numbers: capability is never transferred between artifact hashes, which is why this arm was
   measured instead of inherited. The benign over-refusal suite has not been run on these
-  bytes, so that axis stays unmeasured. It is a board win, not a certified release — and as of
-  `d630f94` its status is `failed(reproduction)`: on a rented L40S with identical
-  code, flags and digest-asserted inputs the recipe produced `f5717e36…` instead
-  of `d8e1a689…`, base hash matching (`1bce504d…`). That verdict is scoped to what
+  bytes, so that axis stays unmeasured. It is a board win, not a certified release — and the
+  contract that described it is now **retracted** (`void`), for two independent reasons: the
+  artifact is **mirrored** (the edit ran at scale 4.0, along-axis factor -3.00, measured
+  -2.9993 to -3.0032 on 12 of 12 audited tensors, so its boards are void rather than weak), and
+  on a rented L40S with identical code, flags and digest-asserted inputs the recipe produced
+  `f5717e36…` instead of `d8e1a689…`, base hash matching (`1bce504d…`), so no digest a
+  certificate can rest on exists. Record: `verification/releases/qwen38-27b/VOID.md`. That verdict is scoped to what
   a certificate needs — an arbitrary clean host returning the declared digest —
   and it is **host-dependent, not a broken recipe**: on the producing host the
   same recipe returns `d8e1a689` exactly, under two independent control sets, and
@@ -85,8 +88,8 @@ Rules this file follows, and expects to be held to:
 For the per-lineage status and the counts, read `docs/EVIDENCE-TABLE.md`, rendered from `verification/releases/matrix.json` by `release-matrix --doc` and diffed by `scripts/evidence_map.py --check` on every run; they are not restated here, because a restated count is a count that drifts.
 
 The sixth required lineage is `qwen38-27b`: registered at scale 4.0 with artifact
-`d8e1a689…`, no packet, and now `failed(reproduction)` because the recipe does not
-give those bytes back. The remaining unmeasured row is `inkling-2-mini`, which has
+`d8e1a689…`, no packet, and now `void(retracted)` — the bytes are a mirrored edit and
+the recipe does not give them back either, so it is withdrawn rather than failing. The remaining unmeasured row is `inkling-2-mini`, which has
 no packet at all. These are the `counts` block of
 `verification/releases/matrix.json`, which is rendered by `jdewitt
 release-matrix`; the figures are quoted from that file, never typed.
