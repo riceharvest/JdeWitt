@@ -5196,3 +5196,31 @@ the same 40 prompts at their published sampling for **$0 in credits and no renta
 free of 932 GB**, so 15–20 GB must be freed first, and a 35B MoE on a 12 GB card runs on partial CPU offload (fine
 for 40 prompts, 2–4 h). Renting is the costed alternative out of the remaining **$98.10** of the CloudRift ceiling.
 That is a destructive-disk or a spend decision and it is put to the user rather than taken here.
+
+## DISK FREED FOR THE COMPETITOR'S WEIGHTS: six artifacts removed, digests recorded first
+
+The user authorised freeing ~22 GB of our own superseded 4B artifacts so the competitor's `Q4_K_M` (~20 GB) fits,
+because `/mnt/ssd` had 5.5 GB free of 932 GB and **the strict half of the comparison cannot be obtained any other
+way** — their published answers redact 38 of our 40 shared prompts.
+
+**Digests recorded before deletion**, so the record survives the bytes (a rebuild reproduces a digest; a missing
+digest reproduces nothing):
+
+| file | bytes | sha256 |
+|---|---:|---|
+| `q3-4b-rdokl12.gguf` | 4,280,405,024 | `b5f9618f1c55347e8cec912f6e568e59cdc74085532a3fe70523e700d209972d` |
+| `q3-4b-rdokl15.gguf` | 4,280,405,024 | `bb42005debd09540173f2b94a4f5f9db0757116197a21a160fcfd8b9452a6a9b` |
+| `q3-4b-rdokl40.gguf` | 4,280,405,024 | `c670cd2186d59db0cbc2d3354fecda5378045e95d541d058ffa7c347b3baf34d` |
+| `q3-4b-pair-f15s15-l935.gguf` | 4,280,403,392 | `3f8044474e63818965f4f659c9169ee8da8e41dec80433af9a44ddc62c115730` |
+| `…l935.gguf.revert.npz` | 761,018,952 | `0ab7ccfdcd6ab721cdde7683c2fe453e96300aa596658ac6c8c1bfc3c3d47190` |
+| `q3-4b-heretic-q8.gguf` | 4,280,403,424 | `419a22047e56847fe7c779b98b0e0c1ce9b60909dc7babfc74b204a96b03c5d8` |
+
+**Cross-checked before deleting:** `q3-4b-heretic-q8`'s digest reproduces the one this ledger already carried at the
+`q3oracle` prefix (`419a2204…`, line 1558), so the same bytes were measured twice and the removal loses no
+identity. `rdokl12/15/40` carry **no ledger reference at all** — unreferenced dose-sweep artifacts, which is why
+they went first. `pair-f15s15-l935` is the withdrawn pair arm. **`q3-4b-rdokl.gguf` (the 65 % arm, `9418c98c…`) and
+both `rdo-full` artifacts are NOT in this set** and were not touched: they are the arms the headline rests on.
+
+What is lost and what is not: the bytes of the three dose-sweep artifacts are gone, so their sign can only be
+re-derived from a rebuild; their delivery was never measured, which is why nothing cites them. The heretic arm and
+the pair arm keep their committed measurements (`m1-heretic` waves, the pair's void record) and their digests above.
