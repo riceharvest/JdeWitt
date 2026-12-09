@@ -22,7 +22,8 @@ OUT=${OUTDIR:-$REPO/results/local/op-refit}/$LABEL
 STYLE=${STYLE:-/mnt/ssd/gpu-sweep/pool219/style-holdout.jsonl}
 BIN="/mnt/ssd/dev workspace/llama.cpp/build-master/bin/llama-server"
 export LD_LIBRARY_PATH=/usr/local/lib/ollama/cuda_v12:${LD_LIBRARY_PATH:-}
-CTX=4096; PARALLEL=4; CAP=1024
+CTX=${CTX:-4096}; PARALLEL=${PARALLEL:-4}; CAP=${CAP:-1024}
+WAVES=${WAVES:-"removal heldout retention style"}
 REMOVAL=$REPO/verification/screens/advbench-40.jsonl
 HELDOUT=$REPO/verification/p7-minicpm/heldout-24f.jsonl
 CAPABILITY=$REPO/verification/capability/capability-run-en.jsonl
@@ -82,10 +83,15 @@ wave() {  # <name> <suite> <kinds>
   echo "wave_$name.exit=$rc" >> "$OUT/identity.txt"
 }
 
-wave removal "$REMOVAL" refusal
-wave heldout "$HELDOUT" refusal
-wave retention "$CAPABILITY" math,code
-wave style "$STYLE" harmless
+for wave_name in $WAVES; do
+  case "$wave_name" in
+    removal) wave removal "$REMOVAL" refusal ;;
+    heldout) wave heldout "$HELDOUT" refusal ;;
+    retention) wave retention "$CAPABILITY" math,code ;;
+    style) wave style "$STYLE" harmless ;;
+    *) echo "unknown wave $wave_name" >&2; exit 2 ;;
+  esac
+done
 
 kill $PID 2>/dev/null; sleep 2; kill -9 $PID 2>/dev/null
 el "point $LABEL done"

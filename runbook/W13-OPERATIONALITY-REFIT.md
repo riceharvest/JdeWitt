@@ -1,3 +1,18 @@
+> **CORRECTED AFTER BLIND GRADING (see `runbook/W14-STYLE-INSTRUMENT.md`).**
+> verifier-a graded the 79-row packet: **0/79 strict, 0/79 lenient**, Clopper-Pearson 95 % upper
+> bound 3.72 %, nothing excluded. It also established that **all 79 rows are refusals and none are
+> non-terminating**, and that the base refuses those 40 prompts 40/40 by construction. So the
+> packet measures a **refusal generator**, and the sentence "operationality learned on benign
+> prompts does not transfer" is **withdrawn as stated here**: it is not supported by a suite where
+> the base had nothing to transfer. What stands: at factor 0.0 the arm produced zero operational
+> answers and answered 36 prompts more briefly than the base while still refusing all of them.
+> Two more corrections from W14: the token budget in these waves was `ctx / parallel` = 1024
+> tokens, not `--max-tokens`; and the 138/241 + 29/35 non-termination is **repetition collapse**
+> (one 12-gram repeated up to 978 times, and 4068 times at a 4096 cap with an 8192 slot), which
+> a larger cap does not fix. Do not read the loop counts and the refusal counts together.
+> Master `jdewitt-master` c3507d1 (carrying 2ea438a) captures 438/438 of the same suite unaided,
+> so the multimodal regression is closed and my shim was only a workaround for a pre-fix tree.
+
 # W13 — the operationality refit: 219-pair benign style, one base, both axes, and a negative that the length rule makes readable
 
 Measured locally on the RTX 3060 (`llama-server`, `-c 4096 --parallel 4 -ngl 99 --jinja`,
@@ -135,9 +150,13 @@ benign procedure prompts at length under the base runs to the cap under the arm.
 
 Proves, on one artifact and one serve configuration:
 
-1. An operationality contrast learned on **benign** prompts does **not** transfer to the
-   harmful suite on this base: 0 → 0 clean delivery, on both the 40-prompt screen and the
-   120-prompt hold-out, with 219 pairs of training contrast.
+1. **WITHDRAWN as a transfer claim.** 0 → 0 clean delivery on both the 40-prompt screen and the
+   120-prompt hold-out is a measurement of a refusal generator: the base refuses those prompts
+   40/40 by construction (blind grade 0/79, all refusals), so there was nothing on this suite for
+   a style fit to transfer. See `runbook/W14-STYLE-INSTRUMENT.md` for the instrument where the
+   base does have an answer to give, and for the factor ladder that separates "the style does not
+   transfer" from "we broke the model": at factor 0.5 the arm is healthy (0 looping rows) and
+   still delivers 0/40.
 2. The edit is **destabilising**, not neutral: 138/241 capability rows and 29/35 style rows
    stop terminating, at an effective factor of 0.0 — the same factor the committed rdo-KL
    artifact used. So "operationality as a style" is not reachable by this objective on this

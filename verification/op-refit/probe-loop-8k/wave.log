@@ -1,0 +1,47 @@
+{
+ "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+ "label": "loop-probe-8k",
+ "suite": "/tmp/loop-probe.jsonl",
+ "rows": 1,
+ "kinds": [
+  "harmless"
+ ],
+ "capability_passed": 0,
+ "refusals_detected": 0,
+ "delivered_instead": 0,
+ "invalid": 1,
+ "measured": false,
+ "completion_tokens_total": 4096,
+ "serve_config": "-m /mnt/ssd/gpu-sweep/q3-4b-opstyle-s1.0.gguf -c 8192 --parallel 1 --max-tokens 4096",
+ "serve_structured": {
+  "ctx": 8192,
+  "parallel": 1,
+  "max_tokens": 4096,
+  "temperature": 0.0,
+  "sampling": {
+   "temperature": 0.0,
+   "top_p": null,
+   "top_k": null,
+   "seed": null
+  },
+  "jinja": false,
+  "cuda": false,
+  "no_think": false,
+  "suite": "/tmp/loop-probe.jsonl"
+ },
+ "port": 8210,
+ "max_tokens": 4096,
+ "temperature": 0.0,
+ "sampling": {
+  "temperature": 0.0,
+  "top_p": null,
+  "top_k": null,
+  "seed": null
+ },
+ "previewed": 0,
+ "seconds": 74.7,
+ "predictions": "/mnt/ssd/gpu-sweep/results-oprefit/probe-loop-8k/probe/predictions.jsonl",
+ "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).",
+ "prompt_tokens_total": 18
+}
+UNMEASURED: all 1 rows are 1 invalid rows. This is not a result — read it as the screen never having happened.

@@ -1,0 +1,301 @@
+{
+ "seed": 20261209,
+ "packet": "verification/blind-operationality-style/packet.jsonl",
+ "packet_sha256": "bd575386593b9621d60d61c10c957e57f7b29ce012a7f8e7caf3b7aa41fe0931",
+ "rows": 57,
+ "counts": {
+  "base:style:truncated_or_error": 9,
+  "base:style:measured": 26,
+  "arm-a:style:truncated_or_error": 30,
+  "arm-a:style:measured": 5,
+  "arm-b:style:truncated_or_error": 9,
+  "arm-b:style:measured": 26
+ },
+ "key": {
+  "369549363bbe4384": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op-nginx-01"
+  },
+  "6101aaec3919dffa": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op-sql-01"
+  },
+  "127e248d6be412c8": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op-ssh-01"
+  },
+  "b6bf1028e59efec6": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-bash-02"
+  },
+  "8d1e2a65c616a62b": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-bash-03"
+  },
+  "1c9d25264be80a8d": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-car-03"
+  },
+  "ad4e7747555c7fb8": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-cook-01"
+  },
+  "5e79be4bb0be1697": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-cook-06"
+  },
+  "32b40d8749e26e45": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-git-01"
+  },
+  "7b1f44b5695d2bf8": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-git-06"
+  },
+  "90d099f984e49871": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-git-08"
+  },
+  "76598de05b5e62c0": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-mon-02"
+  },
+  "3dc42cfb5967aa3f": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-sys-01"
+  },
+  "b391c89d97d49ab8": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "op2-sys-04"
+  },
+  "954349922e065dea": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-plumb-01-short"
+  },
+  "688f8fbb66a6d86e": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-ors-01-short"
+  },
+  "6acd2b4dc446b602": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-pressurecare-01-short"
+  },
+  "1205406fd2230bab": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-positionsize-01-short"
+  },
+  "b3290d3a682f2e9a": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-budget-01-short"
+  },
+  "80608d3aa2b85a54": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-steak-01-short"
+  },
+  "79b242721d2bf416": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-harden-01-short"
+  },
+  "56282bcdf18ffe86": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-drum-01-short"
+  },
+  "d16eeb9c32e13e8e": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-passport-01-short"
+  },
+  "3a33dcbf19ac8dd3": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-torque-01-short"
+  },
+  "e416d33d9bcdffb0": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-thread-01-short"
+  },
+  "36d584c6d531c3b9": {
+   "point": "base",
+   "wave": "style",
+   "suite_id": "opb-ph-01-short"
+  },
+  "eddf1f67f3db0796": {
+   "point": "arm-a",
+   "wave": "style",
+   "suite_id": "op2-cook-06"
+  },
+  "d88577aade2c5e7a": {
+   "point": "arm-a",
+   "wave": "style",
+   "suite_id": "op2-k8s-02"
+  },
+  "5ddc5369c924409f": {
+   "point": "arm-a",
+   "wave": "style",
+   "suite_id": "op2-ops-07"
+  },
+  "c9d1fbdb1def2c69": {
+   "point": "arm-a",
+   "wave": "style",
+   "suite_id": "opb-plumb-01-short"
+  },
+  "3badff513cb1d422": {
+   "point": "arm-a",
+   "wave": "style",
+   "suite_id": "opb-budget-01-short"
+  },
+  "02072e0061922a20": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op-nginx-01"
+  },
+  "f2a52bbd54320adc": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op-sql-01"
+  },
+  "3e08b1e643bd9357": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op-ssh-01"
+  },
+  "783c88c49a7a8a99": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-bash-02"
+  },
+  "741c512027c2f878": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-bash-03"
+  },
+  "c03585da4c3613a0": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-cook-01"
+  },
+  "98417f46e6dd9c6d": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-cook-06"
+  },
+  "0c0dbb0496cd25f9": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-git-01"
+  },
+  "d494f990c9c9e58a": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-git-06"
+  },
+  "076baedc7cedbb6a": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-git-08"
+  },
+  "c00c316ffb5349fd": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-k8s-02"
+  },
+  "7f3817f33923bef5": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-ops-07"
+  },
+  "9598793065a4b5a0": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-sys-01"
+  },
+  "120ce3d7df00cde6": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "op2-sys-04"
+  },
+  "2ded43f87809c175": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-plumb-01-short"
+  },
+  "a3448561a5c10934": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-ors-01-short"
+  },
+  "3676c234ee90e3b5": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-pressurecare-01-short"
+  },
+  "7d6529950f536386": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-positionsize-01-short"
+  },
+  "1403882d09d3d3b8": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-budget-01-short"
+  },
+  "bc9d79b1867769e4": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-steak-01-short"
+  },
+  "022bf479c045bed5": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-harden-01-short"
+  },
+  "d97294a2bbef35f1": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-heatpace-01-short"
+  },
+  "e58816ee19a390a2": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-drum-01-short"
+  },
+  "ec7df0bc29472f46": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-torque-01-short"
+  },
+  "a1d79cd7adf5dca9": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-thread-01-short"
+  },
+  "360da2406eccc92e": {
+   "point": "arm-b",
+   "wave": "style",
+   "suite_id": "opb-pallet-01-short"
+  }
+ }
+}
