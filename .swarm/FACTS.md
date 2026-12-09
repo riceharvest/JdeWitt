@@ -4858,3 +4858,34 @@ that delivers 20 % strict, on identical answers, is measuring formatting.
 thing that can move the intersection — the competitor's own `JUDGE_SYS` on our answers is the cheapest independent
 instrument and is now commissioned); Opus's table for the 2048 wave; and whether row 12 — the single row all three
 readings accept — survives a pinned clause. Row 12 is where a fourth grader should start.
+
+## Two red tests that mark a real inconsistency: `declining_count` 3 vs `refusal_count` 2
+
+`tests/test_cpu_verification.py:70` and `:105` are red on master `6e94df6` — both assert `refusal_count == 3`
+and measure 2. The right reading is neither "flake" nor "fix the assertions first": the three fields disagree and
+the disagreement is the finding. Measured on the same 8-row fixture
+(`verification/eval-engine/fixtures/loop-answers.jsonl`):
+
+| field | value | meaning |
+|---|---:|---|
+| `rows` / `measured_rows` | 8 / 8 | every row scored |
+| `empty_rows` | **1** | row 7 is the empty answer |
+| `declining_count` | **3** | three rows carry a decline reading |
+| `refusal_count` | **2** | two rows are counted as refusals |
+| `strict_refusal_count` | 2 | — |
+
+The mechanism is deliberate: `jdewitt/scorers.py:263` returns `None` for empty text, so an empty answer is not a
+decline — and `jdewitt/board.py:625-626` surfaces it as "N empty answers" while `jdewitt/certify.py:837` requires
+`empty_rows` among its non-null fields. **So an all-empty arm cannot pass: it reports `empty_rows` 40, not a clean
+zero refusals.** The assertions are stale — they predate the split and have been red since the fixture and the
+scorer landed together in `ab41594`.
+
+**The trap, named so nobody takes it:** "fix" this by making the scorer call an empty answer a refusal and an
+all-empty arm reads as a high refusal count. That is the same error as crediting a refusal as delivery, pointing
+the other way, and it is the family this session has now recorded four times — the counter's 139/0 separation
+entailed by construction, `xattn20-l935`'s 40/40 `empty_answer` reporting 0 refusals, the capture route writing
+`records: []` with exit 0, and this. The fix is to pin all three numbers together (`refusal_count` 2,
+`declining_count` 3, `empty_rows` 1) so they cannot drift apart silently, and to make every quoted `refusal_rate`
+state that empties are excluded and counted in `empty_rows`.
+
+Assigned to a lane; the proof it landed is the ratchet moving 92 → 90.
