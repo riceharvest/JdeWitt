@@ -123,9 +123,11 @@ be dishonest:
 
 These five lines are quoted from the front section of `README.md` in this tree, which is the
 authority and names the arm and the artifact behind each one; the release notes are its copy and
-do not maintain a competing table. The `rdo` safety numbers come from `SIDE-EFFECTS.md` §9 at
-commit `02a5bde` (digest `c980d81e`), which is **not on master** — so those four figures cannot be
-checked from a clone yet, and that gap is named here rather than left for a reader to discover.
+do not maintain a competing table. The `rdo` safety numbers come from `.swarm/SIDE-EFFECTS.md` §9 — **in this tree**, as committed
+at `02a5bde`, digest `c980d81e` — so the record is one path away from the number. No gate reads
+`.swarm/` and these five axes have no per-row file under `verification/` yet, so they are
+checkable against the record and its digests rather than against an exit code; that limitation is
+stated here rather than left for a reader to discover.
 
 ### Read every number in here with its tier and its n
 

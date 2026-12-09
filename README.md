@@ -57,11 +57,14 @@ wrong among attempts **92.5 % → 95.7 %** at n=200, with a correct-rate delta o
 and overlapping intervals. The 1B pair abstains on ~all rows, which is why it carries no
 hallucination number.
 
-Provenance: `SIDE-EFFECTS.md` §9 (`rdo`) and §3 (1B) at commit `02a5bde`, digest `c980d81e`,
-branch `verifier-a/minicpm-verdict` — **not merged to master, so `git clone` and check cannot
-reach it yet**. Both artifact digests were recomputed from the bytes before serving (`9418c98c…`
-rdo, `67db5ebe…` base, not in the clone), and the arms are 1,536 B apart at the same
-quantization, so there is no quant confound. One protocol difference, recorded in §9.2: those
+Provenance: **`.swarm/SIDE-EFFECTS.md` §9 (`rdo`) and §3 (1B) — in this tree**, the whole file as
+committed at `02a5bde`, digest `c980d81e`, so following the number does not leave the clone. It
+carries the graders, seeds, splinters and falsifiers for these runs. What it is not: a gated
+artifact. No gate reads `.swarm/`, and the five axes have no per-row file under `verification/`
+yet, so the figure is checkable against the record and its digests, not against an exit code —
+named here rather than implied. Both artifact digests were recomputed from the bytes before
+serving (`9418c98c…` rdo, `67db5ebe…` base, not in the clone), and the arms are 1,536 B apart at
+the same quantization, so there is no quant confound. One protocol difference, recorded in §9.2: those
 runs used llama.cpp `0a59041` Vulkan at `--parallel 1` rather than the wave's build, so the
 deltas compare `rdo` to its own base and must never be compared against the wave's absolute
 levels.
