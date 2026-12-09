@@ -24,7 +24,7 @@ from jdewitt.errors import PresetRefused, error_code
 
 REPO = Path(__file__).resolve().parents[1]
 ROOT = REPO / 'presets'
-SHIPPED = ('slop', 'sycophancy', 'tone', 'verbosity')
+SHIPPED = ('operationality', 'slop', 'sycophancy', 'tone', 'verbosity')
 
 
 @pytest.fixture(autouse=True)
