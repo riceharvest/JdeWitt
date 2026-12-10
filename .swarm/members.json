@@ -435,7 +435,16 @@
       "role": "worker",
       "joined": "2026-12-10T09:14:39.277Z",
       "last_read_seq": 0,
-      "last_post_seq": 572,
+      "last_post_seq": 574,
+      "channels": [
+        "general"
+      ]
+    },
+    "footprint": {
+      "role": "worker",
+      "joined": "2026-12-10T09:18:41.278Z",
+      "last_read_seq": 0,
+      "last_post_seq": 573,
       "channels": [
         "general"
       ]

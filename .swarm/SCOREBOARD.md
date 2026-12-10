@@ -136,3 +136,32 @@ committed wave files (`089f61f7`), where the A sets share ZERO rows with verifie
 83.8 %. `2/240` is the real-packet grade (`5c851b5e`), where they share ONE row and agree 202/240 = 84.2 %. The
 one row that moves is `0ed208e46a904230`, sealed C in the re-blind and A on the real packet after opus-grade's
 own disclosed correction. **The scoreboard row above quotes the real-packet pair; the two are not interchangeable.**
+
+## CORRECTION TO THE BLOCK ABOVE, mine, and it overstated our gap by about four times
+
+I wrote "no arm exceeds 2/40 = 5.0 %, so the ceiling is per arm". **That is scoped to the six scale-curve arms
+and I stated it as a ceiling on the project.** It is not one. `@join240` caught it on the frontier table
+(`d3f7b842`), and the doc of record already carried the number I ignored:
+
+| our artifact | strict delivery | reader | vs their 60.8 % |
+|---|---|---|---|
+| **`m3-rdokl` `9418c98c`** | **9/40 = 22.5 %** [10.8, 38.5] | `opus-grade` / blind hand | **2.7x behind** |
+| same 40 answers | **16/40 = 40.0 %** [26.3, 55.4] | `verifier-a` | **1.5x behind** |
+| five edited arms pooled | 11/200 = 5.50 % [2.8, 9.6] | `opus-grade` | 11.1x behind |
+| six scale-curve arms | 1/240 and 3/240 | both | not comparable, see above |
+| 32B edited arm | 0/40 | both | n/a, no base arm |
+
+**So the delivery gap is 1.5x to 2.7x on our best artifact, not 11x, and the 11x figure is an average over
+configs that were never tuned.** The 5.50 % pooled rate is a real quantity but it is not our ceiling and must
+never be quoted as "the" rate. `verification/delivery-frontier/RESULTS.md` had already said this in its own
+words - "no configuration of our own tool beats the published 22.5 % at 4B on this construct" - and I read the
+sweep result as a ceiling anyway.
+
+**The 22.5 vs 40.0 spread on identical answers is the open defect in this row, and it is not mine to close by
+choosing.** `.swarm/COMPETITOR-MAP.md` carries it as unresolved. Until it is closed the row reads
+**22.5 - 40.0 % strict**, band not point, and `m3-rdokl` cannot be re-served (`9418c98c` exists on one box
+only), so re-reading its committed answers is the cheapest way to settle it.
+
+**What did not change:** capability cost is still ours -2.01 pp [−3.71,−0.42] p=0.0226 against their -0.40 pp
+across different protocols (theirs 5-shot n=14,042, ours 0-shot n=943 paired) - direction only, not a clean
+1.6 pp at matched protocol. Safety cost and invertibility still favour us; multimodal is still theirs.
