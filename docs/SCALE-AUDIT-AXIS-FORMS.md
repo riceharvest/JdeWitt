@@ -151,13 +151,31 @@ defect: not a wrong answer, a needless O(header) per subject.
 
 On this branch, at the commit below, with every non-green row and its rc:
 
-* `ruff check jdewitt scripts` — rc **0**
-* `python3 scripts/evidence_map.py --check` — rc **0**
-* `python3 scripts/digest_audit.py` — rc **0**
-* `/mnt/ssd/b70-venv/bin/python scripts/gate_all.py --fast` — see the commit; the declared
-  non-green row is `assemble_packet_check` rc 3, unchanged from master.
+* `ruff check jdewitt scripts` — rc **0**, "All checks passed!"
+* `python3 scripts/evidence_map.py --check` — rc **0**, findings 0, claims 31, 83 numbers
+* `python3 scripts/digest_audit.py` — rc **0**, 19 pages verified, 0 failures
+* `/mnt/ssd/b70-venv/bin/python scripts/gate_all.py --fast` — **13/14 green, 1 declared
+  non-green, 0 regressions, exit 2**. The declared row is `assemble_packet_check` **rc 3**,
+  "No packet may be assembled for a withdrawn arm" — the same row and rc as master. Seven
+  core rows are not run by `--fast` (`study_flow`, `job_parser_diff`, `job_import_graph`,
+  `behavioral_smoke`, `pytest_ratchet`, `readme_verbatim`, `release_repro_audit`), and an
+  unrun gate is not a green gate.
+* `scripts/pytest_ratchet.py` — rc **0**: 75 failed, 8 errors, 2907 passed, 2996 collected
+  against a baseline of 75 / 8 / 2904 / 2993; the failures are unchanged at the ratchet's
+  83, and the three extra passing tests come from the master commits this branch is rebased
+  onto, not from this change.
 * `tests/test_scale_band.py` — 12 passed (the per-target keying, the inverted-arm falsifier
   and the "unmapped key is an error" case are all in it).
+
+`docs/ABLATION-SCALE.md` was stale against the evidence index at the base commit of this
+branch (`4e7f907`): `evidence_map --check` reported one `generated-doc-stale` finding there
+with a clean tree, before any edit of mine. Master has since re-rendered
+`docs/RESULTS-INDEX.md`, so this branch is rebased onto `3cfcc94` and the row is green.
+
+**Committed numbers and digests that move: none.** No registry YAML, no
+`assets/layouts.json`, no test file, no fixture, no release record; the 32B and 4B arms and
+their published digests are untouched. The only committed prose this adds is the two doc
+sections above plus this file.
 
 ## 7. Left undone, and why
 
