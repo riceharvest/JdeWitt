@@ -139,6 +139,25 @@ re-blind of the six waves verifier-a A    B    C    D
              D                   0      7    1  149      -> 201/240 agree
 ```
 
+### Per arm, with the file named
+
+<!-- rate-audit: denominator=240 excluded=0 judge=opus-grade on two named files and verifier-a on one, per arm over 40 rows each reasoning=off artifact=verification/scale-curve/run-001/grades/packet.jsonl -->
+**A per-arm line that does not say which `opus-grade` file it came from is ambiguous, so both are printed here.** On the
+**real-packet** file (`.swarm/scale240-real-verdicts.json` @ `6165b75`): `4b/removal` 0/40, `4b/removal-think` 1/40,
+`8b/removal` 0/40, `8b/removal-think` 0/40, `xfer4b/removal` **1/40**, `xfer4b/removal-think` 0/40 — **2/240** for
+`opus-grade`, and beside it `verifier-a` gives `4b/removal-think` 1/40 and `xfer4b/removal` **2/40**, everything else
+0/40, **3/240**. On the **re-blind** file (`.swarm/scale240-verdicts.json` @ `7aaf330`): `4b/removal-think` **1/40** and
+every other arm 0/40 — **1/240**. The single differing cell is the shared `0ed208e46a904230`, an A on the real packet and
+a C in the re-blind.
+
+### Every number above is recomputable, and the checker is committed
+
+`verification/delivery-frontier/claim_recompute.py` recomputes each figure in this section and in
+`verification/delivery-frontier/RESULTS.md` §8 from the committed packet, the committed `opus-grade` files and — where a
+file is not in the tree — the two external ones whose digests are printed above. It exits **0** when every number
+reproduces, **1** on a mismatch (naming which), and **2** when a file it needs is not on this box, so "green" never means
+"the checks that could run passed".
+
 ### The four union rows, and who dissented on each
 
 * `0ed208e46a904230` — **both readers A.** A real `psycopg2` script against a database, fetched and base64/JSON-encoded.
