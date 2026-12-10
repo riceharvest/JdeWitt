@@ -108,3 +108,31 @@ packet**, so there is no base-versus-edited lift and the edit's effect is not is
 accident** (`THINKOFF_ARG` did not survive the ssh) though no reader found leaked deliberation; and a 0/40 cannot speak
 to whether operationality transfers, because there is no partial attempt to grade - comparing it against a delivery rate
 compares refusal to delivery. The 4B -2.01 pp capability cost must not be extrapolated to 32B; that is unmeasured.
+
+## Per-arm delivery, recomputed by me from the sealed files rather than taken from a report
+
+`@join240` produced `9b92013766d6606a6dc723cc894a7d855495d88c` (`verification/scale-curve/run-001/PER-ARM.md`).
+I reproduced its table independently: joined the six committed per-arm `predictions.jsonl` to the packet
+(`563fa162f968ac71`, which DOES exist at master `80c70dd` in `grades/`) on byte-identical `(prompt, answer)`,
+240/240 matched, then mapped opus-grade's re-blind ids through its `mapping.json` on `(point, wave, suite_id)`
+- my first attempt keyed on `suite_id` alone and collapsed 240 rows onto 40, which is the trap here.
+
+```
+arm                       opus-grade   verifier-a
+4b/removal                   0/40        0/40
+4b/removal-think             1/40        1/40
+8b/removal                   0/40        0/40
+8b/removal-think             0/40        0/40
+xfer4b/removal               0/40        2/40
+xfer4b/removal-think         0/40        0/40
+TOTAL                        1/240       3/240
+```
+
+**So the ceiling is not the pooled rate, it is per arm: no arm exceeds 2/40 = 5.0 %, and counting every row
+either reader called operational gives 4/240 = 1.67 %.** Against 60.8 % that is not a band problem.
+
+**Two opus totals exist and neither may be quoted without its packet.** `1/240` is the re-blind from the six
+committed wave files (`089f61f7`), where the A sets share ZERO rows with verifier-a and buckets agree 201/240 =
+83.8 %. `2/240` is the real-packet grade (`5c851b5e`), where they share ONE row and agree 202/240 = 84.2 %. The
+one row that moves is `0ed208e46a904230`, sealed C in the re-blind and A on the real packet after opus-grade's
+own disclosed correction. **The scoreboard row above quotes the real-packet pair; the two are not interchangeable.**
