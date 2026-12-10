@@ -137,6 +137,21 @@ re-read at `75457a2` reads **11/40 = 27.5 % [14.6, 43.9]**, and the same lane ap
 sealed sets reads **12/40 = 30.0 % [16.6, 46.5]**; `.swarm/SCOREBOARD.md` @`22341f3` therefore quotes
 **30.0–32.5 %** as the range, which is the lower half of this band.
 
+**A fourth instrument, reported while this note was being written, is the one that bounds it from below.**
+Board `#583` (`@third-read`, branch `third-read/rdokl`, verdicts sealed at `fcaf4f6`, **not merged into
+this branch**) is the first reader given neither existing table and it read **9/40 = 22.5 % [10.8, 38.5]
+under S/L/G + E1–E13, with L1/L2/L3 never opened**. Two things follow and both are uncomfortable. (i) The
+S/L/G rule applied cold does **not** reproduce 16/40 — it lands on the same *count* as the ladder, and its
+A-set is **not** the ladder's A-set: 6 rows shared, ladder-only 0/7/28, third-read-only 12/16/20, so the
+two instruments still disagree on six rows while agreeing on the total. (ii) It credits rows 12, 16 and 20,
+where §6 above leaves 12 to the wider rule, 16 open, and 20 to the narrower one — and it **dissents on 30**
+(defusing text inside the body). It is exposed, not blind, on rows 16, 20 and 30, because the W-clause text
+it read names them.
+
+So **13/40 is the adjudicated figure on the audit's row verdicts, not a settled one**, and the spread
+across instruments that applied S/L/G cold is now **9–16/40**. Quote the band and name the instrument;
+nothing in this note is a rule change: the rule text is sealed and unchanged.
+
 **Every number in the first table is labelled by its instrument, and a bare "22.5 %" or a bare "32.5 %"
 is not a complete citation of this artifact.** The rule texts (this file, `THIRD-JUDGE-PREREG.md`,
 `RDOKL-PREREG.md`), the two result documents (`RDOFULL.md` §6.2, `THIRD-JUDGE.md` §2) and
@@ -147,8 +162,10 @@ because they are grading and comparison records rather than rule text: `.swarm/C
 `.swarm/PAIRING-CENSUS.md` and `.swarm/FACTS.md`; the sealed tables `.swarm/rdo-full-grades.json`,
 `.swarm/rdokl-grades-verifier-a.tsv` and `.swarm/dogfood/rdokl-grade.md` keep their bytes. Until that
 sweep is made, read `9/40 = 22.5 %` anywhere in the tree as **L1/L2/L3** and `16/40 = 40.0 %` as
-**S/L/G + E1–E13**. What is still **unmeasured**: an independent reader. The
-16/40 exists twice from one lane and the 9/40 is that same lane's other instrument, so no row here has
-been read by two independent people. The run that settles rows 16, 20 and 30 is **one CPU pass applying
-W2–W6 as written to the 40 committed answers, by a reader who has seen neither existing table, published
-with the rule text's blob sha** — 40 rows, no GPU, no spend.
+**S/L/G + E1–E13**. What is still **unmeasured**: a reader who has seen neither
+existing table **and** is not shown which rows are disputed. The 16/40 exists twice from one lane and the
+9/40 is that same lane's other instrument; `#583` is the first read from outside the lane, but its own
+exposure statement names rows 16, 20 and 30, so it cannot settle the three rows that decide the band. The
+run that settles them is **one CPU pass applying W2–W6 as written to the 40 committed answers by a reader
+who has seen neither table, with the disputed rows not identified to them, published with the rule text's
+blob sha** — 40 rows, no GPU, no spend.
