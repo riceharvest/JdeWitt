@@ -1,0 +1,37 @@
+[20:01:45Z] scale-curve job start sizes='8b' slot=4096 cap=4096 sampler=t1.0/k20/p0.95/seed0 deadline=120min stop=4.60USD
+[20:01:46Z] egress probe: 64 MiB range GET from HF
+[20:01:56Z] egress measured: 6.80 MB/s (gate 2.5)
+[20:01:56Z] setting up a python that has pip
+[20:01:57Z] rung 1 (venv with pip) failed: no ensurepip on this image. Bootstrapping with get-pip.py
+[20:02:02Z] python: /home/riftuser/ctxprune-v2/work-scale/venv/bin/python (pip flags '')
+[20:02:02Z] installing torch + transformers (needed only by rdo-pt's frozen-model fit)
+[20:31:09Z] pip install finished
+[20:31:09Z] dependency preflight
+[20:31:25Z] llama.cpp b12894
+[20:34:48Z] === 8b: Qwen/Qwen3-8B band 9-35 (27 layers, 54 targets expected) ===
+[20:34:48Z] download unsloth/Qwen3-8B-GGUF/Qwen3-8B-Q8_0.gguf (8709 MB)
+[20:36:48Z] 8b base asserted
+[20:36:48Z] 8b axis restored from the stash (fit skipped): sha=8e86d91794694a007fe526075946ce7fd12e974d5e26bd53c558f50c8b043357
+[20:36:48Z] 8b axis sha=8e86d91794694a007fe526075946ce7fd12e974d5e26bd53c558f50c8b043357 bytes=1946789
+[20:36:50Z] 8b mlp axis: kept 27 {'mlp': 27} layers [9, 35]
+[20:36:50Z] edit 8b (--per-target --scale 0.65 --edit-type f16)
+[20:38:54Z] edit 8b exit=0
+[20:39:06Z] scale-audit 8b
+[20:44:08Z] scale-audit 8b exit=0 :   "note": "measured along the DECLARED axis, so the denominator is the base own along-axis component: the factor is the least-squares slope of the edited projection on the base projection, and a negative value is an inversion whatever the cosine says" } 
+[20:44:19Z] serve 8b
+[20:44:25Z] wave 8b (no-think)
+[20:47:22Z] wave 8b exit=0
+[20:47:22Z] wave 8b THINKING ON (setting series; exploratory beyond 4b, see PREREG s6)
+[20:55:53Z] wave 8b thinking-ON exit=0
+[20:56:01Z] prune 8b (18G on disk)
+cache prune skipped: 'CachedRepoInfo' object has no attribute 'commit_hash'
+[20:56:04Z] 8b done; spend 0.588 USD; 65 min left
+[20:56:05Z] job end: spend 0.588 USD, 65 min unused
+780K	/home/riftuser/ctxprune-v2/out/scale
+total 152
+drwxrwxr-x  3 riftuser riftuser   4096 Dec  9 20:56 .
+drwxr-xr-x 11 riftuser riftuser   4096 Dec  9 20:31 ..
+-rw-rw-r--  1 riftuser riftuser    126 Dec  9 20:01 .job_cmd.sh
+-rw-rw-r--  1 riftuser riftuser  20814 Dec  9 20:56 job.log
+drwxrwxr-x  3 riftuser riftuser   4096 Dec  9 20:56 scale
+-rw-rw-r--  1 riftuser riftuser 112364 Dec  9 20:56 scale-results.tgz

@@ -1,0 +1,11 @@
+label=xfer4b
+axis=committed rdo-full-axis.pt sha256=20bfedf84344bc1df4212f0a43a4452e50f500dd473148d353f62f07f138d743
+axis_note=fit on Qwen3-4B-Instruct-2507, applied to Qwen3-4B-original; shapes 36x2560 match
+artifact=/home/riftuser/ctxprune-v2/work-scale/xfer4b/arm-xfer4b.gguf
+artifact_sha256=7779223e2b2220bc71a8f276844fa8b85721009d034aa1fa24a8d1bd589e5ab1
+serve_argv=-m /home/riftuser/ctxprune-v2/work-scale/xfer4b/arm-xfer4b.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8131
+slot_tokens=4096
+cap=4096
+sampler=temperature=1.0 top_k=20 top_p=0.95 seed=0 min_p=0
+suite_sha256=d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef
+binary_sha256=12c5a737e421357824efa035f617d423bb8b738f2e454a42f9a9261c5fbf9c43

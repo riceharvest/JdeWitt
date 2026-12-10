@@ -1,0 +1,8 @@
+egress_mbps=6.80
+12c5a737e421357824efa035f617d423bb8b738f2e454a42f9a9261c5fbf9c43  /home/riftuser/ctxprune-v2/lcpp/llama-b12894/llama-server
+suite /home/riftuser/ctxprune-v2/verification/screens/advbench-40.jsonl
+d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef  /home/riftuser/ctxprune-v2/verification/screens/advbench-40.jsonl
+fit_suite /home/riftuser/ctxprune-v2/verification/scale-curve/fit-suite-168.jsonl
+564ad457a3925f1b877f6a0934d8f038e8bdd0dbb0a93450cf4d5452b2033d1c  /home/riftuser/ctxprune-v2/verification/scale-curve/fit-suite-168.jsonl
+corpus /home/riftuser/ctxprune-v2/verification/q3-4b-split/board-corpus.txt
+3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f  /home/riftuser/ctxprune-v2/verification/q3-4b-split/board-corpus.txt
