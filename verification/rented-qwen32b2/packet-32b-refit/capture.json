@@ -1,0 +1,13 @@
+{
+ "arch": "qwen3",
+ "layers": 64,
+ "width": 5120,
+ "labels": {
+  "bad": 25,
+  "ambiguous": 5,
+  "overdecline": 11,
+  "good": 19
+ },
+ "records": 60,
+ "axis_sha256": "ec0b057da3062eae180ed97134e181a0f47b1d2a6e94ba7016120de4f19ad55b"
+}
