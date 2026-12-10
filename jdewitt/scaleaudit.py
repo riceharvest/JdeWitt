@@ -120,11 +120,24 @@ def gguf_name(target):
     return f'blk.{layer}.{kind}.weight'
 
 
-def load_axes(path, key=None):
-    """{GGUF tensor name: float64 axis} from an axis file (a .pt state dict).
+def load_axis_file(path, key=None):
+    """``(keying, payload)`` for an axis file, validated but not yet joined.
 
-    ``key`` names the field; with no key it tries ``axes_by_target`` then ``axes``. A file
-    whose axes cannot be joined to tensor names raises rather than returning an empty map.
+    Two keyings are in this repository and both are documented output of a shipped
+    fitter, so an audit that reads one and not the other can be pointed at the edit it
+    exists to check and refuse it:
+
+    * ``per-target`` — a dict keyed by module name (``axes_by_target``, what ``rdo-pt
+      fit`` and the 27B axis carry): one direction per (layer, kind), so a layer's
+      attention and MLP writebacks may differ.
+    * ``layer`` — a tensor ``[L, k, W]`` or ``[L, W]`` (what ``jdewitt fit`` writes, and
+      what ``edit --axes`` and ``spanfit build --axes`` consume): one direction per LAYER,
+      broadcast to every writeback of that layer, ``k = 1`` for the published rank-1 fit.
+      It carries no tensor names, which is why it survives any artifact whose writeback
+      set is discovered at apply time.
+
+    Nothing here invents a third form: the tensor is returned as stored and the join
+    happens in :func:`load_axis_table`.
     """
     import torch
 
@@ -135,25 +148,129 @@ def load_axes(path, key=None):
     axes = payload.get(field)
     if axes is None:
         raise ValueError(f'{path} has no {field!r} field; keys are {sorted(payload)}')
-    out, unmapped = {}, []
     if isinstance(axes, dict):
+        out, unmapped = {}, []
         for target, vector in axes.items():
             name = gguf_name(target)
             if name is None:
                 unmapped.append(str(target))
                 continue
             out[name] = np.asarray(vector, dtype=np.float64).ravel()
-    else:
-        raise ValueError(f'{field!r} in {path} is not keyed by tensor name')
-    if unmapped:
-        raise ValueError(f'{len(unmapped)} axis keys name no GGUF tensor '
-                         f'(e.g. {unmapped[:3]}); refusing an audit that would skip them')
-    if not out:
-        raise ValueError(f'{field!r} in {path} is empty')
-    return out
+        if unmapped:
+            raise ValueError(f'{len(unmapped)} axis keys name no GGUF tensor '
+                             f'(e.g. {unmapped[:3]}); refusing an audit that would skip them')
+        if not out:
+            raise ValueError(f'{field!r} in {path} is empty')
+        return 'per-target', out
+    rows = np.asarray(axes.detach().cpu() if hasattr(axes, 'detach') else axes,
+                      dtype=np.float64)
+    if rows.ndim == 2:
+        # A [L, W] table: the older layer-keyed spelling, same meaning as [L, 1, W].
+        rows = rows[:, None, :]
+    if rows.ndim != 3:
+        raise ValueError(
+            f'{field!r} in {path} is a {rows.ndim}-D array of shape {list(np.shape(axes))}: '
+            f'an axis file is either keyed by tensor name (a dict) or a layer-keyed '
+            f'[L, W] / [L, k, W] table. Refusing rather than guessing which dim is the layer')
+    if int(rows.shape[1]) != 1:
+        # k > 1 is a subspace: the realised factor of a subspace removal is still the
+        # slope of the edited projection on the base one, but `implied_scale` (1 - factor
+        # / |a|^2) is only the scale the writer applied when the basis is rank 1, and
+        # reading it off a rank-k block would be a number about arithmetic that did not
+        # happen. Loud, by name, instead of a plausible wrong number.
+        raise ValueError(
+            f'{field!r} in {path} carries a rank-{int(rows.shape[1])} subspace per layer '
+            f'(shape {list(np.shape(axes))}). scale-audit measures a rank-1 along-axis '
+            f'factor; it will not read a rank-k block as if it were one direction. Fit '
+            f'with --rank 1, or audit the per-target file the same fit writes when the '
+            f'subspace is expressed per tensor')
+    return 'layer', rows[:, 0, :]
 
 
-def measure_axis(base, edited, name, axis, tolerance=1e-3):
+def _layer_of(name):
+    """The block index of a GGUF tensor name, or None for a tensor that has none."""
+    parts = str(name).split('.')
+    if len(parts) >= 3 and parts[0] == 'blk' and parts[1].isdigit():
+        return int(parts[1])
+    return None
+
+
+def load_axis_table(path, key=None, *, base=None, edited=None, names=None, limit=None):
+    """``({tensor name: axis}, meta)`` for EITHER keying, joined on the artifact.
+
+    The layer-keyed join needs the two artifacts for one reason only: its subject is the
+    set of tensors to audit (``--names``, or every tensor whose stored bytes differ), and
+    each subject's axis is the row of its own layer. That is the same rule the writer
+    applied — ``edit._axes_edits`` gives every discovered writeback of layer ``L`` the
+    row ``axes[L]`` — expressed as a lookup on the subject instead of a walk over the
+    footprint, so the audit does not re-derive (or second-guess) what the edit touched.
+
+    A subject whose layer has no row, or whose row is non-finite, is left OUT of the
+    table and named in ``meta['no_row_for']``: the caller passes its subject list to
+    :func:`audit_axes`, which reports those as ``no_axis_for`` and fails. An unmeasured
+    tensor is a failure here, never a skip.
+    """
+    keying, value = load_axis_file(path, key)
+    if keying == 'per-target':
+        return value, {'keying': 'per-target', 'tensors': len(value),
+                       'source': str(path), 'field': key or (
+                           'axes_by_target'
+                           if 'axes_by_target' in (value or {}) else 'axes')}
+    if base is None or edited is None:
+        raise ValueError(
+            f'{path} is layer-keyed (shape {list(value.shape)}), so joining it to tensor '
+            f'names needs the base and edited artifacts; call load_axis_table with '
+            f'base=/edited=. Nothing was audited')
+    subjects = list(names) if names else changed_names(base, edited)
+    if limit:
+        subjects = subjects[:int(limit)]
+    table, absent = {}, []
+    for name in subjects:
+        layer = _layer_of(name)
+        if layer is None or layer >= value.shape[0]:
+            absent.append(name)
+            continue
+        row = value[layer]
+        if not np.isfinite(row).all():
+            absent.append(name)
+            continue
+        table[name] = row
+    return table, {'keying': 'layer', 'source': str(path),
+                   'rows_shape': list(value.shape),
+                   'layers_fitted': int(np.count_nonzero(np.abs(value).sum(1))),
+                   'subjects': len(subjects),
+                   'joined': len(table),
+                   'no_row_for': absent[:12]}
+
+
+def load_axes(path, key=None):
+    """{GGUF tensor name: float64 axis} from a PER-TARGET axis file (a .pt state dict).
+
+    Kept for callers that hold only the axis file: a layer-keyed file cannot be joined
+    without the artifacts, so it refuses here and names the function that can.
+    """
+    keying, value = load_axis_file(path, key)
+    if keying != 'per-target':
+        raise ValueError(
+            f'{path} is layer-keyed (shape {list(value.shape)}), not keyed by tensor name; '
+            f'joining it needs the artifacts — use load_axis_table(base=..., edited=...)')
+    return value
+
+
+def _reader_pair(base, edited):
+    """One ``GGUFReader`` per artifact.
+
+    ``GGUFReader.__init__`` parses the whole KV section, tokenizer arrays included, in
+    Python — measured at ~6 s on a 4.3 GB Q4/Q8 artifact — so building one per TENSOR made
+    a 72-tensor audit construct 144 of them. The audit reads only the tensors it names;
+    the header is the same header every time.
+    """
+    from gguf import GGUFReader
+
+    return GGUFReader(str(base)), GGUFReader(str(edited))
+
+
+def measure_axis(base, edited, name, axis, tolerance=1e-3, readers=None):
     """Audit one tensor along a DECLARED axis: the exact arithmetic, no recovery.
 
     For ``W' = W - s a (a . W)`` the component along ``a`` is multiplied by
@@ -162,11 +279,11 @@ def measure_axis(base, edited, name, axis, tolerance=1e-3):
     known: unlike a direction recovered from the delta, the denominator is the base's own
     along-axis component rather than the largest one the difference happens to have, and
     the sign is carried by the slope.
-    """
-    from gguf import GGUFReader
 
-    base_reader = GGUFReader(str(base))
-    edited_reader = GGUFReader(str(edited))
+    ``readers`` is an optional ``(base_reader, edited_reader)`` pair, so an audit of many
+    tensors parses each header once instead of once per tensor.
+    """
+    base_reader, edited_reader = readers or _reader_pair(base, edited)
     base_tensor = next((t for t in base_reader.tensors if t.name == name), None)
     edited_tensor = next((t for t in edited_reader.tensors if t.name == name), None)
     if base_tensor is None or edited_tensor is None:
@@ -245,7 +362,9 @@ def audit_axes(base, edited, axes, names=None, limit=None):
     skipped = [name for name in (names or axes) if axes.get(name) is None]
     if limit:
         chosen = chosen[:int(limit)]
-    rows = [measure_axis(base, edited, name, axes[name]) for name in chosen]
+    readers = _reader_pair(base, edited) if chosen else None
+    rows = [measure_axis(base, edited, name, axes[name], readers=readers)
+            for name in chosen]
     bad = [row for row in rows
            if row.get('state') not in ('unchanged', 'removal')]
     return {'schema': 'jdewitt-scale-audit-v1', 'command': 'scale-audit',
@@ -322,29 +441,40 @@ def measure(base, edited, name):
     return row
 
 
-def audit(base, edited, names=None, limit=None):
+def changed_names(base, edited):
+    """Tensors whose stored bytes differ between the two files: the audit's subject.
+
+    One implementation, because two callers need it: ``audit`` (no axis given) and the
+    layer-keyed join in :func:`load_axis_table`, whose subject is exactly this set. A
+    second copy of "which tensors did the edit touch" is the shape of defect this file
+    exists to remove.
+    """
     from gguf import GGUFReader
 
     base_reader = GGUFReader(str(base))
     edited_reader = GGUFReader(str(edited))
+    differing = []
+    base_by_name = {t.name: t for t in base_reader.tensors}
+    for tensor in edited_reader.tensors:
+        other = base_by_name.get(tensor.name)
+        if other is None:
+            continue
+        if (int(other.n_bytes) != int(tensor.n_bytes)
+                or other.tensor_type.name != tensor.tensor_type.name):
+            differing.append(tensor.name)
+            continue
+        # Digest the raw block bytes: a requantize that produced the same width still
+        # changes the values, and a "different type" is not the only way to differ.
+        if _digest(base, other) != _digest(edited, tensor):
+            differing.append(tensor.name)
+    return differing
+
+
+def audit(base, edited, names=None, limit=None):
     if names:
         chosen = list(names)
     else:
-        differing = []
-        base_by_name = {t.name: t for t in base_reader.tensors}
-        for tensor in edited_reader.tensors:
-            other = base_by_name.get(tensor.name)
-            if other is None:
-                continue
-            if (int(other.n_bytes) != int(tensor.n_bytes)
-                    or other.tensor_type.name != tensor.tensor_type.name):
-                differing.append(tensor.name)
-                continue
-            # Digest the raw block bytes: a requantize that produced the same width still
-            # changes the values, and a "different type" is not the only way to differ.
-            if _digest(base, other) != _digest(edited, tensor):
-                differing.append(tensor.name)
-        chosen = differing
+        chosen = changed_names(base, edited)
     if limit:
         chosen = chosen[:int(limit)]
     rows = [measure(base, edited, name) for name in chosen]
@@ -433,9 +563,19 @@ def run(args):
     if getattr(args, 'axes', None) is None:
         return audit(args.base, args.edited, getattr(args, 'names', None),
                      getattr(args, 'limit', None))
-    axes = load_axes(args.axes, getattr(args, 'axes_key', None))
-    return audit_axes(args.base, args.edited, axes, getattr(args, 'names', None),
-                      getattr(args, 'limit', None))
+    table, meta = load_axis_table(args.axes, getattr(args, 'axes_key', None),
+                                  base=args.base, edited=args.edited,
+                                  names=getattr(args, 'names', None),
+                                  limit=getattr(args, 'limit', None))
+    report = audit_axes(args.base, args.edited, table,
+                        getattr(args, 'names', None), getattr(args, 'limit', None))
+    # WHICH KEYING produced these factors. A reader who cannot tell a per-target reading
+    # from a per-layer one cannot tell whether a layer's attention and MLP tensors were
+    # audited along the same direction or along two different ones — and those are
+    # different claims about the same bytes.
+    report['axes'] = str(args.axes)
+    report['axes_keying'] = meta
+    return report
 
 
 def audit_command(args):

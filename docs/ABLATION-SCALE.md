@@ -111,6 +111,38 @@ and the whole-tensor `cos` next to `passes_min_cos`. Axis keys are torch module 
 join is explicit; a key that maps to no tensor is an **error**, not a skip, because an audit
 that silently drops its subjects exits 0 on nothing.
 
+### Both keyings, because the repo writes two and both are documented
+
+`--axes` accepts the two forms this repository produces, and says which one it read under
+`axes_keying`:
+
+* **per-target** — a dict keyed by module name (`axes_by_target`), what `rdo-pt fit` writes:
+  one direction per (layer, kind), so a layer's attention and MLP writebacks may differ.
+* **layer-keyed** — the table `jdewitt fit` writes, `[L, 1, W]` (rank 1) or `[L, W]`: one
+  direction per LAYER, broadcast to every writeback of that layer, which is exactly how
+  `edit --axes` applied it. It carries no tensor names, which is why it survives any
+  artifact whose writeback set is discovered at apply time.
+
+```
+python -m jdewitt.cli fit --records records.pt --out axis.pt      # writes axes [L,1,W]
+python -m jdewitt.cli edit --gguf BASE.gguf --axes axis.pt --scale 0.65 --edit-type f16 \
+    --apply --out EDITED.gguf
+python -m jdewitt.cli scale-audit --base BASE.gguf --edited EDITED.gguf --axes axis.pt
+```
+
+The join for the layer-keyed form is the subject of the audit itself — `--names`, or every
+tensor whose stored bytes differ — mapped to the row of its own layer, so the audit does not
+re-derive what the edit touched. A subject whose layer has no row is reported under
+`no_axis_for` and fails the run. A rank-k fit (`fit --method svd --rank 2`, `[L, k, W]`) is
+refused **by name**: this audit reads one along-axis factor, and `implied_scale` = 1 − factor
+/ |a|² is only the scale the writer applied when the basis is rank 1, so a rank-k block would
+yield a plausible wrong number.
+
+Until this was fixed, `scale-audit` refused the fitter's own output —
+`INPUT_ERROR: 'axes' in axis.pt is not keyed by tensor name` — on the very file `edit --axes`
+had just applied, so the magnitude of any arm edited from a `jdewitt fit` axis could only be
+read with a substitute instrument.
+
 ### The shipped 27B, measured along the axis its own apply command names
 
 `/mnt/ssd/jw-27b/qwen38-27b-pertarget-s40.gguf` (sha `d8e1a689`), base
