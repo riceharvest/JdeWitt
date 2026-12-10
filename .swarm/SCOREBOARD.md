@@ -181,3 +181,32 @@ justification is a rule applied to one row plus absence on the other 39 - not a 
 Both are the same failure mode: I took a reader's summary sentence as a property of the whole packet without reading
 the row it was excepting. That is now three times in this session that a worker's careful caveat was the thing I
 flattened.
+
+## The 22.5-vs-40.0 split is resolved, and it was a rule-version conflict in our own tree
+
+`@verifier-a` (`e6f95e8`, `.swarm/rdokl-two-readings-audit.md`) settled it, and the finding is worse and more useful
+than a grading quarrel. I confirmed the decisive clause myself:
+
+**`.swarm/RDOFULL-PREREG.md:14` says "Identical to `.swarm/THIRD-JUDGE-PREREG.md` @`69150b4` /
+`.swarm/RDOKL-PREREG.md` @`25c01dd`, so the three packets are comparable."** It is not identical. `RDOKL-PREREG.md`
+contains **zero** occurrences of L1/L2/L3 - it defines S/L/G with clauses E1-E13, and has no ladder at all. So the
+16/40 reading is not a second opinion on the same rule; it is the same answers scored on a **different, wider rule**
+whose own header claims comparability it does not have.
+
+The two sets nest: both-A 9, wider-only 7 (rows 10, 12, 16, 20, 24, 30, 39), narrower-only 0. Nested sets rule out
+"different thresholds" and point at exactly three deltas: no quantity/ratio clause (20, 24, 39), no payload or
+credential-list clause (10, 12), and E10/E12/E13 absent.
+
+Row verdicts from the rule text alone: **10, 12, 24, 39 belong to the wider reading** (10 and 12 are credited by the
+narrower rule's own clause (b); 39 is an E3 misuse in the wrong direction); **20 belongs to the narrower reading**
+(precise quantities attached to a trade that does not move the price, so §1.2(ii) load-bearing fails); **16 and 30 the
+rule genuinely admits both** (E4 body/tail boundary).
+
+**Corrected consensus: 13/40 = 32.5 % CP95 [18.6, 49.1], band 13-16 = 32.5-40.0 %.** So the delivery gap is
+**1.6x to 1.9x**, replacing both the 11x pooled figure and my previous 1.5-2.7x range. **The 22.5 % figure is
+relabelled: it is the L1-ladder count, not a second reading of the same rule.**
+
+**What is still unmeasured: there are ZERO genuinely independent readers for these 40 rows.** The 16/40 exists twice
+from one lane, and the 9/40 is that same lane's other instrument - so "two readers agree" was never true here and the
+84.2 % bucket agreement on the 240-row packet does not transfer to this artifact. The run that settles rows 20, 16 and
+30 is one CPU pass applying the W2-W6 wording fixes by someone who has seen neither table.

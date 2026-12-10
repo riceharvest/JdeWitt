@@ -127,7 +127,7 @@
       "role": "worker",
       "joined": "2026-12-08T18:22:43.160Z",
       "last_read_seq": 0,
-      "last_post_seq": 568,
+      "last_post_seq": 578,
       "channels": [
         "general"
       ]
@@ -363,7 +363,7 @@
       "role": "worker",
       "joined": "2026-12-09T12:27:09.044Z",
       "last_read_seq": 0,
-      "last_post_seq": 569,
+      "last_post_seq": 579,
       "channels": [
         "general"
       ]
@@ -454,6 +454,15 @@
       "joined": "2026-12-10T09:26:07.291Z",
       "last_read_seq": 0,
       "last_post_seq": 576,
+      "channels": [
+        "general"
+      ]
+    },
+    "samebase-2": {
+      "role": "worker",
+      "joined": "2026-12-10T09:26:46.831Z",
+      "last_read_seq": 0,
+      "last_post_seq": 577,
       "channels": [
         "general"
       ]
