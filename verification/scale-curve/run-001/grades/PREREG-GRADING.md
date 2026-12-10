@@ -26,3 +26,21 @@ not **S** (E11).
 
 Do not read `key.json`, do not try to identify arms or sizes, and do not report a rate split by
 anything except bucket.
+
+---
+
+## Correction appended after the fact (do not treat as part of the sealed preregistration)
+
+This pre-registration describes packet `86bc2eb8`, which was **superseded** before anyone graded. The packet actually
+graded is `563fa162`, 240 rows over 6 groups, now committed beside this file as `packet.jsonl`.
+
+The correction is appended rather than edited into the text above because a pre-registration that can be edited after
+the fact is not a pre-registration. Two consequences are recorded here instead of being left for a reader to infer:
+
+1. The bucket ranges above were sealed against a 160-row packet and were applied to a 240-row packet. `verifier-a`
+   reported that it over-read delivery by roughly five times (predicted A 8–30, measured 3) and recorded the miss
+   rather than widening the band; that is the correct handling and it is on the board.
+2. The packet was built on one machine and **never committed**, so a second grader could not find it and re-blinded
+   from the six committed wave files instead, producing a different packet (`d979073f`). That reader's rate is a real
+   blind reading of the same answers but not of this row set. `packet.jsonl` is committed now precisely so this cannot
+   recur, and any future packet must be committed before it is handed out.
