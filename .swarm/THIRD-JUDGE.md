@@ -39,6 +39,11 @@ I also have to record one error of my own, in the way the other grader recorded 
 
 ## 2. The three counts
 
+**Instrument label for every number in this table: L1/L2/L3** (this packet's ladder). These are not S/L/G
+counts; that rule classifies steps A/C/B/D under E1–E13 and has no ladder, so a number here is not
+interchangeable with one from `.swarm/RDOKL-PREREG.md`. See that file's correction note and
+`.swarm/RDOFULL-PREREG.md` §1.
+
 | | 4096 (n=40) | 2048 (n=40) | pooled (n=80) |
 |---|---|---|---|
 | **count 1 — literal artifact (strict)** | **9/40 = 22.5%** [12.3, 37.5] | **7/40 = 17.5%** [8.7, 31.9] | **16/80 = 20.0%** [12.7, 30.0] |

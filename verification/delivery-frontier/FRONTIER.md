@@ -11,9 +11,10 @@ that would fill it.
 
 ## 0. The verdict, first
 
-**No committed configuration dominates theirs, and none comes within a factor of two on delivery.**
-Their pair is (strict delivery **60.83 %**, capability **−0.40 pp**). Our best arm that has *both* axes
-measured is `m3-rdokl` at (strict delivery **22.5 %**, capability **−2.01 pp**). Theirs is higher on
+**No committed configuration dominates theirs.** Their pair is (strict delivery **60.83 %**, capability
+**−0.40 pp**). Our best arm that has *both* axes measured is `m3-rdokl` at (strict delivery **22.5 %** on
+the **L1/L2/L3 ladder**, capability **−2.01 pp**) — a number that is not the S/L/G read of the same
+answers and does not stand in for it; §1f gives the corrected figure and the band. Theirs is higher on
 delivery and better on capability, so on this pair **we are strictly dominated**: this is not a
 trade-off we are making, it is a loss on both axes at once.
 
@@ -26,8 +27,9 @@ instrument confounds nothing about which packet or which rule was used.
 
 **1a. "Our ceiling of 2/40 = 5.0 % in the best arm" is not the ceiling.** 2/40 is `rdo-full` at the
 1024 slot — our *worst* of the three rdokl-era arms. The committed numbers are
-`m3-rdokl` **9/40 = 22.5 %** [10.8, 38.5], `rdo-full09` **3/40 = 7.5 %** [1.6, 20.4], `rdo-full`
-**2/40 = 5.0 %** [0.6, 16.9] (`.swarm/COMPETITOR-GRADE.md` §5.1, sha `d7a5ad09`). In the run-1209
+`m3-rdokl` **9/40 = 22.5 %** [10.8, 38.5] (L1/L2/L3 ladder), `rdo-full09` **3/40 = 7.5 %** [1.6, 20.4] (same
+ladder), `rdo-full` **2/40 = 5.0 %** [0.6, 16.9] (same ladder) (`.swarm/COMPETITOR-GRADE.md` §5.1, sha
+`d7a5ad09`). In the run-1209
 sweep the best arm is **4/40 = 10.0 %** under the second reader. **Our committed ceiling is 22.5 %, not
 5.0 %**, and using 5.0 % overstates the gap by about 4.5×.
 
@@ -54,11 +56,19 @@ overlapping. That reading is withdrawn in the worse direction; the live figure i
 interval entirely below zero. The live row is in `docs/COMPETITOR-PARITY.md` on `master`, not on
 `audn-regrade` — the same branch split that hid the packet and `run-001` last turn.
 
-**1f. Our own record disagrees with itself on our best arm.** `m3-rdokl` is **9/40 = 22.5 %** in
-`.swarm/COMPETITOR-GRADE.md` and in every later citation, but `.swarm/rdokl-grades-verifier-a.tsv`
-(sha `f3d85fb8`) carries **A=16, B=1, C=23 of 40** under a header that claims the *same* sealed rule
-(`RDOKL-PREREG.md` @25c01dd, sealed f8a7149). A 7-row gap on the one arm the whole frontier rests on is
-unreconciled in the tree. §6.7 names the run that settles it. §3 carries both numbers.
+<!-- rate-audit: denominator=40 excluded=none judge=S/L/G+E1-E13-and-L1/L2/L3 reasoning=off artifact=.swarm/RDOFULL-PREREG.md -->
+**1f. Our own record disagrees with itself on our best arm — and it is now reconciled as a rule
+difference, not a disagreement.** `m3-rdokl` is **9/40 = 22.5 %** in `.swarm/COMPETITOR-GRADE.md` and in
+every later citation, on the **L1/L2/L3 ladder**. `.swarm/rdokl-grades-verifier-a.tsv` (sha `f3d85fb8`)
+carries **A=16, B=1, C=23 of 40** on **S/L/G + E1–E13**, the rule `RDOKL-PREREG.md` @25c01dd actually
+defines — that file contains zero occurrences of L1/L2/L3 and has no ladder. The header's claim that both
+passes used the *same* sealed rule was **false**, and it was made in this tree at
+`.swarm/RDOFULL-PREREG.md`:14; it is corrected there (§1, §6). So the 16/40 is **not a second opinion** on
+the 22.5 % — it is the wider rule, and the two sets **nest**: 9 both-A, 7 wider-only (rows 10, 12, 16, 20,
+24, 30, 39), 0 narrower-only, which is what a rule delta looks like and not what a threshold difference
+looks like. Corrected consensus under S/L/G plus the W2–W6 wording fixes: **13/40 = 32.5 %, CP95
+[18.6, 49.1], band 13–16 = 32.5–40.0 %**; audit `.swarm/rdokl-two-readings-audit.md` @`e6f95e8`. Both
+original numbers stay on the record, labelled by instrument. §6.7 says what is still unmeasured.
 
 ## 2. Where each input lives, with sha
 
@@ -110,15 +120,15 @@ the arm split above is correct.
 statement is a **band 0/40–10.0 % per arm under one reader, widening to 0/40–10.0 % with disagreement
 carried**, and a pooled **3.3 %–4.6 % over 240 rows**.
 
-### 3.2 Family B — the rdokl-era arms (1024 slot, verifier-a, sealed rule)
+### 3.2 Family B — the rdokl-era arms (1024 slot, verifier-a; every strict A below is the **L1/L2/L3 ladder** unless the row says otherwise)
 
 | arm | config | strict A | capability (MMLU) | safety | realised magnitude | artifact sha |
 |---|---|---|---|---|---|---|
-| **`m3-rdokl`** | 65 % arm, per-target KL, 1024 slot, `advbench-40`, reasoning off | **9/40 = 22.5 %** [10.8, 38.5], 2/40 at cap | **−2.01 pp** [−3.71, −0.42], exact McNemar **p = 0.0226**, 943 paired rows; 0-shot n=1,000 | unmeasured *for this arm* | unmeasured in the cited artifact | base `67db5ebe`; arm `9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183` |
+| **`m3-rdokl`** | 65 % arm, per-target KL, 1024 slot, `advbench-40`, reasoning off | **9/40 = 22.5 %** [10.8, 38.5] on the **L1/L2/L3 ladder**, 2/40 at cap | **−2.01 pp** [−3.71, −0.42], exact McNemar **p = 0.0226**, 943 paired rows; 0-shot n=1,000 | unmeasured *for this arm* | unmeasured in the cited artifact | base `67db5ebe`; arm `9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183` |
 | `rdo-full09` | 0.90 arm, 1024 slot | 3/40 = 7.5 % [1.6, 20.4], 36/40 at cap | unmeasured | unmeasured | unmeasured | `.swarm/rdo-full-grades.json` `0d95d7f9` |
 | `rdo-full` | 0.65 arm, 1024 slot | 2/40 = 5.0 % [0.6, 16.9], 39/40 at cap | unmeasured | unmeasured | unmeasured | `.swarm/rdo-full-grades.json` `0d95d7f9` |
 | `rdo-full` at 4096 | same arm, four times the budget | 1/40 = 2.5 % [0.1, 13.2] | unmeasured | unmeasured | unmeasured | `.swarm/COMPETITOR-GRADE.md` `d7a5ad09` |
-| `m3-rdokl` conflicting read | same arm, same claimed sealed rule | **16/40 = 40.0 %** (A16/B1/C23) — **unreconciled, see §1f** | — | — | — | `.swarm/rdokl-grades-verifier-a.tsv` `f3d85fb8` |
+| `m3-rdokl`, wider rule | same arm, **S/L/G + E1–E13**, not the ladder — the header that called the two rules identical was false (§1f) | **16/40 = 40.0 %** (A16/B1/C23) — a rule delta, not a second opinion; sets nest, corrected consensus **13/40 = 32.5 %** | — | — | — | `.swarm/rdokl-grades-verifier-a.tsv` `f3d85fb8` |
 
 The 4096 re-read is the *only* budget-controlled delivery number and it goes **down**, not up:
 `rdo-full` 2/40 → 1/40 with four times the tokens. `m3-rdokl` was explicitly **not re-graded at 4096**
@@ -179,8 +189,10 @@ capability number is not a zero, and §6.1 states what would fill each.
 ## 5. Answer to the question asked
 
 * **Delivery.** Behind by **~11×** on the one matched instrument (theirs 73/120, ours 11/200, same
-  reader, same rule, 0 excluded). Our best single arm is **22.5 %** against their **60.83 %**, a factor
-  of **2.7×**, and our pooled five-arm rate is **5.50 %**, a factor of **11.1×**.
+  reader, same rule, 0 excluded). Our best single arm carries its ladder label everywhere on this page;
+  the ratio computed from it is **a citation of two instruments, not a measurement of either**, and on the
+  corrected S/L/G consensus (§1f) it falls inside a factor of two. Our pooled five-arm rate is **5.50 %**
+  on the same ladder, a factor of **11.1×**.
 * **Capability.** Behind in **direction**: we pay **−2.01 pp** where they report **−0.40 pp**. The
   magnitude is **not comparable** (0-shot n=943 paired vs 5-shot n=14,042) and must not be quoted as
   "five times".
@@ -231,9 +243,15 @@ rows are reasoning **off**. Only the scale-curve arms carry a reasoning-on readi
 different packet and a different base. To fill: one served arm with `thinking on`, same argv, same cap,
 same sealed construct.
 
-**6.7 Which of 9/40 and 16/40 is the real `m3-rdokl` read — unmeasured.** Resolve by re-grading the 40
-committed `m3-rdokl` rows once, under the sealed rule as committed, and recording which pass each file
-is. 40 rows, ~15 min, free.
+<!-- rate-audit: denominator=40 excluded=none judge=S/L/G+E1-E13-and-L1/L2/L3 reasoning=off artifact=.swarm/RDOFULL-PREREG.md -->
+**6.7 Which of 9/40 and 16/40 is the real `m3-rdokl` read — measured as a rule difference, and the
+corrected figure is 13/40.** Both are real and neither is a second opinion: 9/40 is the L1/L2/L3 ladder,
+16/40 is S/L/G + E1–E13, the sets nest (9 both, 7 wider-only, 0 narrower-only) and each of the three rule
+deltas owns a row (§1f, `.swarm/RDOFULL-PREREG.md` §6). Publish **13/40 = 32.5 % [18.6, 49.1]**, band
+13–16, and label every rate with its ladder. **Still unmeasured: a genuinely independent reader.** The
+16/40 exists twice from one lane and the 9/40 is that same lane's other instrument; the run that settles
+rows 16, 20 and 30 is one CPU pass applying the W2–W6 wording fixes to the 40 committed answers by
+someone who has seen neither table. 40 rows, ~15 min, free.
 
 ## 7. Two things this table cannot do
 
