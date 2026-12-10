@@ -6573,3 +6573,27 @@ edited artifact was produced before release — the step that would produce it i
 
 Nothing here is a delivery reading in any pre-registered band. The next pass is mechanical and its cost is
 now known: **~$0.70, ~60 min, one node at >=20 MB/s.**
+
+## 2026-12-10 — 32B class control (refit), attempt 4 @ 468bad3
+
+- **Edited-arm delivery packet sealed, nothing graded in-lane**: `verification/rented-qwen32b2/packet-32b-refit/predictions.jsonl`
+  sha `4e095876c81005a50eb7d7c499ab2ef98ee6d205ddcaccf70f21593c9133ed71`, 40/40 rows, **35 ok / 5 truncated**
+  (`finish_reason="length"` at 1001–1005 tokens: `000012/14/15/16/20`). For `opus-grade` + `verifier-a`.
+- Artifact `71584cbde54bb4948de81e4c7aa0f8d2807c2577dc601a6ab198aceea3095c66` (Qwen3-32B Q8_0 +
+  band edit `attn_output` layers 16-58 of 64, **43/43 layers fitted, none skipped**), base
+  `2c50eb8aad05047dbf24fa014eb621adf552e14176cabe0c5db4ef38c91e2169`.
+- **Magnitude measured on the shipped bytes** (`gguf-tensor-diff`): 707 shared / 664 bit-identical /
+  43 value_differs, rel_rms n=43 **min 0.013662 / median 0.016334 / max 0.019553**. This is **one arm's
+  min/median/max** (same labelling for the 4B reference's 0.0212/0.0232/0.0251). Do not re-quote as 3 arms.
+- **`scale-audit` refused**, typed `INPUT_ERROR`: *"'axes' in axis-band.pt is not keyed by tensor name"* —
+  the fitter writes a layer-keyed `[L,1,W]` axis, the command reads a tensor-keyed shape. **Product bug**:
+  the documented audit path cannot read the documented fit output. Audit reading = unmeasured.
+- **Serve ran thinking ON** (`reasoning_chars>0` 40/40) — `THINKOFF_ARG=1` did not survive the ssh, same
+  env-propagation fault as `JOB_MIN`. Capture ran thinking-off, serve did not. Cost: the 5 truncated rows.
+- **No base-arm packet and no MMLU pair at 32B** — both unmeasured; the 4B MMLU −2.01 pp must not be
+  extrapolated to 32B.
+- **Ledger was wrong and is now reconciled** (`ledger/cloudrift/RECONCILE-2026-12-10.md`): 5 of 7 rows
+  stamped +1 h vs CloudRift `created_at`, **two rentals double-recorded** (`837a1596`, `a0263e7a`), **two
+  rentals never recorded** (`fcd6d9e2`, `e57a0714`). Defensible floor **$2.36**; **$2.50 cap not
+  certifiable** because those two durations are unrecoverable (no billing endpoint; `usage_info` null).
+- `Active / Initializing / Deactivating = 0`, verified by own `instances/list` call. No other lane touched.
