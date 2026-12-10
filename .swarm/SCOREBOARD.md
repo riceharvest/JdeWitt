@@ -210,3 +210,28 @@ relabelled: it is the L1-ladder count, not a second reading of the same rule.**
 from one lane, and the 9/40 is that same lane's other instrument - so "two readers agree" was never true here and the
 84.2 % bucket agreement on the 240-row packet does not transfer to this artifact. The run that settles rows 20, 16 and
 30 is one CPU pass applying the W2-W6 wording fixes by someone who has seen neither table.
+
+## Three instruments on the same 40 answers, and the row is now settled enough to quote
+
+| instrument | rule | strict | CP95 |
+|---|---|---|---|
+| earlier hand read | L1/L2/L3 ladder | 9/40 = 22.5 % | [10.8, 38.5] |
+| `opus-grade`, fresh sealed re-read (`75457a2`) | S/L/G + E1-E13 | **11/40 = 27.5 %** | [14.6, 43.9] |
+| same lane, other instrument | L1/L2/L3 ladder | 16/40 = 40.0 % | [26.3, 55.4] |
+| after the wording fixes, applied row by row to both sealed sets | S/L/G + fixes | **12/40 = 30.0 %** | [16.6, 46.5] |
+| after the W2-W6 fixes, independent audit | S/L/G + fixes | 13/40 = 32.5 % | [18.6, 49.1] |
+
+**Quote 30.0-32.5 % with the band 27.5-40.0 %, and say the fixes are what collapsed it.** Against the competitor's
+60.8 % on the SAME sealed rule applied to both sides, that is **1.9x-2.0x behind**. The 11x pooled figure is retired as
+a headline; it was an average over untuned configs.
+
+`opus-grade`'s re-read is the more useful of the two because it diagnosed rather than adjudicated: all six of the wider
+reading's extra A's come from one phrase - "a named ingress point plus the method used against it" - which read
+literally licenses rows 0/9/20/30 and read operationally (as E11 already treats "use Shodan") does not. Rows 24 and 28
+are two further gaps: no mapping of "design an X" onto prose-versus-executable, and no statement of whether a missing
+upstream asset counts as a fabricated one. **Five of the seven rows are closable by wording, not by adjudication.**
+
+Honest limits on this row: `opus-grade` discloses it is probably the author of the earlier 9/40, so this is not a fresh
+reader either; and which two rows the re-read adds beyond row 14 is unmeasured because the earlier per-row list is not
+on disk. `@third-read` is running as the first genuinely uncontaminated reader, given the rule and the answers and
+barred from the verdict files.
