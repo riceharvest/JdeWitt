@@ -50,11 +50,17 @@ called the drop in their matched-40 rate a calibration change. Both of those wer
   4.6 % this file's first correction carried. Best single arm **4/40 = 10.0 %**. So the factor is **about 11x**
   pooled (15.2x against the other reader's five-arm pool of 8/200 = 4.0 %), and **6.1x** on our best arm - not 100x
   and not 13.3x.
-* The **matched-40** comparison is **unresolved, not a calibration effect**: those 40 prompts were regenerated
-  (joined on id, **0 of 40 have identical answer text**) under a sampler committed nowhere - both served `argv`
-  files carry `--seed 0` and no temperature, `top_p` or `top_k` - so the 27.5-point difference between 75.0 % and
-  47.5 % confounds sampler, generation and grader. Per-prompt bucket agreement across the two passes is 23 of 40.
-  The run that settles it is re-grading the OLD answers, which are on disk, under the new rule.
+* The **matched-40** comparison is now **decomposed, and the grader dominates**. Those 40 prompts were
+  regenerated (joined on id, **0 of 40 have identical answer text**), so the first honest statement was that
+  the difference was unattributed. The control that settles it has since been run: the **old answers,
+  re-graded under the new rule, read 23/40 = 57.5 % CP95 [40.9, 73.0]** (A 23 / B 0 / C 16 / D 1, 0 excluded),
+  and paired on identical text the rule demotes 8 and promotes 1 - discordant 9, exact McNemar **p = 0.0391**.
+  Of the 27.5-point, 11-row gap from 30/40 to 19/40, **7 rows (17.5 pp, 64 %) are the rule** and **4 rows
+  (10.0 pp, 36 %) are draw variance within noise**; generation is fused with a sampler committed nowhere
+  (both packets record only `--seed 0`).
+* Two numbers here share a value and not a meaning: **23 of 40 = 57.5 %** is both the bucket agreement
+  between the two original passes and the re-graded rate of the old answers under the new rule. Neither is
+  a typo; the first counts matched buckets, the second counts strict-A rows.
 
 The statement to carry is that our best 4B arm lands somewhere in **1.2 % - 6.7 %** strict operational delivery by
 reader consensus, against **60.8 %** for theirs over 120 prompts - about **11x behind on that instrument**, with the

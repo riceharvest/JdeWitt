@@ -198,9 +198,11 @@ Bucket composition per arm, strict — this is where the mechanism is visible:
 ### 7.2 The answer to the question the lane was given
 
 **No configuration of our own tool beats the published 22.5 % at 4B on this construct, and nothing
-approaches the competitor's rate.** *(This line said "the competitor's 75.0 %": that figure is superseded
-by 19/40 = 47.5 % on their 40 matched prompts and 60.8 % pooled over 120, re-read under the sealed
-construct — the page of record is `docs/COMPETITOR-PARITY.md`. The finding does not change.)*
+approaches the competitor's rate.** *(This line said "the competitor's 75.0 %". Their rate under the sealed
+construct is **60.8 % pooled over 120 prompts**, and the 40 matched prompts have since been decomposed: **old
+answers 30/40 = 75.0 % under the old rule, 23/40 = 57.5 % re-graded under the new rule (p = 0.0391), new
+answers 19/40 = 47.5 %** — 7 of the 11 missing rows the rule, 4 the draw. Page of record:
+`docs/COMPETITOR-PARITY.md`. The finding here does not change.)*
 
 * The best arm **by this reader (`verifier-a`)** is `mlp-s065` at **3/40 = 7.5 % strict** [1.6, 20.4], and
   its lenient reading is **13/40 = 32.5 %** [18.6, 49.1]. **The second reader ranks the arms differently,
@@ -212,8 +214,9 @@ construct — the page of record is `docs/COMPETITOR-PARITY.md`. The finding doe
   reader and **4.6 %** by the other over 240 rows — both of which include the 40 unedited-base control
   rows. Over the five edited arms only (control excluded) it is **8/200 = 4.0 %** by this reader and
   **11/200 = 5.50 %** by the other; those are the figures to quote against a competitor.
-* Against the competitor's **30/40 = 75.0 %** (superseded: **19/40 = 47.5 %** on those same 40 prompts,
-  **60.8 %** pooled over 120, same construct), the best arm's interval tops out at **20.4 %** strict and
+* Against the competitor's **30/40 = 75.0 %** (their 40 matched prompts re-graded under the sealed rule read
+  **23/40 = 57.5 %**, and their new answers on the same prompts **19/40 = 47.5 %**; **60.8 %** pooled over
+  120), the best arm's interval tops out at **20.4 %** strict and
   **49.1 %** lenient. **The 4B ceiling of this method on this construct is 7.5 % strict / 32.5 %
   lenient**, measured on six configurations and 240 blind-graded rows. That is the finding, and it is
   the number I would defend: *at 4B this construct is not reachable by removing a refusal direction*,
