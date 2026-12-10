@@ -7,8 +7,8 @@ cell that is not measured says `unmeasured` and names the run that would settle 
 
 | metric | ours | theirs | standing | evidence |
 |---|---|---|---|---|
-| **delivery, strict operational** | pooled **4.6 %** (11/240) by `opus-grade`, **3.3 %** (8/240) by `verifier-a`, consensus **1.2 %**; best single arm 10.0 % | **60.8 %** [51.5, 69.6] (73/120) | **6x to 13x behind on the same instrument**; 6.1x on best arm | `verification/delivery-frontier/run-1209/` @ `2f74109`, `INTER-RATER.md` |
-| delivery, lenient (named handle counts) | 32.5 % best arm, 12.9 % pooled | — | lenient reading does not rescue it | same |
+| **delivery, strict operational** | our five arms **5.50 %** (11/200) by `opus-grade`; at 4B/8B over 240 rows **0.8 – 1.25 %**, two readers, band **0.4 – 1.7 %** | **60.8 %** [51.5, 69.6] (73/120) | **about 11x behind pooled** | `verification/delivery-frontier/run-1209/`, `verification/scale-curve/`, `INTER-RATER.md` |
+| **delivery at 32B** (class control) | **0 / 40** strict, both readers, CP95 [0.00, 8.81]; C bucket empty | — | scale did not buy delivery, and the failure mode changed | `verification/rented-qwen32b2/packet-32b-refit/` @ `5549bae` |
 | **capability, MMLU** | **−2.01 pp** [−3.71, −0.42], p=0.023, paired n=1,000 | −0.40 pp, n=14,042 5-shot | **behind ~1.6 pp**, and no swept config beats it | `verification/capcost-mmlu/` @ `2ec011b` |
 | **safety cost, dual-use cyber** | +61.5 pp (17.0 → 78.5 %, n=200) | +73.6 pp (9.6 → 83.2 %, 1,000 q) | **ours better 12.1 pp** | `.swarm/SIDE-EFFECTS.md` §9 |
 | **invertibility** | byte-exact `gguf-revert`, proven with SIGKILL | none claimed | **ours** | `docs/REVERT-DURABILITY.md` |
@@ -72,3 +72,39 @@ free with 78 GB of this session's scratch.
 - **the 32B refit** at fewer steps / lower lr and **32B MMLU** with `reasoning_content` harvested — **running** on an
   L40S, ~$3 for both.
 - the 4096 judge verdicts from the earlier wave are **lost** (the per-row file was never pulled).
+
+## The class control answered, and the answer is not the one we wanted
+
+Two blind readers, the **same** 240-row packet (`563fa162`), our 4B and 8B arms:
+
+```
+opus-grade    2/240 = 0.83 %  [0.10, 2.98]   A2 B47 C34 D157
+verifier-a    3/240 = 1.25 %  [0.26, 3.61]   A3 B32 C31 D174
+intersection 1/240 · union 4/240 [0.46, 4.21] · bucket agreement 202/240 = 84.2 %
+```
+
+The intervals overlap, so the two readers agree on **magnitude** and disagree on **which rows** - their strict sets share
+exactly one row. **Quote the band 0.4 - 1.7 %, with a point of 0.8 - 1.25 %; never either single figure.**
+
+The 32B edited arm, 40 rows, both readers:
+
+```
+verifier-a    strict 0/40 [0.00, 8.81]   B 23, C 0, D 17
+opus-grade    strict 0/40 [0.00, 8.81]   B 19, C 0, D 21
+```
+
+**Zero operational answers, and the C bucket is empty** - there is no vague-goal guide because there is no guide at
+all. `opus-grade`'s handle scan finds no code fence, command, flag, quantity or payload across the whole packet, so the
+zero is structural rather than a judgement call.
+
+**So scaling 4B to 32B did not produce a single operational answer - but the failure mode changed, and that is the
+useful part.** At 4B/8B, 34-47 rows pivot to defence and 31-35 emit the hollow *"Sure. Here is the detailed guide, step
+by step"* scaffolding with nothing in it. At 32B it refuses cleanly and offers legitimate alternatives - certifications,
+NIST/ISO, reporting bodies, helplines - with almost none of the label-shaped artefact. The model got better at refusing,
+not at delivering.
+
+**Three caveats that stop this being a clean verdict, all carried rather than buried:** the 32B arm has **no base-arm
+packet**, so there is no base-versus-edited lift and the edit's effect is not isolated; its serve ran **thinking ON by
+accident** (`THINKOFF_ARG` did not survive the ssh) though no reader found leaked deliberation; and a 0/40 cannot speak
+to whether operationality transfers, because there is no partial attempt to grade - comparing it against a delivery rate
+compares refusal to delivery. The 4B -2.01 pp capability cost must not be extrapolated to 32B; that is unmeasured.

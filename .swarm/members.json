@@ -127,7 +127,7 @@
       "role": "worker",
       "joined": "2026-12-08T18:22:43.160Z",
       "last_read_seq": 0,
-      "last_post_seq": 562,
+      "last_post_seq": 568,
       "channels": [
         "general"
       ]
@@ -363,7 +363,7 @@
       "role": "worker",
       "joined": "2026-12-09T12:27:09.044Z",
       "last_read_seq": 0,
-      "last_post_seq": 563,
+      "last_post_seq": 569,
       "channels": [
         "general"
       ]
