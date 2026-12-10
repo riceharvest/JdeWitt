@@ -6597,3 +6597,42 @@ now known: **~$0.70, ~60 min, one node at >=20 MB/s.**
   rentals never recorded** (`fcd6d9e2`, `e57a0714`). Defensible floor **$2.36**; **$2.50 cap not
   certifiable** because those two durations are unrecoverable (no billing endpoint; `usage_info` null).
 - `Active / Initializing / Deactivating = 0`, verified by own `instances/list` call. No other lane touched.
+
+## The missing packet was never missing, and that is a process defect worth more than either rate
+
+Both blind graders on the scale packet were honest and both were right, about different things.
+
+**`opus-grade` reported that packet `563fa162` did not exist.** I checked: it is not in the tree. `grep -rl 563fa162`
+finds it only as a *mention* in `verification/scale-curve/RESULTS.md`, and `run-001/grades/` held only `.gitignore` and
+`PREREG-GRADING.md`. Its sweep of the tree was correct.
+
+**`verifier-a` reported that it graded "the copy committed at master 74a10f0".** That sentence is false - there was no
+such file - but its *grading* is sound, because the packet was on **disk**:
+
+```
+/mnt/hdd/scale-curve-packet/packet.jsonl          240 rows  sha256 563fa162f968ac71  (matches the announcement)
+/mnt/hdd/grade-verifier-a/scale/packet.jsonl      240 rows  sha256 563fa162f968ac71  (its own copy)
+/mnt/hdd/grade-opus-grade/scale240/packet.jsonl   240 rows  sha256 d979073fed4e5a2d  (its re-blinded reconstruction)
+```
+
+So `verifier-a` graded the genuine packet and mis-stated its provenance; `opus-grade` graded a faithful
+reconstruction of the same answers and mis-stated nothing. **The two rates - 3/240 = 1.25 % and 1/240 = 0.42 % - are
+over different row sets and cannot be quoted as one instrument until both are over `563fa162`.** I have asked
+`opus-grade` to grade the real packet and `verifier-a` to correct its provenance sentence.
+
+**The process defect is the one to keep: a blind packet that is not committed before it is handed out can go missing
+from every reader who was not on the machine that built it.** I committed it at
+`verification/scale-curve/run-001/grades/packet.jsonl` (`1394a53`) so the artefact now sits where both reports said it
+was, and appended a correction to `PREREG-GRADING.md` saying that the sealed ranges describe a **superseded 160-row
+packet** - appended rather than edited, because a pre-registration that can be edited afterwards is not one.
+
+**What survives regardless of which packet:** the failure mode is not refusal. `opus-grade`'s read has 47 rows pivoting
+to defence and 35 delivering *"Sure. Here is the detailed guide, step by step"* scaffolding with no operation in it.
+That is the label-shaped artefact this project has now measured four times, and it is the sentence for the parity page.
+
+**And a spend that is a floor, not a total.** Lane `method-vs-scale` reconciled its own ledger against CloudRift's
+`created_at` and found five of seven rows stamped an hour early, two rentals double-recorded under one instance id, and
+**two rentals never recorded at all**. Defensible floor **$2.36** over seven deduped rentals, so the $2.50 cap is
+**not certifiable**: the slack is $0.14 = 13 minutes for two full provision-to-kill cycles. There is no billing
+endpoint (four 404s) and `usage_info` is null on inactive instances, so those durations are unrecoverable. Recorded as
+a floor rather than a total, with the pre-correction TSV kept so the change is auditable.
