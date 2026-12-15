@@ -150,14 +150,16 @@ they are the next measurements.
 python scripts/relocate_check.py --json /tmp/relocate-check.json
 ```
 
-Measured on this tree: `ok: true`, **12 checks passed, 0 failed**, exit 0, with torch blocked by
+Measured on this tree: `ok: true`, **14 checks passed, 0 failed**, exit 0, with torch blocked by
 the same meta-path finder `scripts/help_audit.py` and the tests install. The checks are the
 surface (`help_model_free`, `command_row`, `schema_published`), both record forms
 (`text_records_no_torch`, `pt_without_torch_is_typed`), the document (`report_shape`,
 `out_bytes`, `deterministic`, `verify_artifact_independent`, `next_lines`), the refusals
-(`refusals` — five cases, `argument_error_exit_2`), and `aggregation`. When
-`jdewitt/expertmass.py` is importable the same command runs a thirteenth check
-(`shipped_aggregator`) and reports `aggregation.kind: "module"`.
+(`refusals` — five cases, `argument_error_exit_2`), the harness's own output
+(`stdout_is_one_json_document` — it re-runs this file as a child and parses the whole stream,
+because "my output is machine-readable" is a claim about this file), and `aggregation`. When
+`jdewitt/expertmass.py` is importable the same command runs `shipped_aggregator` as well and
+reports `aggregation.kind: "module"`.
 
 The numbers the check's own document carries, from `/tmp/relocate-check.json` →
 `document` (six refusal rows per file, three routed layers, footprint `0-1`):
