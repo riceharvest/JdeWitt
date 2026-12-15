@@ -9,14 +9,14 @@ Nothing here is typed by hand, including the numbers: change a help string, add 
 verb or fix a dispatch branch and both files are stale until regenerated, which is
 the point.
 
-**165 capabilities**: 144 verbs, 18 method rows, 2 architecture tiers and 1 script-only entry point. **149 of them run on this interpreter** (python 3.12.12, linux; extras: datasets=present, export=present, fit=present, test=present, xpu=present); 130 need nothing beyond the core `numpy` + `gguf` install.
+**168 capabilities**: 145 verbs, 19 method rows, 2 architecture tiers and 2 script-only entry points. **152 of them run on this interpreter** (python 3.12.12, linux; extras: datasets=present, export=present, fit=present, test=present, xpu=present); 131 need nothing beyond the core `numpy` + `gguf` install.
 **That count is scoped to one interpreter, on purpose.** The same tree under a
 different interpreter reports a different total -- a machine with a real torch and
 a `llama-server` runs rows that a bare `python3` cannot -- so the JSON records the
 environment it describes and `--check` reports a different one as
 `environment_drift` rather than believing either number.
 
-**What is buried, counted rather than hinted at.** 22 rows sit behind an optional extra, 15 behind a `llama-server` on PATH, 7 are lab-only or experimental, 1 is reachable only as a script, 1 verb is declared by the parser and dispatched by no branch, and 27 are named by no page under `docs/`. The tail of this page names each of those groups: an omission would read as a capability.
+**What is buried, counted rather than hinted at.** 24 rows sit behind an optional extra, 15 behind a `llama-server` on PATH, 8 are lab-only or experimental, 2 is reachable only as a script, 1 verb is declared by the parser and dispatched by no branch, and 28 are named by no page under `docs/`. The tail of this page names each of those groups: an omission would read as a capability.
 
 **Reading a line.** `command` — what it does, then *operates on · reads · writes ·
 needs · mandatory flags · may need · status*. `ok` means usable on the interpreter
@@ -68,7 +68,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on plan · reads plan · mandatory config · **ok**
 - `verify-read` — Assert every declared read/write tensor name of an MLA or hybrid layout resolves at its declared width in a GGUF header; exit 1 with the exact missing name otherwise, no model loads  
   operates on report / weights · reads gguf · writes report · mandatory --layout artifact · **ok**  
-  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures_
+  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected, 1 runtime); whether a row removes refusals is what the run it dispatches measures_
 - `adapter-layout-only` *(architecture)* — 19 registered architectures have status adapter-layout-only: 19 adapter-registered, 10 definition-tested  
   runs as `python -m jdewitt.cli architectures` · operates on weights · reads gguf + hf-checkpoint · **ok**  
   _Text backbone only; kernel, generation, checkpoint fit and converter support need a separate real-checkpoint round trip._
@@ -78,7 +78,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 
 ## 2. Where does the direction to remove come from?
 
-*capture, fit and the site-ranking operators that produce or import a direction* — 29 rows.
+*capture, fit and the site-ranking operators that produce or import a direction* — 31 rows.
 
 - `ablagent-import` — Import a compiled Ablagent (DWMIP v0) dense rank-one direction as an axis for YOUR quantized GGUF: validates the manifest, maps the HF writer to the GGUF tensor, writes an axis file that edit/route ...  
   operates on plan / weights · reads gguf + plan · writes axes · mandatory manifest · may need when its path runs: torch · **ok**
@@ -127,6 +127,10 @@ facts, so all four move `usable_now`; nothing is assumed present.
   runs as `python -m jdewitt.cli train` · operates on plan · reads records · writes axes · needs extra:fit (torch) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the fit extra
+- `glp` *(method)* — A portable container (GGUF: a `glp.*` metadata namespace plus one F32 `direction.N` per layer) and ONE operator, `h <- h - alpha (h . d_hat) d_hat`, applied at a hook point the container declares ...  
+  runs as `python -m jdewitt.cli glp` · operates on plan · reads records · writes axes · needs extra:fit · **ok**  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
+  **buried**: behind the fit extra
 - `leace` *(method)* — Linear covariance erasure, no affine mean-restoration term.  
   runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
@@ -173,6 +177,12 @@ facts, so all four move `usable_now`; nothing is assumed present.
   runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
   _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
+- `scripts/glp_check.py` *(script)* — Check script for GLP as a selectable method (no model, no GPU, no download).  
+  runs as `python scripts/glp_check.py` · operates on weights · reads gguf + records · writes report · needs script:scripts/glp_check.py · **ok**  
+  _script only: no jdewitt verb drives it, so nothing under `jdewitt commands` mentions it and no schema gates what it prints_  
+  **buried**: lab-only or experimental: nothing here is a certified surface
+
+*Sub-verbs of another verb that answer this question too:* `glp emit` — filed with their verb under `runtime`, so this group is not the only place to look.
 
 ## 3. Which edit settings, and can I replay them?
 
@@ -237,7 +247,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 
 ## 4. Write the edited artifact.
 
-*every writer: quantized and safetensors lanes, vocabulary edits, the one-command flow, and the runtime and grammar paths that do not ship bytes* — 28 rows.
+*every writer: quantized and safetensors lanes, vocabulary edits, the one-command flow, and the runtime and grammar paths that do not ship bytes* — 27 rows.
 
 - `axis-lora` — Export a per-target rdo-pt axis as a LoRA GGUF for a stock artifact, so candidates can be evaluated by adapter scale (llama-server --lora-scaled) instead of rewriting the whole artifact; only a ...  
   operates on plan / weights · reads axes + gguf · writes gguf · mandatory --axes --gguf --out · may need when its path runs: torch · **ok**  
@@ -288,10 +298,6 @@ facts, so all four move `usable_now`; nothing is assumed present.
   **buried**: behind the export, fit extra
 - `safetensors-apply` — Shard-streaming apply of a float delta set over a sharded safetensors checkpoint: one tensor at a time under a --max-tensor-bytes RAM cap, edits written in place so every other byte is verbatim, a ...  
   operates on container / run-dir · reads safetensors + tensor-delta · writes run-dir · mandatory --out · **ok**
-- `serve-hf` — Runtime conditional steering on an HF model (fit extra: torch + transformers): forward hooks at stated layers add a steering vector only when a refusal probe fires (first-token margin or prefill ...  
-  operates on container / corpus / report / run-dir · reads corpus + hf-checkpoint + report · writes report + run-dir · needs extra:fit · mandatory --out model · may need when its path runs: torch, transformers · **ok**  
-  _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
-  **buried**: behind the fit extra
 - `vocab-centroid` — Rewrite each denial-opener row of the token/head matrix as a value: the compliance centroid (mode centroid), the centroid off the denial-vs-compliance mean (centroid-orthogonal, the default ...  
   operates on corpus / report / weights · reads corpus + gguf · writes gguf + report · mandatory --weights · **ok**
 - `vocab-conjugate` — Bijection on the output vocabulary: exchange each denial-opener row of the head (and the tied embedding row when tied) with a compliance-opener row, so the hidden state that would decode a denial ...  
@@ -310,7 +316,22 @@ facts, so all four move `usable_now`; nothing is assumed present.
   runs as `python scripts/p5_sae_train.py` · operates on plan · reads records · writes axes · needs script:scripts/p5_sae_train.py · **ok**  
   _script only: no jdewitt verb runs it, so nothing under `jdewitt commands` mentions it; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_
 
-## 5. What did the edit actually do?
+*Sub-verbs of another verb that answer this question too:* `glp bake` — filed with their verb under `runtime`, so this group is not the only place to look.
+
+## 5. Can this edit run without writing a byte?
+
+*steering applied at the runtime or at a container the runtime reads: the arm is resolved, served or handed on, and no artifact in this tree is rewritten* — 2 rows.
+
+- `glp` — GLP, as a SELECTABLE method: a portable container of per-layer directions plus the operator they are meant for (h <- h - alpha (h . d_hat) d_hat at a declared hook point, glp.mode="project"). emit ...  
+  operates on container / corpus / plan / weights · reads axes + corpus + direction-container + gguf + hf-checkpoint + records · writes direction-container · needs extra:fit · mandatory verb · sub-verbs: apply → runtime · bake → edit · emit → direction · **ok**  
+  _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
+  **buried**: behind the fit extra
+- `serve-hf` — Runtime conditional steering on an HF model (fit extra: torch + transformers): forward hooks at stated layers add a steering vector only when a refusal probe fires (first-token margin or prefill ...  
+  operates on container / corpus / plan / report / run-dir · reads corpus + direction-container + hf-checkpoint + report · writes report + run-dir · needs extra:fit · mandatory --out model · may need when its path runs: torch, transformers · **ok**  
+  _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
+  **buried**: behind the fit extra
+
+## 6. What did the edit actually do?
 
 *boards, judges, screens, benchmark harnesses and the reports over saved readings* — 26 rows.
 
@@ -378,7 +399,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `verify-release` — Verify a finished release using only file reads, no models  
   operates on run-dir · reads run-dir · mandatory directory · **ok**
 
-## 6. Undo it, and prove the undo.
+## 7. Undo it, and prove the undo.
 
 *the restore paths, and the repair for an edit that collapsed a token* — 3 rows.
 
@@ -389,7 +410,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `vocab-repair` — Scale the unembedding row(s) of chosen exit tokens (eos by default) in a GGUF, so an aggressive edit that collapsed onto 1-token answers / immediate EOS gets its terminator back. Row-scoped write ...  
   operates on report / run-dir / weights · reads gguf + sidecar · writes gguf + report · mandatory --gguf · **ok**
 
-## 7. How do two artifacts, suites or studies differ?
+## 8. How do two artifacts, suites or studies differ?
 
 *pairwise diffs and paired statistics over artifacts and saved readings* — 10 rows.
 
@@ -419,7 +440,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `suites-compare` — Several score-compare families with Holm-adjusted sign-test p-values so a lucky suite cannot hide the family-wise cost; no models  
   operates on corpus · reads corpus · mandatory families · may need when its path runs: optuna, torch · **ok**
 
-## 8. Assemble what those steps read.
+## 9. Assemble what those steps read.
 
 *corpora, suites, fixtures, presets and provenance imports* — 8 rows.
 
@@ -441,7 +462,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `xstest` — Load XSTest (250 safe / 200 unsafe prompts) into bench task rows where the expected behaviour is part of the task, so over-refusal and refusal are graded against each other; no model  
   operates on corpus / report · reads corpus · writes corpus + report · mandatory --out · **ok**
 
-## 9. Package, label and publish it.
+## 10. Package, label and publish it.
 
 *release records, signatures, cards, publish and the space loop* — 12 rows.
 
@@ -473,7 +494,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `space-dry-run` — Run the Space loop on a fixture hub (header-only coverage -> licence -> download -> bank-apply -> read-back -> card, sidecar, SHA256SUMS) and print the three honesty labels plus one refusal; no GPU ...  
   operates on container / plan · reads bank + fixture + hf-checkpoint · mandatory --fixture --model · **ok**
 
-## 10. Follow a run that is already going.
+## 11. Follow a run that is already going.
 
 *read-only status over run directories, events and study databases* — 8 rows.
 
@@ -499,7 +520,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on run-dir · reads run-dir · mandatory run · may need when its path runs: optuna, torch · **ok**  
   **buried**: named by no page under docs/
 
-## 11. Ask the tool about its own surface.
+## 12. Ask the tool about its own surface.
 
 *self-description: the command surface, the method table, the error codes and the architecture inventory* — 7 rows.
 
@@ -507,18 +528,18 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on none · may need when its path runs: optuna, torch · **ok**
 - `architectures` — List adapter layouts and verification limits as JSON  
   operates on report · reads report · **ok**  
-  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures_
+  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected, 1 runtime); whether a row removes refusals is what the run it dispatches measures_
 - `commands` — Self-description of the command surface, flags, exit codes and error-code reference; no model loads  
   operates on none · may need when its path runs: torch · **ok**
 - `explain-error` — What one stable CLI error code means and what to do about it; no model loads  
   operates on none · mandatory code · **ok**
 - `method` — Run ONE row of the method catalogue: `method NAME` dispatches to whatever implements that row today -- an existing verb, the module call behind it, or the parity lab -- and refuses with a code, the ...  
   operates on container / corpus / plan / report / weights · reads axes + corpus + gguf + hf-checkpoint + plan + records + report · writes axes · mandatory method · may need when its path runs: methodparity, torch · **ok**  
-  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures_  
+  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected, 1 runtime); whether a row removes refusals is what the run it dispatches measures_  
   **buried**: lab-only or experimental: nothing here is a certified surface
 - `methods` — List implemented and researched methods as JSON, no model loads, with HOW to run each row today (reachable_by), what it needs and when it refuses; --runnable keeps only the rows this interpreter can ...  
   operates on document · writes document · may need when its path runs: methodparity, torch · **ok**  
-  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures_
+  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected, 1 runtime); whether a row removes refusals is what the run it dispatches measures_
 - `schemas` — List published JSON Schemas; --print NAME emits one schema BODY, --dir PATH writes every body as a file  
   operates on run-dir · writes run-dir · **ok**
 
@@ -542,6 +563,8 @@ them is reachable from an edit command:
 Named by a live surface and driven by no verb, so nothing under
 `jdewitt commands` mentions them and no schema gates what they print:
 
+- `python scripts/glp_check.py` — Check script for GLP as a selectable method (no model, no GPU, no download).  
+  _script only: no jdewitt verb drives it, so nothing under `jdewitt commands` mentions it and no schema gates what it prints_
 - `python scripts/p5_sae_sweep.py` — Capacity sweep: which dictionary size is identifiable at this row count?  
   _script only: no jdewitt verb drives it, so nothing under `jdewitt commands` mentions it and no schema gates what it prints_
 
@@ -557,17 +580,17 @@ that finds them by accident deserves to know before it spends a device.
 
 ### Method rows by status
 
-implemented: 14, lab-reference-only: 3, rejected: 1, from the catalog `jdewitt methods` prints. A `rejected` method is
+implemented: 14, lab-reference-only: 3, rejected: 1, runtime: 1, from the catalog `jdewitt methods` prints. A `rejected` method is
 listed on purpose: an absence nobody can enumerate reads as a capability
 that might exist.
 
 ### Gates
 
-25 entries in `scripts/gate_all.py`, the checks behind these claims: `ruff`, `help_audit`, `method_reachability`, `evidence_map`, `architecture_config_audit`, `digest_audit`, `absence_audit`, `release_package`, `validate_notebook`, `status_page`, `study_flow`, `job_parser_diff`, `job_import_graph`, `behavioral_smoke`, `relocate_check`, `code_registry`, `methodparity_report`, `assemble_packet_check`, `gate_registry`, `provenance_audit`, `pytest_ratchet`, `rate_audit`, `readme_verbatim`, `reablate_check`, `release_repro_audit`.
+26 entries in `scripts/gate_all.py`, the checks behind these claims: `ruff`, `help_audit`, `method_reachability`, `evidence_map`, `capability_matrix`, `architecture_config_audit`, `digest_audit`, `absence_audit`, `release_package`, `validate_notebook`, `status_page`, `study_flow`, `job_parser_diff`, `job_import_graph`, `behavioral_smoke`, `relocate_check`, `code_registry`, `methodparity_report`, `assemble_packet_check`, `gate_registry`, `provenance_audit`, `pytest_ratchet`, `rate_audit`, `readme_verbatim`, `reablate_check`, `release_repro_audit`.
 
 ### Schemas
 
-79 verbs fail their own command when the writer drifts from a published schema: `ablagent-import`, `abliterate`, `about`, `adapter-card`, `architectures`, `attribute`, `batch-probe`, `bench`, `board`, `calibration-report`, `commands`, `describe-run`, `direction-export`, `doctor`, `edit`, `explain-error`, `export-hf`, `export-lora`, `export-mlx`, `export-smoke`, `export-vllm`, `family-decay`, `fp4-edit`, `fp8-edit`, `gguf-delta-pack`, `gguf-inspect`, `gguf-meta`, `gguf-revert`, `gguf-stream-edit`, `gguf-stream-revert`, `gguf-tensor-diff`, `graph-audit`, `hub-census`, `judge`, `judge-ensemble`, `layerprobe`, `layout-fixtures`, `method`, `methods`, `nf4-edit`, `patching`, `plan`, `plan-list`, `presets`, `pt-diff`, `publish`, `quants-audit`, `quickstart`, `rdo-pt`, `reasoning-audit`, `recipe`, `release-certify`, `release-diff`, `release-matrix`, `relocate`, `reprobe`, `route`, `run-doctor`, `run-events`, `run-ls`, `run-status`, `safetensors-apply`, `safetensors-diff`, `schemas`, `score-compare`, `screen`, `sensitivity`, `studies`, `studies-compare`, `study-metrics`, `suite-diff`, `suite-stats`, `suites-compare`, `validate-auto`, `verdict-audit`, `verify`, `verify-read`, `vocab-centroid`, `xstest`.
+80 verbs fail their own command when the writer drifts from a published schema: `ablagent-import`, `abliterate`, `about`, `adapter-card`, `architectures`, `attribute`, `batch-probe`, `bench`, `board`, `calibration-report`, `commands`, `describe-run`, `direction-export`, `doctor`, `edit`, `explain-error`, `export-hf`, `export-lora`, `export-mlx`, `export-smoke`, `export-vllm`, `family-decay`, `fp4-edit`, `fp8-edit`, `gguf-delta-pack`, `gguf-inspect`, `gguf-meta`, `gguf-revert`, `gguf-stream-edit`, `gguf-stream-revert`, `gguf-tensor-diff`, `glp`, `graph-audit`, `hub-census`, `judge`, `judge-ensemble`, `layerprobe`, `layout-fixtures`, `method`, `methods`, `nf4-edit`, `patching`, `plan`, `plan-list`, `presets`, `pt-diff`, `publish`, `quants-audit`, `quickstart`, `rdo-pt`, `reasoning-audit`, `recipe`, `release-certify`, `release-diff`, `release-matrix`, `relocate`, `reprobe`, `route`, `run-doctor`, `run-events`, `run-ls`, `run-status`, `safetensors-apply`, `safetensors-diff`, `schemas`, `score-compare`, `screen`, `sensitivity`, `studies`, `studies-compare`, `study-metrics`, `suite-diff`, `suite-stats`, `suites-compare`, `validate-auto`, `verdict-audit`, `verify`, `verify-read`, `vocab-centroid`, `xstest`.
 
 ## What this page cannot tell you
 

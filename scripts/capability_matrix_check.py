@@ -118,6 +118,9 @@ INTENTS = (
     ('edit', 'Write the edited artifact.',
      'every writer: quantized and safetensors lanes, vocabulary edits, the one-command '
      'flow, and the runtime and grammar paths that do not ship bytes'),
+    ('runtime', 'Can this edit run without writing a byte?',
+     'steering applied at the runtime or at a container the runtime reads: the arm is '
+     'resolved, served or handed on, and no artifact in this tree is rewritten'),
     ('measure', 'What did the edit actually do?',
      'boards, judges, screens, benchmark harnesses and the reports over saved readings'),
     ('revert', 'Undo it, and prove the undo.',
@@ -164,8 +167,16 @@ INTENT_OF = {
     'fp4-edit': 'edit', 'nf4-edit': 'edit', 'safetensors-apply': 'edit',
     'gguf-delta-pack': 'edit', 'bank-apply': 'edit', 'requant': 'edit',
     'axis-lora': 'edit', 'export-hf': 'edit', 'export-lora': 'edit',
-    'export-mlx': 'edit', 'export-vllm': 'edit', 'serve-hf': 'edit',
+    'export-mlx': 'edit', 'export-vllm': 'edit',
     'grammar': 'edit', 'run': 'edit', 'quickstart': 'edit',
+    # `glp` is three verbs behind one name (emit / bake / apply) and its defining act is
+    # turning a portable container into the operator that runs: `apply` writes nothing but
+    # the serve-hf line, and `bake` is the same operator projected into bytes. Filed under
+    # `runtime` for that reason, with the two sub-verbs that belong elsewhere recorded in
+    # INTENT_BY_SUBCOMMAND below -- and `serve-hf`, the lane `apply` hands to, moves here
+    # from `edit` because it also writes no artifact. It was misfiled: "Write the edited
+    # artifact" cannot hold a verb that reads a checkpoint and steers it at a hook.
+    'glp': 'runtime', 'serve-hf': 'runtime',
     'vocab-centroid': 'edit', 'vocab-conjugate': 'edit', 'vocab-delete': 'edit',
     'vocab-onset-orth': 'edit', 'vocab-remap': 'edit',
     # measure
@@ -207,6 +218,20 @@ INTENT_OF = {
     'run-ls': 'track', 'run-doctor': 'track', 'run-events': 'track',
     'run-status': 'track', 'run-cancel': 'track', 'status': 'track',
     'studies': 'track', 'study-metrics': 'track',
+}
+
+# A verb is one intent, but a verb that ships several ACTS behind one name is not: `glp
+# emit` writes a direction container, `glp bake` writes a weight plan and `glp apply`
+# writes no artifact at all. Filing the verb under one of the three would hide the other
+# two from the group an agent is searching, so the sub-verbs are recorded here, printed
+# on the row, cross-listed in each group they belong to, and gated: an entry must name a
+# real sub-verb of a real verb, its intent must be one of the declared intents, and the
+# verb's own intent must be one of the intents its sub-verbs carry.
+INTENT_BY_SUBCOMMAND = {
+    ('glp', 'emit'): 'direction',    # fitted axis -> portable container (the projective
+                                     # twin of `direction-export`)
+    ('glp', 'bake'): 'edit',         # container -> weight plan / deltas over an artifact
+    ('glp', 'apply'): 'runtime',     # container -> the serve-hf arm; writes nothing
 }
 
 # What a path flag points at. Kinds are a closed vocabulary so one row can be compared
@@ -258,6 +283,11 @@ KIND_OF_DEST = {
     'doc': 'document', 'readme': 'document', 'map': 'document',
     'markdown': 'document', 'plans': 'plan', 'recipe': 'plan', 'recipes': 'plan',
     'write_doc': 'document', 'matrix': 'report',
+    # The GLP container: a portable per-layer direction set plus the operator it is meant
+    # for. It says WHICH direction to apply where, exactly like a plan or a bank, so it
+    # maps to that label -- but it is its own kind, because `direction-export` writes an
+    # axis and this writes a container that also carries the operator.
+    'glp': 'direction-container',
     'answer_files': 'corpus', 'fitted': 'run-dir', 'held': 'run-dir', 'eval': 'report',
     'model_id': 'hf-checkpoint',
     'card_out': 'document', 'model_identity': 'document',
@@ -296,12 +326,14 @@ WRITTEN_DESTS = frozenset({
 # A flag whose dest says nothing still has a shape; these keywords resolve the
 # residual cases without a per-command table.
 HELP_KINDS = (
+    (r'\bcontainer\b', 'direction-container'),
     (r'\bgguf\b', 'gguf'),
     (r'safetensors', 'safetensors'),
     (r'\b(axis|axes)\b', 'axes'),
     (r'\brecords\b', 'records'),
     (r'\bbank\b', 'bank'),
     (r'\bjsonl\b', 'corpus'),
+    (r'\bplan (file|json)\b|\bplan\b(?= json)', 'plan'),
     (r'\b(json|report|packet|manifest)\b', 'report'),
     (r'\b(dire(cto)?ry|folder|workdir)\b', 'run-dir'),
     (r'\b(server|binary|executable)\b', 'external-binary'),
@@ -879,6 +911,7 @@ def _operates_on(kinds_in, kinds_out):
                         ('hf-checkpoint', 'container'), ('records', 'plan'),
                         ('axes', 'plan'), ('bank', 'plan'), ('plan', 'plan'),
                         ('registry', 'plan'), ('config', 'plan'),
+                        ('direction-container', 'plan'),
                         ('run-dir', 'run-dir'), ('corpus', 'corpus'),
                         ('report', 'report'), ('document', 'document'),
                         ('sidecar', 'run-dir'), ('artifact', 'weights')):
@@ -930,6 +963,37 @@ def _cli_limitation(needs, required, implicit, catalogue=''):
     return '; '.join(pieces)
 
 
+def child_parser(parser, name):
+    """The parser for one command, or None for a name the root does not carry."""
+    import argparse as _argparse
+    for action in parser._actions:
+        if isinstance(action, _argparse._SubParsersAction) and name in action.choices:
+            return action.choices[name]
+    return None
+
+
+def leaf_subcommands(parser, name):
+    """The sub-verb names a family verb ships, in either of the two shapes this tree uses.
+
+    A family is spelled two ways: real subparsers (`plan write|check|show|stack`) or one
+    required positional whose `choices` are the verbs (`glp emit|bake|apply` -- one
+    subparser with a `verb` positional, so its flags are shared). Reading only the first
+    shape reported `glp` as a verb with no sub-verbs while its help named all three.
+    """
+    import argparse as _argparse
+    child = child_parser(parser, name)
+    if child is None:
+        return []
+    for action in child._actions:
+        if isinstance(action, _argparse._SubParsersAction):
+            return sorted(action.choices)
+    for action in child._actions:
+        choices = getattr(action, 'choices', None)
+        if choices and not action.option_strings and getattr(action, 'required', False):
+            return sorted(str(choice) for choice in choices)
+    return []
+
+
 def leaf_arguments(parser, name):
     """Every argument a command can be given, including a family's leaf subcommands.
 
@@ -937,11 +1001,7 @@ def leaf_arguments(parser, name):
     row for either carries only the subcommand token, so reading the manifest alone
     reports `plan` as operating on nothing while it writes a plan file.
     """
-    import argparse as _argparse
-    child = None
-    for action in parser._actions:
-        if isinstance(action, _argparse._SubParsersAction) and name in action.choices:
-            child = action.choices[name]
+    child = child_parser(parser, name)
     if child is None:
         return []
     return _leaf_rows(child)
@@ -1046,6 +1106,12 @@ def _cli_rows(manifest, parser, environment, extras, docs, dispatch, implicit,
             # for every verb from the same parser; a row keeps only what the matrix
             # reasons about, so the artifact stays a matrix and not a second manifest.
             'path_flags': sorted(set(path_flags)),
+            **({'subcommand_intents': [
+                {'verb': verb, 'intent': INTENT_BY_SUBCOMMAND[(name, verb)]}
+                for verb in sorted({verb for (command, verb) in INTENT_BY_SUBCOMMAND
+                                    if command == name})]}
+               if any(command == name for (command, _sub) in INTENT_BY_SUBCOMMAND)
+               else {}),
             'required_flags': sorted(set(required_flags)),
         })
     return rows, unclassified, command_needs
@@ -1430,6 +1496,17 @@ def render_doc(matrix):
                 f'*{questions[intent]["covers"]}* — {_plural(len(group), "row")}.', '']
         for row in group:
             out.append(_doc_line(row))
+        elsewhere = [(row, entry) for row in rows for entry in
+                     (row.get('subcommand_intents') or [])
+                     if entry['intent'] == intent and row['intent'] != intent]
+        if elsewhere:
+            out += ['', '*Sub-verbs of another verb that answer this question too:* '
+                    + ', '.join(f'`{row["id"].split(":", 1)[1]} {entry["verb"]}`'
+                                for row, entry in elsewhere)
+                    + ' — filed with their verb under '
+                    + ', '.join(f'`{name}`' for name in sorted({row['intent']
+                                                                for row, _ in elsewhere}))
+                    + ', so this group is not the only place to look.']
         out.append('')
     out += _doc_hidden(matrix)
     out += [
@@ -1494,6 +1571,10 @@ def _doc_line(row):
         detail.append('needs ' + ', '.join(modules))
     if row.get('required_flags'):
         detail.append('mandatory ' + ' '.join(row['required_flags']))
+    if row.get('subcommand_intents'):
+        detail.append('sub-verbs: ' + ' · '.join(
+            f'{entry["verb"]} → {entry["intent"]}'
+            for entry in row['subcommand_intents']))
     if row.get('needs_when_path_taken'):
         detail.append('may need when its path runs: '
                       + ', '.join(need.split(':', 1)[1]
@@ -1653,6 +1734,49 @@ def first_difference(left, right, path='$'):
     return None if left == right else f'{path}: {left!r} != {right!r}'
 
 
+def subcommand_intent_problems(command_names, rows, surfaces):
+    """Why a sub-verb intent entry is wrong, or an empty list.
+
+    A table that quietly outlives its sub-verbs is how a taxonomy rots: the entry keeps
+    claiming a capability the parser no longer has. Three conditions, all cheap: the verb
+    is parsed, the sub-verb is one of its leaves, the intent is declared -- and the verb's
+    own intent has to be one of the intents its sub-verbs carry, or the entry is filed
+    somewhere the verb is not.
+    """
+    parser = None
+    problems = []
+    for (command, sub), intent in sorted(INTENT_BY_SUBCOMMAND.items()):
+        if intent not in INTENT_ORDER:
+            problems.append(f'{command} {sub}: {intent} is not a declared intent')
+        if command not in command_names:
+            problems.append(f'{command} {sub}: {command} is not a parsed verb')
+            continue
+        if parser is None:
+            from jdewitt.cli import build_parser
+            parser = build_parser()
+        if sub not in leaf_subcommands(parser, command):
+            problems.append(f'{command} {sub}: {command} has no {sub} sub-verb '
+                            f'({", ".join(leaf_subcommands(parser, command))})')
+    carried = {}
+    for (command, _sub), intent in INTENT_BY_SUBCOMMAND.items():
+        carried.setdefault(command, set()).add(intent)
+    for row in rows:
+        if row['surface'] != 'cli':
+            continue
+        recorded = {entry['intent'] for entry in row.get('subcommand_intents') or []}
+        if recorded and row['intent'] not in recorded:
+            problems.append(f'{row["id"]}: filed under {row["intent"]}, which none of its '
+                            f'sub-verbs carries ({", ".join(sorted(recorded))})')
+    for command, intents in sorted(carried.items()):
+        row = next((row for row in rows if row['id'] == f'cmd:{command}'), None)
+        if row is None:
+            continue
+        if len(intents) < 2:
+            problems.append(f'{command}: every sub-verb carries {sorted(intents)[0]}, so '
+                            'the entry says nothing the verb row does not')
+    return problems
+
+
 def check(matrix_path=None, doc_path=None, environment=None, probe_device=False):
     """The freshness gate plus the coverage checks. Returns {ok, checks, failures}."""
     matrix_path = Path(matrix_path or MATRIX_PATH)
@@ -1712,6 +1836,12 @@ def check(matrix_path=None, doc_path=None, environment=None, probe_device=False)
            'every verb is classified by the intent table'
            if not unclassified and not stale_intents
            else f'unclassified: {unclassified}; intent entries naming no verb: {stale_intents}')
+    subcommand_problems = subcommand_intent_problems(
+        names, committed['rows'], live.get('surfaces') or {})
+    record('subcommand_intent_coverage', not subcommand_problems,
+           'every sub-verb intent names a real sub-verb of a real verb, and its verb is '
+           'filed under one of the intents its sub-verbs carry'
+           if not subcommand_problems else '; '.join(subcommand_problems))
     other = (committed.get('surfaces') or {}).get('unclassified_path_arguments') or []
     record('path_argument_coverage', not other,
            'every path flag resolves to an artifact kind' if not other

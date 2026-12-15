@@ -213,6 +213,46 @@ def test_usable_now_follows_the_recorded_environment(matrix_module, rebuilt):
         break
 
 
+def test_subverb_intents_name_real_subverbs(matrix_module, committed):
+    """A table entry that outlives its sub-verb is a capability the parser does not have."""
+    parser = None
+    for (command, sub), intent in matrix_module.INTENT_BY_SUBCOMMAND.items():
+        assert intent in matrix_module.INTENT_ORDER
+        if parser is None:
+            from jdewitt.cli import build_parser
+            parser = build_parser()
+        assert sub in matrix_module.leaf_subcommands(parser, command), (
+            f'{command} {sub} is not a sub-verb of {command}')
+        row = next(row for row in committed['rows'] if row['id'] == f'cmd:{command}')
+        recorded = {entry['intent'] for entry in row['subcommand_intents']}
+        assert row['intent'] in recorded, (
+            f'{command} is filed under {row["intent"]}, which no sub-verb carries')
+        assert recorded == {entry for (name, _sub), entry in
+                            matrix_module.INTENT_BY_SUBCOMMAND.items() if name == command}
+
+
+def test_a_family_whose_subverbs_share_one_intent_is_not_recorded(matrix_module, committed):
+    """`plan write|check|show|stack` is one capability statement; only a split file is."""
+    recorded = {row['id'] for row in committed['rows'] if row.get('subcommand_intents')}
+    for command in recorded:
+        intents = {entry['intent'] for entry in
+                   next(row for row in committed['rows'] if row['id'] == command)
+                   ['subcommand_intents']}
+        assert len(intents) > 1, f'{command} records one intent for every sub-verb'
+
+
+def test_the_gate_bites_on_a_subverb_that_does_not_exist(matrix_module, committed,
+                                                        monkeypatch):
+    """Delete a sub-verb from the parser and the classification must fail, not drift."""
+    table = dict(matrix_module.INTENT_BY_SUBCOMMAND)
+    table[('glp', 'no-such-verb')] = 'measure'
+    monkeypatch.setattr(matrix_module, 'INTENT_BY_SUBCOMMAND', table)
+    verdict = matrix_module.check(environment=committed['environment'])
+    assert not verdict['ok']
+    assert any(failure.startswith('subcommand_intent_coverage')
+               for failure in verdict['failures'])
+
+
 # ---------------------------------------------------------------- the gate
 def test_the_committed_artifacts_are_fresh(matrix_module, committed):
     verdict = matrix_module.check(environment=committed['environment'])
@@ -222,7 +262,8 @@ def test_the_committed_artifacts_are_fresh(matrix_module, committed):
     names = {check['check'] for check in verdict['checks']}
     for required in ('matrix_present', 'matrix_fresh', 'matrix_self_consistent',
                      'doc_fresh', 'command_coverage', 'intent_coverage',
-                     'path_argument_coverage', 'row_evidence', 'dispatch_coverage'):
+                     'subcommand_intent_coverage', 'path_argument_coverage',
+                     'row_evidence', 'dispatch_coverage'):
         assert required in names
 
 
