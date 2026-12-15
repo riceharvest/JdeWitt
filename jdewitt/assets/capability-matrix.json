@@ -5747,19 +5747,62 @@
     "artifact"
    ],
    "command": "python -m jdewitt.cli evaluate",
-   "dispatch": "implicit",
+   "dispatch": "branch",
    "documented_in": [],
    "evidence": [
     "jdewitt commands (live parser)",
-    "jdewitt/cli.py terminal else branch (no branch names it)"
+    "jdewitt/answers.py",
+    "jdewitt/architectures.py"
    ],
-   "handler_modules": [],
+   "handler_modules": [
+    "answers",
+    "architectures",
+    "chat",
+    "clock",
+    "compat",
+    "compiler_paths",
+    "data",
+    "editor",
+    "erasure",
+    "errors",
+    "evaluation",
+    "export",
+    "grounded_judge",
+    "hf",
+    "job_cli",
+    "layouts",
+    "methods",
+    "numerics",
+    "phases",
+    "pipeline",
+    "plans",
+    "rdo_per_target",
+    "refusal_check",
+    "refusal_shape",
+    "release",
+    "scoring",
+    "screening",
+    "search",
+    "stages",
+    "storage",
+    "style_judge",
+    "transport",
+    "validation"
+   ],
    "id": "cmd:evaluate",
    "intent": "measure",
    "lab": false,
-   "limitation": "declared by the parser and dispatched by no branch of main(): it rides the chain's terminal else, so it inherits the evaluate lane; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
-    "external:llama-server"
+    "external:llama-server",
+    "extra:export",
+    "extra:fit",
+    "module:huggingface_hub",
+    "module:jinja2",
+    "module:optuna",
+    "module:safetensors",
+    "module:torch",
+    "module:transformers"
    ],
    "needs_when_path_taken": [],
    "operates_on": [
@@ -8990,6 +9033,46 @@
    "uses_missing": []
   },
   {
+   "artifact_in": [
+    "report"
+   ],
+   "artifact_out": [
+    "document"
+   ],
+   "command": "python -m jdewitt.cli capability-matrix",
+   "dispatch": "branch",
+   "documented_in": [],
+   "evidence": [
+    "jdewitt commands (live parser)",
+    "jdewitt/dispatch.py"
+   ],
+   "handler_modules": [
+    "dispatch"
+   ],
+   "id": "cmd:capability-matrix",
+   "intent": "self",
+   "lab": false,
+   "limitation": "needs nothing installed and no flag is mandatory: it acts on the operand you pass",
+   "needs": [],
+   "needs_when_path_taken": [
+    "module:methodparity"
+   ],
+   "operates_on": [
+    "document",
+    "report"
+   ],
+   "path_flags": [
+    "doc",
+    "matrix"
+   ],
+   "required_flags": [],
+   "schema_enforced": false,
+   "summary": "Print jdewitt/assets/capability-matrix.json verbatim: one row per user-facing capability (144 verbs, 18 method rows, architectures, script-only paths), each with what it needs, what it operates on ...",
+   "surface": "cli",
+   "usable_now": true,
+   "uses_missing": []
+  },
+  {
    "artifact_in": [],
    "artifact_out": [],
    "command": "python -m jdewitt.cli commands",
@@ -9264,10 +9347,10 @@
  "summary": {
   "buried": {
    "behind_a_binary": 15,
-   "behind_an_extra": 24,
+   "behind_an_extra": 25,
    "lab_only": 8,
-   "no_dispatch_branch": 1,
-   "not_documented": 28,
+   "no_dispatch_branch": 0,
+   "not_documented": 29,
    "script_only": 2
   },
   "by_intent": {
@@ -9281,24 +9364,24 @@
    "revert": 3,
    "runtime": 2,
    "search": 20,
-   "self": 7,
+   "self": 8,
    "track": 8
   },
   "by_surface": {
    "architecture": 2,
-   "cli": 145,
+   "cli": 146,
    "method": 19,
    "script": 2
   },
   "documented": 140,
   "external_binary": 15,
   "lab_only": 8,
-  "needs_an_extra": 24,
+  "needs_an_extra": 25,
   "not_usable_now": 16,
-  "plain_install": 131,
-  "rows": 168,
-  "undocumented": 28,
-  "usable_now": 152
+  "plain_install": 132,
+  "rows": 169,
+  "undocumented": 29,
+  "usable_now": 153
  },
  "surfaces": {
   "architectures": {
@@ -9316,14 +9399,10 @@
    },
    "total": 31
   },
-  "commands": 145,
+  "commands": 146,
   "dispatch_without_modules": [],
   "else_branch_modules": [
-   "data",
-   "job_cli",
-   "pipeline",
-   "refusal_check",
-   "release"
+   "errors"
   ],
   "extras": {
    "datasets": [
@@ -9498,9 +9577,7 @@
     "name": "release_repro_audit"
    }
   ],
-  "implicit_dispatch": [
-   "evaluate"
-  ],
+  "implicit_dispatch": [],
   "method_status": {
    "implemented": 14,
    "lab-reference-only": 3,
