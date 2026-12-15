@@ -69,14 +69,26 @@ def test_ara_optimizes_real_factors_is_repeatable_and_handles_neighbor_limits():
 
 
 def test_catalog_does_not_misrepresent_missing_methods_as_implemented():
-    # 'runtime' is the fourth honest status: the operator is applied at serve time from a
-    # container and nothing is committed to the weights, so calling it 'implemented' (which in
-    # this catalogue means "an edit path that writes bytes") would overclaim in the other
-    # direction. The set stays closed so a new status cannot appear without a decision here.
+    # Five honest statuses, and the set stays closed so a sixth cannot appear without a
+    # decision here:
+    #   implemented               an edit path that writes bytes
+    #   runtime                   applied at serve time from a container; writes nothing
+    #   researched-not-implemented  described, with no entrypoint in this tree
+    #   lab-reference-only        fitted only in the parity lab, never an edit path
+    #   rejected                  a named method with no primary-source operator, refused
+    # The last two have been emitted since LAB_REFERENCE and REJECTED were added; this set
+    # was not updated then, so the test had been failing on rows that were telling the truth.
     catalog = method_catalog()
+    allowed = {'implemented', 'runtime', 'researched-not-implemented',
+               'lab-reference-only', 'rejected'}
     for name, item in catalog['methods'].items():
-        assert item['status'] in {'implemented', 'runtime', 'researched-not-implemented'}
-        assert item['sources'] and isinstance(item['full_model_b70_verified'], bool)
+        assert item['status'] in allowed, (name, item['status'])
+        # A row is cited, or it says in words why it is not: `sra` and `reextract` carry no
+        # primary source and their notes declare that, which is the same rule the evidence
+        # pages follow. An uncited row that stays silent is the thing this forbids.
+        assert item['sources'] or (item['notes'] and item['status'] in {'rejected',
+                                                                        'lab-reference-only'}), name
+        assert isinstance(item['full_model_b70_verified'], bool)
 
 
 def test_som_fits_harmful_prototypes_then_centers_on_harmless_mean():
