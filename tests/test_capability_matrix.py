@@ -276,14 +276,35 @@ def test_the_gate_bites_on_a_stale_matrix(matrix_module, committed, tmp_path):
 
 
 def test_the_gate_reports_a_drifting_environment_without_failing(matrix_module, committed):
-    """A host with different extras must not turn the gate red -- it must say so."""
+    """A host with different extras must not turn the gate red -- it must say so.
+
+    This pins the regression the merged tree found: `limitation` and `summary.usable_now`
+    were part of the compared document, so a `--check` on any interpreter other than the
+    one that ran `--write` reported a stale matrix. The tree did not move; the host did.
+    Every module absent and every extra absent is the widest form of that difference.
+    """
     other = json.loads(json.dumps(committed['environment']))
     other['python'] = '0.0.0'
+    other['modules'] = {name: False for name in other['modules']}
+    other['extras'] = {name: 'absent' for name in other['extras']}
+    other['binaries'] = {name: False for name in other['binaries']}
     verdict = matrix_module.check(environment=other)
     assert verdict['ok'], verdict['failures']
     drift = next(check for check in verdict['checks']
                  if check['check'] == 'environment_drift')
     assert '0.0.0' in drift['detail']
+
+
+def test_a_host_with_nothing_installed_still_reads_the_same_matrix(matrix_module,
+                                                                 committed):
+    """The tree-derived document is identical on an empty host; only the verdicts move."""
+    empty = json.loads(json.dumps(committed['environment']))
+    empty['modules'] = {name: False for name in empty['modules']}
+    empty['extras'] = {name: 'absent' for name in empty['extras']}
+    empty['binaries'] = {name: False for name in empty['binaries']}
+    stripped_written = matrix_module.strip_environment(committed)
+    stripped_empty = matrix_module.strip_environment(matrix_module.build(empty))
+    assert matrix_module.first_difference(stripped_empty, stripped_written) is None
 
 
 # ---------------------------------------------------------------- the page

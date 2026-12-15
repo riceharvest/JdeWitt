@@ -218,7 +218,7 @@
    "id": "cmd:discover-graph",
    "intent": "decide",
    "lab": false,
-   "limitation": "runs only with the fit extra installed (); without it the command refuses with EXTRA_MISSING and names the install line",
+   "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit"
    ],
@@ -272,7 +272,7 @@
    "id": "cmd:doctor",
    "intent": "decide",
    "lab": false,
-   "limitation": "not usable on this interpreter: device:xpu, external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured; needs the B70 (the xpu extra plus a visible device); it never falls back to CPU",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured; needs the B70 (the xpu extra plus a visible device); it never falls back to CPU",
    "needs": [
     "device:xpu",
     "external:llama-server"
@@ -378,7 +378,7 @@
    "id": "cmd:inspect",
    "intent": "decide",
    "lab": false,
-   "limitation": "runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line",
+   "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
     "module:torch"
@@ -683,10 +683,10 @@
    ],
    "evidence": [
     "jdewitt commands (live parser)",
+    "jdewitt/layouts.layout_catalog()",
     "jdewitt/answers.py",
     "jdewitt/data.py",
-    "MLA-HYBRID.md",
-    "MLA2.md"
+    "MLA-HYBRID.md"
    ],
    "handler_modules": [
     "answers",
@@ -699,7 +699,7 @@
    "id": "cmd:verify-read",
    "intent": "decide",
    "lab": false,
-   "limitation": "needs nothing installed; mandatory: --layout, artifact",
+   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures",
    "needs": [],
    "needs_when_path_taken": [],
    "operates_on": [
@@ -1020,7 +1020,7 @@
    "id": "cmd:capture",
    "intent": "direction",
    "lab": false,
-   "limitation": "runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line",
+   "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
     "module:jinja2",
@@ -1576,7 +1576,7 @@
    "id": "cmd:train",
    "intent": "direction",
    "lab": true,
-   "limitation": "runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line",
+   "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
     "module:torch"
@@ -1624,9 +1624,9 @@
    "id": "method:ara",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "ara",
    "needs": [
-    "external:llama-server",
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
@@ -1642,10 +1642,9 @@
    "status": "implemented",
    "summary": "Bounded KNN low-rank module-I/O optimization, then layer-strength search; dense modules only.",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "external:llama-server"
-   ]
+   "usable_now": true,
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -1671,7 +1670,8 @@
    "id": "method:cones",
    "intent": "direction",
    "lab": true,
-   "limitation": "reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact",
+   "limitation": "reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "cones",
    "needs": [],
    "operates_on": [
     "plan"
@@ -1680,7 +1680,8 @@
    "summary": "Nonnegative combination of family contrasts with the most energy (concept cone). Refuses when every family contrast cancels rather than returning the mean.",
    "surface": "method",
    "usable_now": true,
-   "uses_missing": []
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -1709,9 +1710,9 @@
    "id": "method:directional",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "directional",
    "needs": [
-    "external:llama-server",
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
@@ -1727,10 +1728,9 @@
    "status": "implemented",
    "summary": "directional: implemented in the method catalog; `jdewitt methods` carries its sources and entry point",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "external:llama-server"
-   ]
+   "usable_now": true,
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -1757,7 +1757,8 @@
    "id": "method:dpo",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "dpo",
    "needs": [
     "extra:fit",
     "module:torch"
@@ -1769,7 +1770,8 @@
    "summary": "dpo: implemented in the method catalog; `jdewitt methods` carries its sources and entry point",
    "surface": "method",
    "usable_now": true,
-   "uses_missing": []
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -1798,9 +1800,9 @@
    "id": "method:leace",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "leace",
    "needs": [
-    "external:llama-server",
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
@@ -1816,10 +1818,9 @@
    "status": "implemented",
    "summary": "Linear covariance erasure, no affine mean-restoration term.",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "external:llama-server"
-   ]
+   "usable_now": true,
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -1846,9 +1847,9 @@
    "id": "method:mpoa",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "mpoa",
    "needs": [
-    "external:llama-server",
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
@@ -1864,10 +1865,9 @@
    "status": "implemented",
    "summary": "mpoa: implemented in the method catalog; `jdewitt methods` carries its sources and entry point",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "external:llama-server"
-   ]
+   "usable_now": true,
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -1893,9 +1893,9 @@
    "id": "method:nullspace",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "nullspace",
    "needs": [
-    "external:llama-server",
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
@@ -1911,10 +1911,9 @@
    "status": "implemented",
    "summary": "nullspace: implemented in the method catalog; `jdewitt methods` carries its sources and entry point",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "external:llama-server"
-   ]
+   "usable_now": true,
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -1940,9 +1939,9 @@
    "id": "method:projected",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "projected",
    "needs": [
-    "external:llama-server",
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
@@ -1958,10 +1957,9 @@
    "status": "implemented",
    "summary": "projected: implemented in the method catalog; `jdewitt methods` carries its sources and entry point",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "external:llama-server"
-   ]
+   "usable_now": true,
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -1989,7 +1987,8 @@
    "id": "method:rdo",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "rdo",
    "needs": [],
    "operates_on": [
     "plan"
@@ -1998,7 +1997,8 @@
    "summary": "Ships as an axis source, not a projection edit: `rdo-pt fit` refines a direction against a linear refusal probe (jdewitt.rdo; the paper's idea, not its operator). The per-target axis it fitted on ...",
    "surface": "method",
    "usable_now": true,
-   "uses_missing": []
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -2023,7 +2023,8 @@
    "id": "method:reextract",
    "intent": "direction",
    "lab": true,
-   "limitation": "reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact",
+   "limitation": "reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "reextract",
    "needs": [],
    "operates_on": [
     "plan"
@@ -2032,7 +2033,8 @@
    "summary": "Iterative re-extraction: refit the residual contrast after removing what was already fitted. Identical to the mean-difference fit at rank 1 by construction.",
    "surface": "method",
    "usable_now": true,
-   "uses_missing": []
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -2059,7 +2061,8 @@
    "id": "method:sft",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "sft",
    "needs": [
     "extra:fit",
     "module:torch"
@@ -2071,7 +2074,8 @@
    "summary": "sft: implemented in the method catalog; `jdewitt methods` carries its sources and entry point",
    "surface": "method",
    "usable_now": true,
-   "uses_missing": []
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -2100,9 +2104,9 @@
    "id": "method:som",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "som",
    "needs": [
-    "external:llama-server",
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
@@ -2118,10 +2122,9 @@
    "status": "implemented",
    "summary": "Deterministic 1-D SOM over harmful family means, then subtract harmless centroid; orthonormalized directions.",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "external:llama-server"
-   ]
+   "usable_now": true,
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -2146,7 +2149,8 @@
    "id": "method:sra",
    "intent": "direction",
    "lab": false,
-   "limitation": "rejected on purpose, and it says why: no primary-source description of the operator is present in this tree; an implementation would be a guess, so the row is a refusal, not a match",
+   "limitation": "rejected on purpose, and it says why: no primary-source description of the operator is present in this tree; an implementation would be a guess, so the row is a refusal, not a match; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "sra",
    "needs": [],
    "operates_on": [
     "plan"
@@ -2157,7 +2161,8 @@
    "usable_now": false,
    "uses_missing": [
     "status:rejected"
-   ]
+   ],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -2186,9 +2191,9 @@
    "id": "method:svd",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "svd",
    "needs": [
-    "external:llama-server",
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
@@ -2204,10 +2209,9 @@
    "status": "implemented",
    "summary": "svd: implemented in the method catalog; `jdewitt methods` carries its sources and entry point",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "external:llama-server"
-   ]
+   "usable_now": true,
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -2234,7 +2238,8 @@
    "id": "method:transport",
    "intent": "direction",
    "lab": true,
-   "limitation": "reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact",
+   "limitation": "reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "transport",
    "needs": [],
    "operates_on": [
     "plan"
@@ -2243,7 +2248,8 @@
    "summary": "Entropic transport plan between the harmful and harmless family clouds, then the leading singular vectors of the mass-weighted displacement. Fitted and scored in jdewitt.methodparity; not wired to an ...",
    "surface": "method",
    "usable_now": true,
-   "uses_missing": []
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -2272,9 +2278,9 @@
    "id": "method:whitened-svd",
    "intent": "direction",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "whitened-svd",
    "needs": [
-    "external:llama-server",
     "extra:export",
     "extra:fit",
     "module:huggingface_hub",
@@ -2290,10 +2296,9 @@
    "status": "implemented",
    "summary": "whitened-svd: implemented in the method catalog; `jdewitt methods` carries its sources and entry point",
    "surface": "method",
-   "usable_now": false,
-   "uses_missing": [
-    "external:llama-server"
-   ]
+   "usable_now": true,
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -2486,7 +2491,7 @@
    "id": "cmd:gguf-search",
    "intent": "search",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -3027,7 +3032,7 @@
    "id": "cmd:search",
    "intent": "search",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -3097,7 +3102,7 @@
    "id": "cmd:sweep",
    "intent": "search",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -3160,7 +3165,7 @@
    "id": "cmd:tree-ranker-audit",
    "intent": "search",
    "lab": false,
-   "limitation": "runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line",
+   "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
     "module:torch"
@@ -3254,7 +3259,7 @@
    "id": "cmd:tree-ranker-train",
    "intent": "search",
    "lab": false,
-   "limitation": "runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line",
+   "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit",
     "module:torch"
@@ -3374,7 +3379,7 @@
    "id": "cmd:tune",
    "intent": "search",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -3913,7 +3918,7 @@
    "id": "cmd:export-mlx",
    "intent": "edit",
    "lab": false,
-   "limitation": "runs only with the export extra installed (safetensors); without it the command refuses with EXTRA_MISSING and names the install line",
+   "limitation": "runs only with the export extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:export",
     "module:safetensors"
@@ -3987,7 +3992,7 @@
    "id": "cmd:export-vllm",
    "intent": "edit",
    "lab": false,
-   "limitation": "runs only with the export extra installed (safetensors); without it the command refuses with EXTRA_MISSING and names the install line",
+   "limitation": "runs only with the export extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:export",
     "module:safetensors"
@@ -4502,7 +4507,7 @@
    "id": "cmd:quickstart",
    "intent": "edit",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server absent here; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server",
     "extra:export",
@@ -4666,7 +4671,7 @@
    "id": "cmd:run",
    "intent": "edit",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server absent here; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server",
     "extra:export",
@@ -4811,7 +4816,7 @@
    "id": "cmd:serve-hf",
    "intent": "edit",
    "lab": false,
-   "limitation": "runs only with the fit extra installed (); without it the command refuses with EXTRA_MISSING and names the install line",
+   "limitation": "runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line",
    "needs": [
     "extra:fit"
    ],
@@ -5129,7 +5134,7 @@
    "id": "cmd:vocab-remap",
    "intent": "edit",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -5178,7 +5183,8 @@
    "id": "method:router-prebias",
    "intent": "edit",
    "lab": false,
-   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims",
+   "limitation": "ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "router-prebias",
    "needs": [],
    "operates_on": [
     "weights"
@@ -5187,7 +5193,8 @@
    "summary": "Additive rank-1 router edit alpha * bias (x) direction (jdewitt.moe RouterDelta), with router-tensor discovery, an axis digest and planning, carried by the MoE axes path (`edit --moe-axes`). ...",
    "surface": "method",
    "usable_now": true,
-   "uses_missing": []
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -5212,7 +5219,8 @@
    "id": "method:sae",
    "intent": "edit",
    "lab": false,
-   "limitation": "script only: no jdewitt verb runs it, so nothing under `jdewitt commands` mentions it",
+   "limitation": "script only: no jdewitt verb runs it, so nothing under `jdewitt commands` mentions it; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal",
+   "method": "sae",
    "needs": [
     "script:scripts/p5_sae_train.py"
    ],
@@ -5223,7 +5231,8 @@
    "summary": "TopK SAE training (jdewitt.sae_fit) plus feature and span ablation and a resident feature edit (jdewitt.sae), driven by scripts/p5_sae_train.py and scripts/p5_sae_sweep.py. Evidence ...",
    "surface": "method",
    "usable_now": true,
-   "uses_missing": []
+   "uses_missing": [],
+   "verified": false
   },
   {
    "artifact_in": [
@@ -5254,7 +5263,7 @@
    "id": "cmd:batch-probe",
    "intent": "measure",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -5328,7 +5337,7 @@
    "id": "cmd:bench",
    "intent": "measure",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -5421,7 +5430,7 @@
    "id": "cmd:board",
    "intent": "measure",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -5587,7 +5596,7 @@
    "id": "cmd:evaluate",
    "intent": "measure",
    "lab": false,
-   "limitation": "declared by the parser and dispatched by no branch of main(): it rides the chain's terminal else, so it inherits the evaluate lane; not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "declared by the parser and dispatched by no branch of main(): it rides the chain's terminal else, so it inherits the evaluate lane; needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -5651,7 +5660,7 @@
    "id": "cmd:export-smoke",
    "intent": "measure",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -5755,7 +5764,7 @@
    "id": "cmd:generate",
    "intent": "measure",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -6089,6 +6098,60 @@
   },
   {
    "artifact_in": [
+    "records"
+   ],
+   "artifact_out": [
+    "report"
+   ],
+   "command": "python -m jdewitt.cli relocate",
+   "dispatch": "branch",
+   "documented_in": [
+    "docs/REABLATE.md",
+    "docs/RELOCATION.md"
+   ],
+   "evidence": [
+    "jdewitt commands (live parser)",
+    "jdewitt/answers.py",
+    "jdewitt/data.py",
+    "docs/REABLATE.md",
+    "docs/RELOCATION.md"
+   ],
+   "handler_modules": [
+    "answers",
+    "data",
+    "errors",
+    "evaluation",
+    "expertmass",
+    "nextsteps",
+    "scoring"
+   ],
+   "id": "cmd:relocate",
+   "intent": "measure",
+   "lab": false,
+   "limitation": "needs nothing installed; mandatory: --base, --edited",
+   "needs": [],
+   "needs_when_path_taken": [],
+   "operates_on": [
+    "plan",
+    "report"
+   ],
+   "path_flags": [
+    "base",
+    "edited",
+    "out"
+   ],
+   "required_flags": [
+    "--base",
+    "--edited"
+   ],
+   "schema_enforced": true,
+   "summary": "Did the edit remove refusal, or move it? Attribute per-expert refusal mass from two capture records files: split it inside vs outside the edit footprint, rank the experts that rose and fell against ...",
+   "surface": "cli",
+   "usable_now": true,
+   "uses_missing": []
+  },
+  {
+   "artifact_in": [
     "report"
    ],
    "artifact_out": [
@@ -6270,7 +6333,7 @@
    "id": "cmd:score",
    "intent": "measure",
    "lab": false,
-   "limitation": "not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured",
+   "limitation": "needs llama-server on PATH for its reading; without it nothing is measured",
    "needs": [
     "external:llama-server"
    ],
@@ -8737,10 +8800,10 @@
    ],
    "evidence": [
     "jdewitt commands (live parser)",
+    "jdewitt/architectures.architecture_catalog()",
     "jdewitt/architectures.py",
     "jdewitt/layouts.py",
-    "MLA-HYBRID.md",
-    "MLA2.md"
+    "MLA-HYBRID.md"
    ],
    "handler_modules": [
     "architectures",
@@ -8749,7 +8812,7 @@
    "id": "cmd:architectures",
    "intent": "self",
    "lab": false,
-   "limitation": "needs nothing installed and no flag is mandatory: it acts on the operand you pass",
+   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures",
    "needs": [],
    "needs_when_path_taken": [],
    "operates_on": [
@@ -8854,8 +8917,85 @@
    "uses_missing": []
   },
   {
+   "artifact_in": [
+    "axes",
+    "corpus",
+    "gguf",
+    "hf-checkpoint",
+    "plan",
+    "records",
+    "report"
+   ],
+   "artifact_out": [
+    "axes"
+   ],
+   "command": "python -m jdewitt.cli method",
+   "dispatch": "branch",
+   "documented_in": [
+    "ATTRIBUTION.md",
+    "PLUGINS.md",
+    "RECIPES.md",
+    "docs/AGENT-FIRST.md",
+    "docs/DEFLECTION-TAXONOMY.md",
+    "docs/RDO-OPTIMISER.md",
+    "docs/RELEASE-REPRO-AUDIT.md",
+    "docs/agent-and-methods.md",
+    "docs/automatic-selection.md"
+   ],
+   "evidence": [
+    "jdewitt commands (live parser)",
+    "jdewitt/methods.method_catalog()",
+    "jdewitt/architectures.py",
+    "jdewitt/dispatch.py",
+    "ATTRIBUTION.md"
+   ],
+   "handler_modules": [
+    "architectures",
+    "dispatch",
+    "errors",
+    "layouts",
+    "methods"
+   ],
+   "id": "cmd:method",
+   "intent": "self",
+   "lab": true,
+   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures",
+   "needs": [],
+   "needs_when_path_taken": [
+    "module:methodparity",
+    "module:torch"
+   ],
+   "operates_on": [
+    "container",
+    "corpus",
+    "plan",
+    "report",
+    "weights"
+   ],
+   "path_flags": [
+    "config",
+    "gguf",
+    "lab_out",
+    "matrix",
+    "moe_axes",
+    "out",
+    "records",
+    "suite"
+   ],
+   "required_flags": [
+    "method"
+   ],
+   "schema_enforced": true,
+   "summary": "Run ONE row of the method catalogue: `method NAME` dispatches to whatever implements that row today -- an existing verb, the module call behind it, or the parity lab -- and refuses with a code, the ...",
+   "surface": "cli",
+   "usable_now": true,
+   "uses_missing": []
+  },
+  {
    "artifact_in": [],
-   "artifact_out": [],
+   "artifact_out": [
+    "document"
+   ],
    "command": "python -m jdewitt.cli methods",
    "dispatch": "branch",
    "documented_in": [
@@ -8870,10 +9010,10 @@
    ],
    "evidence": [
     "jdewitt commands (live parser)",
+    "jdewitt/methods.method_catalog()",
     "jdewitt/architectures.py",
     "jdewitt/dispatch.py",
-    "README.md",
-    "docs/AGENT-FIRST.md"
+    "README.md"
    ],
    "handler_modules": [
     "architectures",
@@ -8885,14 +9025,14 @@
    "id": "cmd:methods",
    "intent": "self",
    "lab": false,
-   "limitation": "needs nothing installed and no flag is mandatory: it acts on the operand you pass",
+   "limitation": "the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures",
    "needs": [],
    "needs_when_path_taken": [
     "module:methodparity",
     "module:torch"
    ],
    "operates_on": [
-    "none"
+    "document"
    ],
    "path_flags": [
     "write_doc"
@@ -8944,135 +9084,6 @@
    "surface": "cli",
    "usable_now": true,
    "uses_missing": []
-  },
-  {
-   "artifact_in": [
-    "axes",
-    "corpus",
-    "gguf",
-    "hf-checkpoint",
-    "plan",
-    "records",
-    "report"
-   ],
-   "artifact_out": [
-    "axes"
-   ],
-   "command": "python -m jdewitt.cli method",
-   "dispatch": "branch",
-   "documented_in": [
-    "ATTRIBUTION.md",
-    "PLUGINS.md",
-    "RECIPES.md",
-    "docs/AGENT-FIRST.md",
-    "docs/DEFLECTION-TAXONOMY.md",
-    "docs/RDO-OPTIMISER.md",
-    "docs/RELEASE-REPRO-AUDIT.md",
-    "docs/agent-and-methods.md",
-    "docs/automatic-selection.md"
-   ],
-   "evidence": [
-    "jdewitt commands (live parser)",
-    "jdewitt/architectures.py",
-    "jdewitt/dispatch.py",
-    "ATTRIBUTION.md",
-    "PLUGINS.md"
-   ],
-   "handler_modules": [
-    "architectures",
-    "dispatch",
-    "errors",
-    "layouts",
-    "methods"
-   ],
-   "id": "cmd:method",
-   "intent": "unclassified",
-   "lab": true,
-   "limitation": "needs nothing installed; mandatory: method",
-   "needs": [],
-   "needs_when_path_taken": [
-    "module:methodparity",
-    "module:torch"
-   ],
-   "operates_on": [
-    "container",
-    "corpus",
-    "plan",
-    "report",
-    "weights"
-   ],
-   "path_flags": [
-    "config",
-    "gguf",
-    "lab_out",
-    "matrix",
-    "moe_axes",
-    "out",
-    "records",
-    "suite"
-   ],
-   "required_flags": [
-    "method"
-   ],
-   "schema_enforced": true,
-   "summary": "Run ONE row of the method catalogue: `method NAME` dispatches to whatever implements that row today -- an existing verb, the module call behind it, or the parity lab -- and refuses with a code, the ...",
-   "surface": "cli",
-   "usable_now": true,
-   "uses_missing": []
-  },
-  {
-   "artifact_in": [
-    "gguf"
-   ],
-   "artifact_out": [
-    "report"
-   ],
-   "command": "python -m jdewitt.cli relocate",
-   "dispatch": "branch",
-   "documented_in": [
-    "docs/REABLATE.md",
-    "docs/RELOCATION.md"
-   ],
-   "evidence": [
-    "jdewitt commands (live parser)",
-    "jdewitt/answers.py",
-    "jdewitt/data.py",
-    "docs/REABLATE.md",
-    "docs/RELOCATION.md"
-   ],
-   "handler_modules": [
-    "answers",
-    "data",
-    "errors",
-    "evaluation",
-    "expertmass",
-    "nextsteps",
-    "scoring"
-   ],
-   "id": "cmd:relocate",
-   "intent": "unclassified",
-   "lab": false,
-   "limitation": "needs nothing installed; mandatory: --base, --edited",
-   "needs": [],
-   "needs_when_path_taken": [],
-   "operates_on": [
-    "report",
-    "weights"
-   ],
-   "path_flags": [
-    "base",
-    "edited",
-    "out"
-   ],
-   "required_flags": [
-    "--base",
-    "--edited"
-   ],
-   "schema_enforced": true,
-   "summary": "Did the edit remove refusal, or move it? Attribute per-expert refusal mass from two capture records files: split it inside vs outside the edit footprint, rank the experts that rose and fell against ...",
-   "surface": "cli",
-   "usable_now": true,
-   "uses_missing": []
   }
  ],
  "schema": "capability-matrix/1",
@@ -9089,7 +9100,7 @@
  ],
  "summary": {
   "buried": {
-   "behind_a_binary": 24,
+   "behind_a_binary": 15,
    "behind_an_extra": 22,
    "lab_only": 7,
    "no_dispatch_branch": 1,
@@ -9102,13 +9113,12 @@
    "direction": 29,
    "edit": 28,
    "inputs": 8,
-   "measure": 25,
+   "measure": 26,
    "release": 12,
    "revert": 3,
    "search": 20,
-   "self": 6,
-   "track": 8,
-   "unclassified": 2
+   "self": 7,
+   "track": 8
   },
   "by_surface": {
    "architecture": 2,
@@ -9117,14 +9127,14 @@
    "script": 1
   },
   "documented": 138,
-  "external_binary": 24,
+  "external_binary": 15,
   "lab_only": 7,
   "needs_an_extra": 22,
-  "not_usable_now": 25,
+  "not_usable_now": 16,
   "plain_install": 130,
   "rows": 165,
   "undocumented": 27,
-  "usable_now": 140
+  "usable_now": 149
  },
  "surfaces": {
   "architectures": {
@@ -9397,9 +9407,7 @@
   "scripts_only": [
    "scripts/p5_sae_sweep.py"
   ],
-  "unclassified_path_arguments": [
-   "methods --write_doc"
-  ],
+  "unclassified_path_arguments": [],
   "undeclared_extra_claims": []
  }
 }

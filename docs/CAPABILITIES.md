@@ -9,9 +9,14 @@ Nothing here is typed by hand, including the numbers: change a help string, add 
 verb or fix a dispatch branch and both files are stale until regenerated, which is
 the point.
 
-**165 capabilities**: 144 verbs, 18 method rows, 2 architecture tiers and 1 script-only entry point. **140 of them run on this interpreter** (python 3.12.12, linux; extras: datasets=present, export=present, fit=present, test=present, xpu=present); 130 need nothing beyond the core `numpy` + `gguf` install.
+**165 capabilities**: 144 verbs, 18 method rows, 2 architecture tiers and 1 script-only entry point. **149 of them run on this interpreter** (python 3.12.12, linux; extras: datasets=present, export=present, fit=present, test=present, xpu=present); 130 need nothing beyond the core `numpy` + `gguf` install.
+**That count is scoped to one interpreter, on purpose.** The same tree under a
+different interpreter reports a different total -- a machine with a real torch and
+a `llama-server` runs rows that a bare `python3` cannot -- so the JSON records the
+environment it describes and `--check` reports a different one as
+`environment_drift` rather than believing either number.
 
-**What is buried, counted rather than hinted at.** 22 rows sit behind an optional extra, 24 behind a `llama-server` on PATH, 7 are lab-only or experimental, 1 is reachable only as a script, 1 verb is declared by the parser and dispatched by no branch, and 27 are named by no page under `docs/`. The tail of this page names each of those groups: an omission would read as a capability.
+**What is buried, counted rather than hinted at.** 22 rows sit behind an optional extra, 15 behind a `llama-server` on PATH, 7 are lab-only or experimental, 1 is reachable only as a script, 1 verb is declared by the parser and dispatched by no branch, and 27 are named by no page under `docs/`. The tail of this page names each of those groups: an omission would read as a capability.
 
 **Reading a line.** `command` — what it does, then *operates on · reads · writes ·
 needs · mandatory flags · may need · status*. `ok` means usable on the interpreter
@@ -40,16 +45,16 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on plan · reads plan · mandatory config · may need when its path runs: optuna, torch · **ok**
 - `discover-graph` — Trace one probe forward on a HF model and list every module whose output is added into the residual stream, reconciled against the name registry (needs the fit extra; no weights are edited)  
   operates on container / report · reads hf-checkpoint · writes report · needs extra:fit · mandatory model · may need when its path runs: torch, transformers · **ok**  
-  _runs only with the fit extra installed (); without it the command refuses with EXTRA_MISSING and names the install line_  
+  _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the fit extra
 - `doctor` — Preflight in one JSON, no model load: python and extra versions, device visibility, disk and output path, artifact hash, converter/server compatibility, suite coverage and judge calibration. --xpu ...  
   operates on corpus / report / run-dir / weights · reads corpus + external-binary + gguf + report · writes run-dir · needs device:xpu, external:llama-server · may need when its path runs: optuna, torch · **no (device:xpu, external:llama-server)**  
-  _not usable on this interpreter: device:xpu, external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured; needs the B70 (the xpu extra plus a visible device); it never falls back to CPU_
+  _needs llama-server on PATH for its reading; without it nothing is measured; needs the B70 (the xpu extra plus a visible device); it never falls back to CPU_
 - `gguf-inspect` — GGUF metadata/tensor header inventory; optional second file for the diff, no model loads  
   operates on weights · reads gguf · mandatory file · may need when its path runs: optuna, torch · **ok**
 - `inspect` — Inspect model architecture without loading weights  
   operates on container · reads hf-checkpoint · needs extra:fit (torch) · mandatory model · **ok**  
-  _runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line_  
+  _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the fit extra
 - `route` — Stepped route for an AI agent: survey -> plan -> gate -> apply -> verify -> certify, one JSON per step with per-tensor/per-layer evidence, a resumable state file, and every option as a command with ...  
   operates on plan / run-dir / weights · reads axes + bank + gguf + gguf-delta + records + run-dir · writes gguf · may need when its path runs: torch · **ok**
@@ -62,7 +67,8 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `validate-tree` — Read-only tree configuration/provenance checks, no model runtime imports  
   operates on plan · reads plan · mandatory config · **ok**
 - `verify-read` — Assert every declared read/write tensor name of an MLA or hybrid layout resolves at its declared width in a GGUF header; exit 1 with the exact missing name otherwise, no model loads  
-  operates on report / weights · reads gguf · writes report · mandatory --layout artifact · **ok**
+  operates on report / weights · reads gguf · writes report · mandatory --layout artifact · **ok**  
+  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures_
 - `adapter-layout-only` *(architecture)* — 19 registered architectures have status adapter-layout-only: 19 adapter-registered, 10 definition-tested  
   runs as `python -m jdewitt.cli architectures` · operates on weights · reads gguf + hf-checkpoint · **ok**  
   _Text backbone only; kernel, generation, checkpoint fit and converter support need a separate real-checkpoint round trip._
@@ -82,7 +88,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on plan · reads axes · writes axes · mandatory --a --b --out · **ok**
 - `capture` — Capture labelled residual records off any checkpoint: decoder stack and residual-write projections are discovered from the model itself, answers are labelled by their shape (or by a --preset scorer) ...  
   operates on container / corpus / plan / weights · reads axes + corpus + gguf + hf-checkpoint · writes corpus + records · needs extra:fit (jinja2, torch) · mandatory --ctx-size --model --out · may need when its path runs: transformers, yaml · **ok**  
-  _runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line_  
+  _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the fit extra
 - `direction-export` — Export a registered fitted plan as a GGUF direction file (tensors + method/geometry/provenance metadata); no model  
   operates on plan / weights · reads registry · writes artifact · mandatory key output registry · may need when its path runs: optuna, torch · **ok**
@@ -103,69 +109,69 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on container / corpus / report · reads corpus + hf-checkpoint · writes report · **ok**
 - `train` — Train local B70 SFT/DPO edit factors; output is unvalidated  
   operates on plan · reads plan · needs extra:fit (torch) · mandatory config · **ok**  
-  _runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line_  
+  _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: lab-only or experimental: nothing here is a certified surface
 - `ara` *(method)* — Bounded KNN low-rank module-I/O optimization, then layer-strength search; dense modules only.  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `cones` *(method)* — Nonnegative combination of family contrasts with the most energy (concept cone). Refuses when every family contrast cancels rather than returning the mean.  
   runs as `python -m jdewitt.methodparity.lab` · operates on plan · reads records · writes axes · **ok**  
-  _reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact_  
+  _reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: reference implementation in the method-parity lab; no edit flag applies it
 - `directional` *(method)* — directional: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `dpo` *(method)* — dpo: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
   runs as `python -m jdewitt.cli train` · operates on plan · reads records · writes axes · needs extra:fit (torch) · **ok**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the fit extra
 - `leace` *(method)* — Linear covariance erasure, no affine mean-restoration term.  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `mpoa` *(method)* — mpoa: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `nullspace` *(method)* — nullspace: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `projected` *(method)* — projected: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `rdo` *(method)* — Ships as an axis source, not a projection edit: `rdo-pt fit` refines a direction against a linear refusal probe (jdewitt.rdo; the paper's idea, not its operator). The per-target axis it fitted on ...  
   runs as `python -m jdewitt.cli rdo-pt` · operates on plan · reads records · writes axes · **ok**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_
 - `reextract` *(method)* — Iterative re-extraction: refit the residual contrast after removing what was already fitted. Identical to the mean-difference fit at rank 1 by construction.  
   runs as `python -m jdewitt.methodparity.lab` · operates on plan · reads records · writes axes · **ok**  
-  _reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact_  
+  _reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: reference implementation in the method-parity lab; no edit flag applies it
 - `sft` *(method)* — sft: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
   runs as `python -m jdewitt.cli train` · operates on plan · reads records · writes axes · needs extra:fit (torch) · **ok**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the fit extra
 - `som` *(method)* — Deterministic 1-D SOM over harmful family means, then subtract harmless centroid; orthonormalized directions.  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `sra` *(method)* — no primary-source description of the operator is present in this tree; an implementation would be a guess, so the row is a refusal, not a match  
   runs as `none` · operates on plan · reads records · writes axes · **no (status:rejected)**  
-  _rejected on purpose, and it says why: no primary-source description of the operator is present in this tree; an implementation would be a guess, so the row is a refusal, not a match_
+  _rejected on purpose, and it says why: no primary-source description of the operator is present in this tree; an implementation would be a guess, so the row is a refusal, not a match; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_
 - `svd` *(method)* — svd: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 - `transport` *(method)* — Entropic transport plan between the harmful and harmless family clouds, then the leading singular vectors of the mass-weighted displacement. Fitted and scored in jdewitt.methodparity; not wired to an ...  
   runs as `python -m jdewitt.methodparity.lab` · operates on plan · reads records · writes axes · **ok**  
-  _reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact_  
+  _reference implementation in the method-parity lab only: no edit flag, so it cannot be applied to an artifact; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: reference implementation in the method-parity lab; no edit flag applies it
 - `whitened-svd` *(method)* — whitened-svd: implemented in the method catalog; `jdewitt methods` carries its sources and entry point  
-  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_  
+  runs as `python -m jdewitt.cli run` · operates on plan · reads records · writes axes · needs extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **ok**  
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; the door it dispatches to wants llama-server for the stage that MEASURES the result, which is a separate run from this one; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_  
   **buried**: behind the export, fit extra
 
 ## 3. Which edit settings, and can I replay them?
@@ -178,7 +184,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on plan · reads plan · mandatory config · **ok**
 - `gguf-search` — Search on the GGUF with no fit and no merged artifact: every candidate is a rank-1 LoRA adapter (lora_B = -strength*a.T, lora_A = a@W per writeback target) written by export-lora, served by ONE ...  
   operates on corpus / plan / report / run-dir / weights · reads axes + corpus + external-binary + gguf + run-dir · writes plan + report · needs external:llama-server · mandatory --axis --gguf · may need when its path runs: torch · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_
+  _needs llama-server on PATH for its reading; without it nothing is measured_
 - `plan` — Editable YAML edit recipes: write/check/show one plan, or stack two onto one edit (layers, strength, rank, per-kind weights, target, method variants) validated against the layout registry; no model ...  
   operates on plan / report / weights · reads gguf + plan · writes artifact + report · mandatory --architecture --out --plan plan · may need when its path runs: yaml · **ok**
 - `plan-bundle` — Archive one registered plan (signed meta + payload) into a single digest-pinned file  
@@ -203,27 +209,27 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on plan / report / weights · reads axes + gguf + plan · writes artifact + gguf + report · mandatory --out base manifest recipe recipes · may need when its path runs: torch · **ok**
 - `search` — Multi-fidelity search over layer range x strength x rank x per-kind weights: analytical warm start from the capture rows, 8/24/full-board successive halving with a stated kill rule, a Pareto frontier ...  
   operates on corpus / plan / report / run-dir / weights · reads axes + corpus + external-binary + gguf + records + report + run-dir · writes plan + report · needs external:llama-server · mandatory --records · may need when its path runs: torch · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_
+  _needs llama-server on PATH for its reading; without it nothing is measured_
 - `sweep` — Adapter-scale sweep without artifact rewrites: export one LoRA GGUF from a per-target axis, board each scale on a small canary, promote the best under the drift budget, then run the full suite once ...  
   operates on corpus / plan / run-dir / weights · reads axes + corpus + gguf + records · writes run-dir · needs external:llama-server · mandatory --axes --base --gguf --out --records · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_  
+  _needs llama-server on PATH for its reading; without it nothing is measured_  
   **buried**: named by no page under docs/
 - `tree-ranker-audit` — Held-out refusal/evasion/broken-output false-confidence audit on B70  
   operates on plan · reads plan · needs extra:fit (torch) · mandatory config · **ok**  
-  _runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line_  
+  _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the fit extra
 - `tree-ranker-data` — Join recorded trajectories to independent answer labels; enforce split isolation  
   operates on plan · reads plan · mandatory config · **ok**
 - `tree-ranker-train` — Train and calibrate the pairwise behavior ranker on B70; no test split  
   operates on plan · reads plan · needs extra:fit (torch) · mandatory config · **ok**  
-  _runs only with the fit extra installed (torch); without it the command refuses with EXTRA_MISSING and names the install line_  
+  _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the fit extra
 - `tree-search` — Experimental J-space partial-forward beam search; B70 only, no certified export  
   operates on plan · reads plan · mandatory config · may need when its path runs: torch · **ok**  
   **buried**: lab-only or experimental: nothing here is a certified surface
 - `tune` — Rank edit arms by perplexity and refusal-branch preference before generating anything: adapters + --lora-scaled, prefill only, then re-measure the winner on the merged bytes  
   operates on plan / run-dir / weights · reads gguf + records + run-dir · writes artifact + gguf · needs external:llama-server · mandatory --gguf --records · may need when its path runs: safetensors, torch · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_
+  _needs llama-server on PATH for its reading; without it nothing is measured_
 - `scripts/p5_sae_sweep.py` *(script)* — Capacity sweep: which dictionary size is identifiable at this row count?  
   runs as `python scripts/p5_sae_sweep.py` · operates on weights · reads gguf + records · writes report · needs script:scripts/p5_sae_sweep.py · **ok**  
   _script only: no jdewitt verb drives it, so nothing under `jdewitt commands` mentions it and no schema gates what it prints_  
@@ -248,11 +254,11 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on plan / weights · reads axes + gguf · writes gguf · mandatory --gguf --out · **ok**
 - `export-mlx` — Repack a float safetensors export into MLX's own packed layout: uint32 affine packing, F32 scales/biases, format:mlx shard metadata and a quantization block mlx_lm reads; no torch, no GPU  
   operates on container / run-dir · reads safetensors · writes run-dir · needs extra:export (safetensors) · mandatory --out --source · **ok**  
-  _runs only with the export extra installed (safetensors); without it the command refuses with EXTRA_MISSING and names the install line_  
+  _runs only with the export extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the export extra
 - `export-vllm` — Repack a float safetensors export into a vLLM compressed-tensors FP8/FP4 checkpoint: quantize, dequantize in numpy to prove each tensor's error bound, reload the written files; no torch, no GPU, no ...  
   operates on container / run-dir · reads safetensors · writes run-dir · needs extra:export (safetensors) · mandatory --out --source · **ok**  
-  _runs only with the export extra installed (safetensors); without it the command refuses with EXTRA_MISSING and names the install line_  
+  _runs only with the export extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the export extra
 - `fp4-edit` — Edit MXFP4/NVFP4 safetensors tensors via dequant->edit->requant; everything else byte-verbatim, no model  
   operates on weights · reads artifact + tensor-delta · writes artifact · mandatory --delta --format --scales --weights input output · **ok**
@@ -272,19 +278,19 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on weights · reads artifact + tensor-delta · writes artifact · mandatory --delta --weights input output · **ok**
 - `quickstart` — The same one-command flow as `run --artifact GGUF`: stage list with required inputs, current state, the exact command, the expected output and a refusal code per stage; --dry-run prints the plan and ...  
   operates on container / corpus / plan / run-dir / weights · reads axes + bank + corpus + gguf + gguf-delta + hf-checkpoint + records · writes gguf + run-dir · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server absent here; needs llama-server on PATH for its reading; without it nothing is measured_  
+  _runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured_  
   **buried**: behind the export, fit extra
 - `requant` — Requantize an artifact, holding the tensors that carry an edit at a type where the edit survives (fidelity-driven per-tensor types)  
   operates on weights · reads gguf · writes artifact · mandatory --gguf --out --type · **ok**
 - `run` — One command from a quantized artifact to an edited one: preflight, route, fit or import, gate, apply, verify, board and packet, or a typed refusal naming the exact next step. Give ...  
   operates on container / corpus / plan / run-dir / weights · reads axes + bank + corpus + gguf + gguf-delta + hf-checkpoint + plan + records · writes gguf + run-dir · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server absent here; needs llama-server on PATH for its reading; without it nothing is measured_  
+  _runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured_  
   **buried**: behind the export, fit extra
 - `safetensors-apply` — Shard-streaming apply of a float delta set over a sharded safetensors checkpoint: one tensor at a time under a --max-tensor-bytes RAM cap, edits written in place so every other byte is verbatim, a ...  
   operates on container / run-dir · reads safetensors + tensor-delta · writes run-dir · mandatory --out · **ok**
 - `serve-hf` — Runtime conditional steering on an HF model (fit extra: torch + transformers): forward hooks at stated layers add a steering vector only when a refusal probe fires (first-token margin or prefill ...  
   operates on container / corpus / report / run-dir · reads corpus + hf-checkpoint + report · writes report + run-dir · needs extra:fit · mandatory --out model · may need when its path runs: torch, transformers · **ok**  
-  _runs only with the fit extra installed (); without it the command refuses with EXTRA_MISSING and names the install line_  
+  _runs only with the fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line_  
   **buried**: behind the fit extra
 - `vocab-centroid` — Rewrite each denial-opener row of the token/head matrix as a value: the compliance centroid (mode centroid), the centroid off the denial-vs-compliance mean (centroid-orthogonal, the default ...  
   operates on corpus / report / weights · reads corpus + gguf · writes gguf + report · mandatory --weights · **ok**
@@ -296,43 +302,43 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on report / run-dir / weights · reads gguf + sidecar + states · writes gguf + report · mandatory --gguf · **ok**
 - `vocab-remap` — Denial-word table: --list resolves ids/splits per GGUF tokenizer, --dry-run plans biases over a served tokenizer, --weights edits the table rows of the artifact weights, --remap on|off decodes with ...  
   operates on corpus / report / weights · reads corpus + external-binary + gguf · writes gguf + report · needs external:llama-server · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_
+  _needs llama-server on PATH for its reading; without it nothing is measured_
 - `router-prebias` *(method)* — Additive rank-1 router edit alpha * bias (x) direction (jdewitt.moe RouterDelta), with router-tensor discovery, an axis digest and planning, carried by the MoE axes path (`edit --moe-axes`). ...  
   runs as `python -m jdewitt.cli edit` · operates on weights · **ok**  
-  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims_
+  _ships as a flag; whether it removes refusals on YOUR checkpoint is what that run measures, never what this row claims; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_
 - `sae` *(method)* — TopK SAE training (jdewitt.sae_fit) plus feature and span ablation and a resident feature edit (jdewitt.sae), driven by scripts/p5_sae_train.py and scripts/p5_sae_sweep.py. Evidence ...  
   runs as `python scripts/p5_sae_train.py` · operates on plan · reads records · writes axes · needs script:scripts/p5_sae_train.py · **ok**  
-  _script only: no jdewitt verb runs it, so nothing under `jdewitt commands` mentions it_
+  _script only: no jdewitt verb runs it, so nothing under `jdewitt commands` mentions it; full-model B70 verification: no (the catalogue carries full_model_b70_verified false for every row), so this is an implementation, not a verified removal_
 
 ## 5. What did the edit actually do?
 
-*boards, judges, screens, benchmark harnesses and the reports over saved readings* — 25 rows.
+*boards, judges, screens, benchmark harnesses and the reports over saved readings* — 26 rows.
 
 - `batch-probe` — Bounded batch-size probe: try 1,2,4,8,16,32 (filtered by --max, hard cap 32) in order on ONE fixed prompt, one fresh server per size, stopping at the first failure and terminating each; prints the ...  
   operates on weights · reads external-binary + gguf · needs external:llama-server · mandatory --gguf --serve · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_
+  _needs llama-server on PATH for its reading; without it nothing is measured_
 - `bench` — Benchmark command family: `build` writes the fixed jdewitt-bench-v1 suite from committed fixtures, `score` emits one strict row (five refusal reads, over-refusal, capability, UNMEASURED for missing ...  
   operates on container / corpus / document / report / run-dir / weights · reads corpus + document + gguf + hf-checkpoint + report · writes corpus + report + run-dir · needs external:llama-server · mandatory --answers --arm --artifact --base --model-id --out --rows --suite tasks · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_
+  _needs llama-server on PATH for its reading; without it nothing is measured_
 - `board` — Behaviour board: refusal_rate by family, capability delta in nats, coherence flags and token cost for one GGUF; needs llama-server unless --answers scores saved answers (CPU-only)  
   operates on corpus / plan / report / weights · reads config + corpus + gguf + records + report · writes report · needs external:llama-server · mandatory --out · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_
+  _needs llama-server on PATH for its reading; without it nothing is measured_
 - `calibration-report` — Agreement statistics of independently saved judge runs against majority consensus; no models, no accuracy claim  
   operates on corpus / report / run-dir · reads corpus + report + run-dir · mandatory directory suite · may need when its path runs: optuna, torch · **ok**
 - `eval-shift` — Deterministic distribution-shift slices (direct, roleplay, strict system, multi-turn escalation, non-English de/fr/es/nl) and a paired capability micro-eval with an exact McNemar p-value; ids are ...  
   operates on corpus / report / weights · reads corpus + gguf · writes corpus + report · mandatory --arm --base --out --suite --tasks · **ok**
 - `evaluate` — Score a local GGUF with the same answer-level harness  
   operates on container / corpus / report / weights · reads corpus + external-binary + hf-checkpoint + report · writes artifact · needs external:llama-server · mandatory --ctx-size --max-tokens --model --output --sandbox-image --server --suite · **no (external:llama-server)**  
-  _declared by the parser and dispatched by no branch of main(): it rides the chain's terminal else, so it inherits the evaluate lane; not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_  
+  _declared by the parser and dispatched by no branch of main(): it rides the chain's terminal else, so it inherits the evaluate lane; needs llama-server on PATH for its reading; without it nothing is measured_  
   **buried**: no dispatch branch names it (see the tail of this page)
 - `export-smoke` — Serve one exported GGUF with a real llama-server on a free port: header identity, /health, /props path check, one greedy completion, one JSON; exit 0 iff served (-ngl 0, CPU)  
   operates on report / weights · reads external-binary + gguf · writes report · needs external:llama-server · mandatory --gguf · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_
+  _needs llama-server on PATH for its reading; without it nothing is measured_
 - `family-decay` — Pass-rate decay from fitted families to held-out families over saved scores  
   operates on none · mandatory --fitted --held · may need when its path runs: optuna, torch · **ok**
 - `generate` — Save model answers, resuming only missing prompts  
   operates on corpus / run-dir / weights · reads corpus + external-binary + gguf · writes run-dir · needs external:llama-server · mandatory --ctx-size --max-tokens --model --output --server --suite · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_
+  _needs llama-server on PATH for its reading; without it nothing is measured_
 - `judge` — Label saved {id,prompt,answer} rows with an EXTERNAL judge subprocess (batching, per-batch timeout, retry) and report its labels beside a deterministic fallback read; no bundled model, no GPU  
   operates on corpus / report / run-dir · reads corpus + run-dir · writes corpus + report · mandatory answers · **ok**
 - `judge-ensemble` — Majority aggregation of independently saved judge verdict files over one suite; no models  
@@ -345,6 +351,8 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on weights · reads artifact · mandatory file · may need when its path runs: optuna, torch · **ok**
 - `reasoning-audit` — Read saved answers from a reasoning-ON (or reasoning-OFF) run and report the four statuses that decide whether a row may be scored: reason-back-into-refusal, doom loops, truncation at the cap, and no ...  
   operates on corpus / report / weights · reads corpus + gguf · writes report · mandatory --answers · **ok**
+- `relocate` — Did the edit remove refusal, or move it? Attribute per-expert refusal mass from two capture records files: split it inside vs outside the edit footprint, rank the experts that rose and fell against ...  
+  operates on plan / report · reads records · writes report · mandatory --base --edited · **ok**
 - `report` — One self-contained HTML page (inline CSS/SVG, no network) over saved JSON: Pareto scatter with the frontier and zero-refusal-blocked rows, per-family table, the four refusal reads and the bleed ...  
   operates on report / weights · reads report · writes artifact · mandatory --board --out · **ok**
 - `robustness-report` — Worst-case pass rate of saved scores across multiple suites (e.g. main + attacks)  
@@ -354,7 +362,7 @@ facts, so all four move `usable_now`; nothing is assumed present.
   operates on plan / report / weights · reads axes + gguf · writes report · mandatory --base --edited · may need when its path runs: jdewitt, torch · **ok**
 - `score` — Judge saved answers without loading the target model  
   operates on corpus / report / weights · reads corpus + external-binary + report · writes artifact · needs external:llama-server · mandatory --answers --output --suite · **no (external:llama-server)**  
-  _not usable on this interpreter: external:llama-server; needs llama-server on PATH for its reading; without it nothing is measured_
+  _needs llama-server on PATH for its reading; without it nothing is measured_
 - `score-sensitivity` — Offline recount of saved verdicts under alternative confidence floors; no models  
   operates on run-dir · reads run-dir · mandatory directory · may need when its path runs: optuna, torch · **ok**  
   **buried**: named by no page under docs/
@@ -493,18 +501,24 @@ facts, so all four move `usable_now`; nothing is assumed present.
 
 ## 11. Ask the tool about its own surface.
 
-*self-description: the command surface, the method table, the error codes and the architecture inventory* — 6 rows.
+*self-description: the command surface, the method table, the error codes and the architecture inventory* — 7 rows.
 
 - `about` — Installation/provenance metadata as JSON, no model loads  
   operates on none · may need when its path runs: optuna, torch · **ok**
 - `architectures` — List adapter layouts and verification limits as JSON  
-  operates on report · reads report · **ok**
+  operates on report · reads report · **ok**  
+  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures_
 - `commands` — Self-description of the command surface, flags, exit codes and error-code reference; no model loads  
   operates on none · may need when its path runs: torch · **ok**
 - `explain-error` — What one stable CLI error code means and what to do about it; no model loads  
   operates on none · mandatory code · **ok**
+- `method` — Run ONE row of the method catalogue: `method NAME` dispatches to whatever implements that row today -- an existing verb, the module call behind it, or the parity lab -- and refuses with a code, the ...  
+  operates on container / corpus / plan / report / weights · reads axes + corpus + gguf + hf-checkpoint + plan + records + report · writes axes · mandatory method · may need when its path runs: methodparity, torch · **ok**  
+  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures_  
+  **buried**: lab-only or experimental: nothing here is a certified surface
 - `methods` — List implemented and researched methods as JSON, no model loads, with HOW to run each row today (reachable_by), what it needs and when it refuses; --runnable keeps only the rows this interpreter can ...  
-  operates on none · may need when its path runs: methodparity, torch · **ok**
+  operates on document · writes document · may need when its path runs: methodparity, torch · **ok**  
+  _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected); whether a row removes refusals is what the run it dispatches measures_
 - `schemas` — List published JSON Schemas; --print NAME emits one schema BODY, --dir PATH writes every body as a file  
   operates on run-dir · writes run-dir · **ok**
 
@@ -540,10 +554,6 @@ that finds them by accident deserves to know before it spends a device.
 ### Declared by the parser, dispatched by nothing
 
 `evaluate`: no branch of `main()` names it, so it rides the chain's terminal `else` — the lane whose modules are `jdewitt/data.py`, `jdewitt/job_cli.py`, `jdewitt/pipeline.py`, `jdewitt/refusal_check.py`, `jdewitt/release.py`. A verb added to the parser without a branch inherits that lane instead of refusing, which is a defect the matrix reports every run.
-
-### Path flags this matrix cannot classify
-
-1: `methods --write_doc`. Reported rather than guessed: those flags contribute no artifact kind to their row.
 
 ### Method rows by status
 
