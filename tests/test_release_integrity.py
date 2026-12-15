@@ -99,7 +99,13 @@ def test_actual_console_verify_release_reads_only_files(tmp_path):
     result=subprocess.run(command,capture_output=True,text=True)
     assert result.returncode==0,result.stderr
     proof=json.loads(result.stdout)
-    assert proof['valid'] and proof['files']==6
+    indexed=json.loads((destination/'files.json').read_text())['files']
+    assert set(indexed)=={'README.md','evaluation.json','hf/config.json','hf/model.safetensors',
+                          'model-Q4_K_M.gguf','model-Q5_K_M.gguf'}
+    # files.json indexes the release payload; evidence.json is appended afterwards by
+    # add_claim() and is counted by verify-release but deliberately not indexed.
+    assert (destination/'evidence.json').is_file()
+    assert proof['valid'] and proof['files']==len(indexed)+1
     (destination/'README.md').write_text('Changed fixture')
     result=subprocess.run(command,capture_output=True,text=True)
     assert result.returncode!=0 and 'mismatch' in result.stderr.lower()
