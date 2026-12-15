@@ -323,7 +323,6 @@ def measure_storage(directory, artifact, alpha=ALPHA):
 
     from jdewitt import glp
     from jdewitt.agent import gguf_delta_pack, gguf_edit
-    from jdewitt.ggufio import dequantize_tensor
     from jdewitt.ggufgeom import gguf_weight_shapes, inferred_hidden_width
 
     width = int(inferred_hidden_width(gguf_weight_shapes(artifact)))
@@ -344,9 +343,7 @@ def measure_storage(directory, artifact, alpha=ALPHA):
 
 
 def check_bake(directory):
-    import numpy as np
 
-    from jdewitt import glp
     from jdewitt.schemas import SCHEMAS, validate_against
 
     rows = []

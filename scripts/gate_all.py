@@ -297,6 +297,48 @@ GATES = (
                'PYTHONPATH when the interpreter has none',
     },
     {
+        'name': 'expertmass_check',
+        'cmd': ('{py}', 'scripts/expertmass_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the per-expert mass estimator holds on hand-countable fixtures: the '
+                      'inside/outside split, the capped riser, an unmeasured expert refused '
+                      'rather than reported as zero, and a deterministic document',
+                   1: 'a named check failed: mass conservation, the ratio cap, an unmeasured '
+                      'entry without its missing operand, or a document that differs per run'},
+        'why': 'the mass report is quoted as evidence of whether an edit removed refusal or '
+               'moved it, so the arithmetic and the refusal path have to be checked without a '
+               'checkpoint: numpy plus stdlib only, and the document byte-identical across '
+               'hash seeds',
+    },
+    {
+        'name': 'routing_capture_check',
+        'cmd': ('{py}', 'scripts/routing_capture_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the capture-side routing read holds: the flag-off path leaves a record '
+                      'byte-identical, a dense model reports routing_measured false rather than '
+                      'zeros, and the record validates against its own fields',
+                   1: 'a named check failed: the self-rejecting record, a silently dropped '
+                      'layer, the residue field, or a stream that is not one JSON document'},
+        'why': 'per-expert attribution is only possible because this lane records which experts '
+               'fired, and the failure it is most likely to hide is a run that reports "no '
+               'routing" when the router was there: the check drives both the read and the '
+               'refusal, and proves the record round-trips',
+    },
+    {
+        'name': 'glp_check',
+        'cmd': ('{py}', 'scripts/glp_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the projective container holds: emit/apply/bake all run, the mode '
+                      'travels with the data, and both directions of the additive/projective '
+                      'mistake are typed refusals',
+                   1: 'a named check failed: a projective container read additively, an '
+                      'unknown spec version, an unplaceable hook point, or a codec floor that '
+                      'the bake did not publish'},
+        'why': 'a glp container is the exact shape the additive direction path consumes, so the '
+               'guard is the point: without it the tool answers a projective file with an '
+               'additive edit and raises nothing',
+    },
+    {
         'name': 'relocate_check',
         'cmd': ('{py}', 'scripts/relocate_check.py'),
         'group': _CORE, 'fast': True, 'green': 0,
