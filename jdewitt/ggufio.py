@@ -2872,7 +2872,15 @@ def _infer_type(value):
             head = b''.join(struct.pack('<Q', len(v.encode())) + v.encode() for v in value)
             return _TYPE_ARRAY, struct.pack('<I', _TYPE_STRING) + struct.pack('<Q', len(value)) + head
         elif kinds == {int}:
-            elem, packer = 5, 'q'
+            # Element type and packer must agree: ggml type 5 is INT32 (4 bytes per element),
+            # not 'q'. Writing 'q' under tag 5 produced a header every reader mis-parses
+            # (measured: a two-element array made gguf_header.validate read the NEXT key's
+            # length out of the array body and refuse the file as corrupt). A GLP container
+            # carries glp.layer_ids_zero_based, which is exactly such an array.
+            if all(0 <= v < 2 ** 32 for v in value):
+                elem, packer = 4, 'I'      # UINT32
+            else:
+                elem, packer = 11, 'q'     # INT64
         elif kinds == {float} or kinds <= {int, float}:
             elem, packer = 6, 'f'
         else:

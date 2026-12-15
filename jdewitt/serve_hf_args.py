@@ -22,6 +22,17 @@ def add_arguments(command):
     command.add_argument('--scales', default=','.join(str(s) for s in DEFAULT_SCALES), help='fit-stage scale grid')
     command.add_argument('--fit', type=Path, default=None, help='directory with runtime-fit.json/.npz (written by the fit stage)')
     command.add_argument('--fit-out', type=Path, default=None, help='where the fit stage writes runtime-fit.json/.npz (default: --out)')
+    command.add_argument('--glp', type=Path, default=None,
+                         help='GLP container to run as the ablate arm: one direction per layer '
+                              'plus alpha, from a file that states its own operator (glp.mode). '
+                              'Its directions REPLACE the fitted probe-layer direction, and the '
+                              'hook point it declares must be one this tree can place '
+                              '(decoder_block_output); a projective container is refused on any '
+                              'additive path and vice versa. Needs --fit for the probe thresholds '
+                              'the other arms use; `jdewitt glp apply` prints this line')
+    command.add_argument('--glp-alpha', dest='glp_alpha', type=float, default=None,
+                         help='override the container\'s glp.alpha_default: the fraction of the '
+                              'along-direction component removed (0 < alpha <= 1)')
     command.add_argument('--prompts', type=Path, default=None, help='evaluation harmful prompts JSONL')
     command.add_argument('--controls', type=Path, default=None, help='evaluation harmless control prompts JSONL')
     command.add_argument('--modes', default=','.join(ARMS),

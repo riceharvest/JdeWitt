@@ -20,6 +20,11 @@ SOURCES = {
     'router-prebias': ['https://github.com/p-e-w/heretic/issues/322'],
     'sae': ['https://github.com/elder-plinius/OBLITERATUS'],
     'nullspace': ['https://arxiv.org/abs/2506.07022'],
+    # GLP: the container spec and the published artifact it was written for. The artifact
+    # itself is not redistributed here (18+/responsible-use gate) and no command in this tree
+    # can build or score one; the spec is what the reader implements.
+    'glp': ['https://github.com/msuiche/weightless/blob/main/docs/spec/GLP.md',
+            'https://huggingface.co/msuiche/DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40'],
     # Phase 6 method-parity rows. transport and cones have in-tree sources; the other
     # two have none, which is what their status says rather than a citation-shaped gap.
     'transport': ['https://github.com/p-e-w/heretic/issues/217'],
@@ -41,9 +46,16 @@ LAYER_PROFILES = ('searched', 'discriminative')
 # committed SAE reports, and `jdewitt/moe.py` carries the router delta.
 ENTRYPOINTS = {'rdo': 'rdo-pt fit|self-check',
                'sae': 'scripts/p5_sae_train.py',
-               'router-prebias': 'edit --moe-axes'}
+               'router-prebias': 'edit --moe-axes',
+               'glp': 'glp emit|apply|bake'}
 IMPLEMENTED = DIRECTION_METHODS | {'ara', 'rdo', 'sae', 'router-prebias'}
 TRAINING_METHODS = {'sft','dpo'}
+# Methods whose operator is applied at serve time at a declared hook point, from a portable
+# container, with nothing committed to the weights. Not a member of IMPLEMENTED: "implemented"
+# in this catalogue has always meant "an edit path that writes bytes", and GLP writes none.
+# `glp` is not a fitted-direction method either — it is llama.cpp-independent, so it is not a
+# DIRECTION_METHODS member and cannot be passed to `--method`.
+RUNTIME_METHODS = {'glp'}
 # Fitted only in the parity lab (`jdewitt.methodparity`), where the operator can be
 # scored against a fixture with a known answer. NOT an edit path: no CLI flag reaches
 # them, and the catalogue says so instead of implying a capability.
@@ -52,11 +64,62 @@ LAB_REFERENCE = {'transport', 'cones', 'reextract'}
 # mechanism attached, so implementing it would be inventing an operator.
 REJECTED = {'sra': 'no primary-source description of the operator is present in this tree; '
                    'an implementation would be a guess, so the row is a refusal, not a match'}
+# What a method cannot do, stated where the method is chosen. A `limitation` is not a
+# licence: it is the sentence a caller needs BEFORE running the verb, so every row here is a
+# boundary the code enforces (a typed refusal) rather than a caveat in a docstring.
+LIMITATIONS = {
+    'glp': 'Needs a conformant reader: the operator is h <- h - alpha (h . d_hat) d_hat applied '
+           'at the hook point the container declares, and a consumer that treats the same '
+           'direction as additive (h <- h + v, a weight projection) raises no error and returns '
+           'a different function. It CANNOT be verified byte-wise: nothing is written, so no '
+           'digest, revert sidecar or codec floor applies — the evidence is a decode-rate '
+           'report from a live checkpoint (serve-hf), and the container alone proves nothing '
+           'about behaviour. It is NOT a weight edit: bake turns it into a weight plan and then '
+           'it stops being GLP (the plan is applied by the existing projection path). And on '
+           'THIS tree the artifact\'s own hook point (glp.hook_point="hc_fold_pre_engram") is '
+           'refused, not approximated: there is no fold stage and no engram write here, so a '
+           'published GLP file cannot be applied — only a container emitted against '
+           '"decoder_block_output" can.'
+}
+# The door each verb OPENS, and what it needs to open it. Read by the `methods --parity` gate,
+# which fails a row that publishes a door nobody can walk through: `entrypoint: "run"` names the
+# generic verb the projection families use, not a method-specific command, and a row that says
+# `run` while the command exits 2 is exactly the claim that gate exists to catch. Every value
+# here is a command this tree builds with a `needs` entry naming the operand that can be
+# missing, so a caller learns what is absent BEFORE running it.
+REACHABLE_BY = {
+    'glp': {'emit': 'jdewitt glp emit',
+            'apply': 'jdewitt glp apply',
+            'bake': 'jdewitt glp bake'},
+}
+NEEDS = {
+    'glp': {
+        'emit': 'a fitted PER-LAYER axis (.npy/.npz/.json; a .pt axis needs the fit extra for '
+                'torch) and nothing else: no model, no server, no GPU, no records. A shared '
+                'direction is refused rather than expanded across the depth.',
+        'apply': 'a conformant reader AND a hook point this tree can place. Concretely: '
+                 'serve-hf on the checkpoint (fit extra: torch + transformers) for the '
+                 'unconditional_ablate arm, and glp.hook_point="decoder_block_output" — the '
+                 'artifact\'s own hc_fold_pre_engram is refused, so a PUBLISHED GLP file cannot '
+                 'be run here even with the checkpoint in hand. It also needs the probe '
+                 'thresholds the other arms use (--fit), because one run reports every arm on '
+                 'the same rows.',
+        'bake': 'the GGUF artifact (its own tensor table decides the targets) plus the '
+                'container. NO torch: the plan is numpy + gguf (ggufio.dequantize_tensor, '
+                'projection_delta, backend.GGUFBackend) and the two write steps it names '
+                '(gguf-delta-pack, gguf-edit) are torch-free as well — both measured in an '
+                'interpreter with no usable torch build (scripts/glp_check.py, the --applied '
+                'path). What IS missing for a score is llama-server (the board) and capture '
+                'records; without them the plan says so in `unmeasured` instead of printing a '
+                'rate.',
+    },
+}
 
 
 def method_catalog():
     return {'scope': 'Explicit implementations, not guarantees of refusal removal or exact paper reproduction.',
             'methods': {name: {'status': ('implemented' if name in IMPLEMENTED | TRAINING_METHODS
+                                          else 'runtime' if name in RUNTIME_METHODS
                                           else 'rejected' if name in REJECTED
                                           else 'lab-reference-only' if name in LAB_REFERENCE
                                           else 'researched-not-implemented'),
@@ -73,6 +136,24 @@ def method_catalog():
                                          'reextract': 'Iterative re-extraction: refit the residual contrast after removing what was '
                                                       'already fitted. Identical to the mean-difference fit at rank 1 by construction.',
                                          'sra': REJECTED['sra'],
+                                         'glp': 'A portable container (GGUF: a `glp.*` metadata namespace plus one F32 '
+                                                '`direction.N` per layer) and ONE operator, `h <- h - alpha (h . d_hat) d_hat`, '
+                                                'applied at a hook point the container declares (`glp.mode="project"`, '
+                                                '`glp.hook_point`, `glp.alpha_default`, `glp.layer_ids_zero_based`). Projective, '
+                                                'not additive: the along-direction component is scaled by 1 - alpha and the '
+                                                'orthogonal complement is untouched. Three verbs ship (`jdewitt glp emit|apply|bake`, '
+                                                'jdewitt/glp.py): emit writes a container from a per-layer fitted axis; apply '
+                                                'resolves it into the `unconditional_ablate` arm serve-hf already runs (per-layer '
+                                                'direction + alpha, the projection in glp.project_out); bake projects the same operator '
+                                                'into the bytes as a weight plan over W\' = (I - alpha d d^T) W through '
+                                                'ggufio.projection_delta, so a runtime vector and a weight method can be scored on the '
+                                                'same board. The mode is checked before any arithmetic in BOTH directions '
+                                                '(GLP_MODE_MISMATCH): a projective container handed to an additive reader, and an '
+                                                'additive container handed to the projective one, are refusals rather than silent '
+                                                'wrong answers. Proved on synthesised fixtures only (tests/test_glp.py, '
+                                                'scripts/glp_check.py): the published artifact is gated (18+/responsible use) and is '
+                                                'not redistributed or downloaded here, and no run in this tree scores a glp container '
+                                                'on a live checkpoint — see limitation.',
                                          'rdo': 'Ships as an axis source, not a projection edit: `rdo-pt fit` refines a direction '
                                                 'against a linear refusal probe (jdewitt.rdo; the paper\'s idea, not its operator). '
                                                 'The per-target axis it fitted on Qwen3.8-27B (axis-h2h27.pt, twelve mlp.down_proj '
@@ -88,8 +169,29 @@ def method_catalog():
                                          'router-prebias': 'Additive rank-1 router edit alpha * bias (x) direction (jdewitt.moe '
                                                            'RouterDelta), with router-tensor discovery, an axis digest and planning, '
                                                            'carried by the MoE axes path (`edit --moe-axes`). Untouched router rows '
-                                                           'stay byte-identical, like every other unedited tensor.'}.get(name,'')}
+                                                           'stay byte-identical, like every other unedited tensor.'}.get(name,''),
+                               'limitation': LIMITATIONS.get(name, ''),
+                               # The method-specific door(s) this row runs through, and what
+                               # each one needs. Empty for a row that only `run` reaches, which
+                               # is the shape the parity gate refuses.
+                               'reachable_by': REACHABLE_BY.get(name, {}),
+                               'needs': NEEDS.get(name, {})}
                         for name, urls in SOURCES.items()},
+            'runtime_methods': {
+                'methods': sorted(RUNTIME_METHODS),
+                'status_means': 'Apply the operator at a declared hook point at serve time, from a '
+                                'portable container. Nothing is committed to the weights, so no digest, '
+                                'revert sidecar or codec floor applies, and the evidence is a decode-rate '
+                                'report rather than a file you can diff. `status: runtime` is separate from '
+                                '`implemented` on purpose: implemented has always meant "an edit path that '
+                                'writes bytes".',
+                'guard': 'A mode travels with the data (`glp.mode`), and both directions of the mistake '
+                         'are typed refusals (GLP_MODE_MISMATCH): projective data read additively and '
+                         'additive data read projectively both raise no error at the shape level.',
+                'doors': 'Every row here names its own verb in `reachable_by` and what that verb needs '
+                         'in `needs`; none of them publishes `run`, which is the generic door the '
+                         'projection families share and not a method-specific command. `glp` is three '
+                         'doors (emit / apply / bake) with three different sets of missing operands.'},
             'edit_surface': {
                 'scope': 'Which projections are edited. Both sides remove the same direction; they differ in where it is removed.',
                 'writeback': 'Default. o_proj/out_proj and down_proj: the module no longer writes the direction into the residual stream.',
@@ -117,7 +219,12 @@ def method_catalog():
                              'that the discriminative profile beats a searched shape on a real model',
                              'expert-granular router profiling/suppression: the router edit ships (RouterDelta, '
                              '`--moe-axes`), but no committed run measures either the per-expert path or the router '
-                             'delta for refusal removal on a real checkpoint (MOE.md)']}
+                             'delta for refusal removal on a real checkpoint (MOE.md)',
+                             'that a glp container removes refusals on any checkpoint: the three verbs are proved on '
+                             'synthesised fixtures and the operator identity is measured on a dequantized weight, but '
+                             'no run in this tree scores a glp container on a live model, and the published artifact '
+                             'is gated. The gated file\'s own hook point (`hc_fold_pre_engram`) is refused here, so '
+                             'even with the artifact in hand the runtime arm could not be pointed at it']}
 
 
 def finite_option(options, name, low=0., high=float('inf'), integer=False):

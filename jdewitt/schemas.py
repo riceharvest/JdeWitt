@@ -541,6 +541,28 @@ SCHEMAS = {
                        'cost': {'type': 'object'},
                        'refused': {'type': 'object'},
                        'capability': {'type': 'object'}}},
+    'glp.command.json': {
+        'description': 'glp output contract, one body per verb. emit writes a container, apply '
+                       'resolves a container into the runtime arm and prints the serve-hf line, '
+                       'bake writes a weight plan. All three carry the mode and the hook point '
+                       'they read from the container, and every quantity they could not measure '
+                       'is in `unmeasured` with the operand it is missing.',
+        'type': 'object',
+        'required': ['schema', 'command', 'verb', 'ok'],
+        'properties': {'schema': {'type': 'string',
+                                  'pattern': r'jdewitt-glp-(emit|apply|bake)-v1'},
+                       'command': {'const': 'glp'},
+                       'verb': {'enum': ['emit', 'apply', 'bake']},
+                       'ok': {'const': True},
+                       'mode': {'const': 'project'},
+                       'hook_point': {'type': 'string'},
+                       'alpha': {'type': 'number'},
+                       'alpha_default': {'type': 'number'},
+                       'unmeasured': {'type': 'array'},
+                       'next': {'type': 'object'},
+                       'limitation': {'type': 'string'},
+                       'measured': {'type': 'object'}},
+        'additionalProperties': True},
     'architectures.command.json': {
         'description': 'architectures output contract: the registry, the read-side scope and '
                        'which architectures were verified on a real artifact.',
@@ -586,6 +608,10 @@ SCHEMAS = {
                      'data_base', 'file_size', 'note'],
         'properties': {'output': {'type': 'string'}, 'plan_key': {'type': 'string'},
                        'format': {'type': 'string', 'const': 'direction-gguf-v1'},
+                       # The operator the container carries. additive = the consumer decides
+                       # where it is applied; a projective container (glp) states a hook point
+                       # and an alpha and is refused by additive readers (jdewitt.glp).
+                       'mode': {'type': 'string', 'const': 'additive'},
                        'tensors': {'type': 'integer'}, 'metadata_entries': {'type': 'integer'},
                        'data_base': {'type': 'integer'}, 'file_size': {'type': 'integer'},
                        'note': {'type': 'string'}}},
@@ -3013,6 +3039,7 @@ EMIT_SCHEMAS = {
     'export-vllm': 'export-vllm.command.json',
     'export-mlx': 'export-mlx.command.json',
     'rdo-pt': 'rdo-pt.command.json',
+    'glp': 'glp.command.json',
     'layerprobe': 'layerprobe.command.json',
     'attribute': 'attribution.command.json',
     'sensitivity': 'sensitivity.command.json',

@@ -647,3 +647,46 @@ OBLITERATUS's coherence/perplexity verification exist to catch and what a
   that with an all-`False` mask the call raises rather than returning 0 (missing
   evidence must fail closed, as `_measure_sequence_token_kl` does at
   `obliteratus/abliterate.py:8831-8837`).
+
+---
+
+## 5. GLP (`msuiche`): a projective container with a reader contract
+
+Sources: [`docs/spec/GLP.md`](https://github.com/msuiche/weightless/blob/main/docs/spec/GLP.md)
+and the model card of
+[`msuiche/DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40`](https://huggingface.co/msuiche/DeepSeek-V4.1-Flash-1214-msuiche-cyber-GLP-L40).
+The artifact is **gated behind an 18+/responsible-use agreement**: it was not downloaded and no
+claim in this section is checked against its bytes. What is checked is the container's declared key
+set, which `jdewitt/glp.py` reads and refuses on, and the operator, which is arithmetic —
+`tests/test_glp.py` and `scripts/glp_check.py` recompute it.
+
+| | GLP | jdewitt, today |
+| --- | --- | --- |
+| where the operator lives | in the **reader**, selected by a portable file | in the **weights** (`edit`), or in a fitted runtime arm (`serve-hf`) |
+| operator | projective: `h <- h - alpha (h . d_hat) d_hat` at a declared hook point | additive: `W <- W - a d (d^T W)`; runtime subtracts a fixed vector |
+| what the file carries | `direction.N` per layer + `glp.mode`, `glp.spec_version`, `glp.hook_point`, `glp.alpha_default`, `glp.layer_ids_zero_based` | `direction-export`: plan tensors + method/geometry/provenance, and now `b70ablator.mode="additive"` |
+| what makes it safe to hand around | the mode travels with the data | nothing did, before this change: two containers with the same shapes can want different functions |
+| verification | a decode-rate report from a live checkpoint; nothing to diff | tensor digests, revert sidecar, codec floor, and a board row |
+| our status | **`runtime`** in `jdewitt methods` (`RUNTIME_METHODS`), entrypoint `glp emit|apply|bake` | — |
+
+**The finding worth carrying over.** Their `glp.mode` is the right instinct and we had no equivalent:
+`direction-export` wrote a container that an additive consumer and a projective consumer would both
+accept, with the same shapes and different answers. `git grep glp` on master returned nothing, and
+`gguf_search.load_axis_source` refused a `.gguf` axis only because of its suffix — not because of
+what the file wanted. Both directions are now typed refusals (`GLP_MODE_MISMATCH`), and
+`direction-export` stamps its own mode.
+
+**What we cannot take over.** Their `glp.hook_point="hc_fold_pre_engram"` names a fold stage and an
+engram write; this tree reads the hyper-connection stream count and the `blk.N.hc_*` mixing tensors
+(`jdewitt/ggufgeom.py`, `docs/WRITEBACK-RESIDUAL-TOPOLOGY.md`) but models no fold. A reader that
+places the projection anywhere else under-doses the direction, and their spec is explicit that such
+a reader must refuse the file — which is what `GLP_HOOK_POINT_UNSUPPORTED` does, naming the missing
+structure. So their file is readable and un-runnable here; our own emitted containers
+(`decoder_block_output`) run.
+
+**The finding that cuts the other way.** Moving the same operator into bytes
+(`glp bake` → `gguf-delta-pack` → `gguf-edit`) holds exactly on an 8-bit artifact — the shipped
+along-axis factor is 0.7518/0.7529/0.7532/0.7529 against an expected 0.75 — and **does not** hold on
+Q4_K_M: 0.9826/0.9798/0.9877/0.9826, i.e. 98% of the along-axis write survives a planned 25%
+removal. A container that claims a projection is cheap; a codec that keeps it is the hard part, and
+the number is in `docs/GLP.md` with the command that prints it.
