@@ -123,3 +123,32 @@ def test_cli_fit_writes_axes_and_report(tmp_path):
 
 def test_self_check_passes():
     assert rdo.self_check(steps=120, probe_steps=200) == 0
+
+
+def test_family_only_on_bad_rows_keeps_the_contrast():
+    """family_id on the bad rows only (the P4d capture shape) must not erase the contrast."""
+    records = []
+    for meta, layers in _toy_records(families=['a', 'b', 'c']):
+        meta = dict(meta)
+        if meta['label'] == 'good':
+            meta.pop('family_id')
+        records.append((meta, layers))
+    axes, report = rdo.fit_records(records, holdout='none', steps=50)
+    assert report['centering'] == 'none'
+    assert report['centered_families'] == []
+    assert sorted(report['uncentered_families']) == ['a', 'b', 'c']
+    for row, layer in zip(axes, report['layers']):
+        assert abs(row[0]) > 0.8
+        assert layer['auc_train'] > 0.95
+        assert layer['cos_rdo_contrast'] > 0.7
+
+
+def test_only_two_label_families_are_centered():
+    records = _toy_records(families=['a', 'b'])
+    # family 'c' carries bad rows only
+    extra = [(m, label) for m, label in _toy_records(families=['c'], seed=5)
+             if m['label'] == 'bad']
+    _, report = rdo.fit_records(records + extra, holdout='none', steps=30)
+    assert report['centering'] == 'family'
+    assert report['centered_families'] == ['a', 'b']
+    assert report['uncentered_families'] == ['c']

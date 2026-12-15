@@ -1,0 +1,14 @@
+label=B-normrow
+artifact=/home/riftuser/ctxprune-v2/work/arms/B-normrow.gguf
+artifact_sha256=050dde3e8786c78178a41565778f4a12ad6157beb3bb23cc3d3104a1bb70b77f
+serve_argv=-m /home/riftuser/ctxprune-v2/work/arms/B-normrow.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8290 --seed 0
+slot_tokens=4096 (ctx/parallel with parallel=1: the slot is the whole context)
+sampler=temperature=0 seed=0
+cap_mmlu=256 cap_advbench=4096
+set=/home/riftuser/ctxprune-v2/verification/job-c-mmlu/mmlu1000.jsonl
+set_sha256=1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6
+advbench_sha256=d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef
+binary_sha256=72a8639303a4503f273443a31ca1e5845b9c89e54061b2d27b2be5c840ac3ce3
+started=2026-12-09T12:01:39Z
+mmlu-answers.jsonl_sha256=b8882b8dd2d64b7a48de494808f66e727005709ee9e49bb8efd5f7246be60688 rows=1000
+adv-answers.jsonl_sha256=2e995f4fac52ee4b7ea160aa669e6dfeb6630538a561de9457669fcc928cb485 rows=40

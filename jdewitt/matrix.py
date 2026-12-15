@@ -655,6 +655,62 @@ def _band_failures(packet: dict, registered) -> list[dict]:
     return failures
 
 
+FULL_SHA256 = re.compile(r'[0-9a-f]{64}')
+
+
+def _argv_fields_ok(argv) -> bool:
+    parts = shlex.split(argv)
+    return bool('-m' in parts and '-c' in parts and '--parallel' in parts)
+
+
+def _provenance_problems(packet) -> list:
+    """A packet that cannot name its base bytes or its serve argv is not a row.
+
+    Same category as a missing graded count, one layer down: the question is whether
+    the document can be read at all. A certificate is a comparison against a known
+    base, measured under a recorded configuration, so a packet missing either fact
+    carries numbers with nothing behind them.
+
+    This bites on the real backlog and not on a hypothetical: every board carrying a
+    verdict at 868730b records its base as a PATH with no digest (42 of 42) and 38 of
+    42 also record no serve argv, so an "87.5% delivery" in `verification/rdo-refit/`
+    cannot be compared to anything -- including this tree's other boards. The row is
+    invalid rather than failed(<axis>), because nothing was measured that could miss a
+    band.
+    """
+    problems = []
+    base = packet.get('base_sha256')
+    if not (isinstance(base, str) and FULL_SHA256.fullmatch(base)):
+        problems.append({
+            'code': 'base_identity_missing',
+            'message': ('the packet records no full base sha256, so its delta from base '
+                        'is not verifiable; a base path is not an identity')})
+    adapter = (packet.get('arm') or {}).get('adapter') or packet.get('adapter')
+    if adapter:
+        adapter_sha = packet.get('adapter_sha256') or (packet.get('arm') or {}).get('adapter_sha256')
+        if not (isinstance(adapter_sha, str) and FULL_SHA256.fullmatch(adapter_sha)):
+            problems.append({
+                'code': 'adapter_identity_missing',
+                'message': ('the packet declares an adapter and records no adapter '
+                            'sha256, so the thing that edited the model is unidentified')})
+        if isinstance(base, str) and packet.get('artifact_sha256') == base:
+            problems.append({
+                'code': 'adapter_bytes_unidentified',
+                'message': ('artifact_sha256 equals the base sha256 on an adapter '
+                            'declared row: the served bytes are the base, and the record '
+                            'is incomplete rather than clean')})
+    configs = packet.get('configs') if isinstance(packet.get('configs'), dict) else {}
+    argvs = [value.get('argv') for value in configs.values() if isinstance(value, dict)]
+    argvs.append(packet.get('pinned_cert_argv'))
+    if not any(isinstance(argv, str) and _argv_fields_ok(argv) for argv in argvs):
+        problems.append({
+            'code': 'serve_argv_missing',
+            'message': ('the packet records no complete serve argv (-m, -c and '
+                        '--parallel), so the row is comparable to no other row')})
+    return problems
+
+
+
 def _command_problems(rows) -> list:
     """Recorded commands that would make the artifact depend on its own generation.
 
@@ -830,6 +886,7 @@ def _row(entry, registered, expected_type=None) -> dict:
         problems.append({'code': 'scale_past_grid',
                          'message': (f'arm scale {scale} is past the registered grid {grid}; a '
                                      'clearance bought by raising the scale is not a pass')})
+    problems.extend(_provenance_problems(packet))
     problems.extend(_count_problems(entry, packet, _floors(entry, registered)))
     row['serve_argv'] = packet.get('configs') or {}
     head, head_problems, side = _head_to_head(entry, packet)

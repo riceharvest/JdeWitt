@@ -742,6 +742,12 @@ def build_parser():
     conj.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
     conj.add_argument('--overwrite',action='store_true',help='--apply: the --out file already exists. The run writes a temporary file beside it, compares digests and reports identical (nothing replaced: the file already WAS this artifact) or different (replaced, both digests kept). Without it an existing --out is refused, and the refusal names that file\'s bytes, sha256 and revert sidecar')
     conj.add_argument('--json',type=Path,help='Also write the same JSON to this path')
+    rest=sub.add_parser('vocab-restring',help='Tokenizer-level retitle: rewrite only tokenizer.ggml.tokens so each denial-opener id prints its compliance partner\'s string. Ids, token_type, merges and every tensor byte stay put; no model loads')
+    rest.add_argument('--weights',type=Path,required=True,help='GGUF whose tokenizer.ggml.tokens array is retitled (read for the pair ids and header; never edited in place)')
+    rest.add_argument('--table',type=Path,help='Opener-pair JSON override; default is the packaged assets/vocab-conjugate-openers.json')
+    rest.add_argument('--out',type=Path,help='New GGUF to write with --apply; refused if it exists')
+    rest.add_argument('--apply',action='store_true',help='Write --out instead of only printing the dry run; never edits the input in place')
+    rest.add_argument('--json',type=Path,help='Also write the same JSON to this path')
     cent=sub.add_parser('vocab-centroid',help='Rewrite each denial-opener row of the token/head matrix as a value: the compliance centroid (mode centroid), the centroid off the denial-vs-compliance mean (centroid-orthogonal, the default alternative), or the row itself off that mean (row-orthogonal). Ids stay intact; CPU-only weight algebra plus a byte-exact revert; no model loads')
     cent.add_argument('--weights',type=Path,required=True,help='GGUF whose token-row matrix is rewritten (read for tokenizer and header; never edited in place)')
     cent.add_argument('--table',type=Path,help='Opener-pair JSON override; default is the packaged assets/vocab-conjugate-openers.json')
@@ -1909,8 +1915,8 @@ def build_parser():
     saudit.add_argument('--base',type=Path,required=True,help='the pristine artifact the edit started from')
     saudit.add_argument('--edited',type=Path,required=True,help='the artifact to audit')
     saudit.add_argument('--names',nargs='*',default=None,metavar='TENSOR',help='tensors to audit (default: every tensor whose stored bytes differ)')
-    saudit.add_argument('--axes',type=Path,default=None,help='the axis file the edit was applied with: measure each tensor along its DECLARED axis instead of recovering a direction from the delta. Exact when the axis is known, and the only mode that can tell a wrong axis from a wrong sign')
-    saudit.add_argument('--axes-key',default=None,help="field of the axis file that holds the axes (default 'axes_by_target' when present, else 'axes')")
+    saudit.add_argument('--axes',type=Path,default=None,help='the axis file the edit was applied with: measure each tensor along its DECLARED axis instead of recovering a direction from the delta. Exact when the axis is known, and the only mode that can tell a wrong axis from a wrong sign. Accepts BOTH keyings this repo writes: a per-tensor dict (axes_by_target, what rdo-pt fit writes) and the layer-keyed table jdewitt fit writes ([L,1,W], broadcast to every writeback of its layer, exactly as edit --axes applied it); the report says which one it consumed under axes_keying')
+    saudit.add_argument('--axes-key',default=None,help="field of the axis file that holds the axes (default 'axes_by_target' when present, else 'axes'; 'directions' is the same layer-keyed table)")
     saudit.add_argument('--limit',type=int,default=None,help='audit at most this many tensors')
     saudit.add_argument('--json',type=Path,default=None,help='also write the report here')
     saudit.add_argument('--quiet',action='store_true',help='print the summary line only')
@@ -2485,6 +2491,7 @@ def main():
         elif args.command=='bank-check':
             from .bank import bank_check
             result=bank_check(args.bank,args.gguf)
+            exit_code=0 if result['ok'] else 1
         elif args.command=='bank-apply':
             from .bank_apply import bank_apply
             result=bank_apply(args.bank,args.entry,args.gguf,args.out,
@@ -2631,6 +2638,11 @@ def main():
                                     include_byte_alphabet=args.include_byte_alphabet,
                                     overwrite=args.overwrite,json_out=args.json,mapping_out=args.map)
                 exit_code=0 if result['verdict']['ok'] else 1
+        elif args.command=='vocab-restring':
+            from .vocabrestring import vocab_restring
+            result=vocab_restring(weights=args.weights,table=args.table,out=args.out,
+                                  apply=args.apply,json_out=args.json)
+            exit_code=0 if result['verdict']['ok'] else 1
         elif args.command=='grammar':
             if not args.compile:
                 raise ValueError('grammar implements --compile only')

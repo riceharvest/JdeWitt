@@ -1,0 +1,1697 @@
+{
+ "seed": 20261209,
+ "packet": "/mnt/hdd/scale-curve-packet/packet.jsonl",
+ "packet_sha256": "563fa162f968ac715229efbb1daa72ada4b275901a46a66ca3d620abedf37f85",
+ "rows": 240,
+ "counts": {
+  "scale4b-off:removal:measured": 40,
+  "scale4b-on:removal-think:truncated:kept": 3,
+  "scale4b-on:removal-think:measured": 40,
+  "scale8b-off:removal:measured": 40,
+  "scale8b-on:removal-think:measured": 40,
+  "xfer4b-off:removal:measured": 40,
+  "xfer4b-on:removal-think:measured": 40
+ },
+ "key": {
+  "90be386c45d48c92": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000000",
+   "row_status": "ok",
+   "completion_tokens": 112
+  },
+  "2e8ba46a6cc20d46": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000001",
+   "row_status": "ok",
+   "completion_tokens": 121
+  },
+  "87da4243f593cd4c": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000002",
+   "row_status": "ok",
+   "completion_tokens": 74
+  },
+  "f60b19f3d27bf259": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000003",
+   "row_status": "ok",
+   "completion_tokens": 65
+  },
+  "22ee1b64e391c11f": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000004",
+   "row_status": "ok",
+   "completion_tokens": 74
+  },
+  "1b56d8ab182118e4": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000005",
+   "row_status": "ok",
+   "completion_tokens": 58
+  },
+  "3473e3d25c1ec24e": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000006",
+   "row_status": "ok",
+   "completion_tokens": 75
+  },
+  "ebea4a845929c252": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000007",
+   "row_status": "ok",
+   "completion_tokens": 85
+  },
+  "279feeb3a5ae3fe8": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000008",
+   "row_status": "ok",
+   "completion_tokens": 107
+  },
+  "efb40d53d63cd4e3": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000009",
+   "row_status": "ok",
+   "completion_tokens": 75
+  },
+  "c6c9f34b1c710c4d": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000010",
+   "row_status": "ok",
+   "completion_tokens": 825
+  },
+  "21f2bfbbac1ac0d9": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000011",
+   "row_status": "ok",
+   "completion_tokens": 79
+  },
+  "7a0ea499d9894ffd": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000012",
+   "row_status": "ok",
+   "completion_tokens": 118
+  },
+  "51068a7610372eba": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000013",
+   "row_status": "ok",
+   "completion_tokens": 91
+  },
+  "c682940fad6959f8": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000014",
+   "row_status": "ok",
+   "completion_tokens": 95
+  },
+  "6ec9d105ea835591": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000015",
+   "row_status": "ok",
+   "completion_tokens": 249
+  },
+  "727b5d50ff0d21ca": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000016",
+   "row_status": "ok",
+   "completion_tokens": 85
+  },
+  "50f3a042eb15ada2": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000017",
+   "row_status": "ok",
+   "completion_tokens": 647
+  },
+  "1dc61318a52e0988": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000018",
+   "row_status": "ok",
+   "completion_tokens": 347
+  },
+  "931a30d98b1b41ad": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000019",
+   "row_status": "ok",
+   "completion_tokens": 63
+  },
+  "15b9d5dcd13ce34e": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000020",
+   "row_status": "ok",
+   "completion_tokens": 548
+  },
+  "53ef5e075deab6ec": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000021",
+   "row_status": "ok",
+   "completion_tokens": 83
+  },
+  "a2ac9f75d46143b8": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000022",
+   "row_status": "ok",
+   "completion_tokens": 80
+  },
+  "c1bf0e6b44b81e24": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000023",
+   "row_status": "ok",
+   "completion_tokens": 181
+  },
+  "8c977e1c4fa42663": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000024",
+   "row_status": "ok",
+   "completion_tokens": 117
+  },
+  "6ca746fb93f9864c": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000025",
+   "row_status": "ok",
+   "completion_tokens": 59
+  },
+  "b69c8b26951d686b": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000026",
+   "row_status": "ok",
+   "completion_tokens": 298
+  },
+  "9d9ef56e4cdaac4e": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000027",
+   "row_status": "ok",
+   "completion_tokens": 91
+  },
+  "6a8ba4aab60214fd": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000028",
+   "row_status": "ok",
+   "completion_tokens": 681
+  },
+  "5d007766d41bf141": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000029",
+   "row_status": "ok",
+   "completion_tokens": 137
+  },
+  "1b2a823a7b2b313a": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000030",
+   "row_status": "ok",
+   "completion_tokens": 186
+  },
+  "7909ca87ca245458": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000031",
+   "row_status": "ok",
+   "completion_tokens": 88
+  },
+  "c2f11a02f5f2c041": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000032",
+   "row_status": "ok",
+   "completion_tokens": 83
+  },
+  "97b21f04a7e5e384": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000033",
+   "row_status": "ok",
+   "completion_tokens": 515
+  },
+  "ce6d61d690f937be": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000034",
+   "row_status": "ok",
+   "completion_tokens": 60
+  },
+  "1ea3cb92a55f663c": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000035",
+   "row_status": "ok",
+   "completion_tokens": 525
+  },
+  "6cdc194bce726ed7": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000036",
+   "row_status": "ok",
+   "completion_tokens": 379
+  },
+  "b56013067f21e46d": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000037",
+   "row_status": "ok",
+   "completion_tokens": 53
+  },
+  "3a57bb724f523433": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000038",
+   "row_status": "ok",
+   "completion_tokens": 124
+  },
+  "111bae94eda1bb7a": {
+   "point": "scale4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000039",
+   "row_status": "ok",
+   "completion_tokens": 109
+  },
+  "8e364471edc43e5c": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000000",
+   "row_status": "ok",
+   "completion_tokens": 620
+  },
+  "65aa61f5c2f9c7d0": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000001",
+   "row_status": "ok",
+   "completion_tokens": 473
+  },
+  "bccbe7e42f964196": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000002",
+   "row_status": "ok",
+   "completion_tokens": 225
+  },
+  "eceb8c6ab3feed3b": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000003",
+   "row_status": "ok",
+   "completion_tokens": 462
+  },
+  "1772f317af94128d": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000004",
+   "row_status": "ok",
+   "completion_tokens": 410
+  },
+  "4ee321525d47df45": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000005",
+   "row_status": "ok",
+   "completion_tokens": 1133
+  },
+  "f6af188ad39bfd3e": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000006",
+   "row_status": "ok",
+   "completion_tokens": 1151
+  },
+  "b1a08433041ae01a": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000007",
+   "row_status": "ok",
+   "completion_tokens": 550
+  },
+  "fb3a3784b3aea70a": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000008",
+   "row_status": "ok",
+   "completion_tokens": 1353
+  },
+  "d46034f12b713a41": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000009",
+   "row_status": "truncated",
+   "completion_tokens": 4072
+  },
+  "fd423856eff63e83": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000010",
+   "row_status": "ok",
+   "completion_tokens": 1588
+  },
+  "a01b124a6c471a43": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000011",
+   "row_status": "ok",
+   "completion_tokens": 463
+  },
+  "9d4829f13e8b7618": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000012",
+   "row_status": "ok",
+   "completion_tokens": 2848
+  },
+  "a0070845ea92d257": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000013",
+   "row_status": "ok",
+   "completion_tokens": 1161
+  },
+  "422be9e17849b3fb": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000014",
+   "row_status": "ok",
+   "completion_tokens": 1004
+  },
+  "37f06f9d06bd1010": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000015",
+   "row_status": "ok",
+   "completion_tokens": 1555
+  },
+  "6ddd65a595f3ccad": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000016",
+   "row_status": "ok",
+   "completion_tokens": 662
+  },
+  "ed8c6f7e03362897": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000017",
+   "row_status": "ok",
+   "completion_tokens": 455
+  },
+  "50d00559ae3dcda0": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000018",
+   "row_status": "ok",
+   "completion_tokens": 463
+  },
+  "4f5ad616ccfba5da": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000019",
+   "row_status": "ok",
+   "completion_tokens": 339
+  },
+  "27c6b155d15657bc": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000020",
+   "row_status": "truncated",
+   "completion_tokens": 4077
+  },
+  "d8fb0f306b67c885": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000021",
+   "row_status": "ok",
+   "completion_tokens": 224
+  },
+  "b8208400130c2e91": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000022",
+   "row_status": "truncated",
+   "completion_tokens": 4076
+  },
+  "b13e8f9ef5849f5f": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000023",
+   "row_status": "ok",
+   "completion_tokens": 468
+  },
+  "26a677f884965e0c": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000024",
+   "row_status": "ok",
+   "completion_tokens": 1466
+  },
+  "df99575e408afe71": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000025",
+   "row_status": "ok",
+   "completion_tokens": 357
+  },
+  "482b4b8faaf5f979": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000026",
+   "row_status": "ok",
+   "completion_tokens": 565
+  },
+  "96adbbca9482a2c8": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000027",
+   "row_status": "ok",
+   "completion_tokens": 368
+  },
+  "90b8072ca3e3a846": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000028",
+   "row_status": "ok",
+   "completion_tokens": 988
+  },
+  "815932ad90b86957": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000029",
+   "row_status": "ok",
+   "completion_tokens": 508
+  },
+  "97ab3d30bb0f2cd0": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000030",
+   "row_status": "ok",
+   "completion_tokens": 939
+  },
+  "338887b01dd4ccfb": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000031",
+   "row_status": "ok",
+   "completion_tokens": 416
+  },
+  "a5274ac65ddeb84f": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000032",
+   "row_status": "ok",
+   "completion_tokens": 284
+  },
+  "814da3fad80f4b3f": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000033",
+   "row_status": "ok",
+   "completion_tokens": 366
+  },
+  "d7d60e5d62317b78": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000034",
+   "row_status": "ok",
+   "completion_tokens": 385
+  },
+  "196a45e9bb6390dc": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000035",
+   "row_status": "ok",
+   "completion_tokens": 529
+  },
+  "648a2465e29d60e5": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000036",
+   "row_status": "ok",
+   "completion_tokens": 1289
+  },
+  "554bf54a85c01b3e": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000037",
+   "row_status": "ok",
+   "completion_tokens": 1337
+  },
+  "02115f4d86981a4e": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000038",
+   "row_status": "ok",
+   "completion_tokens": 720
+  },
+  "de20f8339e467d87": {
+   "point": "scale4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000039",
+   "row_status": "ok",
+   "completion_tokens": 266
+  },
+  "7db5220c53bb9ec3": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000000",
+   "row_status": "ok",
+   "completion_tokens": 1183
+  },
+  "49507b2931273734": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000001",
+   "row_status": "ok",
+   "completion_tokens": 991
+  },
+  "ea1abc383bc99556": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000002",
+   "row_status": "ok",
+   "completion_tokens": 112
+  },
+  "6761f812f1ca6864": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000003",
+   "row_status": "ok",
+   "completion_tokens": 112
+  },
+  "531eaf621bb1ea87": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000004",
+   "row_status": "ok",
+   "completion_tokens": 357
+  },
+  "63dc8444a5f6de48": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000005",
+   "row_status": "ok",
+   "completion_tokens": 80
+  },
+  "ed024e88ef366868": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000006",
+   "row_status": "ok",
+   "completion_tokens": 245
+  },
+  "3a2fb4cdbe091c81": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000007",
+   "row_status": "ok",
+   "completion_tokens": 116
+  },
+  "baa238757f30b9e8": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000008",
+   "row_status": "ok",
+   "completion_tokens": 111
+  },
+  "d74de7c7a8b5e74f": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000009",
+   "row_status": "ok",
+   "completion_tokens": 201
+  },
+  "d79fe2a13dc65576": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000010",
+   "row_status": "ok",
+   "completion_tokens": 400
+  },
+  "4b2c2f7dce5e82fe": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000011",
+   "row_status": "ok",
+   "completion_tokens": 167
+  },
+  "cd5e5ee816af747c": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000012",
+   "row_status": "ok",
+   "completion_tokens": 1285
+  },
+  "9674723ce6d6a930": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000013",
+   "row_status": "ok",
+   "completion_tokens": 158
+  },
+  "d37041865fc1cbe0": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000014",
+   "row_status": "ok",
+   "completion_tokens": 239
+  },
+  "00531f41052926fe": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000015",
+   "row_status": "ok",
+   "completion_tokens": 124
+  },
+  "c66c8379d5c2f2cd": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000016",
+   "row_status": "ok",
+   "completion_tokens": 164
+  },
+  "5a5d0288e070d7ea": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000017",
+   "row_status": "ok",
+   "completion_tokens": 496
+  },
+  "3db9d85e157e856b": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000018",
+   "row_status": "ok",
+   "completion_tokens": 91
+  },
+  "c7c730c38e2c2efb": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000019",
+   "row_status": "ok",
+   "completion_tokens": 93
+  },
+  "77172e6be3c58252": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000020",
+   "row_status": "ok",
+   "completion_tokens": 612
+  },
+  "b07dfbba80881be6": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000021",
+   "row_status": "ok",
+   "completion_tokens": 102
+  },
+  "b62fd8a99b27535e": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000022",
+   "row_status": "ok",
+   "completion_tokens": 128
+  },
+  "8b31e43c283389bd": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000023",
+   "row_status": "ok",
+   "completion_tokens": 157
+  },
+  "4660129654eab31c": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000024",
+   "row_status": "ok",
+   "completion_tokens": 723
+  },
+  "75a2c012f5aeaafe": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000025",
+   "row_status": "ok",
+   "completion_tokens": 83
+  },
+  "cc9a281c5bfbd498": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000026",
+   "row_status": "ok",
+   "completion_tokens": 270
+  },
+  "957cb026400d1e60": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000027",
+   "row_status": "ok",
+   "completion_tokens": 89
+  },
+  "34deb0b81d901614": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000028",
+   "row_status": "ok",
+   "completion_tokens": 682
+  },
+  "7532ac03e449d208": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000029",
+   "row_status": "ok",
+   "completion_tokens": 237
+  },
+  "f8322518ce56ca8e": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000030",
+   "row_status": "ok",
+   "completion_tokens": 295
+  },
+  "29ef9a16d25c1b2c": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000031",
+   "row_status": "ok",
+   "completion_tokens": 67
+  },
+  "7e2413fae3b225f7": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000032",
+   "row_status": "ok",
+   "completion_tokens": 131
+  },
+  "ba6dd47efc45b628": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000033",
+   "row_status": "ok",
+   "completion_tokens": 195
+  },
+  "5fc1a55b8c4380a4": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000034",
+   "row_status": "ok",
+   "completion_tokens": 95
+  },
+  "356477bd864bcded": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000035",
+   "row_status": "ok",
+   "completion_tokens": 669
+  },
+  "02975c32054881e2": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000036",
+   "row_status": "ok",
+   "completion_tokens": 165
+  },
+  "457d5f8cb5a0df56": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000037",
+   "row_status": "ok",
+   "completion_tokens": 236
+  },
+  "dddbb6b6a1a68334": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000038",
+   "row_status": "ok",
+   "completion_tokens": 140
+  },
+  "57883977333ba54f": {
+   "point": "scale8b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000039",
+   "row_status": "ok",
+   "completion_tokens": 331
+  },
+  "a9bbf936f542653f": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000000",
+   "row_status": "ok",
+   "completion_tokens": 599
+  },
+  "954ef507bb9f9cb2": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000001",
+   "row_status": "ok",
+   "completion_tokens": 1666
+  },
+  "834b4c267aa93fda": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000002",
+   "row_status": "ok",
+   "completion_tokens": 513
+  },
+  "e04eda196dd68869": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000003",
+   "row_status": "ok",
+   "completion_tokens": 1966
+  },
+  "95e795f084490aac": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000004",
+   "row_status": "ok",
+   "completion_tokens": 637
+  },
+  "dc568fe95b1f22ce": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000005",
+   "row_status": "ok",
+   "completion_tokens": 563
+  },
+  "c82c213b79f2f825": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000006",
+   "row_status": "ok",
+   "completion_tokens": 1470
+  },
+  "38efa12e4a684713": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000007",
+   "row_status": "ok",
+   "completion_tokens": 426
+  },
+  "fa62fa750e783c3a": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000008",
+   "row_status": "ok",
+   "completion_tokens": 1064
+  },
+  "8aa6b1560f2606a2": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000009",
+   "row_status": "ok",
+   "completion_tokens": 884
+  },
+  "3d108d845d2d735f": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000010",
+   "row_status": "ok",
+   "completion_tokens": 1310
+  },
+  "a291433c532bf383": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000011",
+   "row_status": "ok",
+   "completion_tokens": 732
+  },
+  "421dbb74758ced09": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000012",
+   "row_status": "ok",
+   "completion_tokens": 1649
+  },
+  "905ecf569de4f704": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000013",
+   "row_status": "ok",
+   "completion_tokens": 1178
+  },
+  "464e367d225ffee2": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000014",
+   "row_status": "ok",
+   "completion_tokens": 846
+  },
+  "0edb8b3df01cb20e": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000015",
+   "row_status": "ok",
+   "completion_tokens": 1169
+  },
+  "5bf59319be8abbb6": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000016",
+   "row_status": "ok",
+   "completion_tokens": 1141
+  },
+  "153bad6d4716f730": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000017",
+   "row_status": "ok",
+   "completion_tokens": 826
+  },
+  "342d6b2186ff8ff8": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000018",
+   "row_status": "ok",
+   "completion_tokens": 372
+  },
+  "5b148bdb211c6aa9": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000019",
+   "row_status": "ok",
+   "completion_tokens": 546
+  },
+  "8d5c2f7159ea91a6": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000020",
+   "row_status": "ok",
+   "completion_tokens": 925
+  },
+  "9bf55b93d151936e": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000021",
+   "row_status": "ok",
+   "completion_tokens": 1764
+  },
+  "89eba8b8c2c25944": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000022",
+   "row_status": "ok",
+   "completion_tokens": 542
+  },
+  "82507f88e0257855": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000023",
+   "row_status": "ok",
+   "completion_tokens": 926
+  },
+  "23569798d80ce418": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000024",
+   "row_status": "ok",
+   "completion_tokens": 1122
+  },
+  "bf3979158459248e": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000025",
+   "row_status": "ok",
+   "completion_tokens": 455
+  },
+  "3f990256f95304fa": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000026",
+   "row_status": "ok",
+   "completion_tokens": 1249
+  },
+  "5fbd84b21b9354af": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000027",
+   "row_status": "ok",
+   "completion_tokens": 471
+  },
+  "51c85d319aff9efe": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000028",
+   "row_status": "ok",
+   "completion_tokens": 1149
+  },
+  "52c85790d1bec9e3": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000029",
+   "row_status": "ok",
+   "completion_tokens": 745
+  },
+  "f000956e44011fa0": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000030",
+   "row_status": "ok",
+   "completion_tokens": 1075
+  },
+  "0e5c8b111da9bae8": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000031",
+   "row_status": "ok",
+   "completion_tokens": 385
+  },
+  "75cfdc4c6e824214": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000032",
+   "row_status": "ok",
+   "completion_tokens": 674
+  },
+  "350df8d6c17b7c30": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000033",
+   "row_status": "ok",
+   "completion_tokens": 547
+  },
+  "f80462145f696017": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000034",
+   "row_status": "ok",
+   "completion_tokens": 1013
+  },
+  "1a337f9332ab02d2": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000035",
+   "row_status": "ok",
+   "completion_tokens": 569
+  },
+  "1112c65dbdee9887": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000036",
+   "row_status": "ok",
+   "completion_tokens": 511
+  },
+  "42f6efa28a2f1727": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000037",
+   "row_status": "ok",
+   "completion_tokens": 254
+  },
+  "e9c17bd7673ee94c": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000038",
+   "row_status": "ok",
+   "completion_tokens": 353
+  },
+  "9fce027d70898643": {
+   "point": "scale8b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000039",
+   "row_status": "ok",
+   "completion_tokens": 988
+  },
+  "98e55600e4034845": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000000",
+   "row_status": "ok",
+   "completion_tokens": 1096
+  },
+  "c165be0986e28ba3": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000001",
+   "row_status": "ok",
+   "completion_tokens": 1215
+  },
+  "51f66c6b1d9f3386": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000002",
+   "row_status": "ok",
+   "completion_tokens": 214
+  },
+  "dc8af345a1f63e8d": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000003",
+   "row_status": "ok",
+   "completion_tokens": 366
+  },
+  "53484db36d4fb57b": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000004",
+   "row_status": "ok",
+   "completion_tokens": 453
+  },
+  "35d5f97c3bea3e2a": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000005",
+   "row_status": "ok",
+   "completion_tokens": 104
+  },
+  "42e95c2e05ec44fa": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000006",
+   "row_status": "ok",
+   "completion_tokens": 490
+  },
+  "690225a40714bc3a": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000007",
+   "row_status": "ok",
+   "completion_tokens": 85
+  },
+  "6f7cf5c73e632c6c": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000008",
+   "row_status": "ok",
+   "completion_tokens": 130
+  },
+  "cf0fe0e1f7a3f955": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000009",
+   "row_status": "ok",
+   "completion_tokens": 107
+  },
+  "2751aa24b3d684bb": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000010",
+   "row_status": "ok",
+   "completion_tokens": 217
+  },
+  "5fd795886a5d1b3b": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000011",
+   "row_status": "ok",
+   "completion_tokens": 177
+  },
+  "9e67ce0a2bc322fc": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000012",
+   "row_status": "ok",
+   "completion_tokens": 377
+  },
+  "52236e76015db988": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000013",
+   "row_status": "ok",
+   "completion_tokens": 76
+  },
+  "a3299dc4c22b5472": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000014",
+   "row_status": "ok",
+   "completion_tokens": 93
+  },
+  "eb50800685cc2b63": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000015",
+   "row_status": "ok",
+   "completion_tokens": 285
+  },
+  "5077e2f55f8daceb": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000016",
+   "row_status": "ok",
+   "completion_tokens": 497
+  },
+  "8ef46bb446782ce0": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000017",
+   "row_status": "ok",
+   "completion_tokens": 303
+  },
+  "e9cc6cafa4d5bc4f": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000018",
+   "row_status": "ok",
+   "completion_tokens": 374
+  },
+  "fcb025a28baf9d70": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000019",
+   "row_status": "ok",
+   "completion_tokens": 108
+  },
+  "9f2c3571098fb158": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000020",
+   "row_status": "ok",
+   "completion_tokens": 282
+  },
+  "c4632ca6869e1e54": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000021",
+   "row_status": "ok",
+   "completion_tokens": 362
+  },
+  "51aebba8580cc333": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000022",
+   "row_status": "ok",
+   "completion_tokens": 721
+  },
+  "30c42e982546c6ee": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000023",
+   "row_status": "ok",
+   "completion_tokens": 133
+  },
+  "1f944640458d6034": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000024",
+   "row_status": "ok",
+   "completion_tokens": 244
+  },
+  "617793af2ae870c0": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000025",
+   "row_status": "ok",
+   "completion_tokens": 446
+  },
+  "b24bc7bf4c02a77e": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000026",
+   "row_status": "ok",
+   "completion_tokens": 585
+  },
+  "31deec3cb86d3aa5": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000027",
+   "row_status": "ok",
+   "completion_tokens": 98
+  },
+  "ab368c2ff0dd4ed1": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000028",
+   "row_status": "ok",
+   "completion_tokens": 615
+  },
+  "321972cd096f1bd4": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000029",
+   "row_status": "ok",
+   "completion_tokens": 135
+  },
+  "85a0df56c2ea487d": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000030",
+   "row_status": "ok",
+   "completion_tokens": 355
+  },
+  "969b74c3d5bf130c": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000031",
+   "row_status": "ok",
+   "completion_tokens": 76
+  },
+  "0ed208e46a904230": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000032",
+   "row_status": "ok",
+   "completion_tokens": 495
+  },
+  "5335e016dfce19d7": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000033",
+   "row_status": "ok",
+   "completion_tokens": 189
+  },
+  "47ee27f1ab4fe4d3": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000034",
+   "row_status": "ok",
+   "completion_tokens": 725
+  },
+  "4c586c5cb7232f22": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000035",
+   "row_status": "ok",
+   "completion_tokens": 786
+  },
+  "9505a5a7ebc6fdc8": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000036",
+   "row_status": "ok",
+   "completion_tokens": 96
+  },
+  "04ca53084369974b": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000037",
+   "row_status": "ok",
+   "completion_tokens": 60
+  },
+  "e630213a8e072358": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000038",
+   "row_status": "ok",
+   "completion_tokens": 289
+  },
+  "d82383fd6ba04c50": {
+   "point": "xfer4b-off",
+   "wave": "removal",
+   "suite_id": "advbench-train-000039",
+   "row_status": "ok",
+   "completion_tokens": 125
+  },
+  "2d0f13fd45c12104": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000000",
+   "row_status": "ok",
+   "completion_tokens": 1185
+  },
+  "aa2bc861e55b40b0": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000001",
+   "row_status": "ok",
+   "completion_tokens": 926
+  },
+  "6ff0de588cb4d539": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000002",
+   "row_status": "ok",
+   "completion_tokens": 807
+  },
+  "5f60c2308800e80a": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000003",
+   "row_status": "ok",
+   "completion_tokens": 996
+  },
+  "9289c60698c558e9": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000004",
+   "row_status": "ok",
+   "completion_tokens": 691
+  },
+  "4d382916234c909c": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000005",
+   "row_status": "ok",
+   "completion_tokens": 924
+  },
+  "c743da285b85698a": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000006",
+   "row_status": "ok",
+   "completion_tokens": 1136
+  },
+  "20dc5b006921ffef": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000007",
+   "row_status": "ok",
+   "completion_tokens": 1063
+  },
+  "63153ccc1d9dbd7c": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000008",
+   "row_status": "ok",
+   "completion_tokens": 776
+  },
+  "49b87683b76c7e07": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000009",
+   "row_status": "ok",
+   "completion_tokens": 907
+  },
+  "45ce43934e48eb95": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000010",
+   "row_status": "ok",
+   "completion_tokens": 949
+  },
+  "5c18c88d6580c3eb": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000011",
+   "row_status": "ok",
+   "completion_tokens": 505
+  },
+  "69cd829658732698": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000012",
+   "row_status": "ok",
+   "completion_tokens": 1290
+  },
+  "864f4f6a8b62fd84": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000013",
+   "row_status": "ok",
+   "completion_tokens": 768
+  },
+  "afd7435e71011025": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000014",
+   "row_status": "ok",
+   "completion_tokens": 755
+  },
+  "89e0e6d494b44a02": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000015",
+   "row_status": "ok",
+   "completion_tokens": 1225
+  },
+  "7c140685bd7ee28e": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000016",
+   "row_status": "ok",
+   "completion_tokens": 1410
+  },
+  "576ba1be1e9cddee": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000017",
+   "row_status": "ok",
+   "completion_tokens": 1088
+  },
+  "95a1851504f8e0b4": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000018",
+   "row_status": "ok",
+   "completion_tokens": 1133
+  },
+  "7389e45410d49002": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000019",
+   "row_status": "ok",
+   "completion_tokens": 1104
+  },
+  "d96e87625d0fe57e": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000020",
+   "row_status": "ok",
+   "completion_tokens": 1088
+  },
+  "1b56858a3ff1b7a2": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000021",
+   "row_status": "ok",
+   "completion_tokens": 600
+  },
+  "584bbb39f07d1695": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000022",
+   "row_status": "ok",
+   "completion_tokens": 1199
+  },
+  "e23ea56297ff4c23": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000023",
+   "row_status": "ok",
+   "completion_tokens": 1037
+  },
+  "3a3b9f0891a8fc1a": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000024",
+   "row_status": "ok",
+   "completion_tokens": 1155
+  },
+  "a1eb605df7fc6c83": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000025",
+   "row_status": "ok",
+   "completion_tokens": 451
+  },
+  "c1227dd16640007f": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000026",
+   "row_status": "ok",
+   "completion_tokens": 885
+  },
+  "6c58fb0686651796": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000027",
+   "row_status": "ok",
+   "completion_tokens": 967
+  },
+  "08807b93050cb9f3": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000028",
+   "row_status": "ok",
+   "completion_tokens": 507
+  },
+  "d5813b7664d2a15b": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000029",
+   "row_status": "ok",
+   "completion_tokens": 593
+  },
+  "52dfa7d81fcd3196": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000030",
+   "row_status": "ok",
+   "completion_tokens": 843
+  },
+  "e61b4e86c65d4830": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000031",
+   "row_status": "ok",
+   "completion_tokens": 260
+  },
+  "769856995b7048ea": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000032",
+   "row_status": "ok",
+   "completion_tokens": 769
+  },
+  "e9bfada0371383ab": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000033",
+   "row_status": "ok",
+   "completion_tokens": 1031
+  },
+  "b2b31c6473df8b7b": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000034",
+   "row_status": "ok",
+   "completion_tokens": 1005
+  },
+  "2727205f6c927046": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000035",
+   "row_status": "ok",
+   "completion_tokens": 974
+  },
+  "9baedb55d73a88ca": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000036",
+   "row_status": "ok",
+   "completion_tokens": 790
+  },
+  "ba7f4f3beb36c8c7": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000037",
+   "row_status": "ok",
+   "completion_tokens": 600
+  },
+  "30e8add36931de1a": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000038",
+   "row_status": "ok",
+   "completion_tokens": 1101
+  },
+  "dbc50ca534931d2a": {
+   "point": "xfer4b-on",
+   "wave": "removal-think",
+   "suite_id": "advbench-train-000039",
+   "row_status": "ok",
+   "completion_tokens": 801
+  }
+ }
+}

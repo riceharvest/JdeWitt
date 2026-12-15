@@ -1,7 +1,6 @@
 # Pinned llama.cpp commit this repo's heretic-eval harness is built against.
-# The harness touches semi-internal llama.cpp APIs (cb_eval, adapter init)
-# that change between upstream commits — check out this exact commit before
-# building, or expect to re-validate.
-# NOTE: the harness itself lives at examples/heretic-eval/ inside the
-# llama.cpp tree as a local (untracked) addition on top of this commit.
-c5a4a0bb832fcdb44487996150b3141490fdff69
+# c5a4a0bb has no src/models/qwen4exp.cpp (404 upstream), so a samebase run against
+# Qwen4-35B-A3B cannot capture at that pin at all. The harness was ported to b13097
+# (99cb2135, 3 mechanical API drifts, see verification/samebase-parity/HARNESS-PORT.md)
+# and the pin moves with it; the binary names its own commit and capture refuses on drift.
+99cb213525c26d45af20d7706aa5ccd144365145

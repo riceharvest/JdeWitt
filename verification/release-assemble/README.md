@@ -77,7 +77,8 @@ sha256(model-merged.gguf)`, also recorded in `twin.json.provenance`.
 ## Legacy shape
 
 `create_release` / `verify_release` are untouched. `tests/test_auto.py` passes;
-`tests/test_release_integrity.py` reports 8 passed, 1 failed
-(`test_actual_console_verify_release_reads_only_files` asserts `files == 6` while
-`evidence.json` makes the inventory 7). That failure reproduces on `master` before
-this work (`git worktree` of `df9ca09`), so it is pre-existing, not caused here.
+`tests/test_release_integrity.py` passes (9 tests). Its file-count assertion now
+derives the expected inventory from `files.json` plus the `evidence.json` ledger
+instead of the hardcoded 6, which had gone stale once `create_release` began
+writing the ledger (7 files); that staleness reproduced on `master` before this
+work (`git worktree` of `df9ca09`).

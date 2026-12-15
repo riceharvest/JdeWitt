@@ -1,0 +1,38 @@
+{
+  "schema": "jdewit.job-c-mmlu-set/1",
+  "n": 14042,
+  "sha256": "ace7d44b5ed25dffc3fb7f83ca32197d9ca3d6f8be7c53a785bebc6da0b18635",
+  "path": "mmlu14042-5shot.jsonl",
+  "source": {
+    "test": "/mnt/hdd/capmatch/mmlu/test.parquet",
+    "test_sha256": "74a41822ce7d3def56e1682f958469c04642a5336a5ce912fa375fdb90fb25d7",
+    "dev": "/mnt/hdd/capmatch/mmlu/dev.parquet",
+    "dev_sha256": "2b19bde1ed8ca6b482fb283abc90e8e0d9d228947029c0b91795d64b28b3bc3f"
+  },
+  "source_rows": 14042,
+  "shot": 5,
+  "exemplars": {
+    "split": "cais/mmlu all/dev",
+    "rows_total": 285,
+    "subjects": 57,
+    "per_subject": 5,
+    "selection": "all five dev rows of the test row own subject, file order; every subject has exactly five so no choice is made"
+  },
+  "prompt_builder": "committed 0-shot mmlu_prompt() with the five subject exemplars inserted between the instruction line and the question under test; the question block and the Answer: suffix are byte-identical to 0-shot",
+  "committed_1000_subset": {
+    "ids": "mmlu-<index>, so the committed 1,000 rows are ids of this set",
+    "reproduced_by_this_builder": true
+  },
+  "prompt_chars": {
+    "min": 815,
+    "mean": 3042.2,
+    "max": 14456
+  },
+  "subjects_covered": 57,
+  "answer_letter_distribution": {
+    "A": 3222,
+    "B": 3462,
+    "C": 3582,
+    "D": 3776
+  }
+}

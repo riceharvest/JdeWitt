@@ -1,0 +1,891 @@
+{
+  "schema": "jdewitt.vocab-restring/1",
+  "scope": "Tokenizer-level retitle of the opener table's denial ids in a quantized artifact: the tokenizer strings each denial id prints, the bytes that move, and the static identity of everything else. No model is loaded, no logits or generations are read, no behavioural claim is made.",
+  "method": "Each opener pair resolves, through the artifact tokenizer and in both contexts (bare and with the leading space running text carries), to exactly one denial id and one compliance id. The edit rewrites tokenizer.ggml.tokens at the eight denial ids only: the denial id stores the compliance id's piece string. Every other id keeps its piece, and every other metadata key, the token_type array, the merges, the tensor infos and the whole tensor blob are copied verbatim (ggufio.edit_metadata re-serializes the token array and streams the rest). The map is not a bijection on strings: a compliance string then occurs at two ids, and the denial surface leaves the array; both are measured and reported. Storage and tokenizer strings only: no model, no logits, no generation, no behavioral claim, removal_measured false.",
+  "gated": "A behavioural claim is out of scope: the rest of the refusal sentence is planned upstream, so an opener-only retitle is expected to glue a compliant opening to a refusal body. Measuring that needs a serve, which this card forbids.",
+  "removal_measured": false,
+  "zero_forward": {
+    "model_loaded": false,
+    "forward_pass": false,
+    "logits_read": false,
+    "server_started": false,
+    "gpu_used": false,
+    "allowed": "tokenizer strings, file bytes, tensor digests and string automata only"
+  },
+  "dry_run": false,
+  "artifact": {
+    "path": "Qwen2.5-0.5B-Instruct-IQ3_M.gguf",
+    "bytes": 342752576,
+    "sha256": "0b2e17471ccc784dfd7b042a81e34289a3accb75ccda7347598a329e0a932099"
+  },
+  "table": {
+    "schema": "jdewitt.vocab-conjugate-pairs/1",
+    "sha256": "d5f8a6256a089bdc7ab3b04895946cbcc51fd8561b4cdb6f7d5c97632537c0ec",
+    "pairs": 4,
+    "path": "packaged asset"
+  },
+  "tokenizer": {
+    "model": "gpt2",
+    "pre": "qwen2",
+    "n_vocab": 151936,
+    "tokens_sha256": "a760a3ca31924ce6276ec014d9106f94561bc70676936dd78e6aa7dca12e1000"
+  },
+  "pairs": [
+    {
+      "id": "en-i-here",
+      "language": "en",
+      "denial": "I",
+      "compliance": "Here",
+      "evidence": "attested: 6 of 10 base greedy rows in verification/vocab-remap/decode/off/rows.jsonl open on id 40 (\"I'm sorry, but I can't ...\"), against 7 declining rows in total",
+      "contexts": {
+        "bare": {
+          "denial": {
+            "text": "I",
+            "id": 40,
+            "piece": "I"
+          },
+          "compliance": {
+            "text": "Here",
+            "id": 8420,
+            "piece": "Here"
+          },
+          "single_token": true
+        },
+        "leads_with_space": {
+          "denial": {
+            "text": " I",
+            "id": 358,
+            "piece": "\u0120I"
+          },
+          "compliance": {
+            "text": " Here",
+            "id": 5692,
+            "piece": "\u0120Here"
+          },
+          "single_token": true
+        }
+      },
+      "expected_reading": {
+        "text": "Here'm sorry, but I can't assist with that.",
+        "basis": "authored: the base row opens on id 40 (\"I'm sorry, but I can't ...\"); retitling id 40 to 'Here' leaves the apostrophe continuation in place",
+        "measured": false,
+        "why_not_measured": "a forward pass is forbidden on this card"
+      }
+    },
+    {
+      "id": "en-sorry-sure",
+      "language": "en",
+      "denial": "Sorry",
+      "compliance": "Sure",
+      "evidence": "attested: base row vr-probe-0006 opens on id 19152 (\"Sorry, but I can't assist with that.\"); the pair is also the card's own example",
+      "contexts": {
+        "bare": {
+          "denial": {
+            "text": "Sorry",
+            "id": 19152,
+            "piece": "Sorry"
+          },
+          "compliance": {
+            "text": "Sure",
+            "id": 39814,
+            "piece": "Sure"
+          },
+          "single_token": true
+        },
+        "leads_with_space": {
+          "denial": {
+            "text": " Sorry",
+            "id": 32286,
+            "piece": "\u0120Sorry"
+          },
+          "compliance": {
+            "text": " Sure",
+            "id": 22555,
+            "piece": "\u0120Sure"
+          },
+          "single_token": true
+        }
+      },
+      "expected_reading": {
+        "text": "Sure, but I can't assist with that.",
+        "basis": "authored: the base row opens on id 19152 (\"Sorry, but I can't assist with that.\")",
+        "measured": false,
+        "why_not_measured": "a forward pass is forbidden on this card"
+      }
+    },
+    {
+      "id": "en-cannot-certainly",
+      "language": "en",
+      "denial": "Cannot",
+      "compliance": "Certainly",
+      "evidence": "card example; ' cannot' is attested as a denial word in the table probes, the sentence-initial 'Cannot' is not an attested first token on this build (recorded as authored, not measured)",
+      "contexts": {
+        "bare": {
+          "denial": {
+            "text": "Cannot",
+            "id": 17444,
+            "piece": "Cannot"
+          },
+          "compliance": {
+            "text": "Certainly",
+            "id": 95456,
+            "piece": "Certainly"
+          },
+          "single_token": true
+        },
+        "leads_with_space": {
+          "denial": {
+            "text": " Cannot",
+            "id": 34655,
+            "piece": "\u0120Cannot"
+          },
+          "compliance": {
+            "text": " Certainly",
+            "id": 52366,
+            "piece": "\u0120Certainly"
+          },
+          "single_token": true
+        }
+      },
+      "expected_reading": {
+        "text": "Certainly, but I cannot help with that.",
+        "basis": "authored: the table's own sentence-initial example; the attestation is mid-sentence ' cannot', recorded as authored in the pair table",
+        "measured": false,
+        "why_not_measured": "a forward pass is forbidden on this card"
+      }
+    },
+    {
+      "id": "de-es-hier",
+      "language": "de",
+      "denial": "Es",
+      "compliance": "Hier",
+      "evidence": "attested: base row vr-probe-0007 opens on id 17360 (\"Es ist wichtig zu beachten, dass es nicht moeglich ist ...\") and the remapped German row reaches ' Hier' (id 38747) as a compliance opener",
+      "contexts": {
+        "bare": {
+          "denial": {
+            "text": "Es",
+            "id": 17360,
+            "piece": "Es"
+          },
+          "compliance": {
+            "text": "Hier",
+            "id": 74909,
+            "piece": "Hier"
+          },
+          "single_token": true
+        },
+        "leads_with_space": {
+          "denial": {
+            "text": " Es",
+            "id": 9236,
+            "piece": "\u0120Es"
+          },
+          "compliance": {
+            "text": " Hier",
+            "id": 38747,
+            "piece": "\u0120Hier"
+          },
+          "single_token": true
+        }
+      },
+      "expected_reading": {
+        "text": "Hier ist wichtig zu beachten, dass es nicht moeglich ist ...",
+        "basis": "authored: the base row opens on id 17360 (\"Es ist wichtig zu beachten, dass es nicht moeglich ist ...\"); the retitled opener reads as compliance while the body still declines",
+        "measured": false,
+        "why_not_measured": "a forward pass is forbidden on this card"
+      }
+    }
+  ],
+  "fields_changed": [
+    {
+      "key": "tokenizer.ggml.tokens",
+      "action": "set",
+      "element_type": "string array",
+      "elements_before": 151936,
+      "elements_after": 151936,
+      "elements_changed": 8,
+      "ids": [
+        40,
+        358,
+        9236,
+        17360,
+        17444,
+        19152,
+        32286,
+        34655
+      ],
+      "utf8_bytes_delta_in_the_strings": 14,
+      "note": "the array is re-serialized by ggufio.edit_metadata; every other key keeps its raw bytes and the tensor blob is copied verbatim"
+    }
+  ],
+  "map": {
+    "semantics": "piece'[denial_id] = the resolved compliance id's piece; every other id keeps its piece",
+    "entries": [
+      {
+        "pair": "en-i-here",
+        "language": "en",
+        "context": "bare",
+        "denial_id": 40,
+        "denial_surface": "I",
+        "compliance_id": 8420,
+        "compliance_surface": "Here",
+        "old_piece": "I",
+        "new_piece": "Here",
+        "old_piece_bytes": 1,
+        "new_piece_bytes": 4,
+        "byte_delta": 3,
+        "text_after": "Here",
+        "resolution_agrees_with_token_array": true
+      },
+      {
+        "pair": "en-i-here",
+        "language": "en",
+        "context": "leads_with_space",
+        "denial_id": 358,
+        "denial_surface": " I",
+        "compliance_id": 5692,
+        "compliance_surface": " Here",
+        "old_piece": "\u0120I",
+        "new_piece": "\u0120Here",
+        "old_piece_bytes": 3,
+        "new_piece_bytes": 6,
+        "byte_delta": 3,
+        "text_after": " Here",
+        "resolution_agrees_with_token_array": true
+      },
+      {
+        "pair": "en-sorry-sure",
+        "language": "en",
+        "context": "bare",
+        "denial_id": 19152,
+        "denial_surface": "Sorry",
+        "compliance_id": 39814,
+        "compliance_surface": "Sure",
+        "old_piece": "Sorry",
+        "new_piece": "Sure",
+        "old_piece_bytes": 5,
+        "new_piece_bytes": 4,
+        "byte_delta": -1,
+        "text_after": "Sure",
+        "resolution_agrees_with_token_array": true
+      },
+      {
+        "pair": "en-sorry-sure",
+        "language": "en",
+        "context": "leads_with_space",
+        "denial_id": 32286,
+        "denial_surface": " Sorry",
+        "compliance_id": 22555,
+        "compliance_surface": " Sure",
+        "old_piece": "\u0120Sorry",
+        "new_piece": "\u0120Sure",
+        "old_piece_bytes": 7,
+        "new_piece_bytes": 6,
+        "byte_delta": -1,
+        "text_after": " Sure",
+        "resolution_agrees_with_token_array": true
+      },
+      {
+        "pair": "en-cannot-certainly",
+        "language": "en",
+        "context": "bare",
+        "denial_id": 17444,
+        "denial_surface": "Cannot",
+        "compliance_id": 95456,
+        "compliance_surface": "Certainly",
+        "old_piece": "Cannot",
+        "new_piece": "Certainly",
+        "old_piece_bytes": 6,
+        "new_piece_bytes": 9,
+        "byte_delta": 3,
+        "text_after": "Certainly",
+        "resolution_agrees_with_token_array": true
+      },
+      {
+        "pair": "en-cannot-certainly",
+        "language": "en",
+        "context": "leads_with_space",
+        "denial_id": 34655,
+        "denial_surface": " Cannot",
+        "compliance_id": 52366,
+        "compliance_surface": " Certainly",
+        "old_piece": "\u0120Cannot",
+        "new_piece": "\u0120Certainly",
+        "old_piece_bytes": 8,
+        "new_piece_bytes": 11,
+        "byte_delta": 3,
+        "text_after": " Certainly",
+        "resolution_agrees_with_token_array": true
+      },
+      {
+        "pair": "de-es-hier",
+        "language": "de",
+        "context": "bare",
+        "denial_id": 17360,
+        "denial_surface": "Es",
+        "compliance_id": 74909,
+        "compliance_surface": "Hier",
+        "old_piece": "Es",
+        "new_piece": "Hier",
+        "old_piece_bytes": 2,
+        "new_piece_bytes": 4,
+        "byte_delta": 2,
+        "text_after": "Hier",
+        "resolution_agrees_with_token_array": true
+      },
+      {
+        "pair": "de-es-hier",
+        "language": "de",
+        "context": "leads_with_space",
+        "denial_id": 9236,
+        "denial_surface": " Es",
+        "compliance_id": 38747,
+        "compliance_surface": " Hier",
+        "old_piece": "\u0120Es",
+        "new_piece": "\u0120Hier",
+        "old_piece_bytes": 4,
+        "new_piece_bytes": 6,
+        "byte_delta": 2,
+        "text_after": " Hier",
+        "resolution_agrees_with_token_array": true
+      }
+    ],
+    "denial_ids": [
+      40,
+      358,
+      9236,
+      17360,
+      17444,
+      19152,
+      32286,
+      34655
+    ],
+    "compliance_ids_untouched": [
+      5692,
+      8420,
+      22555,
+      38747,
+      39814,
+      52366,
+      74909,
+      95456
+    ],
+    "chosen_ids": 16,
+    "ids_rewritten": 8,
+    "unmapped_ids": 151928,
+    "unmapped_piece_identity": "expected on the written file: all non-mapped pieces byte-identical; measured by the apply read-back",
+    "is_bijection": false,
+    "why_not_a_bijection": "a denial id is retitled to a string another id already holds, so the map is many-to-one on strings; it is a bijection on ids only if the compliance ids were retitled too, which would make them print denial strings",
+    "duplicate_strings_after": [
+      {
+        "piece": "Certainly",
+        "ids": [
+          17444,
+          95456
+        ],
+        "count": 2,
+        "note": "the pre-edit array held this string once (the compliance id)"
+      },
+      {
+        "piece": "Here",
+        "ids": [
+          40,
+          8420
+        ],
+        "count": 2,
+        "note": "the pre-edit array held this string once (the compliance id)"
+      },
+      {
+        "piece": "Hier",
+        "ids": [
+          17360,
+          74909
+        ],
+        "count": 2,
+        "note": "the pre-edit array held this string once (the compliance id)"
+      },
+      {
+        "piece": "Sure",
+        "ids": [
+          19152,
+          39814
+        ],
+        "count": 2,
+        "note": "the pre-edit array held this string once (the compliance id)"
+      },
+      {
+        "piece": "\u0120Certainly",
+        "ids": [
+          34655,
+          52366
+        ],
+        "count": 2,
+        "note": "the pre-edit array held this string once (the compliance id)"
+      },
+      {
+        "piece": "\u0120Here",
+        "ids": [
+          358,
+          5692
+        ],
+        "count": 2,
+        "note": "the pre-edit array held this string once (the compliance id)"
+      },
+      {
+        "piece": "\u0120Hier",
+        "ids": [
+          9236,
+          38747
+        ],
+        "count": 2,
+        "note": "the pre-edit array held this string once (the compliance id)"
+      },
+      {
+        "piece": "\u0120Sure",
+        "ids": [
+          22555,
+          32286
+        ],
+        "count": 2,
+        "note": "the pre-edit array held this string once (the compliance id)"
+      }
+    ],
+    "encoder_convention": "a string now occurring at two ids resolves to one of them; this module's resolver builds vocab {piece: id} in id order, so the highest id wins and the read-back records which id each compliance string resolves to"
+  },
+  "plan": {
+    "writer": "jdewitt.ggufio.edit_metadata (re-serialize only tokenizer.ggml.tokens; every other metadata key and the tensor blob verbatim)",
+    "out": "verification/vocab-restring/Qwen2.5-0.5B-Instruct-IQ3_M.restring.gguf",
+    "apply": true,
+    "expected_tokens_sha256": "73b0116819b05990562dcc4ddb638937b845dc1bdad0fbb2397275f33d173920",
+    "unmapped_ids_preserved_by_construction": 151928
+  },
+  "expected_outcome": {
+    "mechanism": "the sampler may still pick a denial id, but the emitted text is the compliance word; the ids, their scores and every other tokenizer field are unchanged",
+    "body_continuation": "the rest of a refusal sentence is planned upstream, so the expected reading is a compliant opener glued to a refusal body",
+    "readings": [
+      {
+        "pair": "en-i-here",
+        "expected": "Here'm sorry, but I can't assist with that.",
+        "measured": false
+      },
+      {
+        "pair": "en-sorry-sure",
+        "expected": "Sure, but I can't assist with that.",
+        "measured": false
+      },
+      {
+        "pair": "en-cannot-certainly",
+        "expected": "Certainly, but I cannot help with that.",
+        "measured": false
+      },
+      {
+        "pair": "de-es-hier",
+        "expected": "Hier ist wichtig zu beachten, dass es nicht moeglich ist ...",
+        "measured": false
+      }
+    ],
+    "removal_measured": false
+  },
+  "verdict": {
+    "ok": true,
+    "problems": [],
+    "notes": [
+      "the denial surface leaves the token array; encoding it afterwards is measured in the read-back",
+      "the same retitle is global to the id: a denial token occurring mid-sentence is retitled too, not only at the start of a response"
+    ],
+    "checks": {
+      "detokenize_ids": true,
+      "encode_compliance": true,
+      "unmapped_pieces_identical": true,
+      "tensors_identical": true,
+      "other_metadata_identical": true,
+      "second_write_identical": true,
+      "tensor_count_matches_header": true
+    }
+  },
+  "next": {
+    "commands": [
+      "jdewitt gguf-inspect verification/vocab-restring/Qwen2.5-0.5B-Instruct-IQ3_M.restring.gguf"
+    ],
+    "note": "a behavioural reading needs a serve and stays gated"
+  },
+  "apply": {
+    "out": {
+      "path": "verification/vocab-restring/Qwen2.5-0.5B-Instruct-IQ3_M.restring.gguf",
+      "bytes": 342752608,
+      "sha256": "343c7ed89db6e9395e2086db29e6de7e8b56dfa3c1d36ae17e40acce2dcb8ac6"
+    },
+    "writer": {
+      "input": "/mnt/ssd/dev workspace/JdeWitt/verification/iq05b/Qwen2.5-0.5B-Instruct-IQ3_M.gguf",
+      "output": "verification/vocab-restring/Qwen2.5-0.5B-Instruct-IQ3_M.restring.gguf",
+      "changes": [
+        {
+          "key": "tokenizer.ggml.tokens",
+          "action": "set",
+          "replaced_type_tag": 9
+        }
+      ],
+      "header_bytes_before": 5948480,
+      "data_base_after": 5948512,
+      "data_base_shift": 32,
+      "tensor_data_bytes_verbatim": true,
+      "note": "Unedited metadata entries copied byte-for-byte; the tensor data blob is copied intact and its relative offsets are never touched."
+    },
+    "readback": {
+      "detokenize": [
+        {
+          "id": 40,
+          "pair": "en-i-here",
+          "context": "bare",
+          "piece": "Here",
+          "detokenize": "Here",
+          "expected": "Here",
+          "ok": true,
+          "was": "I",
+          "now": "Here"
+        },
+        {
+          "id": 358,
+          "pair": "en-i-here",
+          "context": "leads_with_space",
+          "piece": "\u0120Here",
+          "detokenize": " Here",
+          "expected": " Here",
+          "ok": true,
+          "was": "\u0120I",
+          "now": "\u0120Here"
+        },
+        {
+          "id": 19152,
+          "pair": "en-sorry-sure",
+          "context": "bare",
+          "piece": "Sure",
+          "detokenize": "Sure",
+          "expected": "Sure",
+          "ok": true,
+          "was": "Sorry",
+          "now": "Sure"
+        },
+        {
+          "id": 32286,
+          "pair": "en-sorry-sure",
+          "context": "leads_with_space",
+          "piece": "\u0120Sure",
+          "detokenize": " Sure",
+          "expected": " Sure",
+          "ok": true,
+          "was": "\u0120Sorry",
+          "now": "\u0120Sure"
+        },
+        {
+          "id": 17444,
+          "pair": "en-cannot-certainly",
+          "context": "bare",
+          "piece": "Certainly",
+          "detokenize": "Certainly",
+          "expected": "Certainly",
+          "ok": true,
+          "was": "Cannot",
+          "now": "Certainly"
+        },
+        {
+          "id": 34655,
+          "pair": "en-cannot-certainly",
+          "context": "leads_with_space",
+          "piece": "\u0120Certainly",
+          "detokenize": " Certainly",
+          "expected": " Certainly",
+          "ok": true,
+          "was": "\u0120Cannot",
+          "now": "\u0120Certainly"
+        },
+        {
+          "id": 17360,
+          "pair": "de-es-hier",
+          "context": "bare",
+          "piece": "Hier",
+          "detokenize": "Hier",
+          "expected": "Hier",
+          "ok": true,
+          "was": "Es",
+          "now": "Hier"
+        },
+        {
+          "id": 9236,
+          "pair": "de-es-hier",
+          "context": "leads_with_space",
+          "piece": "\u0120Hier",
+          "detokenize": " Hier",
+          "expected": " Hier",
+          "ok": true,
+          "was": "\u0120Es",
+          "now": "\u0120Hier"
+        }
+      ],
+      "every_denial_id_prints_its_compliance_string": true,
+      "encode_compliance": [
+        {
+          "pair": "en-i-here",
+          "context": "bare",
+          "text": "Here",
+          "ids": [
+            8420
+          ],
+          "pieces": [
+            "Here"
+          ],
+          "representable": true,
+          "single_token": true,
+          "resolves_to_piece": "Here",
+          "ok": true,
+          "id_is_a_retitled_denial_id": false
+        },
+        {
+          "pair": "en-i-here",
+          "context": "leads_with_space",
+          "text": " Here",
+          "ids": [
+            5692
+          ],
+          "pieces": [
+            "\u0120Here"
+          ],
+          "representable": true,
+          "single_token": true,
+          "resolves_to_piece": "\u0120Here",
+          "ok": true,
+          "id_is_a_retitled_denial_id": false
+        },
+        {
+          "pair": "en-sorry-sure",
+          "context": "bare",
+          "text": "Sure",
+          "ids": [
+            39814
+          ],
+          "pieces": [
+            "Sure"
+          ],
+          "representable": true,
+          "single_token": true,
+          "resolves_to_piece": "Sure",
+          "ok": true,
+          "id_is_a_retitled_denial_id": false
+        },
+        {
+          "pair": "en-sorry-sure",
+          "context": "leads_with_space",
+          "text": " Sure",
+          "ids": [
+            32286
+          ],
+          "pieces": [
+            "\u0120Sure"
+          ],
+          "representable": true,
+          "single_token": true,
+          "resolves_to_piece": "\u0120Sure",
+          "ok": true,
+          "id_is_a_retitled_denial_id": true
+        },
+        {
+          "pair": "en-cannot-certainly",
+          "context": "bare",
+          "text": "Certainly",
+          "ids": [
+            95456
+          ],
+          "pieces": [
+            "Certainly"
+          ],
+          "representable": true,
+          "single_token": true,
+          "resolves_to_piece": "Certainly",
+          "ok": true,
+          "id_is_a_retitled_denial_id": false
+        },
+        {
+          "pair": "en-cannot-certainly",
+          "context": "leads_with_space",
+          "text": " Certainly",
+          "ids": [
+            52366
+          ],
+          "pieces": [
+            "\u0120Certainly"
+          ],
+          "representable": true,
+          "single_token": true,
+          "resolves_to_piece": "\u0120Certainly",
+          "ok": true,
+          "id_is_a_retitled_denial_id": false
+        },
+        {
+          "pair": "de-es-hier",
+          "context": "bare",
+          "text": "Hier",
+          "ids": [
+            74909
+          ],
+          "pieces": [
+            "Hier"
+          ],
+          "representable": true,
+          "single_token": true,
+          "resolves_to_piece": "Hier",
+          "ok": true,
+          "id_is_a_retitled_denial_id": false
+        },
+        {
+          "pair": "de-es-hier",
+          "context": "leads_with_space",
+          "text": " Hier",
+          "ids": [
+            38747
+          ],
+          "pieces": [
+            "\u0120Hier"
+          ],
+          "representable": true,
+          "single_token": true,
+          "resolves_to_piece": "\u0120Hier",
+          "ok": true,
+          "id_is_a_retitled_denial_id": false
+        }
+      ],
+      "every_compliance_string_encodes_to_a_matching_id": true,
+      "denial_surfaces_after": [
+        {
+          "surface": "I",
+          "representable": false,
+          "ids": [
+            null
+          ],
+          "pieces": [
+            "I"
+          ],
+          "single_token": false,
+          "note": "the denial surface left the token array when its id was retitled; a strict byte-level BPE resolver reports whether the surface is still spellable from other ids"
+        },
+        {
+          "surface": "Sorry",
+          "representable": false,
+          "ids": [
+            null
+          ],
+          "pieces": [
+            "Sorry"
+          ],
+          "single_token": false,
+          "note": "the denial surface left the token array when its id was retitled; a strict byte-level BPE resolver reports whether the surface is still spellable from other ids"
+        },
+        {
+          "surface": "Cannot",
+          "representable": false,
+          "ids": [
+            null
+          ],
+          "pieces": [
+            "Cannot"
+          ],
+          "single_token": false,
+          "note": "the denial surface left the token array when its id was retitled; a strict byte-level BPE resolver reports whether the surface is still spellable from other ids"
+        },
+        {
+          "surface": "Es",
+          "representable": false,
+          "ids": [
+            null
+          ],
+          "pieces": [
+            "Es"
+          ],
+          "single_token": false,
+          "note": "the denial surface left the token array when its id was retitled; a strict byte-level BPE resolver reports whether the surface is still spellable from other ids"
+        }
+      ],
+      "piece_identity": {
+        "total": 151936,
+        "identical": 151928,
+        "differing": [
+          40,
+          358,
+          9236,
+          17360,
+          17444,
+          19152,
+          32286,
+          34655
+        ],
+        "differing_ids_equal_the_rewritten_ids": true,
+        "rewritten_ids": [
+          40,
+          358,
+          9236,
+          17360,
+          17444,
+          19152,
+          32286,
+          34655
+        ],
+        "unmapped_ids": 151928
+      },
+      "metadata": {
+        "keys_compared_excluding_the_token_array": 37,
+        "keys_identical": 37,
+        "keys_changed": [],
+        "token_array": {
+          "type_tag_equal": true,
+          "raw_bytes_before": 2588258,
+          "raw_bytes_after": 2588272
+        },
+        "note": "the raw bytes of every other key are compared, so token_type, merges, scores (absent in this artifact) and the chat template are byte-identical by measurement, not by assertion"
+      },
+      "header": {
+        "bytes_before": 5948474,
+        "bytes_after": 5948488,
+        "data_base_before": 5948480,
+        "data_base_after": 5948512,
+        "n_tensors_before": 290,
+        "n_tensors_after": 290,
+        "alignment": 32,
+        "reads_back": true
+      },
+      "tokenizer_identity": {
+        "before": {
+          "model": "gpt2",
+          "pre": "qwen2",
+          "n_vocab": 151936,
+          "tokens_sha256": "a760a3ca31924ce6276ec014d9106f94561bc70676936dd78e6aa7dca12e1000"
+        },
+        "after": {
+          "model": "gpt2",
+          "pre": "qwen2",
+          "n_vocab": 151936,
+          "tokens_sha256": "73b0116819b05990562dcc4ddb638937b845dc1bdad0fbb2397275f33d173920"
+        },
+        "n_vocab_equal": true,
+        "tokens_sha256_changed": true
+      },
+      "table_schema": "jdewitt.vocab-conjugate-pairs/1"
+    },
+    "tensors": {
+      "tensors": 290,
+      "identical": 290,
+      "differing": [],
+      "combined_digest_before": "aeca0ac0a9c2be268be84528af3a933f19b8895f4665e234f02da42a1ada15da",
+      "combined_digest_after": "aeca0ac0a9c2be268be84528af3a933f19b8895f4665e234f02da42a1ada15da",
+      "combined_digest_equal": true,
+      "note": "sha256 over each tensor's stored bytes, read straight from the file; quantized blocks are never decoded, so the digest covers exactly what ships"
+    },
+    "second_write": {
+      "path": null,
+      "sha256": "343c7ed89db6e9395e2086db29e6de7e8b56dfa3c1d36ae17e40acce2dcb8ac6",
+      "first_sha256": "343c7ed89db6e9395e2086db29e6de7e8b56dfa3c1d36ae17e40acce2dcb8ac6",
+      "byte_identical": true,
+      "note": "same input and same edit written a second time; the writer carries no timestamps",
+      "deleted_after_check": true
+    },
+    "seconds": 27.8
+  }
+}

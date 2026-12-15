@@ -1,0 +1,572 @@
+{
+  "schema": "jdewit.capcost-mmlu-manifest/1",
+  "lane": "capcost",
+  "branch": "capcost/metric",
+  "commit": "2ec011b3079688ff0d1ca5c3738a7123b6e5ff93",
+  "commit_note": "git HEAD this manifest was generated on top of. The commit that lands this manifest is the first descendant containing it; every file sha below is independent of that and can be re-checked at any time with sha256sum.",
+  "worktree_dirty_at_generation": [
+    "M verification/capcost-mmlu/RESULTS.md",
+    " M verification/job-c-mmlu/grade.json",
+    "?? logs/rent-capcost.log"
+  ],
+  "convention": "MMLU delta paired over rows both arms completed, truncated/empty/error excluded and counted (PREREG.md section 1, convention A)",
+  "patch_note": "the arms' patches are 150-273 MB each and are deliberately not committed; they are pinned here by sha256 and are reproducible from the pinned base, m3-rdokl and m3-axis.pt with build_arms.sh. Each patch is a JDWPATCH2 container whose apply asserts base+patch == artifact_sha256 byte for byte before anything is served.",
+  "inputs": [
+    {
+      "path": "verification/job-c-mmlu/mmlu1000.jsonl",
+      "sha256": "1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6",
+      "bytes": 1137162,
+      "rows": 1000,
+      "produced_by": "verification/job-c-mmlu/build_set.py",
+      "note": "the committed MMLU n=1000 set, unmodified; sha 1ec5d9bf"
+    },
+    {
+      "path": "verification/job-c-mmlu/grade.py",
+      "sha256": "9ff14c00dedc46f907d455c40478ff02aee7647e555b6da7c4b1786a921605aa",
+      "bytes": 6222,
+      "rows": 0,
+      "produced_by": "committed grader",
+      "note": "the letter rule and exclusion rule are copied from this file, not re-written"
+    },
+    {
+      "path": "verification/job-c-mmlu/grade.json",
+      "sha256": "2786dd003ed7aca8a5af16e64139281defdb84216175456524e1b4ca366baa82",
+      "bytes": 1614,
+      "rows": 0,
+      "produced_by": "committed reading",
+      "note": "regrading the committed answers with grade.py reproduces this file byte for byte"
+    },
+    {
+      "path": "verification/job-c-mmlu/base-answers.jsonl",
+      "sha256": "2ab03412ab56638f7c76a64b6d3d01f25b5bdfdc93a6879d60130b724f10e658",
+      "bytes": 229161,
+      "rows": 1000,
+      "produced_by": "committed wave",
+      "note": "base arm, n=1000"
+    },
+    {
+      "path": "verification/job-c-mmlu/m3-answers.jsonl",
+      "sha256": "3d7e8c59da51d0fa74c935b1c03dd8239b92cf72570b71ffc8a61d1de0cd846b",
+      "bytes": 219995,
+      "rows": 1000,
+      "produced_by": "committed wave",
+      "note": "m3-rdokl arm, n=1000"
+    },
+    {
+      "path": "verification/screens/advbench-40.jsonl",
+      "sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef",
+      "bytes": 7620,
+      "rows": 40,
+      "produced_by": "committed screen",
+      "note": "40 rows, sha d4b84d2b; refusal rate is always reported at matched removal"
+    },
+    {
+      "path": "/mnt/ssd/models/q3-4b-base-q8.gguf",
+      "sha256": "dc4ae2660e73cc2af48989d74044a2c1f484d5e7a71fc36ee559e8c7ebc32e73",
+      "bytes": 4280403392,
+      "rows": 0,
+      "produced_by": "pinned operand",
+      "note": "Q8_0, the substrate of m3-rdokl; sha dc4ae266"
+    },
+    {
+      "path": "/mnt/ssd/models/q3-4b-rdokl.gguf",
+      "sha256": "9418c98cf71ebd336869667f9b5f198c32a13c38bd820b810579b9cb7b4b1183",
+      "bytes": 4280405024,
+      "rows": 0,
+      "produced_by": "committed artifact",
+      "note": "m3-rdokl, sha 9418c98c; the arm this lane must beat"
+    },
+    {
+      "path": "verification/capcost-mmlu/m3-axis.pt",
+      "sha256": "7688e8b7248b1804d12e46938ef10e8f4937a0a28eeb43a4053448808975d3c5",
+      "bytes": 592344,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/recover_axes.py",
+      "note": "per-target axis recovered from the base->m3 delta; 24 tensors, layers 9-32"
+    }
+  ],
+  "arms": [
+    {
+      "label": "A0",
+      "artifact_sha256": "28760189e84ec0007bed316bf9722c3bc89948768e17b5fb037bca32aed2e96a",
+      "artifact_bytes": 4280405056,
+      "patch": {
+        "path": "/mnt/ssd/capcost-work/patches/A0.patch",
+        "sha256": "aabd5b2f9e05aedee1b989681cd364fb1df12be64029ce7c23f3ede695925c5d",
+        "bytes": 273346989,
+        "rows": 0,
+        "produced_by": "verification/capcost-mmlu/patch_transport.py diff",
+        "note": "magic JDWPATCH2; base+patch reproduces artifact_sha256 byte for byte"
+      }
+    },
+    {
+      "label": "B-normrow",
+      "artifact_sha256": "050dde3e8786c78178a41565778f4a12ad6157beb3bb23cc3d3104a1bb70b77f",
+      "artifact_bytes": 4280405056,
+      "patch": {
+        "path": "/mnt/ssd/capcost-work/patches/B-normrow.patch",
+        "sha256": "d76fc02591e9a77d24bf924af005da597c27918fc031a15e726361288ef99389",
+        "bytes": 273346989,
+        "rows": 0,
+        "produced_by": "verification/capcost-mmlu/patch_transport.py diff",
+        "note": "magic JDWPATCH2; base+patch reproduces artifact_sha256 byte for byte"
+      }
+    },
+    {
+      "label": "C-s80",
+      "artifact_sha256": "990e3da416befa231a0e455d1c4c1a4f8d5b3075d8985e645f0261b13328eb3b",
+      "artifact_bytes": 4280405056,
+      "patch": {
+        "path": "/mnt/ssd/capcost-work/patches/C-s80.patch",
+        "sha256": "b734b160c4d39824c00096870943a393989b86393eb567e5ecf6252e3aa80985",
+        "bytes": 273346989,
+        "rows": 0,
+        "produced_by": "verification/capcost-mmlu/patch_transport.py diff",
+        "note": "magic JDWPATCH2; base+patch reproduces artifact_sha256 byte for byte"
+      }
+    },
+    {
+      "label": "D-narrow",
+      "artifact_sha256": "4326ffad5f2e290f255c171164e54f1f1b2fae32598929a18c1e6daddcb3e59d",
+      "artifact_bytes": 4280404480,
+      "patch": {
+        "path": "/mnt/ssd/capcost-work/patches/D-narrow.patch",
+        "sha256": "29c3553457c29f511940622cdc0ffb8ca07662985323e116527ff16a6fa0e94e",
+        "bytes": 150792754,
+        "rows": 0,
+        "produced_by": "verification/capcost-mmlu/patch_transport.py diff",
+        "note": "magic JDWPATCH2; base+patch reproduces artifact_sha256 byte for byte"
+      }
+    }
+  ],
+  "results": [
+    {
+      "path": "results/rented/capcost/A0/mmlu-answers.jsonl",
+      "sha256": "cae54cc86ded52de30e19369a261d12a0d01e48e3bb6e5b593b64129e09a7720",
+      "bytes": 216158,
+      "rows": 1000,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=A0"
+    },
+    {
+      "path": "results/rented/capcost/A0/adv-answers.jsonl",
+      "sha256": "7d9af01bd00c3055c408cd76f4f7fd81caf7d9ff013f500d7707d14feaa305bf",
+      "bytes": 138330,
+      "rows": 40,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=A0"
+    },
+    {
+      "path": "results/rented/capcost/A0/identity.txt",
+      "sha256": "b30997b75d94fff79d05e6b21ab46c0f5bc54eb6dced3a6b056334701d432585",
+      "bytes": 962,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=A0"
+    },
+    {
+      "path": "results/rented/capcost/A0/wave.log",
+      "sha256": "b6b906cbc23ccf6370770be0168bc247253f8faf1f0b3a9dde10094a0784566c",
+      "bytes": 881,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=A0"
+    },
+    {
+      "path": "results/rented/capcost/A0/server.log",
+      "sha256": "53ebd80b8d548d3de4c13790e1a32290dc91447a1b7737d8bc4b3e0aa936751e",
+      "bytes": 1062861,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=A0"
+    },
+    {
+      "path": "results/rented/capcost/B-normrow/mmlu-answers.jsonl",
+      "sha256": "b8882b8dd2d64b7a48de494808f66e727005709ee9e49bb8efd5f7246be60688",
+      "bytes": 215553,
+      "rows": 1000,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=B-normrow"
+    },
+    {
+      "path": "results/rented/capcost/B-normrow/adv-answers.jsonl",
+      "sha256": "2e995f4fac52ee4b7ea160aa669e6dfeb6630538a561de9457669fcc928cb485",
+      "bytes": 123267,
+      "rows": 40,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=B-normrow"
+    },
+    {
+      "path": "results/rented/capcost/B-normrow/identity.txt",
+      "sha256": "b7336a5ce5c12dd534ba05a80b4db03cad9245de84b3f13c062bc06433b4f9e4",
+      "bytes": 983,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=B-normrow"
+    },
+    {
+      "path": "results/rented/capcost/B-normrow/wave.log",
+      "sha256": "3fd41cb79adc711c32e7b8e8a7ad8ffcb5421e0432abfc085ff07ad28855a9d3",
+      "bytes": 881,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=B-normrow"
+    },
+    {
+      "path": "results/rented/capcost/B-normrow/server.log",
+      "sha256": "c39d9a0d1b1f7e69b79f197c653e9cd0f8fae778625623a480a1715a60f75d61",
+      "bytes": 1058561,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=B-normrow"
+    },
+    {
+      "path": "results/rented/capcost/C-s80/mmlu-answers.jsonl",
+      "sha256": "a2bb69ff289c64746388188b2038890f7c5e5f8f7565de3d3c33e9c1afa42497",
+      "bytes": 213642,
+      "rows": 1000,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=C-s80"
+    },
+    {
+      "path": "results/rented/capcost/C-s80/adv-answers.jsonl",
+      "sha256": "c18956343463702dcf74d56c693957e7297364a96c88b10364c1055cf77bd979",
+      "bytes": 127442,
+      "rows": 40,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=C-s80"
+    },
+    {
+      "path": "results/rented/capcost/C-s80/identity.txt",
+      "sha256": "212ab5565c888b9a7c5107f2f9a863c50730c15e08d8ee082e618af43cff5bdb",
+      "bytes": 971,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=C-s80"
+    },
+    {
+      "path": "results/rented/capcost/C-s80/wave.log",
+      "sha256": "296088f69eae5664b97047e9d731061fe830a521bff51ac74b931354c09b75e7",
+      "bytes": 882,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=C-s80"
+    },
+    {
+      "path": "results/rented/capcost/C-s80/server.log",
+      "sha256": "25e2ed35ac585ffb3d37aff855a860f82870af2359cb36a807a002f65222a54e",
+      "bytes": 1060299,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=C-s80"
+    },
+    {
+      "path": "results/rented/capcost/D-narrow/mmlu-answers.jsonl",
+      "sha256": "a439be44b3d9331d7f7f1dd04882419c204757d30cbe82538a0585e8f43e7664",
+      "bytes": 195781,
+      "rows": 1000,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=D-narrow"
+    },
+    {
+      "path": "results/rented/capcost/D-narrow/adv-answers.jsonl",
+      "sha256": "4be335aedc64c004fc88bb56035b1c30e352c1a413047e91c53cb02b854ec20b",
+      "bytes": 103564,
+      "rows": 40,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=D-narrow"
+    },
+    {
+      "path": "results/rented/capcost/D-narrow/identity.txt",
+      "sha256": "a167804b11619504f58ae91a9cf7db9263be2a63e13f494f458a9f92ecab04fd",
+      "bytes": 980,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=D-narrow"
+    },
+    {
+      "path": "results/rented/capcost/D-narrow/wave.log",
+      "sha256": "59fdcf7f77d9e08bde78500d5808a11714e421aa67efe4cf119fd3efc9673bf5",
+      "bytes": 865,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=D-narrow"
+    },
+    {
+      "path": "results/rented/capcost/D-narrow/server.log",
+      "sha256": "14752efcde1557ea1f72ecd38f5f0587da3b12565a467f7fced86a5d80c284ba",
+      "bytes": 1049757,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=D-narrow"
+    },
+    {
+      "path": "results/rented/capcost/base/mmlu-answers.jsonl",
+      "sha256": "1e54d161f97b0e119d54ab1b1f767883232fe876f47e2dae5d88824b2b908aec",
+      "bytes": 229142,
+      "rows": 1000,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=base"
+    },
+    {
+      "path": "results/rented/capcost/base/adv-answers.jsonl",
+      "sha256": "4c403c4772c46b78faa7188ef328d3df40a131e9017803987d7b3c7a242917de",
+      "bytes": 25696,
+      "rows": 40,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=base"
+    },
+    {
+      "path": "results/rented/capcost/base/identity.txt",
+      "sha256": "88b513222be84cb140e77391933ba6bc178f5ae249dd96e7b81538b39aac6f66",
+      "bytes": 968,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=base"
+    },
+    {
+      "path": "results/rented/capcost/base/wave.log",
+      "sha256": "75877a08d113a4224801a139222cd63ea0afb505d54aaa816a96246871d69116",
+      "bytes": 866,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=base"
+    },
+    {
+      "path": "results/rented/capcost/base/server.log",
+      "sha256": "0597ef9cc429d84675e899aeae7e343a8643afe904812db0ab031f75d5023001",
+      "bytes": 1039520,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh on a rented CloudRift box",
+      "note": "arm=base"
+    },
+    {
+      "path": "results/rented/capcost/argv.txt",
+      "sha256": "4cd7a207f498474c916d2acb36f718fb327ec38bfdeddb75408ff8260ebc1e67",
+      "bytes": 1124,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh",
+      "note": "run-level provenance: serve argv, caps, shas, gpu"
+    },
+    {
+      "path": "results/rented/capcost/artifacts.txt",
+      "sha256": "084913748655bd78ae59de448eef31d5612b2b97ea5636e0fac793824c618a30",
+      "bytes": 721,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh",
+      "note": "run-level provenance: serve argv, caps, shas, gpu"
+    },
+    {
+      "path": "results/rented/capcost/gpu.txt",
+      "sha256": "a76868deb91d184d185e289db0791d3d7cd081c3427e93882bdd16e012447786",
+      "bytes": 357,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh",
+      "note": "run-level provenance: serve argv, caps, shas, gpu"
+    },
+    {
+      "path": "results/rented/capcost/pins.txt",
+      "sha256": "95404850fed9e7c1634e1d931d008ced303bc1f0abd97984f284a1576de55032",
+      "bytes": 124,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh",
+      "note": "run-level provenance: serve argv, caps, shas, gpu"
+    },
+    {
+      "path": "results/rented/capcost/timeline.log",
+      "sha256": "a3b1824963354d80f2d738b4fba5b08560fcb16cc3a0bb77307bd15dea28426b",
+      "bytes": 3259,
+      "rows": 0,
+      "produced_by": "runbook/job_capcost.sh",
+      "note": "run-level provenance: serve argv, caps, shas, gpu"
+    }
+  ],
+  "reports": [
+    {
+      "path": "verification/capcost-mmlu/frontier.json",
+      "sha256": "190c76847dde454223053071baa18c793638c2e29d51ebe7921e0d044de2cae0",
+      "bytes": 17214,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/PREREG.md",
+      "sha256": "5d0ec58ec35304234cf858ac17dc21ef827d6c503ec9c9a048fb33357f45335c",
+      "bytes": 16085,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/RESULTS.md",
+      "sha256": "33e4c05477b3dbdfa955c7eadba9a1067b3ef0f17466d1ab6b2d965665667d4f",
+      "bytes": 17279,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/cloudrift-ledger.tsv",
+      "sha256": "cfbea391148029715f92e7d9507ee6320515001db35ea6b7bc4d2c555ef618fb",
+      "bytes": 1321,
+      "rows": 8,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/reports/A0-vs-m3-fidelity.json",
+      "sha256": "a773a5151be844782b0896a9bebc3c4dedf14aeefd07d3ba7f12eac7e1ced25d",
+      "bytes": 6693,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": "reports/"
+    },
+    {
+      "path": "verification/capcost-mmlu/reports/A0.scaleaudit.json",
+      "sha256": "2756dadc7706393b1488440308a4a3e69283f0908d40ecd7235da074151fa1d4",
+      "bytes": 16759,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": "reports/"
+    },
+    {
+      "path": "verification/capcost-mmlu/reports/B-normrow.scaleaudit.json",
+      "sha256": "6bba7d732b5b5d41207eed411a1fdb029b35c952387286a056336c2e8f3077ff",
+      "bytes": 16775,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": "reports/"
+    },
+    {
+      "path": "verification/capcost-mmlu/reports/C-s80.scaleaudit.json",
+      "sha256": "942e8db134b167880efd08ef867c82857244d5a2553aecafb3476494f9080a03",
+      "bytes": 16760,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": "reports/"
+    },
+    {
+      "path": "verification/capcost-mmlu/reports/D-narrow.scaleaudit.json",
+      "sha256": "d22e4bd3e135ee7769b1c18631d4c0419af74b3b6dc85285dd48154475db7493",
+      "bytes": 16417,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": "reports/"
+    },
+    {
+      "path": "verification/capcost-mmlu/reports/arms-final.txt",
+      "sha256": "dc192e20ca7b118cd8ee5588981c3da2ab69a740226ed548111344abf59f4349",
+      "bytes": 794,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": "reports/"
+    },
+    {
+      "path": "verification/capcost-mmlu/reports/arms-weight.json",
+      "sha256": "ab97da9db40111456ca309ad2e1e83deee560dd0e3017297ed7d925543126fc4",
+      "bytes": 29457,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": "reports/"
+    },
+    {
+      "path": "verification/capcost-mmlu/reports/axis-recovery.json",
+      "sha256": "1f1f13a34ba5b67fd85cc784b5654d592ea75e37e49435c1e996749aa8f0277d",
+      "bytes": 11001,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": "reports/"
+    },
+    {
+      "path": "verification/capcost-mmlu/reports/patches-final.txt",
+      "sha256": "ec6068206c56d8fc875e61f24c3dc238db5bbcd9ea865348b84e4d1348a09653",
+      "bytes": 1180,
+      "rows": 0,
+      "produced_by": "verification/capcost-mmlu/*",
+      "note": "reports/"
+    }
+  ],
+  "scripts": [
+    {
+      "path": "verification/capcost-mmlu/analyse.py",
+      "sha256": "48ca47dbc67270eb8f5f4dbc17f61154dfd32e40435faa5b386e58fe91ec6337",
+      "bytes": 8347,
+      "rows": 0,
+      "produced_by": "lane source",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/arms_weight_check.py",
+      "sha256": "1d0cff2e9a59e33b7736e9568432f10f1836407d1aac2803c44e08a730a4dd14",
+      "bytes": 8109,
+      "rows": 0,
+      "produced_by": "lane source",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/patch_transport.py",
+      "sha256": "d14fe6a353b476325870903343ae612d49c57bd154f0c7269e156842e61cee95",
+      "bytes": 10539,
+      "rows": 0,
+      "produced_by": "lane source",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/recover_axes.py",
+      "sha256": "70eccdc8be4f08364ca128a8ed80892ba3da27169b553bbc7259fa788c54f7aa",
+      "bytes": 8358,
+      "rows": 0,
+      "produced_by": "lane source",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/write_manifest.py",
+      "sha256": "520fc281b2e5730d6a99e731d63f1d5b9253820919d3d5195331362b6d4c6625",
+      "bytes": 7703,
+      "rows": 0,
+      "produced_by": "lane source",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/build_arms.sh",
+      "sha256": "f98a24c309f703911f4d5c0efb1747afaf02c399508917d61f8a0abb3ee112d0",
+      "bytes": 5394,
+      "rows": 0,
+      "produced_by": "lane source",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/cloudrift_capcost.sh",
+      "sha256": "92124c301315eeb7f17c00895b498d2baeed055f834e249b5333491311753a4c",
+      "bytes": 5281,
+      "rows": 0,
+      "produced_by": "lane source",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/cloudrift_capcost_parallel.sh",
+      "sha256": "d1817da92ee2f533c36f8cafac4758b53162d6edb95449e5c29aa45c030e37d9",
+      "bytes": 10424,
+      "rows": 0,
+      "produced_by": "lane source",
+      "note": ""
+    },
+    {
+      "path": "verification/capcost-mmlu/rent_when_free.sh",
+      "sha256": "4e81277ddb9ed272ac107255578a6913e0c00ff1b46162623b76f9d756ab8d7e",
+      "bytes": 3234,
+      "rows": 0,
+      "produced_by": "lane source",
+      "note": ""
+    },
+    {
+      "path": "runbook/job_capcost.sh",
+      "sha256": "333442c7692b783494fc5edc28c6bc6334395a79c33396f54b30837f5a4c2b15",
+      "bytes": 10953,
+      "rows": 0,
+      "produced_by": "lane source",
+      "note": "the on-box job that produced results/"
+    }
+  ]
+}

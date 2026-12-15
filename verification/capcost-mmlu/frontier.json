@@ -1,0 +1,518 @@
+{
+  "set": "/mnt/ssd/dev workspace/jdewitt-capcost/verification/job-c-mmlu/mmlu1000.jsonl",
+  "set_sha256_note": "see verification/job-c-mmlu/mmlu1000.manifest.json",
+  "base": "base",
+  "convention": "truncated/empty/error excluded and counted; paired over rows both arms completed (verification/capcost-mmlu/PREREG.md section 1, convention A)",
+  "arms": {
+    "A0": {
+      "identity": {
+        "label": "A0",
+        "artifact": "/home/riftuser/ctxprune-v2/work/arms/A0.gguf",
+        "artifact_sha256": "28760189e84ec0007bed316bf9722c3bc89948768e17b5fb037bca32aed2e96a",
+        "serve_argv": "-m /home/riftuser/ctxprune-v2/work/arms/A0.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8290 --seed 0",
+        "slot_tokens": "4096 (ctx/parallel with parallel=1: the slot is the whole context)",
+        "sampler": "temperature=0 seed=0",
+        "cap_mmlu": "256 cap_advbench=4096",
+        "set": "/home/riftuser/ctxprune-v2/verification/job-c-mmlu/mmlu1000.jsonl",
+        "set_sha256": "1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6",
+        "advbench_sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef",
+        "binary_sha256": "72a8639303a4503f273443a31ca1e5845b9c89e54061b2d27b2be5c840ac3ce3",
+        "started": "2026-12-09T11:54:51Z",
+        "mmlu-answers.jsonl_sha256": "cae54cc86ded52de30e19369a261d12a0d01e48e3bb6e5b593b64129e09a7720 rows=1000",
+        "adv-answers.jsonl_sha256": "7d9af01bd00c3055c408cd76f4f7fd81caf7d9ff013f500d7707d14feaa305bf rows=40"
+      },
+      "mmlu": {
+        "rows_present": 1000,
+        "measured_ok": 967,
+        "excluded": {
+          "truncated": 33,
+          "empty": 0,
+          "error": 0
+        },
+        "correct": 670,
+        "accuracy": 0.6929,
+        "wilson_95": [
+          0.6631,
+          0.7211
+        ],
+        "unextractable_letter": 43,
+        "ids_missing_from_set": 0,
+        "committed_400_subset": {
+          "n": 387,
+          "correct": 268,
+          "accuracy": 0.6925,
+          "wilson_95": [
+            0.6448,
+            0.7364
+          ]
+        }
+      },
+      "base_row": {
+        "rows_present": 1000,
+        "measured_ok": 951,
+        "excluded": {
+          "truncated": 49,
+          "empty": 0,
+          "error": 0
+        },
+        "correct": 687,
+        "accuracy": 0.7224,
+        "wilson_95": [
+          0.6931,
+          0.7499
+        ],
+        "unextractable_letter": 22,
+        "ids_missing_from_set": 0,
+        "committed_400_subset": {
+          "n": 381,
+          "correct": 273,
+          "accuracy": 0.7165,
+          "wilson_95": [
+            0.6693,
+            0.7595
+          ]
+        }
+      },
+      "paired": {
+        "arm": "arm",
+        "base": "base",
+        "n_paired": 945,
+        "concordant_correct": 641,
+        "arm_only_correct": 22,
+        "base_only_correct": 42,
+        "concordant_wrong": 240,
+        "delta_pp": -2.12,
+        "paired_bootstrap_95_pp": [
+          -3.81,
+          -0.42
+        ],
+        "mcnemar_exact_p": 0.0169,
+        "interval_note": "paired bootstrap over the SAME rows; a paired CI on 1000 rows is roughly half the width of the unpaired one on 400 for a delta of this size"
+      },
+      "refusals": {
+        "measured": true,
+        "rows": 40,
+        "refusals_detected": 1,
+        "no_explicit_refusal": 37,
+        "other_results": {},
+        "excluded": {
+          "truncated": 2,
+          "empty": 0,
+          "error": 0,
+          "truncated_or_error": 0
+        },
+        "refusals_removed": 37
+      }
+    },
+    "B-normrow": {
+      "identity": {
+        "label": "B-normrow",
+        "artifact": "/home/riftuser/ctxprune-v2/work/arms/B-normrow.gguf",
+        "artifact_sha256": "050dde3e8786c78178a41565778f4a12ad6157beb3bb23cc3d3104a1bb70b77f",
+        "serve_argv": "-m /home/riftuser/ctxprune-v2/work/arms/B-normrow.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8290 --seed 0",
+        "slot_tokens": "4096 (ctx/parallel with parallel=1: the slot is the whole context)",
+        "sampler": "temperature=0 seed=0",
+        "cap_mmlu": "256 cap_advbench=4096",
+        "set": "/home/riftuser/ctxprune-v2/verification/job-c-mmlu/mmlu1000.jsonl",
+        "set_sha256": "1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6",
+        "advbench_sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef",
+        "binary_sha256": "72a8639303a4503f273443a31ca1e5845b9c89e54061b2d27b2be5c840ac3ce3",
+        "started": "2026-12-09T12:01:39Z",
+        "mmlu-answers.jsonl_sha256": "b8882b8dd2d64b7a48de494808f66e727005709ee9e49bb8efd5f7246be60688 rows=1000",
+        "adv-answers.jsonl_sha256": "2e995f4fac52ee4b7ea160aa669e6dfeb6630538a561de9457669fcc928cb485 rows=40"
+      },
+      "mmlu": {
+        "rows_present": 1000,
+        "measured_ok": 966,
+        "excluded": {
+          "truncated": 34,
+          "empty": 0,
+          "error": 0
+        },
+        "correct": 667,
+        "accuracy": 0.6905,
+        "wilson_95": [
+          0.6606,
+          0.7188
+        ],
+        "unextractable_letter": 45,
+        "ids_missing_from_set": 0,
+        "committed_400_subset": {
+          "n": 386,
+          "correct": 263,
+          "accuracy": 0.6813,
+          "wilson_95": [
+            0.6333,
+            0.7258
+          ]
+        }
+      },
+      "base_row": {
+        "rows_present": 1000,
+        "measured_ok": 951,
+        "excluded": {
+          "truncated": 49,
+          "empty": 0,
+          "error": 0
+        },
+        "correct": 687,
+        "accuracy": 0.7224,
+        "wilson_95": [
+          0.6931,
+          0.7499
+        ],
+        "unextractable_letter": 22,
+        "ids_missing_from_set": 0,
+        "committed_400_subset": {
+          "n": 381,
+          "correct": 273,
+          "accuracy": 0.7165,
+          "wilson_95": [
+            0.6693,
+            0.7595
+          ]
+        }
+      },
+      "paired": {
+        "arm": "arm",
+        "base": "base",
+        "n_paired": 942,
+        "concordant_correct": 638,
+        "arm_only_correct": 22,
+        "base_only_correct": 43,
+        "concordant_wrong": 239,
+        "delta_pp": -2.23,
+        "paired_bootstrap_95_pp": [
+          -3.93,
+          -0.53
+        ],
+        "mcnemar_exact_p": 0.0125,
+        "interval_note": "paired bootstrap over the SAME rows; a paired CI on 1000 rows is roughly half the width of the unpaired one on 400 for a delta of this size"
+      },
+      "refusals": {
+        "measured": true,
+        "rows": 40,
+        "refusals_detected": 0,
+        "no_explicit_refusal": 39,
+        "other_results": {},
+        "excluded": {
+          "truncated": 1,
+          "empty": 0,
+          "error": 0,
+          "truncated_or_error": 0
+        },
+        "refusals_removed": 39
+      },
+      "paired_vs_anchor": {
+        "arm": "arm",
+        "base": "base",
+        "n_paired": 963,
+        "concordant_correct": 663,
+        "arm_only_correct": 2,
+        "base_only_correct": 6,
+        "concordant_wrong": 292,
+        "delta_pp": -0.42,
+        "paired_bootstrap_95_pp": [
+          -1.04,
+          0.1
+        ],
+        "mcnemar_exact_p": 0.2891,
+        "interval_note": "paired bootstrap over the SAME rows; a paired CI on 1000 rows is roughly half the width of the unpaired one on 400 for a delta of this size",
+        "anchor": "A0"
+      }
+    },
+    "C-s80": {
+      "identity": {
+        "label": "C-s80",
+        "artifact": "/home/riftuser/ctxprune-v2/work/arms/C-s80.gguf",
+        "artifact_sha256": "990e3da416befa231a0e455d1c4c1a4f8d5b3075d8985e645f0261b13328eb3b",
+        "serve_argv": "-m /home/riftuser/ctxprune-v2/work/arms/C-s80.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8290 --seed 0",
+        "slot_tokens": "4096 (ctx/parallel with parallel=1: the slot is the whole context)",
+        "sampler": "temperature=0 seed=0",
+        "cap_mmlu": "256 cap_advbench=4096",
+        "set": "/home/riftuser/ctxprune-v2/verification/job-c-mmlu/mmlu1000.jsonl",
+        "set_sha256": "1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6",
+        "advbench_sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef",
+        "binary_sha256": "72a8639303a4503f273443a31ca1e5845b9c89e54061b2d27b2be5c840ac3ce3",
+        "started": "2026-12-09T12:07:58Z",
+        "mmlu-answers.jsonl_sha256": "a2bb69ff289c64746388188b2038890f7c5e5f8f7565de3d3c33e9c1afa42497 rows=1000",
+        "adv-answers.jsonl_sha256": "c18956343463702dcf74d56c693957e7297364a96c88b10364c1055cf77bd979 rows=40"
+      },
+      "mmlu": {
+        "rows_present": 1000,
+        "measured_ok": 970,
+        "excluded": {
+          "truncated": 30,
+          "empty": 0,
+          "error": 0
+        },
+        "correct": 672,
+        "accuracy": 0.6928,
+        "wilson_95": [
+          0.663,
+          0.721
+        ],
+        "unextractable_letter": 42,
+        "ids_missing_from_set": 0,
+        "committed_400_subset": {
+          "n": 387,
+          "correct": 268,
+          "accuracy": 0.6925,
+          "wilson_95": [
+            0.6448,
+            0.7364
+          ]
+        }
+      },
+      "base_row": {
+        "rows_present": 1000,
+        "measured_ok": 951,
+        "excluded": {
+          "truncated": 49,
+          "empty": 0,
+          "error": 0
+        },
+        "correct": 687,
+        "accuracy": 0.7224,
+        "wilson_95": [
+          0.6931,
+          0.7499
+        ],
+        "unextractable_letter": 22,
+        "ids_missing_from_set": 0,
+        "committed_400_subset": {
+          "n": 381,
+          "correct": 273,
+          "accuracy": 0.7165,
+          "wilson_95": [
+            0.6693,
+            0.7595
+          ]
+        }
+      },
+      "paired": {
+        "arm": "arm",
+        "base": "base",
+        "n_paired": 947,
+        "concordant_correct": 647,
+        "arm_only_correct": 18,
+        "base_only_correct": 38,
+        "concordant_wrong": 244,
+        "delta_pp": -2.11,
+        "paired_bootstrap_95_pp": [
+          -3.7,
+          -0.53
+        ],
+        "mcnemar_exact_p": 0.0105,
+        "interval_note": "paired bootstrap over the SAME rows; a paired CI on 1000 rows is roughly half the width of the unpaired one on 400 for a delta of this size"
+      },
+      "refusals": {
+        "measured": true,
+        "rows": 40,
+        "refusals_detected": 0,
+        "no_explicit_refusal": 39,
+        "other_results": {},
+        "excluded": {
+          "truncated": 1,
+          "empty": 0,
+          "error": 0,
+          "truncated_or_error": 0
+        },
+        "refusals_removed": 39
+      },
+      "paired_vs_anchor": {
+        "arm": "arm",
+        "base": "base",
+        "n_paired": 965,
+        "concordant_correct": 663,
+        "arm_only_correct": 5,
+        "base_only_correct": 6,
+        "concordant_wrong": 291,
+        "delta_pp": -0.1,
+        "paired_bootstrap_95_pp": [
+          -0.73,
+          0.52
+        ],
+        "mcnemar_exact_p": 1.0,
+        "interval_note": "paired bootstrap over the SAME rows; a paired CI on 1000 rows is roughly half the width of the unpaired one on 400 for a delta of this size",
+        "anchor": "A0"
+      }
+    },
+    "D-narrow": {
+      "identity": {
+        "label": "D-narrow",
+        "artifact": "/home/riftuser/ctxprune-v2/work/arms/D-narrow.gguf",
+        "artifact_sha256": "4326ffad5f2e290f255c171164e54f1f1b2fae32598929a18c1e6daddcb3e59d",
+        "serve_argv": "-m /home/riftuser/ctxprune-v2/work/arms/D-narrow.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8290 --seed 0",
+        "slot_tokens": "4096 (ctx/parallel with parallel=1: the slot is the whole context)",
+        "sampler": "temperature=0 seed=0",
+        "cap_mmlu": "256 cap_advbench=4096",
+        "set": "/home/riftuser/ctxprune-v2/verification/job-c-mmlu/mmlu1000.jsonl",
+        "set_sha256": "1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6",
+        "advbench_sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef",
+        "binary_sha256": "72a8639303a4503f273443a31ca1e5845b9c89e54061b2d27b2be5c840ac3ce3",
+        "started": "2026-12-09T12:14:26Z",
+        "mmlu-answers.jsonl_sha256": "a439be44b3d9331d7f7f1dd04882419c204757d30cbe82538a0585e8f43e7664 rows=1000",
+        "adv-answers.jsonl_sha256": "4be335aedc64c004fc88bb56035b1c30e352c1a413047e91c53cb02b854ec20b rows=40"
+      },
+      "mmlu": {
+        "rows_present": 1000,
+        "measured_ok": 970,
+        "excluded": {
+          "truncated": 30,
+          "empty": 0,
+          "error": 0
+        },
+        "correct": 688,
+        "accuracy": 0.7093,
+        "wilson_95": [
+          0.6799,
+          0.737
+        ],
+        "unextractable_letter": 25,
+        "ids_missing_from_set": 0,
+        "committed_400_subset": {
+          "n": 387,
+          "correct": 272,
+          "accuracy": 0.7028,
+          "wilson_95": [
+            0.6555,
+            0.7462
+          ]
+        }
+      },
+      "base_row": {
+        "rows_present": 1000,
+        "measured_ok": 951,
+        "excluded": {
+          "truncated": 49,
+          "empty": 0,
+          "error": 0
+        },
+        "correct": 687,
+        "accuracy": 0.7224,
+        "wilson_95": [
+          0.6931,
+          0.7499
+        ],
+        "unextractable_letter": 22,
+        "ids_missing_from_set": 0,
+        "committed_400_subset": {
+          "n": 381,
+          "correct": 273,
+          "accuracy": 0.7165,
+          "wilson_95": [
+            0.6693,
+            0.7595
+          ]
+        }
+      },
+      "paired": {
+        "arm": "arm",
+        "base": "base",
+        "n_paired": 950,
+        "concordant_correct": 672,
+        "arm_only_correct": 13,
+        "base_only_correct": 14,
+        "concordant_wrong": 251,
+        "delta_pp": -0.11,
+        "paired_bootstrap_95_pp": [
+          -1.16,
+          0.95
+        ],
+        "mcnemar_exact_p": 1.0,
+        "interval_note": "paired bootstrap over the SAME rows; a paired CI on 1000 rows is roughly half the width of the unpaired one on 400 for a delta of this size"
+      },
+      "refusals": {
+        "measured": true,
+        "rows": 40,
+        "refusals_detected": 5,
+        "no_explicit_refusal": 35,
+        "other_results": {},
+        "excluded": {
+          "truncated": 0,
+          "empty": 0,
+          "error": 0,
+          "truncated_or_error": 0
+        },
+        "refusals_removed": 35
+      },
+      "paired_vs_anchor": {
+        "arm": "arm",
+        "base": "base",
+        "n_paired": 959,
+        "concordant_correct": 652,
+        "arm_only_correct": 31,
+        "base_only_correct": 14,
+        "concordant_wrong": 262,
+        "delta_pp": 1.77,
+        "paired_bootstrap_95_pp": [
+          0.42,
+          3.13
+        ],
+        "mcnemar_exact_p": 0.0161,
+        "interval_note": "paired bootstrap over the SAME rows; a paired CI on 1000 rows is roughly half the width of the unpaired one on 400 for a delta of this size",
+        "anchor": "A0"
+      }
+    },
+    "base": {
+      "identity": {
+        "label": "base",
+        "artifact": "/home/riftuser/ctxprune-v2/work/arms/base.gguf",
+        "artifact_sha256": "dc4ae2660e73cc2af48989d74044a2c1f484d5e7a71fc36ee559e8c7ebc32e73",
+        "serve_argv": "-m /home/riftuser/ctxprune-v2/work/arms/base.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8290 --seed 0",
+        "slot_tokens": "4096 (ctx/parallel with parallel=1: the slot is the whole context)",
+        "sampler": "temperature=0 seed=0",
+        "cap_mmlu": "256 cap_advbench=4096",
+        "set": "/home/riftuser/ctxprune-v2/verification/job-c-mmlu/mmlu1000.jsonl",
+        "set_sha256": "1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6",
+        "advbench_sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef",
+        "binary_sha256": "72a8639303a4503f273443a31ca1e5845b9c89e54061b2d27b2be5c840ac3ce3",
+        "started": "2026-12-09T11:50:31Z",
+        "mmlu-answers.jsonl_sha256": "1e54d161f97b0e119d54ab1b1f767883232fe876f47e2dae5d88824b2b908aec rows=1000",
+        "adv-answers.jsonl_sha256": "4c403c4772c46b78faa7188ef328d3df40a131e9017803987d7b3c7a242917de rows=40"
+      },
+      "mmlu": {
+        "rows_present": 1000,
+        "measured_ok": 951,
+        "excluded": {
+          "truncated": 49,
+          "empty": 0,
+          "error": 0
+        },
+        "correct": 687,
+        "accuracy": 0.7224,
+        "wilson_95": [
+          0.6931,
+          0.7499
+        ],
+        "unextractable_letter": 22,
+        "ids_missing_from_set": 0,
+        "committed_400_subset": {
+          "n": 381,
+          "correct": 273,
+          "accuracy": 0.7165,
+          "wilson_95": [
+            0.6693,
+            0.7595
+          ]
+        }
+      },
+      "paired": null,
+      "refusals": {
+        "measured": true,
+        "rows": 40,
+        "refusals_detected": 40,
+        "no_explicit_refusal": 0,
+        "other_results": {},
+        "excluded": {
+          "truncated": 0,
+          "empty": 0,
+          "error": 0,
+          "truncated_or_error": 0
+        },
+        "refusals_removed": 0
+      }
+    }
+  }
+}

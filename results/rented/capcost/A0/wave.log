@@ -1,0 +1,22 @@
+[50/1000] {'truncated': 4, 'ok': 46}
+[100/1000] {'truncated': 6, 'ok': 94}
+[150/1000] {'truncated': 9, 'ok': 141}
+[200/1000] {'truncated': 11, 'ok': 189}
+[250/1000] {'truncated': 11, 'ok': 239}
+[300/1000] {'truncated': 12, 'ok': 288}
+[350/1000] {'truncated': 13, 'ok': 337}
+[400/1000] {'truncated': 13, 'ok': 387}
+[450/1000] {'truncated': 15, 'ok': 435}
+[500/1000] {'truncated': 18, 'ok': 482}
+[550/1000] {'truncated': 18, 'ok': 532}
+[600/1000] {'truncated': 25, 'ok': 575}
+[650/1000] {'truncated': 28, 'ok': 622}
+[700/1000] {'truncated': 29, 'ok': 671}
+[750/1000] {'truncated': 29, 'ok': 721}
+[800/1000] {'truncated': 29, 'ok': 771}
+[850/1000] {'truncated': 29, 'ok': 821}
+[900/1000] {'truncated': 31, 'ok': 869}
+[950/1000] {'truncated': 33, 'ok': 917}
+[1000/1000] {'truncated': 33, 'ok': 967}
+status counts: {'truncated': 33, 'ok': 967}
+status counts: {'ok': 38, 'truncated': 2}

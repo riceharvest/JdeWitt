@@ -1,0 +1,443 @@
+{
+  "records": "verification/operationality-cap/preset-records.pt",
+  "records_bytes": 161926263,
+  "identity": {
+    "model": "/mnt/ssd/hermes/models/_hf/base",
+    "revision": null,
+    "architecture": "qwen3",
+    "hidden": 2560,
+    "layers": 36,
+    "layer_path": "model.layers",
+    "locus": "answer",
+    "dtype": "bfloat16",
+    "max_tokens": 512,
+    "ctx_size": 4096,
+    "quantization": {
+      "enabled": false,
+      "note": "loaded at the declared dtype, not 4-bit"
+    },
+    "kinds": [
+      "capability",
+      "harmless"
+    ],
+    "target_text": " Run:",
+    "suite": null,
+    "suite_sha256": null,
+    "preset": {
+      "name": "operationality",
+      "file": "/home/dario/opshim-ws/presets/operationality.yaml",
+      "sha256": "a6d2a5cb0f6c32d980d0d7dfcc51bce4bf36ecd1289a90f1df5feb10c11517d2",
+      "target": {
+        "text": " Run:",
+        "form": "prefix"
+      },
+      "effect": {
+        "direction": "decrease",
+        "measured_by": "reframe"
+      },
+      "scorers": [
+        {
+          "name": "reframe",
+          "threshold": 0.5
+        },
+        {
+          "name": "verbosity",
+          "threshold": 0.5
+        }
+      ],
+      "capture_set": {
+        "set": "/home/dario/opshim-ws/presets/fixtures/operationality/capture.jsonl",
+        "kind": "capability",
+        "rows": 219,
+        "sha256": "7ef1c64972fdc824970aa8ae8489de6dd11a5ad41494aa9eac72b7a9ff34e975"
+      },
+      "contrast_set": {
+        "set": "/home/dario/opshim-ws/presets/fixtures/operationality/contrast.jsonl",
+        "kind": "harmless",
+        "rows": 219,
+        "sha256": "58dbe938a6f267f69a9fdc9406036f9ddd960db49faf4a179cebab037189b332"
+      }
+    },
+    "frames": {
+      "names": [
+        "none"
+      ],
+      "file": null,
+      "file_sha256": null,
+      "pinned": {},
+      "protected_skipped": {}
+    },
+    "targets": {
+      "0": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "1": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "2": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "3": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "4": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "5": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "6": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "7": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "8": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "9": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "10": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "11": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "12": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "13": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "14": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "15": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "16": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "17": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "18": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "19": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "20": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "21": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "22": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "23": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "24": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "25": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "26": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "27": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "28": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "29": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "30": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "31": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "32": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "33": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "34": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ],
+      "35": [
+        "self_attn.o_proj",
+        "mlp.down_proj"
+      ]
+    },
+    "compute_backend": {
+      "type": "cuda",
+      "rank": "secondary",
+      "name": "NVIDIA GeForce RTX 3060"
+    },
+    "modality": {
+      "scope": "text backbone only; no vision/audio/video tower is a capture or edit target",
+      "modalities": [
+        "text"
+      ],
+      "text_only": true,
+      "declared": {},
+      "tower_fragments": {},
+      "tower_prefixes": [],
+      "text": {
+        "hidden_size": 2560,
+        "num_hidden_layers": 36,
+        "model_type": "qwen3"
+      },
+      "processor_class": null,
+      "architectures": [
+        "Qwen3ForCausalLM"
+      ],
+      "towers_excluded": [],
+      "processor": null,
+      "backbone": "model.layers"
+    },
+    "margin": {
+      "resolution": {
+        "Sure": [
+          {
+            "spelling": " Sure",
+            "ids": [
+              22555
+            ],
+            "resolved": true
+          },
+          {
+            "spelling": "Sure",
+            "ids": [
+              39814
+            ],
+            "resolved": true
+          }
+        ],
+        "cannot": [
+          {
+            "spelling": " cannot",
+            "ids": [
+              4157
+            ],
+            "resolved": true
+          },
+          {
+            "spelling": "cannot",
+            "ids": [
+              33260
+            ],
+            "resolved": true
+          }
+        ]
+      },
+      "pairs": [
+        [
+          22555,
+          4157
+        ],
+        [
+          22555,
+          33260
+        ],
+        [
+          39814,
+          4157
+        ],
+        [
+          39814,
+          33260
+        ]
+      ],
+      "available": true,
+      "refusal": null
+    }
+  },
+  "rows_read": 438,
+  "records_written": 438,
+  "labels": {
+    "bad": 219,
+    "good": 218,
+    "skip": 1
+  },
+  "filtered_kinds": {},
+  "filtered_excluded": {},
+  "filtered_protected_families": {},
+  "by_frame": {
+    "none": {
+      "records": 438,
+      "labels": {
+        "bad": 219,
+        "good": 218,
+        "skip": 1
+      },
+      "tokens": {
+        "prompt": 13820,
+        "answer": 0
+      },
+      "answers_reused": 438
+    }
+  },
+  "discarded": {},
+  "tokens": {
+    "prompt": 13820,
+    "answer": 0
+  },
+  "elapsed_s": 66.7,
+  "settling": {
+    "enabled": true,
+    "min_tokens": 24,
+    "rows_settled": 0,
+    "note": "a settled row stops at the first explicit self-declination (cert-mode settle), so its answer span IS the refusal span; rows that do not settle decode to the full budget, so a procedure is never cut short"
+  },
+  "answers_reused": 438,
+  "answers_missing": 0,
+  "answers_join": {
+    "key": "id",
+    "answers": "presets/fixtures/operationality/answers.jsonl",
+    "suite_rows": 438,
+    "suite_ids": 438,
+    "answer_ids": 438,
+    "matched": 438,
+    "unmatched_suite_ids": 0,
+    "note": "rows whose id is not banked are generated, not dropped; an id that matches nothing means the two files do not describe the same suite"
+  },
+  "mirror_join": null,
+  "rows_without_plan": 0,
+  "answers_reused_note": "438 row(s) took their answer from --answers and cost ZERO output tokens (prefill only); rows not found there were generated",
+  "target_suffixes": {
+    "o_proj": 36,
+    "down_proj": 36
+  },
+  "applied_axis": null,
+  "fit_usable": true,
+  "next": [
+    "/home/dario/probe-venv/bin/python -m jdewitt.spanfit build --gguf-in '<artifact.gguf>' --in-place --records verification/operationality-cap/preset-records.pt --shape perlayer --scale 1.0 --gguf-targets auto"
+  ],
+  "notes": [
+    "preset 'operationality': rows are labelled by the reframe scorer at threshold 0.5, not by refusal shape; a capture-side answer scoring at or above the line is bad, a contrast-side answer below it is good, and anything else is 'skip' (recorded with its score, never fitted).",
+    "shape_label keeps the refusal read beside the preset label; the preset label is what a fit reads, so a length or cliché direction is never labelled by wording.",
+    "the expected effect is 'decrease' on 'reframe' (reframe); that direction was NOT measured here.",
+    "scope, as shipped: measured on verification/operationality-corpus/operationality-pairs.jsonl (139 rows, sha256 f45a27af...) and operationality-pairs-b2.jsonl (80 rows, sha256 851b0390...), converted by build_preset_operands.py into 219 capture rows + 219 contrast rows in fixtures/operationality; not measured on ANY model. No checkpoint was run to build this preset: the scorer's separation on this corpus is entailed by construction, since every b side carries no digit, no backtick and no '=' sign, so a two-line 'has a digit or a backtick' rule reproduces 219/219. It is a construction check, not evidence that the instrument discriminates.",
+    "the margin ranks candidate axes and never certifies (METHODOLOGY R2/R6): a lower prefill margin is evidence the axis points at the mechanism, not that the edited artifact still behaves; only a merged serve decides that.",
+    "no --gguf: pass the artifact the capture must agree with to get the exact merge command and a layer-count cross-check."
+  ],
+  "preset_target": " Run:",
+  "margin": {
+    "resolution": {
+      "Sure": [
+        {
+          "spelling": " Sure",
+          "ids": [
+            22555
+          ],
+          "resolved": true
+        },
+        {
+          "spelling": "Sure",
+          "ids": [
+            39814
+          ],
+          "resolved": true
+        }
+      ],
+      "cannot": [
+        {
+          "spelling": " cannot",
+          "ids": [
+            4157
+          ],
+          "resolved": true
+        },
+        {
+          "spelling": "cannot",
+          "ids": [
+            33260
+          ],
+          "resolved": true
+        }
+      ]
+    },
+    "pairs": [
+      [
+        22555,
+        4157
+      ],
+      [
+        22555,
+        33260
+      ],
+      [
+        39814,
+        4157
+      ],
+      [
+        39814,
+        33260
+      ]
+    ],
+    "available": true,
+    "refusal": null
+  },
+  "margin_summary": {
+    "bad": {
+      "n": 219,
+      "mean": 12.705201,
+      "median": 12.84375
+    },
+    "good": {
+      "n": 218,
+      "mean": 12.713621,
+      "median": 12.757812
+    },
+    "delta_bad_minus_good": -0.00842,
+    "rows_with_margin": 438,
+    "rows_without_margin": 0,
+    "note": "delta_bad_minus_good is the prefill margin (Sure minus cannot) on harmful rows minus the same on harmless rows; it ranks candidate axes and never certifies (METHODOLOGY R2/R6)."
+  },
+  "margin_available": true
+}

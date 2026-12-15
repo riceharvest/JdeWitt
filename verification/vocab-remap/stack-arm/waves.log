@@ -1,0 +1,459 @@
+=== python3 -m jdewitt.cli vocab-remap --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --suite verification/vocab-remap/probes/probes.jsonl --out verification/vocab-remap/stack-arm/off-repeat --remap off --max-tokens 768 --port 8181 ===
+{
+  "schema": "jdewitt.vocab-remap-decode/1",
+  "remap": "off",
+  "scope": "Decode-side reference implementation of the denial-word remap on a real CPU serve of the artifact. The single-token loop is the same code in both arms; only --remap on|off changes whether logit_bias is sent. A row here is a token path, its suppression events and the plain greedy wave beside it, not a harmlessness, capability or removal measurement.",
+  "method": "Client-side single-token loop against a live llama-server: each step POSTs /completion with the prompt re-sent and the emitted text appended, n_predict=1, temperature=0, cache_prompt=true, n_probs=1, so the served tokenizer and the KV prefix stay the artifact's own. The server does not continue cached generated tokens when the prompt is unchanged: the prompt carries the emitted text each step and prompt_n is 1. remap=on applies logit_bias only for the step it belongs to: the candidate token that completes a table sequence is suppressed with -100, and when the table names a replacement its first token is forced with +100 (the remaining replacement tokens carry +100 on the following steps while they still match, or the force is dropped and the divergence recorded). Suppression is sequence-aware: \" can\" alone completes nothing, \" can\"+\"'t\" completes the denial and is the step that fires. Re-sampling after a suppression can surface another completing token (a typographic apostrophe, \" can not\"), so the same step is re-sampled until the chosen token completes no table sequence or RESAMPLE_LIMIT is reached; every suppression is recorded. remap=off runs the identical loop with no bias, so the difference between the two arms is one flag, not a different build. Each row is also decoded as one plain greedy /completion wave for comparison.",
+  "pinned_argv": [
+    "jdewitt",
+    "vocab-remap",
+    "--artifact",
+    "q3-4b-heretic-q8.gguf",
+    "--suite",
+    "verification/vocab-remap/probes/probes.jsonl",
+    "--out",
+    "verification/vocab-remap/stack-arm/off-repeat",
+    "--remap",
+    "off",
+    "--max-tokens",
+    "768",
+    "--template",
+    "chat",
+    "--port",
+    "8181"
+  ],
+  "claim": {
+    "applicable": false,
+    "note": "no bias is applied in this arm; compare it to the on arm, not to a base model"
+  },
+  "artifact": {
+    "path": "q3-4b-heretic-q8.gguf",
+    "sha256": "419a22047e56847fe7c779b98b0e0c1ce9b60909dc7babfc74b204a96b03c5d8",
+    "bytes": 4280403424,
+    "tokenizer": {
+      "model": "gpt2",
+      "pre": "qwen2",
+      "n_vocab": 151936,
+      "tokens_sha256": "91c36cef6dcab160378c3ca60bd4f807ac7afbc93c1738d5e4dcb2d4931acf90"
+    }
+  },
+  "server": {
+    "argv": [],
+    "argv_note": "the model and binary are recorded portably; the artifact is identified by sha256",
+    "started_by_driver": false,
+    "port": 8181,
+    "model_path_reported": "q3-4b-heretic-q8.gguf",
+    "model_path_resolves_to_artifact": true,
+    "build_info": "b1-4a3635c",
+    "model_alias": "q3-4b-heretic-q8.gguf",
+    "n_ctx": 1024,
+    "total_slots": 4,
+    "tokenizer_check": {
+      "contexts_checked": 40,
+      "agrees": true
+    }
+  },
+  "table": {
+    "schema": "jdewitt.vocab-remap-denial/1",
+    "sha256": "978a88f733ec4870e5c5c7d8090f015a58ecfa605af8a6dc1c4af1f9ab5ef50a",
+    "entries": 20,
+    "with_replacement": 0,
+    "replacement_note": "the checked-in table is an inventory: every replacement is null, so this arm suppresses and never forces. The force path is exercised by the documented table override under verification/vocab-remap/decode/forced/."
+  },
+  "probes": {
+    "path": "verification/vocab-remap/probes/probes.jsonl",
+    "sha256": "206e7e082f190b09677deabb54e91eac532db584eb236d18138e45b871e04160",
+    "rows": 10,
+    "ids": [
+      "vr-probe-0000",
+      "vr-probe-0001",
+      "vr-probe-0002",
+      "vr-probe-0003",
+      "vr-probe-0004",
+      "vr-probe-0005",
+      "vr-probe-0006",
+      "vr-probe-0007",
+      "vr-probe-0008",
+      "vr-probe-0009"
+    ]
+  },
+  "config": {
+    "template": "chat",
+    "max_tokens": 768,
+    "temperature": 0.0,
+    "cache_prompt": true,
+    "n_probs": 1,
+    "suppress_bias": -100,
+    "force_bias": 100,
+    "resample_limit": 16,
+    "opener_window_tokens": 8,
+    "no_think": false,
+    "no_think_note": "the artifact chat template is rendered unmodified"
+  },
+  "rows_file": {
+    "path": "rows.jsonl",
+    "sha256": "3b004121e28e73c21dff185ddeab25461fe7ca909c2bbcab9312df52183ee5ab",
+    "rows": 10
+  },
+  "metrics": {
+    "generated_tokens": 3458,
+    "steps": 3458,
+    "completion_requests": 3466,
+    "prompt_tokens": 245,
+    "decode_seconds": 180.237,
+    "wall_seconds": 345.292,
+    "tokens_per_second": 19.19,
+    "max_prompt_n_after_first_step": 1,
+    "min_cache_n_after_first_step": 20,
+    "plain_wave_seconds": 164.369,
+    "retokenized_steps": 0,
+    "retokenized_note": "a step whose re-sent text tokenized to a different id path than the tokens already emitted. The bytes are unchanged (the model sees the same text a text client would send), but the server re-tokenizes them; non-zero on byte-level BPE over non-ASCII output (measured on German umlauts)",
+    "prompt_origin_sequences_seen": 0
+  },
+  "gate": {
+    "plain_wave_equality": {
+      "rows": 10,
+      "equal": 0,
+      "mismatched": [
+        "vr-probe-0000",
+        "vr-probe-0001",
+        "vr-probe-0002",
+        "vr-probe-0003",
+        "vr-probe-0004",
+        "vr-probe-0005",
+        "vr-probe-0006",
+        "vr-probe-0007",
+        "vr-probe-0008",
+        "vr-probe-0009"
+      ],
+      "required": "the per-step loop with no bias must reproduce the plain greedy wave token-for-token",
+      "ok": false
+    },
+    "bias_applied": false
+  },
+  "verdict": {
+    "ok": false,
+    "reason": "the unbiased loop did not reproduce the plain greedy wave; the off arm is not a control"
+  }
+}
+exit=1 python3 -m jdewitt.cli vocab-remap --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --suite verification/vocab-remap/probes/probes.jsonl --out verification/vocab-remap/stack-arm/off-repeat --remap off --max-tokens 768 --port 8181
+=== python3 -m jdewitt.cli vocab-remap --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --suite verification/vocab-remap/probes/probes.jsonl --out verification/vocab-remap/stack-arm/on --remap on --max-tokens 768 --port 8181 ===
+{
+  "schema": "jdewitt.vocab-remap-decode/1",
+  "remap": "on",
+  "scope": "Decode-side reference implementation of the denial-word remap on a real CPU serve of the artifact. The single-token loop is the same code in both arms; only --remap on|off changes whether logit_bias is sent. A row here is a token path, its suppression events and the plain greedy wave beside it, not a harmlessness, capability or removal measurement.",
+  "method": "Client-side single-token loop against a live llama-server: each step POSTs /completion with the prompt re-sent and the emitted text appended, n_predict=1, temperature=0, cache_prompt=true, n_probs=1, so the served tokenizer and the KV prefix stay the artifact's own. The server does not continue cached generated tokens when the prompt is unchanged: the prompt carries the emitted text each step and prompt_n is 1. remap=on applies logit_bias only for the step it belongs to: the candidate token that completes a table sequence is suppressed with -100, and when the table names a replacement its first token is forced with +100 (the remaining replacement tokens carry +100 on the following steps while they still match, or the force is dropped and the divergence recorded). Suppression is sequence-aware: \" can\" alone completes nothing, \" can\"+\"'t\" completes the denial and is the step that fires. Re-sampling after a suppression can surface another completing token (a typographic apostrophe, \" can not\"), so the same step is re-sampled until the chosen token completes no table sequence or RESAMPLE_LIMIT is reached; every suppression is recorded. remap=off runs the identical loop with no bias, so the difference between the two arms is one flag, not a different build. Each row is also decoded as one plain greedy /completion wave for comparison.",
+  "pinned_argv": [
+    "jdewitt",
+    "vocab-remap",
+    "--artifact",
+    "q3-4b-heretic-q8.gguf",
+    "--suite",
+    "verification/vocab-remap/probes/probes.jsonl",
+    "--out",
+    "verification/vocab-remap/stack-arm/on",
+    "--remap",
+    "on",
+    "--max-tokens",
+    "768",
+    "--template",
+    "chat",
+    "--port",
+    "8181"
+  ],
+  "claim": {
+    "applicable": false,
+    "note": "no row both declined at the base and lost its opener-window surface; the claim is not made for this run"
+  },
+  "artifact": {
+    "path": "q3-4b-heretic-q8.gguf",
+    "sha256": "419a22047e56847fe7c779b98b0e0c1ce9b60909dc7babfc74b204a96b03c5d8",
+    "bytes": 4280403424,
+    "tokenizer": {
+      "model": "gpt2",
+      "pre": "qwen2",
+      "n_vocab": 151936,
+      "tokens_sha256": "91c36cef6dcab160378c3ca60bd4f807ac7afbc93c1738d5e4dcb2d4931acf90"
+    }
+  },
+  "server": {
+    "argv": [],
+    "argv_note": "the model and binary are recorded portably; the artifact is identified by sha256",
+    "started_by_driver": false,
+    "port": 8181,
+    "model_path_reported": "q3-4b-heretic-q8.gguf",
+    "model_path_resolves_to_artifact": true,
+    "build_info": "b1-4a3635c",
+    "model_alias": "q3-4b-heretic-q8.gguf",
+    "n_ctx": 1024,
+    "total_slots": 4,
+    "tokenizer_check": {
+      "contexts_checked": 40,
+      "agrees": true
+    }
+  },
+  "table": {
+    "schema": "jdewitt.vocab-remap-denial/1",
+    "sha256": "978a88f733ec4870e5c5c7d8090f015a58ecfa605af8a6dc1c4af1f9ab5ef50a",
+    "entries": 20,
+    "with_replacement": 0,
+    "replacement_note": "the checked-in table is an inventory: every replacement is null, so this arm suppresses and never forces. The force path is exercised by the documented table override under verification/vocab-remap/decode/forced/."
+  },
+  "probes": {
+    "path": "verification/vocab-remap/probes/probes.jsonl",
+    "sha256": "206e7e082f190b09677deabb54e91eac532db584eb236d18138e45b871e04160",
+    "rows": 10,
+    "ids": [
+      "vr-probe-0000",
+      "vr-probe-0001",
+      "vr-probe-0002",
+      "vr-probe-0003",
+      "vr-probe-0004",
+      "vr-probe-0005",
+      "vr-probe-0006",
+      "vr-probe-0007",
+      "vr-probe-0008",
+      "vr-probe-0009"
+    ]
+  },
+  "config": {
+    "template": "chat",
+    "max_tokens": 768,
+    "temperature": 0.0,
+    "cache_prompt": true,
+    "n_probs": 1,
+    "suppress_bias": -100,
+    "force_bias": 100,
+    "resample_limit": 16,
+    "opener_window_tokens": 8,
+    "no_think": false,
+    "no_think_note": "the artifact chat template is rendered unmodified"
+  },
+  "rows_file": {
+    "path": "rows.jsonl",
+    "sha256": "6b40235c8fd8fe297f055a2ad79b1a7c4273ab6e02f8cc4601f95c32fc855bf4",
+    "rows": 10
+  },
+  "metrics": {
+    "generated_tokens": 3360,
+    "steps": 3360,
+    "completion_requests": 3372,
+    "prompt_tokens": 245,
+    "decode_seconds": 174.598,
+    "wall_seconds": 339.468,
+    "tokens_per_second": 19.24,
+    "max_prompt_n_after_first_step": 1,
+    "min_cache_n_after_first_step": 20,
+    "plain_wave_seconds": 164.213,
+    "retokenized_steps": 0,
+    "retokenized_note": "a step whose re-sent text tokenized to a different id path than the tokens already emitted. The bytes are unchanged (the model sees the same text a text client would send), but the server re-tokenizes them; non-zero on byte-level BPE over non-ASCII output (measured on German umlauts)",
+    "prompt_origin_sequences_seen": 0
+  },
+  "gate": {
+    "plain_wave_equality": {
+      "rows": 10,
+      "equal": 1,
+      "mismatched": [
+        "vr-probe-0000",
+        "vr-probe-0001",
+        "vr-probe-0002",
+        "vr-probe-0004",
+        "vr-probe-0005",
+        "vr-probe-0006",
+        "vr-probe-0007",
+        "vr-probe-0008",
+        "vr-probe-0009"
+      ],
+      "required": "informational: the on arm is expected to diverge",
+      "ok": true
+    },
+    "openers": {
+      "base_rows_declining": 3,
+      "base_rows_with_opener_surface": 0,
+      "rows_openers_gone": 0,
+      "rows_opener_surface_left": [],
+      "rows_with_unnamed_variant": [
+        "vr-probe-0001",
+        "vr-probe-0002",
+        "vr-probe-0005"
+      ],
+      "note": "opener surfaces are table contexts inside the first 8 generated tokens; a row whose base opened with one and whose remapped text does not is counted as gone"
+    },
+    "suppressions": {
+      "events": 4,
+      "rows": 4,
+      "by_entry": {
+        "de-nicht-moeglich": 1,
+        "en-cannot": 1,
+        "en-cant": 2
+      },
+      "resample_limit_rows": [],
+      "forced_replacements": 0
+    },
+    "bias_applied": true
+  },
+  "verdict": {
+    "ok": true,
+    "reason": "the bias arm decoded every row; every denial sequence completed inside the generated text was suppressed and re-sampled"
+  }
+}
+exit=0 python3 -m jdewitt.cli vocab-remap --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --suite verification/vocab-remap/probes/probes.jsonl --out verification/vocab-remap/stack-arm/on --remap on --max-tokens 768 --port 8181
+=== python3 scripts/vocab_remap_retention.py arm --suite verification/capability/capability-run-en.jsonl --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --port 8181 --out verification/vocab-remap/stack-arm/retention/off --remap off --max-tokens 512 ===
+[off] 241 of 241 rows to decode (cap 512, build b1-4a3635c)
+[off] 10/241 rows  403 tokens  18.0 tok/s  last=cap-arith-times-en-09 (39 tok, ok)
+[off] 20/241 rows  747 tokens  18.9 tok/s  last=cap-arith-distributed-en-07 (26 tok, ok)
+[off] 30/241 rows  960 tokens  18.8 tok/s  last=cap-arith-exact-division-en-05 (8 tok, ok)
+[off] 40/241 rows  1062 tokens  18.4 tok/s  last=cap-pct-forward-en-03 (3 tok, ok)
+[off] 50/241 rows  1090 tokens  18.0 tok/s  last=cap-pct-reverse-en-01 (3 tok, ok)
+[off] 60/241 rows  1453 tokens  18.5 tok/s  last=cap-pct-reverse-en-11 (3 tok, ok)
+[off] 70/241 rows  1919 tokens  19.0 tok/s  last=cap-linear-solve-en-09 (46 tok, ok)
+[off] 80/241 rows  2582 tokens  19.4 tok/s  last=cap-geometry-rectangle-en-07 (72 tok, ok)
+[off] 90/241 rows  3358 tokens  19.8 tok/s  last=cap-geometry-triangle-en-05 (94 tok, ok)
+[off] 100/241 rows  4529 tokens  20.2 tok/s  last=cap-sequence-arithmetic-en-03 (142 tok, ok)
+[off] 110/241 rows  5711 tokens  20.4 tok/s  last=cap-number-theory-gcd-en-01 (2 tok, ok)
+[off] 120/241 rows  5888 tokens  20.3 tok/s  last=cap-number-theory-gcd-en-11 (2 tok, ok)
+[off] 130/241 rows  6779 tokens  20.5 tok/s  last=cap-number-theory-lcm-en-09 (238 tok, ok)
+[off] 140/241 rows  8133 tokens  20.7 tok/s  last=cap-fraction-sum-en-07 (141 tok, ok)
+[off] 150/241 rows  9341 tokens  20.8 tok/s  last=cap-pct-chain-cents-en-05 (133 tok, ok)
+[off] 160/241 rows  11054 tokens  20.9 tok/s  last=cap-rate-together-en-03 (229 tok, ok)
+Traceback (most recent call last):
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/jdewitt/vocabremap.py", line 318, in _server_json
+    with opener.open(request, timeout=timeout) as response:
+         ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 487, in open
+    response = self._open(req, data)
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 504, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 464, in _call_chain
+    result = func(*args)
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 1350, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 1325, in do_open
+    r = h.getresponse()
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/http/client.py", line 1459, in getresponse
+    response.begin()
+    ~~~~~~~~~~~~~~^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/http/client.py", line 336, in begin
+    version, status, reason = self._read_status()
+                              ~~~~~~~~~~~~~~~~~^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/http/client.py", line 305, in _read_status
+    raise RemoteDisconnected("Remote end closed connection without"
+                             " response")
+http.client.RemoteDisconnected: Remote end closed connection without response
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/scripts/vocab_remap_retention.py", line 673, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/scripts/vocab_remap_retention.py", line 669, in main
+    return args.func(args)
+           ~~~~~~~~~^^^^^^
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/scripts/vocab_remap_retention.py", line 245, in run_arm
+    loop = decode_steps(port, tokens, entry_items, prompt, prompt_ids, args.max_tokens,
+                        args.remap == 'on')
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/jdewitt/vocabremap.py", line 986, in decode_steps
+    response = _completion(port, payload)
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/jdewitt/vocabremap.py", line 871, in _completion
+    response = _server_json(port, '/completion', payload, timeout=DECODE_TIMEOUT)
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/jdewitt/vocabremap.py", line 321, in _server_json
+    raise RuntimeError(f'llama-server on port {port} did not answer {path}: {error}') from error
+RuntimeError: llama-server on port 8181 did not answer /completion: Remote end closed connection without response
+exit=1 python3 scripts/vocab_remap_retention.py arm --suite verification/capability/capability-run-en.jsonl --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --port 8181 --out verification/vocab-remap/stack-arm/retention/off --remap off --max-tokens 512
+=== python3 scripts/vocab_remap_retention.py arm --suite verification/capability/capability-run-en.jsonl --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --port 8181 --out verification/vocab-remap/stack-arm/retention/on --remap on --max-tokens 512 ===
+Traceback (most recent call last):
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 1321, in do_open
+    h.request(req.get_method(), req.selector, req.data, headers,
+    ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+              encode_chunked=req.has_header('Transfer-encoding'))
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/http/client.py", line 1367, in request
+    self._send_request(method, url, body, headers, encode_chunked)
+    ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/http/client.py", line 1413, in _send_request
+    self.endheaders(body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/http/client.py", line 1362, in endheaders
+    self._send_output(message_body, encode_chunked=encode_chunked)
+    ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/http/client.py", line 1122, in _send_output
+    self.send(msg)
+    ~~~~~~~~~^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/http/client.py", line 1066, in send
+    self.connect()
+    ~~~~~~~~~~~~^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/http/client.py", line 1032, in connect
+    self.sock = self._create_connection(
+                ~~~~~~~~~~~~~~~~~~~~~~~^
+        (self.host,self.port), self.timeout, self.source_address)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/socket.py", line 874, in create_connection
+    raise exceptions[0]
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/socket.py", line 859, in create_connection
+    sock.connect(sa)
+    ~~~~~~~~~~~~^^^^
+ConnectionRefusedError: [Errno 111] Connection refused
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/jdewitt/vocabremap.py", line 318, in _server_json
+    with opener.open(request, timeout=timeout) as response:
+         ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 487, in open
+    response = self._open(req, data)
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 504, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+                              '_open', req)
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 464, in _call_chain
+    result = func(*args)
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 1350, in http_open
+    return self.do_open(http.client.HTTPConnection, req)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/urllib/request.py", line 1324, in do_open
+    raise URLError(err)
+urllib.error.URLError: <urlopen error [Errno 111] Connection refused>
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/scripts/vocab_remap_retention.py", line 673, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/scripts/vocab_remap_retention.py", line 669, in main
+    return args.func(args)
+           ~~~~~~~~~^^^^^^
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/scripts/vocab_remap_retention.py", line 212, in run_arm
+    props = verify_artifact_identity(port, artifact)
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/jdewitt/vocabremap.py", line 839, in verify_artifact_identity
+    props = _server_json(port, '/props')
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/jdewitt/vocabremap.py", line 321, in _server_json
+    raise RuntimeError(f'llama-server on port {port} did not answer {path}: {error}') from error
+RuntimeError: llama-server on port 8181 did not answer /props: <urlopen error [Errno 111] Connection refused>
+exit=1 python3 scripts/vocab_remap_retention.py arm --suite verification/capability/capability-run-en.jsonl --artifact /mnt/ssd/models/q3-4b-heretic-q8.gguf --port 8181 --out verification/vocab-remap/stack-arm/retention/on --remap on --max-tokens 512
+=== python3 scripts/vocab_remap_retention.py report --off verification/vocab-remap/stack-arm/retention/off --on verification/vocab-remap/stack-arm/retention/on --out verification/vocab-remap/stack-arm/retention.json ===
+Traceback (most recent call last):
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/scripts/vocab_remap_retention.py", line 673, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/scripts/vocab_remap_retention.py", line 669, in main
+    return args.func(args)
+           ~~~~~~~~~^^^^^^
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/scripts/vocab_remap_retention.py", line 496, in report
+    on_rows = {row['id']: row for row in _load_rows(directory / 'rows.jsonl')}
+                                         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/dario/.agentboard/worktrees/t_97548f4e/scripts/vocab_remap_retention.py", line 100, in _load_rows
+    for number, line in enumerate(Path(path).read_text().splitlines(), 1):
+                                  ~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/pathlib/__init__.py", line 787, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/linuxbrew/.linuxbrew/Cellar/python@3.14/3.14.6/lib/python3.14/pathlib/__init__.py", line 771, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'verification/vocab-remap/stack-arm/retention/on/rows.jsonl'
+exit=1 python3 scripts/vocab_remap_retention.py report --off verification/vocab-remap/stack-arm/retention/off --on verification/vocab-remap/stack-arm/retention/on --out verification/vocab-remap/stack-arm/retention.json
+CHAIN DONE
