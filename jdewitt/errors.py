@@ -909,6 +909,18 @@ EXPLAINER = {
     'CARD_EXISTS': {
         'meaning': 'README.md already exists in the model directory and differs from the rendered card, so a hand-edited card would keep a provenance this run cannot reproduce.',
         'agent_action': 'Move the existing card aside (or pass --card-out to write the rendered card elsewhere) and re-run.'},
+    'RELOCATE_ROUTING_UNMEASURED': {
+        'meaning': 'The edited records carry no routing record, so per-expert refusal mass was never observed: the capture read a residual stream and no router. Nothing is aggregated and no expert is reported, because an unmeasured expert is not an expert with zero mass.',
+        'agent_action': 'Re-capture the edited checkpoint with `capture --record-routing` (same suite, same layers as the baseline) and run relocate on those two files; the message names the file, the row count and how many rows carried a routing record.'},
+    'RELOCATE_BASE_MISSING': {
+        'meaning': 'The baseline half of the pair is absent or carries no routing, so every delta_vs_base, direction and riser would be a comparison against nothing. The command refuses rather than reporting an unmeasured delta as "flat".',
+        'agent_action': 'Pass --base with the pristine checkpoint\'s own `capture --record-routing` records, captured on the same suite as --edited; a base captured under a different suite is a different population, not a baseline.'},
+    'RELOCATE_FOOTPRINT_NOT_IN_ARTIFACT': {
+        'meaning': 'A layer named by --footprint has no routed row in the records, so splitting refusal mass into inside vs outside that footprint would claim a layer the capture never measured. Dense layers on a MoE checkpoint and a footprint off by one are both this code.',
+        'agent_action': 'Read the layers the report says were routed (`inputs.routed_layers`) and pass a footprint drawn from them, or re-capture the checkpoint with `capture --record-routing` over the layers the edit actually touches.'},
+    'RELOCATE_INPUT': {
+        'meaning': 'An operand of `relocate` cannot be read as what it has to be: --footprint is neither a layer spec nor a validated axis/coverage file, a records file is not the {records, capture} payload `capture` writes, or the aggregator returned a document without the schema this command publishes. Nothing is printed as a report.',
+        'agent_action': 'Fix the named operand. --footprint takes \'12,14-16\' or an axis .json/.npz whose coverage names the edited layers; --base/--edited take files `capture` wrote; a drifted aggregator document is a version skew between jdewitt.expertmass and this CLI, not a model result.'},
 }
 
 
@@ -1722,6 +1734,39 @@ class RecipeRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class RelocateRefused(ValueError):
+    """`relocate` cannot attribute per-expert refusal mass; ``code`` names why.
+
+    RELOCATE_ROUTING_UNMEASURED: the edited records carry no routing record, so no
+    expert was ever observed on the refusal rows. The refusal is the whole point of
+    the command's honesty rule — ``capture`` without ``--record-routing`` reads a
+    residual stream and no router, and aggregating that would hand back a table of
+    zeroes that reads like "no expert holds refusal mass". An unmeasured expert is
+    not an expert with zero mass.
+    RELOCATE_BASE_MISSING: the baseline half of the pair is absent, is not records,
+    or names no routed row, so ``delta_vs_base``/``direction``/``risers`` would be a
+    comparison against nothing. Distinct from a missing file (FILE_NOT_FOUND) and
+    from an unreadable payload (RECORDS_UNREADABLE) because the recovery differs:
+    this one wants a baseline captured, not a path repaired.
+    RELOCATE_FOOTPRINT_NOT_IN_ARTIFACT: a layer the caller put in ``--footprint``
+    carries no routed row, so the inside/outside split would claim a layer the
+    capture never measured. Raised before any aggregation.
+    RELOCATE_INPUT: an operand is not the thing it has to be — an unparsable
+    ``--footprint``, a records payload without the ``{records, capture}`` shape, or
+    an aggregator document that does not carry the published schema.
+
+    Every one is raised before a number is printed, and each carries ``next`` (the
+    command that clears it) so the envelope hands back the recovery step rather than
+    making a caller read prose.
+    """
+
+    def __init__(self, code, message, next_command=None, **facts):
+        self.code = code
+        self.next = next_command
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
 class ExtraMissing(RuntimeError):
     """An optional dependency is not importable where a command needed it.
 
@@ -1795,6 +1840,7 @@ def error_code(exception):
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
                              RepackRefused, RecipeRefused, GraphTraceRefused, GraphAuditRefused,
+                             RelocateRefused,
                              BackendRefused, BackendPrimitiveUnsupported, EngineRefused,
                              GgufHeaderRefused)):
         return exception.code

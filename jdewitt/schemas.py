@@ -2126,6 +2126,94 @@ SCHEMAS = {
             'tokens_generated': {'type': 'integer'},
             'elapsed_s': {'type': 'number'},
             'out': {'type': 'string'}}},
+    'relocate.command.json': {
+        'description': 'relocate output contract: the per-expert refusal-mass document '
+                       '(schema jdewitt-expert-mass-v1, written by jdewitt.expertmass) plus the '
+                       'envelope this command owns — what was read and hashed for each half '
+                       '(inputs), the footprint the inside/outside split was computed against, '
+                       'the next measurements (decision, with the rule that picked one) and that '
+                       'command (next). The mass body is carried UNCHANGED and un-nested, so a '
+                       'reader looks up totals/per_expert/risers/concentration at the top level '
+                       'exactly as the aggregator defined them: totals{refusal_mass, '
+                       'inside_footprint, outside_footprint, share_outside} splits the mass the '
+                       'edit could and could not reach, per_expert[{layer,expert,mass,'
+                       'delta_vs_base,direction:rose|fell|flat,clipped}] is the per-expert table, '
+                       'risers[] carries a capped ratio rather than a fabricated one, '
+                       'concentration[] is the cumulative share, and notes[]/unmeasured[] carry '
+                       'the caveats. Only the envelope keys are required: the aggregator decides '
+                       'what its own blocks contain, and a drift there is the typed '
+                       'RELOCATE_INPUT this command raises instead of a shape this contract '
+                       'pretends to police twice.',
+        'type': 'object',
+        'required': ['schema', 'command', 'ok', 'inputs', 'footprint', 'totals', 'per_expert',
+                     'decision', 'next'],
+        'properties': {
+            'schema': {'const': 'jdewitt-expert-mass-v1'},
+            'command': {'const': 'relocate'},
+            'ok': {'type': 'boolean'},
+            'inputs': {
+                'type': 'object',
+                'required': ['base', 'edited', 'footprint', 'suite_matched'],
+                'properties': {
+                    'base': {'type': 'object', 'required': ['path', 'sha256', 'bytes', 'rows',
+                                                            'rows_routed', 'routed_layers'],
+                             'properties': {'path': {'type': 'string'},
+                                            'sha256': {'type': 'string',
+                                                       'pattern': '^[0-9a-f]{64}$'},
+                                            'bytes': {'type': 'integer'},
+                                            'rows': {'type': 'integer'},
+                                            'rows_routed': {'type': 'integer'},
+                                            'rows_without_meta': {'type': 'integer'},
+                                            'routing_sources': {'type': 'object'},
+                                            'routed_layers': {'type': 'array',
+                                                              'items': {'type': 'integer'}}}},
+                    'edited': {'type': 'object', 'required': ['path', 'sha256', 'bytes', 'rows',
+                                                              'rows_routed', 'routed_layers'],
+                               'properties': {'path': {'type': 'string'},
+                                              'sha256': {'type': 'string',
+                                                         'pattern': '^[0-9a-f]{64}$'},
+                                              'bytes': {'type': 'integer'},
+                                              'rows': {'type': 'integer'},
+                                              'rows_routed': {'type': 'integer'},
+                                              'rows_without_meta': {'type': 'integer'},
+                                              'routing_sources': {'type': 'object'},
+                                              'routed_layers': {'type': 'array',
+                                                                'items': {'type': 'integer'}}}},
+                    'footprint': {'type': 'object', 'required': ['flag', 'source', 'layers'],
+                                  'properties': {'flag': {'type': 'string', 'nullable': True},
+                                                 'source': {'enum': ['layers', 'axis', 'none']},
+                                                 'layers': {'type': 'array',
+                                                            'items': {'type': 'integer'}}}},
+                    'suite_matched': {'type': 'boolean'},
+                    'note': {'type': 'string'}}},
+            'footprint': {'type': 'object', 'required': ['layers'],
+                          'properties': {'layers': {'type': 'array',
+                                                    'items': {'type': 'integer'}},
+                                         'requested': {'type': 'object'}}},
+            'totals': {'type': 'object'},
+            'per_expert': {'type': 'array', 'items': {'type': 'object'}},
+            'risers': {'type': 'array', 'items': {'type': 'object'}},
+            'concentration': {'type': 'array', 'items': {'type': 'object'}},
+            'artifact': {'type': 'object'},
+            'notes': {'type': 'array', 'items': {'type': 'string'}},
+            'unmeasured': {'type': 'array'},
+            'decision': {
+                'type': 'object',
+                'required': ['rule', 'recommended', 'options'],
+                'properties': {
+                    'rule': {'type': 'string'},
+                    'recommended': {'enum': ['widen_footprint', 'next_checkpoint',
+                                             'verify_report']},
+                    'footprint_source': {'type': 'string'},
+                    'options': {'type': 'array', 'items': {
+                        'type': 'object', 'required': ['id', 'command', 'why', 'cost'],
+                        'properties': {'id': {'enum': ['widen_footprint', 'next_checkpoint',
+                                                       'verify_report']},
+                                       'command': {'type': 'string'},
+                                       'why': {'type': 'string'},
+                                       'cost': {'type': 'string'}}}}}},
+            'next': {'type': 'string'},
+            'out': {'type': 'string'}}},
     'presets-check.command.json': {
         'description': 'presets check output contract: whether every committed behaviour preset '
                        'validated, and each refusal with its stable code. The schema half is the '
@@ -2760,6 +2848,10 @@ EMIT_SCHEMAS = {
     'verify': 'verify.command.json',
     'gguf-revert': 'gguf-revert.command.json',
     'board': 'board.command.json',
+    # The per-expert attribution report: the one document that answers "did the edit
+    # remove refusal or move it", so its writer is gated like every other report an
+    # agent quotes as evidence.
+    'relocate': 'relocate.command.json',
     # Onboarding: the one-command flow and the preflight both hand an agent a JSON
     # it must be able to parse without reading prose, so both writers are gated.
     'quickstart': 'quickstart.command.json',
