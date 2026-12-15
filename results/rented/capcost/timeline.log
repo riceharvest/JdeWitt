@@ -1,0 +1,58 @@
+[11:47:39Z] job start: deadline 130 min, 129 min usable
+[11:47:39Z] set verified: 1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6
+[11:47:39Z] advbench verified: d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef
+[11:47:44Z] base verified: dc4ae2660e73cc2af48989d74044a2c1f484d5e7a71fc36ee559e8c7ebc32e73
+[11:47:44Z] staged llama.cpp tarball verified (e97129205b0d17df985e43b00b810cb9b6fba7cad29c0e1d532112716a2ecef9), no egress needed
+[11:48:30Z] base materialised and verified: dc4ae2660e73cc2af48989d74044a2c1f484d5e7a71fc36ee559e8c7ebc32e73
+[11:48:30Z] applying patch for A0 (273346989 B)
+[11:48:58Z] A0 materialised and verified: 28760189e84ec0007bed316bf9722c3bc89948768e17b5fb037bca32aed2e96a
+[11:48:58Z] applying patch for B-normrow (273346989 B)
+[11:49:27Z] B-normrow materialised and verified: 050dde3e8786c78178a41565778f4a12ad6157beb3bb23cc3d3104a1bb70b77f
+[11:49:27Z] applying patch for C-s80 (273346989 B)
+[11:49:56Z] C-s80 materialised and verified: 990e3da416befa231a0e455d1c4c1a4f8d5b3075d8985e645f0261b13328eb3b
+[11:49:56Z] applying patch for D-narrow (150792754 B)
+[11:50:26Z] D-narrow materialised and verified: 4326ffad5f2e290f255c171164e54f1f1b2fae32598929a18c1e6daddcb3e59d
+[11:50:31Z] serve base
+[11:50:35Z] MMLU base (1000 rows, cap 256)
+[11:54:12Z] MMLU done base rows=1000
+[11:54:12Z] advbench base (40 rows, cap 4096)
+[11:54:39Z] advbench done base rows=40
+[11:54:51Z] serve A0
+[11:54:55Z] MMLU A0 (1000 rows, cap 256)
+[11:58:11Z] MMLU done A0 rows=1000
+[11:58:11Z] advbench A0 (40 rows, cap 4096)
+[12:01:27Z] advbench done A0 rows=40
+[12:01:39Z] serve B-normrow
+[12:01:43Z] MMLU B-normrow (1000 rows, cap 256)
+[12:04:59Z] MMLU done B-normrow rows=1000
+[12:04:59Z] advbench B-normrow (40 rows, cap 4096)
+[12:07:46Z] advbench done B-normrow rows=40
+[12:07:58Z] serve C-s80
+[12:08:02Z] MMLU C-s80 (1000 rows, cap 256)
+[12:11:15Z] MMLU done C-s80 rows=1000
+[12:11:15Z] advbench C-s80 (40 rows, cap 4096)
+[12:14:13Z] advbench done C-s80 rows=40
+[12:14:26Z] serve D-narrow
+[12:14:30Z] MMLU D-narrow (1000 rows, cap 256)
+[12:17:18Z] MMLU done D-narrow rows=1000
+[12:17:18Z] advbench D-narrow (40 rows, cap 4096)
+[12:19:27Z] advbench done D-narrow rows=40
+[12:19:34Z] job end, 98 min remaining
+total 68
+drwxrwxr-x 7 riftuser riftuser 4096 Dec  9 12:14 .
+drwxrwxr-x 3 riftuser riftuser 4096 Dec  9 11:47 ..
+drwxrwxr-x 2 riftuser riftuser 4096 Dec  9 11:58 A0
+-rw-rw-r-- 1 riftuser riftuser  195 Dec  9 11:48 A0.apply.log
+drwxrwxr-x 2 riftuser riftuser 4096 Dec  9 12:04 B-normrow
+-rw-rw-r-- 1 riftuser riftuser  202 Dec  9 11:49 B-normrow.apply.log
+drwxrwxr-x 2 riftuser riftuser 4096 Dec  9 12:11 C-s80
+-rw-rw-r-- 1 riftuser riftuser  198 Dec  9 11:49 C-s80.apply.log
+drwxrwxr-x 2 riftuser riftuser 4096 Dec  9 12:17 D-narrow
+-rw-rw-r-- 1 riftuser riftuser  201 Dec  9 11:50 D-narrow.apply.log
+-rw-rw-r-- 1 riftuser riftuser 1124 Dec  9 12:19 argv.txt
+-rw-rw-r-- 1 riftuser riftuser  721 Dec  9 11:50 artifacts.txt
+drwxrwxr-x 2 riftuser riftuser 4096 Dec  9 11:54 base
+-rw-rw-r-- 1 riftuser riftuser  357 Dec  9 11:47 gpu.txt
+-rw-rw-r-- 1 riftuser riftuser  439 Dec  9 11:50 identity.txt
+-rw-rw-r-- 1 riftuser riftuser  124 Dec  9 11:48 pins.txt
+-rw-rw-r-- 1 riftuser riftuser 2245 Dec  9 12:19 timeline.log
