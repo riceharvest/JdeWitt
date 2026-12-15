@@ -69,10 +69,14 @@ def test_ara_optimizes_real_factors_is_repeatable_and_handles_neighbor_limits():
 
 
 def test_catalog_does_not_misrepresent_missing_methods_as_implemented():
+    # 'runtime' is the fourth honest status: the operator is applied at serve time from a
+    # container and nothing is committed to the weights, so calling it 'implemented' (which in
+    # this catalogue means "an edit path that writes bytes") would overclaim in the other
+    # direction. The set stays closed so a new status cannot appear without a decision here.
     catalog = method_catalog()
     for name, item in catalog['methods'].items():
-        assert item['status'] in {'implemented','researched-not-implemented'}
-        assert item['sources'] and isinstance(item['full_model_b70_verified'],bool)
+        assert item['status'] in {'implemented', 'runtime', 'researched-not-implemented'}
+        assert item['sources'] and isinstance(item['full_model_b70_verified'], bool)
 
 
 def test_som_fits_harmful_prototypes_then_centers_on_harmless_mean():

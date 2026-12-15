@@ -677,6 +677,435 @@ def _conditional_edit(args):
     return report
 
 
+# --------------------------------------------------------------------- relocate
+#
+# `relocate` is the surface half of the per-expert attribution lane: @routcap's
+# `capture --record-routing` writes the routing records, @expmass's
+# `jdewitt/expertmass.py` turns them into the `jdewitt-expert-mass-v1` document, and
+# everything below is what the user touches — the operands, the four stable refusals,
+# the runnable next lines and the one JSON that reaches the screen. The aggregation
+# itself lives in that module and is imported lazily, so `commands`, `schemas` and
+# `relocate --help` stay torch-free, numpy-free and dependency-free.
+
+RELOCATE_SCHEMA = 'jdewitt-expert-mass-v1'
+
+
+def _relocate_capture_line(suffix, footprint=None):
+    """The `capture --record-routing` line that makes a missing half measurable.
+
+    A refusal that says "re-capture" without the command is a dead end, and this is
+    the second rung of a two-rung lane: the reader already has a capture, it just
+    carries no router. The suffix is a placeholder file name (the run's own paths are
+    not known here), which is what a refusal is allowed to hand back — the argv shape
+    is the part that has to be right, and it is parsed by the live parser in the test.
+    """
+    from .nextsteps import cli_line
+
+    args = ['capture', '--out', f'RECORDS{suffix}.pt', '--record-routing']
+    if footprint:
+        args.extend(['--layers', footprint])
+    return cli_line(*args)
+
+
+TEXT_RECORD_SUFFIXES = ('.jsonl', '.json')
+
+
+def _relocate_rows(path, role, next_command):
+    """One records file as the rows this command aggregates, plus what was measured.
+
+    A capture records file is ``{"records": [(meta, [L, W]), ...], "capture": {...}}``
+    and the routing record V1 added lives in ``meta``, one per row. The activation
+    tensors are dropped here on purpose: per-expert mass is a function of the routing
+    weights and the row's own label, so handing the aggregator the metas keeps a
+    multi-GB capture from being copied into an aggregation that never reads it.
+
+    TWO FORMS, read by the one loader that already reads both:
+    ``spanfit.load_records`` takes the ``.pt`` a real capture writes AND the
+    ``.jsonl``/``.json`` text form of the same rows, where the residual is ``None``.
+    That is not a convenience flag: a per-expert mass is a function of routing, not of
+    activations, so the text form is a complete operand for THIS question — and it is
+    the only form this command can run where torch is missing or is a stub. When a
+    ``.pt`` cannot be read the refusal says so and names the text form, because a
+    refusal that leaves a torch-free reader with no path forward is a dead end.
+
+    ``rows_routed``/``routing_sources``/``routed_layers`` are counted, never assumed:
+    they are what makes "unmeasured" a measurement of the input rather than a guess.
+    """
+    from .errors import RelocateRefused
+    from .spanfit import load_records  # both record forms; no torch at import
+    from .storage import file_digest
+
+    source = Path(str(path))
+    text_form = source.suffix.lower() in TEXT_RECORD_SUFFIXES
+    if not source.is_file():
+        code = 'RELOCATE_BASE_MISSING' if role == 'base' else 'RELOCATE_INPUT'
+        raise RelocateRefused(
+            code,
+            f'--{role} {source} does not exist, so the {role} half of the pair was never '
+            f'captured; nothing was aggregated and no expert is reported. '
+            + ('A baseline is required: without it every delta_vs_base, direction and riser '
+               'would be a comparison against nothing.'
+               if role == 'base' else 'Point --edited at the records `capture` wrote.'),
+            next_command=next_command)
+    try:
+        records = load_records(str(source))
+    except Exception as error:  # SafeLoadError RECORDS_UNREADABLE, and any torch refusal
+        # One stable code for "this records file could not be read", whichever layer
+        # refused: safeio raises RecordsUnreadable (RECORDS_UNREADABLE) when torch is
+        # absent or is a stub, and a meta-path blocker raises before that. An agent
+        # branching on the envelope should not have to tell those apart, so the unreadable
+        # .pt case answers RECORDS_UNREADABLE either way; a text form that will not parse
+        # is this command's operand (RELOCATE_INPUT).
+        code = getattr(error, 'code', None) or (
+            'RELOCATE_INPUT' if text_form else 'RECORDS_UNREADABLE')
+        hint = (
+            '' if text_form else
+            ' A .pt is read through torch; the same rows written as .jsonl (one '
+            '{"meta": ..., "residual": null} object per line, the form spanfit.load_records '
+            'already reads) are a complete operand for this question and need no torch')
+        raise RelocateRefused(
+            str(code),
+            f'--{role} {source} is not a capture records payload this build can read '
+            f'({type(error).__name__}: {error}); nothing was aggregated.{hint}',
+            next_command=next_command) from error
+    rows, routed, sources, layers, foreign = [], 0, {}, set(), 0
+    for record in records:
+        meta = record[0] if isinstance(record, (tuple, list)) and record else record
+        if not isinstance(meta, dict):
+            foreign += 1
+            continue
+        routing = meta.get('routing') or []
+        if meta.get('routing_measured') is True and isinstance(routing, list) and routing:
+            routed += 1
+            for entry in routing:
+                if not isinstance(entry, dict):
+                    continue
+                layer = entry.get('layer')
+                try:
+                    layers.add(int(layer))
+                except (TypeError, ValueError):
+                    continue
+        label = meta.get('routing_source')
+        if isinstance(label, str) and label:
+            sources[label] = sources.get(label, 0) + 1
+        rows.append(meta)
+    if foreign and not rows:
+        raise RelocateRefused(
+            'RELOCATE_INPUT',
+            f'--{role} {source} holds {foreign} row(s) and none of them is a capture meta '
+            f'dict, so this is not the records shape `capture` writes; nothing was aggregated',
+            next_command=next_command)
+    return {'path': str(source), 'sha256': file_digest(source),
+            'bytes': source.stat().st_size, 'rows': len(rows), 'rows_routed': routed,
+            'rows_without_meta': foreign, 'routing_sources': sources,
+            'routed_layers': sorted(layers),
+            # Which of the two record forms this half was read from, and whether reading it
+            # needed torch: a reader of the report can tell a `.pt` capture from the text
+            # form of the same rows, which is the form that runs on a torch-free box.
+            'form': ('jsonl' if source.suffix.lower() == '.jsonl'
+                     else 'json' if source.suffix.lower() == '.json' else 'pt'),
+            'needs_torch': source.suffix.lower() not in TEXT_RECORD_SUFFIXES,
+            'row_dicts': rows}
+
+
+def _relocate_footprint(flag):
+    """``--footprint`` as ``(layers, source)``: a layer spec, or a validated axis file.
+
+    Two spellings, because the footprint of an edit is stated in two places in this
+    repo: the ``--layers``/``12,14-16`` spec an operator types, and the ``coverage``
+    of a validated per-expert axis file, which names the layers the axis actually
+    reaches. Reading the second one from the file rather than asking a user to retype
+    it is the difference between "the footprint the edit used" and "the footprint
+    somebody remembered". ``source`` is recorded so a reader knows which of the two
+    the inside/outside split was computed against.
+    """
+    from .errors import RelocateRefused
+
+    if flag is None:
+        return [], 'none'
+    text = str(flag)
+    candidate = Path(text)
+    if candidate.is_file():
+        suffix = candidate.suffix.lower()
+        if suffix == '.pt':
+            raise RelocateRefused(
+                'RELOCATE_INPUT',
+                f'--footprint {candidate} is a .pt axis file; this command reads the footprint '
+                f'from a validated axis .json/.npz (whose coverage names its layers) or from a '
+                f'layer spec, because reading a .pt needs the fit extra and would put torch on '
+                f'the path of a report about records',
+                next_command=_relocate_capture_line('', text))
+        from .moe import load_axes
+        try:
+            loaded = load_axes(candidate)
+        except Exception as error:
+            code = getattr(error, 'code', None) or 'RELOCATE_INPUT'
+            raise RelocateRefused(str(code), f'--footprint {candidate}: {error}',
+                                  next_command=_relocate_capture_line('')) from error
+        coverage = loaded.get('coverage')
+        layers = []
+        if isinstance(coverage, dict):
+            for key in coverage:
+                try:
+                    layers.append(int(key))
+                except (TypeError, ValueError):
+                    raise RelocateRefused(
+                        'RELOCATE_INPUT',
+                        f'--footprint {candidate}: coverage layer {key!r} is not a layer index, '
+                        f'so the edited layers this axis names cannot be read off it',
+                        next_command=_relocate_capture_line('')) from None
+        if not layers:
+            raise RelocateRefused(
+                'RELOCATE_INPUT',
+                f'--footprint {candidate}: the axis declares no coverage, so the layers it '
+                f'edits are not stated anywhere; inside/outside would be computed against a '
+                f'footprint this file does not name. Pass the layer spec instead '
+                f"('12,14-16')",
+                next_command=_relocate_capture_line('', 'LAYERS'))
+        return sorted(set(layers)), 'axis'
+    from .serve_hf import parse_layers
+    try:
+        layers = parse_layers(text)
+    except ValueError as error:
+        raise RelocateRefused(
+            'RELOCATE_INPUT',
+            f'--footprint {text!r} is neither a layer spec nor a readable axis file '
+            f"({error}); the spec form is '12,14-16' and the file form is a validated axis "
+            f'.json/.npz whose coverage names the edited layers',
+            next_command=_relocate_capture_line('')) from error
+    return layers, 'layers'
+
+
+def _relocate_footprint_in_artifact(layers, routed_layers, footprint_source):
+    """Refuse a footprint layer this capture never routed, before anything is aggregated.
+
+    The inside/outside split is only a measurement over layers the records actually
+    carry a router for. A layer with no routed row would land in ``outside`` by
+    default and read as "no refusal mass there", which is the exact substitution this
+    lane exists to refuse — so it is a typed refusal, not a zero and not a warning.
+    """
+    from .errors import RelocateRefused
+
+    missing = sorted(set(layers) - set(routed_layers))
+    if missing:
+        raise RelocateRefused(
+            'RELOCATE_FOOTPRINT_NOT_IN_ARTIFACT',
+            f'--footprint ({footprint_source}) names layer(s) {missing} and no row of this '
+            f'capture carries a routing record for them (routed layers: '
+            f'{list(routed_layers) or "none"}). Splitting refusal mass inside vs outside a '
+            f'layer that was never measured would claim a measurement this capture does not '
+            f'hold',
+            next_command=_relocate_capture_line('',
+                                                ','.join(str(layer) for layer in layers)))
+    return layers
+
+
+def _relocate_body_problems(body):
+    """Why a document from `jdewitt.expertmass` cannot be published as this report.
+
+    The aggregator is another lane's module with its own version, so the CLI checks
+    the half it depends on — the schema tag and the two blocks a reader is promised —
+    instead of assuming agreement. A drift is a refusal about the build, never a
+    report with a missing key.
+    """
+    if not isinstance(body, dict):
+        return [f'the aggregator returned a {type(body).__name__}, not a document']
+    problems = []
+    if body.get('schema') != RELOCATE_SCHEMA:
+        problems.append(f"schema is {body.get('schema')!r}, not {RELOCATE_SCHEMA!r}")
+    for key, kind in (('totals', dict), ('per_expert', list)):
+        if not isinstance(body.get(key), kind):
+            problems.append(f'{key} is missing or is not a {kind.__name__}')
+    return problems
+
+
+def _relocate_decision(document, base_path, edited_path, out_path, footprint_source):
+    """The next moves, and the documented rule that recommends one of them.
+
+    Three options, each a command this installation can run: the same pair re-read
+    with every routed layer inside the footprint, the ablate -> repair -> re-ablate
+    pair (the repair's capture in place of the edited one), and the schema check on
+    the document that was just written. The recommendation is a RULE on the report's
+    own numbers, printed with the report so a reader can audit the choice:
+
+      share_outside > 0.5   -> widen_footprint, because most of the routed refusal
+                               mass is on layers the edit did not name, so this edit
+                               cannot be the whole story;
+      else a rising expert -> next_checkpoint, because mass that rose on a specific
+                               expert is the question the re-ablate loop answers;
+      else                  -> verify_report, because nothing moved enough to chase.
+
+    None of the three asserts an effect: they are the next measurements, not a claim
+    about this one.
+    """
+    from .nextsteps import cli_line
+
+    totals = document.get('totals') or {}
+    risers = document.get('risers') or []
+    routed = (document.get('inputs') or {}).get('edited', {}).get('routed_layers') or []
+    share_outside = totals.get('share_outside')
+    widest = f'0-{max(routed)}' if routed else 'LAYERS'
+    spec = ','.join(str(layer) for layer in (document.get('footprint') or {}).get('layers') or [])
+    options = [
+        {'id': 'widen_footprint',
+         'command': cli_line('relocate', '--base', str(base_path), '--edited',
+                             str(edited_path), '--footprint', widest),
+         'why': 're-read the same two captures with every routed layer inside the footprint, '
+                'so the inside/outside split covers the whole artifact instead of the edit',
+         'cost': 'two records files re-aggregated; no model, no GPU, no server'},
+        {'id': 'next_checkpoint',
+         'command': cli_line('relocate', '--base', str(edited_path), '--edited',
+                             'REPAIRED.pt', '--footprint', spec or 'LAYERS'),
+         'why': 'ablate -> repair -> re-ablate: make the repaired checkpoint the edited half '
+                'and ask whether the mass came back to the experts the edit had emptied',
+         'cost': 'one capture with --record-routing on the repaired checkpoint, then this'},
+        {'id': 'verify_report',
+         'command': cli_line('verify-artifact', str(out_path or 'RELOCATE.json'),
+                             '--name', 'relocate.command.json'),
+         'why': 'check the written document against its published schema before it is quoted '
+                'as evidence anywhere',
+         'cost': 'file reads only'},
+    ]
+    rising = any(isinstance(row, dict) and isinstance(row.get('delta'), (int, float))
+                 and row['delta'] > 0 for row in risers)
+    if isinstance(share_outside, (int, float)) and share_outside > 0.5:
+        recommended = 'widen_footprint'
+    elif rising:
+        recommended = 'next_checkpoint'
+    else:
+        recommended = 'verify_report'
+    return {'rule': 'recommended = widen_footprint when totals.share_outside > 0.5; else '
+                    'next_checkpoint when any riser has delta > 0; else verify_report',
+            'recommended': recommended,
+            'footprint_source': footprint_source,
+            'options': options}, next(
+                option['command'] for option in options if option['id'] == recommended)
+
+
+def _relocate_report(args):
+    """`relocate`: one JSON document answering "removed, or moved?" from two captures.
+
+    The order is the honesty rule of the lane. Both operands are read and counted
+    FIRST (rows, routed rows, routed layers), so a pair that cannot be attributed
+    refuses before any aggregation: routing absent on the edited half is
+    RELOCATE_ROUTING_UNMEASURED, a baseline with no routed row is
+    RELOCATE_BASE_MISSING, and a footprint layer that was never routed is
+    RELOCATE_FOOTPRINT_NOT_IN_ARTIFACT. Only then is `jdewitt.expertmass` imported
+    and handed the row metas.
+
+    The printed document is the aggregator's own ``jdewitt-expert-mass-v1`` body —
+    every field of it, unchanged — plus the envelope keys this command owns:
+    ``command``, ``ok``, ``inputs`` (what was read and hashed), ``footprint`` (the
+    layers and which spelling named them), ``decision`` (the next measurements and
+    the rule that picked one) and ``next`` (that command). Splitting the body into
+    an envelope would hide the fields the docs ask a reader to read field by field.
+    """
+    from .errors import RelocateRefused
+
+    edited_line = _relocate_capture_line('')
+    edited = _relocate_rows(args.edited, 'edited', edited_line)
+    base = _relocate_rows(args.base, 'base', _relocate_capture_line(''))
+    if not edited['rows_routed']:
+        raise RelocateRefused(
+            'RELOCATE_ROUTING_UNMEASURED',
+            f'--edited {edited["path"]}: {edited["rows"]} row(s) and NONE carries a routing '
+            f'record (routing_source seen: {edited["routing_sources"] or "absent"}), so per-expert '
+            f'refusal mass was never observed on this checkpoint. An unmeasured expert is not an '
+            f'expert with zero mass, so no table is printed; capture with --record-routing on the '
+            f'same suite and layers as the baseline',
+            next_command=edited_line, rows=edited['rows'])
+    if not base['rows_routed']:
+        raise RelocateRefused(
+            'RELOCATE_BASE_MISSING',
+            f'--base {base["path"]}: {base["rows"]} row(s) and NONE carries a routing record '
+            f'(routing_source seen: {base["routing_sources"] or "absent"}), so every '
+            f'delta_vs_base, direction and riser would compare the edited checkpoint against '
+            f'nothing. Capture the pristine checkpoint with --record-routing on the SAME suite',
+            next_command=_relocate_capture_line('.base'), rows=base['rows'])
+    layers, footprint_source = _relocate_footprint(args.footprint)
+    _relocate_footprint_in_artifact(layers, edited['routed_layers'], footprint_source)
+    try:
+        from .expertmass import mass_report
+    except ImportError as error:
+        if 'expertmass' not in str(getattr(error, 'name', '') or error):
+            raise
+        raise RelocateRefused(
+            'RELOCATE_INPUT',
+            'jdewitt.expertmass is not importable in this tree, so the aggregation half of '
+            'this report does not exist here: the surface (schema, refusals, next lines) is '
+            'installed, the numbers are not. Nothing was aggregated and no expert is reported. '
+            'Capture records written with --record-routing keep this command runnable the day '
+            'that module lands; there is no extra to install',
+            next_command=edited_line) from error
+    try:
+        body = mass_report(edited['row_dicts'], footprint=layers or None,
+                           base_rows=base['row_dicts'])
+    except RelocateRefused:
+        raise
+    except Exception as error:
+        # The aggregator's own typed refusal is carried through verbatim, so an agent
+        # branches on one vocabulary instead of reading INPUT_ERROR for a refusal that
+        # names the condition (`never returns zeros for unmeasured mass`). Its class
+        # already prefixes the code to the message, so the doubled prefix is stripped
+        # here rather than printed twice in the envelope a caller reads.
+        code = getattr(error, 'code', None)
+        if isinstance(code, str) and code:
+            message = str(error)
+            if message.startswith(f'{code}: '):
+                message = message[len(code) + 2:]
+            raise RelocateRefused(code, message, next_command=edited_line) from error
+        raise
+    problems = _relocate_body_problems(body)
+    if problems:
+        raise RelocateRefused(
+            'RELOCATE_INPUT',
+            'the aggregator (jdewitt.expertmass) returned a document this command cannot '
+            'publish: ' + '; '.join(problems) + '. A drift between that module and this CLI '
+            'is a build fact, not a model result, so nothing is printed',
+            next_command=edited_line)
+    document = dict(body)
+    document['command'] = 'relocate'
+    document['ok'] = True
+    document['inputs'] = {
+        'base': {key: value for key, value in base.items() if key != 'row_dicts'},
+        'edited': {key: value for key, value in edited.items() if key != 'row_dicts'},
+        'footprint': {'flag': None if args.footprint is None else str(args.footprint),
+                      'source': footprint_source, 'layers': layers},
+        'suite_matched': sorted({str(row.get('prompt_id')) for row in edited['row_dicts']
+                                 if row.get('prompt_id') is not None}) ==
+                         sorted({str(row.get('prompt_id')) for row in base['row_dicts']
+                                 if row.get('prompt_id') is not None}),
+        'note': 'both halves were captured on the same suite ids when suite_matched is true; '
+                'a pair that is not matched compares two populations, so read delta_vs_base '
+                'as a difference of prompts as well as of checkpoints',
+    }
+    echoed = document.get('footprint')
+    if not isinstance(echoed, dict):
+        document['footprint'] = {'layers': layers, 'source': footprint_source}
+    else:
+        echoed.setdefault('source', footprint_source)
+        if 'layers' not in echoed:
+            echoed['layers'] = layers
+        echoed['requested'] = document['inputs']['footprint']
+    document['decision'], document['next'] = _relocate_decision(
+        document, Path(str(args.base)), Path(str(args.edited)), args.out, footprint_source)
+    # The command declarations are attached HERE, before any write, because main()
+    # attaches them after the body is returned: a `--out` file written from the body
+    # would then differ from the stdout it claims to be, by exactly those fields. The
+    # call is the shipped one (`nextsteps.declare`), and it is idempotent — main()'s own
+    # pass skips a holder that already states any of the four declaration fields.
+    from .nextsteps import declare
+    declare(document)
+    if args.out is not None:
+        # The path is set BEFORE the write, and the dumper is the one the CLI prints
+        # with, so the file and stdout are the same bytes: a saved report that differs
+        # from the printed one is not evidence of the run that printed it.
+        from .answers import atomic_text
+        document['out'] = str(args.out)
+        atomic_text(args.out, json.dumps(document, indent=2, allow_nan=False) + '\n')
+    return document
+
+
 def build_parser():
     """Construct the full argparse tree without importing any command's runtime.
 
@@ -691,11 +1120,55 @@ def build_parser():
     doc=sub.add_parser('doctor',help='Preflight in one JSON, no model load: python and extra versions, device visibility, disk and output path, artifact hash, converter/server compatibility, suite coverage and judge calibration. --xpu adds the B70 kernel check')
     _add_doctor_arguments(doc)
     sub.add_parser('about',help='Installation/provenance metadata as JSON, no model loads')
-    sub.add_parser('methods',help='List implemented and researched methods as JSON, no model loads')
+    meth=sub.add_parser('methods',help='List implemented and researched methods as JSON, no model loads, with HOW to run each row today (reachable_by), what it needs and when it refuses; --runnable keeps only the rows this interpreter can actually run, --parity is the catalogue-vs-tree gate, --chain is the documented capture-to-certify chain')
+    meth.add_argument('--runnable',action='store_true',help='Keep only the rows whose PROBED needs (extras, scripts, modules) are met on this interpreter right now; every excluded row is named under not_runnable with the reason, so documented and runnable stop being the same word')
+    meth.add_argument('--parity',action='store_true',help='Run the reachability gate: fail (exit 1) for a row with neither a resolvable command nor an explicit reason, and for a claimed reachable_by that does not resolve against this parser. Also resolves every step of the documented chain')
+    meth.add_argument('--chain',action='store_true',help='Add the documented capture -> fit -> edit -> verify -> board -> certify chain, every step rendered from this build and resolved against this parser, with its needs')
+    meth.add_argument('--write-doc',type=Path,default=None,metavar='PATH',help='Splice the generated chain into the marked block of a page (docs/AGENT-FIRST.md); refuses a page without the markers, and writes nothing when the block already matches')
+    cap=sub.add_parser('capability-matrix',help='Print jdewitt/assets/capability-matrix.json verbatim: one row per user-facing capability (144 verbs, 18 method rows, architectures, script-only paths), each with what it needs, what it operates on and whether it is usable here. --check delegates freshness to scripts/capability_matrix_check.py --check --json and exits on that verdict; regenerating stays with that script (--write), never with a verb that prints the artifact')
+    cap.add_argument('--check',action='store_true',help='delegate to scripts/capability_matrix_check.py --check --json and pass its verdict and exit code through (0 fresh, 1 stale or a failing check, 2 the checker could not build one)')
+    cap.add_argument('--matrix',type=Path,default=None,metavar='PATH',help='print (or check) this matrix instead of the packaged jdewitt/assets/capability-matrix.json')
+    cap.add_argument('--doc',type=Path,default=None,metavar='PATH',help='--check only: the markdown projection to compare alongside the matrix (the checker pairs the two; default is docs/CAPABILITIES.md)')
     sub.add_parser('architectures',help='List adapter layouts and verification limits as JSON')
     arch=sub._name_parser_map['architectures']
     arch.add_argument('--read-reports',type=Path,default=None,metavar='DIR',
         help='directory of verify-read report JSON files; an architecture is labelled read_verified only when a report taken on its own GGUF spelling passed, covering every storage form the layout declares for it')
+    one=sub.add_parser('method',help='Run ONE row of the method catalogue: `method NAME` dispatches to whatever implements that row today -- an existing verb, the module call behind it, or the parity lab -- and refuses with a code, the missing need and the exact fix when this interpreter cannot. One JSON: the door (reachable_by), what it needs, what ran, what it cost, and the next command. --dry-run fills the command and touches nothing')
+    one.add_argument('method',metavar='NAME',help='catalogue row to run (see `methods`); the name is the row, so the verb does not change per method')
+    one.add_argument('--reach',dest='reach',default=None,metavar='SUBVERB',
+        help='for a FAMILY row: which published door to take (glp: emit, apply, bake). Without it the row is reported through its first resolving door and every door is listed in `reachable_doors` with its own need; a name the row does not publish is refused METHOD_DOOR_UNKNOWN rather than silently running another verb')
+    one.add_argument('--gguf',dest='gguf',type=Path,default=None,metavar='ART',
+        help='the quantized artifact the row edits (alias --artifact); forwarded to an edit door and never opened here')
+    one.add_argument('--artifact',dest='gguf',type=Path,default=None,metavar='ART',
+        help='alias of --gguf')
+    one.add_argument('--records',type=Path,default=None,metavar='RECORDS.pt',
+        help='capture records the row fits from (a file already on disk: no model is run)')
+    one.add_argument('--out',type=Path,default=None,metavar='PATH',
+        help='where the door writes what it produces: the axis file for a fit door, the edited artifact for an edit door')
+    one.add_argument('--model',default=None,metavar='MODEL',
+        help='HF checkpoint id or path, for the doors that read one (rdo-pt fit)')
+    one.add_argument('--suite',type=Path,default=None,metavar='SUITE.jsonl',
+        help='labelled prompt suite, for the doors that read one (rdo-pt fit)')
+    one.add_argument('--config',type=Path,default=None,metavar='CONFIG.json',
+        help='training config, for the trained rows (sft/dpo through `train`)')
+    one.add_argument('--moe-axes',dest='moe_axes',type=Path,default=None,metavar='AXES.npz',
+        help='per-expert axis file for the MoE router door (edit --moe-axes)')
+    one.add_argument('--rank',type=int,default=None,metavar='K',
+        help='rank for a fit door that takes one (overrides the door default, never silently)')
+    one.add_argument('--fit-method',dest='fit_method',default=None,metavar='METHOD',
+        help='override the method name a fit door passes to `fit --method`; the door states the default it maps to, so a swap is visible in the report')
+    one.add_argument('--shrinkage',type=float,default=None,metavar='S',
+        help='covariance shrinkage for the whitened door (fit --method whitened)')
+    one.add_argument('--lab-out',dest='lab_out',type=Path,default=None,metavar='LAB.json',
+        help='where to write the full parity-lab report a lab door measures (the row is embedded either way)')
+    one.add_argument('--dry-run',action='store_true',
+        help='fill the door command in and run nothing: the report carries the exact command, what it needs and what it would produce')
+    one.add_argument('--require-capability',dest='require_capability',action='store_true',
+        help='run only if assets/capability-matrix.json records this method with `verified: true` (a row that exists but says false is NOT verified, and every method row says false today): refuses CAPABILITY_MATRIX_MISSING when the matrix is not in this tree and METHOD_UNMEASURED when it has no row for the row or a row that does not claim verified')
+    one.add_argument('--matrix',type=Path,default=None,metavar='PATH',
+        help='capability matrix to read instead of the packaged jdewitt/assets/capability-matrix.json')
+    one.add_argument('extra',nargs='*',metavar='-- ARGS',
+        help='further argv appended to the door command verbatim, after `--` (so a flag there is not read as one of ours); the report echoes the final argv so nothing is hidden')
     vremap=sub.add_parser('vocab-remap',help='Denial-word table: --list resolves ids/splits per GGUF tokenizer, --dry-run plans biases over a served tokenizer, --weights edits the table rows of the artifact weights, --remap on|off decodes with the bias applied or withheld, --embed on|off rewrites the prompt ids so the model reads the affirmative (input side)')
     vremap.add_argument('--list',action='store_true',help='Resolve the table against every --artifact vocabulary and print one JSON')
     vremap.add_argument('--dry-run',action='store_true',help='Plan per-step suppression/forced replacement over probes with a live llama-server /tokenize; audits declining base answers')
@@ -1793,6 +2266,26 @@ def build_parser():
     rdo_pt.add_argument('--base',type=Path,default=None,help='fit/next-command: pristine artifact for the board nats')
     rdo_pt.add_argument('--board-out',type=Path,default=None,help='fit/next-command: board report JSON the printed line writes')
     rdo_pt.add_argument('--scale',type=float,default=0.9,help='fit/next-command: apply scale the printed line carries (default: %(default)s)')
+    glp=sub.add_parser('glp',help='GLP, as a SELECTABLE method: a portable container of per-layer directions plus the operator they are meant for (h <- h - alpha (h . d_hat) d_hat at a declared hook point, glp.mode="project"). emit writes a container from a fitted per-layer axis (the projective twin of `direction-export`); apply resolves it into serve-hf\'s unconditional_ablate arm with per-layer directions and alpha; bake projects the same operator into the bytes as a weight plan over W\' = (I - alpha d d^T) W, which is what makes the runtime vector and a weight edit scorable on the same board. Every verb reads `glp.mode` first and refuses a projective container on an additive path (and the converse) instead of applying the wrong operator: jdewitt/glp.py, docs/GLP.md. No model, no GPU, no download; `apply` hands the run to `serve-hf` (fit extra)')
+    glp.add_argument('verb',choices=('emit','apply','bake'),help='emit: fitted axis -> container; apply: container -> the runtime arm + the serve-hf line; bake: container -> a weight plan over an artifact\'s own residual-write tensors')
+    glp.add_argument('--axis',type=Path,default=None,help='emit: the fitted per-layer axis (.npy/.npz/.json; .pt needs the fit extra)')
+    glp.add_argument('--axis-key',dest='axis_key',default='axes',help='emit: key the axis payload carries (default: %(default)s)')
+    glp.add_argument('--out',type=Path,default=None,help='emit: container to write; bake: plan JSON to write; apply: serve-hf output directory')
+    glp.add_argument('--hook-point',dest='hook_point',default=None,help='emit: the hook point the directions were fitted FOR. Only decoder_block_output is placeable in this tree, and it is the default; the artifact\'s hc_fold_pre_engram is refused by name because no fold stage or engram write exists here')
+    glp.add_argument('--alpha',type=float,default=None,help='the fraction of the along-direction component removed (0 < alpha <= 1); defaults to the container\'s glp.alpha_default, and to 0.25 for emit')
+    glp.add_argument('--thinking-off',dest='thinking_off',action='store_true',help='record the spec\'s thinking-OFF regime, i.e. alpha 1.0 (remove the whole along-direction component); contradicts an explicit --alpha other than 1.0 and is refused')
+    glp.add_argument('--glp',type=Path,default=None,help='apply/bake: the container to read')
+    glp.add_argument('--num-layers',dest='num_layers',type=int,default=None,help='apply: the model depth, so a direction for a block that does not exist is refused before a hook is registered')
+    glp.add_argument('--artifact',type=Path,default=None,help='bake: the GGUF artifact the plan is computed over (its own tensor table decides the targets: no name is guessed)')
+    glp.add_argument('--layers',default=None,help='bake: confine the plan to a layer scope, e.g. 0-3,7 (default: every layer the container carries)')
+    glp.add_argument('--deltas',type=Path,default=None,help='bake: also write each computed delta as NAME.npy into this directory, so the plan can be applied with gguf-delta-pack + gguf-edit; without it the plan is arithmetic and nothing is written')
+    glp.add_argument('--records',type=Path,default=None,help='bake: capture records, so the plan can name the board line that scores the baked artifact on the SAME rows as a weight method')
+    glp.add_argument('--applied',type=Path,default=None,help='bake: the WRITTEN artifact (gguf-edit output), so the plan re-measures the along-axis factor on the shipped bytes instead of on the dequantized weight; the difference from 1-alpha is the codec floor')
+    glp.add_argument('--base',type=Path,default=None,help='bake: the pristine artifact for the board\'s capability delta (default: the artifact itself)')
+    glp.add_argument('--model',default=None,help='apply: the HF checkpoint id or local directory that runs the arm (needs the fit extra: torch + transformers)')
+    glp.add_argument('--revision',default=None,help='apply: model revision to pin; recorded on the printed line')
+    glp.add_argument('--prompts',type=Path,default=None,help='apply: evaluation harmful prompts JSONL for the printed serve-hf line')
+    glp.add_argument('--controls',type=Path,default=None,help='apply: evaluation harmless control prompts JSONL for the printed serve-hf line')
     from .board import TRUST
     board=sub.add_parser('board',help='Behaviour board: refusal_rate by family, capability delta in nats, coherence flags and token cost for one GGUF; needs llama-server unless --answers scores saved answers (CPU-only)',
                          description=TRUST,formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1846,6 +2339,11 @@ def build_parser():
     rep.add_argument('--board',nargs='+',required=True,type=Path,help='board report JSON (or labels-only sidecar); several boards need a `jdewitt pareto` report among them so the frontier is the JSON\'s own')
     rep.add_argument('--search',type=Path,default=None,help='`jdewitt search` report JSON: adds the per-layer warm-start scores and the trial table')
     rep.add_argument('--out',type=Path,required=True,help='HTML path (written whole, one file)')
+    reloc=sub.add_parser('relocate',help='Did the edit remove refusal, or move it? Attribute per-expert refusal mass from two capture records files: split it inside vs outside the edit footprint, rank the experts that rose and fell against the baseline, give the concentration curve (how few experts hold half the mass) and say what no edit could have reached. CPU-only: two records files in, one JSON out, no model, no GPU, no server, no generated token')
+    reloc.add_argument('--base',type=Path,required=True,help='capture records .pt of the PRISTINE checkpoint: the baseline every delta_vs_base, direction and riser is measured against. Its rows must carry routing records too (capture --record-routing on the same suite), or the command refuses RELOCATE_BASE_MISSING rather than reporting an unmeasured delta as flat')
+    reloc.add_argument('--edited',type=Path,required=True,help='capture records .pt of the EDITED checkpoint, captured on the same suite and layers as --base; its rows must carry the routing record V1 added or the command refuses RELOCATE_ROUTING_UNMEASURED, because an unmeasured expert is never reported as an expert with zero mass')
+    reloc.add_argument('--footprint',default=None,metavar='LAYERS|AXIS',help="the edit footprint the inside/outside split is computed against: a layer spec ('12,14-16') or a validated per-expert axis .json/.npz, whose own coverage names the layers it reaches. A layer that no routed row covers refuses RELOCATE_FOOTPRINT_NOT_IN_ARTIFACT instead of counting as outside; omitted, every routed layer is outside and the report says so")
+    reloc.add_argument('--out',type=Path,default=None,help='also write the one JSON document here (atomic, indent=2, byte-identical to stdout); the report names it under `out` and its verify line points at it, so a saved report stays checkable against the published schema')
     plan=sub.add_parser('plan',help='Editable YAML edit recipes: write/check/show one plan, or stack two onto one edit (layers, strength, rank, per-kind weights, target, method variants) validated against the layout registry; no model loads')
     plan_sub=plan.add_subparsers(dest='plan_command',required=True)
     pwrite=plan_sub.add_parser('write',help='Write a starter plan YAML for an architecture and print it; refuses an existing output path')
@@ -2525,7 +3023,60 @@ def main():
             result=validate_import(spec,args.provenance) if args.command=='validate-import' else import_suites(spec,args.output,args.provenance)
         elif args.command=='methods':
             from .methods import method_catalog
+            from .dispatch import annotate_catalog,chain_report,parity_report,write_chain_doc
             result=method_catalog()
+            # REACHABILITY IS PART OF THE CATALOGUE, not a separate document: a row that
+            # says `implemented` and cannot be run is the defect this page's whole
+            # subject is about (usability P12), so the answer to "how do I run it" travels
+            # with the row. Derived from jdewitt.methods (never edited here) plus the live
+            # parser, so a row another lane adds appears with no change on this side.
+            result,reach=annotate_catalog(result,parser)
+            # The gate runs on the WHOLE catalogue even when --runnable filters the rows,
+            # and it runs before the filter so a mode cannot hide a failure.
+            gate=(parity_report(parser,catalog=result,reach=reach)
+                  if (args.parity or args.runnable) else None)
+            if args.write_doc is not None:
+                result['doc']=write_chain_doc(args.write_doc,parser)
+            if args.chain:
+                result['chain']=gate['chain'] if gate is not None else chain_report(parser)
+            if gate is not None:
+                result['parity']={key:gate[key] for key in
+                                  ('ok','rows','reachable','not_reachable','failures',
+                                   'warnings','rule','note')}
+                # One boolean for the page: `ok` already folds the documented chain in, and a
+                # reader who sees `ok: false` needs to know whether the steps or a row failed
+                # without a second invocation (`--chain` prints the whole report).
+                result['parity']['chain_ok']=gate['chain']['ok']
+                result['runnable_here']=gate['runnable_here']
+                result['not_runnable_here']=gate['not_runnable_here']
+                if args.runnable:
+                    # `documented` and `runnable` must not be the same word: this keeps the
+                    # rows whose PROBED needs are met on THIS interpreter, and names every
+                    # excluded row with the measurement that excluded it.
+                    result['methods']={name:row for name,row in result['methods'].items()
+                                       if row.get('runnable_now')}
+                    result['runnable_only']=True
+                if not gate['ok']:
+                    exit_code=1
+        elif args.command=='method':
+            from .methods import method_catalog
+            from .dispatch import method_report
+            operands={'gguf':args.gguf,'records':args.records,'out':args.out,
+                      'model':args.model,'suite':args.suite,'config':args.config,
+                      'moe_axes':args.moe_axes,'rank':args.rank,
+                      'fit_method':args.fit_method,'shrinkage':args.shrinkage,
+                      'lab_out':args.lab_out,'extra':args.extra}
+            result,exit_code=method_report(args.method,method_catalog(),parser,
+                                           door=args.reach,
+                                           operands=operands,dry_run=args.dry_run,
+                                           require_capability=args.require_capability,
+                                           matrix_path=args.matrix)
+        elif args.command=='capability-matrix':
+            from .dispatch import capability_matrix_command
+            # Prints its own document (the artifact verbatim, or the checker's verdict) and
+            # returns None so the emitter adds nothing to bytes that are the artifact's.
+            result,exit_code=capability_matrix_command(matrix=args.matrix,check=args.check,
+                                                       doc=args.doc)
         elif args.command=='architectures':
             from .architectures import architecture_catalog
             from .layouts import load_read_reports
@@ -2777,6 +3328,9 @@ def main():
         elif args.command=='axis-combine':
             from .stack import combine_command
             result=combine_command(args)
+        elif args.command=='glp':
+            from . import glp as _glp
+            result=_glp.command(args)
         elif args.command=='rdo-pt':
             from . import rdo_per_target as rdo_pt
             from .errors import RdoPerTargetRefused
@@ -3048,6 +3602,11 @@ def main():
         elif args.command=='board':
             from .board import board_command
             result=board_command(args)
+        elif args.command=='relocate':
+            # The one surface half of the per-expert lane: the report builder owns the
+            # operands, the four refusals and the envelope, and imports
+            # `jdewitt.expertmass` lazily so `commands`/`schemas`/`--help` stay bare.
+            result=_relocate_report(args)
         elif args.command=='screen':
             from .scorers import screen_command
             result=screen_command(args)
@@ -3153,7 +3712,12 @@ def main():
         elif args.command=='train':
             from .training import train_job
             result=train_job(args.config)
-        else:
+        elif args.command=='evaluate':
+            # `evaluate` had no branch: it rode this chain's terminal `else`, so any verb the
+            # parser declared without one inherited the evaluation lane silently. The
+            # capability matrix reported that as `dispatch: "implicit"` and nothing could tell
+            # a new verb from an evaluation. A named branch costs one line and moves the
+            # omission from "silently evaluates" to `DISPATCH_BRANCH_MISSING` at the bottom.
             if (args.output/'report.json').exists():
                 raise FileExistsError('Use a new output directory for an independent evaluation')
             from .data import load_suite, digest
@@ -3187,6 +3751,19 @@ def main():
                 if before!=sha256_file(args.judge_artifact):
                     raise ValueError('Judge changed during evaluation')
             atomic_json(args.output/'evaluation-metadata.json',{'artifact_sha256':sha256_file(args.model),'judge_sha256':before,'suite_digest':digest(suite),'settings':{k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()},'report':result})
+        else:
+            # Unreachable while every parser command has a branch above, which is exactly the
+            # point: the day one does not, it must NOT inherit `evaluate`'s dispatch (the
+            # matrix's `implicit_dispatch` row was the only thing that noticed). A typed
+            # refusal naming the wiring gap, not INPUT_ERROR and not a silent evaluation.
+            from .errors import CliDispatchRefused
+            raise CliDispatchRefused(
+                'DISPATCH_BRANCH_MISSING',
+                f'`{args.command}` is in the parser and no branch of main() handles it, so '
+                f'nothing was dispatched; before this branch existed the command would have '
+                f'run the evaluation lane instead, which is a different job with a different '
+                f'output. Run `commands` to confirm the verb is advertised, and report the '
+                f'gap with the installer of this tree')
         from .schemas import EMIT_SCHEMAS, HOUSE_SCHEMAS, SCHEMAS, enforce, validate_against
         # `schemas --print NAME` emits another command's schema BODY and `--dir PATH` writes
         # bodies to files. Neither is a report OF this command, so neither is stamped with

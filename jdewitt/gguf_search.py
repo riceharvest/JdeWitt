@@ -193,6 +193,10 @@ def load_axis_source(path, axis_key='axes'):
     ``.pt``   the repo's canonical axis payload: a tensor under ``axis_key`` (default
               ``axes``) of shape ``[W]`` (shared), ``[L, W]`` (per layer) or
               ``[L, K, W]`` (per layer, rank k); or a dict with ``tensors``.
+    ``.gguf`` a direction container (``direction-export``'s format, or a ``glp.*`` container),
+              read through ``jdewitt.glp`` so the container's declared operator is checked
+              first: a projective container is refused here (``GLP_MODE_MISMATCH``), never
+              re-interpreted as an additive axis.
     """
     path = Path(path)
     if not path.is_file():
@@ -246,9 +250,19 @@ def load_axis_source(path, axis_key='axes'):
             raise GGUFSearchRefused('AXIS_UNREADABLE', f'{path}: {error.detail}',
                                     path=str(path)) from error
         return _axis_from_payload(payload, path, digest, axis_key, source='pt')
+    if suffix == '.gguf':
+        # A GGUF direction container reaches THIS reader first, and this reader is additive by
+        # construction (export-lora/gguf-search subtract `a * d (d^T W)` from a weight). A
+        # projective container declares `glp.mode="project"` and wants
+        # `h <- h - alpha (h . d) d` at its own hook point: same widths, same shapes, a
+        # different function, and no error at the shape level. So the mode is read before a
+        # single float is touched, and jdewitt.glp.require refuses the mismatch with both modes
+        # and the hook point named.
+        from .glp import ADDITIVE, read_container
+        return read_container(path, consumer=ADDITIVE).as_axis_source()
     raise GGUFSearchRefused(
         'AXIS_UNREADABLE',
-        f'{path}: unsupported axis suffix {suffix!r}; expected .pt, .npy, .npz or .json')
+        f'{path}: unsupported axis suffix {suffix!r}; expected .pt, .npy, .npz, .gguf or .json')
 
 
 def _axis_from_payload(payload, path, digest, axis_key, source):
