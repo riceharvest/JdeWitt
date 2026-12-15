@@ -24,10 +24,11 @@ from pathlib import Path
 
 from .gguf_types import TYPE_ALIASES, canonical_type  # noqa: F401  (re-exported)
 
-# Known local builds, in preference order. JDEWITT_QUANTIZE wins over all of them.
-KNOWN_BINARIES = (
-    '/home/dario/llama.cpp-spark/build-cpu/bin/llama-quantize',
-    '/home/dario/llama.cpp-minicpm47/build-cpu/bin/llama-quantize',
+# Checked-out llama.cpp builds under the invoking user's home, in preference order;
+# a checkout anywhere else goes through JDEWITT_QUANTIZE or --binary.
+KNOWN_BINARIES = tuple(
+    str(Path.home() / build / 'build-cpu' / 'bin' / 'llama-quantize')
+    for build in ('llama.cpp-spark', 'llama.cpp-minicpm47')
 )
 
 

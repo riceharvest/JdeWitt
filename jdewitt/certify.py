@@ -1116,8 +1116,8 @@ def release_certify(spec_path, out_path=None):
     gaps = []
     if not arm_identity.get('sha256'):
         gaps.append('artifact_sha256: the full digest is not recorded in-clone and the served '
-                    'artifact was deleted with /mnt/ssd/hermes/models; this packet binds the '
-                    'edit-recipe identity digest instead of a path')
+                    'artifact is no longer on disk; this packet binds the edit-recipe '
+                    'identity digest instead of a path')
     if not base_identity.get('sha256'):
         gaps.append('base_sha256: only the 16-hex prefix is recorded in-clone')
     if fidelity.get('arm_measurement') is False:

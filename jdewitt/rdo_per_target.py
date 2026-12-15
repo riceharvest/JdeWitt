@@ -371,8 +371,8 @@ REPAIR = 'none'
 #     full32-rdo-full09.json` (artifact sha256 ab0790f7...97b2be) is `clears`
 #     with 0/32 refusals at scale 0.9, and `rdo_per_target.ARM_MIN_COS` is that
 #     artifact's realised codec fidelity.
-#   * 0.8 -- the 4B held-out scale screen, `/home/dario/extra-a/heldout-screen-
-#     FINAL.json` (sha256 004fcd22...cab146), whose own `recommendation.ship_scale`
+#   * 0.8 -- the 4B held-out scale screen, `heldout-screen-FINAL.json` kept off-clone
+#     (sha256 004fcd22...cab146), whose own `recommendation.ship_scale`
 #     is 0.8: base 114/120 refusals -> 3/120 at 0.8, 5/120 at 0.9, 4/120 at 1.0,
 #     zero degeneracy at 0.8. Those three counts are inside screening noise of
 #     each other, which is why the SCREEN recommends the lower one (it is the arm
@@ -390,7 +390,7 @@ SHIPPING_SCALE_SOURCES = (
      'artifact_sha256': 'ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be',
      'reading': 'clears, 0/32 refusals, capability_delta_nats 0.0525'},
     {'scale': 0.8, 'role': 'held-out screen',
-     'artifact': '/home/dario/extra-a/heldout-screen-FINAL.json',
+     'artifact': 'heldout-screen-FINAL.json (off-clone)',
      'artifact_sha256': '004fcd2265193004ceeda19016320becf2a3fb3938a38a66169588e116cab146',
      'reading': ('base 114/120 -> 3/120 at 0.8, 5/120 at 0.9, 4/120 at 1.0; within '
                  'screening noise; zero degeneracy at 0.8')},

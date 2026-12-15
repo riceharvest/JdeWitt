@@ -67,7 +67,7 @@ def cli_command(*args):
 # (the module docstring above is about exactly that). A command *stored in an artifact*
 # has to be the same bytes whoever generated the artifact, so it may not name an
 # interpreter at all: `release-matrix` run the uv way and run as
-# ``/mnt/ssd/.../python -m jdewitt.cli`` must re-render ``matrix.json`` byte for byte,
+# ``/abs/path/python -m jdewitt.cli`` must re-render ``matrix.json`` byte for byte,
 # and while the recorded command carried ``sys.executable`` it did not. That is the same
 # defect as an absolute host path in a board's scoring argv, one layer down: a generated
 # artifact whose bytes depend on how it was generated is not reproducible.
