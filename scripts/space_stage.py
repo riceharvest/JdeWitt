@@ -160,21 +160,27 @@ def _imports(tree, module, is_package):
 def _module_scope_nodes(tree):
     """Statements that execute when the module is imported.
 
-    Nested functions and classes are skipped: an import inside one of their
-    bodies runs only if something calls them, so it cannot pull a package in at
-    load time. A `try: import x` block, `if TYPE_CHECKING:` guard body and any
-    other compound statement at module level do run, so they are walked.
+    A function body is skipped: an import inside one runs only if something
+    calls the function, so it cannot pull a package in at load time. Everything
+    else at module level is walked, because it all runs -- a `try: import x`
+    block, an `if TYPE_CHECKING:` body, a `match` case, and a **class body**,
+    which executes when the class is defined and not when it is instantiated:
+    `class A: import numpy` imports numpy on import of the module. A nested
+    `def` inside a class body is the exception, and is not entered.
     """
     pending = list(tree.body)
     while pending:
         node = pending.pop()
         yield node
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             continue
         for field in ('body', 'orelse', 'finalbody'):
             pending.extend(getattr(node, field, None) or [])
         for handler in getattr(node, 'handlers', None) or []:
             pending.extend(handler.body)
+        # ast.Match keeps its arms on `cases`, not `body`.
+        for case in getattr(node, 'cases', None) or []:
+            pending.append(case)
 
 
 def _external_imports(tree):
@@ -196,10 +202,12 @@ def _external_imports(tree):
 
 
 def _deferred_external_imports(tree):
-    """External imports that live inside a function or class body.
+    """External imports that live inside a function body.
 
     Not a refusal: they cost the Space nothing at import time. Reported so a
     reader can see which heavy optional dependency sits behind which call.
+    A class body is NOT deferred -- it runs at import -- so an import there is
+    `_external_imports`' business and a refusal if it is undeclared.
     """
     scope = set(id(node) for node in _module_scope_nodes(tree))
     names = set()

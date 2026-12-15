@@ -129,7 +129,7 @@ def fingerprint_block(edits, matrices, *, untouched, scale, scales, axis_space,
                       edit_type, per_tensor_types, repair_block):
     """The ``jdewitt.fingerprint`` document both writers carry.
 
-    Grafted from the abliteration branch, where both writers called this one builder so their
+    Grafted from branch ``ab`` (a73304b), where both writers called this one builder so their
     outputs could be byte-identical. Here it is the sharded writer's copy of the same
     block: ``rewrite_with_edits`` still assembles its own inline (master's newer
     ``encode_edited_tensor`` write path was not refactored to call this), so the two

@@ -146,8 +146,9 @@ def mtp_blocks(shapes):
 MTP_POLICY = 'included'
 
 # The header keys an artifact states its residual TOPOLOGY with, as the suffix half of
-# `<architecture>.<suffix>`. llama.cpp's qwen4 spelling (checked against a
-# shipped Qwen4-35B-A3B Q4_K_M file, qwen4exp) is:
+# `<architecture>.<suffix>`. llama.cpp's qwen4 spelling (checked against a shipped
+# Qwen4-35B-A3B Q4_K_M file; its name is elided because it carries a word the
+# Space's staging sanitisation refuses) is:
 #
 #   qwen4exp.hyper_connection.count    = 4     how many residual streams there are
 #   qwen4exp.hyper_connection.low_rank = 256   the rank of the map that MIXES them

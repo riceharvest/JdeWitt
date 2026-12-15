@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The Space staging script and the coverage-only loop it ships."""
+import ast
 import importlib.util
 import json
 import re
@@ -231,6 +232,38 @@ def test_an_import_the_requirements_do_not_ship_is_refused():
         stage_mod._check_external({'transformers'}, 'app.py')
     assert caught.value.code == 'UNDECLARED_IMPORT'
     assert 'transformers' in caught.value.message
+
+
+@pytest.mark.parametrize('source, module_scope', [
+    # a class body runs when the class is defined, so this import runs on import
+    ('class A:\n    import numpy\n', True),
+    # ast.Match keeps its arms on `cases`, not `body`
+    ('x = 1\nmatch x:\n    case 1:\n        import numpy\n', True),
+    # a module-level try body runs, and so does its handler
+    ('try:\n    import numpy\nexcept ImportError:\n    pass\n', True),
+    ('if False:\n    import numpy\n', True),
+    # a function body runs only if it is called
+    ('def f():\n    import numpy\n', False),
+    ('class A:\n    def f(self):\n        import numpy\n', False),
+    ('async def f():\n    import numpy\n', False),
+])
+def test_an_import_is_judged_by_whether_it_runs_on_import(source, module_scope):
+    """The refusal must follow the import graph, not the call graph.
+
+    Getting this backwards is the failure that matters: a class-body import
+    counted as deferred stages a tree that cannot start.
+    """
+    tree = ast.parse(source)
+    assert ('numpy' in stage_mod._external_imports(tree)) is module_scope
+    assert ('numpy' in stage_mod._deferred_external_imports(tree)) is not module_scope
+
+
+def test_the_staged_tree_reports_its_deferred_imports():
+    """What is not refused is still stated: the check names what the tree can reach."""
+    files, deferred = stage_mod._tree_files()
+    assert 'jinja2' in deferred  # jdewitt.chat renders prompts, lazily
+    assert 'transformers' in deferred  # jdewitt.hf loads a checkpoint, lazily
+    assert stage_mod.build()[1]['deferred_imports'] == sorted(deferred)
 
 
 def test_an_oversized_tree_is_refused(monkeypatch):
