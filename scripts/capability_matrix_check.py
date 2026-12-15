@@ -143,6 +143,10 @@ INTENT_OF = {
     # self-description
     'about': 'self', 'commands': 'self', 'methods': 'self', 'schemas': 'self',
     'explain-error': 'self', 'architectures': 'self',
+    # `capability-matrix` prints the artifact this table classifies, so it is the same
+    # question ("what can this tool do?") asked once more; the coverage gate refuses a verb
+    # that lands unclassified, and the dispatch lane landed this one.
+    'capability-matrix': 'self',
     # decide
     'doctor': 'decide', 'inspect': 'decide', 'discover-graph': 'decide',
     'route': 'decide', 'describe-run': 'decide', 'validate-run': 'decide',

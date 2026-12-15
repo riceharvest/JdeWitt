@@ -47,7 +47,86 @@ class CancelRequested(RuntimeError):
     """run-cancel stopped the scheduler before asking for a new trial."""
 
 
-EXPLAINER = {
+# Lane vocabularies that ship their own rows in their own module, and the table name to
+# read. Folded into `EXPLAINER` LAZILY (see `_ExplainerTable`) rather than imported here:
+# `jdewitt.glp` imports numpy at module scope, and this module promises to stay free of a
+# lane's dependencies at import time so `--help` answers on a host that has neither numpy
+# nor gguf. One entry per lane, beside `LAZY_REFUSAL_CLASSES` below, and for the same
+# reason: a lane's codes are a promise that `explain-error CODE` answers, and the promise is
+# kept by the registry rather than by the lane remembering.
+LANE_EXPLAINERS = (
+    ('glp', 'EXPLAINERS'),
+)
+
+
+class _ExplainerTable(dict):
+    """``EXPLAINER``, plus the rows each lane ships in its own module (folded on first read).
+
+    Every consumer — ``commands``, ``explain-error``, ``scripts/code_registry_check.py`` —
+    reaches the table through the dict protocol, so the fold happens on the first read and
+    the answer never changes after that. A lane's own row WINS over a copy here: the lane
+    owns its vocabulary, and this table's copy (see the GLP_ rows) is only what keeps a code
+    legible until the lane adopts it — with `setdefault` the reverse, a lane that improved
+    its own wording would be silently ignored, which is the drift the fold exists to prevent.
+    """
+
+    _folded = False
+
+    def _fold(self):
+        if _ExplainerTable._folded:
+            return
+        _ExplainerTable._folded = True
+        for module_name, table_name in LANE_EXPLAINERS:
+            try:
+                module = importlib.import_module(f'.{module_name}', __package__)
+            except Exception:  # absent, or broken: the rows here are the fallback
+                continue
+            rows = getattr(module, table_name, None)
+            if not isinstance(rows, dict):
+                continue
+            for code, row in rows.items():
+                if isinstance(row, dict):
+                    dict.__setitem__(self, code, row)
+
+    # The dict protocol, so no caller has to know the fold exists.
+    def __getitem__(self, key):
+        self._fold()
+        return dict.__getitem__(self, key)
+
+    def __contains__(self, key):
+        self._fold()
+        return dict.__contains__(self, key)
+
+    def __iter__(self):
+        self._fold()
+        return dict.__iter__(self)
+
+    def __len__(self):
+        self._fold()
+        return dict.__len__(self)
+
+    def get(self, key, default=None):
+        self._fold()
+        return dict.get(self, key, default)
+
+    def items(self):
+        self._fold()
+        return dict.items(self)
+
+    def keys(self):
+        self._fold()
+        return dict.keys(self)
+
+    def values(self):
+        self._fold()
+        return dict.values(self)
+
+    def copy(self):
+        self._fold()
+        return dict(self)
+
+
+_EXPLAINER_ROWS = {
     'EXTRA_MISSING': {
         'meaning': 'An optional dependency a command needs is not importable in the interpreter '
                    'that ran it (usually the "fit" extra: torch, transformers, optuna, bitsandbytes). '
@@ -1130,10 +1209,47 @@ EXPLAINER = {
     'METHOD_CHAIN_DOC_UNSPLICEABLE': {
         'meaning': '`methods --chain --write-doc PATH` was pointed at a page it cannot splice the generated chain into: PATH is not a file, or it carries no BEGIN/END CHAIN marker pair. Nothing was written.',
         'agent_action': 'Point --write-doc at the page that carries the block (docs/AGENT-FIRST.md ships both markers), or add the two marker comments exactly as `methods --chain` prints them under chain.markers, and re-run. The block between them is generated: edit outside it, never inside it.'},
+    'METHOD_DOOR_UNKNOWN': {
+        'meaning': '`method NAME --reach SUBVERB` named a door the row does not publish (a family row publishes a fixed set of sub-verbs: `glp` has emit, apply and bake). Nothing was dispatched, and no other verb was run in its place.',
+        'agent_action': 'Run `method NAME` with no --reach: `reachable_doors` lists every door the row publishes, each with whether it parses and the row`s own note on what it needs. Pick one of those names. Do not guess a synonym: the door names are the row`s published vocabulary, and a near-miss would take a different operator.'},
     'CAPABILITY_MATRIX_MISSING': {
         'meaning': '--require-capability was asked for and jdewitt/assets/capability-matrix.json is not in this tree. The absence is a typed refusal rather than a crash or a silent yes.',
         'agent_action': 'Run without --require-capability (the report still says `capability.present: false`), or install the artifact that carries the matrix. No capability is inferred from its absence.'},
+    # ---- the GLP lane (@glp). The lane ships two of these rows in `jdewitt.glp.EXPLAINERS`
+    # and that copy wins; the other seven are registered here because a lane that raises a
+    # code nobody explains is a refusal that lies about itself, and `GLP_` is now an owned
+    # prefix, so the registry will not let one land unexplained again.
+    'GLP_SPEC_VERSION': {
+        'meaning': 'A GLP container states a `glp.spec_version` this reader does not implement. A spec bump may redefine `alpha`, so the number is not portable: the same alpha means different amounts removed at two versions.',
+        'agent_action': 'Read `spec_version` and `implemented` from the refusal facts and use a reader for that version, or re-emit the container with this tree (`jdewitt glp emit`). Do not edit the field to make the file load: the alpha in the file would then mean something else.'},
+    'GLP_HOOK_POINT_UNSUPPORTED': {
+        'meaning': 'The container declares a `glp.hook_point` this tree cannot place, or `glp emit --hook-point` was asked for one nothing here can honour. Projecting at a different site than the directions were fitted against under-doses the direction while raising no error, which the spec forbids.',
+        'agent_action': 'The refusal names the missing structure and lists the hook points this tree implements (`decoder_block_output` alone). Use one of those, or a consumer that models the structure the container names. Never move the projection to a site that loads.'},
+    'GLP_LAYER_IDS': {
+        'meaning': 'The container`s declared layer ids disagree with the direction tensors it carries, or it carries layers the model in front of you does not have. The ids are the cross-check that keeps a layer-N direction from being read at another layer.',
+        'agent_action': 'Check that the container and the artifact are the same model (`--num-layers` when applying), and that the container was not written by a partial emit. Do not renumber the ids: the file would then pass and edit the wrong layer.'},
+    'GLP_DIRECTION_INVALID': {
+        'meaning': 'A direction tensor in the container cannot be used as a direction: it holds NaN or Inf, or it fails the per-tensor shape or naming check. Nothing was applied.',
+        'agent_action': 'Re-fit the axis and re-emit the container. Do not clamp or patch the stored tensor: the container is a claim about a direction, and a repaired one is a different claim the fit did not make.'},
+    'GLP_CONTAINER_UNREADABLE': {
+        'meaning': 'The path handed to a `glp` verb is not a readable container: it does not exist, or its fields or tensor table cannot be read. Nothing was opened as a direction.',
+        'agent_action': 'Pass a container a verb wrote (`jdewitt glp emit`) or a published GLP file; the refusal carries the path it read.'},
+    'GLP_ALPHA_INVALID': {
+        'meaning': 'The alpha handed to a `glp` verb is outside (0, 1]: alpha is the fraction of the along-direction component removed, so a value outside that interval describes an operator this container format does not name.',
+        'agent_action': 'Pass alpha in (0, 1], or drop the flag to take the container`s own `alpha_default`. Do not scale it to fit: alpha 1.0 removes the whole component and 0.0 removes nothing.'},
+    'GLP_USAGE_INVALID': {
+        'meaning': 'A `glp` verb was called without an operand it needs, or with a verb name that is not one of the three (emit, apply, bake). The refusal names the verb and the operand.',
+        'agent_action': 'The three doors are `glp emit` (fitted axis -> container), `glp apply` (run the projective arm) and `glp bake` (container + artifact -> weight plan). Supply the operand the refusal names and re-run.'},
+    'CAPABILITY_MATRIX_CHECK_MISSING': {
+        'meaning': '`capability-matrix --check` has nothing to delegate to: scripts/capability_matrix_check.py is not in this tree. The checker ships with the checkout, not with the installed package.',
+        'agent_action': 'Run `capability-matrix` without --check to print the committed artifact, or run the check from a checkout (`python scripts/capability_matrix_check.py --check --json`). Do not infer freshness from the absence of the checker.'},
+    'DISPATCH_BRANCH_MISSING': {
+        'meaning': 'The parser declares a command that no branch of `main()` handles, so it would otherwise have been dispatched by the chain`s terminal `else` — the evaluation lane. Nothing ran.',
+        'agent_action': 'This is a wiring gap in the build, not an operand you got wrong: report the command name with the installer of this tree, and run the verb it was meant to be (or the evaluation it accidentally inherits) explicitly in the meantime.'},
 }
+
+# The table every consumer reads, with the lane rows folded in on first read.
+EXPLAINER = _ExplainerTable(_EXPLAINER_ROWS)
 
 
 class MethodDispatchRefused(ValueError):
@@ -1154,12 +1270,33 @@ class MethodDispatchRefused(ValueError):
     METHOD_NO_DISPATCH: a row declared a door KIND with no dispatcher branch here. It is a
     wiring gap in the build, so the code says so instead of blaming the operand, and the
     printed `reachable_by` is still the command to run by hand.
+    METHOD_DOOR_UNKNOWN: `--reach` named a sub-verb the row does not publish. Selecting a
+    door is a choice among the row's own verbs, so an unknown one is neither an operand
+    error nor a dispatch failure: it is a vocabulary mismatch, and the report it points at
+    lists the real names.
     METHOD_CHAIN_DOC_UNSPLICEABLE: `--write-doc` was pointed at a page that cannot take the
     generated block (not a file, or no marker pair). `INPUT_ERROR` would have been the
     generic code here and it is the WRONG one: its published remedy is "fix the operand",
     and this remedy is "point the flag at a page that carries the markers". Borrowing it
     would make `explain-error INPUT_ERROR` answer wrongly for every family that already
     uses it, which is the drift `scripts/code_registry_check.py` exists to catch.
+    """
+
+    def __init__(self, code, message, next_command=None):
+        self.code = code
+        if next_command:
+            self.next = next_command
+        super().__init__(f'{code}: {message}')
+
+
+class CliDispatchRefused(ValueError):
+    """The parser declares a verb that no branch of ``main()`` handles.
+
+    The chain in ``jdewitt/cli.py`` used to end in a bare ``else:`` that ran the evaluation
+    lane, so a verb added to the parser without a branch inherited ``evaluate``'s dispatch
+    silently: the capability matrix reported ``dispatch: "implicit"`` and no gate could tell
+    a new verb from an evaluation (DISPATCH_BRANCH_MISSING). Naming the failure is the fix —
+    the terminal branch now refuses here instead of evaluating something nobody asked for.
     """
 
     def __init__(self, code, message, next_command=None):
@@ -2137,6 +2274,10 @@ LAZY_REFUSAL_CLASSES = (
     # fallback to a local copy of the same signature, so resolving it by name here keeps
     # its codes typed in BOTH merge orders (its fallback active, or this file's class).
     ('reablate', 'ReablateRefused'),
+    # The GLP lane keeps its class in its own module and reverted this file to master
+    # byte-identical rather than editing a file it does not own; resolving it by name here
+    # is what makes its refusals typed in both merge orders (see also LANE_EXPLAINERS).
+    ('glp', 'GlpRefused'),
 )
 
 
@@ -2165,7 +2306,7 @@ def error_code(exception):
                              RepackRefused, RecipeRefused, GraphTraceRefused, GraphAuditRefused,
                              RelocateRefused, RoutingRefused, ReablateRefused,
                              BackendRefused, BackendPrimitiveUnsupported, EngineRefused,
-                             MethodDispatchRefused, GgufHeaderRefused)):
+                             MethodDispatchRefused, CliDispatchRefused, GgufHeaderRefused)):
         return exception.code
     # Refusal classes that live in another module, resolved lazily HERE — before the
     # generic fallbacks below, which is the whole point: `ExpertMassRefused` is a

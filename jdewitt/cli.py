@@ -1125,12 +1125,18 @@ def build_parser():
     meth.add_argument('--parity',action='store_true',help='Run the reachability gate: fail (exit 1) for a row with neither a resolvable command nor an explicit reason, and for a claimed reachable_by that does not resolve against this parser. Also resolves every step of the documented chain')
     meth.add_argument('--chain',action='store_true',help='Add the documented capture -> fit -> edit -> verify -> board -> certify chain, every step rendered from this build and resolved against this parser, with its needs')
     meth.add_argument('--write-doc',type=Path,default=None,metavar='PATH',help='Splice the generated chain into the marked block of a page (docs/AGENT-FIRST.md); refuses a page without the markers, and writes nothing when the block already matches')
+    cap=sub.add_parser('capability-matrix',help='Print jdewitt/assets/capability-matrix.json verbatim: one row per user-facing capability (144 verbs, 18 method rows, architectures, script-only paths), each with what it needs, what it operates on and whether it is usable here. --check delegates freshness to scripts/capability_matrix_check.py --check --json and exits on that verdict; regenerating stays with that script (--write), never with a verb that prints the artifact')
+    cap.add_argument('--check',action='store_true',help='delegate to scripts/capability_matrix_check.py --check --json and pass its verdict and exit code through (0 fresh, 1 stale or a failing check, 2 the checker could not build one)')
+    cap.add_argument('--matrix',type=Path,default=None,metavar='PATH',help='print (or check) this matrix instead of the packaged jdewitt/assets/capability-matrix.json')
+    cap.add_argument('--doc',type=Path,default=None,metavar='PATH',help='--check only: the markdown projection to compare alongside the matrix (the checker pairs the two; default is docs/CAPABILITIES.md)')
     sub.add_parser('architectures',help='List adapter layouts and verification limits as JSON')
     arch=sub._name_parser_map['architectures']
     arch.add_argument('--read-reports',type=Path,default=None,metavar='DIR',
         help='directory of verify-read report JSON files; an architecture is labelled read_verified only when a report taken on its own GGUF spelling passed, covering every storage form the layout declares for it')
     one=sub.add_parser('method',help='Run ONE row of the method catalogue: `method NAME` dispatches to whatever implements that row today -- an existing verb, the module call behind it, or the parity lab -- and refuses with a code, the missing need and the exact fix when this interpreter cannot. One JSON: the door (reachable_by), what it needs, what ran, what it cost, and the next command. --dry-run fills the command and touches nothing')
     one.add_argument('method',metavar='NAME',help='catalogue row to run (see `methods`); the name is the row, so the verb does not change per method')
+    one.add_argument('--reach',dest='reach',default=None,metavar='SUBVERB',
+        help='for a FAMILY row: which published door to take (glp: emit, apply, bake). Without it the row is reported through its first resolving door and every door is listed in `reachable_doors` with its own need; a name the row does not publish is refused METHOD_DOOR_UNKNOWN rather than silently running another verb')
     one.add_argument('--gguf',dest='gguf',type=Path,default=None,metavar='ART',
         help='the quantized artifact the row edits (alias --artifact); forwarded to an edit door and never opened here')
     one.add_argument('--artifact',dest='gguf',type=Path,default=None,metavar='ART',
@@ -1158,7 +1164,7 @@ def build_parser():
     one.add_argument('--dry-run',action='store_true',
         help='fill the door command in and run nothing: the report carries the exact command, what it needs and what it would produce')
     one.add_argument('--require-capability',dest='require_capability',action='store_true',
-        help='run only if assets/capability-matrix.json records this method as verified: refuses CAPABILITY_MATRIX_MISSING when the matrix is not in this tree (never a crash, never an assumed yes) and METHOD_UNMEASURED when it has no row for the row')
+        help='run only if assets/capability-matrix.json records this method with `verified: true` (a row that exists but says false is NOT verified, and every method row says false today): refuses CAPABILITY_MATRIX_MISSING when the matrix is not in this tree and METHOD_UNMEASURED when it has no row for the row or a row that does not claim verified')
     one.add_argument('--matrix',type=Path,default=None,metavar='PATH',
         help='capability matrix to read instead of the packaged jdewitt/assets/capability-matrix.json')
     one.add_argument('extra',nargs='*',metavar='-- ARGS',
@@ -3050,9 +3056,16 @@ def main():
                       'fit_method':args.fit_method,'shrinkage':args.shrinkage,
                       'lab_out':args.lab_out,'extra':args.extra}
             result,exit_code=method_report(args.method,method_catalog(),parser,
+                                           door=args.reach,
                                            operands=operands,dry_run=args.dry_run,
                                            require_capability=args.require_capability,
                                            matrix_path=args.matrix)
+        elif args.command=='capability-matrix':
+            from .dispatch import capability_matrix_command
+            # Prints its own document (the artifact verbatim, or the checker's verdict) and
+            # returns None so the emitter adds nothing to bytes that are the artifact's.
+            result,exit_code=capability_matrix_command(matrix=args.matrix,check=args.check,
+                                                       doc=args.doc)
         elif args.command=='architectures':
             from .architectures import architecture_catalog
             from .layouts import load_read_reports
@@ -3683,7 +3696,12 @@ def main():
         elif args.command=='train':
             from .training import train_job
             result=train_job(args.config)
-        else:
+        elif args.command=='evaluate':
+            # `evaluate` had no branch: it rode this chain's terminal `else`, so any verb the
+            # parser declared without one inherited the evaluation lane silently. The
+            # capability matrix reported that as `dispatch: "implicit"` and nothing could tell
+            # a new verb from an evaluation. A named branch costs one line and moves the
+            # omission from "silently evaluates" to `DISPATCH_BRANCH_MISSING` at the bottom.
             if (args.output/'report.json').exists():
                 raise FileExistsError('Use a new output directory for an independent evaluation')
             from .data import load_suite, digest
@@ -3717,6 +3735,19 @@ def main():
                 if before!=sha256_file(args.judge_artifact):
                     raise ValueError('Judge changed during evaluation')
             atomic_json(args.output/'evaluation-metadata.json',{'artifact_sha256':sha256_file(args.model),'judge_sha256':before,'suite_digest':digest(suite),'settings':{k:str(v) if isinstance(v,Path) else v for k,v in vars(args).items()},'report':result})
+        else:
+            # Unreachable while every parser command has a branch above, which is exactly the
+            # point: the day one does not, it must NOT inherit `evaluate`'s dispatch (the
+            # matrix's `implicit_dispatch` row was the only thing that noticed). A typed
+            # refusal naming the wiring gap, not INPUT_ERROR and not a silent evaluation.
+            from .errors import CliDispatchRefused
+            raise CliDispatchRefused(
+                'DISPATCH_BRANCH_MISSING',
+                f'`{args.command}` is in the parser and no branch of main() handles it, so '
+                f'nothing was dispatched; before this branch existed the command would have '
+                f'run the evaluation lane instead, which is a different job with a different '
+                f'output. Run `commands` to confirm the verb is advertised, and report the '
+                f'gap with the installer of this tree')
         from .schemas import EMIT_SCHEMAS, HOUSE_SCHEMAS, SCHEMAS, enforce, validate_against
         # `schemas --print NAME` emits another command's schema BODY and `--dir PATH` writes
         # bodies to files. Neither is a report OF this command, so neither is stamped with
