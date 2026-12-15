@@ -1,8 +1,8 @@
 {
  "why": "the pytest ratchet: failed+errors may not exceed this, and collected may not fall below it. Re-recording is a deliberate commit that says which failures were fixed. Measured from a git-archive copy under a no-space path, because a space in the worktree path corrupts some judge readings.",
- "commit": "3d818fe",
- "failed": 93,
+ "commit": "3bc998f",
+ "failed": 80,
  "errors": 0,
- "passed": 3290,
- "collected": 3391
+ "passed": 3313,
+ "collected": 3401
 }

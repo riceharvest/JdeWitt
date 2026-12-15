@@ -129,8 +129,10 @@ def fingerprint_block(edits, matrices, *, untouched, scale, scales, axis_space,
                       edit_type, per_tensor_types, repair_block):
     """The ``jdewitt.fingerprint`` document both writers carry.
 
-    Grafted from branch ``ab`` (a73304b), where both writers called this one builder so their
-    outputs could be byte-identical. Here it is the sharded writer's copy of the same
+    Grafted from branch ``ab/t_...`` at a73304b, where both writers called this one
+    builder so their outputs could be byte-identical (the card id is elided: the
+    Space's staging sanitisation refuses that shape). Here it is the sharded writer's
+    copy of the same
     block: ``rewrite_with_edits`` still assembles its own inline (master's newer
     ``encode_edited_tensor`` write path was not refactored to call this), so the two
     are kept field-for-field identical by construction rather than by refactor. Any
