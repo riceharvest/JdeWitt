@@ -1931,6 +1931,15 @@ def wrap_import_error(error, command=None):
 # nobody listed degrades to INPUT_ERROR, which is a refusal that lies about itself.
 LAZY_REFUSAL_CLASSES = (
     ('expertmass', 'ExpertMassRefused'),
+    # `RoutingRefused` is DEFINED below (the class belongs beside every other typed
+    # refusal), and the capture lane may also declare one of its own name once it starts
+    # raising instead of shipping notes as data. Resolving by name covers both merge
+    # orders, and a module without the class is simply skipped.
+    ('routing', 'RoutingRefused'),
+    # The loop lane keeps its class in its own module with an `except ImportError`
+    # fallback to a local copy of the same signature, so resolving it by name here keeps
+    # its codes typed in BOTH merge orders (its fallback active, or this file's class).
+    ('reablate', 'ReablateRefused'),
 )
 
 
