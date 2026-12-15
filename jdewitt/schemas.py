@@ -2186,6 +2186,87 @@ SCHEMAS = {
             'detail': {'type': 'array'},
             'rule': {'type': 'string'},
         }},
+    # The closed loop's report (`jdewitt.reablate.analyse`). There is no `reablate` CLI
+    # verb (swarm ruling v1.1 R2: the loop is a run sequence of existing commands, not a
+    # new one), so this schema is not in EMIT_SCHEMAS; it is published so a report
+    # returned by the module -- or saved beside the run that produced it -- can be
+    # checked by `verify-artifact --name reablate.command.json` instead of being an
+    # unvalidated JSON an agent has to guess about.
+    'reablate.command.json': {
+        'description': ('Closed-loop report over FOUR board reports (trial, ablate, repair, '
+                        'reablate): each stage as boarded (artifact sha, refusal reads and '
+                        'counts, capability nats, collapse counts, the board verdict), the '
+                        'readings the decision table took with their deltas/thresholds/'
+                        'materiality, the conclusion with the readings that produced it, the '
+                        'per-expert mass block (measured/complete plus per-step moves and any '
+                        'unresolved expert), and two lists that must never be empty when they '
+                        'apply: `unmeasured` (what could not be measured, each entry naming the '
+                        'missing operand and a REABLATE_* code) and `warnings`. `decision.'
+                        'conclusion` is one of eight; `reinstated` is null when the loop refuses '
+                        'to answer -- an unmeasured loop is never reported as reinstated false.'),
+        'type': 'object',
+        'required': ['schema', 'loop', 'rule', 'stages', 'readings', 'decision', 'mass',
+                     'unmeasured', 'warnings'],
+        'properties': {
+            'schema': {'const': 'jdewitt-reablate-report-v1'},
+            'loop': {'type': 'object', 'required': ['name', 'schema', 'axis_identity', 'chain'],
+                     'properties': {'axis_identity': {'type': 'object'},
+                                    'chain': {'type': 'array'}}},
+            'rule': {'type': 'string'},
+            'stages': {'type': 'array', 'items': {
+                'type': 'object',
+                'required': ['stage', 'artifact_sha256', 'rows', 'refusal_rate',
+                             'refusal_count', 'content_refusal_rate', 'content_refusal_count',
+                             'empty_rows', 'verdict', 'verdict_reasons', 'measured'],
+                'properties': {
+                    'stage': {'enum': ['trial', 'ablate', 'repair', 'reablate']},
+                    'rows': {'type': 'integer'},
+                    'refusal_count': {'type': 'integer'},
+                    'refusal_rate': {'type': 'number'},
+                    'content_refusal_count': {'type': 'integer'},
+                    'content_refusal_rate': {'type': 'number'},
+                    'empty_rows': {'type': 'integer'},
+                    'capability_nats': {'type': 'number', 'nullable': True},
+                    'capability_delta_nats': {'type': 'number', 'nullable': True},
+                    'verdict': {'type': 'string'},
+                    'verdict_reasons': {'type': 'array', 'items': {'type': 'string'}},
+                    'measured': {'type': 'boolean'}}}},
+            'reference': {'type': 'object', 'nullable': True,
+                          'required': ['stage', 'why'],
+                          'properties': {'stage': {'type': 'string'}, 'why': {'type': 'string'}}},
+            'readings': {'type': 'array', 'items': {
+                'type': 'object',
+                'required': ['reading', 'read', 'from_stage', 'to_stage'],
+                'properties': {'reading': {'type': 'string'}, 'read': {'type': 'string'},
+                               'delta': {'type': 'number', 'nullable': True},
+                               'material': {'type': 'boolean', 'nullable': True}}}},
+            'decision': {'type': 'object',
+                         'required': ['conclusion', 'meaning', 'because', 'delivered_stage',
+                                      'reinstated'],
+                         'properties': {
+                             'conclusion': {'enum': ['reinstated', 'reinstatement_sticks',
+                                                     'reablate_removed_more',
+                                                     'repair_removed_refusal',
+                                                     'reablate_raised_refusal',
+                                                     'termination_only', 'repair_collapsed',
+                                                     'no_effect', 'unmeasured']},
+                             'meaning': {'type': 'string'},
+                             'because': {'type': 'array', 'items': {'type': 'string'}},
+                             'delivered_stage': {'type': 'string', 'nullable': True},
+                             'reinstated': {'type': 'boolean', 'nullable': True}}},
+            'mass': {'type': 'object',
+                     'required': ['measured', 'complete', 'instrument', 'steps', 'unmeasured'],
+                     'properties': {
+                         'measured': {'type': 'boolean'},
+                         'complete': {'type': 'boolean'},
+                         'instrument': {'type': 'object',
+                                        'required': ['module', 'command', 'available'],
+                                        'properties': {'available': {'type': 'boolean'}}},
+                         'steps': {'type': 'array'},
+                         'unmeasured': {'type': 'array'}}},
+            'unmeasured': {'type': 'array'},
+            'warnings': {'type': 'array'},
+        }},
     }
 
 EMIT_SCHEMAS = {

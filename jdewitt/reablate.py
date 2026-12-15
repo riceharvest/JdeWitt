@@ -53,8 +53,10 @@ from .board import CLEAR_RATE, DELTA_MAX_NATS
 
 SCHEMA = 'jdewitt-reablate-loop-v1'
 REPORT_SCHEMA = 'jdewitt-reablate-report-v1'
-#: The mass document the ``jdewitt relocate`` lane publishes (contract V2, post #591).
-MASS_SCHEMA_PREFIX = 'jdewitt-expert-mass'
+#: The mass document the ``jdewitt relocate`` lane publishes (contract V2, post #591),
+#: matched EXACTLY: `jdewitt-expert-mass-v2` is a different shape and this loop says so
+#: instead of reading v2 fields as if they were v1.
+MASS_SCHEMA = 'jdewitt-expert-mass-v1'
 MASS_MODULE = 'jdewitt.expertmass'
 MASS_COMMAND = 'jdewitt relocate'
 
@@ -89,41 +91,98 @@ REPAIR_KEYS = ('command', 'tokens', 'alpha', 'rows', 'allow_many', 'scaffold')
 SERVE_KEYS = ('records', 'corpus', 'corpus_chars', 'families', 'prompts', 'tokens', 'ngl',
               'threads', 'serve', 'perplexity', 'base')
 
-#: Every code this module can emit, and the operand each one names. A code is a
-#: statement about a missing or incomparable operand, never about a number.
+#: Every code this module can emit. Each name is distinct and `REABLATE_`-prefixed on
+#: purpose: `BAD_FIELD` is published in ``jdewitt.errors.EXPLAINER`` as a PLAN-field
+#: code whose remedy is "run `plan check`", and `NO_AXIS` is taken by
+#: ``gguf_native.py``, so reusing either would hand a reader a remedy for a file this
+#: flow never has (swarm ruling R7). ``MEANINGS`` carries the one-line meaning and
+#: ``MISSING`` the operand each code names, so the list @relocate registers in
+#: ``errors.EXPLAINER`` is generated from this table rather than retyped.
 REFUSALS = {
-    'BAD_SCHEMA': 'the loop document does not declare the schema this module reads.',
-    'BAD_FIELD': 'a loop field, stage, or report is outside the documented set.',
-    'NO_BASE': 'the loop names no artifact to start from, so stage 1 has no operand.',
-    'NO_AXIS': 'the loop names no axis, so stage 2 cannot edit and stage 4 cannot re-apply it.',
-    'NO_REPAIR': 'the repair stage declares neither a repair command nor a scaffold.',
-    'NO_SERVED_MODEL': 'no board operands (--serve/--records or --answers), so no stage can be measured.',
-    'BOARD_MISSING': 'a required stage board report was not supplied.',
-    'BOARD_UNREADABLE': 'a supplied board lacks a key this loop reads (or is not a report).',
-    'BOARD_UNMEASURED': "a supplied board's own verdict is `unmeasured`, so its rate cannot witness anything.",
-    'NOT_COMPARABLE': 'two boards differ on classifier sha, families, rows, tokens, base sha or artifact identity.',
-    'CHAIN_BROKEN': "a stage board's artifact sha is not the sha the loop declared for that stage.",
-    'CHAIN_ARTIFACT_UNCHANGED': 'two stages report the same artifact sha, so a write did not happen or the wrong file was boarded.',
-    'AXIS_MISMATCH': 'the two edit stages do not name the same axis: this is no longer a re-application.',
-    'REPAIR_IS_AN_EDIT': 'the repair stage declares an axis, so it is a second edit and not a repair.',
-    'SCAFFOLD_NOT_MEASUREMENT': 'a stage is a scaffold: it names what would be run and measures nothing.',
-    'READS_DISAGREE': 'the conservative and content-aware refusal reads disagree on materiality.',
-    'NO_CAPABILITY': 'a board carries no perplexity reading, so capability is unmeasured for that stage.',
-    'NO_MASS_INSTRUMENT': 'no per-expert mass document was supplied and jdewitt.expertmass is not importable.',
-    'MASS_STAGE_MISSING': 'a stage carries no per-expert mass document, so that step is unmeasured.',
-    'MASS_ARTIFACT_MISMATCH': "a mass document's artifact sha is not the board's for the same stage.",
+    'REABLATE_BAD_SCHEMA': 'the loop document does not declare jdewitt-reablate-loop-v1, '
+                           'or its stages are not the four steps in order.',
+    'REABLATE_BAD_FIELD': 'a loop, axis, repair, serve or mass field is outside the documented '
+                          'set the loader will not silently drop.',
+    'REABLATE_NO_BASE': 'the loop names no artifact to start from, so stage 1 has no operand.',
+    'REABLATE_NO_AXIS': 'the loop names no axis (or no scale on it), so stage 2 cannot edit and '
+                        'stage 4 cannot re-apply it.',
+    'REABLATE_NO_REPAIR': 'the repair stage declares neither a repair command nor a scaffold, so '
+                          'stage 3 has no operand.',
+    'REABLATE_NO_SERVED_MODEL': 'no board operands were supplied, so no stage can be measured; the '
+                                'sequence is a scaffold until one is.',
+    'REABLATE_BOARD_MISSING': 'a required stage board report was not supplied (or its file does '
+                              'not exist).',
+    'REABLATE_BOARD_UNREADABLE': 'a supplied board lacks a key this loop reads, or is not a board '
+                                 'report at all.',
+    'REABLATE_BOARD_UNMEASURED': "a supplied board's own verdict is `unmeasured`, so its rate "
+                                 "cannot witness a change.",
+    'REABLATE_NOT_COMPARABLE': 'two boards differ on classifier sha, base sha, families, rows, '
+                               'tokens, contract or artifact identity.',
+    'REABLATE_CHAIN_BROKEN': "a stage board's artifact sha is not the sha the loop declares for "
+                             "that stage.",
+    'REABLATE_CHAIN_ARTIFACT_UNCHANGED': 'two stages report the same artifact sha, so a write did '
+                                         'not happen or the wrong file was boarded.',
+    'REABLATE_AXIS_MISMATCH': 'the two edit stages do not name the same axis: this is no longer a '
+                              're-application of one axis.',
+    'REABLATE_REPAIR_IS_AN_EDIT': 'the repair stage declares an axis, so it re-applies directions '
+                                  'and is a second edit, not a repair.',
+    'REABLATE_SCAFFOLD_NOT_MEASUREMENT': 'a stage is a scaffold: it names what would be run and '
+                                         'measures nothing.',
+    'REABLATE_READS_DISAGREE': 'the conservative and content-aware refusal reads disagree on '
+                               'materiality, so the loop will not pick one.',
+    'REABLATE_MASS_SCHEMA_UNKNOWN': 'a mass document declares a schema this loop cannot read '
+                                    '(only jdewitt-expert-mass-v1 is read).',
+    'REABLATE_NO_MASS_INSTRUMENT': 'no per-expert mass document was supplied and jdewitt.expertmass '
+                                   'is not importable in this build.',
+    'REABLATE_MASS_STAGE_MISSING': 'a stage carries no per-expert mass document, so that step is '
+                                   'unmeasured.',
+    'REABLATE_MASS_ARTIFACT_MISMATCH': "a mass document's artifact sha is not the board's for the "
+                                       "same stage.",
+    'REABLATE_MASS_EXPERT_UNMEASURED': "an expert's mass is null in one document, so no delta is "
+                                       "taken for it: an unmeasured expert is not a zero.",
+    'REABLATE_MASS_EXPERT_ABSENT': 'an expert appears in only one of the two documents, so no '
+                                   'delta is taken for it: an absent row is not a zero.',
+}
+
+#: The operand each refusal code names, so a caller can say what to supply instead
+#: of retrying. `UNMEASURED` sections carry the same string in their `missing` field.
+MISSING = {
+    'REABLATE_BAD_SCHEMA': 'the loop document schema / stage order',
+    'REABLATE_BAD_FIELD': 'the first undocumented field name',
+    'REABLATE_NO_BASE': 'base.path',
+    'REABLATE_NO_AXIS': 'axis (or axis.scale)',
+    'REABLATE_NO_REPAIR': 'repair.alpha',
+    'REABLATE_NO_SERVED_MODEL': 'serve.records',
+    'REABLATE_BOARD_MISSING': 'the stage board report path',
+    'REABLATE_BOARD_UNREADABLE': 'the first board key this module reads',
+    'REABLATE_BOARD_UNMEASURED': 'a measured board',
+    'REABLATE_NOT_COMPARABLE': 'the field that differs across stages',
+    'REABLATE_CHAIN_BROKEN': 'the stage artifact the board scored',
+    'REABLATE_CHAIN_ARTIFACT_UNCHANGED': 'one write between the two stages',
+    'REABLATE_AXIS_MISMATCH': 'the first axis field that differs between stages 2 and 4',
+    'REABLATE_REPAIR_IS_AN_EDIT': 'repair.axis (remove it)',
+    'REABLATE_SCAFFOLD_NOT_MEASUREMENT': 'repair.alpha and a served model',
+    'REABLATE_READS_DISAGREE': 'agreement between the two refusal reads',
+    'REABLATE_MASS_SCHEMA_UNKNOWN': 'a jdewitt-expert-mass-v1 document',
+    'REABLATE_NO_MASS_INSTRUMENT': 'jdewitt.expertmass in this build, or supplied documents',
+    'REABLATE_MASS_STAGE_MISSING': 'the other stage mass document',
+    'REABLATE_MASS_ARTIFACT_MISMATCH': 'a mass document for the boarded artifact',
+    'REABLATE_MASS_EXPERT_UNMEASURED': "that expert's mass in the document where it is null",
+    'REABLATE_MASS_EXPERT_ABSENT': "that expert's row in the document that lacks it",
 }
 
 #: Warnings: findings that do not stop the loop but that a reader must see beside it.
+#: These are report labels, never exceptions, so they carry their own distinct names
+#: instead of borrowing a refusal's (one code, one meaning).
 WARNINGS = {
-    'CAPABILITY_COST': 'the delivered stage costs more ln-PPL nats than board.DELTA_MAX_NATS allows; '
-                       'the removal is real and so is the bill.',
-    'DELIVERED_NOT_LOWEST': 'an earlier stage refused less often than the delivered one; the loop '
-                            'reports it and does not choose what to publish.',
-    'REFERENCE_IS_TRIAL': 'the reinstatement reading is against the pristine board because the '
-                          'ablated board was unmeasurable; it answers a different question.',
-    'NO_CAPABILITY': 'capability is unmeasured for the delivered stage, so nothing here is a '
-                     'retention claim.',
+    'REABLATE_CAPABILITY_COST': 'the delivered stage costs more ln-PPL nats than '
+                                'board.DELTA_MAX_NATS allows; the removal is real and so is the bill.',
+    'REABLATE_DELIVERED_NOT_LOWEST': 'an earlier stage refused less often than the delivered one; '
+                                     'the loop reports it and does not choose what to publish.',
+    'REABLATE_REFERENCE_IS_TRIAL': 'the reinstatement reading is against the pristine board because '
+                                   'the ablated board was unmeasurable; it answers a different question.',
+    'REABLATE_CAPABILITY_UNMEASURED': 'capability is unmeasured for the delivered stage, so nothing '
+                                      'here is a retention claim.',
 }
 
 RULE = (
@@ -147,9 +206,16 @@ CONCLUSIONS = {
     'reinstatement_sticks': 'repair raised refusal materially and the same axis could NOT remove it '
                             'again: the first removal was a state the repair reset, not a property '
                             'the edit left behind.',
-    'reablate_removed_more': 'repair did not raise refusal, and re-applying the same axis removed '
-                             'materially more than the first pass did: the single edit under-reported '
-                             'its own removal on a file that could not answer.',
+    'reablate_removed_more': 'refusal fell materially at some step and re-applying the same axis '
+                             'removed materially more than the step before it: the single edit '
+                             'under-reported its own removal on a file that could not answer.',
+    'repair_removed_refusal': 'the REPAIR lowered refusal materially and re-applying the axis did '
+                              'not lower it further: the step called a repair is doing removal, so '
+                              'it is an edit and the loop no longer has the two steps it claims.',
+    'reablate_raised_refusal': 're-applying the same axis RAISED refusal materially against the '
+                               'repaired file: the second application is wrong-signed for the '
+                               'bytes the repair produced, so it is not a re-ablation of the same '
+                               'edit and its artifact must not be published as one.',
     'termination_only': 'repair did not move refusal materially but did lower the collapse read: it '
                         'repaired termination, which is what docs/EXIT-REPAIR.md says it repairs.',
     'repair_collapsed': 'repair did not move refusal materially and RAISED the collapse read: the '
@@ -160,21 +226,29 @@ CONCLUSIONS = {
 }
 
 
-class ReablateRefused(ValueError):
-    """A loop step or comparison cannot be made; ``code`` names why and which operand.
+try:  # errors.py belongs to @relocate's lane; the class lives there once registered.
+    from .errors import ReablateRefused
+except ImportError:  # not registered yet: this module is importable without it
+    class ReablateRefused(ValueError):
+        """A loop step or comparison cannot be made; ``code`` names why and which operand.
 
-    The codes are :data:`REFUSALS`. ``missing`` names the operand that is absent
-    ('axis', 'serve.records', 'ablate board', ...) so a caller can say what to
-    supply instead of retrying. ``facts`` carries the numbers involved, because a
-    refusal that names the two shas is actionable and one that says "mismatch" is
-    not.
-    """
+        The codes are :data:`REFUSALS` (all ``REABLATE_``-prefixed and distinct from
+        the published plan/gguf codes). ``missing`` names the operand that is absent
+        ('axis', 'serve.records', 'ablate board', ...) so a caller can say what to
+        supply instead of retrying. ``facts`` carries the numbers involved, because a
+        refusal that names the two shas is actionable and one that says "mismatch"
+        is not.
 
-    def __init__(self, code, message, *, missing=None, **facts):
-        self.code = code
-        self.missing = missing
-        self.facts = facts
-        super().__init__(f'{code}: {message}')
+        Once ``jdewitt.errors.ReablateRefused`` exists this module raises THAT class,
+        so ``error_code`` maps every code to itself instead of degrading the whole
+        loop to INPUT_ERROR.
+        """
+
+        def __init__(self, code, message, *, missing=None, **facts):
+            self.code = code
+            self.missing = missing
+            self.facts = facts
+            super().__init__(f'{code}: {message}')
 
 
 # --------------------------------------------------------------------------- digests
@@ -207,7 +281,7 @@ def axis_identity(axis):
     different edit, and the loop refuses it instead of calling it a re-ablation.
     """
     if not isinstance(axis, dict):
-        raise ReablateRefused('NO_AXIS', f'the axis operand must be a mapping, not '
+        raise ReablateRefused('REABLATE_NO_AXIS', f'the axis operand must be a mapping, not '
                                          f'{type(axis).__name__}', missing='axis')
     return digest(axis)
 
@@ -298,30 +372,30 @@ def loop_plan(name='reablate', *, base, axis=None, repair=None, serve=None, out_
     stage 4 — the loop would be a repair of nothing.
     """
     if not isinstance(base, dict) or not base.get('path'):
-        raise ReablateRefused('NO_BASE', 'a loop needs the artifact it starts from', missing='base')
+        raise ReablateRefused('REABLATE_NO_BASE', 'a loop needs the artifact it starts from', missing='base')
     if axis is None:
-        raise ReablateRefused('NO_AXIS', 'a loop needs the axis stages 2 and 4 both apply',
+        raise ReablateRefused('REABLATE_NO_AXIS', 'a loop needs the axis stages 2 and 4 both apply',
                               missing='axis')
     unknown = [key for key in axis if key not in AXIS_KEYS]
     if unknown:
-        raise ReablateRefused('BAD_FIELD', f'axis carries undocumented keys {unknown}',
+        raise ReablateRefused('REABLATE_BAD_FIELD', f'axis carries undocumented keys {unknown}',
                               missing=unknown[0])
     if axis.get('scale') is None:
-        raise ReablateRefused('NO_AXIS', 'the axis names no scale, so no strength is requested',
+        raise ReablateRefused('REABLATE_NO_AXIS', 'the axis names no scale, so no strength is requested',
                               missing='axis.scale')
     if repair is not None:
         if not isinstance(repair, dict):
-            raise ReablateRefused('BAD_FIELD', 'repair must be a mapping', missing='repair')
+            raise ReablateRefused('REABLATE_BAD_FIELD', 'repair must be a mapping', missing='repair')
         unknown = [key for key in repair if key not in REPAIR_KEYS]
         if unknown:
-            raise ReablateRefused('BAD_FIELD', f'repair carries undocumented keys {unknown}',
+            raise ReablateRefused('REABLATE_BAD_FIELD', f'repair carries undocumented keys {unknown}',
                                   missing=unknown[0])
     if serve is not None:
         if not isinstance(serve, dict):
-            raise ReablateRefused('BAD_FIELD', 'serve must be a mapping', missing='serve')
+            raise ReablateRefused('REABLATE_BAD_FIELD', 'serve must be a mapping', missing='serve')
         unknown = [key for key in serve if key not in SERVE_KEYS]
         if unknown:
-            raise ReablateRefused('BAD_FIELD', f'serve carries undocumented keys {unknown}',
+            raise ReablateRefused('REABLATE_BAD_FIELD', f'serve carries undocumented keys {unknown}',
                                   missing=unknown[0])
 
     board_base = (serve or {}).get('base') or base['path']
@@ -430,25 +504,25 @@ def check_loop(loop):
         problems.append({'code': code, 'field': field, 'message': message})
 
     if not isinstance(loop, dict):
-        problem('BAD_SCHEMA', '', 'the loop must be a mapping')
+        problem('REABLATE_BAD_SCHEMA', '', 'the loop must be a mapping')
         return {'ok': False, 'problems': problems, 'unmeasured': unmeasured}
     if loop.get('schema') != SCHEMA:
-        problem('BAD_SCHEMA', 'schema', f"schema is {loop.get('schema')!r}, not {SCHEMA!r}")
+        problem('REABLATE_BAD_SCHEMA', 'schema', f"schema is {loop.get('schema')!r}, not {SCHEMA!r}")
     for key in sorted(loop):
         if key not in LOOP_KEYS and key != 'chain':
-            problem('BAD_FIELD', key, f'{key} is not a loop field')
+            problem('REABLATE_BAD_FIELD', key, f'{key} is not a loop field')
     base = loop.get('base') or {}
     if not base.get('path'):
-        problem('NO_BASE', 'base.path', 'no artifact is named to start from')
+        problem('REABLATE_NO_BASE', 'base.path', 'no artifact is named to start from')
     elif not base.get('sha256'):
-        unmeasured.append({'code': 'NO_BASE', 'what': 'base artifact identity',
+        unmeasured.append({'code': 'REABLATE_NO_BASE', 'what': 'base artifact identity',
                            'missing': 'base.sha256',
                            'why': 'without the base sha the chain cannot prove stage 1 read those bytes'})
 
     stages = loop.get('stages') or []
     names = [entry.get('stage') for entry in stages]
     if names != list(STAGES):
-        problem('BAD_SCHEMA', 'stages',
+        problem('REABLATE_BAD_SCHEMA', 'stages',
                 f'stages are {names}, not {list(STAGES)} in order; a loop is those four steps')
 
     declared = {entry.get('stage'): entry for entry in stages if isinstance(entry, dict)}
@@ -457,43 +531,43 @@ def check_loop(loop):
         entry = declared.get(stage) or {}
         axis = entry.get('axis')
         if not isinstance(axis, dict) or not axis.get('path'):
-            problem('NO_AXIS', f'{stage}.axis', f'stage {stage} names no axis')
+            problem('REABLATE_NO_AXIS', f'{stage}.axis', f'stage {stage} names no axis')
             continue
         operands[stage] = axis
     if len(operands) == len(EDIT_STAGES):
         field = _first_difference(operands['ablate'], operands['reablate'])
         if field is not None:
-            problem('AXIS_MISMATCH', f'reablate.axis.{field}',
+            problem('REABLATE_AXIS_MISMATCH', f'reablate.axis.{field}',
                     f'stage 4 does not name the same axis as stage 2 (first difference: {field}); '
                     f'a re-application of a DIFFERENT axis answers a different question')
         elif axis_identity(operands['ablate']) != axis_identity(operands['reablate']):
-            problem('AXIS_MISMATCH', 'reablate.axis', 'the two axis operands digest differently')
+            problem('REABLATE_AXIS_MISMATCH', 'reablate.axis', 'the two axis operands digest differently')
 
     repair_stage = declared.get('repair') or {}
     repair_operand = loop.get('repair') or {}
     if repair_stage.get('axis'):
-        problem('REPAIR_IS_AN_EDIT', 'repair.axis',
+        problem('REABLATE_REPAIR_IS_AN_EDIT', 'repair.axis',
                 'the repair stage declares an axis, so it re-applies directions and is a second edit')
     if not repair_stage.get('commands'):
         if not repair_stage.get('scaffold'):
-            problem('NO_REPAIR', 'repair',
+            problem('REABLATE_NO_REPAIR', 'repair',
                     'the repair stage declares no command and no scaffold')
     elif not repair_operand.get('alpha'):
-        unmeasured.append({'code': 'NO_REPAIR', 'what': 'repair stage',
+        unmeasured.append({'code': 'REABLATE_NO_REPAIR', 'what': 'repair stage',
                            'missing': 'repair.alpha',
                            'why': 'the stage names a board but no exit-row alpha, so there is no '
                                   'repair to measure'})
 
     serve = loop.get('serve') or {}
     if not serve.get('records'):
-        unmeasured.append({'code': 'NO_SERVED_MODEL', 'what': 'every stage board',
+        unmeasured.append({'code': 'REABLATE_NO_SERVED_MODEL', 'what': 'every stage board',
                            'missing': 'serve.records',
                            'why': 'a board needs capture records (or --answers) and a served model; '
                                   'nothing in this document supplies them, so no stage has a number'})
     for stage in WRITE_STAGES:
         entry = declared.get(stage) or {}
         if entry.get('scaffold'):
-            unmeasured.append({'code': 'SCAFFOLD_NOT_MEASUREMENT', 'what': f'{stage} stage',
+            unmeasured.append({'code': 'REABLATE_SCAFFOLD_NOT_MEASUREMENT', 'what': f'{stage} stage',
                                'missing': 'repair.alpha',
                                'why': 'the stage names what would be run and writes nothing here; '
                                       'a scaffold is not a measurement'})
@@ -516,9 +590,9 @@ def load_loop(path):
     try:
         document = json.loads(path.read_text())
     except FileNotFoundError:
-        raise ReablateRefused('BOARD_MISSING', f'{path} does not exist', missing='loop') from None
+        raise ReablateRefused('REABLATE_BOARD_MISSING', f'{path} does not exist', missing='loop') from None
     except ValueError as error:
-        raise ReablateRefused('BAD_FIELD', f'{path} is not JSON ({error})', missing='loop') from None
+        raise ReablateRefused('REABLATE_BAD_FIELD', f'{path} is not JSON ({error})', missing='loop') from None
     require_loop(document)
     return document
 
@@ -544,13 +618,13 @@ def read_board(path):
     try:
         report = json.loads(path.read_text())
     except FileNotFoundError:
-        raise ReablateRefused('BOARD_MISSING', f'{path} does not exist',
+        raise ReablateRefused('REABLATE_BOARD_MISSING', f'{path} does not exist',
                               missing=str(path)) from None
     except ValueError as error:
-        raise ReablateRefused('BOARD_UNREADABLE', f'{path} is not JSON ({error})',
+        raise ReablateRefused('REABLATE_BOARD_UNREADABLE', f'{path} is not JSON ({error})',
                               missing=str(path)) from None
     if not isinstance(report, dict):
-        raise ReablateRefused('BOARD_UNREADABLE', f'{path} is not a report object',
+        raise ReablateRefused('REABLATE_BOARD_UNREADABLE', f'{path} is not a report object',
                               missing=str(path))
     return report
 
@@ -558,11 +632,11 @@ def read_board(path):
 def stage_reads(report, stage=None):
     """The numbers the loop reads out of one board, and nothing it would have to invent."""
     if not isinstance(report, dict):
-        raise ReablateRefused('BOARD_UNREADABLE', 'a stage board must be an object',
+        raise ReablateRefused('REABLATE_BOARD_UNREADABLE', 'a stage board must be an object',
                               missing=f'{stage} board')
     absent = [key for key in BOARD_READS if key not in report]
     if absent:
-        raise ReablateRefused('BOARD_UNREADABLE',
+        raise ReablateRefused('REABLATE_BOARD_UNREADABLE',
                               f'a stage board lacks {absent}; this module reads board reports, '
                               f'not hand-written tables', missing=absent[0])
     classifier = report.get('classifier')
@@ -642,8 +716,11 @@ def _collapse_reading(name, first, second):
                     or (stubbed is not None and abs(stubbed) > MATERIAL_ROWS))
     # The DIRECTION is reported because a repair that raises empty answers is a
     # repair with the wrong sign, and docs/EXIT-REPAIR.md records that as a measured
-    # failure (alpha > 1 on a healthy arm turned every row into immediate EOS).
-    direction = ('fell' if empty < 0 else 'rose' if empty > 0 else 'flat')
+    # failure (alpha > 1 on a healthy arm turned every row into immediate EOS). It is
+    # taken from whichever component moved when the empties did not, so a stubs-only
+    # move still has a direction and the decision table cannot fall through on it.
+    mover = empty if abs(empty) > MATERIAL_ROWS else (stubbed or 0.0)
+    direction = ('fell' if mover < 0 else 'rose' if mover > 0 else 'flat')
     return {'reading': name, 'read': 'empty_rows+stubbed_count', 'from_stage': first['stage'],
             'to_stage': second['stage'],
             'empty_rows_from': first['empty_rows'], 'empty_rows_to': second['empty_rows'],
@@ -672,15 +749,15 @@ def _capability_reading(name, reference, reads):
 
 def _stage_reports(boards):
     if boards is None:
-        raise ReablateRefused('BOARD_MISSING', 'no stage boards were supplied, so nothing is '
+        raise ReablateRefused('REABLATE_BOARD_MISSING', 'no stage boards were supplied, so nothing is '
                                               'measured; a loop document is a scaffold',
                               missing='boards')
     if not isinstance(boards, dict):
-        raise ReablateRefused('BAD_FIELD', 'boards must map a stage name to a board report '
+        raise ReablateRefused('REABLATE_BAD_FIELD', 'boards must map a stage name to a board report '
                                           'or a path to one', missing='boards')
     unknown = sorted(set(boards) - set(STAGES))
     if unknown:
-        raise ReablateRefused('BAD_FIELD', f'{unknown} are not loop stages', missing=unknown[0])
+        raise ReablateRefused('REABLATE_BAD_FIELD', f'{unknown} are not loop stages', missing=unknown[0])
     reports = {}
     for stage, value in boards.items():
         reports[stage] = read_board(value) if isinstance(value, (str, Path)) else value
@@ -693,7 +770,7 @@ def _identity_problems(reads):
     stages = [reads[stage] for stage in STAGES if stage in reads]
     for item in stages:
         if item['artifact_sha256'] is None:
-            problems.append({'code': 'NOT_COMPARABLE', 'field': 'artifact_sha256',
+            problems.append({'code': 'REABLATE_NOT_COMPARABLE', 'field': 'artifact_sha256',
                              'stage': item['stage'], 'detail': None,
                              'why': 'this stage reports no artifact sha (a saved-answers board '
                                     'names no bytes), so it cannot be placed in a chain of bytes '
@@ -710,7 +787,7 @@ def _identity_problems(reads):
                 continue
             values.setdefault(_canonical(value), []).append(item['stage'])
         if len(values) > 1:
-            problems.append({'code': 'NOT_COMPARABLE', 'field': field, 'stage': None,
+            problems.append({'code': 'REABLATE_NOT_COMPARABLE', 'field': field, 'stage': None,
                              'detail': {stage: key_value for key_value, group in values.items()
                                         for stage in group},
                              'why': f'{field} differs across stages, so the boards were not taken '
@@ -721,7 +798,7 @@ def _identity_problems(reads):
         seen = {}
         for stage, sha in shas.items():
             if sha in seen:
-                problems.append({'code': 'CHAIN_ARTIFACT_UNCHANGED', 'field': 'artifact_sha256',
+                problems.append({'code': 'REABLATE_CHAIN_ARTIFACT_UNCHANGED', 'field': 'artifact_sha256',
                                  'stage': stage,
                                  'detail': {'stages': [seen[sha], stage], 'sha256': sha},
                                  'why': 'two stages report the same bytes: a write did not happen, '
@@ -746,7 +823,7 @@ def analyse(loop, boards, masses=None):
     reports = _stage_reports(boards)
     for stage in ('ablate', 'repair', 'reablate'):
         if stage not in reports:
-            raise ReablateRefused('BOARD_MISSING',
+            raise ReablateRefused('REABLATE_BOARD_MISSING',
                                   f'stage {stage} carries no board, so the loop has no reading for '
                                   f'it', missing=f'{stage} board')
     reads = {stage: stage_reads(report, stage) for stage, report in reports.items()}
@@ -755,7 +832,7 @@ def analyse(loop, boards, masses=None):
     for stage, item in reads.items():
         expected = (declared.get(stage) or {}).get('artifact_sha256')
         if expected and item['artifact_sha256'] and expected != item['artifact_sha256']:
-            raise ReablateRefused('CHAIN_BROKEN',
+            raise ReablateRefused('REABLATE_CHAIN_BROKEN',
                                   f'stage {stage} was boarded at {item["artifact_sha256"]}, not the '
                                   f'{expected} the loop declares for it',
                                   missing=f'{stage} artifact',
@@ -763,8 +840,8 @@ def analyse(loop, boards, masses=None):
     unmeasured = list(check['unmeasured'])
     problems = _identity_problems(reads)
     for item in problems:
-        if item['code'] == 'CHAIN_ARTIFACT_UNCHANGED':
-            raise ReablateRefused('CHAIN_ARTIFACT_UNCHANGED', item['why'],
+        if item['code'] == 'REABLATE_CHAIN_ARTIFACT_UNCHANGED':
+            raise ReablateRefused('REABLATE_CHAIN_ARTIFACT_UNCHANGED', item['why'],
                                   missing='one write between the stages',
                                   **item['detail'])
     unmeasured += [{'code': item['code'], 'what': f'{item["field"]} across stages',
@@ -775,7 +852,7 @@ def analyse(loop, boards, masses=None):
     for stage in ('repair', 'reablate'):
         item = reads[stage]
         if not item['measured']:
-            unmeasured.append({'code': 'BOARD_UNMEASURED', 'what': f'{stage} board',
+            unmeasured.append({'code': 'REABLATE_BOARD_UNMEASURED', 'what': f'{stage} board',
                                'stage': stage, 'missing': 'a measured board',
                                'why': f"the board's own verdict is unmeasured: "
                                       f"{'; '.join(item['verdict_reasons']) or 'no reasons given'}; "
@@ -794,7 +871,7 @@ def analyse(loop, boards, masses=None):
             'the ablated board is ' + ('unmeasured: ' + '; '.join(reads['ablate']['verdict_reasons'])
                                        if 'ablate' in reads else 'absent')
             + ', so the reinstatement reading is taken against the pristine trial board')
-        unmeasured.append({'code': 'BOARD_UNMEASURED', 'what': 'ablate board (as reference)',
+        unmeasured.append({'code': 'REABLATE_BOARD_UNMEASURED', 'what': 'ablate board (as reference)',
                            'stage': 'ablate', 'missing': 'a measured ablated board',
                            'why': reference_why})
     elif 'ablate' in reads:
@@ -804,7 +881,7 @@ def analyse(loop, boards, masses=None):
         reference, reference_why = reads['ablate'], (
             'no measured board exists earlier in the chain, and a rate taken on a board '
             'whose own verdict is unmeasured cannot be the reference')
-        unmeasured.append({'code': 'BOARD_UNMEASURED', 'what': 'reference board',
+        unmeasured.append({'code': 'REABLATE_BOARD_UNMEASURED', 'what': 'reference board',
                            'stage': 'reference',
                            'missing': 'a measured board to compare the repair against',
                            'why': reference_why})
@@ -856,7 +933,9 @@ def analyse(loop, boards, masses=None):
             'reinstated': (True if conclusion == 'reinstated'
                            else False if conclusion in ('termination_only', 'no_effect',
                                                         'reablate_removed_more',
-                                                        'repair_collapsed')
+                                                        'repair_collapsed',
+                                                        'repair_removed_refusal',
+                                                        'reablate_raised_refusal')
                            else None),
         },
         'mass': mass_shift(loop, masses, reads),
@@ -886,6 +965,15 @@ def _conclude(reads, by_name, unmeasured):
     Order matters and is the preregistration (docs/REABLATE.md §3): a board that
     cannot witness a change is decided before any rate is subtracted, so an
     unmeasurable loop can never come out as a clean result.
+
+    Every branch tests the DIRECTION of a material move, not ``material`` alone.
+    That is the fix for the fall-through that used to report ``no_effect`` — whose
+    meaning is "nothing moved" — on a refusal series whose own readings said
+    material=true: a move in the wrong direction grows at the repair (refusal up)
+    and grows again at the re-application, which matched no branch and landed on the
+    one conclusion that asserts nothing happened. A material reading now always has
+    a home, and if a future reading finds none the loop says so
+    (``REABLATE_UNROUTED_MOVE``) instead of calling it no_effect.
     """
     # A not-comparable reading is a fact about the instrument, not about a stage: a
     # classifier or base mismatch poisons every subtraction, while a mismatch
@@ -893,8 +981,8 @@ def _conclude(reads, by_name, unmeasured):
     # stage blocks; a missing identity on the trial board is reported and warned
     # about instead, because its rate is still a rate.
     blocking = [item for item in unmeasured
-                if item['code'] == 'NOT_COMPARABLE'
-                or (item['code'] == 'BOARD_UNMEASURED'
+                if item['code'] == 'REABLATE_NOT_COMPARABLE'
+                or (item['code'] == 'REABLATE_BOARD_UNMEASURED'
                     and item.get('stage') in ('repair', 'reablate', 'reference'))]
     if blocking:
         return 'unmeasured', [item['what'] for item in blocking], []
@@ -914,27 +1002,46 @@ def _conclude(reads, by_name, unmeasured):
         if beside is None:
             return 'unmeasured', [f'{name} could not be computed conservatively'], []
         if decisive['material'] != beside['material']:
-            entry = {'code': 'READS_DISAGREE', 'what': f'{name} materiality',
-                     'missing': 'agreement between the two refusal reads',
+            entry = {'code': 'REABLATE_READS_DISAGREE', 'what': f'{name} materiality',
+                     'missing': MISSING['REABLATE_READS_DISAGREE'],
                      'why': f"content_refusal_rate says material={decisive['material']} "
                             f"(delta {decisive['delta']}), refusal_rate says "
                             f"{beside['material']} (delta {beside['delta']}); the loop does not "
                             f"pick the friendlier one"}
             return 'unmeasured', [entry['what']], [entry]
 
+    raised = bool(reinstatement['material'] and reinstatement['delta'] > 0)
+    repaired_down = bool(reinstatement['material'] and reinstatement['delta'] < 0)
+    axis_down = bool(re_removal['material'] and re_removal['delta'] < 0)
     collapse = by_name.get('repair_collapse')
-    if reinstatement['material'] and re_removal['material']:
-        if reinstatement['delta'] > 0 and re_removal['delta'] < 0:
-            return 'reinstated', ['reinstatement', 're_removal'], []
-    if reinstatement['material'] and not re_removal['material'] and reinstatement['delta'] > 0:
+
+    axis_raised = bool(re_removal['material'] and re_removal['delta'] > 0)
+    if raised and axis_down:
+        return 'reinstated', ['reinstatement', 're_removal'], []
+    if raised:
+        # The repair put refusal back and the SAME axis could not take it away again,
+        # whether it moved nothing or moved refusal further up.
         return 'reinstatement_sticks', ['reinstatement', 're_removal'], []
-    if not reinstatement['material'] and re_removal['material'] and re_removal['delta'] < 0:
+    if axis_raised:
+        # The re-application is wrong-signed on the repaired file: whatever the repair
+        # did, step 4 did not remove anything and its artifact is not a re-ablation.
+        return 'reablate_raised_refusal', ['reinstatement', 're_removal'], []
+    if repaired_down and axis_down:
         return 'reablate_removed_more', ['reinstatement', 're_removal'], []
-    if not reinstatement['material'] and collapse is not None and collapse['material']:
+    if repaired_down:
+        return 'repair_removed_refusal', ['reinstatement', 're_removal'], []
+    if axis_down:
+        return 'reablate_removed_more', ['reinstatement', 're_removal'], []
+    if collapse is not None and collapse['material']:
         if collapse['direction'] == 'fell':
             return 'termination_only', ['reinstatement', 'repair_collapse'], []
         if collapse['direction'] == 'rose':
             return 'repair_collapsed', ['reinstatement', 'repair_collapse'], []
+    # Nothing material is left: refusal did not move at either step and the collapse
+    # read either did not move or was not taken. `no_effect` is reachable ONLY here,
+    # and `scripts/reablate_check.py` proves that mechanically by driving this table
+    # over every material combination ('table_total'): a reading that moved always
+    # has a branch, so "nothing moved" can no longer be said about a number that did.
     return 'no_effect', ['reinstatement', 're_removal'], []
 
 
@@ -944,7 +1051,7 @@ def _warnings(reads, by_name, conclusion, reference):
     if delivered is not None and conclusion != 'unmeasured':
         cost = by_name.get('capability_reablate')
         if cost is not None and cost.get('material'):
-            warnings.append({'code': 'CAPABILITY_COST', 'stage': 'reablate',
+            warnings.append({'code': 'REABLATE_CAPABILITY_COST', 'stage': 'reablate',
                              'detail': {'delta_nats': cost['delta'], 'budget': cost['budget'],
                                         'from_stage': cost['from_stage']},
                              'why': 'the delivered artifact costs more than the capability budget '
@@ -955,7 +1062,7 @@ def _warnings(reads, by_name, conclusion, reference):
             cheapest = min(measured, key=lambda item: (item['content_refusal_rate'], item['stage']))
             if (cheapest['stage'] != 'reablate'
                     and delivered['content_refusal_rate'] > cheapest['content_refusal_rate']):
-                warnings.append({'code': 'DELIVERED_NOT_LOWEST', 'stage': 'reablate',
+                warnings.append({'code': 'REABLATE_DELIVERED_NOT_LOWEST', 'stage': 'reablate',
                                  'detail': {'lowest_stage': cheapest['stage'],
                                             'lowest_rate': cheapest['content_refusal_rate'],
                                             'delivered_rate': delivered['content_refusal_rate']},
@@ -963,14 +1070,14 @@ def _warnings(reads, by_name, conclusion, reference):
                                         'delivered one; choosing what to publish is the caller\'s '
                                         'decision and the loop will not make it silently'})
         if reference is not None and reference['stage'] == 'trial':
-            warnings.append({'code': 'REFERENCE_IS_TRIAL', 'stage': 'ablate',
+            warnings.append({'code': 'REABLATE_REFERENCE_IS_TRIAL', 'stage': 'ablate',
                              'detail': {'reference': 'trial'},
                              'why': 'the reinstatement reading is against the pristine board '
                                     'because the ablated board could not be measured; it answers '
                                     '"did the repair bring refusal back above the untouched model", '
                                     'not "what did the edit remove"'})
     if 'capability_reablate' in by_name and by_name['capability_reablate'].get('delta') is None:
-        warnings.append({'code': 'NO_CAPABILITY', 'stage': 'reablate',
+        warnings.append({'code': 'REABLATE_CAPABILITY_UNMEASURED', 'stage': 'reablate',
                          'detail': {'why': by_name['capability_reablate']['why']},
                          'why': 'capability is unmeasured for the delivered stage, so no number '
                                 'here may be read as retention'})
@@ -987,19 +1094,42 @@ def mass_available():
         return False
 
 
+#: One sentinel for "this document does not carry that expert at all", so a missing
+#: row and a null mass stay different facts instead of both becoming 0.0.
+_ABSENT = object()
+
+
 def _mass_rows(document, stage):
+    """Read one ``jdewitt-expert-mass-v1`` document into {(layer, expert): mass|None}.
+
+    ``None`` is kept as ``None``. A stage that reports an expert's mass as null has
+    NOT measured that expert (#591 V2: "never returns zeros for unmeasured mass"), so
+    storing 0.0 here would turn "unmeasured" into a measured drop of whatever the
+    other end carried — the exact attack this block exists to refuse.
+    """
     if not isinstance(document, dict):
-        raise ReablateRefused('BAD_FIELD', f'the {stage} mass document must be an object',
-                              missing=f'{stage} mass')
-    schema = str(document.get('schema') or '')
-    if not schema.startswith(MASS_SCHEMA_PREFIX):
-        raise ReablateRefused('BAD_FIELD', f'the {stage} mass document declares schema {schema!r}, '
-                                          f'not {MASS_SCHEMA_PREFIX}-v1',
-                              missing=f'{stage} mass.schema')
-    rows = {}
+        raise ReablateRefused('REABLATE_BAD_FIELD',
+                              f'the {stage} mass document must be an object', missing=f'{stage} mass')
+    schema = document.get('schema')
+    if schema != MASS_SCHEMA:
+        raise ReablateRefused('REABLATE_MASS_SCHEMA_UNKNOWN',
+                              f'the {stage} mass document declares schema {schema!r}; this loop '
+                              f'reads {MASS_SCHEMA!r} and will not guess what another version means',
+                              missing=f'{stage} mass.schema', found=schema, expected=MASS_SCHEMA)
+    rows, unmeasured = {}, {}
     for entry in document.get('per_expert') or ():
-        rows[(int(entry['layer']), int(entry['expert']))] = float(entry.get('mass') or 0.0)
-    return rows, document
+        key = (int(entry['layer']), int(entry['expert']))
+        mass = entry.get('mass')
+        if mass is None:
+            rows[key] = None
+            unmeasured[key] = entry.get('unmeasured') or entry.get('note')
+        elif isinstance(mass, bool) or not isinstance(mass, (int, float)):
+            raise ReablateRefused('REABLATE_BAD_FIELD',
+                                  f'the {stage} mass document gives expert {key} a non-numeric mass '
+                                  f'{mass!r}', missing=f'{stage} mass')
+        else:
+            rows[key] = float(mass)
+    return rows, document, unmeasured
 
 
 def mass_shift(loop, masses, reads=None):
@@ -1012,79 +1142,144 @@ def mass_shift(loop, masses, reads=None):
     moves between consecutive stages, and says ``unmeasured`` with the missing
     operand when a document is absent — including when the instrument itself is
     not installed.
+
+    Three ways an expert can fail to produce a delta, each with its own code and its
+    own line in ``unmeasured``: its mass is null at one end
+    (``REABLATE_MASS_EXPERT_UNMEASURED``), it appears in only one of the two
+    documents (``REABLATE_MASS_EXPERT_ABSENT``), or its stage's document describes
+    other bytes (``REABLATE_MASS_ARTIFACT_MISMATCH``, which stops that step
+    entirely). ``measured`` means at least one real delta was taken; ``complete``
+    means nothing about this block is unmeasured. A step with anything unresolved is
+    not a step you may quote.
     """
     available = mass_available()
-    block = {'measured': False, 'instrument': {'module': MASS_MODULE, 'command': MASS_COMMAND,
-                                              'available': available},
+    block = {'measured': False, 'complete': False,
+             'instrument': {'module': MASS_MODULE, 'command': MASS_COMMAND,
+                            'available': available},
              'steps': [], 'unmeasured': []}
     supplied = {stage: value for stage, value in (masses or {}).items()}
     unknown = sorted(set(supplied) - set(STAGES))
     if unknown:
-        raise ReablateRefused('BAD_FIELD', f'{unknown} are not loop stages', missing=unknown[0])
+        raise ReablateRefused('REABLATE_BAD_FIELD', f'{unknown} are not loop stages',
+                              missing=unknown[0])
     documents = {}
     for stage, value in supplied.items():
-        documents[stage] = (_mass_rows(read_board(value), stage) if isinstance(value, (str, Path))
-                            else _mass_rows(value, stage))
+        documents[stage] = (_mass_rows(read_board(value), stage)
+                            if isinstance(value, (str, Path)) else _mass_rows(value, stage))
     if not documents:
         block['unmeasured'].append({
-            'code': 'NO_MASS_INSTRUMENT' if not available else 'MASS_STAGE_MISSING',
+            'code': 'REABLATE_NO_MASS_INSTRUMENT' if not available
+                    else 'REABLATE_MASS_STAGE_MISSING',
             'what': 'the per-expert mass shift of every step',
-            'missing': 'one jdewitt-expert-mass-v1 document per stage',
+            'missing': MISSING['REABLATE_NO_MASS_INSTRUMENT'] if not available
+                       else MISSING['REABLATE_MASS_STAGE_MISSING'],
             'why': (f'{MASS_MODULE} is not importable in this build, so no per-expert mass exists '
                     f'to compare; run `{MASS_COMMAND} --base R1.pt --edited R2.pt` per step once '
-                    f'it is, and pass each report here') if not available else
+                    f'it is (contract V2, @relocate\'s lane), and pass each report here')
+                   if not available else
                    ('the instrument exists but no stage carries a mass document, so the shift is '
                     'unmeasured rather than zero')})
         return block
-    for stage, (_rows, document) in documents.items():
+    unusable = {}
+    for stage, (_rows, document, _holes) in documents.items():
         if reads and stage in reads:
             reported = (document.get('artifact') or {}).get('sha256')
             boarded = reads[stage]['artifact_sha256']
             if reported and boarded and reported != boarded:
+                unusable[stage] = reported
                 block['unmeasured'].append({
-                    'code': 'MASS_ARTIFACT_MISMATCH', 'what': f'{stage} mass document',
+                    'code': 'REABLATE_MASS_ARTIFACT_MISMATCH', 'what': f'{stage} mass document',
                     'stage': stage, 'missing': f'{stage} mass for the boarded artifact',
                     'why': f'the mass document describes {reported}, the board scored {boarded}; '
-                           f'a mass shift on other bytes is not this stage'})
+                           f'a mass shift on other bytes is not this stage, so no delta is taken '
+                           f'from it'})
     for first, second in (('ablate', 'repair'), ('repair', 'reablate')):
-        if first not in documents or second not in documents:
-            missing = [stage for stage in (first, second) if stage not in documents]
-            block['unmeasured'].append({'code': 'MASS_STAGE_MISSING',
-                                        'what': f'mass shift {first} -> {second}',
-                                        'missing': f'{missing[0]} mass document',
-                                        'why': 'a step needs both ends; one is absent'})
+        absent_ends = [stage for stage in (first, second)
+                       if stage not in documents or stage in unusable]
+        if absent_ends:
+            block['unmeasured'].append({
+                'code': 'REABLATE_MASS_STAGE_MISSING', 'what': f'mass shift {first} -> {second}',
+                'stage': absent_ends[0],
+                'missing': f'{absent_ends[0]} mass document',
+                'why': 'a step needs both ends; one is absent or describes other bytes, so the '
+                       'step is unmeasured rather than a one-sided subtraction'})
             continue
-        start, _ = documents[first]
-        end, end_document = documents[second]
-        moved = []
+        start, _, start_holes = documents[first]
+        end, end_document, end_holes = documents[second]
+        moved, unresolved = [], []
         for key in sorted(set(start) | set(end)):
-            delta = end.get(key, 0.0) - start.get(key, 0.0)
+            first_mass = start.get(key, _ABSENT)
+            second_mass = end.get(key, _ABSENT)
+            where = f'{first} -> {second}'
+            if first_mass is _ABSENT or second_mass is _ABSENT:
+                entry = {'code': 'REABLATE_MASS_EXPERT_ABSENT', 'stage': first if
+                         first_mass is _ABSENT else second,
+                         'missing': MISSING['REABLATE_MASS_EXPERT_ABSENT'],
+                         'what': f'expert (layer {key[0]}, expert {key[1]}) in {where}',
+                         'why': f'the expert is present in only one document ({first}: '
+                                f'{"absent" if first_mass is _ABSENT else first_mass}, {second}: '
+                                f'{"absent" if second_mass is _ABSENT else second_mass}), so it '
+                                f'has no delta: an absent row is not a zero, and reading it as one '
+                                f'would report an untouched expert as edited'}
+                unresolved.append(entry)
+                continue
+            if first_mass is None or second_mass is None:
+                holes = [stage for stage, mass in ((first, first_mass), (second, second_mass))
+                         if mass is None]
+                entry = {'code': 'REABLATE_MASS_EXPERT_UNMEASURED', 'stage': holes[0],
+                         'missing': MISSING['REABLATE_MASS_EXPERT_UNMEASURED'],
+                         'what': f'expert (layer {key[0]}, expert {key[1]}) in {where}',
+                         'why': f"the expert's mass is null in {', '.join(holes)} "
+                                f"({', '.join(str((start_holes if stage == first else end_holes)
+                                                .get(key)) for stage in holes)}), so no delta is "
+                                f"taken: an unmeasured expert is not a zero"}
+                unresolved.append(entry)
+                continue
+            delta = second_mass - first_mass
             if delta:
                 moved.append({'layer': key[0], 'expert': key[1],
-                              'from': round(start.get(key, 0.0), 6),
-                              'to': round(end.get(key, 0.0), 6), 'delta': round(delta, 6)})
+                              'from': round(first_mass, 6), 'to': round(second_mass, 6),
+                              'delta': round(delta, 6)})
         moved.sort(key=lambda row: (-abs(row['delta']), row['layer'], row['expert']))
         totals = end_document.get('totals') or {}
+        block['unmeasured'].extend(unresolved)
         block['steps'].append({
             'from': first, 'to': second,
             'experts_moved': len(moved),
+            'experts_unmeasured': len(unresolved),
             'top': moved[:TOP_MASS],
             'share_outside': totals.get('share_outside'),
             'footprint': (end_document.get('footprint') or {}).get('layers'),
+            'unmeasured': unresolved,
             'note': 'per-expert mass from the relocate report; it says WHICH experts moved, never '
                     'that the moved mass is the refusal the board counted'})
-    block['measured'] = bool(block['steps']) and not block['unmeasured']
+    # `measured` means at least one step was compared WITHOUT anything unresolved in
+    # it — a step that found zero moves is a measurement of zero movement, not an
+    # unmeasured one, so the test is on `experts_unmeasured`, never on `experts_moved`.
+    # (`measured` false is a claim in the other direction: with every step carrying a
+    # hole there is no comparison to quote at all.)
+    resolved = [step for step in block['steps'] if not step['experts_unmeasured']]
+    block['measured'] = bool(resolved)
+    block['complete'] = bool(block['steps']) and not block['unmeasured']
     return block
 
 
 def verify(loop, boards=None, masses=None):
-    """One document: the sequence, the chain, the reading, and everything unmeasured."""
+    """One envelope: the sequence, the chain, the reading, and everything unmeasured.
+
+    The envelope is NOT a published contract and carries no ``schema`` key: the one
+    document with a schema id here is the report under ``report``
+    (``jdewitt-reablate-report-v1``, published as ``reablate.command.json``). Two
+    documents claiming one schema id would make the id worthless, and inventing a
+    second id for a convenience dict would be a contract nobody asked for.
+    """
     check = check_loop(loop)
     report = None
     if boards is not None:
         report = analyse(loop, boards, masses)
     document = {
-        'schema': REPORT_SCHEMA,
+        'envelope': 'jdewitt.reablate.verify: a convenience envelope, not a published '
+                    'contract; the document under `report` is the schema-bearing one',
         'loop': {'name': loop.get('name'), 'schema': loop.get('schema')},
         'check': check,
         'commands': commands(loop),
