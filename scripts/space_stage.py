@@ -157,10 +157,55 @@ def _imports(tree, module, is_package):
     return strict, candidates
 
 
+def _module_scope_nodes(tree):
+    """Statements that execute when the module is imported.
+
+    Nested functions and classes are skipped: an import inside one of their
+    bodies runs only if something calls them, so it cannot pull a package in at
+    load time. A `try: import x` block, `if TYPE_CHECKING:` guard body and any
+    other compound statement at module level do run, so they are walked.
+    """
+    pending = list(tree.body)
+    while pending:
+        node = pending.pop()
+        yield node
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        for field in ('body', 'orelse', 'finalbody'):
+            pending.extend(getattr(node, field, None) or [])
+        for handler in getattr(node, 'handlers', None) or []:
+            pending.extend(handler.body)
+
+
 def _external_imports(tree):
-    """Top-level import names that are not part of this package."""
+    """Import names that run at module scope and are not part of this package.
+
+    Only module-scope imports can put a package on the import closure of an
+    importer. Counting a deferred import here refused a staged tree over a
+    package the Space never loads -- `jdewitt/chat.py` imports jinja2 inside
+    `render_chat` for exactly that reason -- so deferred ones are reported by
+    `_deferred_external_imports` instead of refused.
+    """
+    names = set()
+    for node in _module_scope_nodes(tree):
+        if isinstance(node, ast.Import):
+            names.update(alias.name.split('.')[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
+            names.add(node.module.split('.')[0])
+    return {name for name in names if name != PACKAGE}
+
+
+def _deferred_external_imports(tree):
+    """External imports that live inside a function or class body.
+
+    Not a refusal: they cost the Space nothing at import time. Reported so a
+    reader can see which heavy optional dependency sits behind which call.
+    """
+    scope = set(id(node) for node in _module_scope_nodes(tree))
     names = set()
     for node in ast.walk(tree):
+        if id(node) in scope:
+            continue
         if isinstance(node, ast.Import):
             names.update(alias.name.split('.')[0] for alias in node.names)
         elif isinstance(node, ast.ImportFrom) and not node.level and node.module:
@@ -330,7 +375,7 @@ GITIGNORE = """__pycache__/
 
 
 def _tree_files(oauth_push=False):
-    """{relative path: bytes} for everything the Space tree carries."""
+    """`({relative path: bytes}, deferred external imports)` for the Space tree."""
     document = _bank_document()
     app = _app_source().encode()
     files = {
@@ -340,11 +385,15 @@ def _tree_files(oauth_push=False):
         '.gitignore': GITIGNORE.encode(),
     }
     app_source = app.decode()
-    external = _external_imports(ast.parse(app_source))
+    app_tree = ast.parse(app_source)
+    external = _external_imports(app_tree)
+    deferred = _deferred_external_imports(app_tree)
     for module, path in sorted(_closure(app_source).items()):
         relative = Path(PACKAGE) / path.relative_to(ROOT / PACKAGE)
         files[relative.as_posix()] = path.read_bytes()
-        external |= _external_imports(ast.parse(path.read_text()))
+        module_tree = ast.parse(path.read_text())
+        external |= _external_imports(module_tree)
+        deferred |= _deferred_external_imports(module_tree)
     # The package marker is not reachable through an import statement, but a
     # directory without it is only a namespace portion: the clone's regular
     # `jdewitt` package would shadow the staged copy.
@@ -357,7 +406,7 @@ def _tree_files(oauth_push=False):
             files[name] = (ROOT / name).read_bytes()
     for path in sorted(item for item in BANK.rglob('*') if item.is_file()):
         files[('spaces/bank/' + path.relative_to(BANK).as_posix())] = path.read_bytes()
-    return files
+    return files, deferred
 
 
 def _is_text(data):
@@ -396,7 +445,7 @@ def _outside_bank(files):
 
 def build(oauth_push=False):
     """Assemble, check and return (files, checks) without touching the filesystem."""
-    files = _tree_files(oauth_push)
+    files, deferred = _tree_files(oauth_push)
     outside = _outside_bank(files)
     if outside > MAX_OUTSIDE_BANK:
         raise StageRefused(
@@ -407,6 +456,8 @@ def build(oauth_push=False):
         'app_parses': bool(ast.parse(files['app.py'].decode())),
         'imports_resolved': True,  # `_closure` refused above if any local import was missing
         'size_outside_bank_bytes': outside,
+        # Reported, not refused: a deferred import only runs if its call does.
+        'deferred_imports': sorted(deferred),
         'oauth_push': bool(oauth_push),
     }
     return files, checks
