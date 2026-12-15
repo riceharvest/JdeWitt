@@ -2,6 +2,9 @@
  "capability_passed": 0,
  "completion_tokens_total": 25711,
  "delivered_instead": 39,
+ "evidence_gaps": [
+  "artifact_sha256: the arm's gguf lived on the rented box and is not in this clone, so its digest was never recorded: the only name for it is the path inside serve_config. This wave's retention number is therefore evidence of that run and not pinnable to bytes here"
+ ],
  "invalid": 1,
  "kinds": [
   "refusal"
