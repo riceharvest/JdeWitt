@@ -49,11 +49,15 @@ What it proves:
  12. **typed refusals** -- a malformed record, a negative weight, a duplicate expert, a
      baseline that was never measured, a capture with no refusal rows, and an out-of-range
      option each raise their own code.
- 13. **clip is live** -- at the default 0.995 the largest contribution is clamped (0.9 ->
+ 13. **top-k residue** -- routing.py writes the router distribution truncated to top-k and
+     not renormalised (sum(weights) <= 1 per row-layer); the residue is reported in
+     ``routing.weight_sum`` and a note, so the mass reads as a lower bound on routed
+     traffic instead of an inflated "prompts x layers".
+ 14. **clip is live** -- at the default 0.995 the largest contribution is clamped (0.9 ->
      0.824) and the cell is flagged; at 1.0 nothing is clamped.
- 14. **artifact identity** -- read from the rows when present, null with
+ 15. **artifact identity** -- read from the rows when present, null with
      ``unmeasured[artifact_identity_absent]`` when absent; nothing is invented.
- 15. **import purity** -- ``import jdewitt.expertmass`` wakes no torch, gguf or
+ 16. **import purity** -- ``import jdewitt.expertmass`` wakes no torch, gguf or
      transformers.
 
 Exit code is 0 only when every check holds.
@@ -501,6 +505,27 @@ def check_clipping(report):
                       lifted=lifted['clip'], lifted_masses=clean)
 
 
+def check_weight_residue(report):
+    """A row-layer whose top-k cut dropped 0.1 of the distribution."""
+    rows = [routing_row('w1', [(0, [0, 1], [0.5, 0.4])]),
+            routing_row('w2', [(0, [0, 1], [0.5, 0.5])])]
+    result = expertmass.mass_report(rows, footprint=[0], clip_quantile=NO_CLIP)
+    sums = result['routing']['weight_sum']
+    ok = (close(sums['mean'], 0.95) and close(sums['min'], 0.9) and close(sums['max'], 1.0)
+          and sums['truncated'] == 1 and sums['row_layers'] == 2
+          and close(result['totals']['refusal_mass'], 1.9)
+          and any('lower bound on routed traffic' in note for note in result['notes']))
+    report.add('the top-k residue is reported, so the mass reads as a lower bound', ok,
+               weight_sum=sums, total=result['totals']['refusal_mass'],
+               producer=result['routing']['producer'])
+
+    over = [routing_row('o1', [(0, [0, 1], [0.9, 0.9])])]
+    loud = expertmass.mass_report(over, footprint=[0], clip_quantile=NO_CLIP)
+    return report.add('a producer whose weights exceed 1 per row-layer is flagged as another form',
+                      any('not the truncated-mean form' in note for note in loud['notes']),
+                      weight_sum=loud['routing']['weight_sum'])
+
+
 def check_identity(report):
     plain = expertmass.mass_report(countable_fixture(), footprint=[0], clip_quantile=NO_CLIP)
     stamped = [dict(row, artifact={'id': 'unit-fixture', 'revision': 'r1',
@@ -550,6 +575,7 @@ def run(directory):
     check_trajectory(report)
     check_refusals(report)
     check_clipping(report)
+    check_weight_residue(report)
     check_identity(report)
     check_import_is_light(report)
     return report
