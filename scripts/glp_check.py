@@ -118,6 +118,19 @@ def check_catalogue():
     rows.append(check('catalogue:runtime_methods block', catalog['runtime_methods']['methods'] == ['glp']))
     rows.append(check('catalogue:not_verified names the missing run',
                       any('glp container' in gap for gap in catalog['not_verified'])))
+    doors = row.get('reachable_by') or {}
+    needs = row.get('needs') or {}
+    rows.append(check('catalogue:parity gate - no `run` door, every verb names its own',
+                      row.get('entrypoint') != 'run'
+                      and set(doors) == {'emit', 'apply', 'bake'}
+                      and set(needs) == set(doors)
+                      and all(value == f'jdewitt glp {verb}' for verb, value in doors.items()),
+                      entrypoint=row.get('entrypoint'), reachable_by=doors))
+    rows.append(check('catalogue:parity gate - every door says what it needs',
+                      all(needs.get(verb, '').strip() for verb in doors)
+                      and 'hc_fold_pre_engram' in needs.get('apply', '')
+                      and 'NO torch' in needs.get('bake', ''),
+                      needs={verb: text[:90] for verb, text in needs.items()}))
     rows.append(check('schema:glp published and enforced',
                       EMIT_SCHEMAS.get('glp') == 'glp.command.json'
                       and 'glp.command.json' in SCHEMAS))
@@ -152,7 +165,7 @@ def _glp_verb_choices():
 # ------------------------------------------------------------------ 2. the guard
 def check_guards(directory):
     from jdewitt import glp
-    from jdewitt.errors import GlpRefused
+    from jdewitt.glp import GlpRefused
     from jdewitt.gguf_search import load_axis_source
 
     rows = []
@@ -195,7 +208,7 @@ def check_guards(directory):
         rows.append(check('guard:hook point hc_fold_pre_engram refused', False))
 
     for name, overrides, code in (
-            ('mode', {'mode': 'additive'}, 'GLP_MODE_UNSUPPORTED'),
+            ('mode', {'mode': 'additive'}, 'GLP_MODE_NOT_PROJECT'),
             ('spec', {'spec_version': 4}, 'GLP_SPEC_VERSION'),
             ('ids', {'layer_ids': [0, 9]}, 'GLP_LAYER_IDS')):
         case = glp_shaped(directory, f'synthetic-{name}.gguf', **overrides)

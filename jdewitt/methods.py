@@ -81,6 +81,39 @@ LIMITATIONS = {
            'published GLP file cannot be applied — only a container emitted against '
            '"decoder_block_output" can.'
 }
+# The door each verb OPENS, and what it needs to open it. Read by the `methods --parity` gate,
+# which fails a row that publishes a door nobody can walk through: `entrypoint: "run"` names the
+# generic verb the projection families use, not a method-specific command, and a row that says
+# `run` while the command exits 2 is exactly the claim that gate exists to catch. Every value
+# here is a command this tree builds with a `needs` entry naming the operand that can be
+# missing, so a caller learns what is absent BEFORE running it.
+REACHABLE_BY = {
+    'glp': {'emit': 'jdewitt glp emit',
+            'apply': 'jdewitt glp apply',
+            'bake': 'jdewitt glp bake'},
+}
+NEEDS = {
+    'glp': {
+        'emit': 'a fitted PER-LAYER axis (.npy/.npz/.json; a .pt axis needs the fit extra for '
+                'torch) and nothing else: no model, no server, no GPU, no records. A shared '
+                'direction is refused rather than expanded across the depth.',
+        'apply': 'a conformant reader AND a hook point this tree can place. Concretely: '
+                 'serve-hf on the checkpoint (fit extra: torch + transformers) for the '
+                 'unconditional_ablate arm, and glp.hook_point="decoder_block_output" — the '
+                 'artifact\'s own hc_fold_pre_engram is refused, so a PUBLISHED GLP file cannot '
+                 'be run here even with the checkpoint in hand. It also needs the probe '
+                 'thresholds the other arms use (--fit), because one run reports every arm on '
+                 'the same rows.',
+        'bake': 'the GGUF artifact (its own tensor table decides the targets) plus the '
+                'container. NO torch: the plan is numpy + gguf (ggufio.dequantize_tensor, '
+                'projection_delta, backend.GGUFBackend) and the two write steps it names '
+                '(gguf-delta-pack, gguf-edit) are torch-free as well — both measured in an '
+                'interpreter with no usable torch build (scripts/glp_check.py, the --applied '
+                'path). What IS missing for a score is llama-server (the board) and capture '
+                'records; without them the plan says so in `unmeasured` instead of printing a '
+                'rate.',
+    },
+}
 
 
 def method_catalog():
@@ -137,7 +170,12 @@ def method_catalog():
                                                            'RouterDelta), with router-tensor discovery, an axis digest and planning, '
                                                            'carried by the MoE axes path (`edit --moe-axes`). Untouched router rows '
                                                            'stay byte-identical, like every other unedited tensor.'}.get(name,''),
-                               'limitation': LIMITATIONS.get(name, '')}
+                               'limitation': LIMITATIONS.get(name, ''),
+                               # The method-specific door(s) this row runs through, and what
+                               # each one needs. Empty for a row that only `run` reaches, which
+                               # is the shape the parity gate refuses.
+                               'reachable_by': REACHABLE_BY.get(name, {}),
+                               'needs': NEEDS.get(name, {})}
                         for name, urls in SOURCES.items()},
             'runtime_methods': {
                 'methods': sorted(RUNTIME_METHODS),
@@ -149,7 +187,11 @@ def method_catalog():
                                 'writes bytes".',
                 'guard': 'A mode travels with the data (`glp.mode`), and both directions of the mistake '
                          'are typed refusals (GLP_MODE_MISMATCH): projective data read additively and '
-                         'additive data read projectively both raise no error at the shape level.'},
+                         'additive data read projectively both raise no error at the shape level.',
+                'doors': 'Every row here names its own verb in `reachable_by` and what that verb needs '
+                         'in `needs`; none of them publishes `run`, which is the generic door the '
+                         'projection families share and not a method-specific command. `glp` is three '
+                         'doors (emit / apply / bake) with three different sets of missing operands.'},
             'edit_surface': {
                 'scope': 'Which projections are edited. Both sides remove the same direction; they differ in where it is removed.',
                 'writeback': 'Default. o_proj/out_proj and down_proj: the module no longer writes the direction into the residual stream.',
