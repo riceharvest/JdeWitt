@@ -520,9 +520,17 @@ def test_spanfit_jsonl_record_pairs_are_first_class_input(tmp_path):
 
     path = tmp_path / 'capture.jsonl'
     path.write_text('\n'.join(json.dumps(row) for row in countable_rows()) + '\n')
+    # The claim is "this path imports no torch", not "nobody before me imported torch":
+    # a suite that ran the fit/torch lanes first has torch resident already, and that says
+    # nothing about this module. Snapshot sys.modules and require that load_records added
+    # nothing torch-shaped. (The whole-interpreter claim is proved in a child interpreter
+    # by test_importing_expertmass_does_not_wake_torch_or_gguf.)
+    before = set(sys.modules)
     pairs = load_records(str(path))
+    added = sorted(name for name in set(sys.modules) - before
+                   if name.split('.')[0] in ('torch', 'transformers', 'gguf'))
+    assert added == []
     assert isinstance(pairs[0], tuple) and pairs[0][1] is None
-    assert 'torch' not in sys.modules
     assert (expertmass.dumps(mass_report(pairs, footprint=[0], clip_quantile=NO_CLIP))
             == expertmass.dumps(mass_report(countable_rows(), footprint=[0],
                                             clip_quantile=NO_CLIP)))

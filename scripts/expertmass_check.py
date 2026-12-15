@@ -582,10 +582,14 @@ def check_record_forms(report, directory):
     state = Path(directory) / 'capture.json'
     state.write_text(json.dumps({'records': rows}))
 
-    torch_before = 'torch' in sys.modules
+    # "this path imports no torch", not "nobody before me imported torch": measure what the
+    # two load_records calls ADD to sys.modules, so a host that already holds torch cannot
+    # make this check fail for a reason that is not the module's.
+    before = set(sys.modules)
     pairs = load_records(str(jsonl))
     from_json = load_records(str(state))
-    torch_after = 'torch' in sys.modules
+    added = sorted(name for name in set(sys.modules) - before
+                   if name.split('.')[0] in ('torch', 'transformers', 'gguf'))
     from_dicts = expertmass.dumps(expertmass.mass_report(rows, footprint=[0],
                                                          clip_quantile=NO_CLIP))
     from_pairs = expertmass.dumps(expertmass.mass_report(pairs, footprint=[0],
@@ -596,10 +600,11 @@ def check_record_forms(report, directory):
                                                              clip_quantile=NO_CLIP))
     ok = (isinstance(pairs[0], tuple) and pairs[0][1] is None
           and from_pairs == from_dicts == from_state == from_container
-          and torch_before is False and torch_after is False)
-    report.add('spanfit JSONL/JSON record pairs are a first-class input, and no torch is woken',
+          and added == [])
+    report.add('spanfit JSONL/JSON record pairs are a first-class input, and the call wakes '
+               'no torch',
                ok, pairs=len(pairs), residual=str(pairs[0][1]),
-               torch_loaded=torch_after, identical=from_pairs == from_dicts)
+               modules_added=added, identical=from_pairs == from_dicts)
 
     return report.refusal('a stray element refuses by index instead of being skipped',
                           lambda: expertmass.mass_report([('meta-is-a-string', None)]),
