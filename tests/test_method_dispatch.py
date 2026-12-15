@@ -171,6 +171,22 @@ def test_the_parity_gate_passes_on_this_tree():
         assert subcommand in names, (step['name'], subcommand)
 
 
+def test_the_parity_document_says_whether_the_page_or_a_row_failed(capsys):
+    """`ok: false` is actionable only beside WHICH half failed: a row or the documented chain."""
+    from jdewitt import cli
+    argv = sys.argv
+    sys.argv = ['jdewitt', 'methods', '--parity']
+    try:
+        code = cli.main()
+    finally:
+        sys.argv = argv
+    # `main()` returns None on success and raises SystemExit on a non-zero verdict.
+    assert code in (None, 0), code
+    document = json.loads(capsys.readouterr().out)
+    assert document['parity']['ok'] is True, document['parity']['failures']
+    assert document['parity']['chain_ok'] is True, 'the documented chain was not verified'
+
+
 def test_the_gate_bites_on_a_row_with_no_door_and_no_reason():
     from jdewitt.dispatch import parity_report
     catalog = {'methods': {'fake-method': {'status': 'implemented', 'sources': ['x'],

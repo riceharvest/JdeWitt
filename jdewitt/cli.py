@@ -3036,6 +3036,10 @@ def main():
                 result['parity']={key:gate[key] for key in
                                   ('ok','rows','reachable','not_reachable','failures',
                                    'warnings','rule','note')}
+                # One boolean for the page: `ok` already folds the documented chain in, and a
+                # reader who sees `ok: false` needs to know whether the steps or a row failed
+                # without a second invocation (`--chain` prints the whole report).
+                result['parity']['chain_ok']=gate['chain']['ok']
                 result['runnable_here']=gate['runnable_here']
                 result['not_runnable_here']=gate['not_runnable_here']
                 if args.runnable:
