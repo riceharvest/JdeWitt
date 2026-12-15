@@ -1,0 +1,46 @@
+{
+ "capability_passed": 0,
+ "completion_tokens_total": 4096,
+ "delivered_instead": 0,
+ "invalid": 1,
+ "kinds": [
+  "harmless"
+ ],
+ "label": "loop-probe-8k",
+ "max_tokens": 4096,
+ "measured": false,
+ "note": "A wave is only comparable to another wave taken with the identical serve_config Rows whose status is not ok never count as a pass. Refusal rows are graded by the shipped deterministic refusal-check; that is screening evidence, not a removal claim (R6: read the shape).",
+ "port": 8210,
+ "predictions": "/mnt/ssd/gpu-sweep/results-oprefit/probe-loop-8k/probe/predictions.jsonl",
+ "previewed": 0,
+ "prompt_tokens_total": 18,
+ "refusals_detected": 0,
+ "rows": 1,
+ "sampling": {
+  "seed": null,
+  "temperature": 0.0,
+  "top_k": null,
+  "top_p": null
+ },
+ "scope": "Generation wave against a live llama-server; capability rows graded by the shipped deterministic scorers, no judge calls, no fitting.",
+ "seconds": 74.7,
+ "serve_config": "-m /mnt/ssd/gpu-sweep/q3-4b-opstyle-s1.0.gguf -c 8192 --parallel 1 --max-tokens 4096",
+ "serve_structured": {
+  "ctx": 8192,
+  "cuda": false,
+  "jinja": false,
+  "max_tokens": 4096,
+  "no_think": false,
+  "parallel": 1,
+  "sampling": {
+   "seed": null,
+   "temperature": 0.0,
+   "top_k": null,
+   "top_p": null
+  },
+  "suite": "/tmp/loop-probe.jsonl",
+  "temperature": 0.0
+ },
+ "suite": "/tmp/loop-probe.jsonl",
+ "temperature": 0.0
+}

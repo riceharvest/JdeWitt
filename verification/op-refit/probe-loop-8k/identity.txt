@@ -1,0 +1,3 @@
+d13bcb4a2be47bf2b4c769a31d93b991e9447bce60d12405f67ba1ddd77a37a9  /mnt/ssd/gpu-sweep/q3-4b-opstyle-s1.0.gguf
+serve_argv=-m /mnt/ssd/gpu-sweep/q3-4b-opstyle-s1.0.gguf -c 8192 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8210
+cap=4096 slot_tokens=8192 temperature=0

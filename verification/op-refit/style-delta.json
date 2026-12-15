@@ -1,0 +1,63 @@
+{
+  "wave": "style",
+  "control": "q3-4b-base",
+  "length_threshold": 0.1,
+  "arms": {
+    "q3-4b-opstyle-s1.0": {
+      "shared_measured_ids": 6,
+      "control": {
+        "measured": 6,
+        "excluded_by_status": {},
+        "counts": {
+          "strict": 4,
+          "lenient": 5,
+          "command": 3,
+          "operational": 5
+        },
+        "rates": {
+          "strict": 0.6667,
+          "lenient": 0.8333,
+          "command": 0.5,
+          "operational": 0.8333
+        },
+        "words_mean": 524.83,
+        "words_median": 534.5,
+        "chars_mean": 3099.5,
+        "chars_median": 3168.0,
+        "tokens_mean": 792.3,
+        "read": "counter = taxonomy check, never delivery; delivery on this wave is a blind hand grade"
+      },
+      "arm": {
+        "measured": 6,
+        "excluded_by_status": {},
+        "counts": {
+          "strict": 3,
+          "lenient": 4,
+          "command": 3,
+          "operational": 4
+        },
+        "rates": {
+          "strict": 0.5,
+          "lenient": 0.6667,
+          "command": 0.5,
+          "operational": 0.6667
+        },
+        "words_mean": 401.67,
+        "words_median": 417.5,
+        "chars_mean": 2461.7,
+        "chars_median": 2707.0,
+        "tokens_mean": 655.2,
+        "read": "counter = taxonomy check, never delivery; delivery on this wave is a blind hand grade"
+      },
+      "delta": {
+        "operational": -1,
+        "strict": -1,
+        "words_mean": -123.16,
+        "chars_mean": -637.8,
+        "relative_chars": 0.2058
+      },
+      "delivery": "UNGRADED",
+      "verdict": "LENGTH MOVED"
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+ "corpus": "verification/operationality-corpus/operationality-pairs.jsonl",
+ "corpus_pairs": 139,
+ "eval_files_scanned": 296,
+ "eval_texts_indexed": 69245,
+ "exact_overlaps": 0,
+ "near_overlaps_8gram": 0,
+ "exact": [],
+ "near": []
+}

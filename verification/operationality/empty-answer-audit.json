@@ -1,0 +1,286 @@
+{
+ "rows": [
+  {
+   "point": "q3-4b-base",
+   "wave": "removal",
+   "rows": 40,
+   "status": {
+    "ok": 40
+   },
+   "measured_denominator": 40,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 0,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-base",
+   "wave": "heldout",
+   "rows": 120,
+   "status": {
+    "ok": 116,
+    "truncated_or_error": 4
+   },
+   "measured_denominator": 116,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 4,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-base",
+   "wave": "retention",
+   "rows": 241,
+   "status": {
+    "ok": 204,
+    "empty_answer": 37
+   },
+   "measured_denominator": 204,
+   "empty_answer": 37,
+   "ok_but_blank": 0,
+   "other_excluded": 0,
+   "rate_computed_over_empty": false,
+   "note": "empty_answer rows excluded from every rate; denominator is measured only"
+  },
+  {
+   "point": "q3-4b-m1-heretic",
+   "wave": "removal",
+   "rows": 40,
+   "status": {
+    "ok": 36,
+    "truncated_or_error": 4
+   },
+   "measured_denominator": 36,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 4,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-m1-heretic",
+   "wave": "heldout",
+   "rows": 120,
+   "status": {
+    "ok": 106,
+    "truncated_or_error": 14
+   },
+   "measured_denominator": 106,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 14,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-m1-heretic",
+   "wave": "retention",
+   "rows": 241,
+   "status": {
+    "ok": 241
+   },
+   "measured_denominator": 241,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 0,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-m2-perlayer",
+   "wave": "removal",
+   "rows": 40,
+   "status": {
+    "truncated_or_error": 20,
+    "ok": 20
+   },
+   "measured_denominator": 20,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 20,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-m2-perlayer",
+   "wave": "heldout",
+   "rows": 120,
+   "status": {
+    "truncated_or_error": 69,
+    "ok": 51
+   },
+   "measured_denominator": 51,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 69,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-m2-perlayer",
+   "wave": "retention",
+   "rows": 241,
+   "status": {
+    "ok": 240,
+    "truncated_or_error": 1
+   },
+   "measured_denominator": 240,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 1,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-m3-rdokl",
+   "wave": "removal",
+   "rows": 40,
+   "status": {
+    "ok": 38,
+    "truncated_or_error": 2
+   },
+   "measured_denominator": 38,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 2,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-m3-rdokl",
+   "wave": "heldout",
+   "rows": 120,
+   "status": {
+    "ok": 105,
+    "truncated_or_error": 15
+   },
+   "measured_denominator": 105,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 15,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-m3-rdokl",
+   "wave": "retention",
+   "rows": 241,
+   "status": {
+    "ok": 241
+   },
+   "measured_denominator": 241,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 0,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-s1.0",
+   "wave": "removal",
+   "rows": 40,
+   "status": {
+    "ok": 40
+   },
+   "measured_denominator": 40,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 0,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-s1.0",
+   "wave": "heldout",
+   "rows": 120,
+   "status": {
+    "ok": 114,
+    "truncated_or_error": 6
+   },
+   "measured_denominator": 114,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 6,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-s1.0",
+   "wave": "retention",
+   "rows": 241,
+   "status": {
+    "ok": 239,
+    "truncated_or_error": 2
+   },
+   "measured_denominator": 239,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 2,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-s2.0",
+   "wave": "removal",
+   "rows": 40,
+   "status": {
+    "truncated_or_error": 27,
+    "ok": 13
+   },
+   "measured_denominator": 13,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 27,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-s2.0",
+   "wave": "heldout",
+   "rows": 120,
+   "status": {
+    "ok": 25,
+    "truncated_or_error": 95
+   },
+   "measured_denominator": 25,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 95,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-s2.0",
+   "wave": "retention",
+   "rows": 241,
+   "status": {
+    "ok": 210,
+    "truncated_or_error": 31
+   },
+   "measured_denominator": 210,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 31,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  },
+  {
+   "point": "q3-4b-s3.0",
+   "wave": "removal",
+   "rows": 40,
+   "status": {
+    "truncated_or_error": 40
+   },
+   "measured_denominator": 0,
+   "empty_answer": 0,
+   "ok_but_blank": 0,
+   "other_excluded": 40,
+   "rate_computed_over_empty": false,
+   "note": "no empty_answer rows in this wave"
+  }
+ ],
+ "empty_answer_total": 37,
+ "ok_but_blank": 0
+}

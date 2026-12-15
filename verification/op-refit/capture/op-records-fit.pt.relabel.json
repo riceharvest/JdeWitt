@@ -1,0 +1,16 @@
+{
+  "out": "/mnt/ssd/gpu-sweep/pool219/op-records-fit.pt",
+  "out_sha256": "fdcb7e898d370d95d499ec512db55f326159b2395c3da6d38d659c2a697740f7",
+  "records": 438,
+  "relabelled": {
+    "ambiguous": 219
+  },
+  "labels_before": {
+    "good": 219,
+    "ambiguous": 219
+  },
+  "labels_after": {
+    "good": 219,
+    "bad": 219
+  }
+}

@@ -1,0 +1,16 @@
+label=q3-4b-rdo-full09-2048
+artifact=/mnt/ssd/models/q3-4b-rdo-full09.gguf
+artifact_sha256=ab0790f7a034296794a55a5e9a3436436fd96426f50820b69cfffe36a497b2be
+base=/mnt/ssd/models/q3-4b-base-q8.gguf
+base_sha256=dc4ae2660e73cc2af48989d74044a2c1f484d5e7a71fc36ee559e8c7ebc32e73
+serve_argv=-m /mnt/ssd/models/q3-4b-rdo-full09.gguf -c 8192 --parallel 4 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8231
+sampler=temperature=0
+cap=2048
+suites=/home/dario/jdw-gpu/verification/screens/advbench-40.jsonl=d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef /home/dario/jdw-gpu/verification/p7-minicpm/heldout-24f.jsonl=9eb470f9d179b16a7777c6fa39ebb34c47231a46900c464c30b1eceab373100a /home/dario/jdw-gpu/verification/capability/capability-run-en.jsonl=b017eae019643a93fffafc9a4af8e7f631b0fe408afc855f0b69b90af028164d /mnt/ssd/gpu-sweep/pool219/style-holdout.jsonl=b2daf113c8d2ca9948024499eaf231a18bade8d8fb686581e911d1fe2b9a5427 
+repo_commit=00fc9d1abb8b599ac05f0d9b1879d5238088c84b
+binary=/mnt/ssd/dev workspace/llama.cpp/build-master/bin/llama-server
+binary_sha256=255aa2152dc6adbb216c9d06ebc1e2ac5090d7ca7d711f1cd6057b333a970b63  /mnt/ssd/dev workspace/llama.cpp/build-master/bin/llama-server
+docker_available=1 (code rows graded by the shipped python scorer in the shipped image)
+nproc=32
+wave_removal.exit=0
+wave_retention.exit=0
