@@ -57,7 +57,12 @@ What it proves:
      0.824) and the cell is flagged; at 1.0 nothing is clamped.
  15. **artifact identity** -- read from the rows when present, null with
      ``unmeasured[artifact_identity_absent]`` when absent; nothing is invented.
- 16. **import purity** -- ``import jdewitt.expertmass`` wakes no torch, gguf or
+ 16. **record forms (contract v1.1 R4)** -- the ``[(meta, residual)]`` list
+     ``spanfit.load_records`` returns for a ``.jsonl``/``.json`` capture is a first-class
+     input: it gives byte-identical output to the plain record dicts, the ``{'records':
+     [...]}`` container is unwrapped, the text path pulls in no torch, and a stray element
+     refuses by index.
+ 17. **import purity** -- ``import jdewitt.expertmass`` wakes no torch, gguf or
      transformers.
 
 Exit code is 0 only when every check holds.
@@ -543,6 +548,42 @@ def check_identity(report):
                       unnamed=plain['artifact'], named=named['artifact'], codes=codes)
 
 
+def check_record_forms(report, directory):
+    """R4: the text/JSONL form spanfit.load_records returns, on a box where torch is a stub."""
+    import sys
+
+    from jdewitt.spanfit import load_records
+
+    rows = countable_fixture()
+    jsonl = Path(directory) / 'capture.jsonl'
+    jsonl.write_text('\n'.join(json.dumps(row) for row in rows) + '\n')
+    state = Path(directory) / 'capture.json'
+    state.write_text(json.dumps({'records': rows}))
+
+    torch_before = 'torch' in sys.modules
+    pairs = load_records(str(jsonl))
+    from_json = load_records(str(state))
+    torch_after = 'torch' in sys.modules
+    from_dicts = expertmass.dumps(expertmass.mass_report(rows, footprint=[0],
+                                                         clip_quantile=NO_CLIP))
+    from_pairs = expertmass.dumps(expertmass.mass_report(pairs, footprint=[0],
+                                                         clip_quantile=NO_CLIP))
+    from_state = expertmass.dumps(expertmass.mass_report(from_json, footprint=[0],
+                                                         clip_quantile=NO_CLIP))
+    from_container = expertmass.dumps(expertmass.mass_report({'records': pairs}, footprint=[0],
+                                                             clip_quantile=NO_CLIP))
+    ok = (isinstance(pairs[0], tuple) and pairs[0][1] is None
+          and from_pairs == from_dicts == from_state == from_container
+          and torch_before is False and torch_after is False)
+    report.add('spanfit JSONL/JSON record pairs are a first-class input, and no torch is woken',
+               ok, pairs=len(pairs), residual=str(pairs[0][1]),
+               torch_loaded=torch_after, identical=from_pairs == from_dicts)
+
+    return report.refusal('a stray element refuses by index instead of being skipped',
+                          lambda: expertmass.mass_report([('meta-is-a-string', None)]),
+                          'EXPERT_MASS_BAD_RECORD')
+
+
 def check_import_is_light(report):
     probe = ('import json, sys;'
              'import jdewitt.expertmass as m;'
@@ -577,6 +618,7 @@ def run(directory):
     check_clipping(report)
     check_weight_residue(report)
     check_identity(report)
+    check_record_forms(report, directory)
     check_import_is_light(report)
     return report
 

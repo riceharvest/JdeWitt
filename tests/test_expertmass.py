@@ -481,6 +481,43 @@ def test_a_declared_median_quantile_clamps_harder():
     assert cells_of(report, 'mass')['0.0'] == pytest.approx(1.0)
 
 
+# ------------------------------------------------------- the record forms we accept
+
+def test_spanfit_jsonl_record_pairs_are_first_class_input(tmp_path):
+    """Contract v1.1 R4: `spanfit.load_records` output, text form, no torch."""
+    import sys
+
+    from jdewitt.spanfit import load_records
+
+    path = tmp_path / 'capture.jsonl'
+    path.write_text('\n'.join(json.dumps(row) for row in countable_rows()) + '\n')
+    pairs = load_records(str(path))
+    assert isinstance(pairs[0], tuple) and pairs[0][1] is None
+    assert 'torch' not in sys.modules
+    assert (expertmass.dumps(mass_report(pairs, footprint=[0], clip_quantile=NO_CLIP))
+            == expertmass.dumps(mass_report(countable_rows(), footprint=[0],
+                                            clip_quantile=NO_CLIP)))
+
+
+def test_a_json_state_container_is_unwrapped(tmp_path):
+    path = tmp_path / 'capture.json'
+    path.write_text(json.dumps({'records': countable_rows()}))
+    from jdewitt.spanfit import load_records
+
+    state = load_records(str(path))
+    assert (expertmass.dumps(mass_report({'records': state}, footprint=[0],
+                                         clip_quantile=NO_CLIP))
+            == expertmass.dumps(mass_report(countable_rows(), footprint=[0],
+                                            clip_quantile=NO_CLIP)))
+
+
+def test_a_row_that_is_not_a_record_or_a_pair_refuses_by_index():
+    with pytest.raises(ExpertMassRefused) as caught:
+        mass_report([('meta-is-a-string', None)])
+    assert caught.value.code == 'EXPERT_MASS_BAD_RECORD'
+    assert 'rows[0]' in str(caught.value)
+
+
 # ------------------------------------------------------------------------- imports
 
 def test_importing_expertmass_does_not_wake_torch_or_gguf():

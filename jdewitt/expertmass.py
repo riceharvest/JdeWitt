@@ -99,6 +99,18 @@ empty footprint -- an edit that touched no expert plane -- and gives
 ``inside_footprint: 0.0`` with ``share_outside: 1.0``. ``footprint.declared`` says
 which case a reader is looking at.
 
+Row forms accepted
+------------------
+``rows`` is any iterable of routing records, and the two forms the repository already
+hands around are read as-is: a plain list of record dicts, and the
+``[(meta, residual)]`` list that ``spanfit.load_records`` returns for BOTH a ``.pt``
+capture and the text ``.jsonl``/``.json`` fixture form. Only ``meta`` is read -- the
+residual is a tensor or ``None`` and this module never touches an activation, so the
+torch-free JSONL path reads exactly like the checkpoint path. A container mapping with
+``rows`` or ``records`` is unwrapped too (``state = json.loads(...); state['records']``).
+A row that is neither a mapping nor a ``(meta, residual)`` pair is a typed
+``EXPERT_MASS_BAD_RECORD`` naming the index, never a silent skip.
+
 Determinism: same rows, same footprint, same options -> byte-identical JSON through
 :func:`dumps` (sorted keys, fixed rounding, no NaN or Infinity). Nothing here imports
 torch, gguf or any optional extra; numpy and the standard library only. The axis
@@ -250,11 +262,11 @@ def _row_list(rows, what):
     if rows is None:
         return []
     if isinstance(rows, Mapping):
-        inner = rows.get('rows')
+        inner = rows.get('rows', rows.get('records'))
         if inner is None:
             raise ExpertMassRefused('EXPERT_MASS_BAD_RECORD',
-                                    f'{what} is a mapping without a "rows" list; pass the routing '
-                                    f'records themselves',
+                                    f'{what} is a mapping with neither a "rows" nor a "records" '
+                                    f'list; pass the routing records themselves',
                                     where=what, keys=sorted(str(key) for key in rows)[:10])
         rows = inner
     if isinstance(rows, (str, bytes)) or not isinstance(rows, Iterable):
@@ -336,6 +348,25 @@ def _layer_entries(raw, where):
     return entries
 
 
+def _row_of(item, index, what):
+    """The record dict for one element: a routing row, or a spanfit (meta, residual) pair.
+
+    ``spanfit.load_records`` returns ``[(meta, residual)]`` for a ``.pt`` checkpoint and
+    the same shape (with ``residual = None``) for the text form, so unwrapping the pair is
+    what lets a torch-free JSONL fixture be a real report input rather than a second
+    format. The residual is never read: routing lives in ``meta``.
+    """
+    where = f'{what}[{index}]'
+    if isinstance(item, Mapping):
+        return item
+    if isinstance(item, (tuple, list)) and len(item) == 2 and isinstance(item[0], Mapping):
+        return item[0]
+    raise ExpertMassRefused(
+        'EXPERT_MASS_BAD_RECORD',
+        f'{where} is a {type(item).__name__}, neither a routing record nor a '
+        f'(meta, residual) pair from spanfit.load_records', where=where)
+
+
 def _routing_of(row, row_id):
     """``(measured, entries, reason)`` for one row -- never a fabricated routing."""
     flag = row.get('routing_measured')
@@ -377,12 +408,8 @@ def _scan(rows, what):
         bucket.append(str(row_id))
         counts['unmeasured'] += 1
 
-    for index, row in enumerate(rows):
-        if not isinstance(row, Mapping):
-            raise ExpertMassRefused(
-                'EXPERT_MASS_BAD_RECORD',
-                f'{what}[{index}] is a {type(row).__name__}, not a routing record',
-                where=f'{what}[{index}]')
+    for index, item in enumerate(rows):
+        row = _row_of(item, index, what)
         counts['rows'] += 1
         row_id = row.get('id')
         row_id = f'{what}[{index}]' if row_id is None else row_id
@@ -775,9 +802,11 @@ def mass_report(rows, *, footprint=None, base_rows=None, top_k=DEFAULT_TOP_K,
     """Per-expert refusal mass for one checkpoint, split by the edit footprint.
 
     ``rows`` are routing records (``kind``, ``routing``, ``routing_measured``,
-    ``routing_source``, optional ``id`` / ``stage`` / ``artifact``); ``base_rows`` are
-    the same shape from an earlier checkpoint, and every delta is reported against
-    them. ``footprint`` names the expert planes the edit touched: an axis file path
+    ``routing_source``, optional ``id`` / ``stage`` / ``artifact``), or the
+    ``[(meta, residual)]`` list ``spanfit.load_records`` returns for a ``.pt`` capture or
+    for the text ``.jsonl`` fixture -- only ``meta`` is read, so the torch-free form is a
+    first-class input. ``base_rows`` are the same shape from an earlier checkpoint, and
+    every delta is reported against them. ``footprint`` names the expert planes the edit touched: an axis file path
     (read through :func:`jdewitt.moe.load_axes`), a list of layers, a list of
     ``(layer, expert)`` cells, or a mapping with ``layers`` / ``experts`` /
     ``all_layers``. ``None`` means the footprint was never declared: the split is
