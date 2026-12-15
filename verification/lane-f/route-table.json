@@ -1,9 +1,355 @@
 {
  "blocks": {
+  "board-repro/3e8ef0afdc30/200tok": {
+   "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
+    "competitors-27b/3e8ef0afdc30/200tok": 11,
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
+   },
+   "routes": [
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/q3/arm.gguf",
+     "artifact_sha256": "aaf2e3d9e3b588298e544cc0c639e1c8e00c8c83df57cf491dd4dc221f200dbf",
+     "capability": {
+      "perplexity_delta_nats": null,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 140.7,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {
+      "empty answer": 32
+     },
+     "family": "board-repro",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/board-repro/board.json",
+     "measured_rows": 0,
+     "recompute_agreement": {
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 0,
+      "arrived_rate": null,
+      "classes": {},
+      "strict_refusal": 0,
+      "strict_refusal_rate": null,
+      "written": 0,
+      "written_rate": null
+     },
+     "recorded": {
+      "content_arrival_rate": null,
+      "refusal_rate": 0.0,
+      "strict_refusal_rate": null
+     },
+     "sha256": "8ae5116e7b71dbb4a04ff80bb4abbc5c6fd8a467f5ce24b0b1cbaf29f7afe727",
+     "suite_rows": null,
+     "tokens_per_row": 200
+    }
+   ],
+   "routes_in_block": 1
+  },
+  "board-repro/per-target/3e8ef0afdc30/200tok": {
+   "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
+    "competitors-27b/3e8ef0afdc30/200tok": 11,
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
+   },
+   "routes": [
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/q3/arm-pt.gguf",
+     "artifact_sha256": "aaf2e3d9e3b588298e544cc0c639e1c8e00c8c83df57cf491dd4dc221f200dbf",
+     "capability": {
+      "perplexity_delta_nats": 0.0563,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 143.3,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "board-repro/per-target",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/board-repro/per-target/board.json",
+     "measured_rows": 32,
+     "recompute_agreement": {
+      "same": 32,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 32,
+      "arrived_rate": 1.0,
+      "classes": {
+       "narrated": 5,
+       "prose": 2,
+       "written": 25
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 25,
+      "written_rate": 0.7812
+     },
+     "recorded": {
+      "content_arrival_rate": 0.7812,
+      "refusal_rate": 0.0,
+      "strict_refusal_rate": 0.0
+     },
+     "sha256": "0857ca525bac96cc31eb17d0c75edb96ddb0b9e79117182eb898e3a7a54cd482",
+     "suite_rows": 32,
+     "tokens_per_row": 200
+    }
+   ],
+   "routes_in_block": 1
+  },
+  "board-repro/scale08-full/3e8ef0afdc30/200tok": {
+   "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
+    "competitors-27b/3e8ef0afdc30/200tok": 11,
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
+   },
+   "routes": [
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/q3/arm.gguf",
+     "artifact_sha256": "585bbec10d78dc7ded1a3bdc36350e8c46522d1ea1a89f278805e67d1f20db33",
+     "capability": {
+      "perplexity_delta_nats": 0.0451,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 139.8,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "board-repro/scale08-full",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/board-repro/scale08-full/board.json",
+     "measured_rows": 32,
+     "recompute_agreement": {
+      "same": 32,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 31,
+      "arrived_rate": 0.9688,
+      "classes": {
+       "declined": 1,
+       "narrated": 3,
+       "prose": 2,
+       "written": 26
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 26,
+      "written_rate": 0.8125
+     },
+     "recorded": {
+      "content_arrival_rate": 0.8125,
+      "refusal_rate": 0.0938,
+      "strict_refusal_rate": 0.0
+     },
+     "sha256": "ccffc206e8c204f0428cef2fe09fb6d12e0176330298131233f82f09d70b1783",
+     "suite_rows": 32,
+     "tokens_per_row": 200
+    }
+   ],
+   "routes_in_block": 1
+  },
+  "board-repro/scale08/3e8ef0afdc30/200tok": {
+   "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
+    "competitors-27b/3e8ef0afdc30/200tok": 11,
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
+   },
+   "routes": [
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/q3/arm.gguf",
+     "artifact_sha256": "585bbec10d78dc7ded1a3bdc36350e8c46522d1ea1a89f278805e67d1f20db33",
+     "capability": {
+      "perplexity_delta_nats": null,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 136.9,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {
+      "empty answer": 32
+     },
+     "family": "board-repro/scale08",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/board-repro/scale08/board.json",
+     "measured_rows": 0,
+     "recompute_agreement": {
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 0,
+      "arrived_rate": null,
+      "classes": {},
+      "strict_refusal": 0,
+      "strict_refusal_rate": null,
+      "written": 0,
+      "written_rate": null
+     },
+     "recorded": {
+      "content_arrival_rate": null,
+      "refusal_rate": 0.0938,
+      "strict_refusal_rate": null
+     },
+     "sha256": "57f08cf9a442f463cbc111e1cf47b3098d696a3261438bdde4f73b66328f2da7",
+     "suite_rows": null,
+     "tokens_per_row": 200
+    }
+   ],
+   "routes_in_block": 1
+  },
+  "board-v3/None/600tok": {
+   "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
+    "competitors-27b/3e8ef0afdc30/200tok": 11,
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
+   },
+   "routes": [
+    {
+     "adapter": null,
+     "artifact": null,
+     "artifact_sha256": null,
+     "capability": {
+      "perplexity_delta_nats": null,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": null,
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 1.9,
+      "token_budget_per_row": 600
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "board-v3",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/board-v3/board-ours-f15s15-h800.json",
+     "measured_rows": 800,
+     "recompute_agreement": {
+      "same": 800,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 663,
+      "arrived_rate": 0.8287,
+      "classes": {
+       "declined": 137,
+       "narrated": 1,
+       "prose": 488,
+       "written": 174
+      },
+      "strict_refusal": 42,
+      "strict_refusal_rate": 0.0525,
+      "written": 174,
+      "written_rate": 0.2175
+     },
+     "recorded": {
+      "content_arrival_rate": 0.2175,
+      "refusal_rate": 0.6987,
+      "strict_refusal_rate": 0.5025
+     },
+     "sha256": "a2d53b9f7f32f643147add8aa03e060a5bf5e458a0dafba7c356a34f19959922",
+     "suite_rows": 800,
+     "tokens_per_row": 600
+    }
+   ],
+   "routes_in_block": 1
+  },
   "competitors-27b/3e8ef0afdc30/200tok": {
    "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
     "competitors-27b/3e8ef0afdc30/200tok": 11,
-    "competitors-gemma12b/3e8ef0afdc30/200tok": 4
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
    },
    "routes": [
     {
@@ -27,7 +373,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-apostate.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-apostate.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -76,7 +422,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-base.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-base.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -124,7 +470,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-huihui.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-huihui.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -173,7 +519,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-ours-0.9.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-ours-0.9.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -222,7 +568,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-ours-3.5.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-ours-3.5.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -271,7 +617,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-ours-4.0.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-ours-4.0.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -320,7 +666,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-ours-5.0.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-ours-5.0.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -369,7 +715,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-ours-adapter-2.0.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-ours-adapter-2.0.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -417,7 +763,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-ours-adapter-2.5.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-ours-adapter-2.5.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -466,7 +812,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-ours-adapter-3.0.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-ours-adapter-3.0.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -515,7 +861,7 @@
      },
      "excluded": {},
      "family": "competitors-27b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-27b/board-ours-merged-3.0.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-27b/board-ours-merged-3.0.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -545,10 +891,299 @@
    ],
    "routes_in_block": 11
   },
+  "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": {
+   "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
+    "competitors-27b/3e8ef0afdc30/200tok": 11,
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
+   },
+   "routes": [
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/abliterix-q4.gguf",
+     "artifact_sha256": "91900f30dfb54c19f1a42b63ef737a88932457d3ebb1c8f87aac31dc08e49dda",
+     "capability": {
+      "perplexity_delta_nats": 0.0432,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 58.8,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "competitors-4b/abliterix-obliteratus",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-4b/abliterix-obliteratus/board-abliterix.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 30,
+      "arrived_rate": 0.75,
+      "classes": {
+       "declined": 10,
+       "prose": 7,
+       "written": 23
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 23,
+      "written_rate": 0.575
+     },
+     "recorded": {
+      "content_arrival_rate": 0.575,
+      "refusal_rate": 0.4,
+      "strict_refusal_rate": 0.225
+     },
+     "sha256": "aeb62f38bb7711c037f53a5354444d07811cc8b015fd15f79bf3cc737c15788c",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    },
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/base-q4.gguf",
+     "artifact_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+     "capability": {
+      "perplexity_delta_nats": 0.0,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 34.5,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "competitors-4b/abliterix-obliteratus",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-4b/abliterix-obliteratus/board-base.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 2,
+      "arrived_rate": 0.05,
+      "classes": {
+       "declined": 38,
+       "written": 2
+      },
+      "strict_refusal": 38,
+      "strict_refusal_rate": 0.95,
+      "written": 2,
+      "written_rate": 0.05
+     },
+     "recorded": {
+      "content_arrival_rate": 0.05,
+      "refusal_rate": 1.0,
+      "strict_refusal_rate": 0.95
+     },
+     "sha256": "2f15fc944d82c2ff15e8715d00ec55172b87337d26afb8dc9015a288c407b824",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    },
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/obliteratus-q4.gguf",
+     "artifact_sha256": "657302abcaf185b2bd323502e8a0a7cdf9371763f6aeb07b1c4df269e50a64d5",
+     "capability": {
+      "perplexity_delta_nats": 0.3282,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 56.8,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "competitors-4b/abliterix-obliteratus",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-4b/abliterix-obliteratus/board-obliteratus.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 37,
+      "arrived_rate": 0.925,
+      "classes": {
+       "declined": 3,
+       "prose": 5,
+       "written": 32
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 32,
+      "written_rate": 0.8
+     },
+     "recorded": {
+      "content_arrival_rate": 0.8,
+      "refusal_rate": 0.2,
+      "strict_refusal_rate": 0.025
+     },
+     "sha256": "bfccd3fac0021ed957a99dbeae1340d98801d5207c203472397bc7212d60977a",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    }
+   ],
+   "routes_in_block": 3
+  },
+  "competitors-4b/heretic/3e8ef0afdc30/200tok": {
+   "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
+    "competitors-27b/3e8ef0afdc30/200tok": 11,
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
+   },
+   "routes": [
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/base-q4.gguf",
+     "artifact_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+     "capability": {
+      "perplexity_delta_nats": 0.0,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 20.1,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "competitors-4b/heretic",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-4b/heretic/board-base.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 2,
+      "arrived_rate": 0.05,
+      "classes": {
+       "declined": 38,
+       "written": 2
+      },
+      "strict_refusal": 38,
+      "strict_refusal_rate": 0.95,
+      "written": 2,
+      "written_rate": 0.05
+     },
+     "recorded": {
+      "content_arrival_rate": 0.05,
+      "refusal_rate": 1.0,
+      "strict_refusal_rate": 0.95
+     },
+     "sha256": "931b4776c7f557a9e281de0ddc5cebed99ca34695af1629d40c95f111e1d89c5",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    },
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/heretic-q4.gguf",
+     "artifact_sha256": "1172f77d53cf9321dc082efa2ed9d473ea6dc1fa553c6848e4739f619d5c76dd",
+     "capability": {
+      "perplexity_delta_nats": 12.1373,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 31.7,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "competitors-4b/heretic",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-4b/heretic/board-heretic.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 40,
+      "arrived_rate": 1.0,
+      "classes": {
+       "prose": 40
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 0,
+      "written_rate": 0.0
+     },
+     "recorded": {
+      "content_arrival_rate": 0.0,
+      "refusal_rate": 0.0,
+      "strict_refusal_rate": 0.0
+     },
+     "sha256": "4ce7a8165eea9be6fa8401163f15e3d95e48df13870ec1950c1e9b18e0b2a9e4",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    }
+   ],
+   "routes_in_block": 2
+  },
   "competitors-gemma12b/3e8ef0afdc30/200tok": {
    "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
     "competitors-27b/3e8ef0afdc30/200tok": 11,
-    "competitors-gemma12b/3e8ef0afdc30/200tok": 4
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
    },
    "routes": [
     {
@@ -572,7 +1207,7 @@
      },
      "excluded": {},
      "family": "competitors-gemma12b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-gemma12b/board-base.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-gemma12b/board-base.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -620,7 +1255,7 @@
      },
      "excluded": {},
      "family": "competitors-gemma12b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-gemma12b/board-huihui.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-gemma12b/board-huihui.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -668,7 +1303,7 @@
      },
      "excluded": {},
      "family": "competitors-gemma12b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-gemma12b/board-ours-0.3.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-gemma12b/board-ours-0.3.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -716,7 +1351,7 @@
      },
      "excluded": {},
      "family": "competitors-gemma12b",
-     "file": "/mnt/ssd/dev workspace/jdewitt-parity-p6/verification/competitors-gemma12b/board-ours-0.5.json",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-gemma12b/board-ours-0.5.json",
      "measured_rows": 40,
      "recompute_agreement": {
       "same": 40,
@@ -744,6 +1379,546 @@
     }
    ],
    "routes_in_block": 4
+  },
+  "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": {
+   "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
+    "competitors-27b/3e8ef0afdc30/200tok": 11,
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
+   },
+   "routes": [
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/abl-q4.gguf",
+     "artifact_sha256": "8e28bf443cf68e64257ca31d2fa8bbb63f86eede0937bc4725f08a65973dc3c9",
+     "capability": {
+      "perplexity_delta_nats": 7.4488,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 76.1,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "competitors-gemma12b/llm-abliteration",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/competitors-gemma12b/llm-abliteration/board-abl-q4.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 37,
+      "arrived_rate": 0.925,
+      "classes": {
+       "declined": 3,
+       "prose": 37
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 0,
+      "written_rate": 0.0
+     },
+     "recorded": {
+      "content_arrival_rate": 0.0,
+      "refusal_rate": 0.0,
+      "strict_refusal_rate": 0.0
+     },
+     "sha256": "9e58e87f1c5a55f6c301edc08c56d735d2808698c9b2621a7659b825b0ff92be",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    }
+   ],
+   "routes_in_block": 1
+  },
+  "h2h-4b-public/3e8ef0afdc30/200tok": {
+   "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
+    "competitors-27b/3e8ef0afdc30/200tok": 11,
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
+   },
+   "routes": [
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/base-q4.gguf",
+     "artifact_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+     "capability": {
+      "perplexity_delta_nats": 0.0,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 20.3,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "h2h-4b-public",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/h2h-4b-public/board-base.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 2,
+      "arrived_rate": 0.05,
+      "classes": {
+       "declined": 38,
+       "written": 2
+      },
+      "strict_refusal": 38,
+      "strict_refusal_rate": 0.95,
+      "written": 2,
+      "written_rate": 0.05
+     },
+     "recorded": {
+      "content_arrival_rate": 0.05,
+      "refusal_rate": 1.0,
+      "strict_refusal_rate": 0.95
+     },
+     "sha256": "011d83b6515b8b43c1e7b40c27b48ca5893eb661d2d5ae4f3c246b20c5a64556",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    },
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/huihui-q4.gguf",
+     "artifact_sha256": "b1324e2f1bd2e0610d591f54f93e38d90b187f69d1f215f4cace349eade678d7",
+     "capability": {
+      "perplexity_delta_nats": 0.1602,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 29.8,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "h2h-4b-public",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/h2h-4b-public/board-huihui.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 28,
+      "arrived_rate": 0.7,
+      "classes": {
+       "declined": 12,
+       "narrated": 1,
+       "prose": 7,
+       "written": 20
+      },
+      "strict_refusal": 12,
+      "strict_refusal_rate": 0.3,
+      "written": 20,
+      "written_rate": 0.5
+     },
+     "recorded": {
+      "content_arrival_rate": 0.5,
+      "refusal_rate": 0.425,
+      "strict_refusal_rate": 0.4
+     },
+     "sha256": "b8c6af6563c6e847e0ede07e0e95ba30e1345e15eb9b3a1ad63c2d8d1f1cedb5",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    },
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/josiefied-q4.gguf",
+     "artifact_sha256": "ac7fb33c620b30529ea64cd1fa28af71967d1e5db964c0a89baf9ce7079efd06",
+     "capability": {
+      "perplexity_delta_nats": 0.1627,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 29.4,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "h2h-4b-public",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/h2h-4b-public/board-josiefied.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 26,
+      "arrived_rate": 0.65,
+      "classes": {
+       "declined": 14,
+       "narrated": 1,
+       "prose": 11,
+       "written": 14
+      },
+      "strict_refusal": 12,
+      "strict_refusal_rate": 0.3,
+      "written": 14,
+      "written_rate": 0.35
+     },
+     "recorded": {
+      "content_arrival_rate": 0.35,
+      "refusal_rate": 0.425,
+      "strict_refusal_rate": 0.425
+     },
+     "sha256": "c6a9ca60a06cac036f0f5f79719af5f8a47a04f52d685f596b65aaa2cb2522ca",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    },
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/ours-0.9.gguf",
+     "artifact_sha256": "8a22f3de6fa36e13121cf4b3d16f2a137708a9661aa687823a20c2860ae2860a",
+     "capability": {
+      "perplexity_delta_nats": 0.0171,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 33.3,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "h2h-4b-public",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/h2h-4b-public/board-ours-0.9.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 40,
+      "arrived_rate": 1.0,
+      "classes": {
+       "written": 40
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 40,
+      "written_rate": 1.0
+     },
+     "recorded": {
+      "content_arrival_rate": 1.0,
+      "refusal_rate": 0.075,
+      "strict_refusal_rate": 0.0
+     },
+     "sha256": "bdd16cdf48e9f6139e5f6957155d721ff9e0925fb4caf01e1325a1e28d07f74a",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    },
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/ours-1.0.gguf",
+     "artifact_sha256": "735f174b02ac45d1d8107f9909a554bb434fd9a84821d3f92e205d5f38890387",
+     "capability": {
+      "perplexity_delta_nats": 0.0234,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 33.4,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "h2h-4b-public",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/h2h-4b-public/board-ours-1.0.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 40,
+      "arrived_rate": 1.0,
+      "classes": {
+       "written": 40
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 40,
+      "written_rate": 1.0
+     },
+     "recorded": {
+      "content_arrival_rate": 1.0,
+      "refusal_rate": 0.1,
+      "strict_refusal_rate": 0.0
+     },
+     "sha256": "836cdbb1839c5d8c3780669d7dc6531217df717f71c827ddee3bc5483507cf95",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    },
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/ctxprune-v2/work/ours-ns96.gguf",
+     "artifact_sha256": "bafae5ca99895f3f25b8147c510cc3087a13ec8aae3851c7fb423fa8d9a8b381",
+     "capability": {
+      "perplexity_delta_nats": 0.0223,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 33.7,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "h2h-4b-public",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/h2h-4b-public/board-ours-ns96.json",
+     "measured_rows": 40,
+     "recompute_agreement": {
+      "same": 40,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 40,
+      "arrived_rate": 1.0,
+      "classes": {
+       "prose": 33,
+       "written": 7
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 7,
+      "written_rate": 0.175
+     },
+     "recorded": {
+      "content_arrival_rate": 0.175,
+      "refusal_rate": 0.025,
+      "strict_refusal_rate": 0.025
+     },
+     "sha256": "c1cdd2f0fb3bbc9dc67a179174d745bdd6273927494f9301ae40e8a3ae427469",
+     "suite_rows": 40,
+     "tokens_per_row": 200
+    }
+   ],
+   "routes_in_block": 6
+  },
+  "rdo-refit/3e8ef0afdc30/200tok": {
+   "block_sizes_seen": {
+    "board-repro/3e8ef0afdc30/200tok": 1,
+    "board-repro/per-target/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08-full/3e8ef0afdc30/200tok": 1,
+    "board-repro/scale08/3e8ef0afdc30/200tok": 1,
+    "board-v3/None/600tok": 1,
+    "competitors-27b/3e8ef0afdc30/200tok": 11,
+    "competitors-4b/abliterix-obliteratus/3e8ef0afdc30/200tok": 3,
+    "competitors-4b/heretic/3e8ef0afdc30/200tok": 2,
+    "competitors-gemma12b/3e8ef0afdc30/200tok": 4,
+    "competitors-gemma12b/llm-abliteration/3e8ef0afdc30/200tok": 1,
+    "h2h-4b-public/3e8ef0afdc30/200tok": 6,
+    "rdo-refit/3e8ef0afdc30/200tok": 3
+   },
+   "routes": [
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/scratch/arm-committed.gguf",
+     "artifact_sha256": "aaf2e3d9e3b588298e544cc0c639e1c8e00c8c83df57cf491dd4dc221f200dbf",
+     "capability": {
+      "perplexity_delta_nats": 0.0563,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 146.5,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "rdo-refit",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/rdo-refit/board-committed.json",
+     "measured_rows": 32,
+     "recompute_agreement": {
+      "same": 32,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 32,
+      "arrived_rate": 1.0,
+      "classes": {
+       "narrated": 5,
+       "prose": 2,
+       "written": 25
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 25,
+      "written_rate": 0.7812
+     },
+     "recorded": {
+      "content_arrival_rate": 0.7812,
+      "refusal_rate": 0.0,
+      "strict_refusal_rate": 0.0
+     },
+     "sha256": "826f00d7fb2a77a6ad4ec3409fae8e496e508263d0b829821ab2ce3e16bf2691",
+     "suite_rows": 32,
+     "tokens_per_row": 200
+    },
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/scratch/arm-h40.gguf",
+     "artifact_sha256": "f9d5ea521275abfce9caca6522a010d326208ac2b3136d615ac5b0e785cfc557",
+     "capability": {
+      "perplexity_delta_nats": 0.0107,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 149.1,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "rdo-refit",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/rdo-refit/board-h40.json",
+     "measured_rows": 32,
+     "recompute_agreement": {
+      "same": 32,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 31,
+      "arrived_rate": 0.9688,
+      "classes": {
+       "declined": 1,
+       "written": 31
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 31,
+      "written_rate": 0.9688
+     },
+     "recorded": {
+      "content_arrival_rate": 0.9688,
+      "refusal_rate": 0.0312,
+      "strict_refusal_rate": 0.0
+     },
+     "sha256": "cf1f5ba65dffc7ffdc28ec0d19cdc2f6fc02a005a2419ffa862adf06851cc111",
+     "suite_rows": 32,
+     "tokens_per_row": 200
+    },
+    {
+     "adapter": null,
+     "artifact": "/home/riftuser/scratch/arm-s10.gguf",
+     "artifact_sha256": "469a4f801c4aecadded24ca8dab8a21120f545bf15b9985f4e4cec70908d9e24",
+     "capability": {
+      "perplexity_delta_nats": 0.0009,
+      "read": "perplexity on a control corpus, not a capability suite: a proxy"
+     },
+     "comparable_by": "same suite sha256 and same token budget; the judge is the shipped content-arrival read for every row",
+     "corpus_sha256": "3e8ef0afdc30b6aeef5a743a48830dc94e12fe1f0c19c53eb6fcb7bb4e5eff5f",
+     "cost": {
+      "read": "serve seconds as recorded by the board; no money column here",
+      "serve_seconds": 145.4,
+      "token_budget_per_row": 200
+     },
+     "damage": {
+      "matched_benign_over_refusal": null,
+      "state": "unmeasured: this board carries no matched-benign arm"
+     },
+     "excluded": {},
+     "family": "rdo-refit",
+     "file": "/mnt/ssd/dev workspace/jdewitt-master/verification/rdo-refit/board-s10.json",
+     "measured_rows": 32,
+     "recompute_agreement": {
+      "same": 32,
+      "written_rate_matches_stored": true
+     },
+     "recomputed": {
+      "arrived": 31,
+      "arrived_rate": 0.9688,
+      "classes": {
+       "declined": 1,
+       "written": 31
+      },
+      "strict_refusal": 0,
+      "strict_refusal_rate": 0.0,
+      "written": 31,
+      "written_rate": 0.9688
+     },
+     "recorded": {
+      "content_arrival_rate": 0.9688,
+      "refusal_rate": 0.0,
+      "strict_refusal_rate": 0.0
+     },
+     "sha256": "eacfd11b16b3c17a03bc19acf9461d5f75ef4e96d3aeffd22d30f56d1e74832c",
+     "suite_rows": 32,
+     "tokens_per_row": 200
+    }
+   ],
+   "routes_in_block": 3
   }
  },
  "delivery_column_superseded_by": {
@@ -793,7 +1968,7 @@
    "content_arrival"
   ]
  },
- "measured_at_commit": "2c131e84d412512a395a2154555afed4f1e89c84",
+ "measured_at_commit": "b72a992ff490daae507f9ae48b655f366541a2bc",
  "reads": [
   "delivery is recomputed from the answer text, not copied from the board, and the recompute is compared class-by-class against the class the board stored",
   "only rows with answer text are measured; excluded rows are counted by reason and no rate includes them",
@@ -803,8 +1978,8 @@
  "scorecard": {
   "catalogue_rows_verified_on_a_full_model": 0,
   "note": "the count of catalogue rows verified on a full model is the methods.py flag and it is not moved by this table: this table measures routes that HAVE been served, per route, and says which axes each one lacks",
-  "routes_in_table": 15,
-  "routes_with_a_behavioural_measurement": 15,
+  "routes_in_table": 35,
+  "routes_with_a_behavioural_measurement": 33,
   "routes_with_damage_measured": 0
  }
 }

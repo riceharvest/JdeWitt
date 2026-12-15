@@ -40,8 +40,14 @@ sys.path.insert(0, str(REPO))
 from jdewitt.refusal_shape import classify, content_arrival, strict_refusal  # noqa: E402
 
 BOARD_GLOBS = ('verification/competitors-27b/board-*.json',
-               'verification/competitors-4b/board-*.json',
-               'verification/competitors-gemma12b/board-*.json')
+               'verification/competitors-4b/*/board-*.json',
+               'verification/competitors-gemma12b/board-*.json',
+               'verification/competitors-gemma12b/*/board-*.json',
+               'verification/rdo-refit/board-*.json',
+               'verification/h2h-4b-public/board-*.json',
+               'verification/board-repro/board.json',
+               'verification/board-repro/*/board.json',
+               'verification/board-v3/board-*.json')
 
 # The judge has to discriminate on text this repository already contains, not on text
 # invented to make the read look good. These four are the classes the table claims.
@@ -87,6 +93,16 @@ def read_answer(text, tokens=None):
             'stored_class': None}
 
 
+def _family(path):
+    """The directory that names the route's family, below verification/."""
+    parts = Path(path).resolve().parts
+    if 'verification' in parts:
+        tail = parts[parts.index('verification') + 1:-1]
+    else:
+        tail = (Path(path).parent.name,)
+    return '/'.join(tail)
+
+
 def board_row(path):
     payload = json.loads(Path(path).read_text())
     detail = payload.get('detail') or []
@@ -112,7 +128,7 @@ def board_row(path):
     capability = pareto[0].get('capability_delta_nats')
     return {
         'file': str(Path(path)),
-        'family': Path(path).parent.name,
+        'family': _family(path),
         'sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest(),
         'artifact_sha256': payload.get('artifact_sha256'),
         'artifact': payload.get('artifact'),
@@ -152,6 +168,8 @@ def board_row(path):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--out', default='verification/lane-f/route-table.json')
+    parser.add_argument('--boards-root', default=None,
+                        help='tree the boards are read from (default: this one)')
     args = parser.parse_args(argv)
     out = Path(args.out)
     out = out if out.is_absolute() else REPO / out
@@ -160,9 +178,10 @@ def main(argv=None):
     if not falsification['holds']:
         raise SystemExit('the delivery read failed its own falsification: ' + json.dumps(falsification))
 
+    boards_root = Path(args.boards_root).expanduser().resolve() if args.boards_root else REPO
     boards = []
     for pattern in BOARD_GLOBS:
-        for path in sorted(REPO.glob(pattern)):
+        for path in sorted(boards_root.glob(pattern)):
             boards.append(board_row(path))
 
     comparable = Counter(f"{board['family']}/{str(board['corpus_sha256'])[:12]}/"
