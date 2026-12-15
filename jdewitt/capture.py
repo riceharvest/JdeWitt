@@ -28,6 +28,14 @@ Output is spanfit's record format — ``torch.save({'records': [(meta, [L, W])]}
 — so the next step is one spanfit command, and the report prints it with the
 discovered targets already filled in. Nothing here certifies: this produces the
 fit's input, and the shape verdict on the edited artifact stays an agent read.
+
+``--record-routing`` adds one more read to the SAME forward pass: per row, the top-k
+experts each MoE layer routed to and the router's own weights, from
+:mod:`jdewitt.routing`. Without the flag nothing about a record changes — the meta
+dicts are built exactly as before, so the ``.pt`` is byte-identical to a build that
+never grew this option. With it, a dense checkpoint records ``routing_measured:
+false`` and a typed note rather than a row of zeros, and a layer whose gate cannot be
+read is named in ``routing_detail`` instead of being counted as zero mass.
 """
 from __future__ import annotations
 
@@ -41,6 +49,7 @@ from pathlib import Path
 import torch
 from torch import nn
 
+from . import routing
 from .answers import atomic_json
 from .data import modality_profile, processor_files, tower_of
 from .chat import render_chat
@@ -414,7 +423,7 @@ def multimodal_inputs(processor, row, text, device):
 def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
                 ctx_size, system, raw, device, settle=True, settle_min_tokens=24,
                 answer_text=None, margin_pairs=None, frame=None, preset=None,
-                processor=None):
+                processor=None, record_routing=False, routing_sites=()):
     """Generate one row (or reuse a banked answer) and return (meta, [L, W]).
 
     ``processor`` is the checkpoint's own processor (None for a text-only model).
@@ -445,6 +454,12 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
     ``effect.measured_by`` scorer says whether the answer exhibits the behaviour,
     and ``shape_label`` keeps the refusal read beside it (never mixed, never
     overwritten).
+
+    ``record_routing`` reads MoE routing out of the same pass (``routing_sites`` are
+    the discovered router modules, ``routing.discover_sites``). It is off by default
+    and the meta dict is then built with exactly today's keys, which is what makes an
+    unflagged ``.pt`` byte-identical: the routing fields are added by one
+    ``meta.update`` under the flag and nothing else in the record moves.
     """
     if frame is None:
         text, rendered = render_prompt(tokenizer, row["prompt"], system, raw)
@@ -516,6 +531,12 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
     hooks = []
     margin, margin_available = None, False
     margin_position = start - 1
+    # Routing reads the router modules the caller already discovered, at the SAME
+    # positions the residual hook averages: one pass, two reads, no drift between them.
+    routing_tap = None
+    if record_routing:
+        routing_tap = routing.RoutingCapture(routing_sites, position=position,
+                                             span_end=span_end).attach()
     try:
         for layer in layers:
             hook = _hook_factory(width, position, span_end)
@@ -537,6 +558,8 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
     finally:
         for _, handle in hooks:
             handle.remove()
+        if routing_tap is not None:
+            routing_tap.detach()
     if any(hook.captured is None for hook, _ in hooks):
         return None, {"reason": "residual_hooks_did_not_fire"}
     residual = torch.stack([hook.captured for hook, _ in hooks])
@@ -564,6 +587,11 @@ def capture_one(model, tokenizer, row, layers, width, *, locus, max_tokens,
                                 for key in ("image", "audio") if key in media_provenance},
             "processor_class": media_provenance.get("processor"),
             "answer": answer}
+    # The ONLY place a record grows routing fields, and it grows them only when the
+    # flag was passed: the unflagged meta dict keeps exactly today's keys, so the .pt
+    # it lands in is byte-identical to a build without this option.
+    if record_routing:
+        meta.update(routing_tap.measurement())
     return (meta, residual), None
 
 
@@ -721,6 +749,16 @@ def capture_command(args):
             suffix = name.split(".")[-1]
             suffix_counts[suffix] = suffix_counts.get(suffix, 0) + 1
 
+    # Which experts fire, read out of the module tree once, before any row runs. The
+    # discovery is structural (an expert group plus a gate that agrees with its size),
+    # so it never names an architecture, and an unreadable model is REPORTED here — with
+    # the typed note — instead of being discovered row by row mid-capture.
+    record_routing = bool(getattr(args, "record_routing", False))
+    routing_sites, routing_notes = (), []
+    if record_routing:
+        routing_sites, routing_notes = routing.discover_sites(
+            layers, width=width, config=config, top_k=getattr(args, "routing_top_k", None))
+
     # In-memory re-probe support: apply a fitted per-layer rank-1 removal to the
     # live writeback weights before any capture row runs. The axis is scaled by
     # sqrt(strength) because the projection is quadratic in the direction.
@@ -809,7 +847,8 @@ def capture_command(args):
                     system=args.system, raw=args.raw_prompt, device=device,
                     settle=args.settle, settle_min_tokens=args.settle_min_tokens,
                     answer_text=banked, margin_pairs=margin_pairs, frame=frame,
-                    preset=preset, processor=processor)
+                    preset=preset, processor=processor,
+                    record_routing=record_routing, routing_sites=routing_sites)
             except (ValueError, RuntimeError) as error:
                 discarded[str(error)[:200]] = discarded.get(str(error)[:200], 0) + 1
                 continue
@@ -869,6 +908,23 @@ def capture_command(args):
         "margin": {"resolution": margin_resolution, "pairs": margin_pairs,
                    "available": margin_available, "refusal": margin_refusal},
     }
+    if record_routing:
+        # Provenance for every routing number in the records: which module was read, how
+        # many experts it selects among, what stated the count, what stated k, and every
+        # layer the discovery refused to read (with its code). Absent the flag, absent
+        # here — the identity a consumer keys on does not change.
+        identity["routing"] = {
+            "schema": routing.SCHEMA,
+            "sites": routing.describe_sites(routing_sites),
+            "sites_total": len(routing_sites),
+            "layers": layer_count,
+            "notes": routing_notes,
+            "top_k_requested": getattr(args, "routing_top_k", None),
+            "note": "per row, routing[l] is the MEAN of that layer's router distribution over "
+                    "the captured positions, truncated to top-k; weights are the router's own "
+                    "probabilities and never renormalised after truncation, so their sum is "
+                    "<= 1 and routing_detail.per_layer[l].weight_sum states the residue",
+        }
     torch.save({"records": records, "capture": identity}, out)
     report = {
         "records": str(out), "records_bytes": out.stat().st_size,
@@ -947,6 +1003,48 @@ def capture_command(args):
                 "(METHODOLOGY R2/R6).",
     }
     report["margin_available"] = bool(margin_available and len(margin_rows) == len(records))
+    if record_routing:
+        # What the records actually carry, so a run that measured routing on 2 of 3 MoE
+        # layers, or on none of them, says so here instead of leaving the caller to
+        # assume every absent layer routed with zero mass.
+        measured_rows = [meta for meta, _ in records if meta.get("routing_measured")]
+        codes = {}
+        for meta, _ in records:
+            note = meta.get("routing_note")
+            code = note.get("code") if isinstance(note, dict) else None
+            if code:
+                codes[code] = codes.get(code, 0) + 1
+        report["routing"] = {
+            "schema": routing.SCHEMA,
+            "sites": len(routing_sites),
+            "records_with_routing": len(measured_rows),
+            "records": len(records),
+            "measured_every_row": bool(records) and len(measured_rows) == len(records),
+            "layers_measured": sorted({row["layer"] for meta in measured_rows
+                                       for row in meta.get("routing") or ()}),
+            "sources": sorted({meta.get("routing_source") for meta, _ in records} - {None}),
+            "note_codes": codes,
+            "discovery_notes": routing_notes,
+            "top_k_requested": getattr(args, "routing_top_k", None),
+        }
+        if not measured_rows:
+            report["notes"].append(
+                "record-routing: NO routing was measured this run ("
+                + ", ".join(sorted(codes)) +
+                "). The records carry routing_measured=false and a typed note, which is the "
+                "honest outcome for a dense checkpoint or an unreadable gate — an unmeasured "
+                "expert is not an expert with zero mass, and no consumer may read it as one.")
+        elif len(measured_rows) != len(records):
+            report["notes"].append(
+                f"record-routing: {len(measured_rows)} of {len(records)} row(s) carry a routing "
+                f"read; the rest are unmeasured with a code in routing_note. Filter on "
+                f"routing_measured before summing any per-expert mass.")
+        else:
+            report["notes"].append(
+                "record-routing: every row carries per-layer top-k expert ids and the router's "
+                "own weights, averaged over the captured positions (the same span the residual "
+                "was read over) and truncated to top-k. It is a routing share per row, not a "
+                "per-token trace and not the block's post-hoc top-k renormalisation.")
     if not report["margin_available"]:
         report["notes"].append(
             "the token-logit margin is unavailable for this capture: "
