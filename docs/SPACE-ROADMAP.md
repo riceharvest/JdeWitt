@@ -121,7 +121,42 @@ carrying the §5.1 geometry (36 layers, hidden 2560, `blk.15-35`, 42 tensors, st
   be **≈ 1510 s** at the same per-parameter cost — a number under that named assumption, not a
   measured 7B run.
 
-These are CPU proxy seconds from this clone; no Space run has produced a runtime yet (Phase 3).
+These are CPU proxy seconds from this clone; the Space's own runtime is in §10 Phase 3.
+
+**Applied by the shard card (2026-11-24) — real artifact, this clone, both shard counts:**
+`verification/space/shard-run.json`. The footprint is cut into contiguous layer blocks written
+into one container with final offsets (card 11). On this host, 2 shards: **379.6 + 359.8 s**;
+3 shards: **287.3 + 227.9 + 224.3 s**. Every call is over the 120 s cap, and the block work totals
+**739.5 s** — the cap therefore needs **7** blocks, and their sum is **2.46× the entire
+300 s/day quota**. The outputs of 1, 2, 3 shards and a 3-shard run with a killed middle call are
+the same sha256 as the live run's artifact, so the shard contract works.
+
+**The container then measured what the host could only proxy** (`live-run.json > shards`, the
+Space's own record lines, tree `bd3868da`): 2 shards are **145.038 + 156.846 s** (both over the
+cap); 3 shards are **97.942 + 96.817 + 101.029 s — every call under the 120 s cap**, block work
+**295.788 s = 98.6 % of the 300 s/day quota** (4.2 s of headroom), 55.8 s over the 240 s budget.
+The container is ~2.5× faster per core than this host, and that difference is the whole verdict:
+the sharded 4B edit *does* fit one free day at k=3, at 0 s of GPU quota and +10.4 % wall clock
+(1065.63 s against 964.95 s). The calls run inline today, so nothing was billed: 295.8 s is
+what the blocks would cost inside `@spaces.GPU` — the budget's arithmetic, not a charge. Under
+declared-duration accounting the 3-call plan is 360 s, so it holds only if measured use is billed.
+
+**Card 12 correction (2026-11-23, same host, measured — `verification/space/cuda-codec-timing.json`).**
+The 496 s above was not codec time. `ggufio.compare_edit` built one `GGUFReader` per tensor
+per file — 42 tensors × 2 files = 84 parses of the 2.5 GB artifact at ~4.5 s each ≈ **380 s**
+— while the codec ran in seconds. With one cached reader per file (`ggufio._reader`), the same
+command on the same two pinned cores is **63.9 s** at the F16 storage the ladder chose, and
+**297.4 s** when it is told to store Q6_K. The CUDA codec (`jdewitt/quants_cuda.py`, proven
+bit-identical to the numpy codecs on real blocks: `verification/space/cuda-codec.json`) runs the
+full bank-apply in **48.8 s** (F16) and **57.1 s** (Q6_K), the delivered bytes identical to the
+2-vCPU run in both cases — inside one `@spaces.GPU(duration=120)` call on this host's RTX 3060.
+
+So `cuda_codec_required` still holds, but for a narrower reason than the original number
+suggested: the rule binds on the **storage type** (a K-quant write is 297 s on 2 vCPU), not on
+every write — an F16 write is already inside 120 s once the parser bug is fixed. The 496 s must
+not be quoted as a codec cost, and 48.8/57.1 s are a local GPU, `is_a_space_run: false`, not a
+ZeroGPU runtime. The port's win is the **encoder** (5.6-8× on Q4_K/Q5_K/Q6_K); its dequantizer
+is ~10× slower than numpy at these block counts, and that is recorded rather than hidden.
 
 Memory: a 4B Q4_K_M is ≈ 2.5 GB on disk; dequantizing the 42 edited tensors in float32 is
 ≈ 743 M params (measured from the tensor table: 21 layers × (10,485,760 + 24,903,680)) × 4 B
@@ -329,7 +364,9 @@ into the output card. The allow-list is the bank's, not the world's.
 ### 7.3 Coverage
 
 `bank-check --bank DIR --gguf FILE` reads the header only (no tensor data) and returns the resolved
-entry, the resolved target tensor names, the layer list and the refusal code if any. For a Hub
+entry, the resolved target tensor names, the layer list, `ok`, and `refusal` (`{code, message}` or
+null) when the entry's bundle cannot be applied here. `ok:false` exits 1, so a caller can gate on
+the exit code; the resolved geometry stays in the document either way. For a Hub
 artifact this runs on a **header range request** before the 2.5 GB download: the GGUF header plus
 tensor table of a 4B Q4 is a few MB, so an uncovered model costs seconds, not gigabytes.
 
@@ -566,7 +603,20 @@ GPU queue: the first attempt wrapped it in `@spaces.GPU(duration=120)` and the j
 after its 3 s download for over ten minutes. (3) The type ladder still stops at `Q6_K` and
 lands at cos 0.8808, below the entry's 0.95 floor, while `Q8_0` clears. If the edit
 exceeds 120 s, shard it by layer block across calls (≤ 240 s total) and prove the sharded output
-is byte-identical to the single-call output. If the proxy verdict was `cuda_codec_required`, the
+is byte-identical to the single-call output.
+
+**The shard clause is measured, and it passes in the container (card 11).**
+`bank-apply --shards k` writes ONE container whose offsets the first pass fixed, copies the
+untouched tensors once outside every call, and gives each call a contiguous layer block that a
+retry can rewrite alone. On the covered base's Q4_K_M, 1 shard, 2 shards, 3 shards and a 3-shard
+run whose middle call is killed once all land the **same sha256** (`f29fe435…`), which is also the
+live run's output, with 356 untouched tensors byte-identical: **determinism passes**. The
+per-call duration passes at **3 shards in the container**: 97.942 / 96.817 / 101.029 s, block
+work **295.788 s = 98.6 % of the 300 s/day quota**, 55.8 s over the 240 s target, +10.4 % wall
+clock (1065.63 s against 964.95 s), 0 s of GPU quota. The same three shards on this clone's
+2-vCPU-scale host are 287.3/227.9/224.3 s, i.e. over the cap: the *host* is the proxy, the
+container is the measurement, and the margin is 4.2 s of quota — a slower container or a bigger
+footprint puts it over. If the proxy verdict was `cuda_codec_required`, the
 CUDA codec card runs first and must prove block-for-block identity against the numpy codec before
 it may write a file.
 
@@ -593,7 +643,13 @@ its own measured row or ships as `banked_unmeasured`.
   **Measured against this on 2026-11-24:** the live ZeroGPU run's edit is 933.96 s (single-core
   numpy, 192 cores available and unused), 3.2x the five-minute promise, with 0 s of GPU quota
   spent. The free Space is not blocked by the 300 s/day budget; it is blocked by CPU wall clock,
-  so the sharded/CUDA edit is the only thing that can rescue 4B.
+  so the sharded/CUDA edit is the only thing that can rescue 4B. The shard card then measured the
+  sharded half of that: 2 and 3 layer blocks are byte-identical to the single call, and in the
+  Space container 3 shards put every call under the 120 s cap at 295.8 s of block work — 98.6 % of
+  the 300 s/day quota, 4.2 s of margin, 55.8 s over the 240 s target, still 0 s of GPU quota. The
+  4B free edit therefore fits one day by seconds on this container, which is a budget, not a
+  margin: a slower container or a larger footprint breaks it, and the CUDA port is what would
+  make it comfortable.
 - **The Spaces proxy cannot stream 3-5 GB, and a Hub push from the container is slower than the
   request window.** Then "one click, five minutes" is false for every model above ~1.5 GB, and the
   honest product is a button that produces a *reproducible command* the visitor runs themselves,

@@ -156,7 +156,7 @@ _EXTRA = 'extended'
 GATES = (
     {
         'name': 'ruff',
-        'cmd': ('ruff', 'check', 'jdewitt', 'scripts', 'runbook'),
+        'cmd': ('ruff', 'check', 'jdewitt', 'scripts', 'runbook', 'tests'),
         'group': _CORE, 'fast': True, 'green': 0,
         'expect': {0: 'no lint findings',
                    1: 'lint findings (regression: every file in scope is expected clean)'},
@@ -173,6 +173,18 @@ GATES = (
         'why': 'help_audit proves advertised commands RUN, not merely parse',
     },
     {
+        'name': 'method_reachability',
+        'cmd': ('{py}', '-m', 'jdewitt.cli', 'methods', '--parity'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'every catalogue row names a command that resolves, or an explicit '
+                      'reason it cannot run, and every documented chain step is a live verb',
+                   1: 'a row has neither a door nor a reason, a claimed door does not resolve, '
+                      'or a chain step is not a verb this build ships'},
+        'why': 'usability P12 was a catalogue advertising entry points that did not open and a '
+               'documented chain whose steps were not verbs; this compares the description to '
+               'the tree instead of trusting either',
+    },
+    {
         'name': 'evidence_map',
         'cmd': ('{py}', 'scripts/evidence_map.py', '--check'),
         'group': _CORE, 'fast': True, 'green': 0,
@@ -180,6 +192,16 @@ GATES = (
                    1: 'an artifact is untracked, a generated doc is stale, or a restated '
                       'matrix count disagrees with the matrix'},
         'why': 'one implementation of the count rule; restating a total in prose fails here',
+    },
+    {
+        'name': 'capability_matrix',
+        'cmd': ('{py}', 'scripts/capability_matrix_check.py', '--check', '--json'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the committed matrix and page equal what this tree generates',
+                   1: 'a row is stale, a verb is unclassified, or the page lags the JSON'},
+        'why': 'the artifact an agent reads instead of the source: a new verb, a changed help '
+               'string or a hand-edited row is invisible to every other gate here, and an '
+               'agent that cannot enumerate the surface cannot use it',
     },
     {
         'name': 'architecture_config_audit',
@@ -273,6 +295,77 @@ GATES = (
                       '(kind=dependency)'},
         'why': 'the only gate that drives the real CLI; needs a pure-python gguf 0.19.0 on '
                'PYTHONPATH when the interpreter has none',
+    },
+    {
+        'name': 'expertmass_check',
+        'cmd': ('{py}', 'scripts/expertmass_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the per-expert mass estimator holds on hand-countable fixtures: the '
+                      'inside/outside split, the capped riser, an unmeasured expert refused '
+                      'rather than reported as zero, and a deterministic document',
+                   1: 'a named check failed: mass conservation, the ratio cap, an unmeasured '
+                      'entry without its missing operand, or a document that differs per run'},
+        'why': 'the mass report is quoted as evidence of whether an edit removed refusal or '
+               'moved it, so the arithmetic and the refusal path have to be checked without a '
+               'checkpoint: numpy plus stdlib only, and the document byte-identical across '
+               'hash seeds',
+    },
+    {
+        'name': 'routing_capture_check',
+        'cmd': ('{py}', 'scripts/routing_capture_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the capture-side routing read holds: the flag-off path leaves a record '
+                      'byte-identical, a dense model reports routing_measured false rather than '
+                      'zeros, and the record validates against its own fields',
+                   1: 'a named check failed: the self-rejecting record, a silently dropped '
+                      'layer, the residue field, or a stream that is not one JSON document'},
+        'why': 'per-expert attribution is only possible because this lane records which experts '
+               'fired, and the failure it is most likely to hide is a run that reports "no '
+               'routing" when the router was there: the check drives both the read and the '
+               'refusal, and proves the record round-trips',
+    },
+    {
+        'name': 'glp_check',
+        'cmd': ('{py}', 'scripts/glp_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the projective container holds: emit/apply/bake all run, the mode '
+                      'travels with the data, and both directions of the additive/projective '
+                      'mistake are typed refusals',
+                   1: 'a named check failed: a projective container read additively, an '
+                      'unknown spec version, an unplaceable hook point, or a codec floor that '
+                      'the bake did not publish'},
+        'why': 'a glp container is the exact shape the additive direction path consumes, so the '
+               'guard is the point: without it the tool answers a projective file with an '
+               'additive edit and raises nothing',
+    },
+    {
+        'name': 'relocate_check',
+        'cmd': ('{py}', 'scripts/relocate_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the relocate surface, both record forms, the four typed refusals and '
+                      'one schema-valid document all hold with the model runtime blocked',
+                   1: 'a named check failed: a refusal code, the schema gate, the --out bytes, '
+                      'determinism, or a next line that does not parse'},
+        'why': 'the per-expert report is quoted as evidence of whether an edit removed refusal '
+               'or moved it, so its emit path, its refusals and its published schema have to be '
+               'checked on a torch-free box: the check runs under the same meta-path blocker '
+               'as help_audit and uses the .jsonl record form, so a torch-stub interpreter '
+               'still proves the whole surface',
+    },
+    {
+        'name': 'code_registry',
+        'cmd': ('{py}', 'scripts/code_registry_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'one name, one meaning: no literal is claimed by two vocabularies that '
+                      'were not declared as sharing it, every lane-owned prefix is registered, '
+                      'and every lane table agrees with the registry',
+                   1: 'a code is claimed by a vocabulary that is not declared, a lane-owned '
+                      'prefix is unregistered, or a lane table and EXPLAINER disagree'},
+        'why': 'a refusal is a promise: a reused name still parses and `explain-error` still '
+               'answers, with the WRONG remedy (BAD_FIELD published as a plan-field code and '
+               'reused for a loop field; NO_AXIS already emitted at gguf_native.py). The same '
+               'gate catches a lane-owned code nobody registered, which degrades to '
+               'INPUT_ERROR in the envelope',
     },
     # ---- extended: legitimate non-zero codes, or too slow for a round ------------------
     {
@@ -371,6 +464,17 @@ GATES = (
                'without pretending it passes',
     },
     {
+        'name': 'reablate_check',
+        'cmd': ('{py}', 'scripts/reablate_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the loop sequence, its operand chain, every REABLATE_* code and the '
+                      'decision table all hold',
+                   1: 'a row inside the loop proof failed (the JSON document names which)'},
+        'why': 'the ablate->repair->re-ablate loop is the only place a repair is asked whether it '
+               'reinstated what the edit removed; the failure mode there is an unmeasured expert '
+               'or board reading as a zero, and only a driven check can see that',
+    },
+    {
         'name': 'release_repro_audit',
         'cmd': ('{py}', 'scripts/release_repro_audit.py', '--all', '--json'),
         'group': _CORE, 'fast': False, 'green': 0,
@@ -438,6 +542,17 @@ WAIVED = {
 # in this ledger is a finding and fails the run: that is how an always-failing probe can
 # no longer sit in scripts/ invisible. Renaming or deleting one here is a deliberate act.
 KNOWN_UNREGISTERED = (
+    # Written on `repro/certify`, salvaged onto the landing without its producer, and it
+    # used to die at import (`from jdewitt.board import provenance_reasons`). The producer
+    # is landed now and the script runs, so what keeps it out of the table is its verdict,
+    # not its code: 37 of 42 committed boards claim a clears/refuses their record cannot
+    # support, so a `--check` row would be a permanent red for a data state. The row that
+    # covers the same rule today is `provenance_audit`. Add the row and re-record the
+    # boards together, or not at all.
+    'board_provenance_audit.py',
+    # Needs two operands (input, output): a comparison tool, not a self-running gate.
+    # tests/test_vocab_restring.py is what covers it.
+    'vocab_restring_check.py',
     'axis_audit.py',
     'bias_projection_check.py',
     'bigmodel_check.py',
@@ -506,6 +621,9 @@ SCOPES = (
      'packaging and the executable docs'),
     (('scripts/**',), ('ruff',), 'a gate script is linted even when its own gate is cheap'),
     (('runbook/**',), ('ruff',), 'operational code that runs on rented hardware'),
+    (('jdewitt/reablate.py', 'scripts/reablate_check.py', 'tests/test_reablate.py',
+      'docs/REABLATE.md'), ('reablate_check', 'ruff'),
+     'the closed loop: its sequence, its codes and the decision table it decides with'),
     (('jdewitt/**',), ('ruff', 'behavioral_smoke'), 'any package change can move a flow'),
     (('*.md', 'README*', 'docs/**'), ('evidence_map', 'digest_audit', 'absence_audit'),
      'prose may restate a count, quote a digest, or call a shipped method absent'),

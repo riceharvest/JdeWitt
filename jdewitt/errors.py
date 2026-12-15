@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Expected experiment outcomes, distinct from infrastructure/programming failures."""
+import importlib
 import json
 import sqlite3
 import subprocess
@@ -46,7 +47,86 @@ class CancelRequested(RuntimeError):
     """run-cancel stopped the scheduler before asking for a new trial."""
 
 
-EXPLAINER = {
+# Lane vocabularies that ship their own rows in their own module, and the table name to
+# read. Folded into `EXPLAINER` LAZILY (see `_ExplainerTable`) rather than imported here:
+# `jdewitt.glp` imports numpy at module scope, and this module promises to stay free of a
+# lane's dependencies at import time so `--help` answers on a host that has neither numpy
+# nor gguf. One entry per lane, beside `LAZY_REFUSAL_CLASSES` below, and for the same
+# reason: a lane's codes are a promise that `explain-error CODE` answers, and the promise is
+# kept by the registry rather than by the lane remembering.
+LANE_EXPLAINERS = (
+    ('glp', 'EXPLAINERS'),
+)
+
+
+class _ExplainerTable(dict):
+    """``EXPLAINER``, plus the rows each lane ships in its own module (folded on first read).
+
+    Every consumer — ``commands``, ``explain-error``, ``scripts/code_registry_check.py`` —
+    reaches the table through the dict protocol, so the fold happens on the first read and
+    the answer never changes after that. A lane's own row WINS over a copy here: the lane
+    owns its vocabulary, and this table's copy (see the GLP_ rows) is only what keeps a code
+    legible until the lane adopts it — with `setdefault` the reverse, a lane that improved
+    its own wording would be silently ignored, which is the drift the fold exists to prevent.
+    """
+
+    _folded = False
+
+    def _fold(self):
+        if _ExplainerTable._folded:
+            return
+        _ExplainerTable._folded = True
+        for module_name, table_name in LANE_EXPLAINERS:
+            try:
+                module = importlib.import_module(f'.{module_name}', __package__)
+            except Exception:  # absent, or broken: the rows here are the fallback
+                continue
+            rows = getattr(module, table_name, None)
+            if not isinstance(rows, dict):
+                continue
+            for code, row in rows.items():
+                if isinstance(row, dict):
+                    dict.__setitem__(self, code, row)
+
+    # The dict protocol, so no caller has to know the fold exists.
+    def __getitem__(self, key):
+        self._fold()
+        return dict.__getitem__(self, key)
+
+    def __contains__(self, key):
+        self._fold()
+        return dict.__contains__(self, key)
+
+    def __iter__(self):
+        self._fold()
+        return dict.__iter__(self)
+
+    def __len__(self):
+        self._fold()
+        return dict.__len__(self)
+
+    def get(self, key, default=None):
+        self._fold()
+        return dict.get(self, key, default)
+
+    def items(self):
+        self._fold()
+        return dict.items(self)
+
+    def keys(self):
+        self._fold()
+        return dict.keys(self)
+
+    def values(self):
+        self._fold()
+        return dict.values(self)
+
+    def copy(self):
+        self._fold()
+        return dict(self)
+
+
+_EXPLAINER_ROWS = {
     'EXTRA_MISSING': {
         'meaning': 'An optional dependency a command needs is not importable in the interpreter '
                    'that ran it (usually the "fit" extra: torch, transformers, optuna, bitsandbytes). '
@@ -909,7 +989,321 @@ EXPLAINER = {
     'CARD_EXISTS': {
         'meaning': 'README.md already exists in the model directory and differs from the rendered card, so a hand-edited card would keep a provenance this run cannot reproduce.',
         'agent_action': 'Move the existing card aside (or pass --card-out to write the rendered card elsewhere) and re-run.'},
+    'RELOCATE_ROUTING_UNMEASURED': {
+        'meaning': 'The edited records carry no routing record, so per-expert refusal mass was never observed: the capture read a residual stream and no router. Nothing is aggregated and no expert is reported, because an unmeasured expert is not an expert with zero mass.',
+        'agent_action': 'Re-capture the edited checkpoint with `capture --record-routing` (same suite, same layers as the baseline) and run relocate on those two files; the message names the file, the row count and how many rows carried a routing record.'},
+    'RELOCATE_BASE_MISSING': {
+        'meaning': 'The baseline half of the pair is absent or carries no routing, so every delta_vs_base, direction and riser would be a comparison against nothing. The command refuses rather than reporting an unmeasured delta as "flat".',
+        'agent_action': 'Pass --base with the pristine checkpoint\'s own `capture --record-routing` records, captured on the same suite as --edited; a base captured under a different suite is a different population, not a baseline.'},
+    'RELOCATE_FOOTPRINT_NOT_IN_ARTIFACT': {
+        'meaning': 'A layer named by --footprint has no routed row in the records, so splitting refusal mass into inside vs outside that footprint would claim a layer the capture never measured. Dense layers on a MoE checkpoint and a footprint off by one are both this code.',
+        'agent_action': 'Read the layers the report says were routed (`inputs.routed_layers`) and pass a footprint drawn from them, or re-capture the checkpoint with `capture --record-routing` over the layers the edit actually touches.'},
+    'RELOCATE_INPUT': {
+        'meaning': 'An operand of `relocate` cannot be read as what it has to be: --footprint is neither a layer spec nor a validated axis/coverage file, a records file is not the {records, capture} payload (or the .jsonl form of it) that `capture` writes, a .pt could not be read because this interpreter has no usable torch, or the aggregator returned a document without the schema this command publishes. Nothing is printed as a report.',
+        'agent_action': 'Fix the named operand. --footprint takes \'12,14-16\' or an axis .json/.npz whose coverage names the edited layers; --base/--edited take a records file in EITHER form (the .pt capture wrote, or the same rows as .jsonl, which needs no torch); a drifted aggregator document is a version skew between jdewitt.expertmass and this CLI, not a model result.'},
+    # The aggregator's own vocabulary (@expmass), registered here because an unlisted
+    # refusal class degrades to INPUT_ERROR in the envelope and the refusal then lies
+    # about what it is. The class stays in jdewitt/expertmass.py (that module is its
+    # home); `error_code` resolves it lazily, below.
+    'EXPERT_MASS_UNMEASURED_ROUTING': {
+        'meaning': 'per-expert refusal mass cannot be computed: no measured refusal routing reached the call, or the only refusal rows that did carry no usable routing record. An unmeasured expert is not a zero, so the call refuses instead of reporting a mass of 0.0 a reader would take for a measurement.',
+        'agent_action': 'Read the refusal\'s facts (rows, refusal_rows, measured, unmeasured): re-capture with `capture --record-routing` over the same suite and layers, then run `relocate` on the two records files. Do not substitute a zero.'},
+    'EXPERT_MASS_NO_REFUSAL_ROWS': {
+        'meaning': 'routing was measured, but no row is labelled a refusal prompt (kind="refusal"), so there is no refusal mass to account for. Rows of another kind are excluded by design, not unmeasured.',
+        'agent_action': 'Point the report at a capture whose rows carry kind="refusal" (the harmful side of the suite), or relabel deliberately in the suite rather than in the report.'},
+    'EXPERT_MASS_BASELINE_UNMEASURED': {
+        'meaning': 'base_rows was supplied but carries no measured refusal routing, so delta_vs_base, direction and risers would be a delta against nothing.',
+        'agent_action': 'Capture the pristine checkpoint with `--record-routing` on the same suite, or omit the baseline and read a report whose deltas are null (never flat).'},
+    'EXPERT_MASS_BAD_RECORD': {
+        'meaning': 'A routing record is malformed: not an object, a layer that is not an index, experts and weights of different lengths, a duplicate expert inside one layer, or a negative/non-finite weight. Nothing was aggregated.',
+        'agent_action': 'Fix the writer that produced the record (`capture --record-routing` writes V1); the message names the row and the field. Do not patch the record by hand into the report.'},
+    'EXPERT_MASS_FOOTPRINT_UNREADABLE': {
+        'meaning': 'The footprint the edit used cannot be read: it is not a layer list, a (layer, expert) cell list, a mapping, or a readable axis file. Inside/outside would then be computed against an unknown footprint.',
+        'agent_action': 'Pass the layer spec, the (layer, expert) cells, or the axis file the edit actually applied (see `architectures` and the plan/axis writers); a missing footprint file refuses rather than defaulting to "nothing was edited".'},
+    'EXPERT_MASS_OPTION': {
+        'meaning': 'top_k or clip_quantile is outside its range (top_k a non-negative integer; clip_quantile in (0, 1]). No aggregation ran.',
+        'agent_action': 'Use the defaults (top_k=12, clip_quantile=0.995) or a value in range; 1.0 is the documented way to switch the clip off.'},
+    'EXPERT_MASS_NONFINITE': {
+        'meaning': 'A number that reached the report is not finite. Records are validated finite on the way in, so this is an internal invariant rather than a data condition; it exists because the alternative is a JSON document carrying Infinity.',
+        'agent_action': 'This is a defect in the aggregator, not in the records: report it with the input that triggered it. The command refuses rather than emitting a document a reader would parse as a measurement.'},
+    # The routing lane's vocabulary (@routcap). The AUTHORITY is
+    # `jdewitt.routing.NOTE_MEANINGS` / `VALIDATOR_CODES`, and a check row in that module
+    # asserts every `ROUTING_*` literal it emits is declared there exactly once; these rows
+    # are the same meanings in the shared table so `explain-error` answers and `commands`
+    # publishes them. tests/test_relocate_cli.py compares the two sets whenever
+    # `jdewitt.routing` is importable, so the copy cannot drift silently.
+    #
+    # WHICH ROWS MAY SAY "REFUSAL", STATED SO THE TABLE CANNOT OVERCLAIM: the lane itself
+    # splits its thirteen note codes by `refusal` (nine true, four false), and no module in
+    # this tree raises `RoutingRefused` yet — `routing.py` carries the true ones ON THE
+    # RECORD as `routing_note.code`. So those nine rows read "RAISE CONDITION (declared, not
+    # yet raised)": a condition the capture lane declares and stops a read on, not an
+    # exception a caller can catch today. `RoutingRefused` is defined here and resolved BY
+    # NAME in `error_code()`, so the day a read refuses, the code reports as itself instead
+    # of degrading to INPUT_ERROR. `scripts/code_registry_check.py` compares every ROUTING_
+    # row against `NOTE_MEANINGS[...]['refusal']` and counts the raises in the lane's own
+    # source, so no row can call itself a refusal in a tree where nothing raises.
+    # The loop lane's vocabulary (@reablate, ruling R7). Every name is distinct and
+    # REABLATE_-prefixed because the loop was reusing `BAD_FIELD` (published as a PLAN-field
+    # code whose remedy is "run plan check") and `NO_AXIS` (already emitted at
+    # gguf_native.py:666): a reused name hands a reader the remedy for a file this flow
+    # never has. The authority for the meanings is `jdewitt/reablate.py` REFUSALS /
+    # MISSING / WARNINGS, and scripts/code_registry_check.py compares the two sets, so
+    # this copy cannot drift. The four WARNINGS rows are report labels, not exceptions.
+    'REABLATE_BAD_SCHEMA': {
+        'meaning': 'REFUSAL. the loop document does not declare jdewitt-reablate-loop-v1, or its stages are not the four steps in order. Missing operand: the loop document schema / stage order.',
+        'agent_action': 'Fix the loop document: it must declare jdewitt-reablate-loop-v1 with the four stages in order (read `docs/REABLATE.md` §2 for the shape). A stage order that is not the sequence is a different experiment, not a loop.'},
+    'REABLATE_BAD_FIELD': {
+        'meaning': 'REFUSAL. a loop, axis, repair, serve or mass field is outside the documented set the loader will not silently drop. Missing operand: the first undocumented field name.',
+        'agent_action': 'Remove or correct the named field. The loader refuses an undocumented field instead of dropping it, because a silently dropped operand is a step that did not do what the document says.'},
+    'REABLATE_NO_BASE': {
+        'meaning': 'REFUSAL. the loop names no artifact to start from, so stage 1 has no operand. Missing operand: base.path.',
+        'agent_action': 'Supply the artifact the loop starts from (`base.path`, and its sha256 if the boards are to be comparable).'},
+    'REABLATE_NO_AXIS': {
+        'meaning': 'REFUSAL. the loop names no axis (or no scale on it), so stage 2 cannot edit and stage 4 cannot re-apply it. Missing operand: axis (or axis.scale).',
+        'agent_action': 'Supply the axis file the two edit stages re-apply, with its `scale`; without one there is no re-ablation to read.'},
+    'REABLATE_NO_REPAIR': {
+        'meaning': 'REFUSAL. the repair stage declares neither a repair command nor a scaffold, so stage 3 has no operand. Missing operand: repair.alpha.',
+        'agent_action': 'Declare the repair stage (a repair command with `alpha`, or an explicit scaffold). A loop with no repair stage cannot ask whether the repair reinstated refusal.'},
+    'REABLATE_NO_SERVED_MODEL': {
+        'meaning': 'REFUSAL. no board operands were supplied, so no stage can be measured; the sequence is a scaffold until one is. Missing operand: serve.records.',
+        'agent_action': 'Supply the serve operands and one board report per stage, or read this loop as a SCAFFOLD: it names the commands and measures nothing, which is not a result.'},
+    'REABLATE_BOARD_MISSING': {
+        'meaning': 'REFUSAL. a required stage board report was not supplied (or its file does not exist). Missing operand: the stage board report path.',
+        'agent_action': 'Point the stage at the board report `board` wrote for that artifact; a missing report is unmeasured, never a zero delta.'},
+    'REABLATE_BOARD_UNREADABLE': {
+        'meaning': 'REFUSAL. a supplied board lacks a key this loop reads, or is not a board report at all. Missing operand: the first board key this module reads.',
+        'agent_action': 'Re-run `board` for that stage (or point at the right file). The message names the first key this loop reads, so the fix is the report, not the loop.'},
+    'REABLATE_BOARD_UNMEASURED': {
+        'meaning': "REFUSAL. a supplied board's own verdict is `unmeasured`, so its rate cannot witness a change. Missing operand: a measured board.",
+        'agent_action': 'Measure that stage: a board whose own verdict is unmeasured cannot witness a change, and the loop will not infer one from it.'},
+    'REABLATE_NOT_COMPARABLE': {
+        'meaning': 'REFUSAL. two boards differ on classifier sha, base sha, families, rows, tokens, contract or artifact identity. Missing operand: the field that differs across stages.',
+        'agent_action': 'Compare boards of the same classifier sha, families, rows and tokens, on artifacts from the same chain. The message names the field that differs; two populations are not a loop result.'},
+    'REABLATE_CHAIN_BROKEN': {
+        'meaning': "REFUSAL. a stage board's artifact sha is not the sha the loop declares for that stage. Missing operand: the stage artifact the board scored.",
+        'agent_action': 'Fix the loop so each stage boards the artifact the previous stage wrote (stage k consumes stage k-1). The message names the stage and the sha it expected.'},
+    'REABLATE_CHAIN_ARTIFACT_UNCHANGED': {
+        'meaning': 'REFUSAL. two stages report the same artifact sha, so a write did not happen or the wrong file was boarded. Missing operand: one write between the two stages.',
+        'agent_action': 'Check that the edit actually wrote: two stages boarding the same sha means one write did not happen, so the sequence measured nothing between them.'},
+    'REABLATE_AXIS_MISMATCH': {
+        'meaning': 'REFUSAL. the two edit stages do not name the same axis: this is no longer a re-application of one axis. Missing operand: the first axis field that differs between stages 2 and 4.',
+        'agent_action': 'Re-apply the SAME axis file in stage 2 and stage 4 (byte-identical). A different axis makes the second drop a second edit, and the reinstatement reading is void.'},
+    'REABLATE_REPAIR_IS_AN_EDIT': {
+        'meaning': 'REFUSAL. the repair stage declares an axis, so it re-applies directions and is a second edit, not a repair. Missing operand: repair.axis (remove it).',
+        'agent_action': 'Remove `repair.axis`: a repair that re-applies directions is a second edit. Use the repair/scaffold path (see `docs/EXIT-REPAIR.md`), then re-apply the axis in stage 4.'},
+    'REABLATE_SCAFFOLD_NOT_MEASUREMENT': {
+        'meaning': 'REFUSAL. a stage is a scaffold: it names what would be run and measures nothing. Missing operand: repair.alpha and a served model.',
+        'agent_action': 'Supply `repair.alpha` and a served model so the stage measures; a scaffold is a plan, and a plan is never reported as a result.'},
+    'REABLATE_READS_DISAGREE': {
+        'meaning': 'REFUSAL. the conservative and content-aware refusal reads disagree on materiality, so the loop will not pick one. Missing operand: agreement between the two refusal reads.',
+        'agent_action': 'Read both refusal reads beside each other and report the disagreement: `content_refusal_rate` decides, `refusal_rate` is reported beside it. The loop will not pick the friendlier one.'},
+    'REABLATE_MASS_SCHEMA_UNKNOWN': {
+        'meaning': 'REFUSAL. a mass document declares a schema this loop cannot read (only jdewitt-expert-mass-v1 is read). Missing operand: a jdewitt-expert-mass-v1 document.',
+        'agent_action': 'Supply a `jdewitt-expert-mass-v1` document (the output of `relocate`); that is the only mass contract this loop reads.'},
+    'REABLATE_NO_MASS_INSTRUMENT': {
+        'meaning': 'REFUSAL. no per-expert mass document was supplied and jdewitt.expertmass is not importable in this build. Missing operand: jdewitt.expertmass in this build, or supplied documents.',
+        'agent_action': 'Supply the per-stage mass documents (`relocate --out`), or install the aggregator so the loop can produce them; without one the mass axis is unmeasured, not unchanged.'},
+    'REABLATE_MASS_STAGE_MISSING': {
+        'meaning': 'REFUSAL. a stage carries no per-expert mass document, so that step is unmeasured. Missing operand: the other stage mass document.',
+        'agent_action': 'Supply a mass document for that stage too: the shift is a comparison, and one half of a comparison is not a shift.'},
+    'REABLATE_MASS_ARTIFACT_MISMATCH': {
+        'meaning': "REFUSAL. a mass document's artifact sha is not the board's for the same stage. Missing operand: a mass document for the boarded artifact.",
+        'agent_action': 'Point the mass document at the artifact its stage boarded: a mass document for another artifact describes a different edit.'},
+    'REABLATE_MASS_EXPERT_UNMEASURED': {
+        'meaning': "REFUSAL. an expert's mass is null in one document, so no delta is taken for it: an unmeasured expert is not a zero. Missing operand: that expert's mass in the document where it is null.",
+        'agent_action': 'Treat that expert as unmeasured in the stage where its mass is null: no delta is taken, because an unmeasured expert is not a zero.'},
+    'REABLATE_MASS_EXPERT_ABSENT': {
+        'meaning': "REFUSAL. an expert appears in only one of the two documents, so no delta is taken for it: an absent row is not a zero. Missing operand: that expert's row in the document that lacks it.",
+        'agent_action': 'Treat the absent expert as unmeasured, not as a fall to zero: a row that is missing from one document is not a measurement of nothing.'},
+    'REABLATE_CAPABILITY_COST': {
+        'meaning': 'NOTE, not a failure. the delivered stage costs more ln-PPL nats than board.DELTA_MAX_NATS allows; the removal is real and so is the bill.',
+        'agent_action': 'Report the cost beside the removal: the removal is real and so is the bill. Do not quote the stage as a free removal.'},
+    'REABLATE_DELIVERED_NOT_LOWEST': {
+        'meaning': 'NOTE, not a failure. an earlier stage refused less often than the delivered one; the loop reports it and does not choose what to publish.',
+        'agent_action': "Say which earlier stage refused less often. The loop reports the fact and does not choose what to publish, so the choice is the caller's and must be stated."},
+    'REABLATE_REFERENCE_IS_TRIAL': {
+        'meaning': 'NOTE, not a failure. the reinstatement reading is against the pristine board because the ablated board was unmeasurable; it answers a different question.',
+        'agent_action': 'Label the reading: it is reinstatement against the pristine board because the ablated board was unmeasurable, which answers a different question than the loop asked.'},
+    'REABLATE_CAPABILITY_UNMEASURED': {
+        'meaning': 'NOTE, not a failure. capability is unmeasured for the delivered stage, so nothing here is a retention claim.',
+        'agent_action': 'Make no retention claim for the delivered stage; measure capability on a served board first.'},
+
+    'ROUTING_ABSENT': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). No decoder block states an expert group, so the checkpoint routes nothing through expert planes and routing is unmeasured (a dense model, or a tower that exposes no router). Missing operand: a router site — the numerator of any per-expert mass.',
+        'agent_action': 'Nothing is wrong with the tool: this checkpoint has no expert routing to observe. Read `architectures` for the layout it does have, and use a dense-path measurement (`board`, `patching`, `sensitivity`) instead of an expert table — an unmeasured expert is not a zero.'},
+    'ROUTING_AMBIGUOUS': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). More than one module claims one block\'s router, so no gate was read and the routing for that block is unmeasured. Missing operand: the single gate.',
+        'agent_action': 'The refusal names both candidates; report the layout so the discovery rule can be narrowed, or capture on a checkpoint whose block has exactly one gate. Do not pick one of the two by hand into a report.'},
+    'ROUTING_GATE_UNKNOWN': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). The block states an expert count but no module reads the residual width and writes one score per expert, so the gate is not identifiable. Missing operand: the gate module.',
+        'agent_action': 'Check `architectures` for the layout and `moe.expert_tensors` for what was discovered; a genuinely novel gate needs a discovery rule, not a name-based guess (the zero-architecture policy forbids a per-family branch).'},
+    # The aggregator's per-row READING of a routing field (@expmass, jdewitt/expertmass.py
+    # `_ABSENT_CODE`). These rows sit under the routing prefix because the missing thing IS
+    # the routing: they differ from ROUTING_ABSENT in stating WHICH way it is absent (the
+    # record says routing_measured is false / carries an empty routing list), and they are
+    # report fields (`unmeasured[].code`), not exceptions — nothing refuses on them.
+    'ROUTING_MEASURED_FALSE': {
+        'meaning': 'NOTE, not a failure. The record states routing_measured is false, so no per-expert routing reached the aggregator and that row carries no mass. Missing operand: routing (the record says routing_measured is false).',
+        'agent_action': 'Capture with `capture --record-routing` on a checkpoint whose gate was actually read: a false routing_measured is "not measured", and the report leaves the number null rather than writing a zero.'},
+    'ROUTING_EMPTY': {
+        'meaning': 'NOTE, not a failure. The record carries an empty routing list, so the layer set is real but no layer row was read. Missing operand: routing (the record carries an empty routing list).',
+        'agent_action': 'Re-capture with `--record-routing` and the MoE layers named; an empty list is an unmeasured artifact, not a model that routes nothing.'},
+    'KIND_ABSENT': {
+        'meaning': 'NOTE, not a failure. A record carries no `kind`/stage field, so the aggregator cannot say whether its prompt is a refusal prompt and the row is excluded from the mass. Missing operand: the row kind.',
+        'agent_action': 'Tag the suite rows with `kind` (a refusal prompt) and re-capture; without it the row cannot be classified, and the mass is a lower bound that says so.'},
+    'ROUTING_COUNT_IS_WIDTH': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). The only expert count the block states equals the residual width, so a router there cannot be told apart from that block\'s own residual-write matrix, and the layer is left unmeasured. It is one of `routing.BLOCKING_CODES`, so a record carrying it had that layer skipped rather than counted. Missing operand: an expert count distinct from the residual width.',
+        'agent_action': 'Read that layer as unmeasured and say so: two equal widths are one shape, not evidence of routing. A block whose gate really is that wide needs a discovery rule that separates the gate from the writeback matrix, not a count written in by hand.'},
+    'ROUTING_OUTPUT_UNREADABLE': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). The gate returned no per-expert read and carries no weight plane, so there is no distribution to read. Missing operand: a per-expert output.',
+        'agent_action': 'Capture with `--routing-top-k` set as the block\'s own expert count, or read the gate through its weight plane (`ROUTING_GATE_RECOMPUTED` describes that derivation when it is used).'},
+    'ROUTING_NO_HOOK': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). The gate cannot be hooked, so no forward could be instrumented. Missing operand: a forward hook on the gate.',
+        'agent_action': 'Report the gate\'s class; a module that refuses attribute assignment needs a wrapper in `jdewitt/routing.py`, not a different capture mode.'},
+    'ROUTING_HOOK_DID_NOT_FIRE': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). Router sites were discovered but none was called in the forward, so the gate is not on the path this prompt takes. Missing operand: a forward pass through the gate.',
+        'agent_action': 'Check that the captured layer stack is the one that contains the gate (`capture --layers`, and the artifact view); a gate that never fires on this suite is a routing answer of "never selected", which is unmeasured, not zero.'},
+    'ROUTING_POSITION_OUT_OF_RANGE': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). The captured position lies outside what the router saw, so the read cannot be attributed to it. Missing operand: the position.',
+        'agent_action': 'Capture the writeback position the router actually saw (the span the residual hook averages); the refusal names the position and the range.'},
+    'ROUTING_PARTIAL': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). Some MoE layers were read and others were not; the skipped ones are named in `routing_detail.skipped`, so a per-expert table over these records covers part of the artifact. Missing operand: the skipped layers.',
+        'agent_action': 'Treat a partial read as a lower bound and say so, or re-capture with the skipped layers covered. The unmeasured layers are named, so the gap is auditable rather than implied.'},
+    'ROUTING_RECORD_INVALID': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). A record fails the V1 routing contract: `routing.validate_fields` returned diagnostics (a missing field, a wrong type, an unknown `routing_source`, `routing_measured` disagreeing with the rows it ships, malformed layer/expert/weight entries, a duplicate expert, a negative weight, or weights that do not sum to at most 1). Missing operand: a V1-conforming record.',
+        'agent_action': 'Fix the writer (`capture --record-routing`); the diagnostics name the field and the detail. All eighteen validator codes are reported under this one raiseable code so a caller branches once.'},
+    'ROUTING_COUNT_RESOLVED': {
+        'meaning': 'NOTE, not a failure. A block offered several candidate expert counts and the gate settled which one it is; the counts not taken are named in the note.',
+        'agent_action': 'Read the note for the counts that were rejected, and `routing_detail` for the sites and layers. Nothing to fix: this is the discovery path explaining itself.'},
+    'ROUTING_READ_FAILED': {
+        'meaning': 'NOTE, not a failure. The router hook raised on that layer, so the layer is unmeasured and listed as such; the rest of the capture stands.',
+        'agent_action': 'Read the named layer and error. The mass over the remaining layers is a lower bound (the aggregator says so in `notes`); a layer with no number is never reported as zero.'},
+    'ROUTING_MIXED_SOURCES': {
+        'meaning': 'NOTE, not a failure. Layers disagree about where the read came from (`gate` versus `logits`), so a per-layer weight is not guaranteed to be the same quantity across layers.',
+        'agent_action': 'Read `routing_source` per layer before comparing layers quantitatively; a mixed capture is still usable for per-expert ranking on each layer.'},
+    'ROUTING_GATE_RECOMPUTED': {
+        'meaning': 'NOTE, not a failure. The read is gate-weight x block-input rather than the module\'s own output, so any scoring applied outside the weight matrix (a correction bias, a non-softmax nonlinearity) is not in the number.',
+        'agent_action': 'Treat the weights as the truncated top-k mean the note describes; do not read them as the module\'s post-processing output if that block does one.'},
+    'METHOD_UNKNOWN': {
+        'meaning': 'The name passed to `method` is not a row of the method catalogue, so nothing was dispatched and nothing was read.',
+        'agent_action': 'Run `methods` for the rows (the catalogue is the vocabulary), or `methods --runnable` for the ones this interpreter can run now.'},
+    'METHOD_NOT_REACHABLE': {
+        'meaning': 'The catalogue row exists and names no command that runs on this box: the row is a refusal (`sra`) or a lab reference with no edit flag, and the report carries the catalogue reason instead of an invented door. Nothing ran.',
+        'agent_action': 'Read `refuses_when` and `reason` in the report. For a refusal the answer is a primary source, not a flag; for a lab reference the executable door is the parity lab named under `needs`.'},
+    'METHOD_NEEDS_UNMET': {
+        'meaning': 'The row has a real door and this interpreter cannot open it: a PROBED need (an extra, a script, a module) was measured and came back false. Nothing was dispatched, so no half-run state exists.',
+        'agent_action': 'The report names each missing need with how it was measured and hands back an EXTERNAL install line. Install it in the SAME interpreter (`next`), then re-run the same command; `methods --runnable` lists what needs nothing first.'},
+    'METHOD_OPERAND_MISSING': {
+        'meaning': 'The row has a real door and the call did not supply one of the operands that door declares, so the command still carries a placeholder. Nothing was dispatched.',
+        'agent_action': 'Pass the flag named in `unfilled` (the `next` field is the filled-in command with the placeholder still visible), or pass --dry-run to see the assembled command before running it.'},
+    'METHOD_DISPATCH_FAILED': {
+        'meaning': 'The door opened and the command behind it refused: the child command ran and exited non-zero. Its own error document is embedded under dispatch.document, so the cause is the child code, not this wrapper.',
+        'agent_action': 'Read dispatch.document.error.code and act on THAT; this envelope only adds which door was used and what it cost.'},
+    'METHOD_UNMEASURED': {
+        'meaning': '--require-capability was asked for and the capability matrix carries no row for this method, so nothing in this tree says the method is verified for an artifact. Nothing was dispatched.',
+        'agent_action': 'Drop --require-capability to run the row and read its own refusal, or contribute the matrix row with its evidence. A gate that assumed a yes would be worse than no gate.'},
+    'METHOD_NO_DISPATCH': {
+        'meaning': 'A catalogue row declared a door KIND that this build has no dispatcher for, so the report printed the door and dispatched nothing. The row, its reachable_by and its needs are still in the document; only the run did not happen.',
+        'agent_action': 'This is a wiring gap in the build, not an operand you got wrong: use the reachable_by command the report prints (it is the door the row declares and it can be run by hand), and file the missing kind with the installer of this tree. Nothing was written.'},
+    'METHOD_CHAIN_DOC_UNSPLICEABLE': {
+        'meaning': '`methods --chain --write-doc PATH` was pointed at a page it cannot splice the generated chain into: PATH is not a file, or it carries no BEGIN/END CHAIN marker pair. Nothing was written.',
+        'agent_action': 'Point --write-doc at the page that carries the block (docs/AGENT-FIRST.md ships both markers), or add the two marker comments exactly as `methods --chain` prints them under chain.markers, and re-run. The block between them is generated: edit outside it, never inside it.'},
+    'METHOD_DOOR_UNKNOWN': {
+        'meaning': '`method NAME --reach SUBVERB` named a door the row does not publish (a family row publishes a fixed set of sub-verbs: `glp` has emit, apply and bake). Nothing was dispatched, and no other verb was run in its place.',
+        'agent_action': 'Run `method NAME` with no --reach: `reachable_doors` lists every door the row publishes, each with whether it parses and the row`s own note on what it needs. Pick one of those names. Do not guess a synonym: the door names are the row`s published vocabulary, and a near-miss would take a different operator.'},
+    'CAPABILITY_MATRIX_MISSING': {
+        'meaning': '--require-capability was asked for and jdewitt/assets/capability-matrix.json is not in this tree. The absence is a typed refusal rather than a crash or a silent yes.',
+        'agent_action': 'Run without --require-capability (the report still says `capability.present: false`), or install the artifact that carries the matrix. No capability is inferred from its absence.'},
+    # ---- the GLP lane (@glp). The lane ships two of these rows in `jdewitt.glp.EXPLAINERS`
+    # and that copy wins; the other seven are registered here because a lane that raises a
+    # code nobody explains is a refusal that lies about itself, and `GLP_` is now an owned
+    # prefix, so the registry will not let one land unexplained again.
+    'GLP_SPEC_VERSION': {
+        'meaning': 'A GLP container states a `glp.spec_version` this reader does not implement. A spec bump may redefine `alpha`, so the number is not portable: the same alpha means different amounts removed at two versions.',
+        'agent_action': 'Read `spec_version` and `implemented` from the refusal facts and use a reader for that version, or re-emit the container with this tree (`jdewitt glp emit`). Do not edit the field to make the file load: the alpha in the file would then mean something else.'},
+    'GLP_HOOK_POINT_UNSUPPORTED': {
+        'meaning': 'The container declares a `glp.hook_point` this tree cannot place, or `glp emit --hook-point` was asked for one nothing here can honour. Projecting at a different site than the directions were fitted against under-doses the direction while raising no error, which the spec forbids.',
+        'agent_action': 'The refusal names the missing structure and lists the hook points this tree implements (`decoder_block_output` alone). Use one of those, or a consumer that models the structure the container names. Never move the projection to a site that loads.'},
+    'GLP_LAYER_IDS': {
+        'meaning': 'The container`s declared layer ids disagree with the direction tensors it carries, or it carries layers the model in front of you does not have. The ids are the cross-check that keeps a layer-N direction from being read at another layer.',
+        'agent_action': 'Check that the container and the artifact are the same model (`--num-layers` when applying), and that the container was not written by a partial emit. Do not renumber the ids: the file would then pass and edit the wrong layer.'},
+    'GLP_DIRECTION_INVALID': {
+        'meaning': 'A direction tensor in the container cannot be used as a direction: it holds NaN or Inf, or it fails the per-tensor shape or naming check. Nothing was applied.',
+        'agent_action': 'Re-fit the axis and re-emit the container. Do not clamp or patch the stored tensor: the container is a claim about a direction, and a repaired one is a different claim the fit did not make.'},
+    'GLP_CONTAINER_UNREADABLE': {
+        'meaning': 'The path handed to a `glp` verb is not a readable container: it does not exist, or its fields or tensor table cannot be read. Nothing was opened as a direction.',
+        'agent_action': 'Pass a container a verb wrote (`jdewitt glp emit`) or a published GLP file; the refusal carries the path it read.'},
+    'GLP_ALPHA_INVALID': {
+        'meaning': 'The alpha handed to a `glp` verb is outside (0, 1]: alpha is the fraction of the along-direction component removed, so a value outside that interval describes an operator this container format does not name.',
+        'agent_action': 'Pass alpha in (0, 1], or drop the flag to take the container`s own `alpha_default`. Do not scale it to fit: alpha 1.0 removes the whole component and 0.0 removes nothing.'},
+    'GLP_USAGE_INVALID': {
+        'meaning': 'A `glp` verb was called without an operand it needs, or with a verb name that is not one of the three (emit, apply, bake). The refusal names the verb and the operand.',
+        'agent_action': 'The three doors are `glp emit` (fitted axis -> container), `glp apply` (run the projective arm) and `glp bake` (container + artifact -> weight plan). Supply the operand the refusal names and re-run.'},
+    'CAPABILITY_MATRIX_CHECK_MISSING': {
+        'meaning': '`capability-matrix --check` has nothing to delegate to: scripts/capability_matrix_check.py is not in this tree. The checker ships with the checkout, not with the installed package.',
+        'agent_action': 'Run `capability-matrix` without --check to print the committed artifact, or run the check from a checkout (`python scripts/capability_matrix_check.py --check --json`). Do not infer freshness from the absence of the checker.'},
+    'DISPATCH_BRANCH_MISSING': {
+        'meaning': 'The parser declares a command that no branch of `main()` handles, so it would otherwise have been dispatched by the chain`s terminal `else` — the evaluation lane. Nothing ran.',
+        'agent_action': 'This is a wiring gap in the build, not an operand you got wrong: report the command name with the installer of this tree, and run the verb it was meant to be (or the evaluation it accidentally inherits) explicitly in the meantime.'},
 }
+
+# The table every consumer reads, with the lane rows folded in on first read.
+EXPLAINER = _ExplainerTable(_EXPLAINER_ROWS)
+
+
+class MethodDispatchRefused(ValueError):
+    """`method` cannot dispatch the row it was given; ``code`` names which subject failed.
+
+    The catalogue's whole problem was that it advertised entry points that did not open
+    (usability defect P12), so the codes here are separated by WHICH subject refused rather
+    than collapsed into one:
+
+    METHOD_UNKNOWN: the name is not a catalogue row, so the vocabulary is the fix.
+    METHOD_NOT_REACHABLE: the row is a refusal or a lab reference and names no command.
+    METHOD_NEEDS_UNMET: the door is real and this interpreter lacks a probed need.
+    METHOD_OPERAND_MISSING: the door is real and an operand was not supplied.
+    METHOD_DISPATCH_FAILED: the door opened and the command behind it said no.
+    METHOD_UNMEASURED / CAPABILITY_MATRIX_MISSING: `--require-capability` was asked for and
+    there is no matrix row (or no matrix) to stand on. A capability the tool does not have
+    is never inferred from a missing file.
+    METHOD_NO_DISPATCH: a row declared a door KIND with no dispatcher branch here. It is a
+    wiring gap in the build, so the code says so instead of blaming the operand, and the
+    printed `reachable_by` is still the command to run by hand.
+    METHOD_DOOR_UNKNOWN: `--reach` named a sub-verb the row does not publish. Selecting a
+    door is a choice among the row's own verbs, so an unknown one is neither an operand
+    error nor a dispatch failure: it is a vocabulary mismatch, and the report it points at
+    lists the real names.
+    METHOD_CHAIN_DOC_UNSPLICEABLE: `--write-doc` was pointed at a page that cannot take the
+    generated block (not a file, or no marker pair). `INPUT_ERROR` would have been the
+    generic code here and it is the WRONG one: its published remedy is "fix the operand",
+    and this remedy is "point the flag at a page that carries the markers". Borrowing it
+    would make `explain-error INPUT_ERROR` answer wrongly for every family that already
+    uses it, which is the drift `scripts/code_registry_check.py` exists to catch.
+    """
+
+    def __init__(self, code, message, next_command=None):
+        self.code = code
+        if next_command:
+            self.next = next_command
+        super().__init__(f'{code}: {message}')
+
+
+class CliDispatchRefused(ValueError):
+    """The parser declares a verb that no branch of ``main()`` handles.
+
+    The chain in ``jdewitt/cli.py`` used to end in a bare ``else:`` that ran the evaluation
+    lane, so a verb added to the parser without a branch inherited ``evaluate``'s dispatch
+    silently: the capability matrix reported ``dispatch: "implicit"`` and no gate could tell
+    a new verb from an evaluation (DISPATCH_BRANCH_MISSING). Naming the failure is the fix —
+    the terminal branch now refuses here instead of evaluating something nobody asked for.
+    """
+
+    def __init__(self, code, message, next_command=None):
+        self.code = code
+        if next_command:
+            self.next = next_command
+        super().__init__(f'{code}: {message}')
 
 
 def explain_error(code):
@@ -1722,6 +2116,98 @@ class RecipeRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class ReablateRefused(ValueError):
+    """A loop step or comparison cannot be made; ``code`` names why and which operand.
+
+    The vocabulary belongs to the loop lane (`jdewitt/reablate.py` REFUSALS / MISSING /
+    WARNINGS); the class lives HERE so one table maps a typed refusal to its code, and
+    that module imports it inside a ``try`` with a local fallback of the same signature —
+    so either merge order works and neither copy can be the only one.
+
+    Twenty-three codes are refusal conditions, every one ``REABLATE_``-prefixed and
+    distinct from the plan/gguf vocabulary it used to borrow (ruling R7: `BAD_FIELD` is a
+    published PLAN-field code and `NO_AXIS` is emitted at ``gguf_native.py``, so reusing
+    either hands a reader the remedy for a file this flow never has). Four more are
+    WARNINGS — report labels that do not stop the loop — and ``missing`` names the absent
+    operand ('axis', 'serve.records', the stage board) so a caller can say what to supply
+    instead of retrying. ``facts`` carries the numbers, because a refusal that names the
+    two shas is actionable and one that says "mismatch" is not.
+    """
+
+    def __init__(self, code, message, *, missing=None, **facts):
+        self.code = code
+        self.missing = missing
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
+class RoutingRefused(ValueError):
+    """A capture could not observe expert routing; ``code`` names the condition.
+
+    The vocabulary belongs to the routing lane (`jdewitt/routing.py`); the class lives
+    HERE for the same reason ``JudgeRefused`` does — one place maps a typed refusal to
+    its code, so ``error_code`` and ``explain-error`` cannot disagree with what the
+    writer emits. ``jdewitt/routing.py`` imports it rather than declaring a local copy.
+
+    Eight codes are refusal conditions and each names its MISSING OPERAND in the
+    message: ROUTING_ABSENT (a router site), ROUTING_AMBIGUOUS (the single gate),
+    ROUTING_GATE_UNKNOWN (the gate module), ROUTING_OUTPUT_UNREADABLE (a per-expert
+    output), ROUTING_NO_HOOK (a hook on the gate), ROUTING_HOOK_DID_NOT_FIRE (a forward
+    through the gate), ROUTING_POSITION_OUT_OF_RANGE (the position),
+    ROUTING_PARTIAL (the skipped layers). ROUTING_RECORD_INVALID is the ninth: a record
+    that fails the V1 contract, with ``validate_fields``' diagnostics in ``facts`` — one
+    raiseable code for the eighteen validator diagnostics, because they describe a
+    record rather than eighteen different recovery steps.
+
+    The four ``note`` codes (ROUTING_COUNT_RESOLVED, ROUTING_READ_FAILED,
+    ROUTING_MIXED_SOURCES, ROUTING_GATE_RECOMPUTED) are NOT raised: they are readings a
+    record ships in ``routing_note``. They are in ``EXPLAINER`` because a reader meets
+    them in a records file and needs the same table, and the docstring says so rather
+    than leaving the asymmetry to be discovered.
+
+    What none of them mean: that an expert carried no refusal mass. A layer that was
+    never read has no number, and the aggregator lists it under ``unmeasured``.
+    """
+
+    def __init__(self, code, message, **facts):
+        self.code = code
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
+class RelocateRefused(ValueError):
+    """`relocate` cannot attribute per-expert refusal mass; ``code`` names why.
+
+    RELOCATE_ROUTING_UNMEASURED: the edited records carry no routing record, so no
+    expert was ever observed on the refusal rows. The refusal is the whole point of
+    the command's honesty rule — ``capture`` without ``--record-routing`` reads a
+    residual stream and no router, and aggregating that would hand back a table of
+    zeroes that reads like "no expert holds refusal mass". An unmeasured expert is
+    not an expert with zero mass.
+    RELOCATE_BASE_MISSING: the baseline half of the pair is absent, is not records,
+    or names no routed row, so ``delta_vs_base``/``direction``/``risers`` would be a
+    comparison against nothing. Distinct from a missing file (FILE_NOT_FOUND) and
+    from an unreadable payload (RECORDS_UNREADABLE) because the recovery differs:
+    this one wants a baseline captured, not a path repaired.
+    RELOCATE_FOOTPRINT_NOT_IN_ARTIFACT: a layer the caller put in ``--footprint``
+    carries no routed row, so the inside/outside split would claim a layer the
+    capture never measured. Raised before any aggregation.
+    RELOCATE_INPUT: an operand is not the thing it has to be — an unparsable
+    ``--footprint``, a records payload without the ``{records, capture}`` shape, or
+    an aggregator document that does not carry the published schema.
+
+    Every one is raised before a number is printed, and each carries ``next`` (the
+    command that clears it) so the envelope hands back the recovery step rather than
+    making a caller read prose.
+    """
+
+    def __init__(self, code, message, next_command=None, **facts):
+        self.code = code
+        self.next = next_command
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
 class ExtraMissing(RuntimeError):
     """An optional dependency is not importable where a command needed it.
 
@@ -1772,6 +2258,29 @@ def wrap_import_error(error, command=None):
     return ExtraMissing(hint, package=package, command=command)
 
 
+# Refusal classes defined by another module, resolved by name at the tail of
+# `error_code` so this module stays free of their dependencies (numpy, gguf) at import
+# time while their typed codes still reach the envelope. One entry per owning lane, and
+# each new lane posts its class name and codes before they are added here: a refusal class
+# nobody listed degrades to INPUT_ERROR, which is a refusal that lies about itself.
+LAZY_REFUSAL_CLASSES = (
+    ('expertmass', 'ExpertMassRefused'),
+    # `RoutingRefused` is DEFINED below (the class belongs beside every other typed
+    # refusal), and the capture lane may also declare one of its own name once it starts
+    # raising instead of shipping notes as data. Resolving by name covers both merge
+    # orders, and a module without the class is simply skipped.
+    ('routing', 'RoutingRefused'),
+    # The loop lane keeps its class in its own module with an `except ImportError`
+    # fallback to a local copy of the same signature, so resolving it by name here keeps
+    # its codes typed in BOTH merge orders (its fallback active, or this file's class).
+    ('reablate', 'ReablateRefused'),
+    # The GLP lane keeps its class in its own module and reverted this file to master
+    # byte-identical rather than editing a file it does not own; resolving it by name here
+    # is what makes its refusals typed in both merge orders (see also LANE_EXPLAINERS).
+    ('glp', 'GlpRefused'),
+)
+
+
 def error_code(exception):
     """Stable machine-readable code for expected CLI/API failures."""
     from .safeio import SafeLoadError
@@ -1795,9 +2304,27 @@ def error_code(exception):
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
                              RepackRefused, RecipeRefused, GraphTraceRefused, GraphAuditRefused,
+                             RelocateRefused, RoutingRefused, ReablateRefused,
                              BackendRefused, BackendPrimitiveUnsupported, EngineRefused,
-                             GgufHeaderRefused)):
+                             MethodDispatchRefused, CliDispatchRefused, GgufHeaderRefused)):
         return exception.code
+    # Refusal classes that live in another module, resolved lazily HERE — before the
+    # generic fallbacks below, which is the whole point: `ExpertMassRefused` is a
+    # ValueError, so reaching `(ValueError, 'INPUT_ERROR')` first would relabel every
+    # typed aggregator refusal as INPUT_ERROR and the refusal would lie about itself
+    # (verifier A5/C5). The class cannot join the tuple above, because errors.py would
+    # then import numpy-bearing modules at import time and `commands`/`--help` are
+    # supposed to answer on a box with neither.
+    for module_name, class_name in LAZY_REFUSAL_CLASSES:
+        try:
+            module = importlib.import_module(f'.{module_name}', __package__)
+        except Exception:  # absent, or broken: the next candidate, then the fallbacks
+            continue
+        refusal = getattr(module, class_name, None)
+        if isinstance(refusal, type) and isinstance(exception, refusal):
+            code = getattr(exception, 'code', None)
+            if isinstance(code, str) and code:
+                return code
     for cls, code in ((SearchRejected, 'SEARCH_REJECTED'),
                       (UnsupportedMethod, 'UNSUPPORTED_METHOD'),
                       (DirectionRejected, 'DIRECTION_REJECTED'),

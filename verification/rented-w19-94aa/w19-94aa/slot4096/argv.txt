@@ -1,0 +1,3 @@
+argv: /home/riftuser/ctxprune-v2/runbook/job_slot4096.sh SLOT_CTX=4096 CAP=4096 JOB_MIN=95 ARMS=q3-4b-rdo-full=/home/riftuser/ctxprune-v2/work/arms/q3-4b-rdo-full.gguf ARMS_SHA=q3-4b-rdo-full=2a1709355bc6a59c52bb511d1f87a1233f73b06cb3b14c28282e51451e06f096
+start=2026-12-09T08:31:20Z
+end=2026-12-09T08:49:05Z

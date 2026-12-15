@@ -253,9 +253,15 @@ def validate_banked():
         # shipped 4B bank entry over-ablates and space-loop must be able to refuse it).
         # Additive and keyword-only, so every documented call still runs; pinned here so
         # the next signature change is a deliberate act rather than a silent drift.
+        #
+        # Re-pinned on `fix/land-wt-1`: the shard kwargs (`shards`, `call`,
+        # `shard_seconds_cap`, `spend_budget`) landed from `ab/t_77978112` at `871bf72` and
+        # this pin was never moved with them, so the gate went red on a signature it had
+        # not been told about. Deliberate, and the reason is here as the pin asks.
         signatures = {'start_job': 'repo, revision=None, filename=None, quant=None, *, '
                                    'bank_dir=None, hub=None, root=None, apply=None, '
-                                   'allow_inverted_strength=False',
+                                   'shards=1, call=None, shard_seconds_cap=120.0, '
+                                   'spend_budget=240.0, allow_inverted_strength=False',
                       'dry_run': 'bank_dir, model, quant, fixture_dir',
                       'resolve': 'bank_dir, gguf, key=None',
                       'licence_gate': 'repo, revision=None, *, bank_dir=None, api=None'}

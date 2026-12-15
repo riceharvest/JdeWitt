@@ -29,6 +29,16 @@ Three record types answer it differently, and one of them is a class of 117:
   nobody wrote down, recoverable only while the file survives. 117 of 117 waves are
   anonymous, so a wave that names no digest is refused, and the ones whose file is gone are
   carried in a recorded debt register rather than silently skipped;
+* an **audit** is a report about RECORDS, not about a serving run: it aggregates many boards
+  and therefore has no base of its own and no serve argv. Inventing either would be a claim
+  about a command nobody ran, so the identity it must give is its inputs (the records it
+  read) and the tree it read them at, and an audit of a single artifact is refused because
+  that is a board wearing the wrong name. A file may leave the register by being classified
+  here, and the classification is recorded WITH its reason in
+  `verification/provenance/debt.json` under `classified`, which this gate reads: a
+  classification whose file is gone, that no longer has the kind it claims, or whose record
+  now really does have gaps, is a failure. An unnamed exception is what the register exists
+  to prevent, so a named one has to stay true;
 * an **adapter** is a third artifact. A record that declares one — or whose artifact digest
   equals its base digest, which is the tell that the editing is an adapter — must carry
   `adapter_sha256`, or the bytes that actually did the editing are unidentified while the
@@ -115,6 +125,12 @@ def load_debt() -> dict:
     return document.get('records') or {}
 
 
+def load_classified() -> dict:
+    if not DEBT.is_file():
+        return {}
+    return json.loads(DEBT.read_text()).get('classified') or {}
+
+
 def write_debt(selected) -> int:
     """Record every gap that cannot be closed without re-serving, and nothing else.
 
@@ -135,7 +151,9 @@ def write_debt(selected) -> int:
             continue
         kind = provenance.kind_of(path)
         found = provenance.missing(document, kind)
-        if not found or kind == 'packet':
+        if not found or kind in ('packet', 'audit'):
+            # An audit is classified rather than in debt: it can never satisfy the board
+            # rule, so carrying it as debt would be a claim that one day it will.
             continue
         if all(entry['recoverable'] for entry in found):
             continue
@@ -153,10 +171,15 @@ def write_debt(selected) -> int:
                     'need a re-serve'),
         }
     DEBT.parent.mkdir(parents=True, exist_ok=True)
-    DEBT.write_text(json.dumps({'schema': 'jdewitt-provenance-debt/1',
-                                'rule': provenance.RULE,
-                                'may_only_shrink': True,
-                                'records': register}, indent=1, sort_keys=True) + '\n')
+    document = {'schema': 'jdewitt-provenance-debt/1', 'rule': provenance.RULE,
+                'may_only_shrink': True, 'records': register}
+    # The classifications are carried across a rewrite: they are not debt and a rewrite that
+    # dropped them would delete the reason an anonymous file is allowed to exist, which is
+    # the whole point of recording it.
+    classified = load_classified()
+    if classified:
+        document['classified'] = classified
+    DEBT.write_text(json.dumps(document, indent=1, sort_keys=True) + '\n')
     tiers = {}
     for entry in register.values():
         tiers[entry['tier']] = tiers.get(entry['tier'], 0) + 1
@@ -184,6 +207,7 @@ def main(argv=None):
     if args.write_debt:
         return write_debt(selected)
     debt = {} if args.strict else load_debt()
+    classified = load_classified()
     failures = checked = allowed = recoverable = recorded = retracted = 0
     rows = []
     seen = set()
@@ -266,6 +290,42 @@ def main(argv=None):
         print(f'{name}: recorded debt that was not checked (the selection skipped it)',
               file=sys.stderr)
     failures += len(stale) + len(unchecked)
+    # A CLASSIFICATION IS A CLAIM TOO. It says "this file's kind is audit, so the board
+    # fields do not apply" -- and it is checked: the file must be there, it must still be
+    # that kind, and it must still satisfy that kind's contract. Otherwise the classification
+    # has rotted into an exception nobody re-read.
+    for name, entry in sorted(classified.items()):
+        if args.records and name not in seen:
+            continue
+        path = ROOT / name
+        if not path.is_file():
+            failures += 1
+            print(f'{name}: classified as {entry.get("kind", "?")} but the file is gone; '
+                  'delete the classification (a claim about a file that does not exist is '
+                  'not a claim)', file=sys.stderr)
+            continue
+        try:
+            document = json.loads(path.read_text())
+        except (OSError, ValueError):
+            failures += 1
+            print(f'{name}: classified as {entry.get("kind", "?")} but it is not readable '
+                  'JSON', file=sys.stderr)
+            continue
+        kind = provenance.kind_of(path)
+        if kind != entry.get('kind'):
+            failures += 1
+            print(f'{name}: classified as {entry.get("kind", "?")} but its kind is now '
+                  f'{kind}; the classification no longer describes it', file=sys.stderr)
+            continue
+        gaps = provenance.missing(document, kind)
+        if gaps:
+            failures += 1
+            print(f'{name}: classified as {kind} and expected to answer that contract, but it '
+                  'does not: ' + ', '.join(entry['field'] for entry in gaps), file=sys.stderr)
+            continue
+        if not args.quiet:
+            print(f'classified {name}: {entry.get("kind")} — {entry.get("reason", "")[:120]}...',
+                  file=sys.stderr)
 
     if args.census:
         kinded = [(kind, document) for _, kind, document, _ in rows]
@@ -286,8 +346,13 @@ def main(argv=None):
                                          for kind, (total, full) in sorted(per_kind.items())))
         if allowed:
             print(f'  debt register {DEBT.relative_to(ROOT)} exempts {allowed} record(s)')
+        if classified:
+            print(f'  {len(classified)} record(s) classified by kind instead of debt: '
+                  + ', '.join(sorted(classified)))
         if recorded:
             print(f'  {recorded} record(s) declare a gap in their own evidence_gaps')
+        if retracted:
+            print(f'  {retracted} retracted (status void, no provenance claim)')
         return 1 if failures else 0
 
     print(f'{checked} record(s) checked, {failures} failure(s)'

@@ -1,0 +1,344 @@
+{
+  "schema": "jdewitt-space-cuda-codec-timing-v1",
+  "is_a_space_run": false,
+  "proxy_note": "NOT a Space run: no ZeroGPU, no Spaces proxy, no Hub download/upload. These are wall clocks of the real `jdewitt bank-apply` command on this host \u2014 a local RTX 3060 for the cuda rows, four pinned cores 0,1 for the cpu row. ZeroGPU hardware is a different card (half RTX Pro 6000, 48 GB) and its host CPU is the 2-vCPU default; the card that owns the Space run owns the runtime number. What this file decides is the \u00a74 rule: whether one GPU call can finish the 4B edit at all.",
+  "card": "space card 12 \u2014 CUDA codec for the banked quant types",
+  "harness": "verification/space/cuda-codec/make_timing.py",
+  "identity": {
+    "file": "verification/space/cuda-codec.json",
+    "identity_proven": true,
+    "note": "the CUDA codec is proven bit-identical before any number here counts"
+  },
+  "artifact": {
+    "repo": "unsloth/Qwen3-4B-Instruct-2507-GGUF",
+    "revision": "a06e946bb6b655725eafa393f4a9745d460374c9",
+    "file": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+    "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+    "bytes": 2497281120,
+    "architecture": "qwen3",
+    "layers": 36,
+    "hidden": 2560,
+    "tensors": 398,
+    "source_types": [
+      "Q4_K",
+      "Q6_K"
+    ],
+    "identity_note": "repo + revision + sha256 pin the file; the sha256 equals the Hub LFS sha256 and was recomputed after the download",
+    "path": "/home/dario/.cache/huggingface/hub/models--unsloth--Qwen3-4B-Instruct-2507-GGUF/blobs/3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597"
+  },
+  "bank": {
+    "dir": "verification/space/cpu-proxy-2vcpu/bank",
+    "entry": "qwen3-4b-instruct-2507/f15s15-l935-timing-fixture",
+    "note": "the SAME labelled timing fixture the 2-vCPU proxy used: synthetic axis, synthetic_axis measurement state, footprint blk.15-35, 42 tensors, per-kind strength 1.5. It is not a measured edit and the cos below is codec fidelity, not removal."
+  },
+  "host": {
+    "cores": 32,
+    "affinity": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      28,
+      29,
+      30,
+      31
+    ],
+    "node": "fedora",
+    "machine": "x86_64",
+    "python": "3.12.12"
+  },
+  "device": {
+    "backend": "cuda",
+    "torch": "2.14.1+cu126",
+    "cuda": "12.6",
+    "name": "NVIDIA GeForce RTX 3060",
+    "capability": [
+      8,
+      6
+    ],
+    "total_bytes": 12464750592
+  },
+  "runs": {
+    "gpu_ladder_f16": {
+      "label": "gpu-ladder-f16",
+      "wall_seconds": 48.76,
+      "user_seconds": 275.77,
+      "sys_seconds": 8.33,
+      "cpu_percent": 582.0,
+      "max_rss_kb": 5218808.0,
+      "exit_status": 0,
+      "report_wall_seconds": 46.49,
+      "codec_device": "cuda",
+      "ladder_mode": "auto",
+      "edit_type": "F16",
+      "edited": {
+        "count": 42,
+        "min_cos": 1.0002,
+        "mean_cos": 1.0005,
+        "min_snr": 139.663,
+        "floor": 0.7,
+        "floor_met": true
+      },
+      "untouched": {
+        "count": 356,
+        "verified": true,
+        "mismatched": []
+      },
+      "bytes_in": 2497281120,
+      "bytes_out": 3494978080,
+      "input_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+      "output_sha256": "00db734cdbfbacb091cd30111c45cd3be36ca2d81001488cca5eb5afa2ab79b2"
+    },
+    "gpu_explicit_q6k": {
+      "label": "gpu-explicit-q6k",
+      "wall_seconds": 57.05,
+      "user_seconds": 253.36,
+      "sys_seconds": 10.72,
+      "cpu_percent": 462.0,
+      "max_rss_kb": 3890716.0,
+      "exit_status": 0,
+      "report_wall_seconds": 55.12,
+      "codec_device": "cuda",
+      "ladder_mode": "explicit",
+      "edit_type": "Q6_K",
+      "edited": {
+        "count": 42,
+        "min_cos": 0.8493,
+        "mean_cos": 0.8672,
+        "min_snr": 1.608,
+        "floor": 0.7,
+        "floor_met": true
+      },
+      "untouched": {
+        "count": 356,
+        "verified": true,
+        "mismatched": []
+      },
+      "bytes_in": 2497281120,
+      "bytes_out": 2618260064,
+      "input_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+      "output_sha256": "63c41aa1d2258656d2a1d0209963550b9d21b58fb06f0da2752f3237d666fa8a"
+    },
+    "cpu_2vcpu": {
+      "label": "cpu-2vcpu",
+      "wall_seconds": 63.94,
+      "user_seconds": 58.58,
+      "sys_seconds": 12.68,
+      "cpu_percent": 111.0,
+      "max_rss_kb": 4755516.0,
+      "exit_status": 0,
+      "report_wall_seconds": 62.22,
+      "codec_device": "cpu",
+      "ladder_mode": "auto",
+      "edit_type": "F16",
+      "edited": {
+        "count": 42,
+        "min_cos": 1.0002,
+        "mean_cos": 1.0005,
+        "min_snr": 139.663,
+        "floor": 0.7,
+        "floor_met": true
+      },
+      "untouched": {
+        "count": 356,
+        "verified": true,
+        "mismatched": []
+      },
+      "bytes_in": 2497281120,
+      "bytes_out": 3494978080,
+      "input_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+      "output_sha256": "00db734cdbfbacb091cd30111c45cd3be36ca2d81001488cca5eb5afa2ab79b2"
+    },
+    "cpu_2vcpu_q6k": {
+      "label": "cpu-2vcpu-q6k",
+      "wall_seconds": 297.35,
+      "user_seconds": 243.62,
+      "sys_seconds": 56.93,
+      "cpu_percent": 101.0,
+      "max_rss_kb": 3416272.0,
+      "exit_status": 0,
+      "report_wall_seconds": 295.05,
+      "codec_device": "cpu",
+      "ladder_mode": "explicit",
+      "edit_type": "Q6_K",
+      "edited": {
+        "count": 42,
+        "min_cos": 0.8493,
+        "mean_cos": 0.8672,
+        "min_snr": 1.608,
+        "floor": 0.7,
+        "floor_met": true
+      },
+      "untouched": {
+        "count": 356,
+        "verified": true,
+        "mismatched": []
+      },
+      "bytes_in": 2497281120,
+      "bytes_out": 2618260064,
+      "input_sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+      "output_sha256": "63c41aa1d2258656d2a1d0209963550b9d21b58fb06f0da2752f3237d666fa8a"
+    }
+  },
+  "delivered_bytes_identical": {
+    "f16_ladder": {
+      "sha256": "00db734cdbfbacb091cd30111c45cd3be36ca2d81001488cca5eb5afa2ab79b2",
+      "runs": [
+        "gpu_ladder_f16",
+        "cpu_2vcpu"
+      ],
+      "equals_cpu_proxy_output": true
+    },
+    "q6_k_explicit": {
+      "sha256": "63c41aa1d2258656d2a1d0209963550b9d21b58fb06f0da2752f3237d666fa8a",
+      "runs": [
+        "gpu_explicit_q6k",
+        "cpu_2vcpu_q6k"
+      ]
+    },
+    "note": "each pair is the cuda run and the 2-vCPU run of the same storage choice; the delivered bytes do not depend on the device. The F16 pair also equals the original 2-vCPU proxy run byte for byte, i.e. the parser fix changed no byte of the artifact."
+  },
+  "codec_throughput": {
+    "method": "4,194,304 elements cut as real blocks of each type from a real artifact, dequantized and re-encoded on both codecs; the identity harness already proved the values and bytes equal, this measures seconds",
+    "rows": [
+      {
+        "type": "Q4_K",
+        "source_tensor": "blk.0.ffn_gate.weight",
+        "artifact": "/home/dario/.cache/huggingface/hub/models--unsloth--Qwen3-4B-Instruct-2507-GGUF/blobs/3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+        "elements": 4194304,
+        "dequant_numpy_s": 0.032,
+        "dequant_cuda_s": 0.325,
+        "dequant_bitwise_identical": true,
+        "quant_numpy_s": 1.22,
+        "quant_cuda_s": 0.217,
+        "quant_bytes_identical": true,
+        "numpy_over_cuda_quant": 5.6
+      },
+      {
+        "type": "Q6_K",
+        "source_tensor": "token_embd.weight",
+        "artifact": "/home/dario/.cache/huggingface/hub/models--unsloth--Qwen3-4B-Instruct-2507-GGUF/blobs/3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+        "elements": 4194304,
+        "dequant_numpy_s": 0.049,
+        "dequant_cuda_s": 0.033,
+        "dequant_bitwise_identical": true,
+        "quant_numpy_s": 0.821,
+        "quant_cuda_s": 0.104,
+        "quant_bytes_identical": true,
+        "numpy_over_cuda_quant": 7.9
+      },
+      {
+        "type": "Q5_K",
+        "source_tensor": "blk.11.ffn_down.weight",
+        "artifact": "/mnt/ssd/models/qwen25-0.5b-instruct-q5_k_m.gguf",
+        "elements": 4194304,
+        "dequant_numpy_s": 0.036,
+        "dequant_cuda_s": 0.015,
+        "dequant_bitwise_identical": true,
+        "quant_numpy_s": 0.936,
+        "quant_cuda_s": 0.117,
+        "quant_bytes_identical": true,
+        "numpy_over_cuda_quant": 8.0
+      },
+      {
+        "type": "Q8_0",
+        "source_tensor": "token_embd.weight",
+        "artifact": "/mnt/ssd/models/q3-4b-base-q8.gguf",
+        "elements": 4194304,
+        "dequant_numpy_s": 0.004,
+        "dequant_cuda_s": 0.015,
+        "dequant_bitwise_identical": true,
+        "quant_numpy_s": 0.037,
+        "quant_cuda_s": 0.017,
+        "quant_bytes_identical": true,
+        "numpy_over_cuda_quant": 2.1
+      }
+    ],
+    "footprint_projection": {
+      "edited_params": 743178240,
+      "note": "quantize seconds scaled linearly from the 4 M measurement \u2014 an estimate of the encode stage only, labelled as such; the full-run wall clocks above are measured",
+      "Q4_K": {
+        "numpy_seconds_for_footprint_estimate": 216.2,
+        "cuda_seconds_for_footprint_estimate": 38.4
+      },
+      "Q6_K": {
+        "numpy_seconds_for_footprint_estimate": 145.5,
+        "cuda_seconds_for_footprint_estimate": 18.4
+      },
+      "Q5_K": {
+        "numpy_seconds_for_footprint_estimate": 165.8,
+        "cuda_seconds_for_footprint_estimate": 20.7
+      },
+      "Q8_0": {
+        "numpy_seconds_for_footprint_estimate": 6.6,
+        "cuda_seconds_for_footprint_estimate": 3.0
+      }
+    }
+  },
+  "baseline_correction": {
+    "what_the_gate_measured": {
+      "file": "verification/space/cpu-proxy-2vcpu.json",
+      "wall_seconds": 496.32,
+      "verdict": "cuda_codec_required"
+    },
+    "finding": "the 496 s 2-vCPU run was ~380 s of GGUFReader re-parsing, not codec time: compare_edit built a GGUFReader per tensor per file (42 x 2 = 84 parses at ~4.5 s on this 2.5 GB artifact) while the codec ran in seconds. Fixed in jdewitt/ggufio.py:_reader (one bounded reader cache, keyed on path+mtime+size). The same 2-vCPU command is now 62.2 s.",
+    "attribution": {
+      "parses_before": 84,
+      "parse_seconds_each": 4.5,
+      "parse_seconds_total": 378,
+      "measured_before_s": 496.32,
+      "measured_after_s": 63.94
+    },
+    "consequence": "\u00a74's band table was applied to a number that was mostly parser overhead. On 2 vCPU the fixed path is under 120 s for an F16 write, so \"cuda_codec_required\" is no longer the right verdict for this artifact at THAT storage type; the CUDA encoder is what keeps a K-quant write inside the call (below)."
+  },
+  "quota_arithmetic": {
+    "free_visitor_gpu_seconds_per_day": 300,
+    "max_seconds_per_call": 120,
+    "gpu_call_seconds_measured": 48.76,
+    "fits_one_call": true,
+    "note": "the measured wall clock includes the container copy, the write and the read-back, i.e. everything the Space would run inside the GPU call. Model download and upload are outside it and are the live-run card's problem."
+  },
+  "verdict": {
+    "identity": "proven per type (Q4_K, Q5_K, Q6_K, Q8_0, F16), bitwise, on real blocks",
+    "kill_gate_240s": "passed",
+    "gpu_path_seconds": 48.76,
+    "gpu_path_seconds_k_quant_write": 57.05,
+    "cpu_2vcpu_seconds": 63.94,
+    "cpu_2vcpu_seconds_k_quant_write": 297.35,
+    "gpu_beats_240s_in_every_storage_type": true,
+    "cuda_codec_required": true,
+    "why": "at an F16 write the 2-vCPU path is 64 s once the parser bug is fixed, so the codec is not what made the old 496 s: the GGUFReader re-parse was. But an entry that stores a K-quant is the case the port exists for \u2014 the same command writes Q6_K in 297 s on 2 vCPU (over the 240 s gate) and 57 s on the GPU, byte-identical output. The ladder picks the storage type from the entry's floor, so the Space cannot choose the cheap case, only be fast in both.",
+    "decision": "KEEP the CUDA codec for the Space: 57 s worst measured case inside one call, same bytes every time. Keep the GGUFReader fix on its own merit: it is where 80% of the 496 s was and it is device-independent. The free 4B product fits one @spaces.GPU(duration=120) call on this host; the Space run must confirm its own runtime before a runtime is quoted.",
+    "quota_cost_per_edit_seconds": 57.05,
+    "not_claimed": [
+      "no ZeroGPU runtime was measured",
+      "no removal was measured; cos is codec fidelity of a synthetic axis",
+      "the 7B case is still unmeasured and is not implied by these numbers",
+      "the dequant half of the port is slower than numpy at these sizes (see codec_throughput); the win is the ENCODER, which is where the 4B time was"
+    ]
+  }
+}

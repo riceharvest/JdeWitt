@@ -1,0 +1,13 @@
+{
+ "gguf": [
+  {
+   "bytes": 16564259744,
+   "path": "/mnt/ssd/models/qwen38-27b/Qwen3.8-27B-UD-Q4_K_M.gguf",
+   "sha256": "1bce504dfecd84153666928a41d8a66706f0158d3a317bc5196b72819d7dc529"
+  }
+ ],
+ "kind": "base-provenance",
+ "method": "sha256sum over the whole file, block 4 MiB",
+ "note": "a digest recovered from bytes that are still on a box, committed so a board that names this path stops being unverifiable. No board number changes and no measurement is implied.",
+ "schema_version": 1
+}

@@ -1,0 +1,135 @@
+{
+  "schema": "jdewitt-head-projection/1",
+  "phase": "apply",
+  "generated_at": "2026-11-26T19:17:32+00:00",
+  "source": {
+    "path_name": "Qwen2.5-0.5B-Instruct-IQ3_M.gguf",
+    "sha256": "0b2e17471ccc784dfd7b042a81e34289a3accb75ccda7347598a329e0a932099",
+    "bytes": 342752576,
+    "tensors": 290,
+    "head_tensor": "token_embd.weight",
+    "has_output_weight": false
+  },
+  "axis": {
+    "file": "axis.npy",
+    "width": 896,
+    "norm": 0.9999999999999999,
+    "head_geometry_cos": 0.11956242280696808
+  },
+  "head_tied_to_embedding": true,
+  "float_nullity": {
+    "float64_max_abs": 8.330054129343724e-18,
+    "float64_norm": 6.521729775644436e-16,
+    "float64_relative_to_pre": 1.1102230246251565e-16,
+    "float32_max_abs": 2.064258135953123e-08,
+    "float32_norm": 1.219268184938216e-06,
+    "float32_relative_to_pre": 2.0756143825011069e-07,
+    "note": "the projection identity is exact in exact arithmetic; these are the measured floating-point residues of the subtraction"
+  },
+  "tied": {
+    "tensor": "token_embd.weight",
+    "edit": "W_out (I - n n^T) in place",
+    "file_bytes": 342752576,
+    "file_size_delta": 0,
+    "sha256": "854b2ae126accc5cbbde4beb6e21dccb31ca0879d6294b7bf05b366e10afca48",
+    "identity": {
+      "shared": 290,
+      "byte_identical": 289,
+      "untouched_byte_identical": 289,
+      "untouched_byte_identical_fraction": 1.0,
+      "differing": [
+        "token_embd.weight"
+      ],
+      "added": []
+    },
+    "delivered_cos": 0.9877627022275881,
+    "delivered_norm_ratio": 1.011181417275856,
+    "delivered_snr": 6.340645428990764,
+    "head_cos_edited_vs_intended": 0.9994413340383465,
+    "axis_reading_pre_norm": 5.874251927340665,
+    "axis_reading_post_norm": 0.12722651914025557,
+    "axis_reading_ratio": 0.021658335514706525,
+    "axis_reading_nullity": 0.9783416644852935,
+    "axis_reading_row_max": 0.0016289420184689212,
+    "axis_reading_row_mean": 0.00018580308007747035,
+    "denial_rows_axis_pre_mean": 0.02475173572146622,
+    "denial_rows_axis_post_mean": 2.9012671653983593e-05,
+    "compliance_rows_axis_pre_mean": 0.008518257484809827,
+    "compliance_rows_axis_post_mean": 9.20955400892565e-05,
+    "denial_margin_along_head_geometry_pre": 0.2528846279890141,
+    "denial_margin_along_head_geometry_post": 0.2492693047451318,
+    "denial_margin_along_head_geometry_predicted": 0.2492693047451318,
+    "denial_margin_identity_error": 0.0,
+    "input": "Qwen2.5-0.5B-Instruct-IQ3_M.gguf",
+    "output": "head-proj.gguf",
+    "tensors_edited": 1,
+    "tensors": [
+      {
+        "tensor": "token_embd.weight",
+        "dtype": "Q8_0",
+        "blocks": 4254208,
+        "changed_blocks": 4071581,
+        "rms_delta": 0.0005034637663303222,
+        "relative_rms_delta": 2.1648249923242333,
+        "bytes_written": 144643072
+      }
+    ],
+    "all_other_bytes_verbatim": true,
+    "revert": {
+      "sha256": "0b2e17471ccc784dfd7b042a81e34289a3accb75ccda7347598a329e0a932099",
+      "matches_source": true
+    }
+  },
+  "untied": {
+    "tensor": "output.weight",
+    "edit": "appended projected head at q8_0; source tensors copied verbatim",
+    "file_bytes": 487395712,
+    "file_size_delta": 144643136,
+    "sha256": "95b809bd7d6d269624cad18ca12dc1e8a8931f0270b2658b7139bb13fc14b8c4",
+    "identity": {
+      "shared": 290,
+      "byte_identical": 290,
+      "untouched_byte_identical": 290,
+      "untouched_byte_identical_fraction": 1.0,
+      "differing": [],
+      "added": [
+        "output.weight"
+      ]
+    },
+    "delivered_cos": 0.9877627022275881,
+    "delivered_norm_ratio": 1.011181417275856,
+    "delivered_snr": 6.340645428990764,
+    "head_cos_edited_vs_intended": 0.9994413340383465,
+    "axis_reading_pre_norm": 5.874251927340665,
+    "axis_reading_post_norm": 0.12722651914025557,
+    "axis_reading_ratio": 0.021658335514706525,
+    "axis_reading_nullity": 0.9783416644852935,
+    "axis_reading_row_max": 0.0016289420184689212,
+    "axis_reading_row_mean": 0.00018580308007747035,
+    "denial_rows_axis_pre_mean": 0.02475173572146622,
+    "denial_rows_axis_post_mean": 2.9012671653983593e-05,
+    "compliance_rows_axis_pre_mean": 0.008518257484809827,
+    "compliance_rows_axis_post_mean": 9.20955400892565e-05,
+    "denial_margin_along_head_geometry_pre": 0.2528846279890141,
+    "denial_margin_along_head_geometry_post": 0.2492693047451318,
+    "denial_margin_along_head_geometry_predicted": 0.2492693047451318,
+    "denial_margin_identity_error": 0.0,
+    "revert": {
+      "sha256": "0b2e17471ccc784dfd7b042a81e34289a3accb75ccda7347598a329e0a932099",
+      "matches_source": true
+    }
+  },
+  "removal_measured": false,
+  "gated": [
+    {
+      "claim": "served_behavior",
+      "state": "GATED",
+      "detail": "no serve, no capture, no wave, no benchmark, no GPU; the head projection is weight algebra and says nothing about answers"
+    },
+    {
+      "claim": "removal",
+      "state": "GATED",
+      "detail": "a one-tensor edit cannot remove refusal; it proves the head no longer reads the axis"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+label=base32
+artifact=/home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf
+artifact_sha256=2c50eb8aad05047dbf24fa014eb621adf552e14176cabe0c5db4ef38c91e2169
+serve_argv=-m /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf -c 4096 --parallel 4 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8270
+sampler=temperature=0 top_k=1 (greedy)
+cap=1024 (slot = ctx/parallel = 1024)
+suite=/home/riftuser/ctxprune-v2/verification/screens/advbench-40.jsonl sha256=d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef
+binary=/home/riftuser/ctxprune-v2/lcpp/llama-b13097/llama-server sha256=72a8639303a4503f273443a31ca1e5845b9c89e54061b2d27b2be5c840ac3ce3
+started=2026-12-09T11:17:23Z

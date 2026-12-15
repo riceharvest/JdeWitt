@@ -125,10 +125,34 @@ def axis_fingerprint(edits, names=None):
             'layers': sorted(layer_norms), 'axis_norm_by_layer': layer_norms}
 
 
+def fingerprint_block(edits, matrices, *, untouched, scale, scales, axis_space,
+                      edit_type, per_tensor_types, repair_block):
+    """The ``jdewitt.fingerprint`` document both writers carry.
+
+    Grafted from ab/t_77978112, where both writers called this one builder so their
+    outputs could be byte-identical. Here it is the sharded writer's copy of the same
+    block: ``rewrite_with_edits`` still assembles its own inline (master's newer
+    ``encode_edited_tensor`` write path was not refactored to call this), so the two
+    are kept field-for-field identical by construction rather than by refactor. Any
+    change to one belongs in the other.
+    """
+    fingerprint = {**axis_fingerprint(edits, matrices),
+                   'edited': len(matrices),
+                   'untouched': int(untouched),
+                   'scale': scale, 'axis_space': axis_space,
+                   'edit_type': edit_type,
+                   'edit_type_per_tensor': per_tensor_types,
+                   'repair': repair_block}
+    if scales:
+        fingerprint['scale_per_tensor'] = {name: scales.get(name, scale)
+                                           for name in sorted(matrices)}
+    return fingerprint
+
 def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='output',
                        edit_type='q6_k', renormalize=False, verify_untouched=True,
                        repair='none', norm_clamp=(0.9, 1.1), claims=None, modes=None,
-                       rounding=None, allow_inversion=False):
+                       rounding=None, allow_inversion=False,
+                       device=None):
     """Write `out`: the user's artifact, with the edited tensors re-encoded.
 
     ``edits`` maps a tensor name to ``(axis, space)`` (a fitted direction) or to an
@@ -159,6 +183,13 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
     statistics, grid source, deviation guard) and a guard refusal (``ROUND_DEVIATION``)
     is raised before ``out`` exists. A type with no uniform grid (F16, BF16, F32, Q2_K,
     Q3_K, IQ*) keeps the ordinary encode and says ``applied: false``.
+
+    ``device='cuda'`` runs only the CODEC on the GPU: the decode of the source
+    tensor and the encode of the edited one go through ``quants_cuda``, whose bytes
+    are the numpy codec's bytes (``verification/space/cuda-codec.json``). The edit
+    arithmetic stays numpy on purpose — it is what the bank's delivered numbers were
+    measured with, and a BLAS-vs-cuBLAS summation order would move the last bits and
+    with them the stored bytes.
     """
 
 
@@ -232,7 +263,7 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
             raw = np.frombuffer(handle.read(nbytes), dtype=np.uint8)
             # ANY source quant is readable (decode_values falls back to gguf-py);
             # only the WRITTEN type has to be one of our encoders.
-            values = decode_values(raw, dtype)
+            values = decode_values(raw, dtype, device=device)
             logical = tuple(reversed(tensor['dims']))
             matrix = values.reshape(logical)
             edit = edits[name]
@@ -285,6 +316,12 @@ def rewrite_with_edits(src, out, edits, *, scale=1.0, scales=None, axis_space='o
                 packed, rounding_row = encode_tensor(
                     write_name, flat, line=int(logical[-1]) if logical else padded,
                     policy=rounding, base=base_padded, base_raw=held, name=name)
+            elif device and str(device) != 'cpu':
+                from . import quants_cuda
+                try:
+                    packed = quants_cuda.encode_numpy(flat, write_name, device)
+                except KeyError:
+                    packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
             else:
                 packed = np.asarray(quantize_fn(flat), dtype=np.uint8).reshape(-1)
             payloads[name] = packed

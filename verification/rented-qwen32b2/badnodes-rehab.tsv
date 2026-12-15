@@ -1,0 +1,1 @@
+2026-12-09T14:41:04	rehabilitated	ad24b9f2-d92d-11f1-9899-2b0add29545e	118.163.199.138:60010	qwen32b2	node re-measured healthy at 14:39: HF 33.2 MB/s, GGUF mirror 18.2 MB/s, pypi 23.0 MB/s (the 13:54 throttle was transient); CR_BADNODE_TTL_H=0 used for this run instead of editing history

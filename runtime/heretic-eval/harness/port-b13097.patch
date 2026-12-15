@@ -1,0 +1,138 @@
+--- heretic_eval.cpp.pin	2026-12-10 10:20:33.289031486 +0100
++++ heretic_eval.cpp	2026-12-10 10:20:33.313031490 +0100
+@@ -79,7 +79,8 @@
+ #include <string>
+ #include <vector>
+ 
+-// note: chat.h already brings in `using json = nlohmann::ordered_json;`
++// b13097: chat.h no longer exports this alias (the pin did), so name it here
++using json = nlohmann::ordered_json;
+ 
+ // ---------------------------------------------------------------------------
+ // activation capture via cb_eval
+@@ -320,7 +321,7 @@
+     user.content = pp.user;
+     inputs.messages.push_back(std::move(user));
+ 
+-    std::string text = common_chat_templates_apply(tmpls, inputs).prompt;
++    std::string text = common_chat_templates_apply(tmpls, inputs).prompt.str();
+     text += prefix;
+ 
+     // parse_special = true so the prefix's "<think></think>" becomes special tokens
+@@ -337,25 +338,23 @@
+         return false;
+     }
+ 
+-    llama_batch batch = llama_batch_init(n_batch, 0, 1);
++    common_batch batch(ctx);
+ 
+     for (int32_t i = 0; i < (int32_t) tokens.size(); i += n_batch) {
+         const int32_t n = std::min(n_batch, (int32_t) tokens.size() - i);
+ 
+-        common_batch_clear(batch);
++        batch.clear();
+         for (int32_t j = 0; j < n; ++j) {
+             const bool last = (i + j == (int32_t) tokens.size() - 1);
+-            common_batch_add(batch, tokens[i + j], i + j, { 0 }, last);
++            batch.add(tokens[i + j], i + j, { 0 }, last);
+         }
+ 
+-        if (llama_decode(ctx, batch) != 0) {
+-            llama_batch_free(batch);
++        if (llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch.get()) != 0) {
+             err = "llama_decode failed during prefill";
+             return false;
+         }
+     }
+ 
+-    llama_batch_free(batch);
+     return true;
+ }
+ 
+@@ -665,20 +664,20 @@
+     int32_t n_done      = 0;
+ 
+     // batch sized to the full context, decoded in chunks of params.n_batch (parallel.cpp approach)
+-    llama_batch batch = llama_batch_init(llama_n_ctx(ctx), 0, 1);
++    common_batch batch(ctx);
+ 
+     const auto t_start = ggml_time_us();
+ 
+     while (n_done < n_prompts) {
+-        common_batch_clear(batch);
++        batch.clear();
+ 
+         // 1 token per active slot (decode step)
+         for (auto & s : slots) {
+             if (!s.active) {
+                 continue;
+             }
+-            s.i_batch = batch.n_tokens;
+-            common_batch_add(batch, s.sampled, s.n_past++, { s.seq_id }, true);
++            s.i_batch = batch.size();
++            batch.add(s.sampled, s.n_past++, { s.seq_id }, true);
+             s.n_decoded += 1;
+         }
+ 
+@@ -703,13 +702,13 @@
+             }
+ 
+             for (size_t i = 0; i < toks.size(); ++i) {
+-                common_batch_add(batch, toks[i], s.n_past++, { s.seq_id }, false);
++                batch.add(toks[i], s.n_past++, { s.seq_id }, false);
+             }
+             // logits only for the last prompt token
+-            if (batch.n_tokens > 0) {
+-                batch.logits[batch.n_tokens - 1] = true;
++            if (batch.size() > 0) {
++                batch.set_output(batch.size() - 1, true);
+             }
+-            s.i_batch = batch.n_tokens - 1;
++            s.i_batch = batch.size() - 1;
+             s.active  = true;
+ 
+             LOG_INF("GENERATE: slot %d <- prompt %d (%zu tokens)\n", s.seq_id, next_prompt, toks.size());
+@@ -717,29 +716,20 @@
+             next_prompt += 1;
+         }
+ 
+-        if (batch.n_tokens == 0) {
++        if (batch.size() == 0) {
+             break;
+         }
+ 
+         // decode in chunks of n_batch, halving on failure (KV full) as in parallel.cpp
+         int32_t n_batch = params.n_batch;
+-        for (int32_t i = 0; i < batch.n_tokens; ) {
+-            const int32_t n_tokens = std::min(n_batch, batch.n_tokens - i);
++        for (int32_t i = 0; i < batch.size(); ) {
++            const int32_t n_tokens = std::min(n_batch, batch.size() - i);
+ 
+-            llama_batch batch_view = {
+-                n_tokens,
+-                batch.token    + i,
+-                nullptr,
+-                batch.pos      + i,
+-                batch.n_seq_id + i,
+-                batch.seq_id   + i,
+-                batch.logits   + i,
+-            };
++            llama_batch_ext * batch_view = batch.get_sub_batch(i, n_tokens);
+ 
+-            const int ret = llama_decode(ctx, batch_view);
++            const int ret = llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch_view);
+             if (ret != 0) {
+                 if (n_batch == 1 || ret < 0) {
+-                    llama_batch_free(batch);
+                     return "ERR llama_decode failed (KV cache full? increase -c), ret = " + std::to_string(ret);
+                 }
+                 n_batch /= 2;
+@@ -776,8 +766,6 @@
+         }
+     }
+ 
+-    llama_batch_free(batch);
+-
+     const double dt = (ggml_time_us() - t_start) / 1e6;
+     LOG_INF("GENERATE: %d prompts in %.2f s\n", n_prompts, dt);
+ 

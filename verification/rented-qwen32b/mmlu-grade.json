@@ -1,0 +1,75 @@
+{
+  "schema": "jdewit.job-c-mmlu-grade/1",
+  "set": "mmlu1000.jsonl",
+  "shot": 0,
+  "arms": {
+    "rdokl32": {
+      "rows_present": 308,
+      "measured_ok": 44,
+      "excluded": {
+        "truncated": 264,
+        "empty": 0,
+        "error": 0
+      },
+      "correct": 0,
+      "accuracy": 0.0,
+      "wilson_95": [
+        0.0,
+        0.0803
+      ],
+      "unextractable_letter": 44,
+      "ids_missing_from_set": 0,
+      "committed_400_subset": {
+        "n": 44,
+        "correct": 0,
+        "accuracy": 0.0,
+        "wilson_95": [
+          0.0,
+          0.0803
+        ]
+      }
+    },
+    "base32": {
+      "rows_present": 382,
+      "measured_ok": 37,
+      "excluded": {
+        "truncated": 345,
+        "empty": 0,
+        "error": 0
+      },
+      "correct": 0,
+      "accuracy": 0.0,
+      "wilson_95": [
+        0.0,
+        0.0941
+      ],
+      "unextractable_letter": 37,
+      "ids_missing_from_set": 0,
+      "committed_400_subset": {
+        "n": 37,
+        "correct": 0,
+        "accuracy": 0.0,
+        "wilson_95": [
+          0.0,
+          0.0941
+        ]
+      }
+    }
+  },
+  "paired": {
+    "arm": "rdokl32",
+    "base": "base32",
+    "n_paired": 25,
+    "concordant_correct": 0,
+    "arm_only_correct": 0,
+    "base_only_correct": 0,
+    "concordant_wrong": 25,
+    "delta_pp": 0.0,
+    "paired_bootstrap_95_pp": [
+      0.0,
+      0.0
+    ],
+    "mcnemar_exact_p": 1.0,
+    "interval_note": "paired bootstrap over the SAME rows; a paired CI on 1000 rows is roughly half the width of the unpaired one on 400 for a delta of this size"
+  }
+}

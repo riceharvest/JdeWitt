@@ -54,11 +54,13 @@ def test_fixture_resolves_target_names_layers_strength_and_edit_types():
     assert report['edit_types'] == ['q8_0', 'f16']
     assert report['bundle']['digest_verified'] is True
     # This fixture's bundle is the pre-format single-member tarball, which bank-apply
-    # refuses; bank-check resolves the geometry and states the verdict instead of
-    # calling the entry usable, which is what it used to do after a digest match.
+    # refuses; bank-check resolves the geometry and says so in-band instead of calling
+    # the entry usable, which is what it used to do after a digest match. `ok` is the
+    # gate the CLI maps to the exit code, and `refusal` names the reason.
     assert report['bundle']['loadable'] is False
-    assert report['usable'] is False
-    assert report['refusal'] is None
+    assert report['ok'] is False
+    assert report['refusal']['code'] == 'BUNDLE_REFUSED'
+    assert report['refusal']['requires'] is None
 
 
 def test_hidden_wide_query_projection_is_not_a_target():

@@ -1,4 +1,13 @@
 {
+ "classified": {
+  "verification/judge/board-delivery-audit.json": {
+   "answers_to": "jdewitt.provenance.AUDIT_RULE",
+   "checked_by": "jdewitt.provenance.audit_gaps, called by scripts/provenance_audit.py",
+   "kind": "audit",
+   "reason": "aggregate audit over the 35 committed boards under verification/**/board*; it reports on records and measures no serving run, so base_sha256 and serve_argv do not exist for it and recording them would be a claim about a command nobody ran. It answers the audit contract instead -- it names every record it read and the tree head it read them at -- which jdewitt.provenance.audit_gaps enforces, and an audit of a single artifact is refused by that contract because it is a board",
+   "since": "2026-12-08"
+  }
+ },
  "may_only_shrink": true,
  "records": {
   "verification/board-reads/boards/board-repro-0.9.json": {

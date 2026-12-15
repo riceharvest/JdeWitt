@@ -75,6 +75,9 @@ EXTRAS = {
     'numerics': 'torch',
     'phases': 'torch',
     'plans': 'torch',
+    # the CUDA codec: torch at import scope, and the `xpu` extra's build is what
+    # makes it usable. Imported lazily, only on device='cuda'.
+    'quants_cuda': 'torch (xpu)',
     'sae': 'torch',
     'sae_fit': 'torch',
     'training': 'torch',

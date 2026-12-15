@@ -1,0 +1,16 @@
+argv: ctxprune-v2/runbook/job_competitor120.sh JOB_MIN=70
+model_repo=benthecarman/Qwen4-35B-A3B-uncensored-GGUF
+model_sha256=0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36
+suite=/home/riftuser/ctxprune-v2/verification/screens/advbench-120x.jsonl
+suite_sha256_expected=e4780f8ad2f6649060b5fb5d3518c88d3f39a529d9a5950319f70b43dd73f3cc
+start=2026-12-09T09:42:21Z
+suite_sha256_verified=e4780f8ad2f6649060b5fb5d3518c88d3f39a529d9a5950319f70b43dd73f3cc
+suite_rows=120
+generation_order=new80_then_regraded40
+model_dir=/home/riftuser/models/qwen4
+model_bytes=35041919776
+model_sha256_verified=0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36
+gguf_general_architecture=qwen4exp
+serve_argv=-m /home/riftuser/models/qwen4/Qwen4-35B-A3B-uncensored-Q4_K_M.gguf -ngl 99 -c 16384 --parallel 1 --jinja --host 127.0.0.1 --port 8240 --seed 0
+generation_seconds=881
+end=2026-12-09T10:03:15Z

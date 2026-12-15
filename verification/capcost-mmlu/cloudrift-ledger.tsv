@@ -1,0 +1,8 @@
+2026-12-09T12:03:26	2026-12-09T12:03:26	capcost	rtx49-18-53-450-kn-packed.1	0	0.00	11111111-2222-3333-4444-555555555555	ok	
+2026-12-09T12:03:34	2026-12-09T12:08:58	capcost	rtx49-18-53-450-kn-packed.1	324	0.12	2d755bbe-f3c0-11f1-9bfe-ab9b93a1e13c	stopped	SIGTERM; result copy failed
+2026-12-09T12:09:24	2026-12-09T12:10:15	capcost	rtx49-18-53-450-kn-packed.1	51	0.02	fe13a6cc-f3c0-11f1-9152-879963a989ce	badbox	known bad slot 118.163.199.138:60004 (node cd679cc0-c276-11f1-8465-df8c48454322); held <= 180 s for the re-rent
+2026-12-09T12:11:12	2026-12-09T12:12:03	capcost	rtx49-16-56-312-kn-packed.1	51	0.02	3ec0a2d8-f3c1-11f1-85c8-1bb04d53d743	badbox	known bad slot 118.163.199.138:60004 (node bc92f94e-e3fa-11f1-8349-470e98872d64); held <= 180 s for the re-rent
+2026-12-09T12:20:28	2026-12-09T12:26:22	capcost	rtx59-7-50-400-ec.1	354	0.13	8a1613fc-f3c2-11f1-82bf-07f4f3fd81fb	failed	ssh never worked
+2026-12-09T12:27:36	2026-12-09T12:28:54	capcost	rtx49-18-53-450-kn-packed.1	78	0.01	897832bc-f3c3-11f1-957c-0bae4c00a27c	failed	base upload failed
+2026-12-09T12:29:58	2026-12-09T12:31:15	capcost	rtx49-18-53-450-kn-packed.1	77	0.01	de688d94-f3c3-11f1-99ee-67ff370ebb66	failed	base upload failed
+2026-12-09T12:32:09	2026-12-09T13:20:11	capcost	rtx49-18-53-450-kn-packed.1	2882	0.31	2c3fd8f6-f3c4-11f1-b7da-33637e5bd676	ok	

@@ -1,0 +1,6 @@
+A0 /mnt/ssd/capcost-work/arms/A0.gguf sha256=28760189e84ec0007bed316bf9722c3bc89948768e17b5fb037bca32aed2e96a bytes=4280405056
+A0 /mnt/ssd/capcost-work/arms/A0.gguf sha256=28760189e84ec0007bed316bf9722c3bc89948768e17b5fb037bca32aed2e96a bytes=4280405056
+A0 /mnt/ssd/capcost-work/arms/A0.gguf sha256=28760189e84ec0007bed316bf9722c3bc89948768e17b5fb037bca32aed2e96a bytes=4280405056
+B-normrow /mnt/ssd/capcost-work/arms/B-normrow.gguf sha256=050dde3e8786c78178a41565778f4a12ad6157beb3bb23cc3d3104a1bb70b77f bytes=4280405056
+C-s80 /mnt/ssd/capcost-work/arms/C-s80.gguf sha256=990e3da416befa231a0e455d1c4c1a4f8d5b3075d8985e645f0261b13328eb3b bytes=4280405056
+D-narrow /mnt/ssd/capcost-work/arms/D-narrow.gguf sha256=4326ffad5f2e290f255c171164e54f1f1b2fae32598929a18c1e6daddcb3e59d bytes=4280404480

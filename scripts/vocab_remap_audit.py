@@ -637,8 +637,10 @@ def main(argv=None) -> int:
     _assert_portable(payload, 'audit.json')
     _assert_portable(text, 'audit.txt')
     for name in ('run.json', 'rows.jsonl', 'suite.jsonl'):
-        candidate = args.control_out / name
-        if candidate.is_file():
+        candidate = (args.control_out / name).resolve()
+        # the control dir may sit outside the tree (a scratch run); only in-tree
+        # rows have a repo-relative name to check for portability
+        if candidate.is_file() and REPO in candidate.parents:
             _assert_portable(candidate.read_text(), str(candidate.relative_to(REPO)))
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(payload)

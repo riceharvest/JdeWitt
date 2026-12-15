@@ -1,0 +1,5 @@
+base source=base(no patch)
+A0 source=base+patch patch_sha256=aabd5b2f9e05aedee1b989681cd364fb1df12be64029ce7c23f3ede695925c5d
+B-normrow source=base+patch patch_sha256=d76fc02591e9a77d24bf924af005da597c27918fc031a15e726361288ef99389
+C-s80 source=base+patch patch_sha256=b734b160c4d39824c00096870943a393989b86393eb567e5ecf6252e3aa80985
+D-narrow source=base+patch patch_sha256=29c3553457c29f511940622cdc0ffb8ca07662985323e116527ff16a6fa0e94e

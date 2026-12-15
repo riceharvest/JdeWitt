@@ -328,8 +328,15 @@ def test_the_panel_puts_the_caveat_above_the_download_control(measured_job):
 def test_the_app_has_one_start_button_and_no_strength_layer_or_method_control():
     source = (REPO / 'spaces' / 'app.py').read_text()
     assert source.count("gr.Button('Start'") == 1
-    for forbidden in ('gr.Slider', 'gr.Radio', 'gr.Number'):
+    for forbidden in ('gr.Slider', 'gr.Radio', 'gr.Dropdown(label=\'Strength'):
         assert forbidden not in source
+    # One numeric control exists and it is the verification shard count, not a knob
+    # the visitor tunes: it sits in its own accordion and defaults to the single call.
+    assert source.count('gr.Number(') == 1
+    assert source.index('Verification controls') < source.index('gr.Number(')
+    start = source.index('gr.Number(')
+    number_block = '\n'.join(source[start:].splitlines()[:3])
+    assert 'value=1' in number_block and 'minimum=1' in number_block
     assert 'strength' not in source.casefold().replace('no strength', '')
 
 

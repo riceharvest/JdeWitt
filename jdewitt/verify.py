@@ -560,15 +560,15 @@ def recompute_sign(pristine, edited, axes, axes_key=None, limit=None):
     both tensors and takes the least-squares slope of the edited projection on the base
     projection, which is ``1 - scale*|axis|^2`` for the writer's arithmetic and is signed.
     """
-    from .scaleaudit import audit_axes, load_axes
+    from .scaleaudit import audit_axes, load_axis_table
 
-    table = load_axes(axes, axes_key)
+    table, meta = load_axis_table(axes, axes_key, base=pristine, edited=edited, limit=limit)
     rows = audit_axes(pristine, edited, table, limit=limit)['rows']
     factors = {row['tensor']: row.get('effective_along_axis_factor') for row in rows
                if row.get('effective_along_axis_factor') is not None}
     inverted = [row for row in rows if row.get('state') == 'inverted']
     bad = [row for row in rows if row.get('state') not in ('unchanged', 'removal')]
-    return {'axes': str(axes), 'axes_key': axes_key,
+    return {'axes': str(axes), 'axes_key': axes_key, 'axes_keying': meta,
             'tensors_measured': len(rows),
             'factors': factors,
             'min_factor': (min(factors.values()) if factors else None),

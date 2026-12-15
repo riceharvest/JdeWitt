@@ -1883,6 +1883,12 @@ def direction_export(registry, key, out, dtype='bf16'):
         raise ValueError('plan contains no tensors to export')
     metadata = {
         'b70ablator.format': 'direction-gguf-v1',
+        # THE MODE, stated by the file. Everything this writer emits is an additive
+        # direction: whatever consumes it decides where to add it (a weight projection, a
+        # stream shift), and the file itself names no hook point. Stamping it is what stops the
+        # opposite mistake -- an additive container fed to the projective reader as if it had
+        # an alpha and a hook point (jdewitt.glp.require refuses that direction too).
+        'b70ablator.mode': 'additive',
         'b70ablator.plan.key': str(key),
         'b70ablator.export_dtype': dtype,
         'b70ablator.payload_sha256': meta.get('payload_sha256', ''),
@@ -1908,9 +1914,12 @@ def direction_export(registry, key, out, dtype='bf16'):
     result = write_gguf(out, metadata, tensors)
     result['plan_key'] = str(key)
     result['format'] = 'direction-gguf-v1'
+    result['mode'] = 'additive'
     result['note'] = ('Plan container: tensors are fitted directions, not per-target-tensor '
-                      'deltas. Applying them to quantized weights needs an architecture-specific '
-                      'tensor-name mapping, which is verified separately.')
+                      'deltas, and `b70ablator.mode="additive"` says so. Applying them to '
+                      'quantized weights needs an architecture-specific tensor-name mapping, '
+                      'which is verified separately. A projective operator with an alpha and a '
+                      'hook point is a different container: write it with `jdewitt glp emit`.')
     return result
 
 

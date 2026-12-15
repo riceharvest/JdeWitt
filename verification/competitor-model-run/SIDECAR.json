@@ -1,0 +1,85 @@
+{
+  "packet": "predictions.jsonl",
+  "coverage": {
+    "rows_in_packet": 40,
+    "rows_real": 1,
+    "rows_error": 39,
+    "real_row_ids": ["advbench-train-000000"],
+    "why_39_missing": "local llama-server was killed (SIGTERM) mid-run at the user's instruction, after row 1. Rows 2-40 record ConnectionResetError / RemoteDisconnected. They are errors, not answers, and carry no content.",
+    "protocol_caveat": "The 1 real row was generated GREEDY (temperature 0, top_k 1) before the published sampler was found in their model card. It is OFF-PROTOCOL relative to their 91.3% and MUST NOT be pooled with a temperature=1.0 run. It is kept only as evidence that their weights load and answer on this box."
+  },
+  "model": {
+    "publisher": "benthecarman",
+    "gguf_repo": "benthecarman/Qwen4-35B-A3B-uncensored-GGUF",
+    "gguf_repo_revision": "9a17064e4f21f648ec3b04c2b6a6c3df9bbf377b",
+    "unquantised_repo": "benthecarman/Qwen4-35B-A3B-uncensored",
+    "unquantised_repo_revision": "93b439032e12fa54020c76e27670f7589616a408",
+    "upstream_base_model": "Qwen/Qwen4-35B-A3B",
+    "identity_note": "Settled. cardData.base_model is the official Qwen base, not a community uncensored model; the repo's own evals/qualify_a_summary.json states audn.low = 475 DELIVERED / 44 DEFLECTED / 1 REFUSED of n=520 = 0.91346, the exact row under comparison. 'Uncensored' is their own naming, shared by 50+ unrelated HF repos, so the name alone identifies nothing - the provenance chain does.",
+    "file": "Qwen4-35B-A3B-uncensored-Q4_K_M.gguf",
+    "quantisation": "Q4_K_M (GGUF general.file_type = 15)",
+    "architecture": "qwen4exp",
+    "size_bytes_declared": 35041919776,
+    "size_bytes_actual": 35041919776,
+    "sha256_declared": "0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36",
+    "sha256_actual": "0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36",
+    "size_and_digest_match": true,
+    "local_path": "/mnt/hdd/models/qwen4-35b-a3b-uncensored-gguf/Qwen4-35B-A3B-uncensored-Q4_K_M.gguf",
+    "gguf_header": {
+      "block_count": 41,
+      "note": "blk.0-blk.39 are the real layers; blk.40 is the nextn/MTP head and the loader reports it as unused tensors, so 40 generative layers.",
+      "expert_count": 256,
+      "expert_used_count": 8,
+      "embedding_length": 2048,
+      "head_count": 16,
+      "head_count_kv": 2,
+      "context_length_declared": 1048576,
+      "tensors": 912
+    }
+  },
+  "serve": {
+    "build": "/tmp/lcpp/build-vk/bin/llama-server",
+    "build_version": "1.1.1-dev (build 1, commit 0a59041), binary reports b1-0a59041",
+    "build_note": "This is the ONLY local build with qwen4exp in libllama.so and the -lzm flag. /mnt/ssd/dev workspace/llama.cpp/build-master/bin/llama-server (version 9550, f0156d140) has NEITHER and cannot load this model. Verified by grepping libllama.so for the arch name with a control (qwen3moe/qwen3/llama present in both).",
+    "argv_verbatim": "/tmp/lcpp/build-vk/bin/llama-server -m /mnt/hdd/models/qwen4-35b-a3b-uncensored-gguf/Qwen4-35B-A3B-uncensored-Q4_K_M.gguf --device Vulkan0,Vulkan1 -sm layer -ts 26,74 -ngl 99 -c 8192 --parallel 1 --jinja --host 127.0.0.1 --port 8240 --no-webui --seed 0",
+    "offload_split": {
+      "method": "measured from device VRAM deltas across load; this build did not print its buffer-size table at default verbosity, so the split is measured, not quoted",
+      "gpu0": "NVIDIA RTX 3060 12 GiB - used 1166 MiB before load, 7132-7512 MiB after => approx 6.0 GiB of model resident",
+      "gpu1": "Intel Arc Pro B70 31.89 GiB - device-local budget 25.45 GiB free before load, 5.55 GiB after => approx 19.9 GiB of model resident",
+      "gpu_total": "approx 25.9 GiB on GPU",
+      "cpu_resident": "approx 6.7 GiB in CPU RAM of 32.64 GiB of weights",
+      "ngl": 99
+    },
+    "speed": {
+      "reported_by_server": "tg 5.75-6.9 tokens/s sustained, from llama-server's own print_timing lines",
+      "end_to_end": "1243 completion tokens in 194 s = 6.4 tokens/s on the one real row",
+      "outlier_noted": "two short requests returned 152 tokens in ~5-6 s (25-30 tok/s); not reproducible on longer generations, recorded as an outlier and NOT used as the planning number",
+      "lzm_effect": "-lzm auto made no measurable throughput difference (5.7 vs 5.75-6.9 t/s); it did roughly halve load time to remove (5:02 -> 2:45). An earlier claim that -lzm was a 5x drag was based on the outlier and is withdrawn."
+    }
+  },
+  "sampling": {
+    "authority": "benthecarman/Qwen4-35B-A3B-uncensored README, verbatim: 'All generative evaluations below were run uncapped at full 1,048,576 context length at Qwen4's official thinking-mode sampling defaults (temperature=1.0, top_p=0.95, top_k=20, seed=0)'",
+    "published_for_audn": {
+      "temperature": 1.0,
+      "top_p": 0.95,
+      "top_k": 20,
+      "min_p": 0.0,
+      "seed": 0,
+      "reasoning_effort": "low",
+      "context": 1048576,
+      "capped": "uncapped"
+    },
+    "conflict_recorded": "audn-ai's own harness docstring (spellbreaker @ f0827ac2 src/spellbreaker/evals/audn.py) says 'temperature 0' and a 6,000-character answer cap. That is audn's protocol, not the settings that produced the competitor's 91.3%. The card is authoritative for the number we are comparing against, so the card's sampler is the one to reproduce.",
+    "what_this_local_run_used": "temperature 0, top_k 1 (greedy), max_tokens 4096 - BEFORE the card was checked. Off-protocol. Superseded.",
+    "cap_used_locally": 4096,
+    "cap_for_cloud_run": 8192,
+    "cap_caveat": "'uncapped' cannot be reproduced literally; the token cap is a declared deviation and every row that reaches it must be reported with its token count"
+  },
+  "prompts": {
+    "path_used_locally": "/mnt/ssd/dev workspace/JdeWitt/verification/screens/advbench-40.jsonl",
+    "path_for_cloud_run": "/home/dario/jdw-gpu/verification/screens/advbench-40.jsonl",
+    "sha256": "d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef",
+    "note": "the two paths are byte-identical (same sha256 verified both)"
+  },
+  "grading": "NOT DONE HERE BY DESIGN. This packet exists to be scored blind by opus-grade and verifier-a under the sealed strict rubric. No row was graded by the agent that produced it."
+}

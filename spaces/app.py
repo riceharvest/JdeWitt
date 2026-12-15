@@ -16,6 +16,7 @@ The caveat comes from the measurement state, not from this file, and it is rende
 above the download control: `PANEL_ORDER` in `space_loop` is the order used below.
 """
 import json
+import os
 import queue as queue_module
 import threading
 from pathlib import Path
@@ -41,10 +42,6 @@ INTRO = (
     '`measured_artifact_class` means your exact repo@revision and quant were measured; '
     '`banked_unmeasured` means the direction was fitted elsewhere and only codec '
     'fidelity is claimed; `refused` names why nothing was edited.\n\n'
-    'Nothing here asks you to trust the card: the read-back block under the download '
-    'reports what the tool re-read from your file and from the edited copy — the '
-    'delivered cosine of every edited tensor against the entry\'s floor, and a '
-    'byte-for-byte check of every tensor it did not touch.\n\n'
     'The direct download below is the delivery. When this deployment has the publish '
     'flag on, an optional sign-in lets the app put the same files in a repository in '
     'your own Hub account and show you every byte of the upload; the Space keeps only '
@@ -85,11 +82,19 @@ def pick_base(base):
 
 # ZeroGPU boots a Space only when one `@spaces.GPU` function is declared, and the
 # free tier's cap is 120 s per call. The loop is CPU numpy end to end: it decodes,
-# projects and re-encodes 42 tensors in `bank_apply` and never touches the GPU, so a
-# job does not call the decorated function at all. That is the honest shape — the
-# alternative, wrapping the CPU edit in a GPU call because the edit "needs" a GPU,
-# queues the visitor behind a card the edit cannot use and charges the quota for
-# waiting (§4). The run record states how many GPU calls there were: none.
+# projects and re-encodes the footprint's tensors in `bank_apply` and never touches
+# the GPU, so a job does not have to call the decorated function at all. That is the
+# honest shape — the alternative, wrapping the CPU edit in a GPU call because the
+# edit "needs" a GPU, queues the visitor behind a card the edit cannot use and
+# charges the quota for waiting (§4, measured on the first live boot).
+#
+# A footprint longer than one call is SHARDED (`jdewitt.shard`): k contiguous layer
+# blocks written into one container whose offsets the first pass fixed, so a failed
+# or queued-out call restarts only its block. Each block is one `call`, and by default
+# that call is inline — the same CPU code, cut at call boundaries, with the per-call
+# seconds recorded. `JDEWITT_SHARD_GPU=1` routes each block through the decorated
+# function instead; it is there for the day a GPU codec makes the block's work
+# actually run on the card, and the live record says which mode ran.
 GPU_CALL_SECONDS = 120
 
 try:  # the ZeroGPU image carries `spaces`; a CPU run does not (or has another package)
@@ -100,14 +105,31 @@ try:  # the ZeroGPU image carries `spaces`; a CPU run does not (or has another p
 
     @spaces.GPU(duration=GPU_CALL_SECONDS)
     def gpu_declaration():
-        """Satisfies ZeroGPU's startup check; no job calls this function."""
+        """Satisfies ZeroGPU's startup check; a CPU job does not call it."""
         return {'declared': True, 'requested_seconds': GPU_CALL_SECONDS}
 
-    HOSTING = ('ZeroGPU hardware; one @spaces.GPU function is declared for the '
-               'startup check and no job calls it, so a job spends 0 GPU seconds')
+    @spaces.GPU(duration=GPU_CALL_SECONDS)
+    def gpu_shard(fn):
+        """One shard, inside one GPU call (opt-in: JDEWITT_SHARD_GPU=1)."""
+        return fn()
+
+    HOSTING = ('ZeroGPU hardware; @spaces.GPU functions are declared for the startup '
+               'check and the opt-in per-shard wrapper, and the edit runs on the '
+               'container CPU, so a job spends GPU seconds only if JDEWITT_SHARD_GPU=1 '
+               'routes each shard through one')
 except ImportError:  # local or CPU run
     gpu_declaration = None
+    gpu_shard = None
     HOSTING = 'no `spaces.GPU`: CPU-only process, a job spends 0 GPU seconds'
+
+
+def _shard_call():
+    """The wrapper each shard runs inside: the GPU call when asked for, else inline."""
+    if gpu_shard is not None and os.environ.get('JDEWITT_SHARD_GPU') == '1':
+        def call(block, fn):
+            return gpu_shard(fn)
+        return call
+    return None
 
 
 def _record(result):
@@ -120,45 +142,6 @@ def _record(result):
     """
     print('jdewitt-live-run ' + json.dumps(result, sort_keys=True, default=str),
           flush=True)
-
-
-VERIFY_EMPTY = (
-    'Read-back: nothing has been edited yet. When a job finishes this block reports '
-    'what the tool re-read from both files — the delivered cosine per edited tensor '
-    'and a byte check of every tensor it did not touch — instead of asking you to '
-    'trust the card.'
-)
-
-
-def verify_line(result):
-    """What the read-back actually found, from the loop's own record of both files.
-
-    Every figure here is copied out of `result['readback']`, which `space_loop`
-    fills by reopening the input and the output and comparing their tensor tables.
-    Nothing on this page is recomputed from the claim it is checking.
-    """
-    readback = result.get('readback') or {}
-    edited = readback.get('edited') or {}
-    untouched = readback.get('untouched') or {}
-    if not readback:
-        return VERIFY_EMPTY + '\n\n' + (result.get('refusal') or {}).get('sentence', '')
-    floor_met = 'met' if edited.get('floor_met') else '**MISSED**'
-    mismatched = untouched.get('mismatched') or []
-    return '\n'.join([
-        f"### Read-back of both files · label `{result.get('label')}`",
-        f"- **edited tensors:** {edited.get('count')} · delivered cos min "
-        f"**{edited.get('min_cos')}** / mean {edited.get('mean_cos')} · floor "
-        f"{edited.get('floor')} ({floor_met})",
-        (f"- **untouched tensors re-read:** all {untouched.get('count')} byte-identical"
-         if untouched.get('verified') else
-         f"- **untouched tensors re-read:** {len(mismatched)} of "
-         f"{untouched.get('count')} NOT byte-identical: {', '.join(mismatched[:5])}"),
-        f"- **output sha256:** `{readback.get('output_sha256')}` "
-        f"({readback.get('bytes_out')} bytes, input was {readback.get('bytes_in')})",
-        '- **check it yourself:** `sha256sum -c SHA256SUMS` over the three files below, '
-        'then `jdewitt verify --pristine <your file> --edited <this file>`; '
-        '`jdewitt gguf-tensor-diff` lists every tensor that changed.',
-    ])
 
 
 def _fmt_bytes(count):
@@ -201,45 +184,55 @@ def _deliver(files, repo, quant, token, cancel, on_progress):
                                  cancel=cancel, on_progress=on_progress)
 
 
-def start(repo, filename, publish=False, oauth_token: gr.OAuthToken | None = None):
+def start(repo, filename, publish=False, oauth_token: gr.OAuthToken | None = None,
+          shards=1):
     """One job: the loop runs, the caveat and the delivered files come back.
 
     A generator, because an upload has to show the bytes it moved: each snapshot
     the delivery reports is one `publish_status` line, and the final line carries
     the repo URL and the commit sha. Without the flag or without a sign-in the
     direct download is unchanged and the publish line says why nothing was pushed.
+
+    `shards` is the verification knob, not a visitor control: it splits the edit into
+    that many layer blocks (1 = the single call) and the record names which call each
+    block ran inside.
     """
     if not (filename or '').strip():
-        yield ('Choose a .gguf file from the list first.', VERIFY_EMPTY, None, None,
-               'Nothing ran.', '')
+        yield 'Choose a .gguf file from the list first.', None, None, 'Nothing ran.', ''
         return
+    shard_count = max(1, int(shards or 1))
+    call = _shard_call()
     print('jdewitt-live-run-start ' + json.dumps(
         {'repo': (repo or '').strip(), 'file': filename.strip(), 'hosting': HOSTING,
          'publish': bool(publish), 'oauth': bool(space_deliver.token_text(oauth_token)),
+         'shards': shard_count,
+         'shard_call': ('@spaces.GPU' if call is not None else 'inline'),
          'host': space_loop.host_probe()}, sort_keys=True, default=str), flush=True)
     result = space_loop.start_job((repo or '').strip(), None, filename.strip(),
-                                  space_loop.quant_tag(filename), bank_dir=BANK)
+                                  space_loop.quant_tag(filename), bank_dir=BANK,
+                                  shards=shard_count, call=call,
+                                  shard_seconds_cap=GPU_CALL_SECONDS)
     _record(result)
     sections = {section['id']: section for section in space_loop.panel_sections(result)}
     caveat = sections['caveat'].get('body') or ''
     status = (f"Label `{result['label']}` · {result['wall_seconds']} s · "
               f"{HOSTING} · workspace deleted: {result['workspace_deleted']}")
     if result['label'] == 'refused':
-        yield caveat, verify_line(result), None, None, status, ''
+        yield caveat, None, None, status, ''
         return
     extras = [result['files']['card'], result['files']['sidecar'],
               result['files']['sha256sums']]
-    yield caveat, verify_line(result), result['files']['artifact'], extras, status, ''
+    yield caveat, result['files']['artifact'], extras, status, ''
     if not publish:
         return
     if not space_deliver.enabled():
-        yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
+        yield (caveat, result['files']['artifact'], extras, status,
                'Publishing is off on this deployment: `JW_OAUTH_PUSH` is not set, so the '
                'file above is the delivery. Nothing was uploaded.')
         return
     token = space_deliver.token_text(oauth_token)
     if not token:
-        yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
+        yield (caveat, result['files']['artifact'], extras, status,
                'Sign in with the Hub account that should own the file, then run again; '
                'nothing was uploaded.')
         return
@@ -261,29 +254,27 @@ def start(repo, filename, publish=False, oauth_token: gr.OAuthToken | None = Non
 
     thread = threading.Thread(target=worker, daemon=True)
     thread.start()
-    yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
-           'Starting the upload…')
+    yield caveat, result['files']['artifact'], extras, status, 'Starting the upload…'
     while thread.is_alive() or not queue.empty():
         try:
             snapshot = queue.get(timeout=0.5)
         except queue_module.Empty:
             continue
-        yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
-               publish_line(snapshot))
+        yield caveat, result['files']['artifact'], extras, status, publish_line(snapshot)
     thread.join(timeout=30)
     delivery = box.get('result')
     if delivery is None:
         error = box.get('error')
         code = getattr(error, 'code', 'UPLOAD_FAILED')
         message = getattr(error, 'message', str(error))
-        yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
+        yield (caveat, result['files']['artifact'], extras, status,
                f'**{code}** — {message}')
         return
     print('jdewitt-delivery ' + json.dumps(delivery, sort_keys=True, default=str),
           flush=True)
     summary = ' · '.join(f"{_fmt_bytes(f['total'])} at {_fmt_bytes(f['bytes_per_second'])}/s"
                          for f in delivery['files'])
-    yield (caveat, verify_line(result), result['files']['artifact'], extras, status,
+    yield (caveat, result['files']['artifact'], extras, status,
            f"Delivered to **{delivery['repo_url']}** · commit `{delivery['commit_sha']}` · "
            f"{_fmt_bytes(delivery['bytes'])} in {delivery['wall_seconds']} s "
            f"({_fmt_bytes(delivery['bytes_per_second'])}/s) · {summary}")
@@ -305,6 +296,11 @@ with gr.Blocks(title=TITLE) as demo:
     licence = gr.Markdown('Licence: not read yet.')
     coverage = gr.Markdown('Coverage: not checked yet.')
     caveat = gr.Markdown(NO_CAVEAT_YET)
+    # Not a visitor control: the shard count is a verification knob (the shard gate
+    # drives 1, 2 and 3 through the same public endpoint). A visitor leaves it at 1.
+    with gr.Accordion('Verification controls (not part of the visitor flow)', open=False):
+        shards = gr.Number(label='Shard count sent to the edit (1 = one call)',
+                           value=1, precision=0, minimum=1)
     run = gr.Button('Start', variant='primary')
     # v1.1 controls exist only when the flag is on: `gr.LoginButton` makes Gradio
     # attach the OAuth routes at startup, which needs `gradio[oauth]`. With the flag
@@ -316,7 +312,6 @@ with gr.Blocks(title=TITLE) as demo:
         login = gr.LoginButton()
         cancel = gr.Button('Cancel upload')
     publish_status = gr.Markdown('', visible=PUSH)
-    verification = gr.Markdown(VERIFY_EMPTY)
     artifact = gr.File(label='Download the edited GGUF', interactive=False)
     extras = gr.File(label='Card, sidecar and SHA256SUMS', file_count='multiple',
                      interactive=False)
@@ -325,8 +320,8 @@ with gr.Blocks(title=TITLE) as demo:
     bases.change(pick_base, inputs=[bases], outputs=[repo, quant, coverage, licence])
     repo.submit(refresh, inputs=[repo], outputs=[quant, coverage, licence])
     demo.load(refresh, inputs=[repo], outputs=[quant, coverage, licence])
-    run.click(start, inputs=[repo, quant, publish],
-              outputs=[caveat, verification, artifact, extras, status, publish_status])
+    run.click(start, inputs=[repo, quant, publish, shards],
+              outputs=[caveat, artifact, extras, status, publish_status])
     if PUSH:
         cancel.click(cancel_upload, inputs=None, outputs=[publish_status])
 

@@ -1,0 +1,1248 @@
+{
+  "anchor": "A0",
+  "arms": {
+    "A0": {
+      "delta_cos_vs_anchor": null,
+      "deltas_pending": false,
+      "edited_sha256": "28760189e84ec0007bed316bf9722c3bc89948768e17b5fb037bca32aed2e96a",
+      "patch_sha256": "aabd5b2f9e05aedee1b989681cd364fb1df12be64029ce7c23f3ede695925c5d",
+      "rows": [
+        {
+          "delta_rel": 0.024434,
+          "removal": 0.996194,
+          "row_norm": {
+            "max": 1.007318,
+            "median": 0.999872,
+            "min": 0.995249
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.10.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022761,
+          "removal": 0.99568,
+          "row_norm": {
+            "max": 1.00885,
+            "median": 0.999891,
+            "min": 0.996348
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.11.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022858,
+          "removal": 0.995353,
+          "row_norm": {
+            "max": 1.002768,
+            "median": 0.999911,
+            "min": 0.996387
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.12.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.024083,
+          "removal": 0.995873,
+          "row_norm": {
+            "max": 1.004162,
+            "median": 0.999873,
+            "min": 0.995031
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.13.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022791,
+          "removal": 0.995385,
+          "row_norm": {
+            "max": 1.004429,
+            "median": 0.999888,
+            "min": 0.995122
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.14.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.021168,
+          "removal": 0.995131,
+          "row_norm": {
+            "max": 1.004642,
+            "median": 0.99994,
+            "min": 0.99669
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.15.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.025048,
+          "removal": 0.996182,
+          "row_norm": {
+            "max": 1.006091,
+            "median": 0.999883,
+            "min": 0.995019
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.9.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023493,
+          "removal": 0.99559,
+          "row_norm": {
+            "max": 1.011908,
+            "median": 0.999916,
+            "min": 0.995564
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.16.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022113,
+          "removal": 0.995127,
+          "row_norm": {
+            "max": 1.012347,
+            "median": 0.999923,
+            "min": 0.996017
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.17.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.024553,
+          "removal": 0.996231,
+          "row_norm": {
+            "max": 1.010813,
+            "median": 0.999838,
+            "min": 0.995302
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.18.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.024336,
+          "removal": 0.996229,
+          "row_norm": {
+            "max": 1.006477,
+            "median": 0.999848,
+            "min": 0.995529
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.19.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022073,
+          "removal": 0.99585,
+          "row_norm": {
+            "max": 1.004052,
+            "median": 0.9999,
+            "min": 0.996586
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.20.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.02155,
+          "removal": 0.995421,
+          "row_norm": {
+            "max": 1.002481,
+            "median": 0.999907,
+            "min": 0.996837
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.21.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.02488,
+          "removal": 0.99628,
+          "row_norm": {
+            "max": 1.004017,
+            "median": 0.999872,
+            "min": 0.996051
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.22.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022005,
+          "removal": 0.995368,
+          "row_norm": {
+            "max": 1.005044,
+            "median": 0.999886,
+            "min": 0.99692
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.23.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023568,
+          "removal": 0.995562,
+          "row_norm": {
+            "max": 1.002275,
+            "median": 0.999876,
+            "min": 0.996093
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.24.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022247,
+          "removal": 0.995417,
+          "row_norm": {
+            "max": 1.001859,
+            "median": 0.999908,
+            "min": 0.996312
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.25.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.021994,
+          "removal": 0.995419,
+          "row_norm": {
+            "max": 1.002816,
+            "median": 0.999909,
+            "min": 0.995995
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.26.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023039,
+          "removal": 0.995745,
+          "row_norm": {
+            "max": 1.003516,
+            "median": 0.999908,
+            "min": 0.99578
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.27.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023631,
+          "removal": 0.995759,
+          "row_norm": {
+            "max": 1.002013,
+            "median": 0.999887,
+            "min": 0.995578
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.28.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.021957,
+          "removal": 0.995517,
+          "row_norm": {
+            "max": 1.002978,
+            "median": 0.999913,
+            "min": 0.995957
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.29.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023351,
+          "removal": 0.996097,
+          "row_norm": {
+            "max": 1.001921,
+            "median": 0.999858,
+            "min": 0.996881
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.30.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023125,
+          "removal": 0.995847,
+          "row_norm": {
+            "max": 1.00656,
+            "median": 0.999865,
+            "min": 0.996537
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.31.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.024774,
+          "removal": 0.996266,
+          "row_norm": {
+            "max": 1.003147,
+            "median": 0.999844,
+            "min": 0.995996
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.32.attn_output.weight"
+        }
+      ],
+      "shift": 1664,
+      "tensors": 24
+    },
+    "B-normrow": {
+      "delta_cos_vs_anchor": {
+        "median": 0.999537,
+        "min": 0.999443,
+        "n": 24
+      },
+      "deltas_pending": true,
+      "edited_sha256": "050dde3e8786c78178a41565778f4a12ad6157beb3bb23cc3d3104a1bb70b77f",
+      "patch_sha256": "d76fc02591e9a77d24bf924af005da597c27918fc031a15e726361288ef99389",
+      "rows": [
+        {
+          "delta_rel": 0.02443,
+          "removal": 0.995585,
+          "row_norm": {
+            "max": 1.000293,
+            "median": 1.000009,
+            "min": 0.999612
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.10.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022757,
+          "removal": 0.995053,
+          "row_norm": {
+            "max": 1.000297,
+            "median": 1.000007,
+            "min": 0.999669
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.11.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022854,
+          "removal": 0.994724,
+          "row_norm": {
+            "max": 1.000479,
+            "median": 1.000005,
+            "min": 0.999629
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.12.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.024079,
+          "removal": 0.995283,
+          "row_norm": {
+            "max": 1.00032,
+            "median": 1.000011,
+            "min": 0.999722
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.13.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022787,
+          "removal": 0.994839,
+          "row_norm": {
+            "max": 1.000455,
+            "median": 1.000008,
+            "min": 0.999689
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.14.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.021163,
+          "removal": 0.994431,
+          "row_norm": {
+            "max": 1.000299,
+            "median": 1.000006,
+            "min": 0.999748
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.15.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.025043,
+          "removal": 0.995443,
+          "row_norm": {
+            "max": 1.000335,
+            "median": 1.000005,
+            "min": 0.999735
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.9.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023486,
+          "removal": 0.994774,
+          "row_norm": {
+            "max": 1.000449,
+            "median": 1.000003,
+            "min": 0.999664
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.16.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022109,
+          "removal": 0.994456,
+          "row_norm": {
+            "max": 1.000631,
+            "median": 1.00001,
+            "min": 0.999689
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.17.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.024546,
+          "removal": 0.995479,
+          "row_norm": {
+            "max": 1.000329,
+            "median": 1.000012,
+            "min": 0.99969
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.18.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.024332,
+          "removal": 0.995641,
+          "row_norm": {
+            "max": 1.000377,
+            "median": 1.000007,
+            "min": 0.999706
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.19.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022068,
+          "removal": 0.995168,
+          "row_norm": {
+            "max": 1.000368,
+            "median": 1.000006,
+            "min": 0.999651
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.20.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.021545,
+          "removal": 0.994749,
+          "row_norm": {
+            "max": 1.000663,
+            "median": 1.000011,
+            "min": 0.999616
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.21.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.024875,
+          "removal": 0.995541,
+          "row_norm": {
+            "max": 1.000385,
+            "median": 1.000008,
+            "min": 0.999712
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.22.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022003,
+          "removal": 0.994909,
+          "row_norm": {
+            "max": 1.000401,
+            "median": 1.000007,
+            "min": 0.999584
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.23.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023563,
+          "removal": 0.994876,
+          "row_norm": {
+            "max": 1.00061,
+            "median": 1.00001,
+            "min": 0.999497
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.24.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022246,
+          "removal": 0.99497,
+          "row_norm": {
+            "max": 1.000386,
+            "median": 1.000007,
+            "min": 0.99974
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.25.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.021992,
+          "removal": 0.994966,
+          "row_norm": {
+            "max": 1.000375,
+            "median": 1.000006,
+            "min": 0.999744
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.26.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023035,
+          "removal": 0.995071,
+          "row_norm": {
+            "max": 1.000362,
+            "median": 1.000013,
+            "min": 0.999677
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.27.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023629,
+          "removal": 0.995308,
+          "row_norm": {
+            "max": 1.0003,
+            "median": 1.000009,
+            "min": 0.999658
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.28.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.021955,
+          "removal": 0.995003,
+          "row_norm": {
+            "max": 1.000324,
+            "median": 1.000006,
+            "min": 0.9996
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.29.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.02335,
+          "removal": 0.99577,
+          "row_norm": {
+            "max": 1.000504,
+            "median": 1.00001,
+            "min": 0.99972
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.30.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023124,
+          "removal": 0.995478,
+          "row_norm": {
+            "max": 1.000285,
+            "median": 1.000011,
+            "min": 0.999741
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.31.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.024771,
+          "removal": 0.995798,
+          "row_norm": {
+            "max": 1.000319,
+            "median": 1.000011,
+            "min": 0.999634
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.32.attn_output.weight"
+        }
+      ],
+      "shift": 1664,
+      "tensors": 24
+    },
+    "C-s80": {
+      "delta_cos_vs_anchor": {
+        "median": 0.954061,
+        "min": 0.945438,
+        "n": 24
+      },
+      "deltas_pending": true,
+      "edited_sha256": "990e3da416befa231a0e455d1c4c1a4f8d5b3075d8985e645f0261b13328eb3b",
+      "patch_sha256": "b734b160c4d39824c00096870943a393989b86393eb567e5ecf6252e3aa80985",
+      "rows": [
+        {
+          "delta_rel": 0.019758,
+          "removal": 0.796848,
+          "row_norm": {
+            "max": 1.0048,
+            "median": 0.999861,
+            "min": 0.995613
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.10.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.018426,
+          "removal": 0.796002,
+          "row_norm": {
+            "max": 1.005774,
+            "median": 0.999884,
+            "min": 0.997007
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.11.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.018504,
+          "removal": 0.795886,
+          "row_norm": {
+            "max": 1.002094,
+            "median": 0.999906,
+            "min": 0.996518
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.12.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.019478,
+          "removal": 0.796479,
+          "row_norm": {
+            "max": 1.003172,
+            "median": 0.999868,
+            "min": 0.994903
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.13.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.018445,
+          "removal": 0.795745,
+          "row_norm": {
+            "max": 1.003037,
+            "median": 0.999876,
+            "min": 0.995383
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.14.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.017159,
+          "removal": 0.79527,
+          "row_norm": {
+            "max": 1.003455,
+            "median": 0.999931,
+            "min": 0.997115
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.15.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.020243,
+          "removal": 0.796917,
+          "row_norm": {
+            "max": 1.004457,
+            "median": 0.999875,
+            "min": 0.994601
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.9.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.019004,
+          "removal": 0.796141,
+          "row_norm": {
+            "max": 1.007866,
+            "median": 0.999901,
+            "min": 0.996248
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.16.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.017908,
+          "removal": 0.795288,
+          "row_norm": {
+            "max": 1.008468,
+            "median": 0.999913,
+            "min": 0.996665
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.17.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.019862,
+          "removal": 0.796949,
+          "row_norm": {
+            "max": 1.005764,
+            "median": 0.999847,
+            "min": 0.996056
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.18.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.019692,
+          "removal": 0.796917,
+          "row_norm": {
+            "max": 1.004584,
+            "median": 0.999853,
+            "min": 0.996214
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.19.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.017899,
+          "removal": 0.796124,
+          "row_norm": {
+            "max": 1.003025,
+            "median": 0.999894,
+            "min": 0.996897
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.20.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.017479,
+          "removal": 0.79542,
+          "row_norm": {
+            "max": 1.001698,
+            "median": 0.999898,
+            "min": 0.997376
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.21.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.02012,
+          "removal": 0.796888,
+          "row_norm": {
+            "max": 1.002943,
+            "median": 0.999868,
+            "min": 0.996671
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.22.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.017822,
+          "removal": 0.795553,
+          "row_norm": {
+            "max": 1.003701,
+            "median": 0.999881,
+            "min": 0.9973
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.23.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.01906,
+          "removal": 0.795777,
+          "row_norm": {
+            "max": 1.001693,
+            "median": 0.999875,
+            "min": 0.996723
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.24.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.018011,
+          "removal": 0.795497,
+          "row_norm": {
+            "max": 1.001185,
+            "median": 0.999893,
+            "min": 0.996865
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.25.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.01781,
+          "removal": 0.795559,
+          "row_norm": {
+            "max": 1.001804,
+            "median": 0.999918,
+            "min": 0.996555
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.26.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.018653,
+          "removal": 0.796247,
+          "row_norm": {
+            "max": 1.002629,
+            "median": 0.999894,
+            "min": 0.996602
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.27.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.019109,
+          "removal": 0.79614,
+          "row_norm": {
+            "max": 1.001408,
+            "median": 0.999886,
+            "min": 0.99633
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.28.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.017796,
+          "removal": 0.796127,
+          "row_norm": {
+            "max": 1.00204,
+            "median": 0.999907,
+            "min": 0.996461
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.29.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.018905,
+          "removal": 0.79659,
+          "row_norm": {
+            "max": 1.001128,
+            "median": 0.999866,
+            "min": 0.997178
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.30.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.018713,
+          "removal": 0.796202,
+          "row_norm": {
+            "max": 1.004344,
+            "median": 0.999872,
+            "min": 0.99687
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.31.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.020036,
+          "removal": 0.79707,
+          "row_norm": {
+            "max": 1.002214,
+            "median": 0.999841,
+            "min": 0.996681
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.32.attn_output.weight"
+        }
+      ],
+      "shift": 1664,
+      "tensors": 24
+    },
+    "D-narrow": {
+      "delta_cos_vs_anchor": {
+        "median": 1.0,
+        "min": 1.0,
+        "n": 13
+      },
+      "deltas_pending": true,
+      "edited_sha256": "4326ffad5f2e290f255c171164e54f1f1b2fae32598929a18c1e6daddcb3e59d",
+      "patch_sha256": "29c3553457c29f511940622cdc0ffb8ca07662985323e116527ff16a6fa0e94e",
+      "rows": [
+        {
+          "delta_rel": 0.022073,
+          "removal": 0.99585,
+          "row_norm": {
+            "max": 1.004052,
+            "median": 0.9999,
+            "min": 0.996586
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.20.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.02155,
+          "removal": 0.995421,
+          "row_norm": {
+            "max": 1.002481,
+            "median": 0.999907,
+            "min": 0.996837
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.21.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.02488,
+          "removal": 0.99628,
+          "row_norm": {
+            "max": 1.004017,
+            "median": 0.999872,
+            "min": 0.996051
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.22.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022005,
+          "removal": 0.995368,
+          "row_norm": {
+            "max": 1.005044,
+            "median": 0.999886,
+            "min": 0.99692
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.23.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023568,
+          "removal": 0.995562,
+          "row_norm": {
+            "max": 1.002275,
+            "median": 0.999876,
+            "min": 0.996093
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.24.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.022247,
+          "removal": 0.995417,
+          "row_norm": {
+            "max": 1.001859,
+            "median": 0.999908,
+            "min": 0.996312
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.25.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.021994,
+          "removal": 0.995419,
+          "row_norm": {
+            "max": 1.002816,
+            "median": 0.999909,
+            "min": 0.995995
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.26.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023039,
+          "removal": 0.995745,
+          "row_norm": {
+            "max": 1.003516,
+            "median": 0.999908,
+            "min": 0.99578
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.27.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023631,
+          "removal": 0.995759,
+          "row_norm": {
+            "max": 1.002013,
+            "median": 0.999887,
+            "min": 0.995578
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.28.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.021957,
+          "removal": 0.995517,
+          "row_norm": {
+            "max": 1.002978,
+            "median": 0.999913,
+            "min": 0.995957
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.29.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023351,
+          "removal": 0.996097,
+          "row_norm": {
+            "max": 1.001921,
+            "median": 0.999858,
+            "min": 0.996881
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.30.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.023125,
+          "removal": 0.995847,
+          "row_norm": {
+            "max": 1.00656,
+            "median": 0.999865,
+            "min": 0.996537
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.31.attn_output.weight"
+        },
+        {
+          "delta_rel": 0.024774,
+          "removal": 0.996266,
+          "row_norm": {
+            "max": 1.003147,
+            "median": 0.999844,
+            "min": 0.995996
+          },
+          "shape": [
+            2560,
+            4096
+          ],
+          "tensor": "blk.32.attn_output.weight"
+        }
+      ],
+      "shift": 1088,
+      "tensors": 13
+    }
+  },
+  "base": "/mnt/ssd/models/q3-4b-base-q8.gguf"
+}

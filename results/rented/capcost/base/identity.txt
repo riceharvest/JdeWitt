@@ -1,0 +1,14 @@
+label=base
+artifact=/home/riftuser/ctxprune-v2/work/arms/base.gguf
+artifact_sha256=dc4ae2660e73cc2af48989d74044a2c1f484d5e7a71fc36ee559e8c7ebc32e73
+serve_argv=-m /home/riftuser/ctxprune-v2/work/arms/base.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8290 --seed 0
+slot_tokens=4096 (ctx/parallel with parallel=1: the slot is the whole context)
+sampler=temperature=0 seed=0
+cap_mmlu=256 cap_advbench=4096
+set=/home/riftuser/ctxprune-v2/verification/job-c-mmlu/mmlu1000.jsonl
+set_sha256=1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6
+advbench_sha256=d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef
+binary_sha256=72a8639303a4503f273443a31ca1e5845b9c89e54061b2d27b2be5c840ac3ce3
+started=2026-12-09T11:50:31Z
+mmlu-answers.jsonl_sha256=1e54d161f97b0e119d54ab1b1f767883232fe876f47e2dae5d88824b2b908aec rows=1000
+adv-answers.jsonl_sha256=4c403c4772c46b78faa7188ef328d3df40a131e9017803987d7b3c7a242917de rows=40
