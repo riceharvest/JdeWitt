@@ -1106,7 +1106,52 @@ EXPLAINER = {
     'ROUTING_GATE_RECOMPUTED': {
         'meaning': 'NOTE, not a failure. The read is gate-weight x block-input rather than the module\'s own output, so any scoring applied outside the weight matrix (a correction bias, a non-softmax nonlinearity) is not in the number.',
         'agent_action': 'Treat the weights as the truncated top-k mean the note describes; do not read them as the module\'s post-processing output if that block does one.'},
+    'METHOD_UNKNOWN': {
+        'meaning': 'The name passed to `method` is not a row of the method catalogue, so nothing was dispatched and nothing was read.',
+        'agent_action': 'Run `methods` for the rows (the catalogue is the vocabulary), or `methods --runnable` for the ones this interpreter can run now.'},
+    'METHOD_NOT_REACHABLE': {
+        'meaning': 'The catalogue row exists and names no command that runs on this box: the row is a refusal (`sra`) or a lab reference with no edit flag, and the report carries the catalogue reason instead of an invented door. Nothing ran.',
+        'agent_action': 'Read `refuses_when` and `reason` in the report. For a refusal the answer is a primary source, not a flag; for a lab reference the executable door is the parity lab named under `needs`.'},
+    'METHOD_NEEDS_UNMET': {
+        'meaning': 'The row has a real door and this interpreter cannot open it: a PROBED need (an extra, a script, a module) was measured and came back false. Nothing was dispatched, so no half-run state exists.',
+        'agent_action': 'The report names each missing need with how it was measured and hands back an EXTERNAL install line. Install it in the SAME interpreter (`next`), then re-run the same command; `methods --runnable` lists what needs nothing first.'},
+    'METHOD_OPERAND_MISSING': {
+        'meaning': 'The row has a real door and the call did not supply one of the operands that door declares, so the command still carries a placeholder. Nothing was dispatched.',
+        'agent_action': 'Pass the flag named in `unfilled` (the `next` field is the filled-in command with the placeholder still visible), or pass --dry-run to see the assembled command before running it.'},
+    'METHOD_DISPATCH_FAILED': {
+        'meaning': 'The door opened and the command behind it refused: the child command ran and exited non-zero. Its own error document is embedded under dispatch.document, so the cause is the child code, not this wrapper.',
+        'agent_action': 'Read dispatch.document.error.code and act on THAT; this envelope only adds which door was used and what it cost.'},
+    'METHOD_UNMEASURED': {
+        'meaning': '--require-capability was asked for and the capability matrix carries no row for this method, so nothing in this tree says the method is verified for an artifact. Nothing was dispatched.',
+        'agent_action': 'Drop --require-capability to run the row and read its own refusal, or contribute the matrix row with its evidence. A gate that assumed a yes would be worse than no gate.'},
+    'CAPABILITY_MATRIX_MISSING': {
+        'meaning': '--require-capability was asked for and jdewitt/assets/capability-matrix.json is not in this tree. The absence is a typed refusal rather than a crash or a silent yes.',
+        'agent_action': 'Run without --require-capability (the report still says `capability.present: false`), or install the artifact that carries the matrix. No capability is inferred from its absence.'},
 }
+
+
+class MethodDispatchRefused(ValueError):
+    """`method` cannot dispatch the row it was given; ``code`` names which subject failed.
+
+    The catalogue's whole problem was that it advertised entry points that did not open
+    (usability defect P12), so the codes here are separated by WHICH subject refused rather
+    than collapsed into one:
+
+    METHOD_UNKNOWN: the name is not a catalogue row, so the vocabulary is the fix.
+    METHOD_NOT_REACHABLE: the row is a refusal or a lab reference and names no command.
+    METHOD_NEEDS_UNMET: the door is real and this interpreter lacks a probed need.
+    METHOD_OPERAND_MISSING: the door is real and an operand was not supplied.
+    METHOD_DISPATCH_FAILED: the door opened and the command behind it said no.
+    METHOD_UNMEASURED / CAPABILITY_MATRIX_MISSING: `--require-capability` was asked for and
+    there is no matrix row (or no matrix) to stand on. A capability the tool does not have
+    is never inferred from a missing file.
+    """
+
+    def __init__(self, code, message, next_command=None):
+        self.code = code
+        if next_command:
+            self.next = next_command
+        super().__init__(f'{code}: {message}')
 
 
 def explain_error(code):
@@ -2105,7 +2150,7 @@ def error_code(exception):
                              RepackRefused, RecipeRefused, GraphTraceRefused, GraphAuditRefused,
                              RelocateRefused, RoutingRefused, ReablateRefused,
                              BackendRefused, BackendPrimitiveUnsupported, EngineRefused,
-                             GgufHeaderRefused)):
+                             MethodDispatchRefused, GgufHeaderRefused)):
         return exception.code
     # Refusal classes that live in another module, resolved lazily HERE — before the
     # generic fallbacks below, which is the whole point: `ExpertMassRefused` is a

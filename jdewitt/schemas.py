@@ -83,6 +83,7 @@ HOUSE_SCHEMAS = {
     'explain-error': 'jdewitt-explain-error-v1',
     'gguf-meta': 'jdewitt-gguf-meta-v1',
     'layout-fixtures': 'jdewitt-layout-fixtures-v1',
+    'method': 'jdewitt-method-v1',
     'methods': 'jdewitt-methods-v1',
     'presets': 'jdewitt-presets-v1',
     'schemas': 'jdewitt-schemas-v1',
@@ -515,6 +516,31 @@ SCHEMAS = {
         'required': ['schema', 'command', 'scope', 'methods', 'edit_surface'],
         'properties': {'schema': {'const': HOUSE_SCHEMAS['methods']},
                        'command': {'const': 'methods'}}},
+    'method.command.json': {
+        'description': 'method output contract: which catalogue row was dispatched, the door '
+                       'it was reached through (reachable_by) and what that door reaches, the '
+                       'needs with how each was measured on this interpreter, when the row '
+                       'refuses, whether anything ran and what it cost. `refused` is present '
+                       'exactly when nothing ran, and carries the code and the fix; `next` is '
+                       'populated on success AND on refusal, so a reader can always proceed.',
+        'type': 'object',
+        'required': ['schema', 'command', 'method', 'status', 'reachable_by', 'needs',
+                     'refuses_when', 'runnable_now', 'dispatch', 'cost', 'next'],
+        'properties': {'schema': {'const': HOUSE_SCHEMAS['method']},
+                       'command': {'const': 'method'},
+                       'method': {'type': 'string'},
+                       'status': {'type': 'string'},
+                       'reachable_by': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
+                       'needs': {'type': 'array'},
+                       'refuses_when': {'type': 'array', 'items': {'type': 'string'}},
+                       'runnable_now': {'type': 'boolean'},
+                       'executed': {'type': 'boolean'},
+                       'dry_run': {'type': 'boolean'},
+                       'next': {'oneOf': [{'type': 'string'}, {'type': 'null'}]},
+                       'dispatch': {'type': 'object'},
+                       'cost': {'type': 'object'},
+                       'refused': {'type': 'object'},
+                       'capability': {'type': 'object'}}},
     'architectures.command.json': {
         'description': 'architectures output contract: the registry, the read-side scope and '
                        'which architectures were verified on a real artifact.',
@@ -2938,6 +2964,7 @@ EMIT_SCHEMAS = {
     'describe-run': 'describe-run.command.json',
     'validate-auto': 'validate-auto.command.json',
     'abliterate': 'validate-auto.command.json',
+    'method': 'method.command.json',
     'methods': 'methods.command.json',
     'verify-read': 'verify-read.command.json',
     'layout-fixtures': 'layout-fixtures.command.json',

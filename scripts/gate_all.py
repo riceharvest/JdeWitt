@@ -173,6 +173,18 @@ GATES = (
         'why': 'help_audit proves advertised commands RUN, not merely parse',
     },
     {
+        'name': 'method_reachability',
+        'cmd': ('{py}', '-m', 'jdewitt.cli', 'methods', '--parity'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'every catalogue row names a command that resolves, or an explicit '
+                      'reason it cannot run, and every documented chain step is a live verb',
+                   1: 'a row has neither a door nor a reason, a claimed door does not resolve, '
+                      'or a chain step is not a verb this build ships'},
+        'why': 'usability P12 was a catalogue advertising entry points that did not open and a '
+               'documented chain whose steps were not verbs; this compares the description to '
+               'the tree instead of trusting either',
+    },
+    {
         'name': 'evidence_map',
         'cmd': ('{py}', 'scripts/evidence_map.py', '--check'),
         'group': _CORE, 'fast': True, 'green': 0,

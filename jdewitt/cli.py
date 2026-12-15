@@ -1120,11 +1120,49 @@ def build_parser():
     doc=sub.add_parser('doctor',help='Preflight in one JSON, no model load: python and extra versions, device visibility, disk and output path, artifact hash, converter/server compatibility, suite coverage and judge calibration. --xpu adds the B70 kernel check')
     _add_doctor_arguments(doc)
     sub.add_parser('about',help='Installation/provenance metadata as JSON, no model loads')
-    sub.add_parser('methods',help='List implemented and researched methods as JSON, no model loads')
+    meth=sub.add_parser('methods',help='List implemented and researched methods as JSON, no model loads, with HOW to run each row today (reachable_by), what it needs and when it refuses; --runnable keeps only the rows this interpreter can actually run, --parity is the catalogue-vs-tree gate, --chain is the documented capture-to-certify chain')
+    meth.add_argument('--runnable',action='store_true',help='Keep only the rows whose PROBED needs (extras, scripts, modules) are met on this interpreter right now; every excluded row is named under not_runnable with the reason, so documented and runnable stop being the same word')
+    meth.add_argument('--parity',action='store_true',help='Run the reachability gate: fail (exit 1) for a row with neither a resolvable command nor an explicit reason, and for a claimed reachable_by that does not resolve against this parser. Also resolves every step of the documented chain')
+    meth.add_argument('--chain',action='store_true',help='Add the documented capture -> fit -> edit -> verify -> board -> certify chain, every step rendered from this build and resolved against this parser, with its needs')
+    meth.add_argument('--write-doc',type=Path,default=None,metavar='PATH',help='Splice the generated chain into the marked block of a page (docs/AGENT-FIRST.md); refuses a page without the markers, and writes nothing when the block already matches')
     sub.add_parser('architectures',help='List adapter layouts and verification limits as JSON')
     arch=sub._name_parser_map['architectures']
     arch.add_argument('--read-reports',type=Path,default=None,metavar='DIR',
         help='directory of verify-read report JSON files; an architecture is labelled read_verified only when a report taken on its own GGUF spelling passed, covering every storage form the layout declares for it')
+    one=sub.add_parser('method',help='Run ONE row of the method catalogue: `method NAME` dispatches to whatever implements that row today -- an existing verb, the module call behind it, or the parity lab -- and refuses with a code, the missing need and the exact fix when this interpreter cannot. One JSON: the door (reachable_by), what it needs, what ran, what it cost, and the next command. --dry-run fills the command and touches nothing')
+    one.add_argument('method',metavar='NAME',help='catalogue row to run (see `methods`); the name is the row, so the verb does not change per method')
+    one.add_argument('--gguf',dest='gguf',type=Path,default=None,metavar='ART',
+        help='the quantized artifact the row edits (alias --artifact); forwarded to an edit door and never opened here')
+    one.add_argument('--artifact',dest='gguf',type=Path,default=None,metavar='ART',
+        help='alias of --gguf')
+    one.add_argument('--records',type=Path,default=None,metavar='RECORDS.pt',
+        help='capture records the row fits from (a file already on disk: no model is run)')
+    one.add_argument('--out',type=Path,default=None,metavar='PATH',
+        help='where the door writes what it produces: the axis file for a fit door, the edited artifact for an edit door')
+    one.add_argument('--model',default=None,metavar='MODEL',
+        help='HF checkpoint id or path, for the doors that read one (rdo-pt fit)')
+    one.add_argument('--suite',type=Path,default=None,metavar='SUITE.jsonl',
+        help='labelled prompt suite, for the doors that read one (rdo-pt fit)')
+    one.add_argument('--config',type=Path,default=None,metavar='CONFIG.json',
+        help='training config, for the trained rows (sft/dpo through `train`)')
+    one.add_argument('--moe-axes',dest='moe_axes',type=Path,default=None,metavar='AXES.npz',
+        help='per-expert axis file for the MoE router door (edit --moe-axes)')
+    one.add_argument('--rank',type=int,default=None,metavar='K',
+        help='rank for a fit door that takes one (overrides the door default, never silently)')
+    one.add_argument('--fit-method',dest='fit_method',default=None,metavar='METHOD',
+        help='override the method name a fit door passes to `fit --method`; the door states the default it maps to, so a swap is visible in the report')
+    one.add_argument('--shrinkage',type=float,default=None,metavar='S',
+        help='covariance shrinkage for the whitened door (fit --method whitened)')
+    one.add_argument('--lab-out',dest='lab_out',type=Path,default=None,metavar='LAB.json',
+        help='where to write the full parity-lab report a lab door measures (the row is embedded either way)')
+    one.add_argument('--dry-run',action='store_true',
+        help='fill the door command in and run nothing: the report carries the exact command, what it needs and what it would produce')
+    one.add_argument('--require-capability',dest='require_capability',action='store_true',
+        help='run only if assets/capability-matrix.json records this method as verified: refuses CAPABILITY_MATRIX_MISSING when the matrix is not in this tree (never a crash, never an assumed yes) and METHOD_UNMEASURED when it has no row for the row')
+    one.add_argument('--matrix',type=Path,default=None,metavar='PATH',
+        help='capability matrix to read instead of the packaged jdewitt/assets/capability-matrix.json')
+    one.add_argument('extra',nargs='*',metavar='-- ARGS',
+        help='further argv appended to the door command verbatim, after `--` (so a flag there is not read as one of ours); the report echoes the final argv so nothing is hidden')
     vremap=sub.add_parser('vocab-remap',help='Denial-word table: --list resolves ids/splits per GGUF tokenizer, --dry-run plans biases over a served tokenizer, --weights edits the table rows of the artifact weights, --remap on|off decodes with the bias applied or withheld, --embed on|off rewrites the prompt ids so the model reads the affirmative (input side)')
     vremap.add_argument('--list',action='store_true',help='Resolve the table against every --artifact vocabulary and print one JSON')
     vremap.add_argument('--dry-run',action='store_true',help='Plan per-step suppression/forced replacement over probes with a live llama-server /tokenize; audits declining base answers')
@@ -2952,7 +2990,49 @@ def main():
             result=validate_import(spec,args.provenance) if args.command=='validate-import' else import_suites(spec,args.output,args.provenance)
         elif args.command=='methods':
             from .methods import method_catalog
+            from .dispatch import annotate_catalog,chain_report,parity_report,write_chain_doc
             result=method_catalog()
+            # REACHABILITY IS PART OF THE CATALOGUE, not a separate document: a row that
+            # says `implemented` and cannot be run is the defect this page's whole
+            # subject is about (usability P12), so the answer to "how do I run it" travels
+            # with the row. Derived from jdewitt.methods (never edited here) plus the live
+            # parser, so a row another lane adds appears with no change on this side.
+            result,reach=annotate_catalog(result,parser)
+            # The gate runs on the WHOLE catalogue even when --runnable filters the rows,
+            # and it runs before the filter so a mode cannot hide a failure.
+            gate=(parity_report(parser,catalog=result,reach=reach)
+                  if (args.parity or args.runnable) else None)
+            if args.write_doc is not None:
+                result['doc']=write_chain_doc(args.write_doc,parser)
+            if args.chain:
+                result['chain']=gate['chain'] if gate is not None else chain_report(parser)
+            if gate is not None:
+                result['parity']={key:gate[key] for key in
+                                  ('ok','rows','reachable','not_reachable','failures',
+                                   'warnings','rule','note')}
+                result['runnable_here']=gate['runnable_here']
+                result['not_runnable_here']=gate['not_runnable_here']
+                if args.runnable:
+                    # `documented` and `runnable` must not be the same word: this keeps the
+                    # rows whose PROBED needs are met on THIS interpreter, and names every
+                    # excluded row with the measurement that excluded it.
+                    result['methods']={name:row for name,row in result['methods'].items()
+                                       if row.get('runnable_now')}
+                    result['runnable_only']=True
+                if not gate['ok']:
+                    exit_code=1
+        elif args.command=='method':
+            from .methods import method_catalog
+            from .dispatch import method_report
+            operands={'gguf':args.gguf,'records':args.records,'out':args.out,
+                      'model':args.model,'suite':args.suite,'config':args.config,
+                      'moe_axes':args.moe_axes,'rank':args.rank,
+                      'fit_method':args.fit_method,'shrinkage':args.shrinkage,
+                      'lab_out':args.lab_out,'extra':args.extra}
+            result,exit_code=method_report(args.method,method_catalog(),parser,
+                                           operands=operands,dry_run=args.dry_run,
+                                           require_capability=args.require_capability,
+                                           matrix_path=args.matrix)
         elif args.command=='architectures':
             from .architectures import architecture_catalog
             from .layouts import load_read_reports
