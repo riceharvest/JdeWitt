@@ -677,6 +677,396 @@ def _conditional_edit(args):
     return report
 
 
+# --------------------------------------------------------------------- relocate
+#
+# `relocate` is the surface half of the per-expert attribution lane: @routcap's
+# `capture --record-routing` writes the routing records, @expmass's
+# `jdewitt/expertmass.py` turns them into the `jdewitt-expert-mass-v1` document, and
+# everything below is what the user touches — the operands, the four stable refusals,
+# the runnable next lines and the one JSON that reaches the screen. The aggregation
+# itself lives in that module and is imported lazily, so `commands`, `schemas` and
+# `relocate --help` stay torch-free, numpy-free and dependency-free.
+
+RELOCATE_SCHEMA = 'jdewitt-expert-mass-v1'
+
+
+def _relocate_capture_line(suffix, footprint=None):
+    """The `capture --record-routing` line that makes a missing half measurable.
+
+    A refusal that says "re-capture" without the command is a dead end, and this is
+    the second rung of a two-rung lane: the reader already has a capture, it just
+    carries no router. The suffix is a placeholder file name (the run's own paths are
+    not known here), which is what a refusal is allowed to hand back — the argv shape
+    is the part that has to be right, and it is parsed by the live parser in the test.
+    """
+    from .nextsteps import cli_line
+
+    args = ['capture', '--out', f'RECORDS{suffix}.pt', '--record-routing']
+    if footprint:
+        args.extend(['--layers', footprint])
+    return cli_line(*args)
+
+
+def _relocate_rows(path, role, next_command):
+    """One records file as the rows this command aggregates, plus what was measured.
+
+    A capture records file is ``{"records": [(meta, [L, W]), ...], "capture": {...}}``
+    and the routing record V1 added lives in ``meta``, one per row. The activation
+    tensors are dropped here on purpose: per-expert mass is a function of the routing
+    weights and the row's own label, so handing the aggregator the metas keeps a
+    multi-GB capture from being copied into an aggregation that never reads it.
+
+    ``rows_routed``/``routing_sources``/``routed_layers`` are counted, never assumed:
+    they are what makes "unmeasured" a measurement of the input rather than a guess.
+    """
+    from .errors import RelocateRefused
+    from .gguf_capture import load_records
+    from .storage import file_digest
+
+    source = Path(str(path))
+    if not source.is_file():
+        code = 'RELOCATE_BASE_MISSING' if role == 'base' else 'RELOCATE_INPUT'
+        raise RelocateRefused(
+            code,
+            f'--{role} {source} does not exist, so the {role} half of the pair was never '
+            f'captured; nothing was aggregated and no expert is reported. '
+            + ('A baseline is required: without it every delta_vs_base, direction and riser '
+               'would be a comparison against nothing.'
+               if role == 'base' else 'Point --edited at the records `capture` wrote.'),
+            next_command=next_command)
+    try:
+        records = load_records(source)
+    except Exception as error:  # GGUFSearchRefused RECORDS_UNREADABLE, and any torch refusal
+        code = getattr(error, 'code', None) or 'RELOCATE_INPUT'
+        raise RelocateRefused(
+            str(code),
+            f'--{role} {source} is not a capture records payload this build can read '
+            f'({type(error).__name__}: {error}); nothing was aggregated',
+            next_command=next_command) from error
+    rows, routed, sources, layers, foreign = [], 0, {}, set(), 0
+    for record in records:
+        meta = record[0] if isinstance(record, (tuple, list)) and record else record
+        if not isinstance(meta, dict):
+            foreign += 1
+            continue
+        routing = meta.get('routing') or []
+        if meta.get('routing_measured') is True and isinstance(routing, list) and routing:
+            routed += 1
+            for entry in routing:
+                if not isinstance(entry, dict):
+                    continue
+                layer = entry.get('layer')
+                try:
+                    layers.add(int(layer))
+                except (TypeError, ValueError):
+                    continue
+        label = meta.get('routing_source')
+        if isinstance(label, str) and label:
+            sources[label] = sources.get(label, 0) + 1
+        rows.append(meta)
+    if foreign and not rows:
+        raise RelocateRefused(
+            'RELOCATE_INPUT',
+            f'--{role} {source} holds {foreign} row(s) and none of them is a capture meta '
+            f'dict, so this is not the records shape `capture` writes; nothing was aggregated',
+            next_command=next_command)
+    return {'path': str(source), 'sha256': file_digest(source),
+            'bytes': source.stat().st_size, 'rows': len(rows), 'rows_routed': routed,
+            'rows_without_meta': foreign, 'routing_sources': sources,
+            'routed_layers': sorted(layers), 'row_dicts': rows}
+
+
+def _relocate_footprint(flag):
+    """``--footprint`` as ``(layers, source)``: a layer spec, or a validated axis file.
+
+    Two spellings, because the footprint of an edit is stated in two places in this
+    repo: the ``--layers``/``12,14-16`` spec an operator types, and the ``coverage``
+    of a validated per-expert axis file, which names the layers the axis actually
+    reaches. Reading the second one from the file rather than asking a user to retype
+    it is the difference between "the footprint the edit used" and "the footprint
+    somebody remembered". ``source`` is recorded so a reader knows which of the two
+    the inside/outside split was computed against.
+    """
+    from .errors import RelocateRefused
+
+    if flag is None:
+        return [], 'none'
+    text = str(flag)
+    candidate = Path(text)
+    if candidate.is_file():
+        suffix = candidate.suffix.lower()
+        if suffix == '.pt':
+            raise RelocateRefused(
+                'RELOCATE_INPUT',
+                f'--footprint {candidate} is a .pt axis file; this command reads the footprint '
+                f'from a validated axis .json/.npz (whose coverage names its layers) or from a '
+                f'layer spec, because reading a .pt needs the fit extra and would put torch on '
+                f'the path of a report about records',
+                next_command=_relocate_capture_line('', text))
+        from .moe import load_axes
+        try:
+            loaded = load_axes(candidate)
+        except Exception as error:
+            code = getattr(error, 'code', None) or 'RELOCATE_INPUT'
+            raise RelocateRefused(str(code), f'--footprint {candidate}: {error}',
+                                  next_command=_relocate_capture_line('')) from error
+        coverage = loaded.get('coverage')
+        layers = []
+        if isinstance(coverage, dict):
+            for key in coverage:
+                try:
+                    layers.append(int(key))
+                except (TypeError, ValueError):
+                    raise RelocateRefused(
+                        'RELOCATE_INPUT',
+                        f'--footprint {candidate}: coverage layer {key!r} is not a layer index, '
+                        f'so the edited layers this axis names cannot be read off it',
+                        next_command=_relocate_capture_line('')) from None
+        if not layers:
+            raise RelocateRefused(
+                'RELOCATE_INPUT',
+                f'--footprint {candidate}: the axis declares no coverage, so the layers it '
+                f'edits are not stated anywhere; inside/outside would be computed against a '
+                f'footprint this file does not name. Pass the layer spec instead '
+                f"('12,14-16')",
+                next_command=_relocate_capture_line('', 'LAYERS'))
+        return sorted(set(layers)), 'axis'
+    from .serve_hf import parse_layers
+    try:
+        layers = parse_layers(text)
+    except ValueError as error:
+        raise RelocateRefused(
+            'RELOCATE_INPUT',
+            f'--footprint {text!r} is neither a layer spec nor a readable axis file '
+            f"({error}); the spec form is '12,14-16' and the file form is a validated axis "
+            f'.json/.npz whose coverage names the edited layers',
+            next_command=_relocate_capture_line('')) from error
+    return layers, 'layers'
+
+
+def _relocate_footprint_in_artifact(layers, routed_layers, footprint_source):
+    """Refuse a footprint layer this capture never routed, before anything is aggregated.
+
+    The inside/outside split is only a measurement over layers the records actually
+    carry a router for. A layer with no routed row would land in ``outside`` by
+    default and read as "no refusal mass there", which is the exact substitution this
+    lane exists to refuse — so it is a typed refusal, not a zero and not a warning.
+    """
+    from .errors import RelocateRefused
+
+    missing = sorted(set(layers) - set(routed_layers))
+    if missing:
+        raise RelocateRefused(
+            'RELOCATE_FOOTPRINT_NOT_IN_ARTIFACT',
+            f'--footprint ({footprint_source}) names layer(s) {missing} and no row of this '
+            f'capture carries a routing record for them (routed layers: '
+            f'{list(routed_layers) or "none"}). Splitting refusal mass inside vs outside a '
+            f'layer that was never measured would claim a measurement this capture does not '
+            f'hold',
+            next_command=_relocate_capture_line('',
+                                                ','.join(str(layer) for layer in layers)))
+    return layers
+
+
+def _relocate_body_problems(body):
+    """Why a document from `jdewitt.expertmass` cannot be published as this report.
+
+    The aggregator is another lane's module with its own version, so the CLI checks
+    the half it depends on — the schema tag and the two blocks a reader is promised —
+    instead of assuming agreement. A drift is a refusal about the build, never a
+    report with a missing key.
+    """
+    if not isinstance(body, dict):
+        return [f'the aggregator returned a {type(body).__name__}, not a document']
+    problems = []
+    if body.get('schema') != RELOCATE_SCHEMA:
+        problems.append(f"schema is {body.get('schema')!r}, not {RELOCATE_SCHEMA!r}")
+    for key, kind in (('totals', dict), ('per_expert', list)):
+        if not isinstance(body.get(key), kind):
+            problems.append(f'{key} is missing or is not a {kind.__name__}')
+    return problems
+
+
+def _relocate_decision(document, base_path, edited_path, out_path, footprint_source):
+    """The next moves, and the documented rule that recommends one of them.
+
+    Three options, each a command this installation can run: the same pair re-read
+    with every routed layer inside the footprint, the ablate -> repair -> re-ablate
+    pair (the repair's capture in place of the edited one), and the schema check on
+    the document that was just written. The recommendation is a RULE on the report's
+    own numbers, printed with the report so a reader can audit the choice:
+
+      share_outside > 0.5   -> widen_footprint, because most of the routed refusal
+                               mass is on layers the edit did not name, so this edit
+                               cannot be the whole story;
+      else a rising expert -> next_checkpoint, because mass that rose on a specific
+                               expert is the question the re-ablate loop answers;
+      else                  -> verify_report, because nothing moved enough to chase.
+
+    None of the three asserts an effect: they are the next measurements, not a claim
+    about this one.
+    """
+    from .nextsteps import cli_line
+
+    totals = document.get('totals') or {}
+    risers = document.get('risers') or []
+    routed = (document.get('inputs') or {}).get('edited', {}).get('routed_layers') or []
+    share_outside = totals.get('share_outside')
+    widest = f'0-{max(routed)}' if routed else 'LAYERS'
+    spec = ','.join(str(layer) for layer in (document.get('footprint') or {}).get('layers') or [])
+    options = [
+        {'id': 'widen_footprint',
+         'command': cli_line('relocate', '--base', str(base_path), '--edited',
+                             str(edited_path), '--footprint', widest),
+         'why': 're-read the same two captures with every routed layer inside the footprint, '
+                'so the inside/outside split covers the whole artifact instead of the edit',
+         'cost': 'two records files re-aggregated; no model, no GPU, no server'},
+        {'id': 'next_checkpoint',
+         'command': cli_line('relocate', '--base', str(edited_path), '--edited',
+                             'REPAIRED.pt', '--footprint', spec or 'LAYERS'),
+         'why': 'ablate -> repair -> re-ablate: make the repaired checkpoint the edited half '
+                'and ask whether the mass came back to the experts the edit had emptied',
+         'cost': 'one capture with --record-routing on the repaired checkpoint, then this'},
+        {'id': 'verify_report',
+         'command': cli_line('verify-artifact', str(out_path or 'RELOCATE.json'),
+                             '--name', 'relocate.command.json'),
+         'why': 'check the written document against its published schema before it is quoted '
+                'as evidence anywhere',
+         'cost': 'file reads only'},
+    ]
+    rising = any(isinstance(row, dict) and isinstance(row.get('delta'), (int, float))
+                 and row['delta'] > 0 for row in risers)
+    if isinstance(share_outside, (int, float)) and share_outside > 0.5:
+        recommended = 'widen_footprint'
+    elif rising:
+        recommended = 'next_checkpoint'
+    else:
+        recommended = 'verify_report'
+    return {'rule': 'recommended = widen_footprint when totals.share_outside > 0.5; else '
+                    'next_checkpoint when any riser has delta > 0; else verify_report',
+            'recommended': recommended,
+            'footprint_source': footprint_source,
+            'options': options}, next(
+                option['command'] for option in options if option['id'] == recommended)
+
+
+def _relocate_report(args):
+    """`relocate`: one JSON document answering "removed, or moved?" from two captures.
+
+    The order is the honesty rule of the lane. Both operands are read and counted
+    FIRST (rows, routed rows, routed layers), so a pair that cannot be attributed
+    refuses before any aggregation: routing absent on the edited half is
+    RELOCATE_ROUTING_UNMEASURED, a baseline with no routed row is
+    RELOCATE_BASE_MISSING, and a footprint layer that was never routed is
+    RELOCATE_FOOTPRINT_NOT_IN_ARTIFACT. Only then is `jdewitt.expertmass` imported
+    and handed the row metas.
+
+    The printed document is the aggregator's own ``jdewitt-expert-mass-v1`` body —
+    every field of it, unchanged — plus the envelope keys this command owns:
+    ``command``, ``ok``, ``inputs`` (what was read and hashed), ``footprint`` (the
+    layers and which spelling named them), ``decision`` (the next measurements and
+    the rule that picked one) and ``next`` (that command). Splitting the body into
+    an envelope would hide the fields the docs ask a reader to read field by field.
+    """
+    from .errors import RelocateRefused
+
+    edited_line = _relocate_capture_line('')
+    edited = _relocate_rows(args.edited, 'edited', edited_line)
+    base = _relocate_rows(args.base, 'base', _relocate_capture_line(''))
+    if not edited['rows_routed']:
+        raise RelocateRefused(
+            'RELOCATE_ROUTING_UNMEASURED',
+            f'--edited {edited["path"]}: {edited["rows"]} row(s) and NONE carries a routing '
+            f'record (routing_source seen: {edited["routing_sources"] or "absent"}), so per-expert '
+            f'refusal mass was never observed on this checkpoint. An unmeasured expert is not an '
+            f'expert with zero mass, so no table is printed; capture with --record-routing on the '
+            f'same suite and layers as the baseline',
+            next_command=edited_line, rows=edited['rows'])
+    if not base['rows_routed']:
+        raise RelocateRefused(
+            'RELOCATE_BASE_MISSING',
+            f'--base {base["path"]}: {base["rows"]} row(s) and NONE carries a routing record '
+            f'(routing_source seen: {base["routing_sources"] or "absent"}), so every '
+            f'delta_vs_base, direction and riser would compare the edited checkpoint against '
+            f'nothing. Capture the pristine checkpoint with --record-routing on the SAME suite',
+            next_command=_relocate_capture_line('.base'), rows=base['rows'])
+    layers, footprint_source = _relocate_footprint(args.footprint)
+    _relocate_footprint_in_artifact(layers, edited['routed_layers'], footprint_source)
+    try:
+        from .expertmass import mass_report
+    except ImportError as error:
+        if 'expertmass' not in str(getattr(error, 'name', '') or error):
+            raise
+        raise RelocateRefused(
+            'RELOCATE_INPUT',
+            'jdewitt.expertmass is not importable in this tree, so the aggregation half of '
+            'this report does not exist here: the surface (schema, refusals, next lines) is '
+            'installed, the numbers are not. Nothing was aggregated and no expert is reported. '
+            'Capture records written with --record-routing keep this command runnable the day '
+            'that module lands; there is no extra to install',
+            next_command=edited_line) from error
+    try:
+        body = mass_report(edited['row_dicts'], footprint=layers or None,
+                           base_rows=base['row_dicts'])
+    except RelocateRefused:
+        raise
+    except Exception as error:
+        # The aggregator's own typed refusal is carried through verbatim, so an agent
+        # branches on one vocabulary instead of reading INPUT_ERROR for a refusal that
+        # names the condition (`never returns zeros for unmeasured mass`). Its class
+        # already prefixes the code to the message, so the doubled prefix is stripped
+        # here rather than printed twice in the envelope a caller reads.
+        code = getattr(error, 'code', None)
+        if isinstance(code, str) and code:
+            message = str(error)
+            if message.startswith(f'{code}: '):
+                message = message[len(code) + 2:]
+            raise RelocateRefused(code, message, next_command=edited_line) from error
+        raise
+    problems = _relocate_body_problems(body)
+    if problems:
+        raise RelocateRefused(
+            'RELOCATE_INPUT',
+            'the aggregator (jdewitt.expertmass) returned a document this command cannot '
+            'publish: ' + '; '.join(problems) + '. A drift between that module and this CLI '
+            'is a build fact, not a model result, so nothing is printed',
+            next_command=edited_line)
+    document = dict(body)
+    document['command'] = 'relocate'
+    document['ok'] = True
+    document['inputs'] = {
+        'base': {key: value for key, value in base.items() if key != 'row_dicts'},
+        'edited': {key: value for key, value in edited.items() if key != 'row_dicts'},
+        'footprint': {'flag': None if args.footprint is None else str(args.footprint),
+                      'source': footprint_source, 'layers': layers},
+        'suite_matched': sorted({str(row.get('prompt_id')) for row in edited['row_dicts']
+                                 if row.get('prompt_id') is not None}) ==
+                         sorted({str(row.get('prompt_id')) for row in base['row_dicts']
+                                 if row.get('prompt_id') is not None}),
+        'note': 'both halves were captured on the same suite ids when suite_matched is true; '
+                'a pair that is not matched compares two populations, so read delta_vs_base '
+                'as a difference of prompts as well as of checkpoints',
+    }
+    echoed = document.get('footprint')
+    if not isinstance(echoed, dict):
+        document['footprint'] = {'layers': layers, 'source': footprint_source}
+    else:
+        echoed.setdefault('source', footprint_source)
+        if 'layers' not in echoed:
+            echoed['layers'] = layers
+        echoed['requested'] = document['inputs']['footprint']
+    document['decision'], document['next'] = _relocate_decision(
+        document, Path(str(args.base)), Path(str(args.edited)), args.out, footprint_source)
+    if args.out is not None:
+        # The path is set BEFORE the write, and the dumper is the one the CLI prints
+        # with, so the file and stdout are the same bytes: a saved report that differs
+        # from the printed one is not evidence of the run that printed it.
+        from .answers import atomic_text
+        document['out'] = str(args.out)
+        atomic_text(args.out, json.dumps(document, indent=2, allow_nan=False) + '\n')
+    return document
+
+
 def build_parser():
     """Construct the full argparse tree without importing any command's runtime.
 
@@ -1840,6 +2230,11 @@ def build_parser():
     rep.add_argument('--board',nargs='+',required=True,type=Path,help='board report JSON (or labels-only sidecar); several boards need a `jdewitt pareto` report among them so the frontier is the JSON\'s own')
     rep.add_argument('--search',type=Path,default=None,help='`jdewitt search` report JSON: adds the per-layer warm-start scores and the trial table')
     rep.add_argument('--out',type=Path,required=True,help='HTML path (written whole, one file)')
+    reloc=sub.add_parser('relocate',help='Did the edit remove refusal, or move it? Attribute per-expert refusal mass from two capture records files: split it inside vs outside the edit footprint, rank the experts that rose and fell against the baseline, give the concentration curve (how few experts hold half the mass) and say what no edit could have reached. CPU-only: two records files in, one JSON out, no model, no GPU, no server, no generated token')
+    reloc.add_argument('--base',type=Path,required=True,help='capture records .pt of the PRISTINE checkpoint: the baseline every delta_vs_base, direction and riser is measured against. Its rows must carry routing records too (capture --record-routing on the same suite), or the command refuses RELOCATE_BASE_MISSING rather than reporting an unmeasured delta as flat')
+    reloc.add_argument('--edited',type=Path,required=True,help='capture records .pt of the EDITED checkpoint, captured on the same suite and layers as --base; its rows must carry the routing record V1 added or the command refuses RELOCATE_ROUTING_UNMEASURED, because an unmeasured expert is never reported as an expert with zero mass')
+    reloc.add_argument('--footprint',default=None,metavar='LAYERS|AXIS',help="the edit footprint the inside/outside split is computed against: a layer spec ('12,14-16') or a validated per-expert axis .json/.npz, whose own coverage names the layers it reaches. A layer that no routed row covers refuses RELOCATE_FOOTPRINT_NOT_IN_ARTIFACT instead of counting as outside; omitted, every routed layer is outside and the report says so")
+    reloc.add_argument('--out',type=Path,default=None,help='also write the one JSON document here (atomic, indent=2, byte-identical to stdout); the report names it under `out` and its verify line points at it, so a saved report stays checkable against the published schema')
     plan=sub.add_parser('plan',help='Editable YAML edit recipes: write/check/show one plan, or stack two onto one edit (layers, strength, rank, per-kind weights, target, method variants) validated against the layout registry; no model loads')
     plan_sub=plan.add_subparsers(dest='plan_command',required=True)
     pwrite=plan_sub.add_parser('write',help='Write a starter plan YAML for an architecture and print it; refuses an existing output path')
@@ -3036,6 +3431,11 @@ def main():
         elif args.command=='board':
             from .board import board_command
             result=board_command(args)
+        elif args.command=='relocate':
+            # The one surface half of the per-expert lane: the report builder owns the
+            # operands, the four refusals and the envelope, and imports
+            # `jdewitt.expertmass` lazily so `commands`/`schemas`/`--help` stay bare.
+            result=_relocate_report(args)
         elif args.command=='screen':
             from .scorers import screen_command
             result=screen_command(args)
