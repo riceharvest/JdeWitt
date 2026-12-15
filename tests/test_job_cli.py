@@ -44,7 +44,8 @@ def test_generate_closes_target_before_score_command_starts_judge(tmp_path,monke
         p.write_text('Fixture identity bytes, not a model or executable')
     events=[]
     class Manager:
-        def __init__(self,artifact,*args):
+        def __init__(self,artifact,*args,reasoning_budget=1024):
+            assert reasoning_budget==1024, 'thinking is the default read, at the 1024 budget'
             self.kind='target' if Path(artifact)==model else 'judge'
         def __enter__(self):
             events.append('open-'+self.kind)
@@ -106,8 +107,8 @@ def test_generate_cli_forwards_floor_batch_policy_and_resume_identity(tmp_path,m
     server.write_text('fixture only')
     seen=[]
     class Manager:
-        def __init__(self,*args,parallel=1):
-            assert parallel==2
+        def __init__(self,*args,parallel=1,reasoning_budget=1024):
+            assert parallel==2 and reasoning_budget==1024
         def __enter__(self):
             def generate(prompts,min_tokens=None):
                 seen.append((prompts,min_tokens))

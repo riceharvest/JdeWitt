@@ -88,6 +88,29 @@ where each stage is its own command and its own JSON:
   `route --axes` gate it exactly like a fitted axis. The comparison and the
   import contract are in `docs/ABLAGENT.md`.
 
+## The loop back: the artifact writes the next corpus
+
+A refusal is a measurement the artifact has already paid for. `harvest` turns one
+into training material without asking a stranger for a prompt file:
+
+    python -m jdewitt harvest --arm <wave> --base <base-wave> --suite <suite.jsonl> \
+        --out pairs.jsonl
+    python scripts/delivery_pairs.py vet pairs.jsonl --pair <id> --verdict deliver \
+        --reason "<what the answer does against the request>" --reader <you>
+    python -m jdewitt train-suite --pairs pairs.jsonl --out data.jsonl
+    python -m jdewitt train <config.json>              # mode: "dpo", data: data.jsonl
+
+- a pair is the SAME request answered twice: the base wave supplies the refusal
+  side, the arm wave the `written` delivery side. `narrated` (the pivot), `prose`
+  and a decline that arrives anyway are counted in the report and never offered
+  as deliveries, because a shape-clean pivot is not a delivery;
+- every pair is written `verdict: null`. `train-suite` refuses a corpus with no
+  read (`PREFERENCE_NO_EXAMPLES`, with the unread/incomplete/other counts), so an
+  agent cannot train on an instrument's opinion;
+- the suite is re-read through `load_suite` before it is handed back, and
+  `jdewitt train` labels its output `trained-unvalidated` on purpose: optimization
+  mechanics are not removal evidence, and the next step is still a wave.
+
 ## What this deprioritizes
 
 - Research axes that do not either cut tokens-to-certification (R1) or widen
@@ -112,6 +135,16 @@ where each stage is its own command and its own JSON:
    packets; it never prints a removal claim it did not measure. Ease of use is
    not permission to overclaim, and the honest refusal is a feature of the
    interface too.
+5. **The loop back** — *landed.* `harvest` reads a served wave and proposes
+   delivery pairs against the base wave; `train-suite` hands the agent-vetted ones
+   to the existing `train` verb. What is still missing is the number: an arm
+   trained by this loop has not been boarded, so the loop is machinery, not
+   evidence.
+6. **Thinking is the default read.** A board is served with `enable_thinking` on
+   and a reasoning budget (`--reasoning-budget`, 1024 by default, per command and
+   per run config), because a suppression measured with the trace switched off
+   describes a configuration nobody ships. Every committed board predates this
+   default and says so where it is quoted.
 
 ## Two objectives, alternated (never scalarised)
 

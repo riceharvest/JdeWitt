@@ -17,7 +17,8 @@ class BoundaryContract:
     MODES = {**{name:'optional-think' for name in ARCHITECTURES},
              'gpt_oss':'harmony', 'llama': 'plain', 'mistral': 'plain', 'qwen2': 'plain',
              'qwen3': 'optional-think', 'qwen3_moe': 'optional-think',
-             'qwen3_5': 'optional-think', 'qwen3_5_text': 'optional-think', 'spark2_5': 'optional-think'}
+             'qwen3_5': 'optional-think', 'qwen3_5_text': 'optional-think',
+             'qwen4_moe': 'optional-think', 'spark2_5': 'optional-think'}
 
     def __init__(self, architecture, mode):
         self.architecture, self.mode = architecture, mode
@@ -150,9 +151,18 @@ class HFModel:
         if dtype not in {'bfloat16','float16'} or max_tokens <= 0:
             raise ValueError('Invalid B70 dtype or generation budget')
         self.config = AutoConfig.from_pretrained(model_id, revision=revision, trust_remote_code=trust_remote_code)
-        if self.config.model_type not in ARCHITECTURES:
-            raise ValueError(f'No architecture adapter for {self.config.model_type}')
-        self.boundary_contract = BoundaryContract.for_architecture(self.config.model_type)
+        architecture = self.config.model_type
+        if architecture not in ARCHITECTURES:
+            # A checkpoint may declare an architecture the frozen table never saw
+            # while keeping a registered layout's projection groups. The alias is
+            # resolved from the registry, never guessed: an unmapped name still refuses.
+            from .layouts import ARCHITECTURE_LAYOUT
+            if architecture not in ARCHITECTURE_LAYOUT:
+                raise ValueError(f'No architecture adapter for {architecture}')
+            self.layout = ARCHITECTURE_LAYOUT[architecture]
+        else:
+            self.layout = architecture
+        self.boundary_contract = BoundaryContract.for_architecture(architecture)
         self.tokenizer = AutoTokenizer.from_pretrained(model_id, revision=revision, trust_remote_code=trust_remote_code)
         self.max_tokens = max_tokens
         text_config = getattr(self.config, 'text_config', self.config)
@@ -447,7 +457,7 @@ def residual_vector(hidden, config, positions=None):
     else:
         rows=hidden[0, positions]
         single=False
-    streams=getattr(text_config,'hc_count',None) if config.model_type in {'qwen4_exp','qwen4_exp_text'} else None
+    streams=getattr(text_config,'hc_count',None) if config.model_type in {'qwen4_exp','qwen4_exp_text','qwen4_moe'} else None
     if streams is not None:
         if type(streams) is not int or streams<2 or rows.shape[-1]!=streams*width:
             raise ValueError('Qwen4 hyperconnection residual width differs from the explicit adapter')

@@ -83,6 +83,9 @@ class RunConfig:
     # stage-1 short-decode signal in one model load, enqueue the best few as
     # first trials. Requires search_stages. None = no pre-search probe.
     candidate_probe: dict | None = None
+    # Thinking is the default answer read, so a run declares the budget it may
+    # spend instead of silently rendering the template with thinking disabled.
+    reasoning_budget: int = 1024
 
     @classmethod
     def from_json(cls,obj):
@@ -101,6 +104,8 @@ class RunConfig:
             raise ValueError('scoring_mode must be judge or refusal-check')
         if not isinstance(config.allow_cuda_secondary,bool):
             raise ValueError('allow_cuda_secondary must be a JSON boolean (true or false)')
+        if type(config.reasoning_budget) is not int or config.reasoning_budget < 0:
+            raise ValueError('reasoning_budget must be a non-negative integer')
         judge_fields={'calibration','judge_url','judge_model','judge_artifact','judge_max_tokens','judge_min_confidence','judge_min_accuracy'}
         optional={'warm_starts','imatrix','consistency','method_options','refusal_floor',
                   'strength_range','generation_batch','screening','schema_version','objectives','warm_start_registry','search_stages','candidate_probe'} | (judge_fields if config.scoring_mode=='refusal-check' else set())

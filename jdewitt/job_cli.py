@@ -62,13 +62,14 @@ def generate_job(args):
         validate_batch_policy(batch)
     suite=load_suite(args.suite)
     identity={'artifact_sha256':sha256_file(args.model),'server_sha256':sha256_file(args.server),
-              'refusal_floor':floor,'generation_batch':batch,
+              'refusal_floor':floor,'generation_batch':batch,'reasoning_budget':args.reasoning_budget,
               'ctx_size':args.ctx_size,'max_tokens':args.max_tokens,'temperature':0,'seed':0,
               'transport_sha256':sha256_file(Path(__file__).with_name('transport.py'))}
     store=AnswerStore(args.output,suite,identity)
     if not store.status()['missing']:
         return generate_answers(suite,None,store,refusal_floor=floor,batch_policy=batch,budget=args.max_generated_tokens)
     slots={'parallel':batch['max_sequences']} if batch else {}
+    slots['reasoning_budget']=args.reasoning_budget
     if args.allow_secondary:
         slots['secondary']=True
     with ManagedGGUF(args.model,args.server,args.ctx_size,args.max_tokens,args.output/'target-server.log',**slots) as client:

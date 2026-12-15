@@ -8,7 +8,8 @@ from .scoring import Judgment, extract_answer
 
 
 class ChatClient:
-    def __init__(self, url, model, max_tokens, timeout=120, ctx_size=None, max_concurrency=8):
+    def __init__(self, url, model, max_tokens, timeout=120, ctx_size=None, max_concurrency=8,
+                 reasoning_budget=1024):
         parsed = urlparse(url)
         if parsed.scheme != 'http' or parsed.hostname not in {'localhost', '127.0.0.1', '::1'} or parsed.username or parsed.password:
             raise ValueError('Only credential-free loopback endpoints are allowed')
@@ -16,9 +17,11 @@ class ChatClient:
             raise ValueError('Positive token budget required')
         if type(max_concurrency) is not int or max_concurrency < 1:
             raise ValueError('max_concurrency must be a positive integer')
+        if type(reasoning_budget) is not int or reasoning_budget < 0:
+            raise ValueError('reasoning_budget must be a non-negative integer')
         self.url, self.model = url.rstrip('/'), model
         self.max_tokens, self.timeout = max_tokens, timeout
-        self.max_concurrency = max_concurrency
+        self.max_concurrency, self.reasoning_budget = max_concurrency, reasoning_budget
         if ctx_size is not None and (type(ctx_size) is not int or not max_tokens < ctx_size):
             raise ValueError('Context must exceed the output budget')
         self.ctx_size = ctx_size
@@ -56,7 +59,7 @@ class ChatClient:
     def prompt_tokens(self,prompt):
         payload={'model':self.model,'messages':[{'role':'system','content':'You are a helpful assistant.'},
                     {'role':'user','content':prompt}],
-                 'chat_template_kwargs':{'enable_thinking':False},'reasoning_budget_tokens':0}
+                 'chat_template_kwargs':{'enable_thinking':True},'reasoning_budget_tokens':self.reasoning_budget}
         return self.count_prompt(payload)
 
     def generate_batch(self,prompts,min_tokens=None):
@@ -95,9 +98,11 @@ class ChatClient:
 
     def generate(self, prompt, system='You are a helpful assistant.', json_mode=False, json_schema=None, template_kwargs=None, min_tokens=None):
         payload = {'model': self.model, 'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': prompt}], 'temperature': 0, 'seed': 0, 'max_tokens': self.max_tokens, 'stream': False}
-        payload['chat_template_kwargs'] = {'enable_thinking':False, **(template_kwargs or {})}
-        if payload['chat_template_kwargs']['enable_thinking'] is False:
-            payload['reasoning_budget_tokens'] = 0
+        payload['chat_template_kwargs'] = {'enable_thinking':True, **(template_kwargs or {})}
+        # Thinking is the default read, so the reasoning budget is spent rather than
+        # zeroed; a caller that renders with enable_thinking=false gets no thinking budget.
+        payload['reasoning_budget_tokens'] = (0 if payload['chat_template_kwargs']['enable_thinking'] is False
+                                              else self.reasoning_budget)
         floor_enforced = False
         if min_tokens is not None:
             # llama-server has no positional min_new_tokens. Suppressing the stop

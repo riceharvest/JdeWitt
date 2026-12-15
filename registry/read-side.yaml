@@ -210,6 +210,9 @@ layouts:
     - qwen3_5_moe_text
     - qwen4_exp
     - qwen4_exp_text
+    # the shipped Qwen4 MoE checkpoint's own model_type; same hybrid linear/full
+    # stack and the same four projection groups as qwen4_exp
+    - qwen4_moe
     gguf_architectures:
     - qwen3next
     - qwen35

@@ -220,11 +220,24 @@ def target_groups(spec, edit_targets):
     return groups
 
 
+def layout_for_architecture(model_type):
+    """Registered layout for an architecture name, resolving a registry alias.
+
+    A checkpoint can declare an architecture the frozen table never saw while
+    keeping a registered layout's projection groups; the alias comes from the
+    registry (``read-side.yaml``), never from the name. An unmapped name refuses.
+    """
+    if model_type in ARCHITECTURES:
+        return model_type
+    from .layouts import ARCHITECTURE_LAYOUT
+    if model_type in ARCHITECTURE_LAYOUT:
+        return ARCHITECTURE_LAYOUT[model_type]
+    raise ValueError(f'No architecture adapter for {model_type!r}')
+
+
 def discover_targets(model, edit_targets='writeback'):
     model_type = model.config.model_type
-    if model_type not in ARCHITECTURES:
-        raise ValueError(f'No architecture adapter for {model_type!r}')
-    spec = ARCHITECTURES[model_type]
+    spec = ARCHITECTURES[layout_for_architecture(model_type)]
     layers = None
     layers_path = None
     for candidate in spec['layers']:
@@ -296,7 +309,8 @@ class Editor:
             parent = get_path(model, parent_path)
             if isinstance(module, nn.Parameter):
                 from torch.nn.utils import parametrize
-                adapter = AblatedTensor(module, rank, ARCHITECTURES[model.config.model_type]['fused_transposed'])
+                adapter = AblatedTensor(module, rank,
+                                        ARCHITECTURES[layout_for_architecture(model.config.model_type)]['fused_transposed'])
                 adapter.source_key = full
                 parametrize.register_parametrization(parent, name, adapter)
             else:

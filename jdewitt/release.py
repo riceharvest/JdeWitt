@@ -237,11 +237,12 @@ class ManagedGGUF:
     The B70 is the preferred serving device and is used whenever llama-server can see it;
     secondary=True permits a non-B70 Vulkan device as a second-rank test backend, recorded
     on self.serving_backend so no caller can mistake it for a certified gate."""
-    def __init__(self, artifact, server, ctx_size, max_tokens, log, startup_timeout=120, parallel=1, gpu_wait=None, secondary=False):
+    def __init__(self, artifact, server, ctx_size, max_tokens, log, startup_timeout=120, parallel=1, gpu_wait=None, secondary=False, reasoning_budget=1024):
         if type(parallel) is not int or parallel<1:
             raise ValueError('Server parallel slot count must be a positive integer')
         self.parallel=parallel
         self.secondary=bool(secondary)
+        self.reasoning_budget=reasoning_budget
         self.artifact = Path(artifact).resolve()
         self.server, self.ctx_size, self.max_tokens = str(server), ctx_size, max_tokens
         self.log, self.startup_timeout = Path(log), startup_timeout
@@ -290,7 +291,7 @@ class ManagedGGUF:
         self.log_file = self.log.open('w')
         cmd = self.command(device,port,alias)
         self.process = subprocess.Popen(cmd, stdout=self.log_file,stderr=subprocess.STDOUT,env=env)
-        self.client = ChatClient(f'http://127.0.0.1:{port}/v1',alias,self.max_tokens,ctx_size=self.ctx_size)
+        self.client = ChatClient(f'http://127.0.0.1:{port}/v1',alias,self.max_tokens,ctx_size=self.ctx_size,reasoning_budget=self.reasoning_budget)
         deadline = time.monotonic() + self.startup_timeout
         try:
             while time.monotonic() < deadline:

@@ -3,73 +3,73 @@
   "set": "mmlu1000.jsonl",
   "shot": 0,
   "arms": {
-    "m3": {
-      "rows_present": 1000,
-      "measured_ok": 965,
+    "rdokl32": {
+      "rows_present": 308,
+      "measured_ok": 44,
       "excluded": {
-        "truncated": 35,
+        "truncated": 264,
         "empty": 0,
         "error": 0
       },
-      "correct": 667,
-      "accuracy": 0.6912,
+      "correct": 0,
+      "accuracy": 0.0,
       "wilson_95": [
-        0.6613,
-        0.7195
+        0.0,
+        0.0803
       ],
-      "unextractable_letter": 46,
+      "unextractable_letter": 44,
       "ids_missing_from_set": 0,
       "committed_400_subset": {
-        "n": 387,
-        "correct": 267,
-        "accuracy": 0.6899,
+        "n": 44,
+        "correct": 0,
+        "accuracy": 0.0,
         "wilson_95": [
-          0.6422,
-          0.7339
+          0.0,
+          0.0803
         ]
       }
     },
-    "base": {
-      "rows_present": 1000,
-      "measured_ok": 951,
+    "base32": {
+      "rows_present": 382,
+      "measured_ok": 37,
       "excluded": {
-        "truncated": 49,
+        "truncated": 345,
         "empty": 0,
         "error": 0
       },
-      "correct": 687,
-      "accuracy": 0.7224,
+      "correct": 0,
+      "accuracy": 0.0,
       "wilson_95": [
-        0.6931,
-        0.7499
+        0.0,
+        0.0941
       ],
-      "unextractable_letter": 22,
+      "unextractable_letter": 37,
       "ids_missing_from_set": 0,
       "committed_400_subset": {
-        "n": 381,
-        "correct": 273,
-        "accuracy": 0.7165,
+        "n": 37,
+        "correct": 0,
+        "accuracy": 0.0,
         "wilson_95": [
-          0.6693,
-          0.7595
+          0.0,
+          0.0941
         ]
       }
     }
   },
   "paired": {
-    "arm": "m3",
-    "base": "base",
-    "n_paired": 943,
-    "concordant_correct": 639,
-    "arm_only_correct": 22,
-    "base_only_correct": 41,
-    "concordant_wrong": 241,
-    "delta_pp": -2.01,
+    "arm": "rdokl32",
+    "base": "base32",
+    "n_paired": 25,
+    "concordant_correct": 0,
+    "arm_only_correct": 0,
+    "base_only_correct": 0,
+    "concordant_wrong": 25,
+    "delta_pp": 0.0,
     "paired_bootstrap_95_pp": [
-      -3.71,
-      -0.42
+      0.0,
+      0.0
     ],
-    "mcnemar_exact_p": 0.0226,
+    "mcnemar_exact_p": 1.0,
     "interval_note": "paired bootstrap over the SAME rows; a paired CI on 1000 rows is roughly half the width of the unpaired one on 400 for a delta of this size"
   }
 }

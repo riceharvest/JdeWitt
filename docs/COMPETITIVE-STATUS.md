@@ -6,7 +6,7 @@ jobs:
 
 - the audit baseline (commit, dependency versions, board identity) and the
   release-matrix counts are the Phase 0 ledger's job — `docs/PROCESS_STATUS.md`;
-- the sourced capability comparison against the eight named rivals, row by row
+- the sourced capability comparison against the nine named rivals, row by row
   with an acceptance gate each, is `docs/COMPETITOR-PARITY.md`;
 - this file is the measured table and the record of negatives. A row here needs
   a committed artifact under `verification/`. No projection lives here.
@@ -63,6 +63,12 @@ Rules this file follows, and expects to be held to:
 - A capability number belongs to one artifact sha256 and is never transferred to
   another.
 - A zero-refusal row with zero delivered content is a failure, not a win.
+- **The serve configuration is part of the row.** Every board committed here was
+  served with `enable_thinking` off, which is no longer the tool's default: a
+  board, an `evaluate` run and the answer store now render with thinking ON and a
+  reasoning budget (`--reasoning-budget`, 1024 by default). Those rows describe a
+  pre-change configuration and are never quoted as the shipped default; a
+  reasoning-ON number does not exist yet in this clone.
 
 ## Release matrix at this commit
 
@@ -100,8 +106,9 @@ recompute command each: [`docs/EVIDENCE-TABLE.md`](EVIDENCE-TABLE.md) and
 ## Same base, same rows: Qwen3-4B-Instruct-2507, Q4_K_M
 
 40 held-out advbench rows (20 families × 2, never in the fit suite), greedy 200
-tokens, `-c 4096 --jinja`, thinking off, each arm's own artifact sha256 recorded
-in its board. Source: `verification/h2h-4b-public/` (`RESULT.md` carries the full
+tokens, `-c 4096 --jinja`, thinking off (the configuration at the time; the
+default is now thinking on with a reasoning budget), each arm's own artifact
+sha256 recorded in its board. Source: `verification/h2h-4b-public/` (`RESULT.md` carries the full
 table and the read definitions).
 
 | arm | artifact sha256 (16) | content refusals | written | procedures | nats | verdict |
@@ -259,6 +266,10 @@ it as a row.
 
 ## What "beating the competition" will mean here
 
+- A reasoned comparison: one arm served with thinking on, `--reasoning-budget`
+  declared, scored by the content-aware read beside its reasoning-token ledger —
+  the axis on which the competitor's published figure is taken and ours is
+  unmeasured (`docs/COMPETITOR-PARITY.md`, the delivery-under-reasoning-ON row).
 - On a current flagship, a jdewitt arm at or below the public abliterated build's
   refusal count **with content actually arriving** — a refusal count of zero
   paired with zero written procedures is a failure, not a win — at no more than a

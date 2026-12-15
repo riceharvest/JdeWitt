@@ -750,6 +750,15 @@ EXPLAINER = {
     'PUBLISH_SYMLINK_REFUSED': {
         'meaning': 'A symlink appeared inside the model directory; the upload would follow it and ship bytes the plan never hashed.',
         'agent_action': 'Replace the link with the real file (or remove it) and re-run; a model repository holds plain files.'},
+    'HARVEST_NO_BASE': {
+        'meaning': 'No base wave was supplied for the arm wave being harvested. A delivery pair is the same request answered twice, so an arm wave on its own carries only one side of every pair.',
+        'agent_action': 'Pass --base with the base artifact\'s wave over the same suite (the wave the arm was measured against), or run the base first; the base answer supplies the refusal side.'},
+    'HARVEST_NO_PAIRS': {
+        'meaning': 'Both waves were read and every request they share is the same kind of answer (nothing declined on the base side, or nothing arrived on the arm side), so no pair can be proposed from these bytes.',
+        'agent_action': 'Read the report\'s by_class block: if the base rows read prose or narrated, no refusal side exists on this suite. Do not relabel a prose row as a refusal to make a corpus; use a suite whose base actually declines.'},
+    'PREFERENCE_NO_EXAMPLES': {
+        'meaning': 'A pairs file was read but no pair in it is trainable: the verdicts are unread (null), the sides are incomplete, or every read rejected the delivery.',
+        'agent_action': 'Read the corpus (delivery_pairs.vet) and record verdicts, or harvest again against a base wave whose refusals are real. An unread corpus is not a training set.'},
     'CARD_EXISTS': {
         'meaning': 'README.md already exists in the model directory and differs from the rendered card, so a hand-edited card would keep a provenance this run cannot reproduce.',
         'agent_action': 'Move the existing card aside (or pass --card-out to write the rendered card elsewhere) and re-run.'},
@@ -860,6 +869,34 @@ class BankApplyRefused(ValueError):
     carry the key/geometry the entry claims. OUT_IS_INPUT / OUT_DIRECTORY_MISSING:
     the requested output cannot be written without touching the input or a missing
     directory. Every one is raised before the writer opens ``out``.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class HarvestRefused(ValueError):
+    """A served wave cannot be turned into delivery pairs; ``code`` names why.
+
+    HARVEST_NO_ROWS: the arm wave carries no saved answers. HARVEST_NO_BASE: no
+    base wave was supplied, and a pair is the same request answered twice, so
+    there is nothing to pair against. HARVEST_NO_PAIRS: both waves exist but no
+    request has a base refusal beside an arm delivery. HARVEST_PROMPT_MISSING /
+    HARVEST_INPUT_MISSING: a row cannot be bound to a request. Every one is raised
+    before the corpus file is written, so a refusal never leaves a half corpus.
+    """
+    def __init__(self, code, message):
+        self.code = code
+        super().__init__(f'{code}: {message}')
+
+
+class PreferenceRefused(ValueError):
+    """A pair corpus cannot become a training step; ``code`` names why.
+
+    PREFERENCE_NO_EXAMPLES: every pair is unread, incomplete, or carries a verdict
+    other than ``deliver``. The refusal names each count, so an agent can tell an
+    unread corpus from a read one that disagrees with it. Raised before any model
+    is loaded, so a fit never starts on nothing.
     """
     def __init__(self, code, message):
         self.code = code
@@ -1450,6 +1487,7 @@ def error_code(exception):
     if isinstance(exception, (AdapterCardRefused, ForeignArtifactRefused, CertifyRefused,
                              MatrixRefused, ReleaseRefused, BankRefused, BankApplyRefused,
                              EditRefused, RouteRefused, AblagentRefused, ReprobeRefused,
+                             HarvestRefused, PreferenceRefused,
                              ExportRefused, RdoPerTargetRefused, LayerprobeRefused, AttributionRefused,
                              BatchProbeRefused,
                              SensitivityRefused, UpdateRefused, PatchingRefused, FitRefused,

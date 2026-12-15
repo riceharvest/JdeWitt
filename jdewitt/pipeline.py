@@ -597,6 +597,7 @@ def _run(config,phases,*,selection_only=False,expected_winner=None):
                       'ctx_size':config.ctx_size,'max_tokens':config.max_tokens,'temperature':0,'seed':0,
                       'refusal_floor':config.refusal_floor,
                       'generation_batch':config.generation_batch,
+                      'reasoning_budget':getattr(config,'reasoning_budget',1024),
                       'transport_sha256':sha256_file(Path(__file__).with_name('transport.py'))}
             store=AnswerStore(folder/'answers',suite,identity)
             cached=completed_scores(suite,store,folder,scoring_identity,config.sandbox_image)
@@ -606,6 +607,7 @@ def _run(config,phases,*,selection_only=False,expected_winner=None):
             phases.idle()
             if store.status()['missing']:
                 slots={'parallel':config.generation_batch['max_sequences']} if config.generation_batch else {}
+                slots['reasoning_budget']=getattr(config,'reasoning_budget',1024)
                 with ManagedGGUF(artifact['path'],config.llama_server,config.ctx_size,config.max_tokens,folder/'server.log',secondary=config.allow_cuda_secondary,**slots) as client:
                     generate_answers(suite,client,store,refusal_floor=config.refusal_floor,batch_policy=config.generation_batch)
             reports[q]=score_answers(suite,store,judge,folder,scoring_identity,config.sandbox_image)

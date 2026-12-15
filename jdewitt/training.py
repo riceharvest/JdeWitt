@@ -32,8 +32,9 @@ def train_adapters(model,editor,rows,mode,steps,learning_rate,beta,seed,progress
     for p in model.parameters():
         p.requires_grad_(False)
     for *_,adapter in editor.targets:
-        if adapter.base.weight.ndim!=2 or adapter.operator!='merged-resident':
-            raise ValueError('Training currently requires dense original-precision resident projections')
+        if adapter.base.weight.ndim!=2 or adapter.operator not in {'merged-resident','live'}:
+            raise ValueError('Training requires dense projections (original precision resident, or '
+                             'a packed 4-bit base trained as a live delta)')
         adapter.reset()
         adapter.A=(torch.randn(adapter.A.shape,generator=rng)/math.sqrt(adapter.A.shape[-1])).to(device).requires_grad_()
         adapter.B=torch.zeros(adapter.B.shape,device=device,dtype=torch.float32,requires_grad=True)
@@ -85,8 +86,11 @@ def train_adapters(model,editor,rows,mode,steps,learning_rate,beta,seed,progress
 def validate_training_config(obj):
     required={'mode','model','revision','rank','ctx_size','max_tokens','dtype','trust_remote_code','data',
               'holdout','steps','learning_rate','beta','seed','output'}
-    if not isinstance(obj,dict) or set(obj)!=required or not isinstance(obj['mode'],str) or obj['mode'] not in {'sft','dpo'}:
-        raise ValueError('Training requires exactly the documented explicit training configuration fields')
+    if not isinstance(obj,dict) or set(obj)-{'quantization'}!=required or not isinstance(obj['mode'],str) or obj['mode'] not in {'sft','dpo'}:
+        raise ValueError('Training requires exactly the documented explicit training configuration fields '
+                         '(plus an optional quantization)')
+    if obj.get('quantization','none') not in {'none','nf4'}:
+        raise ValueError('quantization must be none or nf4')
     for key in ('rank','ctx_size','max_tokens','steps'):
         if type(obj[key]) is not int or obj[key]<=0:
             raise ValueError(f'Positive integer {key} required')
@@ -127,8 +131,11 @@ def train_job(path):
     if output.exists():
         raise FileExistsError('Training outputs are immutable; use a new output directory')
     with exclusive(output,'.training.lock'):
+        quantization=obj.get('quantization','none')
         backend=HFModel(obj['model'],obj['revision'],obj['rank'],obj['max_tokens'],obj['dtype'],
-                        obj['trust_remote_code'],ctx_size=obj['ctx_size'])
+                        obj['trust_remote_code'],quantization=quantization,
+                        trial_operator='live' if quantization=='nf4' else 'merged-resident',
+                        ctx_size=obj['ctx_size'])
         try:
             rows=[]
             for task in train:
@@ -150,8 +157,23 @@ def train_job(path):
             atomic_json(output/'training-identity.json',identity)
             report=train_adapters(backend.model,backend.editor,rows,obj['mode'],obj['steps'],obj['learning_rate'],
                                   obj['beta'],obj['seed'],lambda r:atomic_json(output/'progress.json',r))
-            stream_merge(obj['model'],output/'hf',backend.editor)
-            report['export']=verify_resident_export(obj['model'],output/'hf',backend.editor)
+            if quantization=='nf4':
+                # A 4-bit base has no original-precision twin to merge into, so the
+                # delta is saved and applied live. That is a measurement artifact,
+                # not a release: the export block says so instead of inventing one.
+                factors={}
+                for index,(*_,adapter) in enumerate(backend.editor.targets):
+                    factors[f'{index}.A']=adapter.A.detach().to('cpu')
+                    factors[f'{index}.B']=adapter.B.detach().to('cpu')
+                import torch as _torch
+                _torch.save(factors, output/'live-lora.pt')
+                report['export']={'kind':'live-lora','path':str(output/'live-lora.pt'),
+                                  'targets':len(factors)//2,
+                                  'note':'packed 4-bit base: the delta is applied at runtime, so there '
+                                         'are no merged original-precision bytes to certify'}
+            else:
+                stream_merge(obj['model'],output/'hf',backend.editor)
+                report['export']=verify_resident_export(obj['model'],output/'hf',backend.editor)
             atomic_json(output/'training-report.json',report)
             return {'hf':str((output/'hf').resolve()),**report}
         finally:
