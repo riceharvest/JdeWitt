@@ -54,6 +54,7 @@ import numpy as np
 
 from . import bank as bank_module
 from .errors import BankApplyRefused
+from .nextsteps import cli_line
 from .registry import RegistryError, _verify_meta, load_plan, unbundle_plan
 from .storage import file_digest
 
@@ -116,7 +117,7 @@ def _ladder(edit, key):
 
 
 def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, skipped=(),
-                      codec_device=None):
+                      allow_inverted_strength=False, codec_device=None):
     """Pick the storage type: the first the entry allows whose probe clears the floor.
 
     The probe runs the SAME codec the writer will use (``preview_edit`` with
@@ -149,6 +150,7 @@ def _select_edit_type(gguf, groups, probes, ladder, edit_type, min_cos, space, s
                 continue
             reading = preview_edit(str(gguf), {name: (group['axis'][name], space) for name in names},
                                    names=names, scale=group['scale'], target_type=kind,
+                                   allow_inversion=allow_inverted_strength,
                                    device=codec_device)
             rows.extend(reading['tensors'])
         if not rows:
@@ -252,7 +254,17 @@ def _build_edits(resolved, basis, plan_rows, strength_scale):
             edits[name] = (vector, space)
             axis[name] = vector
             scales[name] = strength[kind]
-    return edits, scales, axis, strength, layer_rows, space
+    # A bank entry's strength is the same coefficient the writer subtracts, so an entry
+    # whose strength is above 1 per unit axis INVERTS the direction: the shipped 4B entry
+    # (strength 1.5, basis rows of norm 1.0) applies a factor of -0.5 while every cosine
+    # gate passes. Computed here, after every axis is known, and reported per kind.
+    from .ggufio import along_axis_factor
+    factors = {}
+    for kind, names in resolved['targets'].items():
+        norms = [np.asarray(axis[name], dtype=np.float32) for name in names]
+        factors[kind] = min((along_axis_factor(strength[kind], row) for row in norms),
+                            default=None)
+    return edits, scales, axis, strength, layer_rows, space, factors
 
 
 def _stored_fingerprint(path):
@@ -299,7 +311,15 @@ def _already_applied(resolved, entry, gguf, out, stored, plan_key, meta, install
         'bank': {'dir': str(resolved['bank']), 'entry': entry['key'], 'base': entry['base'],
                  'bundle': {'file': resolved['bundle']['file'],
                             'sha256': resolved['bundle']['sha256'],
-                            'verified': resolved['bundle']['verified'],
+                            # The producer's field, by its own name: `bank.resolve()`
+                            # returns `registry.bundle_report()`, which states the digest
+                            # check as `digest_verified` and refuses a mismatch before
+                            # this line is reached. `verified` was the pre-rename key from
+                            # the writer branch that was never landed with it, so reading
+                            # it raised KeyError; a `.get()` here would have reported an
+                            # unverified bundle instead of failing, which is the one thing
+                            # this field may not do.
+                            'verified': resolved['bundle']['digest_verified'],
                             'plan_key': plan_key,
                             'plan_meta_digest': meta.get('meta_digest'),
                             'payload_sha256': meta.get('payload_sha256'),
@@ -347,7 +367,7 @@ def _already_applied(resolved, entry, gguf, out, stored, plan_key, meta, install
                        'config and a judge wave, and this command has no model',
             'no_op': 'the file already carries this entry; use the pristine base to '
                      're-measure the delivered edit'},
-        'next': [f'jdewitt gguf-inspect {out}',
+        'next': [cli_line('gguf-inspect', out),
                  '# re-run on the PRISTINE artifact to measure the delivered edit again'],
     }
 
@@ -381,7 +401,7 @@ def _probe_names(resolved):
 
 
 def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=1.0,
-               codec_device='cpu'):
+               allow_inverted_strength=False, codec_device='cpu'):
     """Apply one bank entry to ``gguf`` and write ``out``; returns the one report.
 
     Every refusal happens before the writer opens ``out``, so a refused run never
@@ -422,8 +442,25 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
         plan = loaded['plan']
         basis = np.asarray(plan['basis'].detach().float().cpu().numpy(), dtype=np.float32)
         plan_rows = _plan_rows(plan, plan_key)
-        edits, scales, axis, strength, layer_rows, space = _build_edits(
+        edits, scales, axis, strength, layer_rows, space, factors = _build_edits(
             resolved, basis, plan_rows, strength_scale)
+
+        # THE GATE. A factor below zero means this entry's strength INVERTS the
+        # direction it is supposed to remove, and every cosine/retention reading after it
+        # would still pass (they depend on |factor|). Refuse before the codec probe and
+        # the writer, unless the caller asked for an over-ablation by name.
+        inverted = {kind: round(value, 6) for kind, value in factors.items()
+                    if value is not None and value < 0}
+        if inverted and not allow_inverted_strength:
+            raise BankApplyRefused(
+                'SCALE_INVERTS',
+                f'entry {entry["key"]!r} applies strength {strength} (its per-kind strength '
+                f'times --strength-scale {strength_scale:g}), which puts the along-axis factor '
+                f'at {inverted} - negative, so the edit would INVERT the direction it says it '
+                f'removes instead of removing it. cos and drift cannot catch this: they depend '
+                f'on the factor\'s magnitude, not its sign. Nothing was written. Use '
+                f'--strength-scale to bring the strength to 1.0 (factor 0 = full removal) or '
+                f'--allow-inverted-strength if an over-ablation is what the entry means.')
 
         # Already applied? The artifact carries its own edit fingerprint, and checked
         # BEFORE the codec probe and the writer: cos cannot see a double application
@@ -459,7 +496,9 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
         ladder, skipped = _ladder(resolved['edit'], entry['key'])
         selection = _select_edit_type(gguf, groups, probes, ladder, edit_type,
                                       float(resolved['edit'].get('min_cos') or 0.95), space,
-                                      skipped, codec_device=codec_device)
+                                      skipped,
+                                      allow_inverted_strength=allow_inverted_strength,
+                                      codec_device=codec_device)
         chosen = selection['chosen']
 
         temp_path = out.with_name(f'{out.name}.partial-{os.getpid()}')
@@ -467,6 +506,7 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
             rewrite = rewrite_with_edits(str(gguf), str(temp_path), edits, scales=scales,
                                          axis_space=space, edit_type=chosen,
                                          verify_untouched=True, repair=repair,
+                                         allow_inversion=allow_inverted_strength,
                                          device=codec_device)
             os.replace(temp_path, out)
         finally:
@@ -480,6 +520,7 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
             continue
         measured = compare_edit(str(gguf), str(out), {name: edits[name] for name in names},
                                 names=names, scale=strength[kind], renormalize=renorm,
+                                allow_inversion=allow_inverted_strength,
                                 device=codec_device)
         snrs = [row['snr'] for row in measured['tensors'] if row.get('snr') is not None]
         delivered_by_kind[kind] = {'min_cos': measured['min_cos'],
@@ -513,7 +554,15 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
                  'base': entry['base'],
                  'bundle': {'file': resolved['bundle']['file'],
                             'sha256': resolved['bundle']['sha256'],
-                            'verified': resolved['bundle']['verified'],
+                            # The producer's field, by its own name: `bank.resolve()`
+                            # returns `registry.bundle_report()`, which states the digest
+                            # check as `digest_verified` and refuses a mismatch before
+                            # this line is reached. `verified` was the pre-rename key from
+                            # the writer branch that was never landed with it, so reading
+                            # it raised KeyError; a `.get()` here would have reported an
+                            # unverified bundle instead of failing, which is the one thing
+                            # this field may not do.
+                            'verified': resolved['bundle']['digest_verified'],
                             'plan_key': plan_key,
                             'plan_meta_digest': meta.get('meta_digest'),
                             'payload_sha256': meta.get('payload_sha256'),
@@ -529,8 +578,14 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
                   'edit': resolved['edit'],
                   'strength': strength,
                   'strength_scale': float(strength_scale),
+                  'effective_along_axis_factor': {kind: (None if value is None else round(value, 6))
+                                                  for kind, value in factors.items()},
+                  'allow_inverted_strength': bool(allow_inverted_strength),
                   'strength_note': 'per-kind entry strength times --strength-scale; the writer '
-                                   'applies it per tensor, not as one flat number'},
+                                   'applies it per tensor, not as one flat number. '
+                                   'effective_along_axis_factor is 1 - strength for a unit axis: '
+                                   '1.0 leaves the direction, 0.0 removes it, and a NEGATIVE '
+                                   'value means the edit inverts it while cos still passes'},
         'footprint': {'first': int(resolved['footprint']['first']),
                       'last': int(resolved['footprint']['last']),
                       'fraction': resolved['footprint']['fraction'],
@@ -574,7 +629,7 @@ def bank_apply(bank_dir, entry_key, gguf, out, edit_type='auto', strength_scale=
             'untouched_bytes': 'verified by re-reading both files, not asserted',
             'determinism': 'same bank + same input bytes + same flags rewrite to the same '
                            'output sha256; the writer emits no timestamps or paths'},
-        'next': [f'jdewitt gguf-inspect {out}',
+        'next': [cli_line('gguf-inspect', out),
                  f'jdewitt gguf-tensor-diff {gguf} {out}  # only the named tensors may differ',
                  '# certify removal on the EDITED artifact with a real serve config; '
                  'this run measured codec fidelity only'],

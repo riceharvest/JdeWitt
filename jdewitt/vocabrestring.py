@@ -43,6 +43,7 @@ import json
 import time
 from pathlib import Path
 
+from .nextsteps import cli_line
 from .vocabconjugate import CONTEXTS, load_pairs, resolve_pairs
 from .vocabremap import (_merge_ranks, _portable_path, _sha256_file, detokenize,
                          piece_text, read_tokenizer, resolve, tokens_digest)
@@ -395,7 +396,7 @@ def vocab_restring(weights, table=None, out=None, apply=False, json_out=None):
                               'the read-back',
                               'the same retitle is global to the id: a denial token occurring mid-sentence is '
                               'retitled too, not only at the start of a response']},
-        'next': {'commands': [f'jdewitt gguf-inspect {_portable_path(out_path or weights)}'],
+        'next': {'commands': [cli_line('gguf-inspect', _portable_path(out_path or weights))],
                  'note': 'a behavioural reading needs a serve and stays gated'},
     }
 

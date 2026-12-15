@@ -438,6 +438,17 @@ WAIVED = {
 # in this ledger is a finding and fails the run: that is how an always-failing probe can
 # no longer sit in scripts/ invisible. Renaming or deleting one here is a deliberate act.
 KNOWN_UNREGISTERED = (
+    # Written on `repro/certify`, salvaged onto the landing without its producer, and it
+    # used to die at import (`from jdewitt.board import provenance_reasons`). The producer
+    # is landed now and the script runs, so what keeps it out of the table is its verdict,
+    # not its code: 37 of 42 committed boards claim a clears/refuses their record cannot
+    # support, so a `--check` row would be a permanent red for a data state. The row that
+    # covers the same rule today is `provenance_audit`. Add the row and re-record the
+    # boards together, or not at all.
+    'board_provenance_audit.py',
+    # Needs two operands (input, output): a comparison tool, not a self-running gate.
+    # tests/test_vocab_restring.py is what covers it.
+    'vocab_restring_check.py',
     'axis_audit.py',
     'bias_projection_check.py',
     'bigmodel_check.py',

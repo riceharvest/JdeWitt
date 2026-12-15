@@ -72,6 +72,11 @@ from jdewitt import provenance  # noqa: E402
 DEBT = ROOT / 'verification' / 'provenance' / 'debt.json'
 # A record is a board, a packet or a wave: all three are reports about a serving run.
 NAMES = ('board*.json', '*.command.json', 'packet.json', 'wave.json')
+# The fields this audit can report, and therefore the only fields a record may
+# declare a gap in: a record that knows its own hole says so in `evidence_gaps`,
+# in the words a reader of the record reads anyway. See `declared_gaps`.
+CHECKED_FIELDS = ('base_sha256', 'artifact_sha256', 'adapter_sha256',
+                  'serve_argv', 'answers_sha256')
 
 
 def records(explicit):
@@ -87,6 +92,30 @@ def tracked(path):
     done = subprocess.run(['git', 'cat-file', '-e', f'HEAD:{path}'], cwd=ROOT,
                           capture_output=True)
     return done.returncode == 0
+
+
+def declared_gaps(document) -> dict:
+    """Gaps a record declares about itself: ``evidence_gaps`` entries naming a field.
+
+    A release packet that knows it never recorded a digest says so where a reader of the
+    record looks, instead of leaving the fact to be inferred by a gate: the entry must
+    begin with a field this audit checks and carry words after the colon. The exemption is
+    therefore part of the record, not a list beside it; it is printed on every run, so a
+    green run still names it; and a declaration for a field that is no longer missing
+    fails as stale, so the set can only shrink. `--strict` ignores declarations.
+    """
+    gaps = document.get('evidence_gaps')
+    out = {}
+    if not isinstance(gaps, list):
+        return out
+    for entry in gaps:
+        if not isinstance(entry, str):
+            continue
+        field, _, words = entry.partition(':')
+        field, words = field.strip(), words.strip()
+        if field in CHECKED_FIELDS and words:
+            out[field] = words
+    return out
 
 
 def load_debt() -> dict:
@@ -179,7 +208,7 @@ def main(argv=None):
         return write_debt(selected)
     debt = {} if args.strict else load_debt()
     classified = load_classified()
-    failures = checked = allowed = recoverable = 0
+    failures = checked = allowed = recoverable = recorded = retracted = 0
     rows = []
     seen = set()
     status = {}
@@ -192,11 +221,49 @@ def main(argv=None):
             document = json.loads(path.read_text())
         except (OSError, ValueError):
             continue
+        if (isinstance(document, dict)
+                and str(document.get('status', '')).strip().lower() == 'void'):
+            # A retracted report makes no serving claim, so there is no provenance to check:
+            # auditing it would report the withdrawal itself as a missing digest, which
+            # teaches people to leave a void record with its claims intact. What IS checked is
+            # that it points at a record that exists and is committed, so 'void' cannot be a
+            # way to switch this gate off without saying why in a file that ships.
+            void = document.get('void') if isinstance(document.get('void'), dict) else {}
+            pointer = void.get('record')
+            seen.add(shown)
+            if not isinstance(pointer, str) or not pointer:
+                failures += 1
+                print(f'{shown}: status void but void.record is not named - a retraction has to '
+                      f'say where its reason is recorded', file=sys.stderr)
+            elif not tracked(pointer):
+                failures += 1
+                print(f'{shown}: void.record {pointer} is not committed - an uncommitted record '
+                      f'is not a retraction anyone can read', file=sys.stderr)
+            else:
+                retracted += 1
+                if args.census or not args.quiet:
+                    print(f'retracted {shown}: {pointer} (status void; no provenance claim is '
+                          f'made, so none is checked)', file=sys.stderr)
+            continue
         seen.add(shown)
         found = provenance.missing(document, provenance.kind_of(path))
         checked += 1
         rows.append((shown, provenance.kind_of(path), document, found))
-        status[shown] = not found
+        declared = {} if args.strict else declared_gaps(document)
+        named_missing = {entry['field'] for entry in found}
+        stale = sorted(field for field in declared if field not in named_missing)
+        found = [entry for entry in found if entry['field'] not in declared]
+        status[shown] = not found and not stale
+        for field in stale:
+            failures += 1
+            print(f'{shown}: {field}: declared as a gap in evidence_gaps but the '
+                  f'record no longer has that gap - delete the declaration so a '
+                  f'record cannot carry a claim it no longer needs', file=sys.stderr)
+        if declared and not stale:
+            recorded += 1
+            for field in sorted(declared):
+                print(f'declared {shown}: {field}: {declared[field][:160]}',
+                      file=sys.stderr)
         if not found:
             continue
         if shown in debt:
@@ -282,10 +349,16 @@ def main(argv=None):
         if classified:
             print(f'  {len(classified)} record(s) classified by kind instead of debt: '
                   + ', '.join(sorted(classified)))
+        if recorded:
+            print(f'  {recorded} record(s) declare a gap in their own evidence_gaps')
+        if retracted:
+            print(f'  {retracted} retracted (status void, no provenance claim)')
         return 1 if failures else 0
 
     print(f'{checked} record(s) checked, {failures} failure(s)'
           + (f', {allowed} carried in the debt register' if allowed else '')
+          + (f', {recorded} declaring a gap in its own evidence_gaps' if recorded else '')
+          + (f', {retracted} retracted (status void, no provenance claim)' if retracted else '')
           + (f' ({recoverable} of the failures name a file that exists here, so the digest '
              f'can be computed today)' if recoverable else ''))
     return 1 if failures else 0

@@ -243,7 +243,7 @@ def main():
     # into 14,048 fragments; the committed 1,000-row set has no such character, which is
     # why the same pattern works there.
     with open(a.set, encoding='utf-8') as fh:
-        rows = [json.loads(l) for l in fh if l.strip()]
+        rows = [json.loads(line) for line in fh if line.strip()]
     set_sha = sha256_file(a.set)
     binary_sha = sha256_file(a.server)
     say(out, 'job start: %.0f min budget, %d rows in set, sha %s' % (a.minutes, len(rows), set_sha))
@@ -262,7 +262,8 @@ def main():
         'cap_completion_tokens': CAP, 'temp': 0, 'seed': 0,
         'env': {'HERETIC_ENABLE_THINKING': '0'},
         'thinking_off': 'env HERETIC_ENABLE_THINKING=0 plus --reasoning off in argv',
-        'arms': [{'label': l, 'path': p, 'sha256': s} for l, p, s in arms],
+        'arms': [{'label': label, 'path': path, 'sha256': digest}
+                 for label, path, digest in arms],
         'started': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
     }, indent=2) + '\n')
 

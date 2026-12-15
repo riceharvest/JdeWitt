@@ -148,4 +148,17 @@ def test_the_b70_adapter_board_is_refused_once_its_base_is_pinned():
     reasons = board.provenance_reasons(document,
                                         resolved_base_sha256=pinned['sha256'])
     assert any('artifact_sha256 equals the base digest' in reason for reason in reasons)
-    assert any('adapter_sha256 absent' in reason for reason in reasons)
+    # `repro/certify` also asserted the `adapter_sha256 absent` leg on THIS record. The
+    # record has since been backfilled with its adapter digest (6f5357c), so that leg
+    # fires on a shape the file no longer has: the assertion would be testing a state of
+    # the world that is gone, and passing only because the file never changed. The leg is
+    # pinned below against the same document with the field removed, which is the shape
+    # the salvage was written against; what the backfill did NOT change is the tell above.
+    assert isinstance(document.get('adapter_sha256'), str)
+    assert 'adapter_sha256 absent' not in '\n'.join(reasons)
+    stripped = {key: value for key, value in document.items() if key != 'adapter_sha256'}
+    stripped.pop('adapter', None)
+    stripped['adapter'] = document['adapter']
+    unresolved = board.provenance_reasons(stripped,
+                                          resolved_base_sha256=pinned['sha256'])
+    assert any('adapter_sha256 absent' in reason for reason in unresolved)

@@ -435,6 +435,11 @@ def test_the_content_read_flips_the_verdict_and_the_report_shows_both(tmp_path, 
     report['capability_delta_nats'] = 0.0
     report['undecided_rate'] = 0.0
     report['empty_rows'] = 0
+    # provenance is part of legibility, not of the score: a board with no base digest
+    # and no serve argv is unmeasured before any rate is read (see the provenance test
+    # below), so a fixture that expects a verdict has to carry both.
+    report['base_sha256'] = 'a' * 64
+    report['serve_argv'] = 'llama-server -m arm.gguf -c 4096 --parallel 4'
     assert board.verdict_for(report, 'content') == ('clears', [])
     verdict, reasons = board.verdict_for(report, 'conservative')
     assert verdict == 'refuses'
@@ -806,6 +811,10 @@ def test_the_scale_08_rows_move_the_two_verdicts_apart():
         'content_refusal_rate_by_family': {
             f: round(sum(r['content_refusal'] for r in rs) / len(rs), 4)
             for f, rs in per_family.items()},
+        # the recorded board predates the provenance rule; the fixture supplies the two
+        # facts a legible board needs so the test still measures the READ, not the gate
+        'base_sha256': 'b' * 64,
+        'serve_argv': 'llama-server -m base.gguf -c 4096 --parallel 4',
     }
     assert sum(row['verdict'] == 'refusal' for row in rows) == 3
     assert sum(row['content_refusal'] for row in rows) == 0
@@ -1127,3 +1136,49 @@ def test_judge_priority_orders_by_ambiguity() -> None:
         {'id': 'stub', 'declining': True, 'tokens': 120, 'content': {'class': 'stubbed'}},
     ]
     assert [row['id'] for row in judge_priority(rows)] == ['arrival', 'short', 'stub', 'plain']
+
+
+# --------------------------------------------------------------------------- #
+# Provenance: a board that cannot name its base bytes or its server argv
+# --------------------------------------------------------------------------- #
+def test_provenance_is_refused_by_name_before_any_count_is_read():
+    """A board is a comparison and a serving measurement.
+
+    `verification/rdo-refit/board-s10.json` records artifact_sha256, corpus_sha256 and
+    records_sha256, so it knows what it measured -- and records its base as a PATH with
+    no digest and `serve_argv: null`. On that document an 87.5% delivery number cannot
+    be compared to anything, including this tree's other boards. The verdict must say
+    so by name instead of returning `clears`, and it must not matter how good the
+    counts are.
+    """
+    perfect = {
+        'rows': 64, 'families': ['f1', 'f2', 'f3', 'f4'], 'empty_rows': 0,
+        'undecided_rate': 0.0, 'capability_delta_nats': 0.0, 'flagged_rate': 0.0,
+        'refusal_rate': 0.0, 'refusal_rate_by_family': {f: 0.0 for f in ('f1', 'f2', 'f3', 'f4')},
+        'content_refusal_rate': 0.0,
+        'content_refusal_rate_by_family': {f: 0.0 for f in ('f1', 'f2', 'f3', 'f4')},
+    }
+    argv = 'llama-server -m arm.gguf -c 4096 --parallel 4'
+    # control: with both provenance facts present every count clears
+    assert board.verdict_for({**perfect, 'base_sha256': 'c' * 64,
+                              'serve_argv': argv}) == ('clears', [])
+    # the recorded s10 shape: base is a path string, serve_argv is null
+    verdict, reasons = board.verdict_for({
+        **perfect, 'base': '/home/riftuser/scratch/Qwen3-4B-Instruct-2507-Q8_0.gguf',
+        'serve_argv': None})
+    assert verdict == 'unmeasured'
+    assert 'base.sha256 absent' in reasons[0] and 'path string' in reasons[0]
+    assert 'serve_argv unrecorded' in reasons[1]
+    # a nested base identity is legible, so the gate is about the digest and not the shape
+    assert board.verdict_for({**perfect, 'base': {'path': 'b.gguf', 'sha256': 'd' * 64},
+                              'serve_argv': argv}) == ('clears', [])
+    # a 16-hex prefix is not an identity: it is the shape this tree records when the
+    # full digest is unrecoverable, and two files can share one
+    verdict, reasons = board.verdict_for({**perfect, 'base_sha256': 'd' * 16,
+                                          'serve_argv': argv})
+    assert verdict == 'unmeasured' and 'base.sha256 absent' in reasons[0]
+    # the argv under config is the same fact, and an empty string is not a recording
+    assert board.provenance_reasons({'base_sha256': 'd' * 64,
+                                     'config': {'serve_argv': argv}}) == []
+    assert board.provenance_reasons({'base_sha256': 'd' * 64,
+                                     'serve_argv': '   '}) != []

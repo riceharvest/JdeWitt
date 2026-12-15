@@ -146,7 +146,8 @@ def test_family_only_on_bad_rows_keeps_the_contrast():
 def test_only_two_label_families_are_centered():
     records = _toy_records(families=['a', 'b'])
     # family 'c' carries bad rows only
-    extra = [(m, l) for m, l in _toy_records(families=['c'], seed=5) if m['label'] == 'bad']
+    extra = [(m, label) for m, label in _toy_records(families=['c'], seed=5)
+             if m['label'] == 'bad']
     _, report = rdo.fit_records(records + extra, holdout='none', steps=30)
     assert report['centering'] == 'family'
     assert report['centered_families'] == ['a', 'b']
