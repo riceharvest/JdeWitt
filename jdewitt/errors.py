@@ -1124,6 +1124,12 @@ EXPLAINER = {
     'METHOD_UNMEASURED': {
         'meaning': '--require-capability was asked for and the capability matrix carries no row for this method, so nothing in this tree says the method is verified for an artifact. Nothing was dispatched.',
         'agent_action': 'Drop --require-capability to run the row and read its own refusal, or contribute the matrix row with its evidence. A gate that assumed a yes would be worse than no gate.'},
+    'METHOD_NO_DISPATCH': {
+        'meaning': 'A catalogue row declared a door KIND that this build has no dispatcher for, so the report printed the door and dispatched nothing. The row, its reachable_by and its needs are still in the document; only the run did not happen.',
+        'agent_action': 'This is a wiring gap in the build, not an operand you got wrong: use the reachable_by command the report prints (it is the door the row declares and it can be run by hand), and file the missing kind with the installer of this tree. Nothing was written.'},
+    'METHOD_CHAIN_DOC_UNSPLICEABLE': {
+        'meaning': '`methods --chain --write-doc PATH` was pointed at a page it cannot splice the generated chain into: PATH is not a file, or it carries no BEGIN/END CHAIN marker pair. Nothing was written.',
+        'agent_action': 'Point --write-doc at the page that carries the block (docs/AGENT-FIRST.md ships both markers), or add the two marker comments exactly as `methods --chain` prints them under chain.markers, and re-run. The block between them is generated: edit outside it, never inside it.'},
     'CAPABILITY_MATRIX_MISSING': {
         'meaning': '--require-capability was asked for and jdewitt/assets/capability-matrix.json is not in this tree. The absence is a typed refusal rather than a crash or a silent yes.',
         'agent_action': 'Run without --require-capability (the report still says `capability.present: false`), or install the artifact that carries the matrix. No capability is inferred from its absence.'},
@@ -1145,6 +1151,15 @@ class MethodDispatchRefused(ValueError):
     METHOD_UNMEASURED / CAPABILITY_MATRIX_MISSING: `--require-capability` was asked for and
     there is no matrix row (or no matrix) to stand on. A capability the tool does not have
     is never inferred from a missing file.
+    METHOD_NO_DISPATCH: a row declared a door KIND with no dispatcher branch here. It is a
+    wiring gap in the build, so the code says so instead of blaming the operand, and the
+    printed `reachable_by` is still the command to run by hand.
+    METHOD_CHAIN_DOC_UNSPLICEABLE: `--write-doc` was pointed at a page that cannot take the
+    generated block (not a file, or no marker pair). `INPUT_ERROR` would have been the
+    generic code here and it is the WRONG one: its published remedy is "fix the operand",
+    and this remedy is "point the flag at a page that carries the markers". Borrowing it
+    would make `explain-error INPUT_ERROR` answer wrongly for every family that already
+    uses it, which is the drift `scripts/code_registry_check.py` exists to catch.
     """
 
     def __init__(self, code, message, next_command=None):

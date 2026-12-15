@@ -873,23 +873,39 @@ def chain_report(parser):
         steps.append(dict(row, placeholders=placeholders(row['command']),
                           problems=problems))
     return {'ok': not failures, 'steps': steps, 'failures': failures,
+            # The two markers `--write-doc` splices between, published so the refusal above
+            # can tell a reader what to add instead of describing it in prose.
+            'markers': {'begin': CHAIN_BEGIN, 'end': CHAIN_END},
             'rule': 'every step is a verb this build ships, in the module form of this '
                     'interpreter; a step that does not parse fails the gate'}
 
 
 def write_chain_doc(path, parser=None):
-    """Splice the generated chain into a page between its markers; idempotent."""
+    """Splice the generated chain into a page between its markers; idempotent.
+
+    Both ways this can fail are ONE subject — the page cannot take the generated block — so
+    they carry one code, `METHOD_CHAIN_DOC_UNSPLICEABLE`, and not the generic `INPUT_ERROR`.
+    `INPUT_ERROR` is a published name with a published remedy ("fix the operand"), and a
+    splice failure has a different one (point the flag at a page that carries the markers);
+    borrowing the generic code would make `explain-error INPUT_ERROR` answer wrongly for
+    every other family that uses it. `chain_report` publishes the two markers so the remedy
+    is copyable rather than recollected.
+    """
     from .errors import MethodDispatchRefused
     target = Path(path)
     if not target.is_file():
-        raise MethodDispatchRefused('INPUT_ERROR',
-                                    f'{target} is not a file, so there is no page to render into')
+        raise MethodDispatchRefused(
+            'METHOD_CHAIN_DOC_UNSPLICEABLE',
+            f'{target} is not a file, so there is no page to splice the generated chain into; '
+            f'nothing was written. Point --write-doc at the page that carries the block '
+            f'(docs/AGENT-FIRST.md ships it), or create it with the two markers')
     text = target.read_text(encoding='utf-8')
     if CHAIN_BEGIN not in text or CHAIN_END not in text:
         raise MethodDispatchRefused(
-            'INPUT_ERROR',
+            'METHOD_CHAIN_DOC_UNSPLICEABLE',
             f'{target} carries no {CHAIN_BEGIN!r} ... {CHAIN_END!r} block, so a splice has no '
-            f'safe target; add the two markers and re-run')
+            f'safe target and nothing was written; add the two marker comments '
+            f'(`methods --chain` prints both under chain.markers) and re-run')
     head, _, rest = text.partition(CHAIN_BEGIN)
     _, _, tail = rest.partition(CHAIN_END)
     rendered = CHAIN_BEGIN + '\n' + render_chain_markdown() + CHAIN_END

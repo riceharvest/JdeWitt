@@ -51,7 +51,14 @@ from jdewitt.errors import EXPLAINER, error_code  # noqa: E402
 
 # Lane-owned prefixes: a code that starts with one of these must be REGISTERED, because a
 # lane that owns a prefix is telling readers `explain-error CODE` will answer.
-OWNED_PREFIXES = ('RELOCATE_', 'EXPERT_MASS_', 'ROUTING_', 'REABLATE_')
+#
+# `METHOD_` was added with the dispatch verb's lane: its seven codes were already in
+# EXPLAINER, but an unowned prefix is a promise nobody checks, so the next METHOD_ literal
+# written anywhere in the package would have degraded to INPUT_ERROR in the envelope. The
+# prefix is what keeps `method`'s refusals named rather than generic (see
+# METHOD_CHAIN_DOC_UNSPLICEABLE, which exists because INPUT_ERROR was the wrong name for a
+# doc-splice failure).
+OWNED_PREFIXES = ('RELOCATE_', 'EXPERT_MASS_', 'ROUTING_', 'REABLATE_', 'METHOD_')
 
 # One literal, more than one legitimate vocabulary. Each row states WHO may raise it and
 # WHY sharing is honest — one meaning, one remedy, whichever module raised it. A vocabulary

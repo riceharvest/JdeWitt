@@ -415,6 +415,7 @@ def test_every_code_this_verb_can_emit_is_explained():
     from jdewitt.errors import EXPLAINER
     for code in ('METHOD_UNKNOWN', 'METHOD_NOT_REACHABLE', 'METHOD_NEEDS_UNMET',
                  'METHOD_OPERAND_MISSING', 'METHOD_DISPATCH_FAILED', 'METHOD_UNMEASURED',
+                 'METHOD_NO_DISPATCH', 'METHOD_CHAIN_DOC_UNSPLICEABLE',
                  'CAPABILITY_MATRIX_MISSING'):
         assert code in EXPLAINER, code
         assert EXPLAINER[code]['agent_action'], code
@@ -452,8 +453,43 @@ def test_write_doc_refuses_a_page_without_markers(tmp_path):
     from jdewitt.errors import MethodDispatchRefused
     with pytest.raises(MethodDispatchRefused) as refused:
         write_chain_doc(page, parser())
-    assert refused.value.code == 'INPUT_ERROR'
+    assert refused.value.code == 'METHOD_CHAIN_DOC_UNSPLICEABLE'
     assert page.read_text() == '# no markers here\n', 'a refusal writes nothing'
+
+
+def test_both_splice_failures_share_one_registered_code(tmp_path):
+    """A missing page and a marker-less page are ONE subject, and not `INPUT_ERROR`.
+
+    `INPUT_ERROR` is published with its own remedy ("fix the operand") and eight families
+    already raise it; borrowing it here would make `explain-error INPUT_ERROR` answer
+    wrongly for all of them (scripts/code_registry_check.py `one_name_one_meaning`).
+    """
+    from jdewitt.dispatch import write_chain_doc
+    from jdewitt.errors import EXPLAINER, MethodDispatchRefused
+    codes = set()
+    for target in (tmp_path / 'absent.md', tmp_path / 'page.md'):
+        if target.name == 'page.md':
+            target.write_text('# no markers here\n')
+        with pytest.raises(MethodDispatchRefused) as refused:
+            write_chain_doc(target, parser())
+        codes.add(refused.value.code)
+    assert codes == {'METHOD_CHAIN_DOC_UNSPLICEABLE'}, codes
+    assert 'INPUT_ERROR' not in codes
+    # registered, explained, and its remedy names what to add rather than restating the error
+    row = EXPLAINER['METHOD_CHAIN_DOC_UNSPLICEABLE']
+    assert row['agent_action'] and 'marker' in row['agent_action']
+    from jdewitt.errors import explain_error, error_code
+    assert error_code(MethodDispatchRefused('METHOD_CHAIN_DOC_UNSPLICEABLE', 'x')) \
+        == 'METHOD_CHAIN_DOC_UNSPLICEABLE'
+    assert explain_error('METHOD_CHAIN_DOC_UNSPLICEABLE')['agent_action'] == row['agent_action']
+
+
+def test_the_chain_report_publishes_the_markers_the_refusal_names():
+    """The remedy is copyable: `methods --chain` prints the two markers it splices between."""
+    from jdewitt.dispatch import CHAIN_BEGIN, CHAIN_END, chain_report
+    markers = chain_report(parser())['markers']
+    assert markers == {'begin': CHAIN_BEGIN, 'end': CHAIN_END}
+    assert 'CHAIN' in markers['begin'] and 'CHAIN' in markers['end']
 
 
 def test_write_doc_is_idempotent_on_the_real_page():
