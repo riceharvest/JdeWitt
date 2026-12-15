@@ -763,7 +763,8 @@ def _entry_view(resolved):
 
 def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
               hub=None, root=None, apply=None, shards=1, call=None,
-              shard_seconds_cap=120.0, spend_budget=240.0):
+              shard_seconds_cap=120.0, spend_budget=240.0,
+              allow_inverted_strength=False):
     """Run one visitor request end to end, or refuse it with one typed code.
 
     The order is the roadmap's: coverage from the header only, then the licence
@@ -828,7 +829,8 @@ def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
                                 workspace_root, job_id, started, apply,
                                 shards=shards, call=call,
                                 shard_seconds_cap=shard_seconds_cap,
-                                spend_budget=spend_budget)
+                                spend_budget=spend_budget,
+                                allow_inverted_strength=allow_inverted_strength)
             finally:
                 shutil.rmtree(workspace, ignore_errors=True)
                 result['workspace_deleted'] = not workspace.exists()
@@ -838,7 +840,8 @@ def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
 
 
 def _run_job(result, refuse, bank_path, hub, workspace, workspace_root, job_id, started,
-             apply=None, *, shards=1, call=None, shard_seconds_cap=120.0, spend_budget=240.0):
+             apply=None, *, shards=1, call=None, shard_seconds_cap=120.0, spend_budget=240.0,
+             allow_inverted_strength=False):
     from . import bank as bank_module
     from .bank import BankRefused
     from .errors import BankApplyRefused
@@ -933,7 +936,18 @@ def _run_job(result, refuse, bank_path, hub, workspace, workspace_root, job_id, 
     step_at = time.monotonic()
     edited = workspace / 'edited.gguf'
     from .bank_apply import bank_apply
-    runner = apply or bank_apply
+    if apply is None:
+        # An entry whose strength puts the along-axis factor below zero INVERTS the direction
+        # it says it removes. The loop refuses it (bank_apply's own SCALE_INVERTS) rather than
+        # ship a mirrored model whose cosine still passes, and a caller that means an
+        # over-ablation says so by name here. A caller that supplies its own `apply` keeps
+        # its own decision.
+        def runner(*arguments, **keywords):
+            return bank_apply(*arguments,
+                              allow_inverted_strength=allow_inverted_strength,
+                              **keywords)
+    else:
+        runner = apply
     try:
         if int(shards or 1) > 1:
             report = runner(bank_path, resolved['entry']['key'], input_path, edited,
