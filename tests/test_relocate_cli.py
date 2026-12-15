@@ -31,6 +31,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -432,28 +433,24 @@ def test_the_deferred_refusal_class_keeps_its_code(monkeypatch):
     assert errors.error_code(FileNotFoundError('x')) == 'FILE_NOT_FOUND'
 
 
-def test_routing_codes_match_the_routing_lanes_own_table():
-    """R3 for @routcap: the shared table is a COPY of `jdewitt.routing`'s authority.
+def test_the_code_registry_gate_passes_and_knows_the_lane_tables():
+    """R3/R7 for the whole registry: one name, one meaning, and the lane tables agree.
 
-    That module is another lane's file and is not on every branch, so the copy in
-    `errors.EXPLAINER` cannot be generated from it at import time (errors.py must stay
-    numpy-free for `commands`/`--help`). The drift guard is this test: whenever
-    `jdewitt.routing` is importable, its declared note codes and mine must be the same
-    set, and the eighteen record-validator diagnostics must be reachable through the one
-    raiseable code that stands for all of them.
+    The comparison itself lives in `scripts/code_registry_check.py` (and is a gate_all
+    row) because it covers every lane, not only this one; the test runs it so a drift
+    fails in `pytest_ratchet` too. A lane that is not on this branch is reported as
+    absent rather than skipped silently.
     """
-    routing = pytest.importorskip('jdewitt.routing')
-    from jdewitt.errors import EXPLAINER
-
-    notes = {code for code in (getattr(routing, 'NOTE_MEANINGS', {}) or {})
-             if code.startswith('ROUTING_')}
-    validators = {code for code in (getattr(routing, 'VALIDATOR_CODES', {}) or {})
-                  if code.startswith('ROUTING_')}
-    published = {code for code in EXPLAINER if code.startswith('ROUTING_')}
-    assert notes, 'routing declares no note codes, so this guard would pass vacuously'
-    assert published - {'ROUTING_RECORD_INVALID'} == notes, sorted(published ^ notes)
-    if validators:
-        assert 'ROUTING_RECORD_INVALID' in published, sorted(validators)
+    out = Path(tempfile.mkdtemp(prefix='registry-check-')) / 'registry.json'
+    result = subprocess.run([sys.executable, 'scripts/code_registry_check.py', '--json', str(out)],
+                            cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    report = json.loads(out.read_text())
+    assert report['ok'] is True and not report['failures']
+    checks = {row['check']: row for row in report['checks']}
+    for name in ('one_name_one_meaning', 'lane_prefixes_are_registered', 'lane_tables_agree'):
+        assert checks[name]['ok'] is True, (name, checks[name]['facts'])
+    assert report['registry']['codes'] >= 279
 
 
 def test_the_routing_refusal_class_keeps_its_code():

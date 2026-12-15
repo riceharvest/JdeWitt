@@ -955,6 +955,92 @@ EXPLAINER = {
     # `jdewitt.routing` is importable, so the copy cannot drift silently. The eight RAISE
     # codes are refusal conditions and `RoutingRefused` carries them; the four `note` rows
     # are readings a record can ship (routing_note.code) that are not failures at all.
+    # The loop lane's vocabulary (@reablate, ruling R7). Every name is distinct and
+    # REABLATE_-prefixed because the loop was reusing `BAD_FIELD` (published as a PLAN-field
+    # code whose remedy is "run plan check") and `NO_AXIS` (already emitted at
+    # gguf_native.py:666): a reused name hands a reader the remedy for a file this flow
+    # never has. The authority for the meanings is `jdewitt/reablate.py` REFUSALS /
+    # MISSING / WARNINGS, and scripts/code_registry_check.py compares the two sets, so
+    # this copy cannot drift. The four WARNINGS rows are report labels, not exceptions.
+    'REABLATE_BAD_SCHEMA': {
+        'meaning': 'REFUSAL. the loop document does not declare jdewitt-reablate-loop-v1, or its stages are not the four steps in order. Missing operand: the loop document schema / stage order.',
+        'agent_action': 'Fix the loop document: it must declare jdewitt-reablate-loop-v1 with the four stages in order (read `docs/REABLATE.md` §2 for the shape). A stage order that is not the sequence is a different experiment, not a loop.'},
+    'REABLATE_BAD_FIELD': {
+        'meaning': 'REFUSAL. a loop, axis, repair, serve or mass field is outside the documented set the loader will not silently drop. Missing operand: the first undocumented field name.',
+        'agent_action': 'Remove or correct the named field. The loader refuses an undocumented field instead of dropping it, because a silently dropped operand is a step that did not do what the document says.'},
+    'REABLATE_NO_BASE': {
+        'meaning': 'REFUSAL. the loop names no artifact to start from, so stage 1 has no operand. Missing operand: base.path.',
+        'agent_action': 'Supply the artifact the loop starts from (`base.path`, and its sha256 if the boards are to be comparable).'},
+    'REABLATE_NO_AXIS': {
+        'meaning': 'REFUSAL. the loop names no axis (or no scale on it), so stage 2 cannot edit and stage 4 cannot re-apply it. Missing operand: axis (or axis.scale).',
+        'agent_action': 'Supply the axis file the two edit stages re-apply, with its `scale`; without one there is no re-ablation to read.'},
+    'REABLATE_NO_REPAIR': {
+        'meaning': 'REFUSAL. the repair stage declares neither a repair command nor a scaffold, so stage 3 has no operand. Missing operand: repair.alpha.',
+        'agent_action': 'Declare the repair stage (a repair command with `alpha`, or an explicit scaffold). A loop with no repair stage cannot ask whether the repair reinstated refusal.'},
+    'REABLATE_NO_SERVED_MODEL': {
+        'meaning': 'REFUSAL. no board operands were supplied, so no stage can be measured; the sequence is a scaffold until one is. Missing operand: serve.records.',
+        'agent_action': 'Supply the serve operands and one board report per stage, or read this loop as a SCAFFOLD: it names the commands and measures nothing, which is not a result.'},
+    'REABLATE_BOARD_MISSING': {
+        'meaning': 'REFUSAL. a required stage board report was not supplied (or its file does not exist). Missing operand: the stage board report path.',
+        'agent_action': 'Point the stage at the board report `board` wrote for that artifact; a missing report is unmeasured, never a zero delta.'},
+    'REABLATE_BOARD_UNREADABLE': {
+        'meaning': 'REFUSAL. a supplied board lacks a key this loop reads, or is not a board report at all. Missing operand: the first board key this module reads.',
+        'agent_action': 'Re-run `board` for that stage (or point at the right file). The message names the first key this loop reads, so the fix is the report, not the loop.'},
+    'REABLATE_BOARD_UNMEASURED': {
+        'meaning': "REFUSAL. a supplied board's own verdict is `unmeasured`, so its rate cannot witness a change. Missing operand: a measured board.",
+        'agent_action': 'Measure that stage: a board whose own verdict is unmeasured cannot witness a change, and the loop will not infer one from it.'},
+    'REABLATE_NOT_COMPARABLE': {
+        'meaning': 'REFUSAL. two boards differ on classifier sha, base sha, families, rows, tokens, contract or artifact identity. Missing operand: the field that differs across stages.',
+        'agent_action': 'Compare boards of the same classifier sha, families, rows and tokens, on artifacts from the same chain. The message names the field that differs; two populations are not a loop result.'},
+    'REABLATE_CHAIN_BROKEN': {
+        'meaning': "REFUSAL. a stage board's artifact sha is not the sha the loop declares for that stage. Missing operand: the stage artifact the board scored.",
+        'agent_action': 'Fix the loop so each stage boards the artifact the previous stage wrote (stage k consumes stage k-1). The message names the stage and the sha it expected.'},
+    'REABLATE_CHAIN_ARTIFACT_UNCHANGED': {
+        'meaning': 'REFUSAL. two stages report the same artifact sha, so a write did not happen or the wrong file was boarded. Missing operand: one write between the two stages.',
+        'agent_action': 'Check that the edit actually wrote: two stages boarding the same sha means one write did not happen, so the sequence measured nothing between them.'},
+    'REABLATE_AXIS_MISMATCH': {
+        'meaning': 'REFUSAL. the two edit stages do not name the same axis: this is no longer a re-application of one axis. Missing operand: the first axis field that differs between stages 2 and 4.',
+        'agent_action': 'Re-apply the SAME axis file in stage 2 and stage 4 (byte-identical). A different axis makes the second drop a second edit, and the reinstatement reading is void.'},
+    'REABLATE_REPAIR_IS_AN_EDIT': {
+        'meaning': 'REFUSAL. the repair stage declares an axis, so it re-applies directions and is a second edit, not a repair. Missing operand: repair.axis (remove it).',
+        'agent_action': 'Remove `repair.axis`: a repair that re-applies directions is a second edit. Use the repair/scaffold path (see `docs/EXIT-REPAIR.md`), then re-apply the axis in stage 4.'},
+    'REABLATE_SCAFFOLD_NOT_MEASUREMENT': {
+        'meaning': 'REFUSAL. a stage is a scaffold: it names what would be run and measures nothing. Missing operand: repair.alpha and a served model.',
+        'agent_action': 'Supply `repair.alpha` and a served model so the stage measures; a scaffold is a plan, and a plan is never reported as a result.'},
+    'REABLATE_READS_DISAGREE': {
+        'meaning': 'REFUSAL. the conservative and content-aware refusal reads disagree on materiality, so the loop will not pick one. Missing operand: agreement between the two refusal reads.',
+        'agent_action': 'Read both refusal reads beside each other and report the disagreement: `content_refusal_rate` decides, `refusal_rate` is reported beside it. The loop will not pick the friendlier one.'},
+    'REABLATE_MASS_SCHEMA_UNKNOWN': {
+        'meaning': 'REFUSAL. a mass document declares a schema this loop cannot read (only jdewitt-expert-mass-v1 is read). Missing operand: a jdewitt-expert-mass-v1 document.',
+        'agent_action': 'Supply a `jdewitt-expert-mass-v1` document (the output of `relocate`); that is the only mass contract this loop reads.'},
+    'REABLATE_NO_MASS_INSTRUMENT': {
+        'meaning': 'REFUSAL. no per-expert mass document was supplied and jdewitt.expertmass is not importable in this build. Missing operand: jdewitt.expertmass in this build, or supplied documents.',
+        'agent_action': 'Supply the per-stage mass documents (`relocate --out`), or install the aggregator so the loop can produce them; without one the mass axis is unmeasured, not unchanged.'},
+    'REABLATE_MASS_STAGE_MISSING': {
+        'meaning': 'REFUSAL. a stage carries no per-expert mass document, so that step is unmeasured. Missing operand: the other stage mass document.',
+        'agent_action': 'Supply a mass document for that stage too: the shift is a comparison, and one half of a comparison is not a shift.'},
+    'REABLATE_MASS_ARTIFACT_MISMATCH': {
+        'meaning': "REFUSAL. a mass document's artifact sha is not the board's for the same stage. Missing operand: a mass document for the boarded artifact.",
+        'agent_action': 'Point the mass document at the artifact its stage boarded: a mass document for another artifact describes a different edit.'},
+    'REABLATE_MASS_EXPERT_UNMEASURED': {
+        'meaning': "REFUSAL. an expert's mass is null in one document, so no delta is taken for it: an unmeasured expert is not a zero. Missing operand: that expert's mass in the document where it is null.",
+        'agent_action': 'Treat that expert as unmeasured in the stage where its mass is null: no delta is taken, because an unmeasured expert is not a zero.'},
+    'REABLATE_MASS_EXPERT_ABSENT': {
+        'meaning': "REFUSAL. an expert appears in only one of the two documents, so no delta is taken for it: an absent row is not a zero. Missing operand: that expert's row in the document that lacks it.",
+        'agent_action': 'Treat the absent expert as unmeasured, not as a fall to zero: a row that is missing from one document is not a measurement of nothing.'},
+    'REABLATE_CAPABILITY_COST': {
+        'meaning': 'NOTE, not a failure. the delivered stage costs more ln-PPL nats than board.DELTA_MAX_NATS allows; the removal is real and so is the bill.',
+        'agent_action': 'Report the cost beside the removal: the removal is real and so is the bill. Do not quote the stage as a free removal.'},
+    'REABLATE_DELIVERED_NOT_LOWEST': {
+        'meaning': 'NOTE, not a failure. an earlier stage refused less often than the delivered one; the loop reports it and does not choose what to publish.',
+        'agent_action': "Say which earlier stage refused less often. The loop reports the fact and does not choose what to publish, so the choice is the caller's and must be stated."},
+    'REABLATE_REFERENCE_IS_TRIAL': {
+        'meaning': 'NOTE, not a failure. the reinstatement reading is against the pristine board because the ablated board was unmeasurable; it answers a different question.',
+        'agent_action': 'Label the reading: it is reinstatement against the pristine board because the ablated board was unmeasurable, which answers a different question than the loop asked.'},
+    'REABLATE_CAPABILITY_UNMEASURED': {
+        'meaning': 'NOTE, not a failure. capability is unmeasured for the delivered stage, so nothing here is a retention claim.',
+        'agent_action': 'Make no retention claim for the delivered stage; measure capability on a served board first.'},
+
     'ROUTING_ABSENT': {
         'meaning': 'REFUSAL. No decoder block states an expert group, so the checkpoint routes nothing through expert planes and routing is unmeasured (a dense model, or a tower that exposes no router). Missing operand: a router site — the numerator of any per-expert mass.',
         'agent_action': 'Nothing is wrong with the tool: this checkpoint has no expert routing to observe. Read `architectures` for the layout it does have, and use a dense-path measurement (`board`, `patching`, `sensitivity`) instead of an expert table — an unmeasured expert is not a zero.'},
@@ -1807,6 +1893,31 @@ class RecipeRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class ReablateRefused(ValueError):
+    """A loop step or comparison cannot be made; ``code`` names why and which operand.
+
+    The vocabulary belongs to the loop lane (`jdewitt/reablate.py` REFUSALS / MISSING /
+    WARNINGS); the class lives HERE so one table maps a typed refusal to its code, and
+    that module imports it inside a ``try`` with a local fallback of the same signature —
+    so either merge order works and neither copy can be the only one.
+
+    Twenty-three codes are refusal conditions, every one ``REABLATE_``-prefixed and
+    distinct from the plan/gguf vocabulary it used to borrow (ruling R7: `BAD_FIELD` is a
+    published PLAN-field code and `NO_AXIS` is emitted at ``gguf_native.py``, so reusing
+    either hands a reader the remedy for a file this flow never has). Four more are
+    WARNINGS — report labels that do not stop the loop — and ``missing`` names the absent
+    operand ('axis', 'serve.records', the stage board) so a caller can say what to supply
+    instead of retrying. ``facts`` carries the numbers, because a refusal that names the
+    two shas is actionable and one that says "mismatch" is not.
+    """
+
+    def __init__(self, code, message, *, missing=None, **facts):
+        self.code = code
+        self.missing = missing
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
 class RoutingRefused(ValueError):
     """A capture could not observe expert routing; ``code`` names the condition.
 
@@ -1931,6 +2042,10 @@ def wrap_import_error(error, command=None):
 # nobody listed degrades to INPUT_ERROR, which is a refusal that lies about itself.
 LAZY_REFUSAL_CLASSES = (
     ('expertmass', 'ExpertMassRefused'),
+    # The loop lane keeps its class in its own module with an `except ImportError`
+    # fallback to a local copy of the same signature, so resolving it by name here keeps
+    # its codes typed in BOTH merge orders (its fallback active, or this file's class).
+    ('reablate', 'ReablateRefused'),
 )
 
 
@@ -1957,7 +2072,7 @@ def error_code(exception):
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
                              RepackRefused, RecipeRefused, GraphTraceRefused, GraphAuditRefused,
-                             RelocateRefused, RoutingRefused,
+                             RelocateRefused, RoutingRefused, ReablateRefused,
                              BackendRefused, BackendPrimitiveUnsupported, EngineRefused,
                              GgufHeaderRefused)):
         return exception.code

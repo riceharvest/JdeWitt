@@ -288,6 +288,21 @@ GATES = (
                'as help_audit and uses the .jsonl record form, so a torch-stub interpreter '
                'still proves the whole surface',
     },
+    {
+        'name': 'code_registry',
+        'cmd': ('{py}', 'scripts/code_registry_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'one name, one meaning: no literal is claimed by two vocabularies that '
+                      'were not declared as sharing it, every lane-owned prefix is registered, '
+                      'and every lane table agrees with the registry',
+                   1: 'a code is claimed by a vocabulary that is not declared, a lane-owned '
+                      'prefix is unregistered, or a lane table and EXPLAINER disagree'},
+        'why': 'a refusal is a promise: a reused name still parses and `explain-error` still '
+               'answers, with the WRONG remedy (BAD_FIELD published as a plan-field code and '
+               'reused for a loop field; NO_AXIS already emitted at gguf_native.py). The same '
+               'gate catches a lane-owned code nobody registered, which degrades to '
+               'INPUT_ERROR in the envelope',
+    },
     # ---- extended: legitimate non-zero codes, or too slow for a round ------------------
     {
         'name': 'methodparity_report',
