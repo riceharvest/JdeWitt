@@ -195,6 +195,14 @@ INTENT_OF = {
     'release-repro': 'release', 'release-sign': 'release',
     'release-verify-signature': 'release', 'claim-add': 'release', 'publish': 'release',
     'space-dry-run': 'release', 'adapter-card': 'release',
+    # the two verbs the method-dispatch and relocation lanes added. `relocate` reads two
+    # capture records files and answers "did the edit remove refusal, or move it?" -- it
+    # writes no artifact, so it is a measurement, and it sits with board/scale-audit/
+    # family-decay rather than with the writers it inspects. `method` is a door over the
+    # catalogue: every row it can run is owned by another verb (`methods` prints it under
+    # `reachable_by`), so grouping it under `self` keeps the "what can this tool do"
+    # groups free of a second name for work already listed there.
+    'relocate': 'measure', 'method': 'self',
     # track
     'run-ls': 'track', 'run-doctor': 'track', 'run-events': 'track',
     'run-status': 'track', 'run-cancel': 'track', 'status': 'track',
@@ -249,6 +257,7 @@ KIND_OF_DEST = {
     'revert': 'artifact', 'revert_path': 'sidecar',
     'doc': 'document', 'readme': 'document', 'map': 'document',
     'markdown': 'document', 'plans': 'plan', 'recipe': 'plan', 'recipes': 'plan',
+    'write_doc': 'document', 'matrix': 'report',
     'answer_files': 'corpus', 'fitted': 'run-dir', 'held': 'run-dir', 'eval': 'report',
     'model_id': 'hf-checkpoint',
     'card_out': 'document', 'model_identity': 'document',
@@ -271,6 +280,11 @@ REFINE = {
                   (r'run|output', 'run-dir')),
     'input': ((r'\bgguf\b', 'gguf'), (r'safetensors', 'safetensors'), (r'npy', 'tensor-delta')),
     'check': ((r'\bgguf\b', 'gguf'),),
+    # `relocate` reads capture records, not artifacts, through flags every other verb
+    # points at a GGUF: the help text is the only place that difference is written down.
+    'base': ((r'records', 'records'), (r'\bgguf\b', 'gguf')),
+    'edited': ((r'records', 'records'), (r'\bgguf\b', 'gguf')),
+    'pristine': ((r'records', 'records'), (r'\bgguf\b', 'gguf')),
     'artifact': ((r'safetensors', 'safetensors'), (r'hf |checkpoint', 'hf-checkpoint')),
 }
 # The dests that are ALWAYS a written path, whatever the help says.
@@ -538,6 +552,32 @@ def undeclared_extra_claims(commands, extras):
     return sorted(set(claims))
 
 
+CATALOGUE_CACHE = {}
+
+
+def catalogue_functions(module):
+    """Functions in `module` that publish a catalogue (`methods.py: method_catalog`).
+
+    A verb whose handler defines one is about that catalogue rather than about an
+    artifact: its evidence is the function, and its limitation has to say what the table
+    is (a list of implementations) and what it is not (a behavioural claim). The name test
+    is exact -- `{module}_catalog` or its singular -- so a helper that merely annotates a
+    catalogue is not mistaken for one.
+    """
+    if module in CATALOGUE_CACHE:
+        return CATALOGUE_CACHE[module]
+    path = ROOT / 'jdewitt' / f'{module}.py'
+    names = ()
+    if path.is_file():
+        tree = ast.parse(path.read_text(encoding='utf-8'), filename=str(path))
+        wanted = {f'{module}_catalog', f'{module[:-1]}_catalog'}
+        names = tuple(sorted(node.name for node in tree.body
+                             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                             and node.name in wanted))
+    CATALOGUE_CACHE[module] = names
+    return names
+
+
 def extras_table():
     """{third-party root: extra name} from the package's own EXTRA_MISSING table."""
     from jdewitt.errors import EXTRA_FOR_MODULE, FIT_MODULES
@@ -770,7 +810,10 @@ def _shorten(text, limit=200):
 def _kind_of(argument):
     """(kind, written) for one path argument, or kind 'other' when nothing resolves it."""
     dest, help_text = argument['dest'], argument.get('help') or ''
-    written = dest in WRITTEN_DESTS
+    # A flag named write_* writes, whatever its dest: `methods --write-doc` splices the
+    # generated chain into a marked block of a page, and reading it as an input would
+    # leave the row with no operand at all.
+    written = dest in WRITTEN_DESTS or dest.startswith('write_')
     kind = KIND_OF_DEST.get(dest)
     if kind == 'out':
         # `--out` is whatever the command says it writes: an axis here, a board there.
@@ -847,25 +890,28 @@ def _operates_on(kinds_in, kinds_out):
 NEUTRAL_LIMITATION = 'needs nothing installed'
 
 
-def _cli_limitation(needs, usable, missing, required, implicit):
-    """The honest one-liner: what this row cannot do here, then what it cannot do at all."""
+def _cli_limitation(needs, required, implicit, catalogue=''):
+    """The honest one-liner: what this row cannot do, stated about the tree.
+
+    Nothing here is a fact about the interpreter that generated the file. "The fit extra
+    is not importable here" belongs to `uses_missing`, which `--check` strips before it
+    compares, exactly so that a host with different extras does not turn the gate red --
+    the first version of this function folded the host into `limitation` and every
+    `--check` on a different interpreter than the writer reported a stale matrix.
+    """
     pieces = []
     if implicit:
         pieces.append('declared by the parser and dispatched by no branch of main(): it '
                       'rides the chain\'s terminal else, so it inherits the evaluate lane')
     extras = sorted({need.split(':', 1)[1] for need in needs if need.startswith('extra:')})
-    if not usable and extras:
-        pieces.append('not usable on this interpreter: '
-                      + ', '.join(missing) + ' absent here')
-    elif not usable:
-        pieces.append('not usable on this interpreter: ' + ', '.join(missing))
-    elif extras:
+    if extras:
         named = ', '.join(need.split(':', 1)[1] for need in needs
                           if need.startswith('module:') and
-                          need.split(':', 1)[1] in extras_table())
-        pieces.append(f'runs only with the {", ".join(extras)} extra installed '
-                      f'({named}); without it the command refuses with EXTRA_MISSING '
-                      'and names the install line')
+                          need.split(':', 1)[1] in declared_extras())
+        pieces.append(f'runs only with the {", ".join(extras)} extra installed'
+                      + (f' ({named})' if named else '')
+                      + '; without it the command refuses with EXTRA_MISSING and names '
+                        'the install line')
     external = sorted({need.split(':', 1)[1] for need in needs
                        if need.startswith('external:')})
     if external:
@@ -874,6 +920,8 @@ def _cli_limitation(needs, usable, missing, required, implicit):
     if 'device:xpu' in needs:
         pieces.append('needs the B70 (the xpu extra plus a visible device); it never '
                       'falls back to CPU')
+    if catalogue:
+        pieces.append(catalogue)
     if not pieces:
         pieces.append(NEUTRAL_LIMITATION + ('; mandatory: ' + ', '.join(required)
                                             if required else
@@ -917,7 +965,8 @@ def _leaf_rows(parser):
     return rows
 
 
-def _cli_rows(manifest, parser, environment, extras, docs, dispatch, implicit):
+def _cli_rows(manifest, parser, environment, extras, docs, dispatch, implicit,
+               method_status):
     modules = repo_modules()
     rows, unclassified, command_needs = [], [], {}
     for command in manifest['commands']:
@@ -957,7 +1006,9 @@ def _cli_rows(manifest, parser, environment, extras, docs, dispatch, implicit):
         needs = sorted(needs + binaries)
         usable, missing = _usable(needs, environment)
         command_needs[name] = sorted(needs)
-        evidence = ['jdewitt commands (live parser)']
+        catalogues = [f'jdewitt/{module}.{fn}()' for module in handlers
+                      for fn in catalogue_functions(module)]
+        evidence = ['jdewitt commands (live parser)'] + catalogues[:1]
         if name in implicit:
             evidence.append('jdewitt/cli.py terminal else branch (no branch names it)')
         evidence += [f'jdewitt/{module}.py' for module in handler_set[:2]]
@@ -975,8 +1026,14 @@ def _cli_rows(manifest, parser, environment, extras, docs, dispatch, implicit):
             'needs_when_path_taken': [f'module:{root}' for root in may_need],
             'usable_now': usable,
             'uses_missing': missing,
-            'limitation': _cli_limitation(needs, usable, missing, required_flags,
-                                          name in implicit),
+            'limitation': _cli_limitation(
+                needs, required_flags, name in implicit,
+                '' if not catalogues else
+                'the catalogue this row is about is a list of implementations, not '
+                'guarantees (' + ', '.join(f'{count} {status}' for status, count
+                                           in sorted(method_status.items()))
+                + '); whether a row removes refusals is what the run it dispatches '
+                  'measures'),
             'evidence': (evidence + [f'{page}' for page in pages[:2]])[:5],
             'documented_in': pages,
             'dispatch': 'implicit' if name in implicit else 'branch',
@@ -1002,8 +1059,12 @@ def _method_rows(catalog, environment, docs, command_needs):
     for name, row in sorted(catalog['methods'].items()):
         entry = row.get('entrypoint') or ''
         status = row['status']
+        # The catalogue's own full-model claim, never this generator's: every row in this
+        # tree says false, and `method --require-capability` reads this key by name.
+        verified = bool(row.get('full_model_b70_verified'))
         notes = _one_line(row.get('notes') or '')
         verb = entry.split()[0] if entry and not entry.startswith(('scripts/', 'python')) else ''
+        door_binaries = []
         needs, evidence = [], ['jdewitt.methods.method_catalog()']
         if parity.get('report'):
             evidence.append(str(parity['report']))
@@ -1020,8 +1081,16 @@ def _method_rows(catalog, environment, docs, command_needs):
             needs = []                       # the lab imports numpy and nothing else
         elif verb:
             command = f'python -m jdewitt.cli {verb}'
-            needs = list(command_needs.get(verb) or [])
+            door = list(command_needs.get(verb) or [])
+            # A door's server requirement belongs to the STAGE that measures the result
+            # (`run --serve`: "llama-server binary for the board command"), not to the run
+            # that fits the axis. Inheriting it would report `method svd` unrunnable on a
+            # host where `method svd --records R.pt --out axis.pt` works, so the install
+            # facts are inherited and the binary is named in the limitation instead.
+            needs = [need for need in door if not need.startswith('external:')]
             evidence.append(f'entrypoint: cmd:{verb}')
+            door_binaries = sorted({need.split(':', 1)[1] for need in door
+                                    if need.startswith('external:')})
         else:
             command = 'none'
         if status == 'rejected':
@@ -1045,9 +1114,25 @@ def _method_rows(catalog, environment, docs, command_needs):
                           'ships as a flag; whether it removes refusals on YOUR '
                           'checkpoint is what that run measures, never what this row '
                           'claims')
+        if door_binaries:
+            limitation += ('; the door it dispatches to wants '
+                           + ', '.join(door_binaries)
+                           + ' for the stage that MEASURES the result, which is a separate '
+                             'run from this one')
+        if not verified:
+            limitation += ('; full-model B70 verification: no (the catalogue carries '
+                           'full_model_b70_verified false for every row), so this is an '
+                           'implementation, not a verified removal')
         rows.append({
             'id': f'method:{name}',
             'surface': 'method',
+            # `method` and `verified` are not decoration: `jdewitt/dispatch.py:matrix_row`
+            # finds a row by `method` and reports `verified`, because `method
+            # --require-capability` is a consumer of this artifact. Emitting the keys the
+            # consumer reads is what keeps that door honest; `verified` is the catalogue's
+            # own `full_model_b70_verified`, never a claim of this generator.
+            'method': name,
+            'verified': verified,
             'intent': intent,
             'summary': _shorten(notes or (
                 f'{name}: {status} in the method catalog; `jdewitt methods` carries its '
@@ -1162,8 +1247,12 @@ def build(environment):
     parser = build_parser()
     dispatch, implicit, without_modules, terminal = dispatch_map(
         [row['command'] for row in commands])
+    methods_by_status = {}
+    for row in catalog['methods'].values():
+        methods_by_status[row['status']] = methods_by_status.get(row['status'], 0) + 1
     cli_rows, unclassified, command_needs = _cli_rows(
-        manifest, parser, environment, extras, docs, dispatch, implicit)
+        manifest, parser, environment, extras, docs, dispatch, implicit,
+        methods_by_status)
     method_rows = _method_rows(catalog, environment, docs, command_needs)
     architectures = architecture_surface()
     entrypoints = {row.get('entrypoint') for row in catalog['methods'].values()}
@@ -1172,9 +1261,6 @@ def build(environment):
         architectures, environment, docs)
     rows.sort(key=lambda row: (INTENT_ORDER.get(row['intent'], 99),
                                SURFACE_ORDER.get(row['surface'], 9), row['id']))
-    methods_by_status = {}
-    for row in catalog['methods'].values():
-        methods_by_status[row['status']] = methods_by_status.get(row['status'], 0) + 1
     surfaces = {
         'commands': len(commands),
         'methods': len(catalog['methods']),
@@ -1301,6 +1387,11 @@ def render_doc(matrix):
         f'**{summary["usable_now"]} of them run on this interpreter** (python '
         f'{environment["python"]}, {environment["platform"]}; extras: {extras_state}); '
         f'{summary["plain_install"]} need nothing beyond the core `numpy` + `gguf` install.',
+        '**That count is scoped to one interpreter, on purpose.** The same tree under a',
+        'different interpreter reports a different total -- a machine with a real torch and',
+        'a `llama-server` runs rows that a bare `python3` cannot -- so the JSON records the',
+        'environment it describes and `--check` reports a different one as',
+        '`environment_drift` rather than believing either number.',
         '',
         '**What is buried, counted rather than hinted at.** '
         f'{_plural(buried["behind_an_extra"], "row")} sit behind an optional extra, '
@@ -1516,11 +1607,22 @@ def _doc_hidden(matrix):
 # the freshness gate
 # --------------------------------------------------------------------------------------
 HOST_DECIDED_ROW_KEYS = ('usable_now', 'uses_missing')
+HOST_DECIDED_SUMMARY_KEYS = ('usable_now', 'not_usable_now')
 
 
 def strip_environment(matrix):
-    """The matrix with everything the host decides removed, for a strict comparison."""
+    """The matrix with everything the host decides removed, for a strict comparison.
+
+    Three places carry a fact about the interpreter rather than about the tree, and all
+    three are stripped: the `environment` block, the two per-row verdicts, and the two
+    summary counters that add them up. Missing the counters was the second leak of the
+    same kind -- `--check` under a bare `python3` reported `$.summary.not_usable_now: 34
+    != 25` against a file written under the venv, which is a fact about the interpreter
+    and not a stale matrix.
+    """
     stripped = {key: value for key, value in matrix.items() if key != 'environment'}
+    stripped['summary'] = {key: value for key, value in matrix['summary'].items()
+                           if key not in HOST_DECIDED_SUMMARY_KEYS}
     stripped['rows'] = [{key: value for key, value in row.items()
                          if key not in HOST_DECIDED_ROW_KEYS} for row in matrix['rows']]
     return stripped
