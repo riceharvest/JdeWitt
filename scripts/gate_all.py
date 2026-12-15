@@ -274,6 +274,20 @@ GATES = (
         'why': 'the only gate that drives the real CLI; needs a pure-python gguf 0.19.0 on '
                'PYTHONPATH when the interpreter has none',
     },
+    {
+        'name': 'relocate_check',
+        'cmd': ('{py}', 'scripts/relocate_check.py'),
+        'group': _CORE, 'fast': True, 'green': 0,
+        'expect': {0: 'the relocate surface, both record forms, the four typed refusals and '
+                      'one schema-valid document all hold with the model runtime blocked',
+                   1: 'a named check failed: a refusal code, the schema gate, the --out bytes, '
+                      'determinism, or a next line that does not parse'},
+        'why': 'the per-expert report is quoted as evidence of whether an edit removed refusal '
+               'or moved it, so its emit path, its refusals and its published schema have to be '
+               'checked on a torch-free box: the check runs under the same meta-path blocker '
+               'as help_audit and uses the .jsonl record form, so a torch-stub interpreter '
+               'still proves the whole surface',
+    },
     # ---- extended: legitimate non-zero codes, or too slow for a round ------------------
     {
         'name': 'methodparity_report',

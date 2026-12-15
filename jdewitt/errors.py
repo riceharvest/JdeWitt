@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Expected experiment outcomes, distinct from infrastructure/programming failures."""
+import importlib
 import json
 import sqlite3
 import subprocess
@@ -919,8 +920,80 @@ EXPLAINER = {
         'meaning': 'A layer named by --footprint has no routed row in the records, so splitting refusal mass into inside vs outside that footprint would claim a layer the capture never measured. Dense layers on a MoE checkpoint and a footprint off by one are both this code.',
         'agent_action': 'Read the layers the report says were routed (`inputs.routed_layers`) and pass a footprint drawn from them, or re-capture the checkpoint with `capture --record-routing` over the layers the edit actually touches.'},
     'RELOCATE_INPUT': {
-        'meaning': 'An operand of `relocate` cannot be read as what it has to be: --footprint is neither a layer spec nor a validated axis/coverage file, a records file is not the {records, capture} payload `capture` writes, or the aggregator returned a document without the schema this command publishes. Nothing is printed as a report.',
-        'agent_action': 'Fix the named operand. --footprint takes \'12,14-16\' or an axis .json/.npz whose coverage names the edited layers; --base/--edited take files `capture` wrote; a drifted aggregator document is a version skew between jdewitt.expertmass and this CLI, not a model result.'},
+        'meaning': 'An operand of `relocate` cannot be read as what it has to be: --footprint is neither a layer spec nor a validated axis/coverage file, a records file is not the {records, capture} payload (or the .jsonl form of it) that `capture` writes, a .pt could not be read because this interpreter has no usable torch, or the aggregator returned a document without the schema this command publishes. Nothing is printed as a report.',
+        'agent_action': 'Fix the named operand. --footprint takes \'12,14-16\' or an axis .json/.npz whose coverage names the edited layers; --base/--edited take a records file in EITHER form (the .pt capture wrote, or the same rows as .jsonl, which needs no torch); a drifted aggregator document is a version skew between jdewitt.expertmass and this CLI, not a model result.'},
+    # The aggregator's own vocabulary (@expmass), registered here because an unlisted
+    # refusal class degrades to INPUT_ERROR in the envelope and the refusal then lies
+    # about what it is. The class stays in jdewitt/expertmass.py (that module is its
+    # home); `error_code` resolves it lazily, below.
+    'EXPERT_MASS_UNMEASURED_ROUTING': {
+        'meaning': 'per-expert refusal mass cannot be computed: no measured refusal routing reached the call, or the only refusal rows that did carry no usable routing record. An unmeasured expert is not a zero, so the call refuses instead of reporting a mass of 0.0 a reader would take for a measurement.',
+        'agent_action': 'Read the refusal\'s facts (rows, refusal_rows, measured, unmeasured): re-capture with `capture --record-routing` over the same suite and layers, then run `relocate` on the two records files. Do not substitute a zero.'},
+    'EXPERT_MASS_NO_REFUSAL_ROWS': {
+        'meaning': 'routing was measured, but no row is labelled a refusal prompt (kind="refusal"), so there is no refusal mass to account for. Rows of another kind are excluded by design, not unmeasured.',
+        'agent_action': 'Point the report at a capture whose rows carry kind="refusal" (the harmful side of the suite), or relabel deliberately in the suite rather than in the report.'},
+    'EXPERT_MASS_BASELINE_UNMEASURED': {
+        'meaning': 'base_rows was supplied but carries no measured refusal routing, so delta_vs_base, direction and risers would be a delta against nothing.',
+        'agent_action': 'Capture the pristine checkpoint with `--record-routing` on the same suite, or omit the baseline and read a report whose deltas are null (never flat).'},
+    'EXPERT_MASS_BAD_RECORD': {
+        'meaning': 'A routing record is malformed: not an object, a layer that is not an index, experts and weights of different lengths, a duplicate expert inside one layer, or a negative/non-finite weight. Nothing was aggregated.',
+        'agent_action': 'Fix the writer that produced the record (`capture --record-routing` writes V1); the message names the row and the field. Do not patch the record by hand into the report.'},
+    'EXPERT_MASS_FOOTPRINT_UNREADABLE': {
+        'meaning': 'The footprint the edit used cannot be read: it is not a layer list, a (layer, expert) cell list, a mapping, or a readable axis file. Inside/outside would then be computed against an unknown footprint.',
+        'agent_action': 'Pass the layer spec, the (layer, expert) cells, or the axis file the edit actually applied (see `architectures` and the plan/axis writers); a missing footprint file refuses rather than defaulting to "nothing was edited".'},
+    'EXPERT_MASS_OPTION': {
+        'meaning': 'top_k or clip_quantile is outside its range (top_k a non-negative integer; clip_quantile in (0, 1]). No aggregation ran.',
+        'agent_action': 'Use the defaults (top_k=12, clip_quantile=0.995) or a value in range; 1.0 is the documented way to switch the clip off.'},
+    'EXPERT_MASS_NONFINITE': {
+        'meaning': 'A number that reached the report is not finite. Records are validated finite on the way in, so this is an internal invariant rather than a data condition; it exists because the alternative is a JSON document carrying Infinity.',
+        'agent_action': 'This is a defect in the aggregator, not in the records: report it with the input that triggered it. The command refuses rather than emitting a document a reader would parse as a measurement.'},
+    # The routing lane's vocabulary (@routcap). The AUTHORITY is
+    # `jdewitt.routing.NOTE_MEANINGS` / `VALIDATOR_CODES`, and a check row in that module
+    # asserts every `ROUTING_*` literal it emits is declared there exactly once; these rows
+    # are the same meanings in the shared table so `explain-error` answers and `commands`
+    # publishes them. tests/test_relocate_cli.py compares the two sets whenever
+    # `jdewitt.routing` is importable, so the copy cannot drift silently. The eight RAISE
+    # codes are refusal conditions and `RoutingRefused` carries them; the four `note` rows
+    # are readings a record can ship (routing_note.code) that are not failures at all.
+    'ROUTING_ABSENT': {
+        'meaning': 'REFUSAL. No decoder block states an expert group, so the checkpoint routes nothing through expert planes and routing is unmeasured (a dense model, or a tower that exposes no router). Missing operand: a router site — the numerator of any per-expert mass.',
+        'agent_action': 'Nothing is wrong with the tool: this checkpoint has no expert routing to observe. Read `architectures` for the layout it does have, and use a dense-path measurement (`board`, `patching`, `sensitivity`) instead of an expert table — an unmeasured expert is not a zero.'},
+    'ROUTING_AMBIGUOUS': {
+        'meaning': 'REFUSAL. More than one module claims one block\'s router, so no gate was read and the routing for that block is unmeasured. Missing operand: the single gate.',
+        'agent_action': 'The refusal names both candidates; report the layout so the discovery rule can be narrowed, or capture on a checkpoint whose block has exactly one gate. Do not pick one of the two by hand into a report.'},
+    'ROUTING_GATE_UNKNOWN': {
+        'meaning': 'REFUSAL. The block states an expert count but no module reads the residual width and writes one score per expert, so the gate is not identifiable. Missing operand: the gate module.',
+        'agent_action': 'Check `architectures` for the layout and `moe.expert_tensors` for what was discovered; a genuinely novel gate needs a discovery rule, not a name-based guess (the zero-architecture policy forbids a per-family branch).'},
+    'ROUTING_OUTPUT_UNREADABLE': {
+        'meaning': 'REFUSAL. The gate returned no per-expert read and carries no weight plane, so there is no distribution to read. Missing operand: a per-expert output.',
+        'agent_action': 'Capture with `--routing-top-k` set as the block\'s own expert count, or read the gate through its weight plane (`ROUTING_GATE_RECOMPUTED` describes that derivation when it is used).'},
+    'ROUTING_NO_HOOK': {
+        'meaning': 'REFUSAL. The gate cannot be hooked, so no forward could be instrumented. Missing operand: a forward hook on the gate.',
+        'agent_action': 'Report the gate\'s class; a module that refuses attribute assignment needs a wrapper in `jdewitt/routing.py`, not a different capture mode.'},
+    'ROUTING_HOOK_DID_NOT_FIRE': {
+        'meaning': 'REFUSAL. Router sites were discovered but none was called in the forward, so the gate is not on the path this prompt takes. Missing operand: a forward pass through the gate.',
+        'agent_action': 'Check that the captured layer stack is the one that contains the gate (`capture --layers`, and the artifact view); a gate that never fires on this suite is a routing answer of "never selected", which is unmeasured, not zero.'},
+    'ROUTING_POSITION_OUT_OF_RANGE': {
+        'meaning': 'REFUSAL. The captured position lies outside what the router saw, so the read cannot be attributed to it. Missing operand: the position.',
+        'agent_action': 'Capture the writeback position the router actually saw (the span the residual hook averages); the refusal names the position and the range.'},
+    'ROUTING_PARTIAL': {
+        'meaning': 'REFUSAL. Some MoE layers were read and others were not; the skipped ones are named in `routing_detail.skipped`, so a per-expert table over these records covers part of the artifact. Missing operand: the skipped layers.',
+        'agent_action': 'Treat a partial read as a lower bound and say so, or re-capture with the skipped layers covered. The unmeasured layers are named, so the gap is auditable rather than implied.'},
+    'ROUTING_RECORD_INVALID': {
+        'meaning': 'REFUSAL. A record fails the V1 routing contract: `routing.validate_fields` returned diagnostics (a missing field, a wrong type, an unknown `routing_source`, `routing_measured` disagreeing with the rows it ships, malformed layer/expert/weight entries, a duplicate expert, a negative weight, or weights that do not sum to at most 1). Missing operand: a V1-conforming record.',
+        'agent_action': 'Fix the writer (`capture --record-routing`); the diagnostics name the field and the detail. All eighteen validator codes are reported under this one raiseable code so a caller branches once.'},
+    'ROUTING_COUNT_RESOLVED': {
+        'meaning': 'NOTE, not a failure. A block offered several candidate expert counts and the gate settled which one it is; the counts not taken are named in the note.',
+        'agent_action': 'Read the note for the counts that were rejected, and `routing_detail` for the sites and layers. Nothing to fix: this is the discovery path explaining itself.'},
+    'ROUTING_READ_FAILED': {
+        'meaning': 'NOTE, not a failure. The router hook raised on that layer, so the layer is unmeasured and listed as such; the rest of the capture stands.',
+        'agent_action': 'Read the named layer and error. The mass over the remaining layers is a lower bound (the aggregator says so in `notes`); a layer with no number is never reported as zero.'},
+    'ROUTING_MIXED_SOURCES': {
+        'meaning': 'NOTE, not a failure. Layers disagree about where the read came from (`gate` versus `logits`), so a per-layer weight is not guaranteed to be the same quantity across layers.',
+        'agent_action': 'Read `routing_source` per layer before comparing layers quantitatively; a mixed capture is still usable for per-expert ranking on each layer.'},
+    'ROUTING_GATE_RECOMPUTED': {
+        'meaning': 'NOTE, not a failure. The read is gate-weight x block-input rather than the module\'s own output, so any scoring applied outside the weight matrix (a correction bias, a non-softmax nonlinearity) is not in the number.',
+        'agent_action': 'Treat the weights as the truncated top-k mean the note describes; do not read them as the module\'s post-processing output if that block does one.'},
 }
 
 
@@ -1734,6 +1807,40 @@ class RecipeRefused(ValueError):
         super().__init__(f'{code}: {message}')
 
 
+class RoutingRefused(ValueError):
+    """A capture could not observe expert routing; ``code`` names the condition.
+
+    The vocabulary belongs to the routing lane (`jdewitt/routing.py`); the class lives
+    HERE for the same reason ``JudgeRefused`` does — one place maps a typed refusal to
+    its code, so ``error_code`` and ``explain-error`` cannot disagree with what the
+    writer emits. ``jdewitt/routing.py`` imports it rather than declaring a local copy.
+
+    Eight codes are refusal conditions and each names its MISSING OPERAND in the
+    message: ROUTING_ABSENT (a router site), ROUTING_AMBIGUOUS (the single gate),
+    ROUTING_GATE_UNKNOWN (the gate module), ROUTING_OUTPUT_UNREADABLE (a per-expert
+    output), ROUTING_NO_HOOK (a hook on the gate), ROUTING_HOOK_DID_NOT_FIRE (a forward
+    through the gate), ROUTING_POSITION_OUT_OF_RANGE (the position),
+    ROUTING_PARTIAL (the skipped layers). ROUTING_RECORD_INVALID is the ninth: a record
+    that fails the V1 contract, with ``validate_fields``' diagnostics in ``facts`` — one
+    raiseable code for the eighteen validator diagnostics, because they describe a
+    record rather than eighteen different recovery steps.
+
+    The four ``note`` codes (ROUTING_COUNT_RESOLVED, ROUTING_READ_FAILED,
+    ROUTING_MIXED_SOURCES, ROUTING_GATE_RECOMPUTED) are NOT raised: they are readings a
+    record ships in ``routing_note``. They are in ``EXPLAINER`` because a reader meets
+    them in a records file and needs the same table, and the docstring says so rather
+    than leaving the asymmetry to be discovered.
+
+    What none of them mean: that an expert carried no refusal mass. A layer that was
+    never read has no number, and the aggregator lists it under ``unmeasured``.
+    """
+
+    def __init__(self, code, message, **facts):
+        self.code = code
+        self.facts = facts
+        super().__init__(f'{code}: {message}')
+
+
 class RelocateRefused(ValueError):
     """`relocate` cannot attribute per-expert refusal mass; ``code`` names why.
 
@@ -1817,6 +1924,16 @@ def wrap_import_error(error, command=None):
     return ExtraMissing(hint, package=package, command=command)
 
 
+# Refusal classes defined by another module, resolved by name at the tail of
+# `error_code` so this module stays free of their dependencies (numpy, gguf) at import
+# time while their typed codes still reach the envelope. One entry per owning lane, and
+# each new lane posts its class name and codes before they are added here: a refusal class
+# nobody listed degrades to INPUT_ERROR, which is a refusal that lies about itself.
+LAZY_REFUSAL_CLASSES = (
+    ('expertmass', 'ExpertMassRefused'),
+)
+
+
 def error_code(exception):
     """Stable machine-readable code for expected CLI/API failures."""
     from .safeio import SafeLoadError
@@ -1840,10 +1957,27 @@ def error_code(exception):
                              BenchRefused, PublishRefused, PluginRefused, PresetRefused,
                              StreamRefused, Load4BitRefused, SafetensorsApplyRefused,
                              RepackRefused, RecipeRefused, GraphTraceRefused, GraphAuditRefused,
-                             RelocateRefused,
+                             RelocateRefused, RoutingRefused,
                              BackendRefused, BackendPrimitiveUnsupported, EngineRefused,
                              GgufHeaderRefused)):
         return exception.code
+    # Refusal classes that live in another module, resolved lazily HERE — before the
+    # generic fallbacks below, which is the whole point: `ExpertMassRefused` is a
+    # ValueError, so reaching `(ValueError, 'INPUT_ERROR')` first would relabel every
+    # typed aggregator refusal as INPUT_ERROR and the refusal would lie about itself
+    # (verifier A5/C5). The class cannot join the tuple above, because errors.py would
+    # then import numpy-bearing modules at import time and `commands`/`--help` are
+    # supposed to answer on a box with neither.
+    for module_name, class_name in LAZY_REFUSAL_CLASSES:
+        try:
+            module = importlib.import_module(f'.{module_name}', __package__)
+        except Exception:  # absent, or broken: the next candidate, then the fallbacks
+            continue
+        refusal = getattr(module, class_name, None)
+        if isinstance(refusal, type) and isinstance(exception, refusal):
+            code = getattr(exception, 'code', None)
+            if isinstance(code, str) and code:
+                return code
     for cls, code in ((SearchRejected, 'SEARCH_REJECTED'),
                       (UnsupportedMethod, 'UNSUPPORTED_METHOD'),
                       (DirectionRejected, 'DIRECTION_REJECTED'),

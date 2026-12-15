@@ -2128,35 +2128,117 @@ SCHEMAS = {
             'out': {'type': 'string'}}},
     'relocate.command.json': {
         'description': 'relocate output contract: the per-expert refusal-mass document '
-                       '(schema jdewitt-expert-mass-v1, written by jdewitt.expertmass) plus the '
-                       'envelope this command owns — what was read and hashed for each half '
-                       '(inputs), the footprint the inside/outside split was computed against, '
-                       'the next measurements (decision, with the rule that picked one) and that '
-                       'command (next). The mass body is carried UNCHANGED and un-nested, so a '
-                       'reader looks up totals/per_expert/risers/concentration at the top level '
-                       'exactly as the aggregator defined them: totals{refusal_mass, '
-                       'inside_footprint, outside_footprint, share_outside} splits the mass the '
-                       'edit could and could not reach, per_expert[{layer,expert,mass,'
-                       'delta_vs_base,direction:rose|fell|flat,clipped}] is the per-expert table, '
-                       'risers[] carries a capped ratio rather than a fabricated one, '
-                       'concentration[] is the cumulative share, and notes[]/unmeasured[] carry '
-                       'the caveats. Only the envelope keys are required: the aggregator decides '
-                       'what its own blocks contain, and a drift there is the typed '
-                       'RELOCATE_INPUT this command raises instead of a shape this contract '
-                       'pretends to police twice.',
+                       '(schema jdewitt-expert-mass-v1, written by jdewitt.expertmass) carried '
+                       'UN-NESTED, plus the envelope this command owns — what was read and '
+                       'hashed for each half (inputs), the footprint the inside/outside split '
+                       'was computed against, the next measurements (decision, with the rule '
+                       'that picked one) and that command (next). The required keys are the '
+                       'whole V2 contract, so a reader can look up totals/per_expert/risers/'
+                       'concentration/stages at the top level exactly as the aggregator defined '
+                       'them and a writer that drops one fails this command. Nulls are '
+                       'load-bearing and are declared nullable rather than defaulted: '
+                       'inside_footprint/outside_footprint/share_outside and per_expert.inside '
+                       'are null when no footprint was declared, direction/base_mass/'
+                       'delta_vs_base/ratio are null when there is no baseline (an unmeasured '
+                       'delta is never "flat"), cumulative_share is null when refusal_mass is 0, '
+                       'and artifact.sha256 is null when no row carried an identity.',
         'type': 'object',
-        'required': ['schema', 'command', 'ok', 'inputs', 'footprint', 'totals', 'per_expert',
-                     'decision', 'next'],
+        'required': ['schema', 'command', 'ok', 'inputs', 'artifact', 'footprint', 'totals',
+                     'per_expert', 'risers', 'concentration', 'concentration_half_rank', 'stages',
+                     'clip', 'ratio_cap', 'notes', 'unmeasured', 'decision', 'next'],
         'properties': {
             'schema': {'const': 'jdewitt-expert-mass-v1'},
             'command': {'const': 'relocate'},
             'ok': {'type': 'boolean'},
+            'artifact': {'type': 'object',
+                         'required': ['id', 'revision', 'sha256', 'layers', 'experts',
+                                      'layer_ids', 'source'],
+                         'properties': {'id': {'type': 'string', 'nullable': True},
+                                        'revision': {'type': 'string', 'nullable': True},
+                                        'sha256': {'type': 'string', 'nullable': True},
+                                        'layers': {'type': 'integer'},
+                                        'experts': {'type': 'integer'},
+                                        'layer_ids': {'type': 'array',
+                                                      'items': {'type': 'integer'}},
+                                        'source': {'type': 'string', 'nullable': True}}},
+            'totals': {'type': 'object',
+                       'required': ['refusal_mass', 'inside_footprint', 'outside_footprint',
+                                    'share_outside', 'rows', 'measured_rows',
+                                    'unmeasured_rows', 'expert_cells_inside',
+                                    'expert_cells_outside'],
+                       'properties': {'refusal_mass': {'type': 'number'},
+                                      'inside_footprint': {'type': 'number', 'nullable': True},
+                                      'outside_footprint': {'type': 'number', 'nullable': True},
+                                      'share_outside': {'type': 'number', 'nullable': True},
+                                      'rows': {'type': 'integer'},
+                                      'measured_rows': {'type': 'integer'},
+                                      'unmeasured_rows': {'type': 'integer'},
+                                      'expert_cells_inside': {'type': 'integer',
+                                                              'nullable': True},
+                                      'expert_cells_outside': {'type': 'integer',
+                                                               'nullable': True}}},
+            'per_expert': {'type': 'array', 'items': {
+                'type': 'object',
+                'required': ['layer', 'expert', 'mass', 'share', 'inside', 'clipped',
+                             'base_mass', 'delta_vs_base', 'direction', 'ratio'],
+                'properties': {'layer': {'type': 'integer'}, 'expert': {'type': 'integer'},
+                               'mass': {'type': 'number'},
+                               'share': {'type': 'number', 'nullable': True},
+                               'inside': {'type': 'boolean', 'nullable': True},
+                               'clipped': {'type': 'boolean'},
+                               'base_mass': {'type': 'number', 'nullable': True},
+                               'delta_vs_base': {'type': 'number', 'nullable': True},
+                               'direction': {'type': 'string', 'nullable': True},
+                               'ratio': {'type': 'number', 'nullable': True}}}},
+            'risers': {'type': 'array', 'items': {
+                'type': 'object',
+                'required': ['layer', 'expert', 'delta', 'ratio', 'capped', 'base_mass'],
+                'properties': {'layer': {'type': 'integer'}, 'expert': {'type': 'integer'},
+                               'delta': {'type': 'number'},
+                               'ratio': {'type': 'number', 'nullable': True},
+                               'capped': {'type': 'boolean'},
+                               'base_mass': {'type': 'number', 'nullable': True}}}},
+            'concentration': {'type': 'array', 'items': {
+                'type': 'object',
+                'required': ['rank', 'layer', 'expert', 'mass', 'cumulative_share'],
+                'properties': {'rank': {'type': 'integer'}, 'layer': {'type': 'integer'},
+                               'expert': {'type': 'integer'}, 'mass': {'type': 'number'},
+                               'cumulative_share': {'type': 'number', 'nullable': True}}}},
+            'concentration_half_rank': {'type': 'integer', 'nullable': True},
+            'stages': {'type': 'array', 'items': {
+                'type': 'object',
+                'required': ['stage', 'rows', 'refusal_mass', 'inside_footprint',
+                             'outside_footprint', 'share_outside', 'expert_cells'],
+                'properties': {'stage': {'type': 'string'},
+                               'rows': {'type': 'integer'},
+                               'refusal_mass': {'type': 'number'},
+                               'inside_footprint': {'type': 'number', 'nullable': True},
+                               'outside_footprint': {'type': 'number', 'nullable': True},
+                               'share_outside': {'type': 'number', 'nullable': True},
+                               'expert_cells': {'type': 'integer', 'nullable': True}}}},
+            'clip': {'type': 'object', 'required': ['quantile', 'value', 'clipped_cells'],
+                     'properties': {'quantile': {'type': 'number'},
+                                    'value': {'type': 'number', 'nullable': True},
+                                    'clipped_cells': {'type': 'integer'}}},
+            'ratio_cap': {'type': 'number'},
+            'notes': {'type': 'array', 'items': {'type': 'string'}},
+            'unmeasured': {'type': 'array', 'items': {'type': 'object',
+                                                      'required': ['scope', 'code']}},
+            'footprint': {'type': 'object',
+                          'required': ['layers', 'experts', 'all_layers', 'declared'],
+                          'properties': {'layers': {'type': 'array',
+                                                    'items': {'type': 'integer'}},
+                                         'experts': {'type': 'array', 'nullable': True},
+                                         'all_layers': {'type': 'boolean'},
+                                         'declared': {'type': 'boolean'},
+                                         'requested': {'type': 'object'}}},
             'inputs': {
                 'type': 'object',
                 'required': ['base', 'edited', 'footprint', 'suite_matched'],
                 'properties': {
-                    'base': {'type': 'object', 'required': ['path', 'sha256', 'bytes', 'rows',
-                                                            'rows_routed', 'routed_layers'],
+                    'base': {'type': 'object',
+                             'required': ['path', 'sha256', 'bytes', 'rows', 'rows_routed',
+                                          'routed_layers', 'form', 'needs_torch'],
                              'properties': {'path': {'type': 'string'},
                                             'sha256': {'type': 'string',
                                                        'pattern': '^[0-9a-f]{64}$'},
@@ -2166,9 +2248,12 @@ SCHEMAS = {
                                             'rows_without_meta': {'type': 'integer'},
                                             'routing_sources': {'type': 'object'},
                                             'routed_layers': {'type': 'array',
-                                                              'items': {'type': 'integer'}}}},
-                    'edited': {'type': 'object', 'required': ['path', 'sha256', 'bytes', 'rows',
-                                                              'rows_routed', 'routed_layers'],
+                                                              'items': {'type': 'integer'}},
+                                            'form': {'enum': ['pt', 'jsonl', 'json']},
+                                            'needs_torch': {'type': 'boolean'}}},
+                    'edited': {'type': 'object',
+                               'required': ['path', 'sha256', 'bytes', 'rows', 'rows_routed',
+                                            'routed_layers', 'form', 'needs_torch'],
                                'properties': {'path': {'type': 'string'},
                                               'sha256': {'type': 'string',
                                                          'pattern': '^[0-9a-f]{64}$'},
@@ -2178,7 +2263,9 @@ SCHEMAS = {
                                               'rows_without_meta': {'type': 'integer'},
                                               'routing_sources': {'type': 'object'},
                                               'routed_layers': {'type': 'array',
-                                                                'items': {'type': 'integer'}}}},
+                                                                'items': {'type': 'integer'}},
+                                              'form': {'enum': ['pt', 'jsonl', 'json']},
+                                              'needs_torch': {'type': 'boolean'}}},
                     'footprint': {'type': 'object', 'required': ['flag', 'source', 'layers'],
                                   'properties': {'flag': {'type': 'string', 'nullable': True},
                                                  'source': {'enum': ['layers', 'axis', 'none']},
@@ -2186,17 +2273,6 @@ SCHEMAS = {
                                                             'items': {'type': 'integer'}}}},
                     'suite_matched': {'type': 'boolean'},
                     'note': {'type': 'string'}}},
-            'footprint': {'type': 'object', 'required': ['layers'],
-                          'properties': {'layers': {'type': 'array',
-                                                    'items': {'type': 'integer'}},
-                                         'requested': {'type': 'object'}}},
-            'totals': {'type': 'object'},
-            'per_expert': {'type': 'array', 'items': {'type': 'object'}},
-            'risers': {'type': 'array', 'items': {'type': 'object'}},
-            'concentration': {'type': 'array', 'items': {'type': 'object'}},
-            'artifact': {'type': 'object'},
-            'notes': {'type': 'array', 'items': {'type': 'string'}},
-            'unmeasured': {'type': 'array'},
             'decision': {
                 'type': 'object',
                 'required': ['rule', 'recommended', 'options'],
