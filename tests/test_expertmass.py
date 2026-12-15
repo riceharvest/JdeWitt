@@ -106,7 +106,7 @@ def test_an_undeclared_footprint_is_null_not_zero_and_not_one():
     assert totals['outside_footprint'] is None
     assert totals['share_outside'] is None
     assert all(row['inside'] is None for row in report['per_expert'])
-    assert 'footprint_absent' in [item['code'] for item in report['unmeasured']]
+    assert 'FOOTPRINT_ABSENT' in [item['code'] for item in report['unmeasured']]
     assert any('no footprint was declared' in note for note in report['notes'])
 
 
@@ -222,7 +222,7 @@ def test_partly_measured_capture_reports_measured_mass_and_names_the_rest():
     assert report['totals']['measured_rows'] == 2
     assert report['totals']['unmeasured_rows'] == 1
     entry = next(item for item in report['unmeasured']
-                 if item['code'] == 'routing_measured_false')
+                 if item['code'] == 'ROUTING_MEASURED_FALSE')
     assert entry['ids'] == ['m3']
     assert any('lower bound' in note for note in report['notes'])
 
@@ -231,7 +231,7 @@ def test_a_layer_only_some_rows_measured_is_unmeasured_not_empty():
     rows = countable_rows() + [routing_row('g3', [(0, [3], [1.0])])]
     report = mass_report(rows, footprint=[0, 1], clip_quantile=NO_CLIP)
     entry = next(item for item in report['unmeasured']
-                 if item['code'] == 'layer_measured_in_some_rows_only')
+                 if item['code'] == 'LAYER_MEASURED_IN_SOME_ROWS_ONLY')
     assert entry['layers'] == [1]
     assert entry['rows_naming_the_layer'] == {'1': 2}
     assert entry['measured_rows'] == 3
@@ -241,7 +241,7 @@ def test_a_layer_only_some_rows_measured_is_unmeasured_not_empty():
 def test_a_footprint_layer_with_no_records_is_unmeasured_not_outside():
     report = mass_report(countable_rows(), footprint=[0, 7], clip_quantile=NO_CLIP)
     entry = next(item for item in report['unmeasured']
-                 if item['code'] == 'footprint_layer_unmeasured')
+                 if item['code'] == 'FOOTPRINT_LAYER_UNMEASURED')
     assert entry['layers'] == [7]
     assert any('lower bound' in item['reason'] for item in report['unmeasured'])
     assert report['totals']['inside_footprint'] == 2.0
@@ -255,11 +255,25 @@ def test_every_unmeasured_entry_names_the_operand_that_is_missing():
          'routing': [{'layer': 0, 'experts': [0], 'weights': [1.0]}]}]
     report = mass_report(rows, footprint=[0, 9])
     entries = report['unmeasured']
-    assert {'routing_measured_false', 'kind_absent', 'footprint_layer_unmeasured',
-            'artifact_identity_absent'} <= {item['code'] for item in entries}
+    assert {'ROUTING_MEASURED_FALSE', 'KIND_ABSENT', 'FOOTPRINT_LAYER_UNMEASURED',
+            'ARTIFACT_IDENTITY_ABSENT'} <= {item['code'] for item in entries}
     assert all(isinstance(item.get('missing'), str) and item['missing'].strip()
                for item in entries)
     assert report['totals']['refusal_mass'] == 4.0        # measured rows only, never padded
+
+
+def test_typed_codes_inside_the_document_are_one_convention():
+    """E3: the codes in `unmeasured[]` are UPPER_SNAKE, like the refusals and the repo's own."""
+    rows = countable_rows() + [routing_row('m9', [], measured=False)]
+    report = mass_report(rows, footprint=[0, 9])
+    codes = [item['code'] for item in report['unmeasured']]
+    assert codes and all(code.replace('_', '').isupper() and code.replace('_', '').isalpha()
+                         for code in codes), codes
+    assert 'ROUTING_MEASURED_FALSE' in codes and 'FOOTPRINT_LAYER_UNMEASURED' in codes
+    # the refusal codes in the same document are the same convention, not a third one
+    with pytest.raises(ExpertMassRefused) as caught:
+        mass_report([routing_row('u1', [], measured=False)])
+    assert caught.value.code.startswith('EXPERT_MASS_')
 
 
 def test_a_capture_with_no_refusal_rows_refuses_by_its_own_code():
@@ -397,7 +411,7 @@ def test_artifact_identity_comes_from_the_rows_and_is_null_when_absent():
     plain = mass_report(rows, footprint=[0], clip_quantile=NO_CLIP)
     assert plain['artifact']['sha256'] is None
     assert plain['artifact']['source'] is None
-    assert 'artifact_identity_absent' in [item['code'] for item in plain['unmeasured']]
+    assert 'ARTIFACT_IDENTITY_ABSENT' in [item['code'] for item in plain['unmeasured']]
     assert any('not pinned to a checkpoint' in note for note in plain['notes'])
 
     stamped = [dict(row, artifact={'id': 'unit-fixture', 'revision': 'r1',
@@ -408,7 +422,7 @@ def test_artifact_identity_comes_from_the_rows_and_is_null_when_absent():
     assert report['artifact']['source'] == 'rows'
     assert report['artifact']['layer_ids'] == [0, 1]
     assert report['artifact']['experts'] == 4
-    assert 'artifact_identity_absent' not in [item['code'] for item in report['unmeasured']]
+    assert 'ARTIFACT_IDENTITY_ABSENT' not in [item['code'] for item in report['unmeasured']]
 
 
 @pytest.mark.parametrize('routing', [
