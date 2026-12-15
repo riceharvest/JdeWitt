@@ -1,0 +1,31 @@
+argv: ctxprune-v2/runbook/job_qwen32b3.sh JOB_MIN=50 LAYERS=16-58 KINDS=attn_output SCALE=0.9876 MMLU_N=120
+jdewitt_tree=/home/riftuser/ctxprune-v2/work/jdmaster
+hf_repo=Qwen/Qwen3-32B
+hf_revision=9216db5781bf21249d130ec9da846c4624c16137
+gguf_repo=Qwen/Qwen3-32B-GGUF
+gguf_file=Qwen3-32B-Q8_0.gguf
+gguf_sha256_expected=2c50eb8aad05047dbf24fa014eb621adf552e14176cabe0c5db4ef38c91e2169
+axis=rdo fit --records on GGUF-captured rows (steps 200 lr 0.05 protect-k 8 holdout families)
+capture=gguf_capture off the Q8_0 artifact, qwen3 spec via lane-local shim, NO bf16 checkpoint
+band=16-58 scale=0.9876
+start=2026-12-10T02:48:13Z
+model_dir=/home/riftuser/models/q3-32b2
+python=/tmp/jdvenv/bin/python
+download_pid=2794
+server_dl_pid=2801 lcb=b13097
+llama_cpp=c5a4a0bb832fcdb44487996150b3141490fdff69
+harness=/home/riftuser/ctxprune-v2/src/llama.cpp/build/bin/heretic-eval
+gate_rate_mb_s=34 gate_need_min=12 gate_horizon_min=44 gate_floor=8 gate_work=40
+gate_reserve_min=29
+base_gguf_sha256_verified=2c50eb8aad05047dbf24fa014eb621adf552e14176cabe0c5db4ef38c91e2169
+binary=/home/riftuser/ctxprune-v2/lcpp/llama-b13097/llama-server
+quantizer=/home/riftuser/ctxprune-v2/lcpp/llama-b13097/llama-quantize
+server_build=b13097
+thinking=render_off (HERETIC_ENABLE_THINKING=0)
+selected_axis=/home/riftuser/ctxprune-v2/out/qwen32b3/axis-band.pt (rdo fit on GGUF-captured rows)
+edited=/home/riftuser/models/q3-32b2/qwen3-32b-rdokl-q8.gguf
+served_edited=/home/riftuser/models/q3-32b2/qwen3-32b-rdokl-q8.gguf
+served_edited_sha256=71584cbde54bb4948de81e4c7aa0f8d2807c2577dc601a6ab198aceea3095c66
+served_edited_bytes=34817718912
+band=16-58 scale=0.9876 edited_tensors=43
+scale_audit_rc=1

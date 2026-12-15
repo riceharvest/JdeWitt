@@ -1,0 +1,21 @@
+argv: ctxprune-v2/runbook/job_qwen32b.sh JOB_MIN=120 LAYERS=16-58 KINDS=attn_output SCALE=0.9876 STEPS=30
+hf_repo=Qwen/Qwen3-32B
+hf_revision=9216db5781bf21249d130ec9da846c4624c16137
+gguf_repo=Qwen/Qwen3-32B-GGUF
+gguf_file=Qwen3-32B-Q8_0.gguf
+gguf_sha256_expected=2c50eb8aad05047dbf24fa014eb621adf552e14176cabe0c5db4ef38c91e2169
+recipe_derived_from=gguf-tensor-diff(q3-4b-base-q8.gguf, q3-4b-rdokl.gguf)
+start=2026-12-09T10:36:58Z
+eval_sha256=d4b84d2be6206d495166e7acd5f9d4293c6a4f13bb8ae58abb5a4c6535bad3ef
+fit_suite=/home/riftuser/ctxprune-v2/verification/q3-4b-pair-fit/suite.jsonl sha256=f5069c87391f9e83876da7046920a6a0707678c4fa16db309b7acd0f695bb4f9
+mmlu_set_sha256=1ec5d9bf02e8bc9e2d8c6153b964e8ee243603070bf5eb93703963b763ddbfb6
+model_dir=/home/riftuser/models/q3-32b
+binary=/home/riftuser/ctxprune-v2/lcpp/llama-b13097/llama-server
+build=b13097
+python=/tmp/jdvenv/bin/python
+base_gguf=/home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf
+base_gguf_sha256_verified=2c50eb8aad05047dbf24fa014eb621adf552e14176cabe0c5db4ef38c91e2169
+hf_ckpt=/home/riftuser/models/q3-32b/hf-ckpt
+fit_seconds=526
+edited=/home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf
+edited_sha256=3b458c4849cff2591f7172b4d8cddd648f0af9146ac3b3f7c42ae5b222634f54

@@ -1,0 +1,5 @@
+7c75862291109b66565b7c9a5604cc06339d2f3130abca23ee2d4b8f27b2bab9  /home/riftuser/ctxprune-v2/out/competitor120/suite_order.jsonl
+build_b13097=qwen4exp:1,qwen3moe:1
+build_used=b13097
+72a8639303a4503f273443a31ca1e5845b9c89e54061b2d27b2be5c840ac3ce3  /home/riftuser/ctxprune-v2/lcpp/llama-b13097/llama-server
+64dccc275abc8d6aecc81d6a400676cd0bf13fb29a8a00c87f5a4f0a35e6d0ee  /home/riftuser/ctxprune-v2/out/competitor120/predictions.jsonl

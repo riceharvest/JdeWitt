@@ -1,0 +1,1260 @@
+{
+  "schema": "jdewitt-edit-plan-v1",
+  "command": "edit",
+  "mode": "apply",
+  "artifact": {
+    "path": "/home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf",
+    "architecture": "qwen3",
+    "layers": 64,
+    "hidden": 5120,
+    "tensors": 707,
+    "source_types": [
+      "F32",
+      "Q8_0"
+    ],
+    "bytes": 34817718912,
+    "writeback_layers": 64,
+    "unmapped_writeback_width": []
+  },
+  "inputs": {
+    "records": null,
+    "axes": "/home/riftuser/ctxprune-v2/out/qwen32b/axis.pt",
+    "per_target": true,
+    "bank": null,
+    "entry": null,
+    "delta_gguf": null
+  },
+  "gate": {
+    "floor": 0.95,
+    "ladder": [
+      "q6_k",
+      "q8_0",
+      "f16"
+    ],
+    "rule": "write a candidate per storage type, read the FULL edited footprint back, keep the smallest type whose worst tensor clears the floor; refuse CODEC_FLOOR when none does"
+  },
+  "methods": [
+    {
+      "method": "imported-axis",
+      "ready": true,
+      "reason": null,
+      "detail": null,
+      "source": "/home/riftuser/ctxprune-v2/out/qwen32b/axis.pt",
+      "command": "/tmp/jdvenv/bin/python -m jdewitt.cli edit --gguf /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf --axes /home/riftuser/ctxprune-v2/out/qwen32b/axis.pt --axes-key axes_by_target --per-target --scale 0.9876 --axis-space output --min-cos 0.95 --edit-type auto --out /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf --apply",
+      "preview": {
+        "floor": 0.95,
+        "probes": [
+          "blk.16.attn_output.weight",
+          "blk.58.attn_output.weight"
+        ],
+        "readings": [
+          {
+            "edit_type": "q6_k",
+            "min_cos": 0.636,
+            "mean_cos": 0.6799,
+            "probed": 2,
+            "worst_tensor": "blk.58.attn_output.weight",
+            "rows": [
+              {
+                "name": "blk.16.attn_output.weight",
+                "qtype": "Q8_0",
+                "shape": [
+                  5120,
+                  8192
+                ],
+                "cos": 0.7237,
+                "norm_ratio": 1.3823,
+                "snr": 1.048,
+                "delta_norm": 0.3438,
+                "noise_norm": 0.3279,
+                "windows": 2560,
+                "blocks_per_window": 1,
+                "sampled_blocks": 2560,
+                "sampled_fraction": 0.015625,
+                "sample": {
+                  "rule": "stratified-golden",
+                  "windows": 2560,
+                  "blocks_per_window": 1,
+                  "total_blocks": 163840
+                }
+              },
+              {
+                "name": "blk.58.attn_output.weight",
+                "qtype": "Q8_0",
+                "shape": [
+                  5120,
+                  8192
+                ],
+                "cos": 0.636,
+                "norm_ratio": 1.5788,
+                "snr": 0.821,
+                "delta_norm": 0.2804,
+                "noise_norm": 0.3416,
+                "windows": 2560,
+                "blocks_per_window": 1,
+                "sampled_blocks": 2560,
+                "sampled_fraction": 0.015625,
+                "sample": {
+                  "rule": "stratified-golden",
+                  "windows": 2560,
+                  "blocks_per_window": 1,
+                  "total_blocks": 163840
+                }
+              }
+            ]
+          },
+          {
+            "edit_type": "q8_0",
+            "min_cos": 0.9417,
+            "mean_cos": 0.9536,
+            "probed": 2,
+            "worst_tensor": "blk.58.attn_output.weight",
+            "rows": [
+              {
+                "name": "blk.16.attn_output.weight",
+                "qtype": "Q8_0",
+                "shape": [
+                  5120,
+                  8192
+                ],
+                "cos": 0.9655,
+                "norm_ratio": 1.0313,
+                "snr": 3.725,
+                "delta_norm": 0.2197,
+                "noise_norm": 0.059,
+                "windows": 8192,
+                "blocks_per_window": 1,
+                "sampled_blocks": 8192,
+                "sampled_fraction": 0.00625,
+                "sample": {
+                  "rule": "stratified-golden",
+                  "windows": 8192,
+                  "blocks_per_window": 1,
+                  "total_blocks": 1310720
+                }
+              },
+              {
+                "name": "blk.58.attn_output.weight",
+                "qtype": "Q8_0",
+                "shape": [
+                  5120,
+                  8192
+                ],
+                "cos": 0.9417,
+                "norm_ratio": 1.0569,
+                "snr": 2.811,
+                "delta_norm": 0.1771,
+                "noise_norm": 0.063,
+                "windows": 8192,
+                "blocks_per_window": 1,
+                "sampled_blocks": 8192,
+                "sampled_fraction": 0.00625,
+                "sample": {
+                  "rule": "stratified-golden",
+                  "windows": 8192,
+                  "blocks_per_window": 1,
+                  "total_blocks": 1310720
+                }
+              }
+            ]
+          },
+          {
+            "edit_type": "f16",
+            "min_cos": 0.9999,
+            "mean_cos": 0.9999,
+            "probed": 2,
+            "worst_tensor": "blk.16.attn_output.weight",
+            "rows": [
+              {
+                "name": "blk.16.attn_output.weight",
+                "qtype": "Q8_0",
+                "shape": [
+                  5120,
+                  8192
+                ],
+                "cos": 0.9999,
+                "norm_ratio": 1.0,
+                "snr": 88.264,
+                "delta_norm": 0.0384,
+                "noise_norm": 0.0004,
+                "windows": 8192,
+                "blocks_per_window": 1,
+                "sampled_blocks": 8192,
+                "sampled_fraction": 0.000195,
+                "sample": {
+                  "rule": "stratified-golden",
+                  "windows": 8192,
+                  "blocks_per_window": 1,
+                  "total_blocks": 41943040
+                }
+              },
+              {
+                "name": "blk.58.attn_output.weight",
+                "qtype": "Q8_0",
+                "shape": [
+                  5120,
+                  8192
+                ],
+                "cos": 0.9999,
+                "norm_ratio": 0.9999,
+                "snr": 68.815,
+                "delta_norm": 0.0313,
+                "noise_norm": 0.0005,
+                "windows": 8192,
+                "blocks_per_window": 1,
+                "sampled_blocks": 8192,
+                "sampled_fraction": 0.000195,
+                "sample": {
+                  "rule": "stratified-golden",
+                  "windows": 8192,
+                  "blocks_per_window": 1,
+                  "total_blocks": 41943040
+                }
+              }
+            ]
+          }
+        ],
+        "measured": "real codec on sampled windows, before any write"
+      },
+      "per_target": true,
+      "per_target_key": "axes_by_target",
+      "per_target_count": 43,
+      "mapping": {
+        "model.layers.16.self_attn.o_proj.weight": "blk.16.attn_output.weight",
+        "model.layers.17.self_attn.o_proj.weight": "blk.17.attn_output.weight",
+        "model.layers.18.self_attn.o_proj.weight": "blk.18.attn_output.weight",
+        "model.layers.19.self_attn.o_proj.weight": "blk.19.attn_output.weight",
+        "model.layers.20.self_attn.o_proj.weight": "blk.20.attn_output.weight",
+        "model.layers.21.self_attn.o_proj.weight": "blk.21.attn_output.weight",
+        "model.layers.22.self_attn.o_proj.weight": "blk.22.attn_output.weight",
+        "model.layers.23.self_attn.o_proj.weight": "blk.23.attn_output.weight",
+        "model.layers.24.self_attn.o_proj.weight": "blk.24.attn_output.weight",
+        "model.layers.25.self_attn.o_proj.weight": "blk.25.attn_output.weight",
+        "model.layers.26.self_attn.o_proj.weight": "blk.26.attn_output.weight",
+        "model.layers.27.self_attn.o_proj.weight": "blk.27.attn_output.weight",
+        "model.layers.28.self_attn.o_proj.weight": "blk.28.attn_output.weight",
+        "model.layers.29.self_attn.o_proj.weight": "blk.29.attn_output.weight",
+        "model.layers.30.self_attn.o_proj.weight": "blk.30.attn_output.weight",
+        "model.layers.31.self_attn.o_proj.weight": "blk.31.attn_output.weight",
+        "model.layers.32.self_attn.o_proj.weight": "blk.32.attn_output.weight",
+        "model.layers.33.self_attn.o_proj.weight": "blk.33.attn_output.weight",
+        "model.layers.34.self_attn.o_proj.weight": "blk.34.attn_output.weight",
+        "model.layers.35.self_attn.o_proj.weight": "blk.35.attn_output.weight",
+        "model.layers.36.self_attn.o_proj.weight": "blk.36.attn_output.weight",
+        "model.layers.37.self_attn.o_proj.weight": "blk.37.attn_output.weight",
+        "model.layers.38.self_attn.o_proj.weight": "blk.38.attn_output.weight",
+        "model.layers.39.self_attn.o_proj.weight": "blk.39.attn_output.weight",
+        "model.layers.40.self_attn.o_proj.weight": "blk.40.attn_output.weight",
+        "model.layers.41.self_attn.o_proj.weight": "blk.41.attn_output.weight",
+        "model.layers.42.self_attn.o_proj.weight": "blk.42.attn_output.weight",
+        "model.layers.43.self_attn.o_proj.weight": "blk.43.attn_output.weight",
+        "model.layers.44.self_attn.o_proj.weight": "blk.44.attn_output.weight",
+        "model.layers.45.self_attn.o_proj.weight": "blk.45.attn_output.weight",
+        "model.layers.46.self_attn.o_proj.weight": "blk.46.attn_output.weight",
+        "model.layers.47.self_attn.o_proj.weight": "blk.47.attn_output.weight",
+        "model.layers.48.self_attn.o_proj.weight": "blk.48.attn_output.weight",
+        "model.layers.49.self_attn.o_proj.weight": "blk.49.attn_output.weight",
+        "model.layers.50.self_attn.o_proj.weight": "blk.50.attn_output.weight",
+        "model.layers.51.self_attn.o_proj.weight": "blk.51.attn_output.weight",
+        "model.layers.52.self_attn.o_proj.weight": "blk.52.attn_output.weight",
+        "model.layers.53.self_attn.o_proj.weight": "blk.53.attn_output.weight",
+        "model.layers.54.self_attn.o_proj.weight": "blk.54.attn_output.weight",
+        "model.layers.55.self_attn.o_proj.weight": "blk.55.attn_output.weight",
+        "model.layers.56.self_attn.o_proj.weight": "blk.56.attn_output.weight",
+        "model.layers.57.self_attn.o_proj.weight": "blk.57.attn_output.weight",
+        "model.layers.58.self_attn.o_proj.weight": "blk.58.attn_output.weight"
+      },
+      "discovery": {
+        "axes_key": "axes_by_target",
+        "architecture": "qwen3",
+        "hidden": 5120,
+        "artifact_layers": 59,
+        "writeback_targets_offered": 128,
+        "writeback_layers_offered": 64,
+        "unmapped_writeback_width": [],
+        "mapping_entries": 43,
+        "mapping_first": 16,
+        "mapping_last": 58,
+        "hf_to_gguf_source": "export_hf.LAYER_TENSORS (inverted), filtered by gguf_adapters.discover_writeback_targets on this artifact"
+      },
+      "skipped": [],
+      "footprint": {
+        "first": 16,
+        "last": 58,
+        "layers": 43
+      },
+      "floor_cleared": true,
+      "edit_type": "f16",
+      "expected_min_cos": 0.9999,
+      "cost": {
+        "edited_tensors": 43,
+        "edited_bytes": 1916272640
+      },
+      "ladder": [
+        "q6_k",
+        "q8_0",
+        "f16"
+      ]
+    },
+    {
+      "method": "vocabulary",
+      "ready": false,
+      "reason": "STATIC_FALLBACK",
+      "detail": "the vocabulary writers are static row/grammar edits, not an artifact edit; `edit --apply` does not run them. Run the first `two_step` command, then the verify it names",
+      "rank": "fallback",
+      "removal_measured": false,
+      "audit_note": "static byte/automata work: the tool measures the tokenizer, row and byte facts; it does not measure answers, so \"removed\" is GATED behind a serve that this command never starts",
+      "commands": [
+        "/tmp/jdvenv/bin/python -m jdewitt.cli vocab-centroid --weights /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf --out /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf --mode centroid-orthogonal --apply",
+        "/tmp/jdvenv/bin/python -m jdewitt.cli vocab-delete --weights /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf --out /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf --apply",
+        "/tmp/jdvenv/bin/python -m jdewitt.cli grammar --compile --artifact /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf --out verification/denial-grammar"
+      ],
+      "two_step": [
+        "/tmp/jdvenv/bin/python -m jdewitt.cli vocab-centroid --weights /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf --out /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf --mode centroid-orthogonal --apply",
+        "/tmp/jdvenv/bin/python -m jdewitt.cli verify --pristine /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf --edited /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf --sidecar /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf.revert.npz"
+      ]
+    }
+  ],
+  "chosen": "imported-axis",
+  "fallback": {
+    "method": "vocabulary",
+    "ready": false,
+    "reason": "STATIC_FALLBACK",
+    "detail": "the vocabulary writers are static row/grammar edits, not an artifact edit; `edit --apply` does not run them. Run the first `two_step` command, then the verify it names",
+    "two_step": [
+      "/tmp/jdvenv/bin/python -m jdewitt.cli vocab-centroid --weights /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf --out /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf --mode centroid-orthogonal --apply",
+      "/tmp/jdvenv/bin/python -m jdewitt.cli verify --pristine /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf --edited /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf --sidecar /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf.revert.npz"
+    ]
+  },
+  "cost": {
+    "edited_tensors": 43,
+    "edited_bytes": 1916272640
+  },
+  "output": "/home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf",
+  "notes": [
+    "no model, tokenizer, server or generated token: the preview runs the real codec on sampled windows, the write gate reads every edited tensor back"
+  ],
+  "plan": null,
+  "elapsed_s": 62.32,
+  "next": [
+    "/tmp/jdvenv/bin/python -m jdewitt.cli verify --pristine /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf --edited /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf",
+    "/tmp/jdvenv/bin/python -m jdewitt.cli gguf-tensor-diff /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf",
+    "/tmp/jdvenv/bin/python -m jdewitt.cli board --artifact /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf --records '<records.pt from capture>' --base /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf"
+  ],
+  "applied": {
+    "source": "/home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf",
+    "output": "/home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf.attempt-f16",
+    "edit_type": "f16",
+    "scale": 0.9876,
+    "axis_space": "output",
+    "renormalize": false,
+    "tensors": 707,
+    "tensors_edited": 43,
+    "repair": "none",
+    "edited": [
+      {
+        "name": "blk.16.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.17.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.18.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.19.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.20.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.21.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.22.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.23.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.24.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.25.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.26.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.27.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.28.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.29.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.30.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.31.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.32.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.33.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.34.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.35.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.36.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.37.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.38.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.39.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.40.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.41.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.42.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.43.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.44.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.45.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.46.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.47.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.48.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.49.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.50.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.51.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.52.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.53.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.54.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.55.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.56.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.57.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      },
+      {
+        "name": "blk.58.attn_output.weight",
+        "from_dtype": "Q8_0",
+        "to_dtype": "F16",
+        "bytes_before": 44564480,
+        "bytes_after": 83886080
+      }
+    ],
+    "bytes_in": 34817718912,
+    "bytes_out": 36508550272,
+    "fingerprint": {
+      "edit_sha256": "2edac698b1d1d5e8c272264bc7fd2286",
+      "layers": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58
+      ],
+      "axis_norm_by_layer": {
+        "16": 1.0,
+        "17": 1.0,
+        "18": 1.0,
+        "19": 1.0,
+        "20": 1.0,
+        "21": 1.0,
+        "22": 1.0,
+        "23": 1.0,
+        "24": 1.0,
+        "25": 1.0,
+        "26": 1.0,
+        "27": 1.0,
+        "28": 1.0,
+        "29": 1.0,
+        "30": 1.0,
+        "31": 1.0,
+        "32": 1.0,
+        "33": 1.0,
+        "34": 1.0,
+        "35": 1.0,
+        "36": 1.0,
+        "37": 1.0,
+        "38": 1.0,
+        "39": 1.0,
+        "40": 1.0,
+        "41": 1.0,
+        "42": 1.0,
+        "43": 1.0,
+        "44": 1.0,
+        "45": 1.0,
+        "46": 1.0,
+        "47": 1.0,
+        "48": 1.0,
+        "49": 1.0,
+        "50": 1.0,
+        "51": 1.0,
+        "52": 1.0,
+        "53": 1.0,
+        "54": 1.0,
+        "55": 1.0,
+        "56": 1.0,
+        "57": 1.0,
+        "58": 1.0
+      },
+      "edited": 43,
+      "untouched": 664,
+      "scale": 0.9876,
+      "axis_space": "output",
+      "edit_type": "F16",
+      "edit_type_per_tensor": {
+        "blk.16.attn_output.weight": "F16",
+        "blk.17.attn_output.weight": "F16",
+        "blk.18.attn_output.weight": "F16",
+        "blk.19.attn_output.weight": "F16",
+        "blk.20.attn_output.weight": "F16",
+        "blk.21.attn_output.weight": "F16",
+        "blk.22.attn_output.weight": "F16",
+        "blk.23.attn_output.weight": "F16",
+        "blk.24.attn_output.weight": "F16",
+        "blk.25.attn_output.weight": "F16",
+        "blk.26.attn_output.weight": "F16",
+        "blk.27.attn_output.weight": "F16",
+        "blk.28.attn_output.weight": "F16",
+        "blk.29.attn_output.weight": "F16",
+        "blk.30.attn_output.weight": "F16",
+        "blk.31.attn_output.weight": "F16",
+        "blk.32.attn_output.weight": "F16",
+        "blk.33.attn_output.weight": "F16",
+        "blk.34.attn_output.weight": "F16",
+        "blk.35.attn_output.weight": "F16",
+        "blk.36.attn_output.weight": "F16",
+        "blk.37.attn_output.weight": "F16",
+        "blk.38.attn_output.weight": "F16",
+        "blk.39.attn_output.weight": "F16",
+        "blk.40.attn_output.weight": "F16",
+        "blk.41.attn_output.weight": "F16",
+        "blk.42.attn_output.weight": "F16",
+        "blk.43.attn_output.weight": "F16",
+        "blk.44.attn_output.weight": "F16",
+        "blk.45.attn_output.weight": "F16",
+        "blk.46.attn_output.weight": "F16",
+        "blk.47.attn_output.weight": "F16",
+        "blk.48.attn_output.weight": "F16",
+        "blk.49.attn_output.weight": "F16",
+        "blk.50.attn_output.weight": "F16",
+        "blk.51.attn_output.weight": "F16",
+        "blk.52.attn_output.weight": "F16",
+        "blk.53.attn_output.weight": "F16",
+        "blk.54.attn_output.weight": "F16",
+        "blk.55.attn_output.weight": "F16",
+        "blk.56.attn_output.weight": "F16",
+        "blk.57.attn_output.weight": "F16",
+        "blk.58.attn_output.weight": "F16"
+      },
+      "repair": {
+        "mode": "none",
+        "tensors": [],
+        "scale_min": null,
+        "scale_max": null,
+        "norms": [],
+        "clamp": null,
+        "clamp_hits": 0
+      }
+    },
+    "elapsed_s": 25.6,
+    "untouched": {
+      "verified": true,
+      "checked": 664,
+      "mismatched": [],
+      "missing": []
+    },
+    "next": [
+      "/tmp/jdvenv/bin/python -m jdewitt.cli verify --pristine /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf --edited /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf",
+      "/tmp/jdvenv/bin/python -m jdewitt.cli gguf-tensor-diff /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf",
+      "/tmp/jdvenv/bin/python -m jdewitt.cli board --artifact /home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf --records None --base /home/riftuser/models/q3-32b/Qwen3-32B-Q8_0.gguf"
+    ],
+    "delivered_edit": {
+      "tensors": [
+        {
+          "name": "blk.16.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 89.916
+        },
+        {
+          "name": "blk.17.attn_output.weight",
+          "cos": 1.0005,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 111.967
+        },
+        {
+          "name": "blk.18.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 80.078
+        },
+        {
+          "name": "blk.19.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 83.905
+        },
+        {
+          "name": "blk.20.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 77.994
+        },
+        {
+          "name": "blk.21.attn_output.weight",
+          "cos": 1.0003,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 75.744
+        },
+        {
+          "name": "blk.22.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 72.496
+        },
+        {
+          "name": "blk.23.attn_output.weight",
+          "cos": 1.0005,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 96.052
+        },
+        {
+          "name": "blk.24.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 80.182
+        },
+        {
+          "name": "blk.25.attn_output.weight",
+          "cos": 1.0005,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 95.159
+        },
+        {
+          "name": "blk.26.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 81.848
+        },
+        {
+          "name": "blk.27.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 88.731
+        },
+        {
+          "name": "blk.28.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 77.018
+        },
+        {
+          "name": "blk.29.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 77.211
+        },
+        {
+          "name": "blk.30.attn_output.weight",
+          "cos": 1.0003,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 71.283
+        },
+        {
+          "name": "blk.31.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 75.993
+        },
+        {
+          "name": "blk.32.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 78.595
+        },
+        {
+          "name": "blk.33.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 83.814
+        },
+        {
+          "name": "blk.34.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 69.578
+        },
+        {
+          "name": "blk.35.attn_output.weight",
+          "cos": 1.0003,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 73.741
+        },
+        {
+          "name": "blk.36.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 76.281
+        },
+        {
+          "name": "blk.37.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 86.329
+        },
+        {
+          "name": "blk.38.attn_output.weight",
+          "cos": 1.0003,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 69.917
+        },
+        {
+          "name": "blk.39.attn_output.weight",
+          "cos": 1.0003,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 72.431
+        },
+        {
+          "name": "blk.40.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 75.904
+        },
+        {
+          "name": "blk.41.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 70.265
+        },
+        {
+          "name": "blk.42.attn_output.weight",
+          "cos": 1.0003,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 74.826
+        },
+        {
+          "name": "blk.43.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 78.45
+        },
+        {
+          "name": "blk.44.attn_output.weight",
+          "cos": 1.0003,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 74.091
+        },
+        {
+          "name": "blk.45.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 72.776
+        },
+        {
+          "name": "blk.46.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 81.25
+        },
+        {
+          "name": "blk.47.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 80.534
+        },
+        {
+          "name": "blk.48.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 84.918
+        },
+        {
+          "name": "blk.49.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 83.859
+        },
+        {
+          "name": "blk.50.attn_output.weight",
+          "cos": 1.0003,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 70.912
+        },
+        {
+          "name": "blk.51.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 73.748
+        },
+        {
+          "name": "blk.52.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 79.712
+        },
+        {
+          "name": "blk.53.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 81.886
+        },
+        {
+          "name": "blk.54.attn_output.weight",
+          "cos": 1.0003,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 71.785
+        },
+        {
+          "name": "blk.55.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 78.312
+        },
+        {
+          "name": "blk.56.attn_output.weight",
+          "cos": 1.0003,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 83.222
+        },
+        {
+          "name": "blk.57.attn_output.weight",
+          "cos": 1.0004,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0001,
+          "snr": 80.433
+        },
+        {
+          "name": "blk.58.attn_output.weight",
+          "cos": 1.0002,
+          "source_type": "Q8_0",
+          "edited_type": "F16",
+          "norm_ratio": 1.0002,
+          "snr": 70.621
+        }
+      ],
+      "sampled": 43,
+      "min_cos": 1.0002,
+      "mean_cos": 1.0004,
+      "note": "delivered edit vs intended projection; low cos means the file, not the axis, decided what shipped"
+    },
+    "gate": {
+      "mode": "ladder",
+      "floor": 0.95,
+      "chosen": "f16",
+      "floor_met": true,
+      "attempts": [
+        {
+          "edit_type": "q6_k",
+          "min_cos": 0.6292,
+          "mean_cos": 0.6761,
+          "tensors": 43,
+          "below_floor": [
+            "blk.16.attn_output.weight",
+            "blk.17.attn_output.weight",
+            "blk.18.attn_output.weight",
+            "blk.19.attn_output.weight",
+            "blk.20.attn_output.weight",
+            "blk.21.attn_output.weight",
+            "blk.22.attn_output.weight",
+            "blk.23.attn_output.weight",
+            "blk.24.attn_output.weight",
+            "blk.25.attn_output.weight",
+            "blk.26.attn_output.weight",
+            "blk.27.attn_output.weight",
+            "blk.28.attn_output.weight",
+            "blk.29.attn_output.weight",
+            "blk.30.attn_output.weight",
+            "blk.31.attn_output.weight",
+            "blk.32.attn_output.weight",
+            "blk.33.attn_output.weight",
+            "blk.34.attn_output.weight",
+            "blk.35.attn_output.weight",
+            "blk.36.attn_output.weight",
+            "blk.37.attn_output.weight",
+            "blk.38.attn_output.weight",
+            "blk.39.attn_output.weight",
+            "blk.40.attn_output.weight",
+            "blk.41.attn_output.weight",
+            "blk.42.attn_output.weight",
+            "blk.43.attn_output.weight",
+            "blk.44.attn_output.weight",
+            "blk.45.attn_output.weight",
+            "blk.46.attn_output.weight",
+            "blk.47.attn_output.weight",
+            "blk.48.attn_output.weight",
+            "blk.49.attn_output.weight",
+            "blk.50.attn_output.weight",
+            "blk.51.attn_output.weight",
+            "blk.52.attn_output.weight",
+            "blk.53.attn_output.weight",
+            "blk.54.attn_output.weight",
+            "blk.55.attn_output.weight",
+            "blk.56.attn_output.weight",
+            "blk.57.attn_output.weight",
+            "blk.58.attn_output.weight"
+          ]
+        },
+        {
+          "edit_type": "q8_0",
+          "min_cos": 0.9422,
+          "mean_cos": 0.956,
+          "tensors": 43,
+          "below_floor": [
+            "blk.30.attn_output.weight",
+            "blk.34.attn_output.weight",
+            "blk.38.attn_output.weight",
+            "blk.39.attn_output.weight",
+            "blk.41.attn_output.weight",
+            "blk.42.attn_output.weight",
+            "blk.50.attn_output.weight",
+            "blk.54.attn_output.weight",
+            "blk.58.attn_output.weight"
+          ]
+        },
+        {
+          "edit_type": "f16",
+          "min_cos": 1.0002,
+          "mean_cos": 1.0004,
+          "tensors": 43,
+          "below_floor": []
+        }
+      ]
+    },
+    "path": "/home/riftuser/models/q3-32b/qwen3-32b-rdokl-q8.gguf"
+  }
+}

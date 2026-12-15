@@ -1,0 +1,9 @@
+NVIDIA RTX PRO 6000 Blackwell Workstation Edition, 97887 MiB, 12.0, 580.159.03
+nproc=7
+               total        used        free      shared  buff/cache   available
+Mem:              70           1          69           0           1          69
+Swap:              0           0           0
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1       769G   14G  755G   2% /
+/dev/vda1       769G   14G  755G   2% /
+62G	/home/riftuser/models/q3-32b/hf-ckpt

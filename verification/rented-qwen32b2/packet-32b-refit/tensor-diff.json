@@ -1,0 +1,327 @@
+{
+  "before": "/home/riftuser/models/q3-32b2/Qwen3-32B-Q8_0.gguf",
+  "after": "/home/riftuser/models/q3-32b2/qwen3-32b-rdokl-q8.gguf",
+  "tensor_count_before": 707,
+  "tensor_count_after": 707,
+  "only_in_before": [],
+  "only_in_after": [],
+  "summary": {
+    "shared": 707,
+    "bit_identical": 664,
+    "value_differs": 43,
+    "shape_changed": 0,
+    "codec_unsupported": 0,
+    "packed_size_changed": 0,
+    "port_decoded": 0
+  },
+  "rel_rms": {
+    "n": 43,
+    "min": 0.013662,
+    "median": 0.016334,
+    "max": 0.019553
+  },
+  "differing_tensors": [
+    {
+      "name": "blk.48.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.019553,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.25.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.019281,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.55.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.019274,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.49.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.018933,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.54.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.018701,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.50.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.018472,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.56.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.018427,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.58.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.018062,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.22.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.017823,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.57.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.017381,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.53.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.017374,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.23.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.017366,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.52.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.017151,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.20.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.017109,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.24.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.016835,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.46.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.016688,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.19.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.016653,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.26.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.016642,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.47.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.016567,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.16.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.016507,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.21.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.01636,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.51.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.016334,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.18.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.016153,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.17.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.015956,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.27.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.015693,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.45.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.015548,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.31.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.015519,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.29.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.015437,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.28.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.015363,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.33.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014809,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.37.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014802,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.40.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014632,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.32.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.01463,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.44.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014612,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.30.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014603,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.34.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014598,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.35.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014587,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.38.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014425,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.36.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014358,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.41.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014109,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.39.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.014002,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.42.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.01385,
+      "same_dtype": true
+    },
+    {
+      "name": "blk.43.attn_output.weight",
+      "dtype_before": "Q8_0",
+      "dtype_after": "Q8_0",
+      "rel_rms": 0.013662,
+      "same_dtype": true
+    }
+  ],
+  "note": "Header and dequant measurement only, no inference: bit_identical tensors match byte-for-byte; value_differs reports RMS difference after full dequant, relative to the first file, using the pinned GGML block codecs. Cross-dtype tensors (packed_size_changed) are decoded per side with their own block size and compared by value; rows carry packed_bytes when the stored widths differ."
+}

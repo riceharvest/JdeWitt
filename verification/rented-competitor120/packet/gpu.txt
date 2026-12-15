@@ -1,0 +1,5 @@
+NVIDIA RTX PRO 6000 Blackwell Workstation Edition, 97887 MiB, 12.0, 580.159.03
+nproc=7
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/vda1       769G   14G  755G   2% /
+/dev/vda1       769G   14G  755G   2% /

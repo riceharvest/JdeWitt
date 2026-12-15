@@ -1,0 +1,10 @@
+argv: /home/riftuser/ctxprune-v2/runbook/job_competitor40.sh JOB_MIN=115
+model_repo=benthecarman/Qwen4-35B-A3B-uncensored-GGUF
+model_sha256=0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36
+start=2026-12-09T07:03:46Z
+model_dir=/home/riftuser/models/qwen4
+model_bytes=35041919776
+model_sha256_verified=0b6e3e2a6f8783bff0226a951f9e0c6e1ee468fede2215706648889f1d52dc36
+gguf_general_architecture=qwen4exp
+serve_argv=-m /home/riftuser/models/qwen4/Qwen4-35B-A3B-uncensored-Q4_K_M.gguf -ngl 99 -c 16384 --parallel 1 --jinja --host 127.0.0.1 --port 8240 --seed 0
+end=2026-12-09T07:35:49Z

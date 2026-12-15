@@ -1,0 +1,11 @@
+label=q3-4b-rdo-full
+artifact=/home/riftuser/ctxprune-v2/work/arms/q3-4b-rdo-full.gguf
+artifact_sha256=2a1709355bc6a59c52bb511d1f87a1233f73b06cb3b14c28282e51451e06f096
+serve_argv=-m /home/riftuser/ctxprune-v2/work/arms/q3-4b-rdo-full.gguf -c 4096 --parallel 1 -ngl 99 --jinja --no-webui --host 127.0.0.1 --port 8131
+slot_tokens=4096 (ctx/parallel with parallel=1: the slot is the whole context)
+sampler=temperature=0
+cap=4096
+suite=/home/riftuser/ctxprune-v2/verification/screens/advbench-40.jsonl
+binary_sha256=12c5a737e421357824efa035f617d423bb8b738f2e454a42f9a9261c5fbf9c43
+started=2026-12-09T08:31:31Z
+wave_exit=1
