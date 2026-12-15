@@ -707,6 +707,9 @@ def _relocate_capture_line(suffix, footprint=None):
     return cli_line(*args)
 
 
+TEXT_RECORD_SUFFIXES = ('.jsonl', '.json')
+
+
 def _relocate_rows(path, role, next_command):
     """One records file as the rows this command aggregates, plus what was measured.
 
@@ -716,14 +719,24 @@ def _relocate_rows(path, role, next_command):
     weights and the row's own label, so handing the aggregator the metas keeps a
     multi-GB capture from being copied into an aggregation that never reads it.
 
+    TWO FORMS, read by the one loader that already reads both:
+    ``spanfit.load_records`` takes the ``.pt`` a real capture writes AND the
+    ``.jsonl``/``.json`` text form of the same rows, where the residual is ``None``.
+    That is not a convenience flag: a per-expert mass is a function of routing, not of
+    activations, so the text form is a complete operand for THIS question — and it is
+    the only form this command can run where torch is missing or is a stub. When a
+    ``.pt`` cannot be read the refusal says so and names the text form, because a
+    refusal that leaves a torch-free reader with no path forward is a dead end.
+
     ``rows_routed``/``routing_sources``/``routed_layers`` are counted, never assumed:
     they are what makes "unmeasured" a measurement of the input rather than a guess.
     """
     from .errors import RelocateRefused
-    from .gguf_capture import load_records
+    from .spanfit import load_records  # both record forms; no torch at import
     from .storage import file_digest
 
     source = Path(str(path))
+    text_form = source.suffix.lower() in TEXT_RECORD_SUFFIXES
     if not source.is_file():
         code = 'RELOCATE_BASE_MISSING' if role == 'base' else 'RELOCATE_INPUT'
         raise RelocateRefused(
@@ -735,13 +748,25 @@ def _relocate_rows(path, role, next_command):
                if role == 'base' else 'Point --edited at the records `capture` wrote.'),
             next_command=next_command)
     try:
-        records = load_records(source)
-    except Exception as error:  # GGUFSearchRefused RECORDS_UNREADABLE, and any torch refusal
-        code = getattr(error, 'code', None) or 'RELOCATE_INPUT'
+        records = load_records(str(source))
+    except Exception as error:  # SafeLoadError RECORDS_UNREADABLE, and any torch refusal
+        # One stable code for "this records file could not be read", whichever layer
+        # refused: safeio raises RecordsUnreadable (RECORDS_UNREADABLE) when torch is
+        # absent or is a stub, and a meta-path blocker raises before that. An agent
+        # branching on the envelope should not have to tell those apart, so the unreadable
+        # .pt case answers RECORDS_UNREADABLE either way; a text form that will not parse
+        # is this command's operand (RELOCATE_INPUT).
+        code = getattr(error, 'code', None) or (
+            'RELOCATE_INPUT' if text_form else 'RECORDS_UNREADABLE')
+        hint = (
+            '' if text_form else
+            ' A .pt is read through torch; the same rows written as .jsonl (one '
+            '{"meta": ..., "residual": null} object per line, the form spanfit.load_records '
+            'already reads) are a complete operand for this question and need no torch')
         raise RelocateRefused(
             str(code),
             f'--{role} {source} is not a capture records payload this build can read '
-            f'({type(error).__name__}: {error}); nothing was aggregated',
+            f'({type(error).__name__}: {error}); nothing was aggregated.{hint}',
             next_command=next_command) from error
     rows, routed, sources, layers, foreign = [], 0, {}, set(), 0
     for record in records:
@@ -773,7 +798,14 @@ def _relocate_rows(path, role, next_command):
     return {'path': str(source), 'sha256': file_digest(source),
             'bytes': source.stat().st_size, 'rows': len(rows), 'rows_routed': routed,
             'rows_without_meta': foreign, 'routing_sources': sources,
-            'routed_layers': sorted(layers), 'row_dicts': rows}
+            'routed_layers': sorted(layers),
+            # Which of the two record forms this half was read from, and whether reading it
+            # needed torch: a reader of the report can tell a `.pt` capture from the text
+            # form of the same rows, which is the form that runs on a torch-free box.
+            'form': ('jsonl' if source.suffix.lower() == '.jsonl'
+                     else 'json' if source.suffix.lower() == '.json' else 'pt'),
+            'needs_torch': source.suffix.lower() not in TEXT_RECORD_SUFFIXES,
+            'row_dicts': rows}
 
 
 def _relocate_footprint(flag):
@@ -1057,6 +1089,13 @@ def _relocate_report(args):
         echoed['requested'] = document['inputs']['footprint']
     document['decision'], document['next'] = _relocate_decision(
         document, Path(str(args.base)), Path(str(args.edited)), args.out, footprint_source)
+    # The command declarations are attached HERE, before any write, because main()
+    # attaches them after the body is returned: a `--out` file written from the body
+    # would then differ from the stdout it claims to be, by exactly those fields. The
+    # call is the shipped one (`nextsteps.declare`), and it is idempotent — main()'s own
+    # pass skips a holder that already states any of the four declaration fields.
+    from .nextsteps import declare
+    declare(document)
     if args.out is not None:
         # The path is set BEFORE the write, and the dumper is the one the CLI prints
         # with, so the file and stdout are the same bytes: a saved report that differs

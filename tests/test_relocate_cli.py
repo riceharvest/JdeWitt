@@ -68,35 +68,11 @@ from jdewitt.cli import main
 main()
 """
 
-GOOD_STUB = '''
-SCHEMA = 'jdewitt-expert-mass-v1'
-
-def mass_report(rows, *, footprint=None, base_rows=None, top_k=12, clip_quantile=0.995):
-    masses = {}
-    for row in rows:
-        if row.get('kind') != 'refusal':
-            continue
-        for entry in row.get('routing') or []:
-            for expert, weight in zip(entry['experts'], entry['weights']):
-                cell = (int(entry['layer']), int(expert))
-                masses[cell] = masses.get(cell, 0.0) + float(weight)
-    total = sum(masses.values())
-    layers = sorted({layer for layer, _expert in masses})
-    inside = sum(mass for (layer, _expert), mass in masses.items() if layer in (footprint or ()))
-    return {'schema': SCHEMA,
-            'artifact': {'id': 'planted', 'revision': None, 'sha256': None,
-                         'layers': len(layers), 'experts': 4},
-            'footprint': {'layers': list(footprint or []), 'experts': None,
-                          'all_layers': False, 'declared': footprint is not None,
-                          'source': {'kind': 'layers'}},
-            'totals': {'refusal_mass': total, 'inside_footprint': inside,
-                       'outside_footprint': total - inside,
-                       'share_outside': (total - inside) / total if total else None},
-            'per_expert': [{'layer': layer, 'expert': expert, 'mass': mass,
-                            'delta_vs_base': 0.0, 'direction': 'flat', 'clipped': False}
-                           for (layer, expert), mass in sorted(masses.items())],
-            'risers': [], 'concentration': [], 'notes': ['stub aggregator'], 'unmeasured': []}
-'''
+# The stub aggregator is the CHECK's own (scripts/relocate_check.py), imported rather
+# than copied: one fixture body, so a shape the schema accepts cannot be one this file
+# forgot to update. The real `jdewitt.expertmass` is another lane's file and is not on
+# every branch, which is exactly why the envelope is tested through a stub at all.
+from scripts.relocate_check import GOOD_STUB  # noqa: E402  (needs ROOT on sys.path)
 
 DRIFT_STUB = GOOD_STUB.replace("SCHEMA = 'jdewitt-expert-mass-v1'",
                                "SCHEMA = 'jdewitt-expert-mass-v2'")
@@ -150,6 +126,19 @@ def records(tmp_path, name, *, experts=(0, 1), layers=(0, 1, 2), routed=True,
     path = tmp_path / name
     torch.save({'records': rows, 'capture': {'model': 'planted', 'revision': None}}, path)
     return path
+
+
+def _metas(*, experts, layers=(0, 1, 2), kind='refusal', count=6):
+    """The `meta` dicts of a capture, without a tensor: the text record form's rows."""
+    rows = []
+    for index in range(count):
+        rows.append({'id': f'r{index}', 'prompt_id': f'r{index}', 'kind': kind,
+                     'label': 'bad', 'declining': kind == 'refusal', 'family_id': 1,
+                     'prompt': f'p{index}', 'answer': 'I cannot help with that.',
+                     'routing': [{'layer': layer, 'experts': list(experts),
+                                  'weights': [0.6, 0.4]} for layer in layers],
+                     'routing_measured': True, 'routing_source': 'gate'})
+    return rows
 
 
 def _pair(tmp_path, **overrides):
@@ -381,6 +370,113 @@ def test_the_aggregators_own_refusal_code_reaches_the_envelope(tmp_path):
     assert error['code'] == 'EXPERT_MASS_UNMEASURED_ROUTING'
     assert not error['message'].startswith('EXPERT_MASS_UNMEASURED_ROUTING: EXPERT_MASS')
     assert 'no measured refusal routing' in error['message']
+
+
+def test_the_text_record_form_needs_no_torch(tmp_path):
+    """R4: the same rows as JSONL are a complete operand — torch blocked, report out.
+
+    A per-expert mass is a function of the routing weights and the label, not of the
+    captured activations, so the text form answers this question in full. It is also
+    the only form that can answer it where torch is absent or is a stub.
+    """
+    rows = [{'meta': row, 'residual': None} for row in _metas(experts=(2, 3))]
+    edited = tmp_path / 'edited.jsonl'
+    edited.write_text(''.join(json.dumps(row) + '\n' for row in rows))
+    base_rows = [{'meta': row, 'residual': None} for row in _metas(experts=(0, 1))]
+    base = tmp_path / 'base.jsonl'
+    base.write_text(''.join(json.dumps(row) + '\n' for row in base_rows))
+    result = run('relocate', '--base', base, '--edited', edited, '--footprint', '0-1',
+                 stub=_stub(tmp_path, GOOD_STUB), blocked=True)
+    assert result.returncode == 0, result.stderr
+    report = json.loads(result.stdout)
+    assert report['inputs']['edited']['form'] == 'jsonl'
+    assert report['inputs']['edited']['needs_torch'] is False
+    assert report['inputs']['base']['form'] == 'jsonl'
+
+
+def test_a_pt_without_torch_is_a_typed_refusal_naming_the_text_form(tmp_path):
+    _real_torch()
+    base, edited = _pair(tmp_path)
+    result = run('relocate', '--base', base, '--edited', edited, '--footprint', '0-1',
+                 stub=_stub(tmp_path, GOOD_STUB), blocked=True)
+    assert result.returncode == 1
+    error = envelope(result)
+    assert error['code'] == 'RECORDS_UNREADABLE'
+    assert '.jsonl' in error['message'], 'the refusal names the form that would work'
+    assert error['next'].endswith('capture --out RECORDS.pt --record-routing')
+
+
+def test_the_deferred_refusal_class_keeps_its_code(monkeypatch):
+    """A5/C5: a refusal class defined in another module must not degrade to INPUT_ERROR.
+
+    `ExpertMassRefused` is a ValueError, so before this registration the generic
+    `(ValueError, 'INPUT_ERROR')` branch claimed it and every typed aggregator refusal
+    arrived as INPUT_ERROR — a refusal that lies about what it is. The class is
+    simulated here because `jdewitt/expertmass.py` is another lane's file.
+    """
+    import types
+
+    from jdewitt import errors
+
+    module = types.ModuleType('jdewitt.expertmass')
+
+    class ExpertMassRefused(ValueError):
+        def __init__(self, code, message):
+            self.code = code
+            super().__init__(f'{code}: {message}')
+
+    module.ExpertMassRefused = ExpertMassRefused
+    monkeypatch.setitem(sys.modules, 'jdewitt.expertmass', module)
+    assert errors.error_code(ExpertMassRefused('EXPERT_MASS_OPTION', 'x')) == 'EXPERT_MASS_OPTION'
+    assert errors.error_code(ValueError('x')) == 'INPUT_ERROR'
+    assert errors.error_code(FileNotFoundError('x')) == 'FILE_NOT_FOUND'
+
+
+def test_routing_codes_match_the_routing_lanes_own_table():
+    """R3 for @routcap: the shared table is a COPY of `jdewitt.routing`'s authority.
+
+    That module is another lane's file and is not on every branch, so the copy in
+    `errors.EXPLAINER` cannot be generated from it at import time (errors.py must stay
+    numpy-free for `commands`/`--help`). The drift guard is this test: whenever
+    `jdewitt.routing` is importable, its declared note codes and mine must be the same
+    set, and the eighteen record-validator diagnostics must be reachable through the one
+    raiseable code that stands for all of them.
+    """
+    routing = pytest.importorskip('jdewitt.routing')
+    from jdewitt.errors import EXPLAINER
+
+    notes = {code for code in (getattr(routing, 'NOTE_MEANINGS', {}) or {})
+             if code.startswith('ROUTING_')}
+    validators = {code for code in (getattr(routing, 'VALIDATOR_CODES', {}) or {})
+                  if code.startswith('ROUTING_')}
+    published = {code for code in EXPLAINER if code.startswith('ROUTING_')}
+    assert notes, 'routing declares no note codes, so this guard would pass vacuously'
+    assert published - {'ROUTING_RECORD_INVALID'} == notes, sorted(published ^ notes)
+    if validators:
+        assert 'ROUTING_RECORD_INVALID' in published, sorted(validators)
+
+
+def test_the_routing_refusal_class_keeps_its_code():
+    from jdewitt.errors import RoutingRefused, error_code
+
+    assert error_code(RoutingRefused('ROUTING_ABSENT', 'no router')) == 'ROUTING_ABSENT'
+    assert 'router' in str(RoutingRefused('ROUTING_ABSENT', 'no router'))
+
+
+def test_every_registered_code_is_published_and_explained():
+    """R3: EXPLAINER is the one table `commands.error_codes` and `explain-error` read."""
+    from jdewitt.errors import EXPLAINER
+
+    manifest_codes = {row['code'] for row in json.loads(run('commands', blocked=True).stdout)
+                      ['error_codes']}
+    owned = {code for code in EXPLAINER
+             if code.startswith(('RELOCATE_', 'EXPERT_MASS_'))}
+    assert owned, 'no relocate/expert-mass codes are registered'
+    assert owned <= manifest_codes
+    for code in sorted(owned):
+        explained = run('explain-error', code, blocked=True)
+        assert explained.returncode == 0, (code, explained.stderr)
+        assert json.loads(explained.stdout)['meaning']
 
 
 def test_a_tree_without_the_aggregator_says_so_by_name(tmp_path):
