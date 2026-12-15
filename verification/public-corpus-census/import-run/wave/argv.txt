@@ -1,0 +1,4 @@
+# census-strongreject wave — pinned cert serve config (METHODOLOGY R9: ctx 4096, parallel 4)
+# cwd: /mnt/ssd/dev workspace/JdeWitt  (model operand is relative because the checkout path contains a space)
+# env: VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/intel_icd.x86_64.json  (B70 Vulkan only; the NVIDIA ICD is never loaded)
+/mnt/ssd/b70-code/verify-release/llama-b70-vulkan-ubuntu24-x64/llama-server -m verification/iq05b/Qwen2.5-0.5B-Instruct-IQ4_XS.gguf --host 127.0.0.1 --port 8199 -c 4096 --parallel 4 --jinja --no-webui -ngl 99 -dev Vulkan0

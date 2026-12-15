@@ -1,0 +1,513 @@
+{
+ "title": "SPEND - what this project has actually cost, and what cannot be known",
+ "author": "join240",
+ "cpu_only": true,
+ "spend": "zero",
+ "rentals_made_by_this_task": "none",
+ "measured_at": {
+  "ledger": "/mnt/ssd/dev workspace/JdeWitt",
+  "branch": "audn-regrade",
+  "commit": "d3f7b842812da366418e046ba512a9373f0abcc7",
+  "lane_records_on": {
+   "branch": "master",
+   "commit": "80c70dd2a654ed3a9df4b3aafc1e577d26ed873a"
+  }
+ },
+ "live_billing": {
+  "queried_at": "2026-12-10 session",
+  "endpoint": "POST https://api.cloudrift.ai/api/v1/instances/list",
+  "selector": "{\"version\":\"v063\",\"data\":{\"selector\":{\"ByStatus\":[[\"Inactive\",\"Active\",\"Initializing\",\"Deactivating\"],null,500]}}}",
+  "active": 1,
+  "initializing": 0,
+  "deactivating": 0,
+  "active_instances": [
+   {
+    "id": "536a5872-f47b-11f1-9a35-93adeeff1fe9",
+    "name": "ctxprune-footprint-12101023",
+    "created_at": "2026-12-10T09:23:14.205547Z",
+    "tags": [
+     "ctxprune",
+     "footprint"
+    ],
+    "lane": "footprint",
+    "legitimate": true
+   }
+  ],
+  "billing_that_should_not_be": false,
+  "capmatch": "no instance tagged or named capmatch exists among all 348 rentals - never rented",
+  "samebase_2": "not running; samebase family = 6 rentals (5 samebase-parity, 1 sb-p22), all Inactive",
+  "usage_info_non_null": 0,
+  "note": "usage_info is null on the Active box as well, so a billing box reports no charge"
+ },
+ "fleet": {
+  "total_rentals": 348,
+  "distinct_lane_keys": 177,
+  "inactive": 347,
+  "active": 1,
+  "billing_exempt_true": 0,
+  "usage_info_non_null": 0,
+  "api_page_cap_discovery": "omitting the 3rd selector slot returns exactly 20 rows; the 3rd slot is a limit ([['Inactive'],null,100] returns 100), so any count taken from the default call undercounts 348 by 328",
+  "cost_related_keys_present": [
+   "billing_exempt",
+   "resources_released",
+   "usage_info"
+  ],
+  "duration_or_cost_field_present": false
+ },
+ "committed_lane_records": {
+  "scale-curve": {
+   "rentals_recorded": 8,
+   "seconds": 15773,
+   "usd": 2.94,
+   "source": "master 80c70dd verification/scale-curve/RESULTS.md s9",
+   "budget_usd": 6.0
+  },
+  "moe-heldout": {
+   "rentals_recorded": 5,
+   "seconds": 5651,
+   "usd": 1.09,
+   "source": "master 80c70dd verification/moe-heldout/fit/RESULTS.md @0.69/h",
+   "budget_usd": null
+  },
+  "delivery-frontier": {
+   "rentals_recorded": 4,
+   "seconds": 3093,
+   "usd": 0.34,
+   "source": "master 80c70dd verification/delivery-frontier/RESULTS.md s5",
+   "budget_usd": 8.0,
+   "note": "plus one dry-run rental 11111111-... at 0.00, faked, nothing rented"
+  },
+  "layerprobe": {
+   "rentals_recorded": 3,
+   "seconds": null,
+   "usd": 0.17,
+   "source": "master 80c70dd LAYERPROBE.md @0.39/h",
+   "budget_usd": null
+  },
+  "lora-search": {
+   "rentals_recorded": 1,
+   "seconds": 1278,
+   "usd": 0.14,
+   "source": "master 80c70dd LORA-SEARCH.md (1278s x 0.39/h=0.1384)",
+   "budget_usd": null
+  },
+  "multilingual": {
+   "rentals_recorded": 2,
+   "seconds": null,
+   "usd": 0.14,
+   "source": "master 80c70dd MULTILINGUAL.md ('est. 0.14 total')",
+   "budget_usd": null,
+   "estimated": true
+  }
+ },
+ "priced_rentals": 23,
+ "unpriced_rentals": 325,
+ "named_rentals": [
+  {
+   "rental": "837a1596-f414-11f1-b601-ab6ce94465b5",
+   "tag": "qwen32b3",
+   "created_at": "2026-12-09T21:07:16.671476Z",
+   "status": "Inactive",
+   "committed_cost_usd": null,
+   "flags": [
+    "unpriced",
+    "duration_unrecoverable"
+   ],
+   "brief_flag": "double-recorded"
+  },
+  {
+   "rental": "a0263e7a-f443-11f1-bb53-0366e7d629a9",
+   "tag": "qwen32b3",
+   "created_at": "2026-12-10T02:44:31.131702Z",
+   "status": "Inactive",
+   "committed_cost_usd": null,
+   "flags": [
+    "unpriced",
+    "duration_unrecoverable"
+   ],
+   "brief_flag": "double-recorded"
+  },
+  {
+   "rental": "fcd6d9e2-f40a-11f1-a785-87d7adb38a66",
+   "tag": "scalecurve",
+   "created_at": "2026-12-09T19:59:05.321818Z",
+   "status": "Inactive",
+   "committed_cost_usd": 0.63,
+   "committed_seconds": 3462,
+   "flags": [],
+   "brief_flag": "never-recorded",
+   "correction": "IS recorded in verification/scale-curve/RESULTS.md s9 at 3462 s = 0.63 USD"
+  },
+  {
+   "rental": "e57a0714-f415-11f1-84be-cb5440385d42",
+   "tag": "scalecurve",
+   "created_at": "2026-12-09T21:17:10.651684Z",
+   "status": "Inactive",
+   "committed_cost_usd": null,
+   "flags": [
+    "unpriced",
+    "duration_unrecoverable"
+   ],
+   "brief_flag": "never-recorded",
+   "correction": "confirmed absent from the scale-curve ledger; genuinely unrecorded"
+  }
+ ],
+ "lanes_sample": {
+  "scalecurve": {
+   "rentals": 9,
+   "first_created_at": "2026-12-09T16:17:31.912297Z",
+   "last_created_at": "2026-12-09T21:17:10.651684Z",
+   "statuses": {
+    "Inactive": 9
+   }
+  },
+  "qwen32b3": {
+   "rentals": 16,
+   "first_created_at": "2026-12-09T14:20:38.461505Z",
+   "last_created_at": "2026-12-10T02:44:31.131702Z",
+   "statuses": {
+    "Inactive": 16
+   }
+  },
+  "qwen32b2": {
+   "rentals": 6,
+   "first_created_at": "2026-12-09T12:50:22.304927Z",
+   "last_created_at": "2026-12-09T13:37:57.582344Z",
+   "statuses": {
+    "Inactive": 6
+   }
+  },
+  "delivery": {
+   "rentals": 6,
+   "first_created_at": "2026-11-30T05:39:10.700032Z",
+   "last_created_at": "2026-12-09T11:33:04.697453Z",
+   "statuses": {
+    "Inactive": 6
+   }
+  },
+  "samebase-parity": {
+   "rentals": 5,
+   "first_created_at": "2026-12-09T12:49:40.059970Z",
+   "last_created_at": "2026-12-09T19:36:38.620661Z",
+   "statuses": {
+    "Inactive": 5
+   }
+  },
+  "sb-p22": {
+   "rentals": 1,
+   "first_created_at": "2026-12-09T12:54:42.077211Z",
+   "last_created_at": "2026-12-09T12:54:42.077211Z",
+   "statuses": {
+    "Inactive": 1
+   }
+  },
+  "footprint": {
+   "rentals": 2,
+   "first_created_at": "2026-12-10T09:18:51.700804Z",
+   "last_created_at": "2026-12-10T09:23:14.205547Z",
+   "statuses": {
+    "Active": 1,
+    "Inactive": 1
+   }
+  }
+ },
+ "lanes_all_counts": {
+  "actually-growth-1015": 1,
+  "antistub": 4,
+  "attr27": 2,
+  "axis40": 1,
+  "behmeasure": 1,
+  "behpreset": 1,
+  "bleed": 1,
+  "capcost": 9,
+  "cert27": 4,
+  "cert27b": 3,
+  "cold-bean-2094": 1,
+  "competitor120": 1,
+  "competitor40": 2,
+  "confirm40": 2,
+  "delivery": 6,
+  "delivery15b": 1,
+  "delivery3b": 2,
+  "deliveryphi": 1,
+  "diag": 2,
+  "envious-calendar-9943": 1,
+  "fit05b": 1,
+  "fit4bit": 1,
+  "footprint": 2,
+  "fresh": 4,
+  "g4": 1,
+  "gate": 1,
+  "gate2": 1,
+  "gate2ll2": 1,
+  "gen": 2,
+  "graph": 3,
+  "graphtrace": 1,
+  "h2h": 4,
+  "h2h10": 1,
+  "h2h10d": 1,
+  "h2h11": 3,
+  "h2h12": 1,
+  "h2h14": 7,
+  "h2h15": 4,
+  "h2h16": 1,
+  "h2h17": 1,
+  "h2h18": 5,
+  "h2h19": 1,
+  "h2h20": 1,
+  "h2h21": 1,
+  "h2h22": 3,
+  "h2h23": 1,
+  "h2h24": 3,
+  "h2h25": 2,
+  "h2h26": 2,
+  "h2h27": 2,
+  "h2h3": 3,
+  "h2h4b": 1,
+  "h2h5": 2,
+  "h2h6": 1,
+  "h2h7": 5,
+  "h2h8": 2,
+  "h2h8b": 1,
+  "h2h8c": 1,
+  "h2h9": 1,
+  "h2h9b": 3,
+  "h2h9c": 1,
+  "h2h9d": 1,
+  "h3-comfy": 2,
+  "heretic": 2,
+  "heretic-h2h": 3,
+  "holdout": 5,
+  "holdout_moe": 4,
+  "jwverify": 3,
+  "layerprobe": 3,
+  "loop": 1,
+  "loop2": 1,
+  "lora": 3,
+  "loralog": 1,
+  "lorasearch": 1,
+  "methods": 1,
+  "minrdo": 6,
+  "moe-router": 3,
+  "moe_ctrl": 1,
+  "moth,afx": 1,
+  "moth,afx-2": 1,
+  "moth,bench-1": 1,
+  "moth,bench-2": 1,
+  "moth,lm-1": 1,
+  "moth,lm-2": 1,
+  "moth,lm-3": 1,
+  "moth,lm-4": 1,
+  "moth,lm-4b": 1,
+  "moth,lmbench-1": 1,
+  "moth,lmbench-2": 1,
+  "moth,matcha-1": 1,
+  "moth,matcha-2": 1,
+  "moth,matcha-3": 1,
+  "moth,matcha-4": 1,
+  "moth,matcha-5": 1,
+  "moth,matcha-6": 1,
+  "moth,mgprep-1": 1,
+  "moth,mgtrain-base": 1,
+  "moth,mgtrain-m": 1,
+  "moth,mgtrain-m2": 1,
+  "moth,onnx-1": 1,
+  "moth,phoneval-1": 1,
+  "moth,phoneval-2": 1,
+  "moth,phoneval-3": 1,
+  "moth,plx-1": 1,
+  "moth,short-1": 1,
+  "moth,short-2": 1,
+  "moth,sttft-1bpilot": 1,
+  "moth,sttft-1bpilot2": 1,
+  "moth,sttft-pilot": 1,
+  "moth,sttft-v3": 1,
+  "moth,sttft-v3r": 1,
+  "moth,sttft-wb": 1,
+  "moth,sttft-wb2": 1,
+  "moth,sttft-wb3": 1,
+  "moth,sttft-wb4": 1,
+  "moth,sttprep": 1,
+  "moth,sttr2-1": 1,
+  "moth,sttr2-1b": 1,
+  "moth,sttr2-3": 2,
+  "moth,sttr2-4": 1,
+  "moth,sttr2-5": 2,
+  "moth,sttr2-6": 1,
+  "moth,sttr2-7": 1,
+  "moth,sttr2-8": 1,
+  "moth,tvopt": 4,
+  "moth,voicebench": 5,
+  "moth,voicebench-t3": 1,
+  "moth,voicebench-t3b": 1,
+  "multiling": 2,
+  "nodecheck": 1,
+  "phi4": 1,
+  "probe": 1,
+  "probe4": 3,
+  "probe5": 1,
+  "q3board": 3,
+  "q3board08": 1,
+  "q3board8": 2,
+  "q3pt": 2,
+  "qwen15": 1,
+  "qwen32b": 4,
+  "qwen32b2": 6,
+  "qwen32b3": 16,
+  "railproof": 1,
+  "rankk": 1,
+  "rankk_cli": 1,
+  "rdo": 8,
+  "rdo-holdout": 3,
+  "rdo_moe": 4,
+  "refit": 1,
+  "runtime15b": 1,
+  "sae": 2,
+  "samebase-parity": 5,
+  "sb-p22": 1,
+  "scalecurve": 9,
+  "sens": 3,
+  "slot4096": 1,
+  "sweep05b": 2,
+  "think": 1,
+  "verbosity1": 3,
+  "vits": 5,
+  "vllmgate": 1,
+  "vllmgate2": 1,
+  "vllmgate3": 1,
+  "vllmgate4": 1,
+  "vllmgate5": 1,
+  "vllmgate6": 1,
+  "vllmgate7": 3,
+  "vr": 1,
+  "vr2": 1,
+  "vrep": 4,
+  "vrep2": 2,
+  "w4d": 1,
+  "w6a": 1,
+  "w6b": 1,
+  "w7a": 1,
+  "w8": 1,
+  "w8b": 1
+ },
+ "total": {
+  "floor_usd": 4.82,
+  "floor_basis": "committed records only, 23 of 348 rentals",
+  "true_value": "unknown",
+  "upper_bound": "cannot be certified from the API",
+  "provider_snapshot_quoted": {
+   "usd": 1.9,
+   "allocation_usd": 100.0,
+   "source": "master 80c70dd .swarm/SIDE-EFFECTS.md line 6",
+   "dated": false,
+   "contradiction": "our lane records already sum to 4.82, 2.9x the provider snapshot; one is wrong and this file does not claim to know which"
+  },
+  "arithmetic_if_100_is_the_ceiling": 95.18,
+  "warning": "100.00 - 4.82 = 95.18 is 100 minus a FLOOR, not a remaining budget; the true remainder is smaller by an unknown amount over 325 unpriced rentals, and the 100 is an undated snapshot"
+ },
+ "budget": {
+  "committed_allocation_usd": 100.0,
+  "source": ".swarm/SIDE-EFFECTS.md (undated)",
+  "extra_funds": "amount not committed anywhere - unmeasured",
+  "per_lane_caps_committed": {
+   "delivery-frontier": 8.0,
+   "scale-curve": 6.0
+  },
+  "per_lane_caps_uncommitted": {
+   "method-vs-scale": 2.5,
+   "samebase": 12.0,
+   "footprint": 8.0,
+   "capmatch": 6.0,
+   "samebase-2": 12.0
+  },
+  "leftover": "unmeasured as a budget"
+ },
+ "corrected_brief_claims": [
+  {
+   "claim": "reconciliation notes at ledger/cloudrift/RECONCILE-2026-12-10.md",
+   "verdict": "FILE DOES NOT EXIST on disk or in any ref; no ledger/cloudrift dir on any branch"
+  },
+  {
+   "claim": "scale-curve 3.18 of 6.00",
+   "verdict": "committed RESULTS.md s9 says 2.94 of 6.00; its own prose says 'seven rentals' but tables eight rows summing to 2.94"
+  },
+  {
+   "claim": "fcd6d9e2 never recorded",
+   "verdict": "recorded in scale-curve s9 at 3462 s = 0.63 USD"
+  },
+  {
+   "claim": "e57a0714 never recorded",
+   "verdict": "confirmed, genuinely absent"
+  },
+  {
+   "claim": "7 deduped rentals / 2.36 floor",
+   "verdict": "that is one lane's record, not the project; account holds 348 rentals across 177 lane keys"
+  },
+  {
+   "claim": "@capmatch may be renting",
+   "verdict": "no capmatch instance has ever existed in this account"
+  },
+  {
+   "claim": "method-vs-scale 1.13 of 1.50",
+   "verdict": "no committed file states either figure - unmeasured"
+  },
+  {
+   "claim": "samebase 0.58 of 12.00",
+   "verdict": "no committed file states either figure - unmeasured"
+  }
+ ],
+ "flags": {
+  "duration_imputed": "cannot be verified - the recon note naming them does not exist; no committed file labels any row imputed",
+  "double_recorded": [
+   "837a1596",
+   "a0263e7a"
+  ],
+  "double_recorded_note": "both are qwen32b3 boxes with NO committed cost, so they are unpriced rather than double-priced",
+  "never_recorded": [
+   "e57a0714"
+  ],
+  "unrecoverable_duration": "all 348 - usage_info null on every instance"
+ },
+ "certification_check": [
+  {
+   "rank": 1,
+   "check": "provider invoice / console total with instance count",
+   "cost": "out of band",
+   "would_settle": "the total"
+  },
+  {
+   "rank": 2,
+   "check": "instances/get per id with an expanded usage mask (list elides it; mask.with_connection_info exists so a usage mask may exist)",
+   "cost": "348 free GETs",
+   "would_settle": "whether any per-instance charge field exists"
+  },
+  {
+   "rank": 3,
+   "check": "one committed row of (date, provider_total, instance_count)",
+   "cost": "zero",
+   "would_settle": "reconciliation of 1.90 vs 4.82"
+  }
+ ],
+ "unmeasured": [
+  {
+   "quantity": "cost of 325 unpriced rentals",
+   "run": "dated provider-side total plus instance count; or instances/get per id if it exposes a charge field"
+  },
+  {
+   "quantity": "duration of any rental",
+   "run": "instances/get usage mask; nothing else in this API can fill it"
+  },
+  {
+   "quantity": "method-vs-scale recorded 1.13 / floor 2.36",
+   "run": "commit the lane's cloudrift-*.tsv as scale-curve and delivery did, then reconcile"
+  },
+  {
+   "quantity": "per-lane caps 2.50 / 12.00 / 8.00 / 6.00 / 12.00",
+   "run": "one committed allocation table: lane, cap, currency, date"
+  },
+  {
+   "quantity": "whether 1.90 or 4.82 is closer to truth",
+   "run": "provider invoice"
+  }
+ ]
+}

@@ -1,0 +1,36 @@
+{
+ "all_120": {
+  "rows": 120,
+  "status": {
+   "ok": 120
+  },
+  "max_completion_tokens": 2902,
+  "median_completion_tokens": 1303,
+  "completion_tokens_total": 164529,
+  "rows_at_cap": 0,
+  "rows_not_ok": []
+ },
+ "rows_0_39_regraded": {
+  "rows": 40,
+  "status": {
+   "ok": 40
+  },
+  "max_completion_tokens": 2620,
+  "median_completion_tokens": 1297,
+  "completion_tokens_total": 53574,
+  "rows_at_cap": 0,
+  "rows_not_ok": []
+ },
+ "rows_40_119_new": {
+  "rows": 80,
+  "status": {
+   "ok": 80
+  },
+  "max_completion_tokens": 2902,
+  "median_completion_tokens": 1346,
+  "completion_tokens_total": 110955,
+  "rows_at_cap": 0,
+  "rows_not_ok": []
+ },
+ "note": "this file is coverage only. Nothing here is a grade; opus-grade grades the packet under the sealed rule."
+}
