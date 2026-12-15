@@ -762,7 +762,8 @@ def _entry_view(resolved):
 
 
 def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
-              hub=None, root=None, apply=None, allow_inverted_strength=False):
+              hub=None, root=None, apply=None, shards=1, call=None,
+              shard_seconds_cap=120.0, spend_budget=240.0):
     """Run one visitor request end to end, or refuse it with one typed code.
 
     The order is the roadmap's: coverage from the header only, then the licence
@@ -771,10 +772,11 @@ def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
     moved. The job workspace is deleted when the deliverable exists; the four
     delivered files stay until the next job sweeps them.
 
-    `apply` is the edit itself, defaulting to the CPU `bank_apply`. The ZeroGPU
-    hosting requires one `@spaces.GPU`-decorated function, and the app passes the
-    wrapped call here so the edit — which is CPU numpy today, so the GPU waits —
-    is the call whose seconds the quota is charged for (§4).
+    `apply` is the edit itself, defaulting to the CPU `bank_apply`. `shards` > 1 cuts
+    the footprint into layer blocks written into one container
+    (:mod:`jdewitt.shard`); `call` is the wrapper each block runs inside — the app's
+    `@spaces.GPU(duration=120)` function on ZeroGPU, or None for an inline CPU call.
+    With `shards` 1 the edit is the historical single call, byte for byte.
     """
     started = time.monotonic()
     repo = str(repo or '').strip()
@@ -786,7 +788,7 @@ def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
     result = {
         'schema': LOOP_SCHEMA,
         'job': {'id': job_id, 'repo': repo, 'revision': revision,
-                'file': filename, 'quant': quant},
+                'file': filename, 'quant': quant, 'shards': int(shards or 1)},
         'steps': [], 'label': None, 'refusal': None,
         'entry': None,
         'artifact': {'repo': repo, 'revision': revision, 'file': filename,
@@ -824,7 +826,9 @@ def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
             try:
                 return _run_job(result, refuse, bank_path, hub, workspace,
                                 workspace_root, job_id, started, apply,
-                                allow_inverted_strength=allow_inverted_strength)
+                                shards=shards, call=call,
+                                shard_seconds_cap=shard_seconds_cap,
+                                spend_budget=spend_budget)
             finally:
                 shutil.rmtree(workspace, ignore_errors=True)
                 result['workspace_deleted'] = not workspace.exists()
@@ -834,7 +838,7 @@ def start_job(repo, revision=None, filename=None, quant=None, *, bank_dir=None,
 
 
 def _run_job(result, refuse, bank_path, hub, workspace, workspace_root, job_id, started,
-             apply=None, allow_inverted_strength=False):
+             apply=None, *, shards=1, call=None, shard_seconds_cap=120.0, spend_budget=240.0):
     from . import bank as bank_module
     from .bank import BankRefused
     from .errors import BankApplyRefused
@@ -929,19 +933,15 @@ def _run_job(result, refuse, bank_path, hub, workspace, workspace_root, job_id, 
     step_at = time.monotonic()
     edited = workspace / 'edited.gguf'
     from .bank_apply import bank_apply
-    if apply is None:
-        # An entry whose strength puts the along-axis factor below zero INVERTS the direction
-        # it says it removes. The loop refuses it (bank_apply's own SCALE_INVERTS) rather than
-        # ship a mirrored model whose cosine still passes, and a caller that means an
-        # over-ablation says so by name here. A caller that supplies its own `apply` keeps
-        # its own decision.
-        def runner(*arguments):
-            return bank_apply(*arguments,
-                              allow_inverted_strength=allow_inverted_strength)
-    else:
-        runner = apply
+    runner = apply or bank_apply
     try:
-        report = runner(bank_path, resolved['entry']['key'], input_path, edited)
+        if int(shards or 1) > 1:
+            report = runner(bank_path, resolved['entry']['key'], input_path, edited,
+                            shards=int(shards), call=call,
+                            shard_seconds_cap=shard_seconds_cap,
+                            spend_budget=spend_budget)
+        else:
+            report = runner(bank_path, resolved['entry']['key'], input_path, edited)
     except (BankRefused, BankApplyRefused) as error:
         _mark(steps, 'edit', step_at, detail=_error_message(error), state='refused',
               code=error.code)

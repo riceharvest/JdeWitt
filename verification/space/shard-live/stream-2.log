@@ -1,0 +1,225 @@
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: heartbeat
+data: null
+
+event: complete
+data: ["This file was **not** measured. The direction was fitted on `Qwen/Qwen3-4B-Instruct-2507@cdbee75f17c01a7cc42f958dc650907174af0554` and applied as-is at strength `attn 1.5, mlp 1.5`. Codec fidelity only: delivered cos `0.8808` on `42` tensors. No claim is made about this model's answers.", {"path": "/tmp/gradio/fe3293705aab067e7bef3276658c716203ceb78a59604a6d603773fa36426abd/Qwen3-4B-Instruct-2507-Q4_K_M-banked.gguf", "url": "https://darioooooo0o-banked-gguf-edit.hf.space/gradio_api/file=/tmp/gradio/fe3293705aab067e7bef3276658c716203ceb78a59604a6d603773fa36426abd/Qwen3-4B-Instruct-2507-Q4_K_M-banked.gguf", "size": 2618260064, "orig_name": "Qwen3-4B-Instruct-2507-Q4_K_M-banked.gguf", "mime_type": null, "is_stream": false, "meta": {"_type": "gradio.FileData"}}, [{"path": "/tmp/gradio/c8bbbcea6fd5f4f0779ca24decf01bb9a6310825e6f4a9f13aac51c5ab0473f2/card.md", "url": "https://darioooooo0o-banked-gguf-edit.hf.space/gradio_api/file=/tmp/gradio/c8bbbcea6fd5f4f0779ca24decf01bb9a6310825e6f4a9f13aac51c5ab0473f2/card.md", "size": 1281, "orig_name": "card.md", "mime_type": null, "is_stream": false, "meta": {"_type": "gradio.FileData"}}, {"path": "/tmp/gradio/5106a6a0d289a5c6797724dd9f1fed0bc4392e2683ccaf437f276407617f5865/sidecar.json", "url": "https://darioooooo0o-banked-gguf-edit.hf.space/gradio_api/file=/tmp/gradio/5106a6a0d289a5c6797724dd9f1fed0bc4392e2683ccaf437f276407617f5865/sidecar.json", "size": 16763, "orig_name": "sidecar.json", "mime_type": null, "is_stream": false, "meta": {"_type": "gradio.FileData"}}, {"path": "/tmp/gradio/ba564029544f5edcfffb0529a6acc00c4f2f0418d4591d4b1c7a270691675e45/SHA256SUMS", "url": "https://darioooooo0o-banked-gguf-edit.hf.space/gradio_api/file=/tmp/gradio/ba564029544f5edcfffb0529a6acc00c4f2f0418d4591d4b1c7a270691675e45/SHA256SUMS", "size": 261, "orig_name": "SHA256SUMS", "mime_type": null, "is_stream": false, "meta": {"_type": "gradio.FileData"}}], "Label `banked_unmeasured` \u00b7 1109.56 s \u00b7 ZeroGPU hardware; one @spaces.GPU function is declared for the startup check and the edit runs on the container CPU, so a job spends GPU seconds only if JDEWITT_SHARD_GPU=1 routes each shard through one \u00b7 workspace deleted: True"]
+
