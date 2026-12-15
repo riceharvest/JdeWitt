@@ -9,14 +9,14 @@ Nothing here is typed by hand, including the numbers: change a help string, add 
 verb or fix a dispatch branch and both files are stale until regenerated, which is
 the point.
 
-**168 capabilities**: 145 verbs, 19 method rows, 2 architecture tiers and 2 script-only entry points. **152 of them run on this interpreter** (python 3.12.12, linux; extras: datasets=present, export=present, fit=present, test=present, xpu=present); 131 need nothing beyond the core `numpy` + `gguf` install.
+**169 capabilities**: 146 verbs, 19 method rows, 2 architecture tiers and 2 script-only entry points. **153 of them run on this interpreter** (python 3.12.12, linux; extras: datasets=present, export=present, fit=present, test=present, xpu=present); 132 need nothing beyond the core `numpy` + `gguf` install.
 **That count is scoped to one interpreter, on purpose.** The same tree under a
 different interpreter reports a different total -- a machine with a real torch and
 a `llama-server` runs rows that a bare `python3` cannot -- so the JSON records the
 environment it describes and `--check` reports a different one as
 `environment_drift` rather than believing either number.
 
-**What is buried, counted rather than hinted at.** 24 rows sit behind an optional extra, 15 behind a `llama-server` on PATH, 8 are lab-only or experimental, 2 is reachable only as a script, 1 verb is declared by the parser and dispatched by no branch, and 28 are named by no page under `docs/`. The tail of this page names each of those groups: an omission would read as a capability.
+**What is buried, counted rather than hinted at.** 25 rows sit behind an optional extra, 15 behind a `llama-server` on PATH, 8 are lab-only or experimental, 2 is reachable only as a script, 0 verb is declared by the parser and dispatched by no branch, and 29 are named by no page under `docs/`. The tail of this page names each of those groups: an omission would read as a capability.
 
 **Reading a line.** `command` — what it does, then *operates on · reads · writes ·
 needs · mandatory flags · may need · status*. `ok` means usable on the interpreter
@@ -349,9 +349,9 @@ facts, so all four move `usable_now`; nothing is assumed present.
 - `eval-shift` — Deterministic distribution-shift slices (direct, roleplay, strict system, multi-turn escalation, non-English de/fr/es/nl) and a paired capability micro-eval with an exact McNemar p-value; ids are ...  
   operates on corpus / report / weights · reads corpus + gguf · writes corpus + report · mandatory --arm --base --out --suite --tasks · **ok**
 - `evaluate` — Score a local GGUF with the same answer-level harness  
-  operates on container / corpus / report / weights · reads corpus + external-binary + hf-checkpoint + report · writes artifact · needs external:llama-server · mandatory --ctx-size --max-tokens --model --output --sandbox-image --server --suite · **no (external:llama-server)**  
-  _declared by the parser and dispatched by no branch of main(): it rides the chain's terminal else, so it inherits the evaluate lane; needs llama-server on PATH for its reading; without it nothing is measured_  
-  **buried**: no dispatch branch names it (see the tail of this page)
+  operates on container / corpus / report / weights · reads corpus + external-binary + hf-checkpoint + report · writes artifact · needs external:llama-server, extra:export, extra:fit (huggingface_hub, jinja2, optuna, safetensors, torch, transformers) · mandatory --ctx-size --max-tokens --model --output --sandbox-image --server --suite · **no (external:llama-server)**  
+  _runs only with the export, fit extra installed; without it the command refuses with EXTRA_MISSING and names the install line; needs llama-server on PATH for its reading; without it nothing is measured_  
+  **buried**: behind the export, fit extra
 - `export-smoke` — Serve one exported GGUF with a real llama-server on a free port: header identity, /health, /props path check, one greedy completion, one JSON; exit 0 iff served (-ngl 0, CPU)  
   operates on report / weights · reads external-binary + gguf · writes report · needs external:llama-server · mandatory --gguf · **no (external:llama-server)**  
   _needs llama-server on PATH for its reading; without it nothing is measured_
@@ -522,13 +522,16 @@ facts, so all four move `usable_now`; nothing is assumed present.
 
 ## 12. Ask the tool about its own surface.
 
-*self-description: the command surface, the method table, the error codes and the architecture inventory* — 7 rows.
+*self-description: the command surface, the method table, the error codes and the architecture inventory* — 8 rows.
 
 - `about` — Installation/provenance metadata as JSON, no model loads  
   operates on none · may need when its path runs: optuna, torch · **ok**
 - `architectures` — List adapter layouts and verification limits as JSON  
   operates on report · reads report · **ok**  
   _the catalogue this row is about is a list of implementations, not guarantees (14 implemented, 3 lab-reference-only, 1 rejected, 1 runtime); whether a row removes refusals is what the run it dispatches measures_
+- `capability-matrix` — Print jdewitt/assets/capability-matrix.json verbatim: one row per user-facing capability (144 verbs, 18 method rows, architectures, script-only paths), each with what it needs, what it operates on ...  
+  operates on document / report · reads report · writes document · may need when its path runs: methodparity · **ok**  
+  **buried**: named by no page under docs/
 - `commands` — Self-description of the command surface, flags, exit codes and error-code reference; no model loads  
   operates on none · may need when its path runs: torch · **ok**
 - `explain-error` — What one stable CLI error code means and what to do about it; no model loads  
@@ -573,10 +576,6 @@ Named by a live surface and driven by no verb, so nothing under
 `train`, `tree-search`, `method` — each says so in its own help and in its row above: lab-only,
 experimental or unvalidated output. They are listed here because an agent
 that finds them by accident deserves to know before it spends a device.
-
-### Declared by the parser, dispatched by nothing
-
-`evaluate`: no branch of `main()` names it, so it rides the chain's terminal `else` — the lane whose modules are `jdewitt/data.py`, `jdewitt/job_cli.py`, `jdewitt/pipeline.py`, `jdewitt/refusal_check.py`, `jdewitt/release.py`. A verb added to the parser without a branch inherits that lane instead of refusing, which is a defect the matrix reports every run.
 
 ### Method rows by status
 
