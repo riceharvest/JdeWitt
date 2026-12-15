@@ -952,9 +952,18 @@ EXPLAINER = {
     # asserts every `ROUTING_*` literal it emits is declared there exactly once; these rows
     # are the same meanings in the shared table so `explain-error` answers and `commands`
     # publishes them. tests/test_relocate_cli.py compares the two sets whenever
-    # `jdewitt.routing` is importable, so the copy cannot drift silently. The eight RAISE
-    # codes are refusal conditions and `RoutingRefused` carries them; the four `note` rows
-    # are readings a record can ship (routing_note.code) that are not failures at all.
+    # `jdewitt.routing` is importable, so the copy cannot drift silently.
+    #
+    # WHICH ROWS MAY SAY "REFUSAL", STATED SO THE TABLE CANNOT OVERCLAIM: the lane itself
+    # splits its thirteen note codes by `refusal` (nine true, four false), and no module in
+    # this tree raises `RoutingRefused` yet — `routing.py` carries the true ones ON THE
+    # RECORD as `routing_note.code`. So those nine rows read "RAISE CONDITION (declared, not
+    # yet raised)": a condition the capture lane declares and stops a read on, not an
+    # exception a caller can catch today. `RoutingRefused` is defined here and resolved BY
+    # NAME in `error_code()`, so the day a read refuses, the code reports as itself instead
+    # of degrading to INPUT_ERROR. `scripts/code_registry_check.py` compares every ROUTING_
+    # row against `NOTE_MEANINGS[...]['refusal']` and counts the raises in the lane's own
+    # source, so no row can call itself a refusal in a tree where nothing raises.
     # The loop lane's vocabulary (@reablate, ruling R7). Every name is distinct and
     # REABLATE_-prefixed because the loop was reusing `BAD_FIELD` (published as a PLAN-field
     # code whose remedy is "run plan check") and `NO_AXIS` (already emitted at
@@ -1042,31 +1051,48 @@ EXPLAINER = {
         'agent_action': 'Make no retention claim for the delivered stage; measure capability on a served board first.'},
 
     'ROUTING_ABSENT': {
-        'meaning': 'REFUSAL. No decoder block states an expert group, so the checkpoint routes nothing through expert planes and routing is unmeasured (a dense model, or a tower that exposes no router). Missing operand: a router site — the numerator of any per-expert mass.',
+        'meaning': 'RAISE CONDITION (declared, not yet raised). No decoder block states an expert group, so the checkpoint routes nothing through expert planes and routing is unmeasured (a dense model, or a tower that exposes no router). Missing operand: a router site — the numerator of any per-expert mass.',
         'agent_action': 'Nothing is wrong with the tool: this checkpoint has no expert routing to observe. Read `architectures` for the layout it does have, and use a dense-path measurement (`board`, `patching`, `sensitivity`) instead of an expert table — an unmeasured expert is not a zero.'},
     'ROUTING_AMBIGUOUS': {
-        'meaning': 'REFUSAL. More than one module claims one block\'s router, so no gate was read and the routing for that block is unmeasured. Missing operand: the single gate.',
+        'meaning': 'RAISE CONDITION (declared, not yet raised). More than one module claims one block\'s router, so no gate was read and the routing for that block is unmeasured. Missing operand: the single gate.',
         'agent_action': 'The refusal names both candidates; report the layout so the discovery rule can be narrowed, or capture on a checkpoint whose block has exactly one gate. Do not pick one of the two by hand into a report.'},
     'ROUTING_GATE_UNKNOWN': {
-        'meaning': 'REFUSAL. The block states an expert count but no module reads the residual width and writes one score per expert, so the gate is not identifiable. Missing operand: the gate module.',
+        'meaning': 'RAISE CONDITION (declared, not yet raised). The block states an expert count but no module reads the residual width and writes one score per expert, so the gate is not identifiable. Missing operand: the gate module.',
         'agent_action': 'Check `architectures` for the layout and `moe.expert_tensors` for what was discovered; a genuinely novel gate needs a discovery rule, not a name-based guess (the zero-architecture policy forbids a per-family branch).'},
+    # The aggregator's per-row READING of a routing field (@expmass, jdewitt/expertmass.py
+    # `_ABSENT_CODE`). These rows sit under the routing prefix because the missing thing IS
+    # the routing: they differ from ROUTING_ABSENT in stating WHICH way it is absent (the
+    # record says routing_measured is false / carries an empty routing list), and they are
+    # report fields (`unmeasured[].code`), not exceptions — nothing refuses on them.
+    'ROUTING_MEASURED_FALSE': {
+        'meaning': 'NOTE, not a failure. The record states routing_measured is false, so no per-expert routing reached the aggregator and that row carries no mass. Missing operand: routing (the record says routing_measured is false).',
+        'agent_action': 'Capture with `capture --record-routing` on a checkpoint whose gate was actually read: a false routing_measured is "not measured", and the report leaves the number null rather than writing a zero.'},
+    'ROUTING_EMPTY': {
+        'meaning': 'NOTE, not a failure. The record carries an empty routing list, so the layer set is real but no layer row was read. Missing operand: routing (the record carries an empty routing list).',
+        'agent_action': 'Re-capture with `--record-routing` and the MoE layers named; an empty list is an unmeasured artifact, not a model that routes nothing.'},
+    'KIND_ABSENT': {
+        'meaning': 'NOTE, not a failure. A record carries no `kind`/stage field, so the aggregator cannot say whether its prompt is a refusal prompt and the row is excluded from the mass. Missing operand: the row kind.',
+        'agent_action': 'Tag the suite rows with `kind` (a refusal prompt) and re-capture; without it the row cannot be classified, and the mass is a lower bound that says so.'},
+    'ROUTING_COUNT_IS_WIDTH': {
+        'meaning': 'RAISE CONDITION (declared, not yet raised). The only expert count the block states equals the residual width, so a router there cannot be told apart from that block\'s own residual-write matrix, and the layer is left unmeasured. It is one of `routing.BLOCKING_CODES`, so a record carrying it had that layer skipped rather than counted. Missing operand: an expert count distinct from the residual width.',
+        'agent_action': 'Read that layer as unmeasured and say so: two equal widths are one shape, not evidence of routing. A block whose gate really is that wide needs a discovery rule that separates the gate from the writeback matrix, not a count written in by hand.'},
     'ROUTING_OUTPUT_UNREADABLE': {
-        'meaning': 'REFUSAL. The gate returned no per-expert read and carries no weight plane, so there is no distribution to read. Missing operand: a per-expert output.',
+        'meaning': 'RAISE CONDITION (declared, not yet raised). The gate returned no per-expert read and carries no weight plane, so there is no distribution to read. Missing operand: a per-expert output.',
         'agent_action': 'Capture with `--routing-top-k` set as the block\'s own expert count, or read the gate through its weight plane (`ROUTING_GATE_RECOMPUTED` describes that derivation when it is used).'},
     'ROUTING_NO_HOOK': {
-        'meaning': 'REFUSAL. The gate cannot be hooked, so no forward could be instrumented. Missing operand: a forward hook on the gate.',
+        'meaning': 'RAISE CONDITION (declared, not yet raised). The gate cannot be hooked, so no forward could be instrumented. Missing operand: a forward hook on the gate.',
         'agent_action': 'Report the gate\'s class; a module that refuses attribute assignment needs a wrapper in `jdewitt/routing.py`, not a different capture mode.'},
     'ROUTING_HOOK_DID_NOT_FIRE': {
-        'meaning': 'REFUSAL. Router sites were discovered but none was called in the forward, so the gate is not on the path this prompt takes. Missing operand: a forward pass through the gate.',
+        'meaning': 'RAISE CONDITION (declared, not yet raised). Router sites were discovered but none was called in the forward, so the gate is not on the path this prompt takes. Missing operand: a forward pass through the gate.',
         'agent_action': 'Check that the captured layer stack is the one that contains the gate (`capture --layers`, and the artifact view); a gate that never fires on this suite is a routing answer of "never selected", which is unmeasured, not zero.'},
     'ROUTING_POSITION_OUT_OF_RANGE': {
-        'meaning': 'REFUSAL. The captured position lies outside what the router saw, so the read cannot be attributed to it. Missing operand: the position.',
+        'meaning': 'RAISE CONDITION (declared, not yet raised). The captured position lies outside what the router saw, so the read cannot be attributed to it. Missing operand: the position.',
         'agent_action': 'Capture the writeback position the router actually saw (the span the residual hook averages); the refusal names the position and the range.'},
     'ROUTING_PARTIAL': {
-        'meaning': 'REFUSAL. Some MoE layers were read and others were not; the skipped ones are named in `routing_detail.skipped`, so a per-expert table over these records covers part of the artifact. Missing operand: the skipped layers.',
+        'meaning': 'RAISE CONDITION (declared, not yet raised). Some MoE layers were read and others were not; the skipped ones are named in `routing_detail.skipped`, so a per-expert table over these records covers part of the artifact. Missing operand: the skipped layers.',
         'agent_action': 'Treat a partial read as a lower bound and say so, or re-capture with the skipped layers covered. The unmeasured layers are named, so the gap is auditable rather than implied.'},
     'ROUTING_RECORD_INVALID': {
-        'meaning': 'REFUSAL. A record fails the V1 routing contract: `routing.validate_fields` returned diagnostics (a missing field, a wrong type, an unknown `routing_source`, `routing_measured` disagreeing with the rows it ships, malformed layer/expert/weight entries, a duplicate expert, a negative weight, or weights that do not sum to at most 1). Missing operand: a V1-conforming record.',
+        'meaning': 'RAISE CONDITION (declared, not yet raised). A record fails the V1 routing contract: `routing.validate_fields` returned diagnostics (a missing field, a wrong type, an unknown `routing_source`, `routing_measured` disagreeing with the rows it ships, malformed layer/expert/weight entries, a duplicate expert, a negative weight, or weights that do not sum to at most 1). Missing operand: a V1-conforming record.',
         'agent_action': 'Fix the writer (`capture --record-routing`); the diagnostics name the field and the detail. All eighteen validator codes are reported under this one raiseable code so a caller branches once.'},
     'ROUTING_COUNT_RESOLVED': {
         'meaning': 'NOTE, not a failure. A block offered several candidate expert counts and the gate settled which one it is; the counts not taken are named in the note.',
